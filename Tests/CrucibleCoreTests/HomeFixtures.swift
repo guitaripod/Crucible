@@ -33,7 +33,7 @@ enum HomeFixtures {
         decode(PlexMediaContainer.self, ["Metadata": items])
     }
 
-    private static func decode<T: Decodable>(_ type: T.Type, _ json: Any) -> T {
+    static func decode<T: Decodable>(_ type: T.Type, _ json: Any) -> T {
         let data = try! JSONSerialization.data(withJSONObject: json)
         return try! JSONDecoder().decode(T.self, from: data)
     }

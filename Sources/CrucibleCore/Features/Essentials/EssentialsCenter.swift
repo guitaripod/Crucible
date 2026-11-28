@@ -118,8 +118,13 @@ package actor EssentialsCenter {
         return entries[showRatingKey]
     }
 
-    /// `/hubs` with the person's Essentials choices applied, for Home, the launch and the Top Shelf.
+    /// `/hubs` with finished leftovers moved on (`FinishedNextUp`) and the person's Essentials choices applied, for Home,
+    /// the launch and the Top Shelf.
     package static func hubs(api: APIClient) async throws -> PlexMediaContainer {
-        await shared.followingChoices(try await api.requestContainer(.hubs()), api: api)
+        let container = try await api.requestContainer(.hubs())
+        let movedOn = await FinishedNextUp.applied(to: container) { show in
+            try await api.requestContainer(.folderPath("/library/metadata/\(show)/allLeaves")).Metadata ?? []
+        }
+        return await shared.followingChoices(movedOn, api: api)
     }
 }
