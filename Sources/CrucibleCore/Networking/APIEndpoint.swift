@@ -329,6 +329,12 @@ package enum PlexEndpoint: Sendable {
         }
     }
 
+    /// The timeline time the server accepts: a stream can run a moment past the duration the library records, and the
+    /// server refuses every report beyond it, the one that finishes the item included.
+    static func timelineTime(_ timeMs: Int, durationMs: Int) -> Int {
+        durationMs > 0 ? min(timeMs, durationMs) : timeMs
+    }
+
     package var queryItems: [URLQueryItem]? {
         switch self {
         case .metadata:
@@ -426,7 +432,7 @@ package enum PlexEndpoint: Sendable {
                 URLQueryItem(name: "ratingKey", value: ratingKey),
                 URLQueryItem(name: "key", value: "/library/metadata/\(ratingKey)"),
                 URLQueryItem(name: "state", value: state),
-                URLQueryItem(name: "time", value: "\(timeMs)"),
+                URLQueryItem(name: "time", value: "\(Self.timelineTime(timeMs, durationMs: durationMs))"),
                 URLQueryItem(name: "duration", value: "\(durationMs)"),
             ]
         case .progress(let ratingKey, let timeMs):

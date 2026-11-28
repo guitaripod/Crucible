@@ -100,6 +100,15 @@ struct PlexEndpointTests {
         #expect(stop.url?.query == "session=abc")
     }
 
+    @Test func aTimelineReportPastTheRecordedDurationReportsTheDuration() {
+        func time(_ endpoint: PlexEndpoint) -> String? {
+            endpoint.queryItems?.first(where: { $0.name == "time" })?.value
+        }
+        #expect(time(.timeline(ratingKey: "5", state: "paused", timeMs: 1_921_500, durationMs: 1_918_986)) == "1918986")
+        #expect(time(.timeline(ratingKey: "5", state: "playing", timeMs: 1_910_000, durationMs: 1_918_986)) == "1910000")
+        #expect(time(.timeline(ratingKey: "5", state: "playing", timeMs: 4_000, durationMs: 0)) == "4000")
+    }
+
     @Test func endpointsWithoutQueryItemsProduceNoQuery() throws {
         let request = try request(.onDeck)
         #expect(request.url?.absoluteString == "http://192.168.1.5:32400/library/onDeck")
