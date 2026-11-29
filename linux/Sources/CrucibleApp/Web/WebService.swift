@@ -13,6 +13,8 @@ final class WebService {
 
     /// The channels followed, Watch Later and progress, in `web/library.json` beside the app's other data.
     let library: WebLibrary
+    /// What the viewer watched, noted on the signed-in account's own history on its site when they asked for that.
+    let accountHistory: WebAccountHistory
     private var executable: URL?
     private var videos: [String: (video: WebVideo, at: Date)] = [:]
     private var videoTasks: [String: Task<WebVideo, any Error>] = [:]
@@ -24,6 +26,8 @@ final class WebService {
 
     private init() {
         library = WebLibrary(file: AppPlatform.persistentDirectory.appendingPathComponent("web/library.json"))
+        accountHistory = WebAccountHistory(outbox: YouTubeWatchOutbox(file: AppPlatform.persistentDirectory.appendingPathComponent("web/account-history.json")),
+                                           cookies: { fresh in try await WebService.shared.accountCookieJar(fresh: fresh) })
         executable = YtDlp.locate()
         MidgarLog.notice("Web video: yt-dlp \(executable == nil ? "not found" : "found")", category: .lifecycle)
     }
@@ -84,18 +88,6 @@ final class WebService {
         let tool = try tool()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         return try await tool.download(address, maximumHeight: WebSettings.quality.maximumHeight, into: folder)
-    }
-
-    /// Notes the video in the signed-in account's own history on its site, when the viewer asked for that.
-    func markWatched(_ address: String) {
-        guard WebSettings.marksWatched, WebSettings.cookiesBrowser != nil, let tool = try? tool() else { return }
-        Task.detached(priority: .utility) {
-            do {
-                try await tool.markWatched(address)
-            } catch {
-                MidgarLog.notice("Marking a web video watched failed: \(error)", category: .playback)
-            }
-        }
     }
 
     // MARK: The subscriptions feed
@@ -247,7 +239,7 @@ final class WebService {
         }
     }
 
-    private func accountCookieJar(fresh: Bool) async throws -> YouTubeCookies {
+    func accountCookieJar(fresh: Bool) async throws -> YouTubeCookies {
         if !fresh, let accountCookies, Date().timeIntervalSince(accountCookies.at) < Self.cookiesLife { return accountCookies.cookies }
         let text = try await tool().cookieJar()
         guard let cookies = YouTubeCookies(netscape: text, now: Date()) else { throw YouTubeInboxError.signedOut }

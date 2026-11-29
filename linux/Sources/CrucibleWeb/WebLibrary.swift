@@ -52,7 +52,8 @@ package struct WebDownload: Sendable, Codable, Hashable, Identifiable {
 }
 
 /// The viewer's own web library, kept in one file on this machine and nowhere else: the channels they follow, what they
-/// saved for later, and where they are in what they watched. No site hears of any of it.
+/// saved for later, and where they are in what they watched. No site hears of any of it, unless the viewer asked for what they
+/// watch to be noted in their account's own history there.
 package final class WebLibrary: @unchecked Sendable {
     /// Posted (on whichever thread changed it) after the library changes.
     package static let didChange = Notification.Name("org.guitaripod.Crucible.WebLibraryDidChange")

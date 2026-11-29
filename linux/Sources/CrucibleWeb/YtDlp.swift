@@ -88,11 +88,6 @@ package struct YtDlp: Sendable {
         return String(decoding: data, as: UTF8.self)
     }
 
-    /// Tells the site the signed-in viewer watched the video at `address`, as its own player would.
-    package func markWatched(_ address: String) async throws {
-        _ = try await run(["--mark-watched", "--simulate", "--no-playlist", "--", address], timeout: .seconds(45))
-    }
-
     /// Saves the video at `address` into `folder` as one Matroska file, its picture no taller than `maximumHeight`, with
     /// its chapters, its description and the publisher's subtitles inside the file, and returns the file's path. A
     /// download does not take one of the few places kept for questions, which it would hold for as long as it runs.

@@ -31,6 +31,9 @@ final class WebSession {
     var sponsor: [SponsorBlock.Segment] = []
     var stills: WebStoryboardLoader?
     var savedPosition: Double = -1
+    /// What this viewing tells the account's own history, once the viewer asked for that and the video is one it keeps.
+    var report: WebWatchReport?
+    var reportAsked = false
     /// When yt-dlp was last asked again because the streams it named failed.
     var refreshedAt: ContinuousClock.Instant?
     /// The streams that failed to play since yt-dlp was last asked, which the picker leaves out.
@@ -447,14 +450,27 @@ extension PlayerScreen {
         WebService.shared.library.record(web.video.map(WebEntry.init) ?? web.playback.entry, position: now, duration: duration)
     }
 
-    /// The web side of closing: the last position is kept, and a finished video is noted on its site when asked for.
+    /// Tells the account's own history where the viewer is, when they asked for that: it hears of the video a few seconds
+    /// into it, as it goes and when the viewer leaves.
+    func reportWebWatch() {
+        guard let web, web.video?.isLive != true, !web.isReplacing, let state = player?.state, state.duration > 0,
+              state.videoWidth > 0 || state.position > 1 else { return }
+        if !web.reportAsked {
+            web.reportAsked = true
+            web.report = WebService.shared.accountHistory.report(of: web.video.map(WebEntry.init) ?? web.playback.entry, startingAt: position)
+        }
+        web.report?.observe(position: position)
+    }
+
+    /// The web side of closing: the last position is kept, and the account's own history hears where the viewer stopped.
     func closeWeb() {
         guard let web else { return }
         web.sponsorTask?.cancel()
         web.subtitleTask?.cancel()
         web.loadTask?.cancel()
         saveWebProgress(force: true)
-        if let video = web.video, WebLibrary.isFinished(position: position, duration: duration) { WebService.shared.markWatched(video.pageURL) }
+        web.report?.finish(position: position, duration: duration)
+        web.report = nil
     }
 
     /// A stream that fails soon after yt-dlp read the video is one the site refuses: the next best stream plays in its

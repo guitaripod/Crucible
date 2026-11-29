@@ -1,8 +1,4 @@
-import Crypto
 import Foundation
-#if canImport(FoundationNetworking)
-import FoundationNetworking
-#endif
 
 /// The signed-in viewer's YouTube cookies, read by yt-dlp and cut down to the ones youtube.com needs. Only the header and
 /// the SAPISID sign-in key leave this type; neither is ever logged.
@@ -34,43 +30,15 @@ package struct YouTubeCookies: Sendable {
     }
 }
 
-/// Why the account's inbox could not be read.
-package enum YouTubeInboxError: Error, Equatable, Sendable {
-    /// The cookies are not a signed-in account's, or the account has been signed out.
-    case signedOut
-    case http(Int)
-    case unreadable
-}
-
 /// The account's own YouTube inbox (`notification/get_notification_menu`), which is where replies, mentions and likes on
 /// the viewer's comments arrive. It is read with the cookies yt-dlp already uses to sign in; nothing is fetched without
 /// them, and nothing is ever written.
 package struct YouTubeInbox: Sendable {
-    package static let userAgent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
-    private static let version = VersionBox()
-
     package init() {}
 
     /// The notes in the account's inbox, newest first, as far as the menu carries them.
     package func notes(cookies: YouTubeCookies, now: Date = Date()) async throws -> [WebNote] {
-        let version = try await clientVersion(cookies: cookies)
-        var request = URLRequest(url: URL(string: "https://www.youtube.com/youtubei/v1/notification/get_notification_menu?prettyPrint=false")!)
-        request.httpMethod = "POST"
-        request.timeoutInterval = 30
-        request.httpBody = try JSONSerialization.data(withJSONObject: [
-            "context": ["client": ["clientName": "WEB", "clientVersion": version, "hl": "en", "gl": "US"]],
-        ])
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue(cookies.header, forHTTPHeaderField: "Cookie")
-        request.setValue(sapisidHash(cookies.sapisid), forHTTPHeaderField: "Authorization")
-        request.setValue("https://www.youtube.com", forHTTPHeaderField: "X-Origin")
-        request.setValue("0", forHTTPHeaderField: "X-Goog-AuthUser")
-        request.setValue("1", forHTTPHeaderField: "X-Youtube-Client-Name")
-        request.setValue(version, forHTTPHeaderField: "X-Youtube-Client-Version")
-        request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse else { throw YouTubeInboxError.unreadable }
-        guard http.statusCode == 200 else { throw YouTubeInboxError.http(http.statusCode) }
+        let data = try await YouTubeClient(cookies: cookies).call("notification/get_notification_menu")
         return try Self.notes(in: data, now: now)
     }
 
@@ -206,43 +174,5 @@ package struct YouTubeInbox: Sendable {
         default: seconds = 31_536_000
         }
         return now.addingTimeInterval(-count * seconds)
-    }
-
-    private func clientVersion(cookies: YouTubeCookies) async throws -> String {
-        if let cached = Self.version.value { return cached }
-        var request = URLRequest(url: URL(string: "https://www.youtube.com/")!)
-        request.timeoutInterval = 20
-        request.setValue(cookies.header, forHTTPHeaderField: "Cookie")
-        request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
-        let (data, _) = try await URLSession.shared.data(for: request)
-        let html = String(decoding: data, as: UTF8.self)
-        let pattern = #""INNERTUBE_CLIENT_VERSION":"([^"]+)""#
-        guard let regex = try? NSRegularExpression(pattern: pattern),
-              let match = regex.firstMatch(in: html, range: NSRange(html.startIndex..., in: html)),
-              let range = Range(match.range(at: 1), in: html) else {
-            throw YouTubeInboxError.unreadable
-        }
-        let version = String(html[range])
-        Self.version.value = version
-        return version
-    }
-
-    private func sapisidHash(_ sapisid: String) -> String {
-        let timestamp = Int(Date().timeIntervalSince1970)
-        let origin = "https://www.youtube.com"
-        let digest = Insecure.SHA1.hash(data: Data("\(timestamp) \(sapisid) \(origin)".utf8))
-        let hash = digest.map { String(format: "%02x", $0) }.joined()
-        return "SAPISIDHASH \(timestamp)_\(hash)"
-    }
-}
-
-/// The client version read once a launch, shared by every request.
-private final class VersionBox: @unchecked Sendable {
-    private let lock = NSLock()
-    private var stored: String?
-
-    var value: String? {
-        get { lock.withLock { stored } }
-        set { lock.withLock { stored = newValue } }
     }
 }

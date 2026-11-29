@@ -161,7 +161,7 @@ extension WebShortsScreen {
               ended || WebShorts.isWatched(position: state.position, duration: state.duration) else { return }
         noted.insert(entry.id)
         WebService.shared.library.record(entry, position: state.duration, duration: state.duration)
-        WebService.shared.markWatched(entry.url)
+        WebService.shared.accountHistory.noteWatched(entry, duration: state.duration)
     }
 
     /// Reads the Shorts of a lone clip's channel and puts them after it.

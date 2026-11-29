@@ -343,6 +343,7 @@ extension PlayerScreen {
             positionAtLastBeat = position
         }
         saveWebProgress()
+        reportWebWatch()
         checkSleepTimer()
     }
 
