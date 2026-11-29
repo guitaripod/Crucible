@@ -12,12 +12,16 @@ public final class SidebarView: View {
         public var title: String
         public var symbol: Symbol
         public var shortcut: String?
+        /// How far down a tree the row sits: 0 for a destination, 1 for one that belongs to the destination above it,
+        /// drawn indented under a line that joins them.
+        public var level: Int
 
-        public init(id: String, title: String, symbol: Symbol, shortcut: String? = nil) {
+        public init(id: String, title: String, symbol: Symbol, shortcut: String? = nil, level: Int = 0) {
             self.id = id
             self.title = title
             self.symbol = symbol
             self.shortcut = shortcut
+            self.level = level
         }
     }
 
@@ -65,6 +69,9 @@ public final class SidebarView: View {
     private let scroller = ScrollView(axis: .vertical)
     private var rows: [SidebarRow] = []
     private var headings: [(title: String, y: Float)] = []
+    private var branches: [(top: Float, bottom: Float)] = []
+    /// Whether the selected row is to be scrolled into view once the rows have their places.
+    private var revealsSelection = false
     private var badges: [String: Int] = [:]
 
     public override init(frame: Rect = .zero) {
@@ -96,6 +103,8 @@ public final class SidebarView: View {
     public func select(_ id: String?) {
         selectedID = id
         rows.forEach { $0.isSelected = $0.item.id == id }
+        revealsSelection = id != nil
+        setNeedsLayout()
     }
 
     /// Where `id`'s row sits in window points, for a menu it opens.
@@ -144,6 +153,7 @@ public final class SidebarView: View {
         scroller.frame = Rect(x: 0, y: top, width: bounds.width, height: max(bounds.height - top - footerHeight, 0))
         var y: Float = 0
         headings = []
+        branches = []
         var rowIndex = 0
         for (index, section) in sections.enumerated() {
             if index > 0 { y += metrics.tv(isCollapsed ? 20 : 26) }
@@ -151,19 +161,44 @@ public final class SidebarView: View {
                 headings.append((title, top + y))
                 y += metrics.tv(52)
             }
-            for _ in section.items {
-                rows[rowIndex].frame = Rect(x: pad, y: y, width: bounds.width - pad * 2, height: rowHeight)
-                y += rowHeight
+            var branchTop: Float?
+            for item in section.items {
+                let height = item.level > 0 ? metrics.tv(64) : rowHeight
+                rows[rowIndex].frame = Rect(x: pad, y: y, width: bounds.width - pad * 2, height: height)
+                if item.level > 0, !isCollapsed {
+                    branchTop = branchTop ?? y
+                    if let top = branchTop { branches.append((top, y + height / 2)) }
+                } else {
+                    branchTop = nil
+                }
+                y += height
                 rowIndex += 1
             }
         }
+        branches = Self.joined(branches)
         scroller.contentLength = y + metrics.tv(12)
+        if revealsSelection {
+            revealsSelection = false
+            if let row = rows.first(where: { row in row.isSelected && !footer.contains { $0.id == row.item.id } }) {
+                scroller.reveal(row.frame, of: row, animated: false)
+            }
+        }
         var footerY = bounds.height - footerHeight + metrics.tv(12)
         while rowIndex < rows.count {
             rows[rowIndex].frame = Rect(x: pad, y: footerY, width: bounds.width - pad * 2, height: rowHeight)
             footerY += rowHeight
             rowIndex += 1
         }
+    }
+
+    /// The line down each run of rows that belong to the one above. Every row of a run comes in with the run's top, and the
+    /// run's line ends at the middle of its last row.
+    private static func joined(_ spans: [(top: Float, bottom: Float)]) -> [(top: Float, bottom: Float)] {
+        var runs: [(top: Float, bottom: Float)] = []
+        for span in spans {
+            if let last = runs.last, last.top == span.top { runs[runs.count - 1].bottom = span.bottom } else { runs.append(span) }
+        }
+        return runs
     }
 
     public override func draw(_ context: inout DrawContext) {
@@ -174,6 +209,11 @@ public final class SidebarView: View {
         guard let scale = window?.scale else { return }
         let offset = scroller.offset
         context.clipped(to: scroller.frame) { inner in
+            let lineX = theme.metrics.tv(20 + 18 + 17)
+            for branch in branches {
+                inner.fill(Rect(x: lineX, y: scroller.frame.y + branch.top - offset, width: max(theme.metrics.tv(2), 1), height: branch.bottom - branch.top),
+                           color: palette.label.withAlpha(0.14))
+            }
             for heading in headings {
                 let layout = TextLayout(heading.title.uppercased(), font: theme.type.caption2, maxWidth: bounds.width - theme.metrics.tv(64), maxLines: 1,
                                         scale: scale)
@@ -260,8 +300,9 @@ final class SidebarRow: View {
         if focusShown {
             context.stroke(bounds, radius: radius, width: max(metrics.tv(3), 1.5), color: palette.accent)
         }
-        let side = metrics.tv(34)
-        let symbolX = isCollapsed ? (bounds.width - side) / 2 : metrics.tv(18)
+        let isChild = item.level > 0
+        let side = metrics.tv(isChild ? 30 : 34)
+        let symbolX = isCollapsed ? (bounds.width - side) / 2 : metrics.tv(18) + metrics.tv(36) * Float(item.level) + (isChild ? metrics.tv(2) : 0)
         let tint = isSelected ? palette.accentText : palette.label
         context.symbol(item.symbol, in: Rect(x: symbolX, y: bounds.midY - side / 2, width: side, height: side), color: tint)
         guard !isCollapsed else {
@@ -274,7 +315,7 @@ final class SidebarRow: View {
         }
         let badgeRoom = badgeWidth + (badge == nil ? 0 : metrics.tv(12))
         let x = symbolX + side + metrics.tv(20)
-        let title = TextLayout(item.title, font: isSelected ? theme.type.cardTitle : theme.type.body, maxWidth: bounds.width - x - metrics.tv(12) - badgeRoom,
+        let title = TextLayout(item.title, font: isSelected ? theme.type.cardTitle : (isChild ? theme.type.callout : theme.type.body), maxWidth: bounds.width - x - metrics.tv(12) - badgeRoom,
                                maxLines: 1, scale: scale)
         context.text(title, at: Point(x: x, y: ((bounds.height - title.size.height) / 2 * scale).rounded() / scale), color: isSelected ? palette.label : palette.label)
         if let badge, badge > 0 {

@@ -20,6 +20,7 @@ final class WebHomeScreen: ScreenView, Reloadable {
     private let shortsShelf = ShelfView(header: SectionHeader(title: WebShortsCopy.title), style: WebCards.shortStyle)
     private let recommendedShelf = ShelfView(header: SectionHeader(title: WebCopy.recommended, hasSeeAll: true), style: .episode)
     private let laterShelf = ShelfView(header: SectionHeader(title: WebCopy.watchLater, hasSeeAll: true), style: .episode)
+    private let historyShelf = ShelfView(header: SectionHeader(title: WebHistoryCopy.recent, hasSeeAll: true), style: .episode)
     private let channelShelf = ShelfView(header: SectionHeader(title: WebCopy.channels), style: .person)
     private let state = StateView()
     private var entries: [String: WebEntry] = [:]
@@ -39,7 +40,7 @@ final class WebHomeScreen: ScreenView, Reloadable {
         state.isHidden = true
         page.onScroll = { [weak self] offset in self?.rootView?.contentScrolled(offset: offset) }
         chips.onSelect = { [weak self] chip in self?.choose(chip.id) }
-        for shelf in [continueShelf, feedShelf, recommendedShelf, laterShelf] {
+        for shelf in [continueShelf, feedShelf, recommendedShelf, laterShelf, historyShelf] {
             shelf.onActivate = { [weak self] card in
                 guard let self, let entry = self.entries[card.id] else { return }
                 WebActions.open(entry, from: self)
@@ -63,8 +64,9 @@ final class WebHomeScreen: ScreenView, Reloadable {
             guard let self, let entry = self.entries[card.id] else { return }
             WebActions.presentMenu(for: entry, at: point, in: self)
         }
-        feedShelf.onSeeAll = { [weak self] in self?.rootView?.push(WebScreens.feed()) }
-        laterShelf.onSeeAll = { [weak self] in self?.rootView?.push(WebScreens.watchLater()) }
+        feedShelf.onSeeAll = { [weak self] in self?.rootView?.open(.subscriptions) }
+        laterShelf.onSeeAll = { [weak self] in self?.rootView?.open(.watchLater) }
+        historyShelf.onSeeAll = { [weak self] in self?.rootView?.open(.history) }
         recommendedShelf.onSeeAll = { [weak self] in self?.rootView?.push(WebScreens.account(":ytrec", title: WebCopy.recommended)) }
         channelShelf.onActivate = { [weak self] card in
             guard let self, let channel = self.channel(for: card) else { return }
@@ -109,7 +111,7 @@ final class WebHomeScreen: ScreenView, Reloadable {
 
     override var preferredFocusView: View? {
         if !state.isHidden { return state }
-        return [continueShelf, feedShelf, shortsShelf, recommendedShelf, laterShelf, channelShelf].first { $0.superview != nil && !$0.items.isEmpty } ?? chips
+        return [continueShelf, feedShelf, shortsShelf, recommendedShelf, laterShelf, historyShelf, channelShelf].first { $0.superview != nil && !$0.items.isEmpty } ?? chips
     }
 
     override func screenDidAppear() {
@@ -193,6 +195,7 @@ final class WebHomeScreen: ScreenView, Reloadable {
         shortsShelf.setItems(shorts.prefix(30).map { WebCards.card($0, upright: true) })
         fill(recommendedShelf, with: Array(recommended.prefix(24)))
         fill(laterShelf, with: Array(later.prefix(24)))
+        fill(historyShelf, with: library.history.prefix(24).map(\.entry))
         channelShelf.setItems(channels.map { WebCards.card($0) })
         let unread = WebService.shared.notificationUnreadCount
         var listed: [ChipRowView.Chip] = [
@@ -208,6 +211,7 @@ final class WebHomeScreen: ScreenView, Reloadable {
         }
         if WebSettings.cookiesBrowser != nil {
             listed.append(.init(id: "account.later", title: String(localized: "Account Watch Later", comment: "YouTube chip: the signed-in account's own Watch Later list"), symbol: "person.crop.circle"))
+            listed.append(.init(id: "account.history", title: WebHistoryCopy.accountTitle, symbol: "person.crop.circle"))
             listed.append(.init(id: "account.liked", title: String(localized: "Liked Videos", comment: "YouTube chip: the signed-in account's liked videos"), symbol: "hand.thumbsup"))
         }
         listed.append(.init(id: "settings", title: String(localized: "Settings"), symbol: "gearshape"))
@@ -217,19 +221,20 @@ final class WebHomeScreen: ScreenView, Reloadable {
         heading.summary = channels.isEmpty ? nil : (channels.count == 1 ? String(localized: "1 channel", comment: "Count of followed channels")
                                                                         : String(localized: "\(channels.count) channels", comment: "Count of followed channels"))
         var sections: [View] = [heading, chips]
-        for shelf in [continueShelf, feedShelf, shortsShelf, recommendedShelf, laterShelf, channelShelf] where !shelf.items.isEmpty { sections.append(shelf) }
+        for shelf in [continueShelf, feedShelf, shortsShelf, recommendedShelf, laterShelf, historyShelf, channelShelf] where !shelf.items.isEmpty { sections.append(shelf) }
         page.setSections(sections)
         page.setNeedsLayout()
     }
 
     private func choose(_ id: String) {
         switch id {
-        case "notifications": rootView?.push(WebNotificationsScreen())
+        case "notifications": rootView?.open(.notifications)
         case "link": rootView?.presentOpenLink()
         case "search": rootView?.select("search")
-        case "history": rootView?.push(WebScreens.history())
-        case "later": rootView?.push(WebScreens.watchLater())
-        case "downloads": rootView?.push(WebScreens.downloads())
+        case "history": rootView?.open(.history)
+        case "later": rootView?.open(.watchLater)
+        case "downloads": rootView?.open(.downloads)
+        case "account.history": rootView?.push(WebHistoryScreen(source: .account))
         case "account.later": rootView?.push(WebWatchLaterScreen(source: .account))
         case "account.liked": rootView?.push(WebScreens.account(":ytfav", title: String(localized: "Liked Videos", comment: "YouTube chip: the signed-in account's liked videos")))
         case "settings": rootView?.push(WebSettingsScreen())
@@ -299,12 +304,6 @@ enum WebScreens {
 
     static func watchLater() -> WebWatchLaterScreen {
         WebWatchLaterScreen()
-    }
-
-    static func history() -> WebListScreen {
-        WebListScreen(title: String(localized: "History"), empty: .init(symbol: "clock.arrow.circlepath", message: String(localized: "Videos you watch show up here.", comment: "Empty web history"))) { _ in
-            WebService.shared.library.history.map(\.entry)
-        }
     }
 
     /// The videos saved to this machine, which play from their files.

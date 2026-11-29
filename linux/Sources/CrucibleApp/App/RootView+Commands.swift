@@ -26,8 +26,10 @@ extension RootView {
             let extra = tab.id == "search" ? [KeyName.chord(KeyName.ctrl, "F"), "/"] : []
             return AppCommand(tab.title, keys: [KeyName.chord(KeyName.ctrl, "\(index + 1)")] + extra) { [weak self] in self?.select(tab.id) }
         }
+        let history = Self.showsWeb ? [AppCommand(WebHistoryCopy.title, keys: [KeyName.chord(KeyName.ctrl, "H")]) { [weak self] in self?.open(.history) }] : []
         return AppCommandGroup(title: String(localized: "Go"), commands: tabs + [
             AppCommand(WebCopy.openLink, keys: [KeyName.chord(KeyName.ctrl, "L")]) { [weak self] in self?.presentOpenLink() },
+        ] + history + [
             AppCommand(String(localized: "Back"), keys: [KeyName.chord(KeyName.alt, KeyName.left), KeyName.esc]) { [weak self] in _ = self?.handleBack() },
             AppCommand(AppCommandCopy.forward, keys: [KeyName.chord(KeyName.alt, KeyName.right)]) { [weak self] in _ = self?.handleForward() },
         ], inMenu: true)

@@ -146,7 +146,7 @@ The desk is the main room (D4). Every screen is designed and judged with a mouse
 
 #### The Desktop layout's sidebar
 
-The Desktop layout navigates from a sidebar down the window's leading edge instead of the floating tab bar: Back and Forward at its head (Alt+Left and Alt+Right, the mouse's side buttons), Home and Search, every library (the tab bar's More folds into the list), You, and Settings and the app's menu at its foot (the menu cascades into Go, View, Media and Settings). Ctrl with a number picks destinations in the order they show; Ctrl+B, or a window narrower than about 1140 points, narrows it to a rail of symbols named in tooltips. Pages no longer leave room for a floating bar at their top.
+The Desktop layout navigates from a sidebar down the window's leading edge instead of the floating tab bar: Back and Forward at its head (Alt+Left and Alt+Right, the mouse's side buttons), Home and Search, every library (the tab bar's More folds into the list), Live TV, YouTube with its own places hanging under it on a line (Subscriptions, History, Watch Later, Notifications, Downloads: `WebDestination`, one case to add a place), You, and Settings and the app's menu at its foot (the menu cascades into Go, View, Media and Settings). Ctrl with a number picks destinations in the order they show, not the places under YouTube, which have their chips, the shoulder buttons and Ctrl+H for History; Ctrl+B, or a window narrower than about 1140 points, narrows it to a rail of symbols named in tooltips. Pages no longer leave room for a floating bar at their top.
 
 ### 5.6 Type and symbols
 
@@ -415,6 +415,8 @@ Followed channels, Watch Later, progress, downloads and what the inbox has read 
 
 With Settings › Web Video › Add to Account History on and a browser signed in, the account's own watch history on the site follows what the viewer watches here, as its own player would report it (`WebAccountHistory`, `YouTubeWatchSession`). Ten seconds into a video the site hears that it began, which puts it in the history; it then hears where the viewer is on the player's own schedule (the site names it in the video's answer: 10, 20 and 30 seconds in, then every 40) and once more when the player closes, so a video left half way shows its progress bar on every device and one watched to its last stretch counts as watched whole. Only what was played is reported: a pause says nothing, a seek begins a new stretch, and a video closed inside ten seconds is not reported at all. Downloaded videos report too, and a Short watched most of the way is reported as watched. A viewing is written to `web/account-history.json` before it is sent and struck out when the site took it, so a quit, a crash or a network that was down loses nothing: it goes on the next launch, and again whenever a later send works. After a failed send the next waits a minute and a half (half an hour when the browser is signed out), and a viewing older than a week is let go, since the site would date it today. Marking a video watched or unwatched by hand stays on this machine.
 
+The History (`WebHistoryScreen`, Ctrl+H, YouTube's own place in the sidebar and a Recently Watched row on the YouTube page) is laid out by when each video was watched: Today, Yesterday, each weekday of the week before, then a month at a time (`WebHistoryGuide`, which does the grouping, the filters and the search, apart from the screen so it is tested). A day shows three lines of cards and a month two until Show All opens them; each section's header says how many videos and how long they were watched, and each card its time of day (its date, from a month back) and how much is left of a video not finished, with the progress bar. Chips beside Resume, which plays what was left half way one video after another, filter the list (All, In Progress, Watched, Shorts), search it by the words of a title or a channel (Ctrl+F, or typing on the page), clear Today, what is older than thirty days or everything with an Undo until the page is left, and, with a browser signed in, open the account's own history as read from the site (`:ythistory`).
+
 ### 14.5 What leaves the machine
 
 | To | What | When |
@@ -428,7 +430,7 @@ With Settings › Web Video › Add to Account History on and a browser signed i
 
 ### 14.6 Testing
 
-`CrucibleWebTests` (71 tests) reads fixtures cut from real yt-dlp answers with every stream address replaced, since those carry the address of the machine that asked. `CRUCIBLE_PLAY_LINK=<address>` plays one link in a bare player for headless checks, and `linux/scripts/mock-session.sh` shows the destination beside the mock library. With `CRUCIBLE_OPEN_LINK=https://www.youtube.com/shorts/<id>` the mock session opens the Shorts player, which `--capture` then drives with keys, the pointer, the wheel and the virtual gamepad.
+`CrucibleWebTests` (78 tests) reads fixtures cut from real yt-dlp answers with every stream address replaced, since those carry the address of the machine that asked. `CRUCIBLE_PLAY_LINK=<address>` plays one link in a bare player for headless checks, and `linux/scripts/mock-session.sh` shows the destination beside the mock library. With `CRUCIBLE_OPEN_LINK=https://www.youtube.com/shorts/<id>` the mock session opens the Shorts player, which `--capture` then drives with keys, the pointer, the wheel and the virtual gamepad.
 
 ### 14.7 Shorts
 

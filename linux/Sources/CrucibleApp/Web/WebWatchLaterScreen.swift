@@ -349,7 +349,7 @@ final class WebWatchLaterScreen: ScreenView, Reloadable {
 
 /// A status line kept in from the screen's side margins, as tall as its text.
 @MainActor
-private final class MarginedStatusView: View {
+final class MarginedStatusView: View {
     private let line = StatusLineView()
 
     override init(frame: Rect = .zero) {

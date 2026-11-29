@@ -26,6 +26,17 @@ extension RootView {
         }
     }
 
+    /// Opens one of the YouTube places: its own entry in the sidebar when there is one, otherwise a page on the YouTube tab.
+    func open(_ destination: WebDestination) {
+        closePlayer()
+        if usesSidebar {
+            select(destination.id)
+        } else {
+            select(Self.webID)
+            push(destination.makeScreen())
+        }
+    }
+
     /// Plays the video at `url`; a link to a Short opens the Shorts player on it, its channel's other Shorts after it.
     private func playLink(_ url: String, start: Double?) {
         guard WebService.shared.isAvailable || WebService.shared.locateTool() else {

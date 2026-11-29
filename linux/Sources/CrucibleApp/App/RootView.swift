@@ -82,12 +82,12 @@ final class RootView: View, WindowRestoration.Restorable {
     private func updateWebBadge() {
         guard Self.showsWeb else {
             tabBar.setBadge(nil, for: Self.webID)
-            sidebar.setBadge(nil, for: Self.webID)
+            sidebar.setBadge(nil, for: WebDestination.notifications.id)
             return
         }
         let unread = WebService.shared.notificationUnreadCount
         tabBar.setBadge(unread, for: Self.webID)
-        sidebar.setBadge(unread, for: Self.webID)
+        sidebar.setBadge(unread, for: WebDestination.notifications.id)
     }
 
     /// The YouTube destination's name among the tabs.
@@ -109,9 +109,16 @@ final class RootView: View, WindowRestoration.Restorable {
     /// Every library, the tab bar's and More's, each its own destination in the sidebar.
     private var allLibraries: [PlexDirectory] { libraryLayout.tabs + libraryLayout.overflow }
 
-    /// The destinations in the order the layout shows them, which Ctrl with a number and the shoulder buttons follow:
-    /// the tab bar's, or the sidebar's (Home, Search, the libraries, You).
+    /// The destinations in the order the layout shows them, which Ctrl with a number follows: the tab bar's, or the
+    /// sidebar's (Home, Search, the libraries, You) without the places that hang under a destination.
     var destinations: [TabBarView.Tab] {
+        guard usesSidebar else { return tabBar.tabs }
+        return sidebar.sections.flatMap(\.items).filter { $0.level == 0 }.map { TabBarView.Tab(id: $0.id, title: $0.title, symbol: $0.symbol) }
+    }
+
+    /// Every destination, the places under a destination included, which the shoulder buttons step through and a window
+    /// is restored to.
+    private var allDestinations: [TabBarView.Tab] {
         guard usesSidebar else { return tabBar.tabs }
         return sidebar.sections.flatMap(\.items).map { TabBarView.Tab(id: $0.id, title: $0.title, symbol: $0.symbol) }
     }
@@ -132,16 +139,18 @@ final class RootView: View, WindowRestoration.Restorable {
             sections.append(.init(title: LiveTVCopy.title, items: [.init(id: Self.liveID, title: LiveTVCopy.guide, symbol: "antenna.radiowaves.left.and.right")]))
         }
         if Self.showsWeb {
+            let places = WebDestination.allCases.map { SidebarView.Item(id: $0.id, title: $0.title, symbol: $0.symbol, level: 1) }
             sections.append(.init(title: String(localized: "Web", comment: "Sidebar section holding video from the web"),
-                                  items: [.init(id: Self.webID, title: WebCopy.destination, symbol: "play.rectangle")]))
+                                  items: [.init(id: Self.webID, title: WebCopy.destination, symbol: "play.rectangle")] + places))
         }
         sections.append(.init(items: [.init(id: "you", title: String(localized: "You"), symbol: "person.crop.circle")]))
         var numbered = 0
         sidebar.sections = sections.map { section in
             var section = section
             section.items = section.items.map { item in
-                numbered += 1
                 var item = item
+                guard item.level == 0 else { return item }
+                numbered += 1
                 var keys = numbered <= 9 ? [KeyName.chord(KeyName.ctrl, "\(numbered)")] : []
                 if item.id == "search" { keys.append(KeyName.chord(KeyName.ctrl, "F")) }
                 item.shortcut = keys.isEmpty ? nil : keys.joined(separator: ", ")
@@ -198,7 +207,7 @@ final class RootView: View, WindowRestoration.Restorable {
             remembersWindow = true
             if !DemoMode.shared.isActive { WindowRestoration.track(self) }
         }
-        guard !DemoMode.shared.isActive, let state, (tabBar.tabs + destinations).contains(where: { $0.id == state.tab }) else { return }
+        guard !DemoMode.shared.isActive, let state, (tabBar.tabs + allDestinations).contains(where: { $0.id == state.tab }) else { return }
         select(state.tab)
         if let route = state.route { push(DetailScreen.make(api: payload.api, route: route)) }
     }
@@ -240,7 +249,9 @@ final class RootView: View, WindowRestoration.Restorable {
     private func makeStack(for id: String) -> NavigationView {
         if let existing = stacks[id] { return existing }
         let screen: ScreenView
-        if id.hasPrefix("library-"), let directory = allLibraries.first(where: { "library-\($0.key ?? "")" == id }) {
+        if let destination = WebDestination(id: id) {
+            screen = destination.makeScreen()
+        } else if id.hasPrefix("library-"), let directory = allLibraries.first(where: { "library-\($0.key ?? "")" == id }) {
             screen = LibraryScreen(api: payload.api, directory: directory)
         } else if id == "more" {
             screen = MoreScreen(api: payload.api, libraries: libraryLayout.overflow)
@@ -287,7 +298,7 @@ final class RootView: View, WindowRestoration.Restorable {
     /// The next or the previous tab (a gamepad's shoulder buttons, Ctrl with Page Down or Page Up), stopping at the ends
     /// as the tvOS tab bar does.
     private func stepTab(forward: Bool) {
-        let ids = destinations.map(\.id)
+        let ids = allDestinations.map(\.id)
         guard let index = ids.firstIndex(of: currentID) else { return }
         let next = index + (forward ? 1 : -1)
         guard ids.indices.contains(next) else { return }
@@ -378,12 +389,20 @@ final class RootView: View, WindowRestoration.Restorable {
         if (event.key == Key.character("f") && event.modifiers == .control) || (event.key == Key.character("/") && event.modifiers.isEmpty) {
             if !isCovered, let settings = current?.top as? SettingsScreen, settings.focusSearch() { return true }
             if !isCovered, let live = current?.top as? LiveTVScreen, live.focusSearch() { return true }
+            if !isCovered, let history = current?.top as? WebHistoryScreen {
+                history.beginSearch()
+                return true
+            }
             select("search")
             return true
         }
         if let typed = event.typedText, !isCovered, !typed.trimmingCharacters(in: .whitespaces).isEmpty {
             if let settings = current?.top as? SettingsScreen, settings.beginSearch(with: typed) { return true }
             if let live = current?.top as? LiveTVScreen, live.beginSearch(with: typed) { return true }
+            if let history = current?.top as? WebHistoryScreen {
+                history.beginSearch(with: typed)
+                return true
+            }
             select("search")
             (stacks["search"]?.top as? SearchScreen)?.begin(with: typed)
             return true
@@ -419,6 +438,10 @@ final class RootView: View, WindowRestoration.Restorable {
         }
         if event.key == Key.character("w") && event.modifiers == .control {
             onCloseWindow?()
+            return true
+        }
+        if event.key == Key.character("h") && event.modifiers == .control, Self.showsWeb, !isCovered {
+            open(.history)
             return true
         }
         if event.key == Key.character("b") && event.modifiers == .control, usesSidebar, !isCovered {
