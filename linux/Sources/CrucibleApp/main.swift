@@ -4,6 +4,7 @@ import CrucibleUI
 import CrucibleWeb
 import Foundation
 import Kiln
+import MidgarCore
 
 enum CrucibleLinux {
     static let version = "2.16.0"
@@ -120,6 +121,8 @@ func runCrucible() -> Int32 {
     coordinator.allWindows.forEach { $0.close() }
     let deadline = Window.now() + 2
     loop.run(timeoutMilliseconds: 16) { PlayerScreen.pendingStop == nil || Window.now() > deadline }
+    let kept = GPU.shutDownAll()
+    if kept > 0 { MidgarLog.notice("\(kept) GPU device(s) left to the driver at exit: a player still decodes on them", category: .playback) }
     instance?.close()
     return 0
 }

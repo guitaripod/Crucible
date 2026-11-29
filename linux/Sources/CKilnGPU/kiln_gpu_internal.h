@@ -1,6 +1,8 @@
 #ifndef KILN_GPU_INTERNAL_H
 #define KILN_GPU_INTERNAL_H
 
+#include <pthread.h>
+#include <stdatomic.h>
 #include <vulkan/vulkan.h>
 #include <libplacebo/dispatch.h>
 #include <libplacebo/renderer.h>
@@ -42,6 +44,9 @@ struct kiln_gpu {
     bool vertex_ready;
     float output_gain;
     bool sdr_output;
+    pthread_rwlock_t lock;
+    bool shut_down;
+    atomic_int videos;
 };
 
 #endif

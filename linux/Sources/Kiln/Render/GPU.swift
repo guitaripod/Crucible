@@ -159,6 +159,11 @@ public final class GPU {
 
     let handle: OpaquePointer
     public let deviceName: String
+    private static var live: [Weak] = []
+
+    private struct Weak {
+        weak var gpu: GPU?
+    }
 
     public init(display: OpaquePointer?, surface: OpaquePointer?) throws(RenderError) {
         var error = [CChar](repeating: 0, count: 256)
@@ -167,6 +172,7 @@ public final class GPU {
         }
         self.handle = handle
         deviceName = String(cString: kiln_gpu_device_name(handle))
+        Self.remember(self)
     }
 
     /// The device with a FIFO swapchain on an X11 window (`xcbConnection` is its `xcb_connection_t`).
@@ -177,6 +183,7 @@ public final class GPU {
         }
         self.handle = handle
         deviceName = String(cString: kiln_gpu_device_name(handle))
+        Self.remember(self)
     }
 
     public var vulkanHandles: VulkanHandles { VulkanHandles(raw: kiln_gpu_vulkan_handles(handle)) }
@@ -327,6 +334,26 @@ public final class GPU {
     /// Lets go of the window surface before its Wayland connection closes.
     public func releaseSurface() {
         kiln_gpu_release_surface(handle)
+    }
+
+    /// Frees every device still alive, for the end of the app (`kiln_gpu_shut_down`); nothing draws on them afterwards.
+    /// Returns how many could not go because a player still decodes on them.
+    @discardableResult
+    public static func shutDownAll() -> Int {
+        let gpus = live.compactMap(\.gpu)
+        live.removeAll()
+        return gpus.filter { !$0.shutDown() }.count
+    }
+
+    /// Frees this device now (`kiln_gpu_shut_down`); false, keeping it, while a player still decodes on it.
+    @discardableResult
+    public func shutDown() -> Bool {
+        kiln_gpu_shut_down(handle)
+    }
+
+    private static func remember(_ gpu: GPU) {
+        live.removeAll { $0.gpu == nil }
+        live.append(Weak(gpu: gpu))
     }
 
     isolated deinit {

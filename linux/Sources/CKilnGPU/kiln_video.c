@@ -24,6 +24,7 @@ struct kiln_video {
     bool nvidia;
     bool h264_off_vulkan;
     VkPhysicalDeviceFeatures2 features;
+    kiln_gpu *gpu;
 };
 
 enum { OBSERVE_POSITION = 1, OBSERVE_DURATION, OBSERVE_PAUSE, OBSERVE_BUFFERING, OBSERVE_CACHE, OBSERVE_WIDTH, OBSERVE_HEIGHT,
@@ -107,6 +108,8 @@ static const char *preferred_hwdec_interop(kiln_gpu *g) {
 
 kiln_video *kiln_video_create(kiln_gpu *g, char *error, size_t error_size) {
     kiln_video *v = calloc(1, sizeof(*v));
+    v->gpu = g;
+    atomic_fetch_add(&g->videos, 1);
     v->wakeup = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
     v->nvidia = is_nvidia(g);
     v->mpv = mpv_create();
@@ -184,6 +187,7 @@ void kiln_video_destroy(kiln_video *v) {
     if (v->render) mpv_render_context_free(v->render);
     if (v->mpv) mpv_terminate_destroy(v->mpv);
     if (v->wakeup >= 0) close(v->wakeup);
+    atomic_fetch_sub(&v->gpu->videos, 1);
     free(v);
 }
 

@@ -55,6 +55,11 @@ void kiln_gpu_set_output(kiln_gpu *gpu, float gain, bool sdr);
 /** The same on an X11 window (`connection` is its `xcb_connection_t`), presenting FIFO since X11 has no frame callbacks. */
 kiln_gpu *kiln_gpu_create_xcb(void *connection, uint32_t window, char *error, size_t error_size);
 void kiln_gpu_destroy(kiln_gpu *gpu);
+/** Frees the Vulkan device and everything on it now, while the app quits, instead of leaving it to the driver's exit
+ * handler: on NVIDIA that handler frees it in one call that holds the GPU for a tenth of a second or more, freezing the
+ * compositor and the pointer with it. Textures created, uploaded or destroyed afterwards, from any thread, are refused
+ * or only forgotten. False, leaving the device as it is, while an mpv player still decodes on it. */
+bool kiln_gpu_shut_down(kiln_gpu *gpu);
 /** Destroys the swapchain and the Vulkan surface, so the Wayland connection under them can close while the device
  * lives on until its last texture goes. Presenting afterwards does nothing. */
 void kiln_gpu_release_surface(kiln_gpu *gpu);

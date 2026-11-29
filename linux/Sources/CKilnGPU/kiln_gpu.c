@@ -131,6 +131,7 @@ typedef struct {
 
 static kiln_gpu *create(kiln_surface_target target, char *error, size_t error_size) {
     kiln_gpu *g = calloc(1, sizeof(*g));
+    pthread_rwlock_init(&g->lock, NULL);
     g->output_gain = 1;
     g->log = pl_log_create(PL_API_VER, pl_log_params(.log_cb = pl_log_color, .log_level = getenv("KILN_PL_TRACE") ? PL_LOG_TRACE : getenv("KILN_PL_DEBUG") ? PL_LOG_DEBUG : PL_LOG_WARN));
     bool wayland = target.surface != NULL;
@@ -207,26 +208,52 @@ kiln_gpu *kiln_gpu_create_xcb(void *connection, uint32_t window, char *error, si
     return create((kiln_surface_target) { .connection = connection, .window = window }, error, error_size);
 }
 
-void kiln_gpu_destroy(kiln_gpu *g) {
-    if (!g) return;
+/** Frees everything the device holds and then the device, leaving `g` itself for the calls that come after. */
+static void release_device(kiln_gpu *g) {
     if (g->gpu) pl_gpu_finish(g->gpu);
     kiln_gpu_save_shader_cache(g);
     if (g->gpu && g->shader_cache) pl_gpu_set_cache(g->gpu, NULL);
     pl_cache_destroy(&g->shader_cache);
-    free(g->shader_cache_path);
     for (int i = 0; i < g->timer_count; i++) pl_timer_destroy(g->gpu, &g->timers[i]);
+    g->timer_count = 0;
     for (int i = 0; i < KILN_VERTEX_FRAMES; i++) pl_buf_destroy(g->gpu, &g->vertex_bufs[i]);
     pl_renderer_destroy(&g->renderer);
     pl_dispatch_destroy(&g->dispatch);
     pl_swapchain_destroy(&g->swapchain);
     pl_vulkan_destroy(&g->vulkan);
+    g->gpu = NULL;
     if (g->surface && g->instance) {
         PFN_vkDestroySurfaceKHR destroy_surface = (PFN_vkDestroySurfaceKHR) g->instance->get_proc_addr(g->instance->instance, "vkDestroySurfaceKHR");
         if (destroy_surface) destroy_surface(g->instance->instance, g->surface, NULL);
+        g->surface = VK_NULL_HANDLE;
     }
     pl_vk_inst_destroy(&g->instance);
+}
+
+void kiln_gpu_destroy(kiln_gpu *g) {
+    if (!g) return;
+    if (!g->shut_down) release_device(g);
+    free(g->shader_cache_path);
     pl_log_destroy(&g->log);
+    pthread_rwlock_destroy(&g->lock);
     free(g);
+}
+
+/** The textures the app still holds go with the device at the end, so libplacebo's reports of them as leaks are noise. */
+static void quiet_leak_reports(kiln_gpu *g) {
+    if (!getenv("KILN_PL_TRACE") && !getenv("KILN_PL_DEBUG")) pl_log_level_update(g->log, PL_LOG_ERR);
+}
+
+bool kiln_gpu_shut_down(kiln_gpu *g) {
+    if (!g || atomic_load(&g->videos) > 0) return false;
+    pthread_rwlock_wrlock(&g->lock);
+    if (!g->shut_down) {
+        quiet_leak_reports(g);
+        release_device(g);
+        g->shut_down = true;
+    }
+    pthread_rwlock_unlock(&g->lock);
+    return true;
 }
 
 void kiln_gpu_release_surface(kiln_gpu *g) {
@@ -319,7 +346,19 @@ static pl_fmt find_format(kiln_gpu *g, enum kiln_format format, bool renderable)
     return NULL;
 }
 
-kiln_tex *kiln_tex_create(kiln_gpu *g, int width, int height, enum kiln_format format, bool renderable) {
+/** Takes the device for a call that may come from any thread; false once it was shut down, the lock not held. */
+static bool enter(kiln_gpu *g) {
+    pthread_rwlock_rdlock(&g->lock);
+    if (!g->shut_down) return true;
+    pthread_rwlock_unlock(&g->lock);
+    return false;
+}
+
+static void leave(kiln_gpu *g) {
+    pthread_rwlock_unlock(&g->lock);
+}
+
+static kiln_tex *create_texture(kiln_gpu *g, int width, int height, enum kiln_format format, bool renderable) {
     pl_fmt fmt = find_format(g, format, renderable);
     if (!fmt) return NULL;
     pl_tex tex = pl_tex_create(g->gpu, pl_tex_params(
@@ -333,6 +372,13 @@ kiln_tex *kiln_tex_create(kiln_gpu *g, int width, int height, enum kiln_format f
     return t;
 }
 
+kiln_tex *kiln_tex_create(kiln_gpu *g, int width, int height, enum kiln_format format, bool renderable) {
+    if (!enter(g)) return NULL;
+    kiln_tex *t = create_texture(g, width, height, format, renderable);
+    leave(g);
+    return t;
+}
+
 /** Waits until the GPU is done with a texture that was handed to mpv: mpv's last frame into it (the semaphore's last value,
  * which mpv signals) and every use of Kiln's after it, so its view and semaphore are not destroyed under work in flight. */
 static void wait_for_handed_texture(kiln_gpu *g, kiln_tex *t) {
@@ -342,8 +388,7 @@ static void wait_for_handed_texture(kiln_gpu *g, kiln_tex *t) {
     pl_gpu_finish(g->gpu);
 }
 
-void kiln_tex_destroy(kiln_gpu *g, kiln_tex *t) {
-    if (!t) return;
+static void destroy_texture(kiln_gpu *g, kiln_tex *t) {
     if (t->semaphore) wait_for_handed_texture(g, t);
     if (t->view) {
         PFN_vkDestroyImageView destroy = (PFN_vkDestroyImageView) g->instance->get_proc_addr(g->instance->instance, "vkDestroyImageView");
@@ -354,11 +399,24 @@ void kiln_tex_destroy(kiln_gpu *g, kiln_tex *t) {
     free(t);
 }
 
+void kiln_tex_destroy(kiln_gpu *g, kiln_tex *t) {
+    if (!t) return;
+    if (!enter(g)) {
+        free(t);
+        return;
+    }
+    destroy_texture(g, t);
+    leave(g);
+}
+
 int kiln_tex_width(kiln_tex *t) { return t->tex->params.w; }
 int kiln_tex_height(kiln_tex *t) { return t->tex->params.h; }
 
 bool kiln_tex_upload(kiln_gpu *g, kiln_tex *t, const void *pixels, size_t row_bytes) {
-    return pl_tex_upload(g->gpu, pl_tex_transfer_params(.tex = t->tex, .ptr = (void *) pixels, .row_pitch = row_bytes));
+    if (!enter(g)) return false;
+    bool ok = pl_tex_upload(g->gpu, pl_tex_transfer_params(.tex = t->tex, .ptr = (void *) pixels, .row_pitch = row_bytes));
+    leave(g);
+    return ok;
 }
 
 static float half_to_float(uint16_t h) {
@@ -446,7 +504,7 @@ int kiln_readback_height(kiln_readback *r) { return r->h; }
 
 void kiln_readback_destroy(kiln_gpu *g, kiln_readback *r) {
     if (!r) return;
-    pl_buf_destroy(g->gpu, &r->buf);
+    if (!g->shut_down) pl_buf_destroy(g->gpu, &r->buf);
     free(r);
 }
 
