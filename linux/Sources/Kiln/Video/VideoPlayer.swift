@@ -53,6 +53,7 @@ public final class VideoPlayer {
     private let gpu: GPU
     private weak var loop: EventLoop?
     private var raw = kiln_video_state()
+    private var isShutDown = false
 
     public init(gpu: GPU, loop: EventLoop) throws(RenderError) {
         var error = [CChar](repeating: 0, count: 256)
@@ -397,6 +398,7 @@ public final class VideoPlayer {
     }
 
     private func poll() {
+        guard !isShutDown else { return }
         let happened = kiln_video_poll(handle, &raw)
         if happened & UInt32(KILN_VIDEO_STATE) != 0 {
             var next = State()
@@ -438,6 +440,8 @@ public final class VideoPlayer {
 
     /// Stops playback and frees libmpv; the player cannot be used after.
     public func shutDown() {
+        guard !isShutDown else { return }
+        isShutDown = true
         loop?.remove(fd: kiln_video_wakeup_fd(handle))
         kiln_video_destroy(handle)
     }
