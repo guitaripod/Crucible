@@ -27,6 +27,9 @@ package struct WebWatch: Sendable, Codable, Hashable {
     package var duration: Double
     package var watchedAt: Date
     package var isFinished: Bool
+    /// The seconds of the video actually played here, which a skipped stretch and a seek do not add to; nil for a watch from
+    /// before that was kept or one brought in from the account, whose time is not known.
+    package var played: Double?
 
     /// How much of the video is behind the viewer, from 0 to 1.
     package var progress: Double {
@@ -351,16 +354,17 @@ package final class WebLibrary: @unchecked Sendable {
 
     /// Notes that `entry` was watched up to `position`; a video watched to its last stretch counts as finished and
     /// leaves Watch Later.
-    package func record(_ entry: WebEntry, position: Double, duration: Double, at date: Date = Date()) {
+    package func record(_ entry: WebEntry, position: Double, duration: Double, played: Double? = nil, at date: Date = Date()) {
         let finished = Self.isFinished(position: position, duration: duration)
         var readChanged = false
         var watchChanged = false
         change { contents in
-            let wasFinished = contents.history.first { $0.entry.id == entry.id }?.isFinished ?? false
-            if wasFinished != finished { watchChanged = true }
+            let previous = contents.history.first { $0.entry.id == entry.id }
+            if (previous?.isFinished ?? false) != finished { watchChanged = true }
             contents.history.removeAll { $0.entry.id == entry.id }
             contents.dismissed?[entry.id] = nil
-            contents.history.insert(WebWatch(entry: entry, position: max(position, 0), duration: max(duration, 0), watchedAt: date, isFinished: finished), at: 0)
+            contents.history.insert(WebWatch(entry: entry, position: max(position, 0), duration: max(duration, 0), watchedAt: date, isFinished: finished,
+                                             played: played ?? previous?.played), at: 0)
             if contents.history.count > Self.historyLimit { contents.history.removeLast(contents.history.count - Self.historyLimit) }
             if finished { contents.watchLater.removeAll { $0.id == entry.id } }
             var notifications = contents.notifications ?? WebNotificationState()
@@ -377,10 +381,10 @@ package final class WebLibrary: @unchecked Sendable {
         }
     }
 
-    /// Marks `entry` watched to its end, which takes it out of Watch Later.
+    /// Marks `entry` watched to its end, which takes it out of Watch Later. Nothing was played by that, so it adds no time.
     package func markWatched(_ entry: WebEntry, at date: Date = Date()) {
         let length = max(entry.duration ?? watch(of: entry.id)?.duration ?? 0, 1)
-        record(entry, position: length, duration: length, at: date)
+        record(entry, position: length, duration: length, played: watch(of: entry.id)?.played ?? 0, at: date)
     }
 
     package func removeFromHistory(_ id: String) {
@@ -498,7 +502,8 @@ package final class WebLibrary: @unchecked Sendable {
         let localProgress = local.isFinished ? 1 : local.progress
         let localDay = calendar.startOfDay(for: local.watchedAt)
         guard day > localDay || (day == localDay && accountProgress > localProgress + 0.05) else { return nil }
-        return WebWatch(entry: local.entry, position: position, duration: duration, watchedAt: max(local.watchedAt, item.watchedAt), isFinished: finished)
+        return WebWatch(entry: local.entry, position: position, duration: duration, watchedAt: max(local.watchedAt, item.watchedAt), isFinished: finished,
+                        played: local.played)
     }
 
     /// A position under ten seconds is a video opened by mistake, not one to carry on with.

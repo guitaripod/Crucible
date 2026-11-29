@@ -65,9 +65,16 @@ package struct WebHistoryGuide: Sendable {
         sections = built
     }
 
-    /// What a watch counts for in the time watched: the whole video once finished, how far the viewer got otherwise.
+    /// A video longer than this is taken for a stream, whose bar full says it was left running, not watched through.
+    private static let streamLength: Double = 3 * 3600
+
+    /// What a watch counts for in the time watched: the time actually played where that was kept, else how far the viewer got
+    /// (the whole video once finished); a long video whose time was not kept counts for nothing, since how much of it was
+    /// watched is not known.
     package static func watchedSeconds(of watch: WebWatch) -> Double {
-        watch.isFinished ? max(watch.duration, watch.position) : watch.position
+        if let played = watch.played { return min(played, max(watch.duration, watch.position)) }
+        if watch.duration > streamLength { return 0 }
+        return watch.isFinished ? max(watch.duration, watch.position) : watch.position
     }
 
     /// The videos begun and left, the latest first, which Resume plays one after another.

@@ -15,9 +15,9 @@ import Testing
     }
 
     private func watch(_ id: String, _ at: Date, title: String? = nil, channel: String? = nil, position: Double = 600, duration: Double = 600,
-                       finished: Bool = true, short: Bool = false) -> WebWatch {
+                       finished: Bool = true, short: Bool = false, played: Double? = nil) -> WebWatch {
         WebWatch(entry: WebEntry(id: id, url: "https://www.youtube.com/watch?v=\(id)", title: title ?? id, channel: channel, duration: duration, isShort: short),
-                 position: position, duration: duration, watchedAt: at, isFinished: finished)
+                 position: position, duration: duration, watchedAt: at, isFinished: finished, played: played)
     }
 
     private func guide(_ history: [WebWatch], _ filter: WebHistoryFilter = .all, query: String = "") -> WebHistoryGuide {
@@ -55,6 +55,18 @@ import Testing
         #expect(guide(history, query: "zzz").isEmpty)
     }
 
+    @Test func countsTheTimeActuallyPlayedNotTheWholeVideo() {
+        let history = [watch("skipped", date(11, 29), position: 590, duration: 600, played: 120), watch("whole", date(11, 29), position: 600, duration: 600, played: 600)]
+        #expect(guide(history).watchedSeconds == 720)
+    }
+
+    @Test func countsNothingForALongVideoWhoseTimeIsNotKnown() {
+        let hours = 3600.0
+        let history = [watch("stream", date(11, 29), position: 10 * hours, duration: 10 * hours), watch("half", date(11, 29), position: 5 * hours, duration: 10 * hours, finished: false),
+                       watch("seen", date(11, 29), position: 5 * hours, duration: 10 * hours, finished: false, played: 600)]
+        #expect(guide(history).watchedSeconds == 600)
+    }
+
     @Test func countsTheTimeWatchedWholeForFinishedVideosAndAsFarAsGotForTheRest() {
         let history = [watch("done", date(11, 29), position: 590, duration: 600), watch("half", date(11, 29), position: 200, duration: 900, finished: false)]
         #expect(guide(history).watchedSeconds == 800)
@@ -84,6 +96,20 @@ import Testing
         library.restoreToHistory(removed)
         #expect(library.history.map(\.entry.id) == ["c", "b", "a"])
         #expect(library.watch(of: "a")?.isFinished == true)
+    }
+
+    @Test func keepsTheTimePlayedAcrossRecordsAndAddsNoneForMarkingWatched() {
+        let library = library()
+        let day = Date(timeIntervalSince1970: 1_800_000_000)
+        library.record(entry("a"), position: 300, duration: 600, played: 280, at: day)
+        library.record(entry("a"), position: 350, duration: 600, at: day.addingTimeInterval(60))
+        #expect(library.watch(of: "a")?.played == 280)
+        library.markWatched(entry("a"), at: day.addingTimeInterval(120))
+        #expect(library.watch(of: "a")?.played == 280)
+        #expect(library.watch(of: "a")?.isFinished == true)
+        library.markWatched(entry("b"), at: day)
+        #expect(library.watch(of: "b")?.played == 0)
+        #expect(WebHistoryGuide(history: library.history).watchedSeconds == 280)
     }
 
     @Test func restoringLeavesANewerWatchOfTheSameVideoAlone() {

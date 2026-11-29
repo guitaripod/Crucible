@@ -31,6 +31,11 @@ final class WebSession {
     var sponsor: [SponsorBlock.Segment] = []
     var stills: WebStoryboardLoader?
     var savedPosition: Double = -1
+    /// The seconds played in this viewing, and the seconds played before it of a video begun earlier, which with where the
+    /// playhead was last seen make the time the History counts as watched.
+    var played: Double = 0
+    var playedBase: Double?
+    var lastPlayedPosition: Double?
     /// What this viewing tells the account's own history, once the viewer asked for that and the video is one it keeps.
     var report: WebWatchReport?
     var reportAsked = false
@@ -447,7 +452,20 @@ extension PlayerScreen {
         let now = position
         guard now > 1, force || abs(now - web.savedPosition) >= 10 else { return }
         web.savedPosition = now
-        WebService.shared.library.record(web.video.map(WebEntry.init) ?? web.playback.entry, position: now, duration: duration)
+        let library = WebService.shared.library
+        let entry = web.video.map(WebEntry.init) ?? web.playback.entry
+        if web.playedBase == nil {
+            web.playedBase = library.watch(of: entry.id).map { $0.isFinished ? 0 : ($0.played ?? $0.position) } ?? 0
+        }
+        library.record(entry, position: now, duration: duration, played: (web.playedBase ?? 0) + web.played)
+    }
+
+    /// Adds what the playhead moved on by since the last look to the time played, unless it jumped (a seek) or stood still.
+    func trackWebPlayed() {
+        guard let web, let state = player?.state, !state.isPaused, !state.isSeeking, !web.isReplacing, state.duration > 0 else { return }
+        let now = position
+        if let last = web.lastPlayedPosition, now > last, now - last <= 3 { web.played += now - last }
+        web.lastPlayedPosition = now
     }
 
     /// Tells the account's own history where the viewer is, when they asked for that: it hears of the video a few seconds

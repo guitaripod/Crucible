@@ -342,6 +342,7 @@ extension PlayerScreen {
         } else if stream != nil, player?.state.isSeeking == false {
             positionAtLastBeat = position
         }
+        trackWebPlayed()
         saveWebProgress()
         reportWebWatch()
         checkSleepTimer()
