@@ -460,6 +460,21 @@ enum SharedGPU {
         sidebar.removeFromSuperview()
     }
 
+    @Test func aSidebarScrollsToTheSelectedPlaceUnderADestination() {
+        let sidebar = SidebarView()
+        let places = (1...12).map { SidebarView.Item(id: "place\($0)", title: "Place \($0)", symbol: "clock", level: 1) }
+        sidebar.sections = [.init(items: [.init(id: "web", title: "Web", symbol: "play.rectangle")] + places)]
+        sidebar.footer = [.init(id: "settings", title: "Settings", symbol: "gearshape")]
+        sidebar.select("place12")
+        sidebar.frame = Rect(x: 0, y: 0, width: sidebar.width, height: 720)
+        window.contentView.addSubview(sidebar)
+        window.render()
+        guard let place = sidebar.frameOfRow("place12"), let settings = sidebar.frameOfRow("settings") else { Issue.record("rows missing"); return }
+        #expect(place.maxY <= settings.minY, "the selected place is scrolled above the footer")
+        #expect(place.minY >= 0)
+        sidebar.removeFromSuperview()
+    }
+
     @Test func theActivityCalendarAndTheClockNameWhatIsUnderThePointer() {
         let heatmap = ContributionHeatmapView()
         heatmap.configure(columns: 4, lastDayIndex: 27, cells: [.init(column: 1, row: 2, level: 3)], monthLabels: [], animate: false)
