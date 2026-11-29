@@ -30,6 +30,8 @@ package final class PlaybackReporter {
     /// The tail of the report chain: every report awaits the one before it.
     private var pending: Task<Void, Never>?
     private var isStopped = false
+    /// Whether reports are held back while the player that came back from an absence asks the server what happened meanwhile.
+    private var isHolding = false
 
     package init(
         api: APIClient,
@@ -91,7 +93,7 @@ package final class PlaybackReporter {
 
     /// Puts a report at the end of the chain, so it leaves after every report made before it.
     private func enqueue(state: String, position: Double) {
-        guard !isStopped else { return }
+        guard !isStopped, !isHolding else { return }
         let previous = pending
         let api = api
         let ratingKey = ratingKey
@@ -139,6 +141,31 @@ package final class PlaybackReporter {
             api: api, ratingKey: ratingKey, state: state, position: position,
             durationMs: durationMs, resumeStore: resumeStore, server: server
         )
+    }
+
+    /// Drops every report the player's own observers make until `releaseReports`: a player back from an absence reads a place the
+    /// server may have moved past, and the pause and rebuild it goes through would otherwise tell the server that place first.
+    package func holdReports() {
+        isHolding = true
+    }
+
+    package func releaseReports() {
+        isHolding = false
+    }
+
+    /// Ends reporting without a stop: the item was finished elsewhere while this player was away, and any position it sent would
+    /// put a stale place back on a watched item.
+    package func abandon() {
+        guard !isStopped else { return }
+        isStopped = true
+        isHolding = false
+        if let token = timeObserverToken, let player {
+            player.removeTimeObserver(token)
+        }
+        timeObserverToken = nil
+        statusObservation = nil
+        pending?.cancel()
+        pending = nil
     }
 
     private func currentPosition() -> Double? {

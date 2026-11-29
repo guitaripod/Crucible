@@ -97,7 +97,9 @@ extension PlaybackSession {
         awaySince = nil
         awayDetector.reset(at: now())
         returnedAt = Date()
+        let awayStarted = Date().addingTimeInterval(-away.seconds)
         failurePolicy.noteReturn()
+        reporter?.holdReports()
         let snapshot = tracker.heldPosition ?? noticed ?? bestKnownPosition
         let wasPlaying = resumesAfterReturn || player.rate > 0
         let resumes = player.rate > 0 || BreakRule.resumesPlaying(wasPlaying: wasPlaying, away: away)
@@ -114,39 +116,79 @@ extension PlaybackSession {
         case .seek(let position):
             seekAfterReturn(to: position, resumesPlayback: resumes)
         }
-        Task { [weak self] in
+        returnCheck = Task { [weak self] in
             guard let self else { return }
-            let position = await self.followAnotherClient(from: snapshot, resumes: resumes) ?? target
-            await self.reporter?.send(state: resumes ? "playing" : "paused", positionSecs: position)
+            let verdict = await self.askServerAfterReturn(snapshot: snapshot, awayStarted: awayStarted)
+            await self.apply(verdict, from: snapshot, target: target, resumes: resumes)
         }
     }
 
-    /// Another client may have watched on while this app was away. The server then holds a position further along than this
-    /// player's snapshot, and either playing on from here shows minutes the viewer has already watched, or reporting this
-    /// player's own place puts the server back behind them — the position loss a viewer sees as one client overwriting another.
-    /// The player moves to where the server says the viewer is, and that is the position it reports. Nothing moves while the
-    /// server is at or behind the snapshot (the rewind after a break included), when the server counts the item watched, when
-    /// the item is offline, or when the server cannot be asked.
-    private func followAnotherClient(from snapshot: Double, resumes: Bool) async -> Double? {
-        guard !isStopped, request.offline == nil, let stream else { return nil }
-        guard let item = try? await api.requestContainer(.metadata(ratingKey: request.ratingKey)).Metadata?.first,
-              !item.isWatched,
-              item.positionSecs > snapshot + ResumePoint.reportTolerance,
-              !Task.isCancelled, !isStopped else { return nil }
-        let position = item.positionSecs
+    /// What the server learned about the item while this player was away (`ReturnRule`). An offline item, or a server that
+    /// cannot be asked, leaves the player where it came back to.
+    private func askServerAfterReturn(snapshot: Double, awayStarted: Date) async -> ReturnVerdict {
+        guard request.offline == nil,
+              let item = try? await api.requestContainer(.metadata(ratingKey: request.ratingKey)).Metadata?.first else { return .stay }
+        return ReturnRule.verdict(
+            snapshot: snapshot,
+            awaySince: awayStarted,
+            serverOffsetSecs: item.positionSecs,
+            serverWatched: item.isWatched,
+            serverViewedAt: item.lastViewedAt.map { Date(timeIntervalSince1970: TimeInterval($0)) }
+        )
+    }
+
+    private func apply(_ verdict: ReturnVerdict, from snapshot: Double, target: Double, resumes: Bool) async {
+        switch verdict {
+        case .finishedElsewhere:
+            closeAsFinishedElsewhere()
+        case .follow(let position):
+            followAnotherClient(from: snapshot, to: position, resumes: resumes)
+            reporter?.releaseReports()
+            await reporter?.send(state: resumes ? "playing" : "paused", positionSecs: position)
+        case .stay:
+            reporter?.releaseReports()
+            await reporter?.send(state: resumes ? "playing" : "paused", positionSecs: target)
+        }
+    }
+
+    /// Another client finished the item while this player sat on it, so nothing this player knows is worth sending: its reports,
+    /// its integrations' stop and the place it kept on the device are all dropped, and the surface is asked to close, which leaves
+    /// the viewer on screens that read the server again and offer the episode after the one finished elsewhere.
+    private func closeAsFinishedElsewhere() {
+        guard !isFinishedElsewhere else { return }
+        isFinishedElsewhere = true
+        reporter?.abandon()
+        watchers = []
+        resumeStore.forget(server: serverID, ratingKey: request.ratingKey)
+        player?.pause()
+        MidgarLog.notice("Another client finished \(request.ratingKey) while this player was away; it closes without reporting", category: .playback)
+        guard !isStopped else { return }
+        emit(.finishedElsewhere)
+    }
+
+    /// Another client watched on while this app was away, so the server holds a position further along than this player's
+    /// snapshot: playing on from here would show minutes the viewer has already watched, and reporting this player's own place
+    /// would put the server back behind them, the position loss a viewer sees as one client overwriting another. The player
+    /// moves to where the server says the viewer is. A player stopped while the server was being asked only takes the position,
+    /// so its stop reports that.
+    private func followAnotherClient(from snapshot: Double, to position: Double, resumes: Bool) {
         MidgarLog.notice(
             "Another client watched \(request.ratingKey) on to \(Int(position)) s; this player moves there from \(Int(snapshot)) s",
             category: .playback
         )
         tracker.moved(to: position)
         keepPosition(position)
+        guard !isStopped else {
+            positionTakenWhileStopping = position
+            return
+        }
+        guard let stream else { return }
         switch ReturnPlan.make(target: position, isDirectPlay: stream.isDirectPlay) {
         case .restartTranscode(let target):
             restartTranscode(atAbsolute: target, resumesPlayback: resumes, freshSession: true, reason: "another client watched on")
         case .seek(let target):
             seekAfterReturn(to: target, resumesPlayback: resumes)
         }
-        return position
     }
 
     func seekAfterReturn(to position: Double, resumesPlayback: Bool) {

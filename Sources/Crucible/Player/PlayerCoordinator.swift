@@ -319,6 +319,8 @@ final class PlayerCoordinator: NSObject {
             upNextOverlay?.setCountdownHeld(true)
             pendingUpNext = pendingUpNext?.withoutAutoplay()
             moreButton?.refreshMenu()
+        case .finishedElsewhere:
+            close()
         case .tracksChanged:
             moreButton?.refreshMenu()
             followScrubStills()

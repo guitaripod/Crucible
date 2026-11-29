@@ -125,6 +125,15 @@ package struct PlaybackResumeStore: Sendable {
         store(points, now: now)
     }
 
+    /// Drops the position kept for `ratingKey`: the item was finished elsewhere, and the place this device had is no longer true.
+    package func forget(server: String, ratingKey: String) {
+        Self.lock.lock()
+        defer { Self.lock.unlock() }
+        var points = load()
+        guard points.removeValue(forKey: ResumePoint.storageKey(server: server, ratingKey: ratingKey)) != nil else { return }
+        store(points, now: nil)
+    }
+
     /// Notes that the server now holds `positionSecs` for `ratingKey`.
     package func recordReport(server: String, ratingKey: String, positionSecs: Double) {
         Self.lock.lock()

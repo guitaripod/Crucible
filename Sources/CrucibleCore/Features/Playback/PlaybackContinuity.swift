@@ -189,3 +189,35 @@ package struct HealBudget: Sendable, Equatable {
         return .heal
     }
 }
+
+/// What a player that comes back after being away does about what the server learned meanwhile: another client may have watched
+/// on or finished the item while this player sat paused on it overnight.
+package enum ReturnVerdict: Equatable, Sendable {
+    /// Nothing happened elsewhere: the player stays where it came back to and reports that.
+    case stay
+    /// Another client watched on to this position: the player moves there.
+    case follow(Double)
+    /// Another client finished the item after this player went away: the player's place is stale, so it closes without telling
+    /// the server anything, which would put a leftover position on a watched item and keep it in Up Next.
+    case finishedElsewhere
+}
+
+package enum ReturnRule {
+    /// Reads the server's copy of the item against where the player was when it went away. An item the server counts watched is
+    /// finished elsewhere only when it was watched after the player left (beyond `ResumeFlushRule.clockSkewAllowance`), so a
+    /// rewatch of an item finished long ago, or one this player finished before pausing in its credits, stays.
+    package static func verdict(
+        snapshot: Double,
+        awaySince: Date,
+        serverOffsetSecs: Double,
+        serverWatched: Bool,
+        serverViewedAt: Date?
+    ) -> ReturnVerdict {
+        if serverWatched {
+            guard let serverViewedAt,
+                  serverViewedAt.timeIntervalSince(awaySince) > ResumeFlushRule.clockSkewAllowance else { return .stay }
+            return .finishedElsewhere
+        }
+        return serverOffsetSecs > snapshot + ResumePoint.reportTolerance ? .follow(serverOffsetSecs) : .stay
+    }
+}

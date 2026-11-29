@@ -74,6 +74,13 @@ package final class PlaybackSession {
     var wasPlayingAtLastTick = false
     var resumesAfterReturn = false
     var returnedAt: Date?
+    /// The server being asked what happened while the player was away (`ReturnRule`); a stop waits for it, so it never reports a
+    /// place the server has moved past.
+    var returnCheck: Task<Void, Never>?
+    /// Whether another client finished the item while this player was away, which ends its reporting for good.
+    var isFinishedElsewhere = false
+    /// Where another client had watched on to, taken by a player that was stopped while the server was being asked.
+    var positionTakenWhileStopping: Double?
     /// Where the playhead was, on the player's clock, when the viewer put a finger on the scrubber; nil with no finger down.
     var scrubOrigin: Double?
     var scrubSettleTask: Task<Void, Never>?
@@ -440,7 +447,9 @@ package final class PlaybackSession {
     package func stop(keepsLastFrame: Bool = false) async -> Double? {
         guard !isStopped else { return nil }
         isStopped = true
-        let finalPosition = finalPlayhead()
+        await returnCheck?.value
+        returnCheck = nil
+        let finalPosition = positionTakenWhileStopping ?? finalPlayhead()
         let finished = finalPosition.map { hasFinished(at: $0) } ?? false
         remoteCommands?.tearDown()
         remoteCommands = nil
@@ -462,7 +471,7 @@ package final class PlaybackSession {
         }
         watchers = []
         await invalidateCaches()
-        if player != nil { keepPosition(finalPosition, finished: finished) }
+        if player != nil, !isFinishedElsewhere { keepPosition(finalPosition, finished: finished) }
         let reported = reporter != nil
         await reporter?.stop(positionSecs: Self.reportPosition(for: finalPosition, finished: finished, duration: request.durationSecs))
         reporter = nil
