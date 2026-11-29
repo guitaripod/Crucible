@@ -184,6 +184,8 @@ final class PlayerScreen: View {
     var revealTask: Task<Void, Never>?
     var metadataTask: Task<Void, Never>?
     var lastReportedState: String?
+    /// The server being asked what happened while the machine slept (`ReturnRule`); nothing is reported or kept until it answers.
+    var returnCheck: Task<ReturnVerdict, Never>?
     var watchers: [PlaybackWatching] = []
     var watchersStarted = false
     private var lastClick: Date?

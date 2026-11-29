@@ -370,7 +370,55 @@ extension PlayerScreen {
                 })
             }
         }
-        report(resumes ? "playing" : "paused")
+        askServerAfterReturn(snapshot: snapshot, awayStarted: Date().addingTimeInterval(-Double(away.components.seconds)), target: target, resumes: resumes)
+    }
+
+    /// Asks the server what happened to the title while the machine slept, holding reports until it answers
+    /// (`PlaybackSession.askServerAfterReturn`): another client that watched on moves the player there, and one that finished the
+    /// title closes the player without a word to the server, which would otherwise get a leftover place on a watched episode.
+    private func askServerAfterReturn(snapshot: Double, awayStarted: Date, target: Double, resumes: Bool) {
+        guard case .plex(let api, let item, _) = source else {
+            report(resumes ? "playing" : "paused")
+            return
+        }
+        let ratingKey = item.id
+        let check = Task { () -> ReturnVerdict in
+            guard let fresh = try? await api.requestContainer(.metadata(ratingKey: ratingKey)).Metadata?.first else { return .stay }
+            return ReturnRule.verdict(
+                snapshot: snapshot, awaySince: awayStarted, serverOffsetSecs: fresh.positionSecs, serverWatched: fresh.isWatched,
+                serverViewedAt: fresh.lastViewedAt.map { Date(timeIntervalSince1970: TimeInterval($0)) })
+        }
+        returnCheck = check
+        Task { [weak self] in
+            let verdict = await check.value
+            guard let self, self.returnCheck == check, !self.closed else { return }
+            self.apply(verdict, ratingKey: ratingKey, target: target, resumes: resumes)
+        }
+    }
+
+    private func apply(_ verdict: ReturnVerdict, ratingKey: String, target: Double, resumes: Bool) {
+        switch verdict {
+        case .finishedElsewhere:
+            MidgarLog.notice("Another client finished \(ratingKey) while this machine slept; the player closes without reporting",
+                             category: .playback)
+            watchers = []
+            if let server = ServerBootstrap.savedMachineIdentifier { PlaybackResumeStore.shared.forget(server: server, ratingKey: ratingKey) }
+            close()
+        case .follow(let position):
+            returnCheck = nil
+            MidgarLog.notice("Another client watched \(ratingKey) on to \(Int(position)) s; the player moves there from \(Int(target)) s",
+                             category: .playback)
+            positionAtLastBeat = position
+            if stream?.isDirectPlay == true {
+                seek(to: position)
+            } else {
+                reloadStream(at: position, freshSession: true, paused: !resumes)
+            }
+            report(resumes ? "playing" : "paused", at: position)
+        case .stay:
+            returnCheck = nil
+            report(resumes ? "playing" : "paused")
+        }
     }
 
     /// Pings a converted stream's server session while the player is open (`PlaybackSession.startPing`), so a long pause does

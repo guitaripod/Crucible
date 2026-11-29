@@ -34,7 +34,7 @@ extension PlayerScreen {
     /// (`PlaybackResumeSync.flush`, in the launch pipeline). The write reaches the disk at once, since the point of it is a
     /// process that ends without being asked.
     func keepPosition(finished: Bool? = nil) {
-        guard case .plex(_, let item, _) = source, duration > 0,
+        guard returnCheck == nil, case .plex(_, let item, _) = source, duration > 0,
               let server = ServerBootstrap.savedMachineIdentifier, !server.isEmpty else { return }
         PlaybackResumeStore.shared.save(
             server: server,
@@ -59,10 +59,10 @@ extension PlayerScreen {
     }
 
     @discardableResult
-    func report(_ playbackState: String) -> Task<Void, Never>? {
-        guard stream != nil, duration > 0, case .plex(let api, let item, _) = source else { return nil }
+    func report(_ playbackState: String, at place: Double? = nil) -> Task<Void, Never>? {
+        guard returnCheck == nil, stream != nil, duration > 0, case .plex(let api, let item, _) = source else { return nil }
         lastReportedState = playbackState
-        let seconds = position
+        let seconds = place ?? position
         let endpoint = PlexEndpoint.timeline(ratingKey: item.id, state: playbackState, timeMs: Int(seconds * 1000), durationMs: Int(duration * 1000))
         let server = ServerBootstrap.savedMachineIdentifier
         return Task {
@@ -75,7 +75,8 @@ extension PlayerScreen {
         }
     }
 
-    /// Stops playback, tells the server where it stopped and leaves.
+    /// Stops playback, tells the server where it stopped and leaves. A player closed while the server is still being asked what
+    /// happened during a sleep tells it nothing: the server's place is then the one to keep.
     func close() {
         guard !closed else { return }
         closed = true
@@ -103,7 +104,7 @@ extension PlayerScreen {
         closeLive()
         let finished = WatchedRule.isFinished(positionSecs: position, durationSecs: duration, creditsStartSecs: upNext?.creditsStartSecs)
         keepPosition(finished: finished)
-        watchers.forEach { $0.playback(.stopped(position: position, finished: finished, at: Date())) }
+        if returnCheck == nil { watchers.forEach { $0.playback(.stopped(position: position, finished: finished, at: Date())) } }
         if finished { recordFinish() }
         watchers = []
         if let stopped = report("stopped") {
