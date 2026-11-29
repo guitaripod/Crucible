@@ -1,0 +1,57 @@
+{
+  "base": [
+    9,
+    8,
+    7
+  ],
+  "glows": [
+    [
+      0.4,
+      0.28,
+      0.3,
+      [
+        190,
+        125,
+        10
+      ],
+      0.42
+    ],
+    [
+      0.86,
+      0.72,
+      0.22,
+      [
+        150,
+        70,
+        10
+      ],
+      0.36
+    ]
+  ],
+  "stars": 0,
+  "card": [
+    {
+      "raw": "ipad-livetv",
+      "height": 900,
+      "centre_x": 700,
+      "top": 100
+    },
+    {
+      "raw": "phone-livetv",
+      "height": 1260,
+      "centre_x": 1540,
+      "top": 140,
+      "angle": -5,
+      "color": "Silver"
+    }
+  ],
+  "details": [
+    {
+      "raw": "phone-livetv",
+      "height": 1940,
+      "centre_x": 540,
+      "top": 170,
+      "color": "Silver"
+    }
+  ]
+}

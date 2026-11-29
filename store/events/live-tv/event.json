@@ -1,0 +1,121 @@
+{
+  "referenceName": "Live TV beta — Dec 2026",
+  "badge": "MAJOR_UPDATE",
+  "purpose": "ATTRACT_NEW_USERS",
+  "priority": "HIGH",
+  "primaryLocale": "en-US",
+  "deepLink": "crucible://livetv",
+  "purchaseRequirement": "NO_COST_ASSOCIATED",
+  "schedule": {
+    "publishStart": "2026-11-30T09:00:00Z",
+    "eventStart": "2026-12-02T09:00:00Z",
+    "eventEnd": "2027-01-01T09:00:00Z"
+  },
+  "localizations": {
+    "en-US": {
+      "name": "Live TV, Now in Beta",
+      "shortDescription": "One guide for free channels, tuners and playlists.",
+      "longDescription": "Watch Plex's free channels, your tuner and M3U playlists in one guide, with Picture in Picture, AirPlay and recording."
+    },
+    "ar-SA": {
+      "name": "البث المباشر، الآن تجريبيًا",
+      "shortDescription": "دليل واحد للقنوات المجانية والموالفات والقوائم.",
+      "longDescription": "شاهد قنوات Plex المجانية وموالفك وقوائم M3U في دليل واحد، مع صورة داخل صورة و AirPlay وتسجيل DVR."
+    },
+    "da": {
+      "name": "Live-tv, nu i beta",
+      "shortDescription": "Én guide til gratiskanaler, tuner og playlister.",
+      "longDescription": "Se Plex' gratiskanaler, din tuner og M3U-playlister i én guide, med billede i billede, AirPlay og DVR-optagelse."
+    },
+    "de-DE": {
+      "name": "Live-TV, jetzt als Beta",
+      "shortDescription": "Ein Guide für freie Sender, Tuner und Playlists.",
+      "longDescription": "Sieh die freien Plex-Sender, deinen Tuner und M3U-Playlists in einem Guide, mit Bild-in-Bild, AirPlay und DVR-Aufnahme."
+    },
+    "es-ES": {
+      "name": "TV en directo, en beta",
+      "shortDescription": "Una guía: canales gratis, sintonizadores y listas.",
+      "longDescription": "Mira los canales gratis de Plex, tu sintonizador y listas M3U en una sola guía, con Picture in Picture, AirPlay y DVR."
+    },
+    "fi": {
+      "name": "Suora TV, nyt betana",
+      "shortDescription": "Ilmaiskanavat, viritin ja soittolistat yhdessä.",
+      "longDescription": "Katso Plexin ilmaiskanavia, viritintäsi ja M3U-soittolistoja yhdestä oppaasta: kuva kuvassa, AirPlay ja DVR-tallennus."
+    },
+    "fr-FR": {
+      "name": "TV en direct, en bêta",
+      "shortDescription": "Un guide : chaînes gratuites, tuners et playlists.",
+      "longDescription": "Regardez les chaînes gratuites de Plex, votre tuner et vos playlists M3U dans un seul guide, avec PiP, AirPlay et DVR."
+    },
+    "id": {
+      "name": "TV Langsung, Kini dalam Beta",
+      "shortDescription": "Satu panduan: saluran gratis, tuner, dan playlist.",
+      "longDescription": "Tonton saluran gratis Plex, tuner Anda, dan playlist M3U dalam satu panduan, dengan Gambar dalam Gambar dan AirPlay."
+    },
+    "it": {
+      "name": "TV in diretta, ora in beta",
+      "shortDescription": "Una guida per canali gratuiti, tuner e playlist.",
+      "longDescription": "Guarda i canali gratuiti di Plex, il tuo tuner e le playlist M3U in un'unica guida, con PiP, AirPlay e DVR."
+    },
+    "ja": {
+      "name": "ライブTV、ベータ版で登場",
+      "shortDescription": "無料チャンネル、チューナー、プレイリストを一つの番組表で。",
+      "longDescription": "Plexの無料チャンネル、チューナー、M3Uプレイリストを一つの番組表で。ピクチャ・イン・ピクチャ、AirPlay、DVR録画に対応。"
+    },
+    "ko": {
+      "name": "라이브 TV, 베타로 등장",
+      "shortDescription": "무료 채널, 튜너, 재생목록을 하나의 편성표로.",
+      "longDescription": "Plex 무료 채널, 내 튜너, M3U 재생목록을 하나의 편성표에서 시청하세요. 화면 속 화면, AirPlay, DVR 녹화를 지원합니다."
+    },
+    "no": {
+      "name": "Direkte-TV, nå i beta",
+      "shortDescription": "Én guide for gratiskanaler, tuner og spillelister.",
+      "longDescription": "Se Plex' gratiskanaler, tuneren din og M3U-spillelister i én guide, med bilde-i-bilde, AirPlay og DVR-opptak."
+    },
+    "pl": {
+      "name": "TV na żywo, teraz w becie",
+      "shortDescription": "Jeden program dla kanałów, tunerów i playlist.",
+      "longDescription": "Oglądaj darmowe kanały Plex, swój tuner i playlisty M3U w jednym programie, z obrazem w obrazie, AirPlay i DVR."
+    },
+    "pt-BR": {
+      "name": "TV ao vivo, agora em beta",
+      "shortDescription": "Um guia de canais grátis, sintonizadores e listas.",
+      "longDescription": "Assista aos canais grátis do Plex, ao seu sintonizador e a listas M3U em um só guia, com PiP, AirPlay e DVR."
+    },
+    "ru": {
+      "name": "ТВ в эфире, теперь в бете",
+      "shortDescription": "Один гид: бесплатные каналы, тюнеры и плейлисты.",
+      "longDescription": "Смотрите бесплатные каналы Plex, свой тюнер и плейлисты M3U в одном гиде: «картинка в картинке», AirPlay и запись DVR."
+    },
+    "sv": {
+      "name": "Live-tv, nu i beta",
+      "shortDescription": "En tablå för gratiskanaler, tuner och spellistor.",
+      "longDescription": "Se Plex gratiskanaler, din tuner och M3U-spellistor i en tablå, med bild-i-bild, AirPlay och DVR-inspelning."
+    },
+    "th": {
+      "name": "ทีวีสด เปิดให้ใช้แบบเบต้า",
+      "shortDescription": "คู่มือเดียวสำหรับช่องฟรี จูนเนอร์ และเพลย์ลิสต์",
+      "longDescription": "ดูช่องฟรีของ Plex จูนเนอร์ของคุณ และเพลย์ลิสต์ M3U ในคู่มือเดียว พร้อมภาพซ้อนภาพ AirPlay และการบันทึก DVR"
+    },
+    "tr": {
+      "name": "Canlı TV, Şimdi Beta'da",
+      "shortDescription": "Ücretsiz kanallar ve listeler tek rehberde.",
+      "longDescription": "Plex'in ücretsiz kanallarını, alıcınızı ve M3U listelerini tek rehberde izleyin: Resim İçinde Resim, AirPlay ve kayıt."
+    },
+    "vi": {
+      "name": "TV trực tiếp, nay ở bản beta",
+      "shortDescription": "Một lịch cho kênh miễn phí, bộ dò và playlist.",
+      "longDescription": "Xem kênh miễn phí của Plex, bộ dò của bạn và playlist M3U trong một lịch, có Hình trong hình, AirPlay và ghi DVR."
+    },
+    "zh-Hans": {
+      "name": "电视直播，测试版上线",
+      "shortDescription": "免费频道、调谐器和播放列表，一份节目指南。",
+      "longDescription": "在一份节目指南中观看 Plex 免费频道、你的调谐器和 M3U 播放列表，支持画中画、AirPlay 和 DVR 录制。"
+    },
+    "zh-Hant": {
+      "name": "電視直播，測試版上線",
+      "shortDescription": "免費頻道、調諧器與播放清單，一份節目表。",
+      "longDescription": "在一份節目表中觀看 Plex 免費頻道、你的調諧器與 M3U 播放清單，支援子母畫面、AirPlay 與 DVR 錄製。"
+    }
+  }
+}
