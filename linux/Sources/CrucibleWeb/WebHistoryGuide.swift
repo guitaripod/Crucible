@@ -30,8 +30,8 @@ package struct WebHistoryGuide: Sendable {
             }
         }
 
-        /// How much of the videos of the section was watched, in seconds.
-        package var watchedSeconds: Double { items.reduce(0) { $0 + WebHistoryGuide.watchedSeconds(of: $1) } }
+        /// How long the videos of the section were played in the app, in seconds.
+        package var playedSeconds: Double { items.reduce(0) { $0 + WebHistoryGuide.playedSeconds(of: $1) } }
     }
 
     package let sections: [Section]
@@ -41,8 +41,8 @@ package struct WebHistoryGuide: Sendable {
     /// How many watches the guide shows.
     package var count: Int { sections.reduce(0) { $0 + $1.items.count } }
 
-    /// How much of what the guide shows was watched, in seconds.
-    package var watchedSeconds: Double { sections.reduce(0) { $0 + $1.watchedSeconds } }
+    /// How long what the guide shows was played in the app, in seconds.
+    package var playedSeconds: Double { sections.reduce(0) { $0 + $1.playedSeconds } }
 
     package var isEmpty: Bool { sections.isEmpty }
 
@@ -65,16 +65,12 @@ package struct WebHistoryGuide: Sendable {
         sections = built
     }
 
-    /// A video longer than this is taken for a stream, whose bar full says it was left running, not watched through.
-    private static let streamLength: Double = 3 * 3600
-
-    /// What a watch counts for in the time watched: the time actually played where that was kept, else how far the viewer got
-    /// (the whole video once finished); a long video whose time was not kept counts for nothing, since how much of it was
-    /// watched is not known.
-    package static func watchedSeconds(of watch: WebWatch) -> Double {
-        if let played = watch.played { return min(played, max(watch.duration, watch.position)) }
-        if watch.duration > streamLength { return 0 }
-        return watch.isFinished ? max(watch.duration, watch.position) : watch.position
+    /// What a watch adds to the time played: the seconds the player counted while it played the video, which a seek, a
+    /// pause and a skipped stretch do not add to. A watch from before that was kept, one brought in from the account and
+    /// one marked watched by hand add nothing, since nothing says how long was really watched.
+    package static func playedSeconds(of watch: WebWatch) -> Double {
+        guard let played = watch.played else { return 0 }
+        return min(max(played, 0), max(watch.duration, watch.position))
     }
 
     /// The videos begun and left, the latest first, which Resume plays one after another.

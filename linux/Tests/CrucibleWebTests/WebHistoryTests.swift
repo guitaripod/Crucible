@@ -55,22 +55,21 @@ import Testing
         #expect(guide(history, query: "zzz").isEmpty)
     }
 
-    @Test func countsTheTimeActuallyPlayedNotTheWholeVideo() {
+    @Test func countsOnlyTheTimeActuallyPlayed() {
         let history = [watch("skipped", date(11, 29), position: 590, duration: 600, played: 120), watch("whole", date(11, 29), position: 600, duration: 600, played: 600)]
-        #expect(guide(history).watchedSeconds == 720)
+        #expect(guide(history).playedSeconds == 720)
+        #expect(guide(history).sections[0].playedSeconds == 720)
     }
 
-    @Test func countsNothingForALongVideoWhoseTimeIsNotKnown() {
+    @Test func countsNothingForWatchesWhoseTimeWasNeverMeasured() {
         let hours = 3600.0
-        let history = [watch("stream", date(11, 29), position: 10 * hours, duration: 10 * hours), watch("half", date(11, 29), position: 5 * hours, duration: 10 * hours, finished: false),
-                       watch("seen", date(11, 29), position: 5 * hours, duration: 10 * hours, finished: false, played: 600)]
-        #expect(guide(history).watchedSeconds == 600)
+        let history = [watch("old", date(11, 29), position: 600, duration: 600), watch("half", date(11, 29), position: 200, duration: 900, finished: false),
+                       watch("stream", date(11, 29), position: 10 * hours, duration: 10 * hours), watch("seen", date(11, 29), position: 5 * hours, duration: 10 * hours, finished: false, played: 600)]
+        #expect(guide(history).playedSeconds == 600)
     }
 
-    @Test func countsTheTimeWatchedWholeForFinishedVideosAndAsFarAsGotForTheRest() {
-        let history = [watch("done", date(11, 29), position: 590, duration: 600), watch("half", date(11, 29), position: 200, duration: 900, finished: false)]
-        #expect(guide(history).watchedSeconds == 800)
-        #expect(guide(history).sections[0].watchedSeconds == 800)
+    @Test func neverCountsMoreThanTheVideoHas() {
+        #expect(guide([watch("a", date(11, 29), position: 100, duration: 100, played: 5000)]).playedSeconds == 100)
     }
 }
 
@@ -109,7 +108,7 @@ import Testing
         #expect(library.watch(of: "a")?.isFinished == true)
         library.markWatched(entry("b"), at: day)
         #expect(library.watch(of: "b")?.played == 0)
-        #expect(WebHistoryGuide(history: library.history).watchedSeconds == 280)
+        #expect(WebHistoryGuide(history: library.history).playedSeconds == 280)
     }
 
     @Test func restoringLeavesANewerWatchOfTheSameVideoAlone() {
