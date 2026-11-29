@@ -391,6 +391,40 @@ package final class WebLibrary: @unchecked Sendable {
         }
     }
 
+    /// Takes out every watch `isIncluded` names, and hands them back so the viewer can undo it.
+    @discardableResult
+    package func removeFromHistory(where isIncluded: (WebWatch) -> Bool) -> [WebWatch] {
+        var removed: [WebWatch] = []
+        change { contents in
+            removed = contents.history.filter(isIncluded)
+            contents.history.removeAll(where: isIncluded)
+        } then: {
+            self.lock.withLock {
+                if removed.contains(where: \.isFinished) { self.watchGeneration &+= 1 }
+                self.watchIndex = nil
+            }
+        }
+        return removed
+    }
+
+    /// Puts watches back as they were before a clear, in the order they were watched, keeping any newer watch of the same
+    /// video in their place.
+    package func restoreToHistory(_ previous: [WebWatch]) {
+        guard !previous.isEmpty else { return }
+        let newer = Set(history.map(\.entry.id))
+        let restored = previous.filter { !newer.contains($0.entry.id) }
+        guard !restored.isEmpty else { return }
+        change { contents in
+            contents.history = (contents.history + restored).sorted { $0.watchedAt > $1.watchedAt }
+            if contents.history.count > Self.historyLimit { contents.history.removeLast(contents.history.count - Self.historyLimit) }
+        } then: {
+            self.lock.withLock {
+                if restored.contains(where: \.isFinished) { self.watchGeneration &+= 1 }
+                self.watchIndex = nil
+            }
+        }
+    }
+
     package func clearHistory() {
         var watchedChanged = false
         change { contents in
@@ -405,7 +439,7 @@ package final class WebLibrary: @unchecked Sendable {
     }
 
     /// A position under ten seconds is a video opened by mistake, not one to carry on with.
-    static let worthResuming: Double = 10
+    package static let worthResuming: Double = 10
 
     /// Finished once less than a twentieth of the video is left, or its last twenty seconds are reached.
     package static func isFinished(position: Double, duration: Double) -> Bool {
