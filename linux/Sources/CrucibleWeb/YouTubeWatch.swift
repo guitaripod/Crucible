@@ -99,6 +99,8 @@ package struct YouTubeWatchSession: Sendable {
     private static let jump: Double = 3
     /// Less than this watched is not worth a report.
     private static let least: Double = 1
+    /// The least time between two reports a pause may make.
+    private static let settle: TimeInterval = 3
 
     /// The playback's nonce: every report of one viewing carries it.
     package let cpn: String
@@ -147,8 +149,10 @@ package struct YouTubeWatchSession: Sendable {
     }
 
     /// What is to be sent at `now`, if anything. `closing` is the viewer leaving, which sends what is left unreported even
-    /// off the schedule, and `endsAt` the place a finished video's last stretch runs to.
-    package mutating func pings(now: Date, closing: Bool, endsAt end: Double? = nil, schedule: YouTubeWatchTracking.Schedule = .standard) -> [YouTubeWatchPing] {
+    /// off the schedule, `pausing` the viewer stopping the picture, which does the same once a video has begun to be reported,
+    /// so another device sees where they stopped at once, and `endsAt` the place a finished video's last stretch runs to.
+    package mutating func pings(now: Date, closing: Bool, pausing: Bool = false, endsAt end: Double? = nil,
+                                schedule: YouTubeWatchTracking.Schedule = .standard) -> [YouTubeWatchPing] {
         if let end { current.end = max(current.end, end) }
         let spans = (earlier + [current]).filter { $0.length > 0 }
         guard spans.reduce(0, { $0 + $1.length }) >= Self.least else { return [] }
@@ -156,6 +160,8 @@ package struct YouTubeWatchSession: Sendable {
         let due: Bool
         if closing {
             due = sent > 0 || end != nil || now.timeIntervalSince(began) >= first
+        } else if pausing, sent > 0, now.timeIntervalSince(lastPing) >= Self.settle {
+            due = true
         } else if sent < schedule.times.count {
             due = now.timeIntervalSince(began) >= schedule.times[sent]
         } else {
@@ -252,5 +258,11 @@ package struct YouTubeHistory: Sendable {
 
     package func send(_ url: URL) async throws {
         try await client.ping(url)
+    }
+
+    /// A page of the account's watch history: the first, or the one `continuation` names.
+    package func feed(continuation: String? = nil) async throws -> YouTubeHistoryFeed {
+        let data = try await client.call("browse", continuation.map { ["continuation": $0] } ?? ["browseId": "FEhistory"])
+        return try YouTubeHistoryFeed(data: data)
     }
 }

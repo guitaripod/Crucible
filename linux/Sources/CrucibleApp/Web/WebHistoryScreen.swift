@@ -6,63 +6,57 @@ import Kiln
 import MidgarCore
 
 /// The History as a guide to the viewer's days: what they watched today, yesterday, each day of the week before and then a
-/// month at a time, the latest first, every card saying when it was watched and how much of it is left. Chips pick what
-/// is shown (everything, what is half watched, what is finished, the Shorts), search it by a title or a channel, and clear
-/// a day, a month or all of it with an Undo; Resume carries on with what was left half way, one video after another. With
-/// a browser signed in, the account's own history on its site can be read beside it.
+/// month at a time, the latest first, every card saying when it was watched and how much of it is left. What they watched
+/// on another device comes in from the signed-in account's own history each time the page is shown and every half minute
+/// it stays open, so the video they are in the middle of is there. Chips pick what is shown (everything, what is half
+/// watched, what is finished, the Shorts), search it by a title or a channel, and clear a day, a month or all of it with an
+/// Undo; Resume carries on with what was left half way, one video after another.
 @MainActor
 final class WebHistoryScreen: ScreenView, Reloadable {
-    /// Where the watches come from: this machine's own history, or the signed-in account's on YouTube, which this app can
-    /// read but not change.
-    enum Source {
-        case library, account
-    }
-
     private enum ChipID {
         static let resume = "resume"
         static let filter = "filter."
         static let search = "search"
         static let clear = "clear"
         static let undo = "undo"
-        static let account = "account"
     }
+
+    /// How often an open page asks the account for what is new.
+    private static let refreshEvery: Duration = .seconds(30)
 
     private let page = PageView()
     private let heading = ScreenTitleView(title: WebHistoryCopy.title)
     private let chips = ChipRowView()
     private let status = MarginedStatusView()
     private let state = StateView()
-    private let source: Source
     private var shelves: [String: ShelfView] = [:]
     private var guide = WebHistoryGuide(history: [])
-    private var accountEntries: [WebEntry] = []
     private var entries: [String: WebEntry] = [:]
     private var filter = WebHistoryFilter.all
     private var query = ""
     private var undo: [WebWatch] = []
-    private var hasLoaded = false
     private var hasRendered = false
-    private var loadTask: Task<Void, Never>?
-    private var observer: NSObjectProtocol?
+    private var refreshTask: Task<Void, Never>?
+    private var observers: [NSObjectProtocol] = []
 
-    init(source: Source = .library) {
-        self.source = source
-        super.init(frame: .zero)
-        heading.title = source == .library ? WebHistoryCopy.title : WebHistoryCopy.accountTitle
+    override init(frame: Rect = .zero) {
+        super.init(frame: frame)
         [page, state].forEach(addSubview)
         state.isHidden = true
         page.onScroll = { [weak self] offset in self?.rootView?.contentScrolled(offset: offset) }
         chips.onSelect = { [weak self] chip in self?.choose(chip.id) }
-        observer = NotificationCenter.default.addObserver(forName: WebLibrary.didChange, object: nil, queue: .main) { [weak self] _ in
+        observers.append(NotificationCenter.default.addObserver(forName: WebLibrary.didChange, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.libraryChanged() }
-        }
-        if source == .library { hasLoaded = true }
+        })
+        observers.append(NotificationCenter.default.addObserver(forName: WebService.historySyncDidChange, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.renderChrome() }
+        })
         render()
     }
 
     isolated deinit {
-        if let observer { NotificationCenter.default.removeObserver(observer) }
-        loadTask?.cancel()
+        for observer in observers { NotificationCenter.default.removeObserver(observer) }
+        refreshTask?.cancel()
     }
 
     override var preferredFocusView: View? {
@@ -70,17 +64,31 @@ final class WebHistoryScreen: ScreenView, Reloadable {
         return page.sections.compactMap { $0 as? ShelfView }.first { !$0.items.isEmpty } ?? chips
     }
 
+    /// Draws what is here at once, then reads the account's history and draws what it brought, and keeps asking every half
+    /// minute while the page stays up.
     override func screenDidAppear() {
-        if source == .account { load(fresh: false) } else { render() }
+        render()
+        refreshTask?.cancel()
+        refreshTask = Task { [weak self] in
+            var force = true
+            while !Task.isCancelled {
+                guard self != nil else { return }
+                await WebService.shared.syncAccountHistory(force: force)
+                force = false
+                try? await Task.sleep(for: Self.refreshEvery)
+            }
+        }
     }
 
     override func screenWillDisappear() {
         undo = []
-        loadTask?.cancel()
+        refreshTask?.cancel()
+        refreshTask = nil
     }
 
     func reload() {
-        if source == .account { load(fresh: true) } else { render() }
+        Task { await WebService.shared.syncAccountHistory(force: true) }
+        render()
     }
 
     /// Asks what to look for in the History (Ctrl+F), starting from what is typed already.
@@ -101,31 +109,7 @@ final class WebHistoryScreen: ScreenView, Reloadable {
         page.setOffset(0, animated: false)
     }
 
-    private func load(fresh: Bool) {
-        loadTask?.cancel()
-        loadTask = Task { [weak self] in
-            guard let self else { return }
-            do {
-                let listed = try await WebService.shared.listing(":ythistory", limit: 240, fresh: fresh).entries
-                guard !Task.isCancelled else { return }
-                var seen = Set<String>()
-                self.accountEntries = listed.filter { seen.insert($0.id).inserted }
-                self.hasLoaded = true
-                self.hasRendered = false
-                self.render()
-            } catch {
-                guard !Task.isCancelled, !self.hasLoaded else { return }
-                MidgarLog.error("The account's history failed to load: \(error)", category: .networking)
-                self.state.isHidden = false
-                self.state.show(.error(title: String(localized: "Couldn’t Load"), message: WebService.message(for: error),
-                                       retryTitle: String(localized: "Retry"), retry: { [weak self] in
-                                           self?.state.show(.loading(title: nil))
-                                           self?.load(fresh: true)
-                                       }))
-            }
-        }
-    }
-
+    /// While a player covers the page the change waits; it is drawn when the page is shown again.
     private func libraryChanged() {
         guard rootView?.isCovered != true else { return }
         render()
@@ -154,10 +138,7 @@ final class WebHistoryScreen: ScreenView, Reloadable {
     }
 
     private func render() {
-        switch source {
-        case .library: renderLibrary()
-        case .account: renderAccount()
-        }
+        renderLibrary()
         renderChrome()
         page.setNeedsLayout()
     }
@@ -184,26 +165,6 @@ final class WebHistoryScreen: ScreenView, Reloadable {
         page.setSections(visible)
         let live = Set(fresh.sections.map(\.id))
         for id in shelves.keys where !live.contains(id) { shelves[id] = nil }
-    }
-
-    private func renderAccount() {
-        guard hasLoaded else {
-            state.isHidden = false
-            state.show(.loading(title: nil))
-            return
-        }
-        let shown = WebHistoryGuide.filtered(accountEntries, query: query)
-        entries = Dictionary(shown.map { (WebCards.prefix + $0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        guard !shown.isEmpty else {
-            showEmpty(hasHistory: !accountEntries.isEmpty)
-            return
-        }
-        state.isHidden = true
-        let shelf = shelf(id: "account", collapsedLines: 6)
-        shelf.header = SectionHeader(title: WebHistoryCopy.accountSection, secondaryText: Self.count(shown.count))
-        shelf.setItems(shown.map { WebCards.card($0) })
-        page.setSections([heading, chips, status, shelf])
-        hasRendered = true
     }
 
     private func showEmpty(hasHistory: Bool) {
@@ -236,48 +197,45 @@ final class WebHistoryScreen: ScreenView, Reloadable {
 
     private func renderChrome() {
         let library = WebService.shared.library
-        var listed: [ChipRowView.Chip] = []
-        if source == .library {
-            let unfinished = WebHistoryGuide.unfinished(in: library.history)
-            listed.append(.init(id: ChipID.resume, title: String(localized: "Resume", comment: "History: plays the videos left half way, one after another"),
-                                symbol: "play.fill", isDimmed: unfinished.isEmpty))
-            for option in WebHistoryFilter.allCases {
-                listed.append(.init(id: ChipID.filter + option.rawValue, title: WebHistoryCopy.title(of: option), isSelected: filter == option))
-            }
+        let unfinished = WebHistoryGuide.unfinished(in: library.history)
+        var listed: [ChipRowView.Chip] = [
+            .init(id: ChipID.resume, title: String(localized: "Resume", comment: "History: plays the videos left half way, one after another"),
+                  symbol: "play.fill", isDimmed: unfinished.isEmpty),
+        ]
+        for option in WebHistoryFilter.allCases {
+            listed.append(.init(id: ChipID.filter + option.rawValue, title: WebHistoryCopy.title(of: option), isSelected: filter == option))
         }
         listed.append(.init(id: ChipID.search, title: query.isEmpty ? String(localized: "Search", comment: "History: opens the search of the history")
                                                                     : "“\(query)”", symbol: "magnifyingglass", isSelected: !query.isEmpty))
-        if source == .library {
-            listed.append(.init(id: ChipID.clear, title: String(localized: "Clear", comment: "History: opens a menu of ways to take watches out"),
-                                isDimmed: library.history.isEmpty, opensMenu: true))
-            if !undo.isEmpty {
-                listed.append(.init(id: ChipID.undo, title: String(localized: "Undo Clear (\(undo.count))", comment: "History: puts back the watches just cleared"),
-                                    symbol: "arrow.uturn.backward"))
-            }
-            if WebSettings.cookiesBrowser != nil {
-                listed.append(.init(id: ChipID.account, title: String(localized: "On Your Account", comment: "History: opens the signed-in account's own history on the site"),
-                                    symbol: "person.crop.circle"))
-            }
+        listed.append(.init(id: ChipID.clear, title: String(localized: "Clear", comment: "History: opens a menu of ways to take watches out"),
+                            isDimmed: library.history.isEmpty, opensMenu: true))
+        if !undo.isEmpty {
+            listed.append(.init(id: ChipID.undo, title: String(localized: "Undo Clear (\(undo.count))", comment: "History: puts back the watches just cleared"),
+                                symbol: "arrow.uturn.backward"))
         }
         chips.setChips(listed)
         heading.summary = summary()
-        if source == .library, !query.isEmpty || filter != .all, !guide.isEmpty {
-            status.show(WebHistoryCopy.showing(count: guide.count, of: library.history.count), busy: false)
+        renderStatus()
+    }
+
+    private func renderStatus() {
+        let service = WebService.shared
+        if service.isSyncingHistory {
+            status.show(WebHistoryCopy.syncing, busy: true)
+        } else if service.historySyncFailed, service.accountHistory.isEnabled {
+            status.show(WebHistoryCopy.syncFailed, busy: false)
+        } else if !query.isEmpty || filter != .all, !guide.isEmpty {
+            status.show(WebHistoryCopy.showing(count: guide.count, of: service.library.history.count), busy: false)
         } else {
             status.show(nil, busy: false)
         }
     }
 
     private func summary() -> String? {
-        switch source {
-        case .library:
-            let all = WebHistoryGuide(history: WebService.shared.library.history)
-            guard !all.isEmpty else { return nil }
-            guard let time = HomeFormat.runtime(all.watchedSeconds) else { return Self.count(all.count) }
-            return String(localized: "\(Self.count(all.count)) · \(time) watched", comment: "Under the History's title: how many videos and how long they were watched")
-        case .account:
-            return accountEntries.isEmpty ? nil : Self.count(accountEntries.count)
-        }
+        let all = WebHistoryGuide(history: WebService.shared.library.history)
+        guard !all.isEmpty else { return nil }
+        guard let time = HomeFormat.runtime(all.watchedSeconds) else { return Self.count(all.count) }
+        return String(localized: "\(Self.count(all.count)) · \(time) watched", comment: "Under the History's title: how many videos and how long they were watched")
     }
 
     private func choose(_ id: String) {
@@ -297,7 +255,6 @@ final class WebHistoryScreen: ScreenView, Reloadable {
             undo = []
             hasRendered = false
             render()
-        case ChipID.account: rootView?.push(WebHistoryScreen(source: .account))
         default: break
         }
     }
@@ -386,8 +343,8 @@ private extension WebHistoryScreen {
 enum WebHistoryCopy {
     static let title = String(localized: "History")
     static let recent = String(localized: "Recently Watched", comment: "YouTube row: the videos watched last")
-    static let accountTitle = String(localized: "Account History", comment: "Title of the signed-in account's own watch history on the site")
-    static let accountSection = String(localized: "Watched on Your Account", comment: "History: the heading over the videos of the signed-in account's own history")
+    static let syncing = String(localized: "Syncing with your account…", comment: "History: the account's own watch history is being read")
+    static let syncFailed = String(localized: "Couldn’t reach your account’s history.", comment: "History: the account's own watch history could not be read")
     static let searchTitle = String(localized: "Search History", comment: "Title of the panel that asks what to look for in the history")
     static let searchMessage = String(localized: "Words from a title or a channel’s name.", comment: "Explains what the History search takes")
     static let searchPlaceholder = String(localized: "Search your history", comment: "Placeholder of the History search")

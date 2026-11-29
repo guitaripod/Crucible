@@ -116,7 +116,10 @@ final class WebHomeScreen: ScreenView, Reloadable {
 
     override func screenDidAppear() {
         load(fresh: false)
-        Task { await WebService.shared.refreshNotificationsIfStale() }
+        Task {
+            await WebService.shared.refreshNotificationsIfStale()
+            await WebService.shared.syncAccountHistory()
+        }
     }
 
     override func screenWillDisappear() {
@@ -211,7 +214,6 @@ final class WebHomeScreen: ScreenView, Reloadable {
         }
         if WebSettings.cookiesBrowser != nil {
             listed.append(.init(id: "account.later", title: String(localized: "Account Watch Later", comment: "YouTube chip: the signed-in account's own Watch Later list"), symbol: "person.crop.circle"))
-            listed.append(.init(id: "account.history", title: WebHistoryCopy.accountTitle, symbol: "person.crop.circle"))
             listed.append(.init(id: "account.liked", title: String(localized: "Liked Videos", comment: "YouTube chip: the signed-in account's liked videos"), symbol: "hand.thumbsup"))
         }
         listed.append(.init(id: "settings", title: String(localized: "Settings"), symbol: "gearshape"))
@@ -234,7 +236,6 @@ final class WebHomeScreen: ScreenView, Reloadable {
         case "history": rootView?.open(.history)
         case "later": rootView?.open(.watchLater)
         case "downloads": rootView?.open(.downloads)
-        case "account.history": rootView?.push(WebHistoryScreen(source: .account))
         case "account.later": rootView?.push(WebWatchLaterScreen(source: .account))
         case "account.liked": rootView?.push(WebScreens.account(":ytfav", title: String(localized: "Liked Videos", comment: "YouTube chip: the signed-in account's liked videos")))
         case "settings": rootView?.push(WebSettingsScreen())

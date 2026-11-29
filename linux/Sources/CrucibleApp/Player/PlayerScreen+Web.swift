@@ -459,7 +459,7 @@ extension PlayerScreen {
             web.reportAsked = true
             web.report = WebService.shared.accountHistory.report(of: web.video.map(WebEntry.init) ?? web.playback.entry, startingAt: position)
         }
-        web.report?.observe(position: position)
+        web.report?.observe(position: position, isPaused: state.isPaused)
     }
 
     /// The web side of closing: the last position is kept, and the account's own history hears where the viewer stopped.

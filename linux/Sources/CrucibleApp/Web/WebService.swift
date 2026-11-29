@@ -102,6 +102,17 @@ final class WebService {
     private var accountNotesAt: Date?
     private var accountNotesTask: Task<Void, Never>?
     private var accountCookies: (cookies: YouTubeCookies, at: Date)?
+    private var historySyncAt: Date?
+    private var historySyncTask: Task<Bool, Never>?
+    /// Whether the account's watch history is being read now, and whether the last reading failed.
+    private(set) var isSyncingHistory = false
+    private(set) var historySyncFailed = false
+    /// Posted when a reading of the account's watch history starts or ends.
+    static let historySyncDidChange = Notification.Name("org.guitaripod.Crucible.WebHistorySyncDidChange")
+    private static let historySyncLife: TimeInterval = 20
+    private static let historySyncedKey = "web.historySyncedAt"
+    /// Pages of the account's history read the first time, about a week each, and on every later reading.
+    private static let firstSyncPages = 4
     /// Whether the browser's cookies are no longer a signed-in account's, so comments cannot be read until it signs in.
     private(set) var accountInboxSignedOut = false
     private static let feedLife: TimeInterval = 15 * 60
@@ -195,6 +206,7 @@ final class WebService {
                 try? await Task.sleep(for: .seconds(10 * 60))
                 guard !Task.isCancelled, let self else { return }
                 await self.refreshNotificationsIfStale()
+                await self.syncAccountHistory()
             }
         }
     }
@@ -245,6 +257,63 @@ final class WebService {
         guard let cookies = YouTubeCookies(netscape: text, now: Date()) else { throw YouTubeInboxError.signedOut }
         accountCookies = (cookies, Date())
         return cookies
+    }
+
+    /// Takes the signed-in account's own watch history into the viewer's: what they watched on their phone or the TV comes in
+    /// with how far they got, a video left half way there carries on from the same place here, and one finished there shows as
+    /// watched. It is one request to the site's own history feed (the first time a few, for the weeks before), kept apart
+    /// by `force` from a reading less than twenty seconds old. True when the history changed.
+    @discardableResult
+    func syncAccountHistory(force: Bool = false) async -> Bool {
+        guard accountHistory.isEnabled else { return false }
+        if let running = historySyncTask { return await running.value }
+        if !force, let historySyncAt, Date().timeIntervalSince(historySyncAt) < Self.historySyncLife { return false }
+        let task = Task { [weak self] in await self?.readAccountHistory() ?? false }
+        historySyncTask = task
+        setSyncingHistory(true)
+        let changed = await task.value
+        historySyncTask = nil
+        setSyncingHistory(false)
+        return changed
+    }
+
+    private func setSyncingHistory(_ syncing: Bool) {
+        isSyncingHistory = syncing
+        NotificationCenter.default.post(name: Self.historySyncDidChange, object: self)
+    }
+
+    private func readAccountHistory() async -> Bool {
+        let first = UserDefaults.standard.object(forKey: Self.historySyncedKey) == nil
+        do {
+            var items: [YouTubeHistoryFeed.Item] = []
+            var token: String?
+            for _ in 0..<(first ? Self.firstSyncPages : 1) {
+                let page = try await accountHistoryPage(after: token)
+                items += page.items
+                guard let next = page.continuation else { break }
+                token = next
+            }
+            let library = library
+            let watches = YouTubeHistoryFeed(items: items).watches(now: Date(), knownTime: { library.watch(of: $0)?.watchedAt })
+            historySyncAt = Date()
+            historySyncFailed = false
+            UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Self.historySyncedKey)
+            return library.mergeAccountWatches(watches)
+        } catch {
+            historySyncFailed = true
+            historySyncAt = Date()
+            if case YouTubeError.signedOut = error { accountInboxSignedOut = true }
+            MidgarLog.notice("The account's watch history could not be read: \(error)", category: .networking)
+            return false
+        }
+    }
+
+    private func accountHistoryPage(after token: String?) async throws -> YouTubeHistoryFeed {
+        do {
+            return try await YouTubeHistory(cookies: accountCookieJar(fresh: false)).feed(continuation: token)
+        } catch YouTubeError.signedOut {
+            return try await YouTubeHistory(cookies: accountCookieJar(fresh: true)).feed(continuation: token)
+        }
     }
 
     private func feedEntries(fresh: Bool = false) async -> [WebEntry] {

@@ -65,6 +65,10 @@ package final class WebLibrary: @unchecked Sendable {
         var downloads: [WebDownload]?
         var notifications: WebNotificationState?
         var notes: [WebNote]?
+        /// Videos taken out of the history by hand, and when, so the account's history does not bring them back.
+        var dismissed: [String: Date]?
+        /// When the whole history was last cleared, before which the account's history brings nothing back.
+        var historyClearedAt: Date?
     }
 
     private let file: URL
@@ -355,6 +359,7 @@ package final class WebLibrary: @unchecked Sendable {
             let wasFinished = contents.history.first { $0.entry.id == entry.id }?.isFinished ?? false
             if wasFinished != finished { watchChanged = true }
             contents.history.removeAll { $0.entry.id == entry.id }
+            contents.dismissed?[entry.id] = nil
             contents.history.insert(WebWatch(entry: entry, position: max(position, 0), duration: max(duration, 0), watchedAt: date, isFinished: finished), at: 0)
             if contents.history.count > Self.historyLimit { contents.history.removeLast(contents.history.count - Self.historyLimit) }
             if finished { contents.watchLater.removeAll { $0.id == entry.id } }
@@ -383,6 +388,7 @@ package final class WebLibrary: @unchecked Sendable {
         change { contents in
             if contents.history.first(where: { $0.entry.id == id })?.isFinished == true { watchedChanged = true }
             contents.history.removeAll { $0.entry.id == id }
+            contents.dismissed = (contents.dismissed ?? [:]).merging([id: Date()]) { _, new in new }
         } then: {
             self.lock.withLock {
                 if watchedChanged { self.watchGeneration &+= 1 }
@@ -398,6 +404,8 @@ package final class WebLibrary: @unchecked Sendable {
         change { contents in
             removed = contents.history.filter(isIncluded)
             contents.history.removeAll(where: isIncluded)
+            let now = Date()
+            contents.dismissed = (contents.dismissed ?? [:]).merging(removed.map { ($0.entry.id, now) }) { _, new in new }
         } then: {
             self.lock.withLock {
                 if removed.contains(where: \.isFinished) { self.watchGeneration &+= 1 }
@@ -417,6 +425,7 @@ package final class WebLibrary: @unchecked Sendable {
         change { contents in
             contents.history = (contents.history + restored).sorted { $0.watchedAt > $1.watchedAt }
             if contents.history.count > Self.historyLimit { contents.history.removeLast(contents.history.count - Self.historyLimit) }
+            for watch in restored { contents.dismissed?[watch.entry.id] = nil }
         } then: {
             self.lock.withLock {
                 if restored.contains(where: \.isFinished) { self.watchGeneration &+= 1 }
@@ -430,12 +439,66 @@ package final class WebLibrary: @unchecked Sendable {
         change { contents in
             watchedChanged = contents.history.contains(where: \.isFinished)
             contents.history = []
+            contents.dismissed = nil
+            contents.historyClearedAt = Date()
         } then: {
             self.lock.withLock {
                 if watchedChanged { self.watchGeneration &+= 1 }
                 self.watchIndex = nil
             }
         }
+    }
+
+    // MARK: The account's history
+
+    /// Takes what the signed-in account's own history says into this one: a video watched on another device comes in with
+    /// how far it was watched, and one that is further on in the account than here (or watched on a later day) moves on.
+    /// What was taken out by hand stays out until the account says it was watched on a later day. True when anything
+    /// changed.
+    @discardableResult
+    package func mergeAccountWatches(_ watches: [YouTubeAccountWatch], calendar: Calendar = .current) -> Bool {
+        let snapshot = lock.withLock { (history: contents.history, dismissed: contents.dismissed ?? [:], cleared: contents.historyClearedAt) }
+        var local = Dictionary(snapshot.history.map { ($0.entry.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var updates: [WebWatch] = []
+        for item in watches {
+            guard let merged = Self.merged(item, into: local[item.entry.id], dismissed: snapshot.dismissed[item.entry.id], clearedAt: snapshot.cleared,
+                                           calendar: calendar) else { continue }
+            local[item.entry.id] = merged
+            updates.removeAll { $0.entry.id == merged.entry.id }
+            updates.append(merged)
+        }
+        guard !updates.isEmpty else { return false }
+        let ids = Set(updates.map(\.entry.id))
+        change { contents in
+            contents.history = (contents.history.filter { !ids.contains($0.entry.id) } + updates).sorted { $0.watchedAt > $1.watchedAt }
+            if contents.history.count > Self.historyLimit { contents.history.removeLast(contents.history.count - Self.historyLimit) }
+            let finished = Set(updates.filter(\.isFinished).map(\.entry.id))
+            if !finished.isEmpty { contents.watchLater.removeAll { finished.contains($0.id) } }
+        } then: {
+            self.lock.withLock {
+                self.watchGeneration &+= 1
+                self.watchIndex = nil
+            }
+        }
+        return true
+    }
+
+    /// What `item` makes of the watch `local` for its video, or nil when the watch stays as it is.
+    static func merged(_ item: YouTubeAccountWatch, into local: WebWatch?, dismissed: Date?, clearedAt: Date?, calendar: Calendar) -> WebWatch? {
+        let day = calendar.startOfDay(for: item.watchedAt)
+        if let dismissed, day <= calendar.startOfDay(for: dismissed) { return nil }
+        if let clearedAt, day <= calendar.startOfDay(for: clearedAt) { return nil }
+        let duration = max(item.entry.duration ?? 0, local?.duration ?? 0)
+        let position = item.percent >= 95 ? duration : (item.percent <= 10 ? 0 : duration * item.percent / 100)
+        let finished = duration > 0 ? isFinished(position: position, duration: duration) : item.percent >= 95
+        guard let local else {
+            return WebWatch(entry: item.entry, position: position, duration: duration, watchedAt: item.watchedAt, isFinished: finished)
+        }
+        let accountProgress = finished ? 1 : (duration > 0 ? position / duration : 0)
+        let localProgress = local.isFinished ? 1 : local.progress
+        let localDay = calendar.startOfDay(for: local.watchedAt)
+        guard day > localDay || (day == localDay && accountProgress > localProgress + 0.05) else { return nil }
+        return WebWatch(entry: local.entry, position: position, duration: duration, watchedAt: max(local.watchedAt, item.watchedAt), isFinished: finished)
     }
 
     /// A position under ten seconds is a video opened by mistake, not one to carry on with.

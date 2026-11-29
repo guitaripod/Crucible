@@ -75,7 +75,10 @@ final class RootView: View, WindowRestoration.Restorable {
         guard Self.showsWeb else { return }
         WebService.shared.startNotificationMonitoring()
         WebService.shared.accountHistory.resume()
-        Task { await WebService.shared.refreshNotificationsIfStale(maxAge: 5 * 60) }
+        Task {
+            await WebService.shared.refreshNotificationsIfStale(maxAge: 5 * 60)
+            await WebService.shared.syncAccountHistory(force: true)
+        }
         updateWebBadge()
     }
 

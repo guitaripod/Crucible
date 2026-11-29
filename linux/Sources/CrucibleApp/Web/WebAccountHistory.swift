@@ -135,11 +135,11 @@ final class WebWatchReport {
         batchID = batch.id
     }
 
-    /// Takes where the playhead is, and sends what the player's schedule says is due.
-    func observe(position: Double) {
+    /// Takes where the playhead is, and sends what the player's schedule says is due, and what is left when the viewer pauses.
+    func observe(position: Double, isPaused: Bool = false) {
         guard session != nil else { return }
         session?.observe(position: position)
-        queue += session?.pings(now: Date(), closing: false, schedule: tracking?.schedule ?? .standard) ?? []
+        queue += session?.pings(now: Date(), closing: false, pausing: isPaused, schedule: tracking?.schedule ?? .standard) ?? []
         if history.isReady { run() }
     }
 

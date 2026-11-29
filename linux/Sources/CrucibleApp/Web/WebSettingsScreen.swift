@@ -114,6 +114,7 @@ final class WebSettingsScreen: SettingsScaffold {
             chooseBrowser()
         case RowID.markWatched:
             WebSettings.marksWatched.toggle()
+            if WebSettings.marksWatched { Task { await WebService.shared.syncAccountHistory(force: true) } }
             render()
         case RowID.importAccount:
             importFromAccount()
@@ -311,8 +312,8 @@ enum WebSettingsCopy {
     static let cookiesWarning = String(localized: "yt-dlp will read this browser’s cookies and act as the account signed in there. Sites can restrict or close an account used outside their own apps, and yt-dlp’s authors warn of exactly that. A second account is the safer choice.",
                                        comment: "Alert message before turning on cookie sign-in: the risk in plain words")
     static let cookiesConfirm = String(localized: "Use Cookies", comment: "Button that confirms cookie sign-in")
-    static let markWatched = String(localized: "Add to Account History", comment: "Web video setting: tell the site what was watched")
-    static let markWatchedHint = String(localized: "Videos you watch are also noted in the account’s own watch history, with where you stopped.", comment: "Web video setting: what Add to Account History does")
+    static let markWatched = String(localized: "Sync Account History", comment: "Web video setting: keep this history and the account's own watch history on the site the same")
+    static let markWatchedHint = String(localized: "What you watch is noted in the account’s own watch history, and what you watch elsewhere shows up here.", comment: "Web video setting: what Sync Account History does")
     static let importAccount = String(localized: "Follow the Account’s Channels", comment: "Web video setting: import the signed-in account's subscriptions")
     static let importing = String(localized: "Reading the Account’s Channels…", comment: "Web video setting while the account's subscriptions are read")
     static let clearHistory = String(localized: "Clear History", comment: "Web video setting: forget what was watched")
