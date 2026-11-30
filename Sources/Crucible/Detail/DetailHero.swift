@@ -243,6 +243,8 @@ final class DetailHeroContentView: UIView, UIContentView {
 final class DetailNavigationChrome {
     let playItem: UIBarButtonItem
     private let titleLabel = UILabel()
+    /// An empty title view suppresses the plain navigation title, which over artwork reads as a ghost until the real one docks.
+    private let titleHolder = UIView()
     private let playButton: UIButton
     private weak var navigationItem: UINavigationItem?
     private var progress: CGFloat = -1
@@ -288,8 +290,10 @@ final class DetailNavigationChrome {
         }
         #endif
 
-        navigationItem.titleView = titleLabel
         navigationItem.largeTitleDisplayMode = .never
+        titleHolder.isUserInteractionEnabled = false
+        titleHolder.isAccessibilityElement = false
+        navigationItem.titleView = titleHolder
         update(progress: 0)
     }
 
@@ -310,7 +314,13 @@ final class DetailNavigationChrome {
         let clamped = min(1, max(0, newValue))
         guard abs(clamped - progress) > 0.001 else { return }
         progress = clamped
-        titleLabel.alpha = clamped >= 0.6 ? 1 : 0
+        let titleDocked = clamped >= 0.6
+        if titleDocked, navigationItem?.titleView !== titleLabel {
+            navigationItem?.titleView = titleLabel
+        } else if !titleDocked, navigationItem?.titleView !== titleHolder {
+            navigationItem?.titleView = titleHolder
+        }
+        titleLabel.alpha = titleDocked ? 1 : 0
         playButton.alpha = isPlayAvailable ? clamped : 0
         let interactive = clamped > 0.6 && isPlayAvailable
         playButton.isUserInteractionEnabled = interactive

@@ -135,7 +135,8 @@ final class DetailActionsContentView: UIView, UIContentView {
         let tight = isTight(for: config.primaryTitle)
         if appliedPrimary?.0 != config.primaryTitle || appliedPrimary?.1 != config.primarySymbol || appliedPrimary?.2 != tight {
             appliedPrimary = (config.primaryTitle, config.primarySymbol, tight)
-            var primary = ThemeButton.primaryConfiguration(title: config.primaryTitle, symbol: config.primarySymbol)
+            let title = tight ? config.primaryTitle.replacingOccurrences(of: " · ", with: "\u{00A0}·\u{00A0}") : config.primaryTitle
+            var primary = ThemeButton.primaryConfiguration(title: title, symbol: config.primarySymbol)
             primary.titleLineBreakMode = tight ? .byWordWrapping : .byTruncatingTail
             if tight {
                 primary.contentInsets.leading = Theme.Space.s
