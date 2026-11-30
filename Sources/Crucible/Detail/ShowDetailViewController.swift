@@ -40,9 +40,13 @@ final class ShowDetailViewController: UICollectionViewController {
         return item
     }()
     /// The show's own one press at the foot of a vertical bar; the hero's play control is a custom view, which the bar cannot take.
-    private lazy var footPlayItem = VerticalBar.item(title: String(localized: "Play"), symbol: "play.fill") { [weak self] in
-        self?.playUpNext()
-    }
+    private lazy var footPlayItem: UIBarButtonItem = {
+        let item = VerticalBar.item(title: String(localized: "Play"), symbol: "play.fill") { [weak self] in
+            self?.playUpNext()
+        }
+        VerticalBar.rank(item, .keep)
+        return item
+    }()
     private lazy var rating = RatingCoordinator(
         api: api,
         ratingKey: showRatingKey,

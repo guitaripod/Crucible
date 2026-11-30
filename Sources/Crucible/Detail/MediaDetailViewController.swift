@@ -65,9 +65,13 @@ final class MediaDetailViewController: UICollectionViewController {
         heightRatio: heroRatio
     ) { [weak self] in self?.play() }
     /// The title's one press at the foot of a vertical bar; the hero's play control is a custom view, which the bar cannot take.
-    private lazy var footPlayItem = VerticalBar.item(title: String(localized: "Play"), symbol: "play.fill") { [weak self] in
-        self?.play()
-    }
+    private lazy var footPlayItem: UIBarButtonItem = {
+        let item = VerticalBar.item(title: String(localized: "Play"), symbol: "play.fill") { [weak self] in
+            self?.play()
+        }
+        VerticalBar.rank(item, .keep)
+        return item
+    }()
     private var heroRatio: CGFloat { mediaType == "episode" ? 0.95 : 1.28 }
     /// The title's Trakt community: its pulse, what people say, the comments and Write a Review.
     private lazy var community = TraktCommunityDetailBlock(api: api, ratingKey: ratingKey, host: self)

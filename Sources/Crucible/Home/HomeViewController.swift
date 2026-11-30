@@ -37,9 +37,13 @@ final class HomeViewController: UICollectionViewController {
         item.accessibilityIdentifier = "home.whatToWatch"
         return item
     }()
-    private lazy var resumeItem = VerticalBar.item(title: String(localized: "Resume"), symbol: "play.fill") { [weak self] in
-        self?.playHighlightedTitle()
-    }
+    private lazy var resumeItem: UIBarButtonItem = {
+        let item = VerticalBar.item(title: String(localized: "Resume"), symbol: "play.fill") { [weak self] in
+            self?.playHighlightedTitle()
+        }
+        VerticalBar.rank(item, .keep)
+        return item
+    }()
     private var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
     private var preloaded: PlexMediaContainer?
     private var visibilityObserver: UUID?

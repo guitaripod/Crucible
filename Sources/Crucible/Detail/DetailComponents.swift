@@ -136,13 +136,15 @@ final class DetailActionsContentView: UIView, UIContentView {
         if appliedPrimary?.0 != config.primaryTitle || appliedPrimary?.1 != config.primarySymbol || appliedPrimary?.2 != tight {
             appliedPrimary = (config.primaryTitle, config.primarySymbol, tight)
             var primary = ThemeButton.primaryConfiguration(title: config.primaryTitle, symbol: config.primarySymbol)
-            primary.titleLineBreakMode = .byTruncatingTail
+            primary.titleLineBreakMode = tight ? .byWordWrapping : .byTruncatingTail
             if tight {
                 primary.contentInsets.leading = Theme.Space.s
                 primary.contentInsets.trailing = Theme.Space.s
                 primary.image = nil
             }
             primaryButton.configuration = primary
+            primaryButton.titleLabel?.numberOfLines = tight ? 0 : 1
+            primaryButton.titleLabel?.textAlignment = .center
         }
         primaryButton.isEnabled = config.isPrimaryEnabled
         primaryButton.accessibilityLabel = config.primaryAccessibilityLabel ?? config.primaryTitle
