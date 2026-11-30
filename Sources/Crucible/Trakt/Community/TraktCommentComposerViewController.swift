@@ -97,8 +97,8 @@ final class TraktCommentComposerViewController: UIViewController, UITextViewDele
         buildBar()
         NSLayoutConstraint.activate([
             stack.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: Theme.Space.s),
-            stack.leadingAnchor.constraint(equalTo: view.readableContentGuide.leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: view.readableContentGuide.trailingAnchor),
+            stack.leadingAnchor.constraint(equalTo: view.readableContentGuide.leadingAnchor, constant: Theme.Space.m),
+            stack.trailingAnchor.constraint(equalTo: view.readableContentGuide.trailingAnchor, constant: -Theme.Space.m),
             textView.topAnchor.constraint(equalTo: stack.bottomAnchor, constant: 4),
             textView.leadingAnchor.constraint(equalTo: view.readableContentGuide.leadingAnchor, constant: -Theme.Space.m + 5),
             textView.trailingAnchor.constraint(equalTo: view.readableContentGuide.trailingAnchor, constant: Theme.Space.m - 5),
@@ -345,8 +345,8 @@ final class TraktCommentComposerViewController: UIViewController, UITextViewDele
             bar.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
             row.topAnchor.constraint(equalTo: bar.topAnchor, constant: 10),
             row.bottomAnchor.constraint(equalTo: bar.bottomAnchor, constant: -10),
-            row.leadingAnchor.constraint(equalTo: view.readableContentGuide.leadingAnchor),
-            row.trailingAnchor.constraint(equalTo: view.readableContentGuide.trailingAnchor),
+            row.leadingAnchor.constraint(equalTo: view.readableContentGuide.leadingAnchor, constant: Theme.Space.m),
+            row.trailingAnchor.constraint(equalTo: view.readableContentGuide.trailingAnchor, constant: -Theme.Space.m),
         ])
     }
 

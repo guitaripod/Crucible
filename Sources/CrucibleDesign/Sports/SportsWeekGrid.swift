@@ -51,8 +51,16 @@ package final class SportsWeekGridView: UIView {
         return ceil(widest) + Theme.Space.xs
     }
     private var headerHeight: CGFloat { ceil(labelFont.lineHeight) + Theme.Space.xxs }
-    private var rowHeight: CGFloat { max(ceil(labelFont.lineHeight * 1.9), traitCollection.userInterfaceIdiom == .tv ? 44 : 28) }
-    private var gap: CGFloat { traitCollection.userInterfaceIdiom == .tv ? 3 : 2 }
+    private var rowHeight: CGFloat { max(ceil(labelFont.lineHeight * 1.9), Self.rowFloor) }
+    private var gap: CGFloat { Self.columnGap }
+
+    #if os(tvOS)
+    private static let rowFloor: CGFloat = 44
+    private static let columnGap: CGFloat = 3
+    #else
+    private static let rowFloor: CGFloat = 28
+    private static let columnGap: CGFloat = 2
+    #endif
 
     override package var intrinsicContentSize: CGSize {
         CGSize(width: UIView.noIntrinsicMetric, height: headerHeight + 7 * rowHeight)

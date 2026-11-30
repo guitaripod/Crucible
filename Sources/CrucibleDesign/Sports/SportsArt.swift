@@ -94,7 +94,7 @@ package final class SportsPosterView: UIView {
             placeholder.isHidden = false
         }
         guard let path else { return }
-        let pixels = Int(width * UIScreen.main.scale)
+        let pixels = Int(width * traitCollection.displayScale)
         task = Task { [weak self] in
             let image = await ImageLoader.shared.loadImage(path: path, width: pixels)
             guard !Task.isCancelled, let self, let image else { return }

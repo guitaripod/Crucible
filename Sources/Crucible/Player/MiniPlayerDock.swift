@@ -177,10 +177,11 @@ final class MiniPlayerDock {
         let bar = tabBar.tabBar
         let tabBarAtBottom = !bar.isHidden && bar.alpha > 0 && bar.frame.minY > view.bounds.midY
         let bottom = tabBarAtBottom ? bar.frame.minY : view.bounds.height - view.safeAreaInsets.bottom
-        let side = max(view.safeAreaInsets.left, view.safeAreaInsets.right) + Self.fallbackGap
-        let width = min(view.bounds.width - side * 2, 600)
+        let leading = view.safeAreaInsets.left + Self.fallbackGap
+        let trailing = view.safeAreaInsets.right + Self.fallbackGap
+        let width = min(view.bounds.width - leading - trailing, 600)
         container.frame = CGRect(
-            x: (view.bounds.width - width) / 2,
+            x: leading + (view.bounds.width - leading - trailing - width) / 2,
             y: bottom - Self.fallbackGap - Self.fallbackHeight,
             width: width,
             height: Self.fallbackHeight

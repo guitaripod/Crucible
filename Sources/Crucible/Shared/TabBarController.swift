@@ -83,6 +83,10 @@ final class TabBarController: UITabBarController {
         liveObserver = NotificationCenter.default.addObserver(forName: .liveDestinationChanged, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.updateLiveTab() }
         }
+        registerForTraitChanges([UITraitHorizontalSizeClass.self]) { (controller: TabBarController, _: UITraitCollection) in
+            guard #available(iOS 18.0, *) else { return }
+            controller.updateTabsForWidth()
+        }
         updateDownloadBadge()
     }
 
@@ -181,9 +185,7 @@ final class TabBarController: UITabBarController {
         self.liveTab = live
         tabs = [homeTab, libraryTab] + (showsLiveTab ? [live] : []) + [downloadsTab, youTab, searchTab]
         customizationIdentifier = "com.guitaripod.crucible.tabs"
-        if traitCollection.userInterfaceIdiom == .pad {
-            mode = .tabSidebar
-        }
+        updateTabsForWidth()
         if #available(iOS 26.0, *) {
             tabBarMinimizeBehavior = .onScrollDown
         }
@@ -192,10 +194,23 @@ final class TabBarController: UITabBarController {
         }
     }
 
-    /// Live TV has a tab in the iPad's sidebar. The iPhone's tab bar holds five, and a sixth would push You behind More, so
-    /// Live TV is reached from You there.
+    /// Live TV has a tab wherever there is room for a sidebar, which an iPad and the iPhone Duo's inner display both have.
+    /// A narrow phone's bar holds five, and a sixth would push You behind More, so Live TV is reached from You there.
     private var showsLiveTab: Bool {
-        LiveTVPreferences.showsDestination && traitCollection.userInterfaceIdiom == .pad
+        LiveTVPreferences.showsDestination && showsTabSidebar
+    }
+
+    /// Whether the window is wide enough for the system's sidebar, which is what decides the sixth tab and the sidebar mode.
+    private var showsTabSidebar: Bool {
+        traitCollection.horizontalSizeClass == .regular
+    }
+
+    /// A fold or a split changes the width mid-session, so the tab bar takes the sidebar and gives Live TV its tab only while
+    /// the window has the room for them.
+    @available(iOS 18.0, *)
+    private func updateTabsForWidth() {
+        mode = showsTabSidebar ? .tabSidebar : .automatic
+        updateLiveTab()
     }
 
     @available(iOS 18.0, *)

@@ -52,7 +52,7 @@ private final class PosterGridSkeletonContentView: SkeletonCanvasView, UIContent
     /// Lays the cards out again when the window's width changes the column count or its height the rows that fit.
     private func rebuildIfNeeded() {
         let aspect = (configuration as? PosterGridSkeletonConfiguration)?.aspect ?? Theme.Size.posterAspect
-        let width = bounds.width - safeAreaInsets.left - safeAreaInsets.right - Theme.Space.m * 2
+        let width = bounds.width - safeAreaInsets.left - safeAreaInsets.right - Theme.Space.m * 2 // duo-audit:ignore both horizontal safe-area edges are subtracted from the width
         guard width > 0 else { return }
         let columns = Theme.gridColumns(forWidth: bounds.width, aspect: aspect)
         let cardWidth = (width - 10 * CGFloat(columns - 1)) / CGFloat(columns)
