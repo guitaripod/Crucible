@@ -209,11 +209,18 @@ class LibraryGridViewController: UIViewController {
             case .header:
                 return Self.headerSection(environment)
             case .recentlyWatched:
-                return Self.recentSection(environment: environment, aspect: artworkAspect)
+                return recentSection(environment: environment, aspect: artworkAspect)
             case .grid:
                 return clearingIndex(Theme.gridLayout(environment: environment, aspect: artworkAspect), environment)
             }
         }
+    }
+
+
+    /// A bar that moves to the other edge on the fold changes the room beside it, so the grid is laid out again.
+    override func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
+        collectionView.collectionViewLayout.invalidateLayout()
     }
 
     /// Ends the grid's posters short of the A–Z index wherever the library offers it, so it never sits on the last column.
@@ -235,9 +242,11 @@ class LibraryGridViewController: UIViewController {
         return section
     }
 
-    private static func recentSection(environment: NSCollectionLayoutEnvironment, aspect: CGFloat) -> NSCollectionLayoutSection {
+    private func recentSection(environment: NSCollectionLayoutEnvironment, aspect: CGFloat) -> NSCollectionLayoutSection {
         let room = Theme.Room(environment)
-        let width = (room.posterRailWidth * Theme.artworkWidthFactor(aspect)).rounded()
+        let preferred = (room.posterRailWidth * Theme.artworkWidthFactor(aspect)).rounded()
+        let available = environment.container.effectiveContentSize.width - room.gutter * 2
+        let width = Theme.railWidth(preferred: preferred, minimum: 96, available: available, gap: Theme.Space.s)
         return Theme.railSection(
             width: width,
             estimatedHeight: width * aspect + Theme.Size.captionBlockHeight,

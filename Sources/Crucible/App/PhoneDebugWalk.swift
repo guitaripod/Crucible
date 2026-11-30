@@ -72,6 +72,18 @@ enum PhoneDebugWalk {
     private static func run(_ step: Step, on tabBar: TabBarController) -> Bool {
         let front = front(of: tabBar)
         switch step.action {
+        case "tab":
+            guard let name = step.argument, let tab = TabBarController.Tab(identifier: name) else { return false }
+            tabBar.select(tab)
+        case "settings":
+            guard tabBar.open(.you) != nil else { return false }
+            tabBar.currentNavigation?.pushViewController(SettingsViewController(api: tabBar.api), animated: true)
+        case "history":
+            guard tabBar.open(.you) != nil else { return false }
+            tabBar.currentNavigation?.pushViewController(ActivityHistoryViewController(api: tabBar.api), animated: true)
+        case "search":
+            guard tabBar.open(.search) != nil else { return false }
+            (tabBar.currentNavigation?.topViewController as? SearchViewController)?.activateSearchField()
         case "whattowatch":
             tabBar.open(.home)
             tabBar.homeScreen?.openWhatToWatch()

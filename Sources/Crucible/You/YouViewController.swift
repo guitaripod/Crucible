@@ -13,6 +13,12 @@ final class YouViewController: UICollectionViewController {
     }
 
     private let api: APIClient
+    private lazy var settingsItem = VerticalBar.item(title: String(localized: "Settings"), symbol: "gearshape") { [weak self] in
+        self?.push(.settings)
+    }
+    private lazy var historyItem = VerticalBar.item(title: String(localized: "Watch History"), symbol: "clock") { [weak self] in
+        self?.push(.history)
+    }
     private var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
     private var refreshTask: Task<Void, Never>?
     private var accountName = PlexAccountName.fallbackName
@@ -50,6 +56,8 @@ final class YouViewController: UICollectionViewController {
         configureDataSource()
         applySnapshot()
 
+        VerticalBar.observe(self) { (controller: YouViewController) in controller.updateBarChrome() }
+        updateBarChrome()
         YouConnectionStatus.shared.onChange = { [weak self] _ in
             self?.reconfigureAll()
         }
@@ -66,8 +74,20 @@ final class YouViewController: UICollectionViewController {
         MidgarSignals.noteScreen("you")
     }
 
+    /// The two rooms a viewer reaches from You most often sit at the foot of a vertical bar, one press each, instead of a
+    /// scroll to the end of the list.
+    private func updateBarChrome() {
+        VerticalBar.show(VerticalBar.isPresent(in: traitCollection) ? [historyItem, settingsItem] : nil, on: self)
+    }
+
+    private func push(_ item: Item) {
+        guard let destination = destination(for: item) else { return }
+        navigationController?.pushViewController(destination, animated: true)
+    }
+
     override func viewIsAppearing(_ animated: Bool) {
         super.viewIsAppearing(animated)
+        updateBarChrome()
         accountName = PlexAccountName.stored
         applySnapshot()
         YouConnectionStatus.shared.refresh(api: api)
@@ -282,32 +302,35 @@ final class YouViewController: UICollectionViewController {
 
     override func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         collectionView.deselectItem(at: indexPath, animated: true)
-        guard let item = dataSource.itemIdentifier(for: indexPath) else { return }
-        let destination: UIViewController
+        guard let item = dataSource.itemIdentifier(for: indexPath), let destination = destination(for: item) else { return }
+        navigationController?.pushViewController(destination, animated: true)
+    }
+
+    /// The screen a row opens, or nil for a row that acts in place.
+    private func destination(for item: Item) -> UIViewController? {
         switch item {
-        case .demo: destination = DemoTourViewController()
+        case .demo: return DemoTourViewController()
         case .freePreview:
             DemoMode.shared.setPreviewsFreeVersion(!DemoMode.shared.previewsFreeVersion)
-            return
+            return nil
         case .switchProfile:
             let profiles = ProfilesViewController(machineIdentifier: ServerBootstrap.savedMachineIdentifier ?? "")
             profiles.onSwitched = { [weak profiles] in
                 (profiles?.view.window?.windowScene?.delegate as? SceneDelegate)?.reconfigureRoot()
             }
-            destination = profiles
-        case .profile where isInDemo: return
-        case .profile, .server: destination = ServerDetailViewController(api: api)
-        case .year, .statistics: destination = StatisticsViewController(api: api)
-        case .playlists: destination = PlaylistScreens.playlists(api: api)
-        case .watchlist: destination = WatchlistScreen.watchlist(api: api)
-        case .liveTV: destination = LiveTVViewController(context: .current(api: api), api: api)
-        case .requests: destination = SeerrRequestsViewController(api: api)
-        case .activity: destination = ActivityScreen.serverActivity(api: api)
-        case .dashboard: destination = ServerDashboardViewController(api: api)
-        case .history: destination = ActivityHistoryViewController(api: api)
-        case .settings: destination = SettingsViewController(api: api)
-        case .about: destination = AboutViewController()
+            return profiles
+        case .profile where isInDemo: return nil
+        case .profile, .server: return ServerDetailViewController(api: api)
+        case .year, .statistics: return StatisticsViewController(api: api)
+        case .playlists: return PlaylistScreens.playlists(api: api)
+        case .watchlist: return WatchlistScreen.watchlist(api: api)
+        case .liveTV: return LiveTVViewController(context: .current(api: api), api: api)
+        case .requests: return SeerrRequestsViewController(api: api)
+        case .activity: return ActivityScreen.serverActivity(api: api)
+        case .dashboard: return ServerDashboardViewController(api: api)
+        case .history: return ActivityHistoryViewController(api: api)
+        case .settings: return SettingsViewController(api: api)
+        case .about: return AboutViewController()
         }
-        navigationController?.pushViewController(destination, animated: true)
     }
 }

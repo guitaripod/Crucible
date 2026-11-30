@@ -12,6 +12,9 @@ final class SearchViewController: UICollectionViewController, UISearchResultsUpd
     private let api: APIClient
     private var dataSource: DataSource!
     private let searchController = UISearchController(searchResultsController: nil)
+    private lazy var searchItem = VerticalBar.item(title: String(localized: "Search"), symbol: "magnifyingglass") { [weak self] in
+        self?.activateSearchField()
+    }
     private let session: SearchSession
     private var downloadObserver: UUID?
     private var serverState: ServerStateFollower?
@@ -60,6 +63,8 @@ final class SearchViewController: UICollectionViewController, UISearchResultsUpd
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (vc: SearchViewController, _: UITraitCollection) in
             vc.collectionView.collectionViewLayout.invalidateLayout()
         }
+        VerticalBar.observe(self) { (controller: SearchViewController) in controller.updateBarChrome() }
+        updateBarChrome()
 
         session.onChange = { [weak self] state in self?.render(state) }
         session.start()
@@ -79,8 +84,14 @@ final class SearchViewController: UICollectionViewController, UISearchResultsUpd
     /// state are the server's.
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        updateBarChrome()
         session.resume()
         if serverState?.takeStale() == true { session.refresh() }
+    }
+
+    /// The field is at the top of the screen; while the bars run down a side edge its one-press way in sits at the foot too.
+    private func updateBarChrome() {
+        VerticalBar.show(VerticalBar.isPresent(in: traitCollection) ? [searchItem] : nil, on: self)
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -204,8 +215,10 @@ final class SearchViewController: UICollectionViewController, UISearchResultsUpd
             return Theme.gridLayout(environment: environment)
         }
         let room = Theme.Room(environment)
-        let height = room.posterRailWidth * Theme.Size.posterAspect + Theme.Size.captionBlockHeight
-        let size = NSCollectionLayoutSize(widthDimension: .absolute(room.posterRailWidth), heightDimension: .estimated(height))
+        let available = environment.container.effectiveContentSize.width - room.gutter * 2
+        let width = Theme.railWidth(preferred: room.posterRailWidth, minimum: 96, available: available, gap: Theme.Space.s)
+        let height = width * Theme.Size.posterAspect + Theme.Size.captionBlockHeight
+        let size = NSCollectionLayoutSize(widthDimension: .absolute(width), heightDimension: .estimated(height))
         let item = NSCollectionLayoutItem(layoutSize: NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .fractionalHeight(1)))
         let group = NSCollectionLayoutGroup.horizontal(layoutSize: size, subitems: [item])
         let section = NSCollectionLayoutSection(group: group)

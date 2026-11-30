@@ -310,7 +310,7 @@ final class DetailNavigationChrome {
         let clamped = min(1, max(0, newValue))
         guard abs(clamped - progress) > 0.001 else { return }
         progress = clamped
-        titleLabel.alpha = clamped
+        titleLabel.alpha = clamped >= 0.6 ? 1 : 0
         playButton.alpha = isPlayAvailable ? clamped : 0
         let interactive = clamped > 0.6 && isPlayAvailable
         playButton.isUserInteractionEnabled = interactive
@@ -394,7 +394,7 @@ final class DetailHeroCoordinator {
         backdrop.update(restHeight: rest, scrolled: delta)
 
         var progress: CGFloat = 0
-        if hasHero {
+        if hasHero, delta > 1 {
             if let titleFrame = heroTitleFrame(in: collectionView, at: heroIndexPath) {
                 let titleBottom = titleFrame.maxY - offset
                 progress = (top + 20 - titleBottom) / 28

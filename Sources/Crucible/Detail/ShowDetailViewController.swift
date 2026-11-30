@@ -39,6 +39,10 @@ final class ShowDetailViewController: UICollectionViewController {
         item.accessibilityLabel = String(localized: "More")
         return item
     }()
+    /// The show's own one press at the foot of a vertical bar; the hero's play control is a custom view, which the bar cannot take.
+    private lazy var footPlayItem = VerticalBar.item(title: String(localized: "Play"), symbol: "play.fill") { [weak self] in
+        self?.playUpNext()
+    }
     private lazy var rating = RatingCoordinator(
         api: api,
         ratingKey: showRatingKey,
@@ -92,6 +96,7 @@ final class ShowDetailViewController: UICollectionViewController {
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (controller: ShowDetailViewController, _: UITraitCollection) in
             controller.reconfigure(controller.dataSource.snapshot().itemIdentifiers)
         }
+        VerticalBar.observe(self) { (controller: ShowDetailViewController) in controller.updateBarButtons() }
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -106,10 +111,16 @@ final class ShowDetailViewController: UICollectionViewController {
     }
 
     private func updateBarButtons() {
+        let vertical = VerticalBar.isPresent(in: traitCollection)
         var items: [UIBarButtonItem] = []
-        if !multiSelect.isEditing { items.append(contentsOf: [hero.chrome.playItem, moreItem]) }
+        if !multiSelect.isEditing {
+            if !vertical { items.append(hero.chrome.playItem) }
+            items.append(moreItem)
+        }
         if multiSelect.isEditing || !(model?.episodes.isEmpty ?? true) { items.append(multiSelect.barButton) }
         navigationItem.rightBarButtonItems = items
+        guard !multiSelect.isEditing else { return }
+        VerticalBar.show(vertical ? [footPlayItem] : nil, on: self)
     }
 
     private func reconfigureEpisodeAccessories() {
@@ -776,6 +787,8 @@ final class ShowDetailViewController: UICollectionViewController {
             await dataSource.apply(refreshed, animatingDifferences: false)
         }
         hero.chrome.setPlay(label: model.primaryAccessibilityLabel, available: model.isPrimaryEnabled)
+        footPlayItem.title = model.primaryTitle
+        footPlayItem.isEnabled = model.isPrimaryEnabled
         updateBarButtons()
         hero.scrolled(collectionView)
     }

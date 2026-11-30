@@ -66,6 +66,39 @@ extension Theme {
     /// The widest a column of running text or controls grows on a large screen before it reads as a banner.
     static let readableWidth: CGFloat = 720
 
+    /// The room the system's side bar takes from a screen, as insets a section can add to its own. Only the bar's own edge
+    /// counts: a sidebar column already shrinks the view and shows up in its safe area too, and insetting for it again
+    /// would push the content into the middle. The bar's edge is directional and the safe area is physical.
+    @MainActor static func barInsets(of view: UIView) -> NSDirectionalEdgeInsets {
+        #if canImport(UIKit, _version: 9127.0.85)
+        guard #available(iOS 27.1, *) else { return .zero }
+        let safe = view.safeAreaInsets
+        let leadingIsLeft = view.effectiveUserInterfaceLayoutDirection == .leftToRight
+        switch view.traitCollection.verticalBarEdge {
+        case .leading:
+            return NSDirectionalEdgeInsets(top: 0, leading: leadingIsLeft ? safe.left : safe.right, bottom: 0, trailing: 0)
+        case .trailing:
+            return NSDirectionalEdgeInsets(top: 0, leading: 0, bottom: 0, trailing: leadingIsLeft ? safe.right : safe.left)
+        case .unspecified:
+            return .zero
+        @unknown default:
+            return .zero
+        }
+        #else
+        return .zero
+        #endif
+    }
+
+    /// A rail's card width for the room it really has beside the bar: whole cards fill the visible width instead of the
+    /// last one running under the bar, and no card grows past the width the room asked for.
+    static func railWidth(preferred: CGFloat, minimum: CGFloat, available: CGFloat, gap: CGFloat) -> CGFloat {
+        guard available > 0 else { return preferred }
+        var count = max(1, Int(((available + gap) / (preferred + gap)).rounded(.down)))
+        while CGFloat(count + 1) * minimum + CGFloat(count) * gap <= available { count += 1 }
+        let width = (available - gap * CGFloat(count - 1)) / CGFloat(count)
+        return min(preferred, max(minimum, width))
+    }
+
     /// Insets that start a section at the gutter and, when `maxWidth` is given, stop it there so text and buttons keep a readable
     /// length on a large screen. On a phone this is the usual 16 points on both sides.
     @MainActor static func sideInsets(_ environment: NSCollectionLayoutEnvironment, maxWidth: CGFloat? = nil) -> NSDirectionalEdgeInsets {

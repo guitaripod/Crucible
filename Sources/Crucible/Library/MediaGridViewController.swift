@@ -67,7 +67,8 @@ final class MediaGridViewController: UICollectionViewController {
         collectionView.dragDelegate = mediaDrag
         collectionView.refreshControl = UIRefreshControl(frame: .zero, primaryAction: UIAction { [weak self] _ in self?.reload() })
         collectionView.collectionViewLayout = UICollectionViewCompositionalLayout { [weak self] _, environment in
-            Theme.gridLayout(environment: environment, aspect: self?.artworkAspect ?? Theme.Size.posterAspect)
+            guard let self else { return nil }
+            return Theme.gridLayout(environment: environment, aspect: artworkAspect)
         }
         configureDataSource()
         serverState = ServerStateFollower(every: .seconds(5), isOnScreen: { [weak self] in
@@ -75,6 +76,12 @@ final class MediaGridViewController: UICollectionViewController {
         }, refresh: { [weak self] in
             self?.reload()
         })
+    }
+
+    /// A bar that moves to the other edge on the fold changes the room beside it, so the grid is laid out again.
+    override func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
+        collectionView.collectionViewLayout.invalidateLayout()
     }
 
     override func viewIsAppearing(_ animated: Bool) {

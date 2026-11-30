@@ -32,10 +32,14 @@ final class HomeViewController: UICollectionViewController {
             guard let self else { return }
             self.openWhatToWatch()
         })
+        item.title = WatchCopy.title
         item.accessibilityLabel = WatchCopy.title
         item.accessibilityIdentifier = "home.whatToWatch"
         return item
     }()
+    private lazy var resumeItem = VerticalBar.item(title: String(localized: "Resume"), symbol: "play.fill") { [weak self] in
+        self?.playHighlightedTitle()
+    }
     private var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
     private var preloaded: PlexMediaContainer?
     private var visibilityObserver: UUID?
@@ -158,6 +162,7 @@ final class HomeViewController: UICollectionViewController {
 
     override func viewIsAppearing(_ animated: Bool) {
         super.viewIsAppearing(animated)
+        updateBarChrome()
         updateServerMenu()
         loadWeek()
         loadAsks()
@@ -181,6 +186,13 @@ final class HomeViewController: UICollectionViewController {
         super.viewWillDisappear(animated)
         loadTask?.cancel()
         leadRest.moved(onto: nil)
+    }
+
+
+    /// A bar that moves to the other edge on the fold changes the room beside it, so the rails are measured again.
+    override func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
+        collectionView.collectionViewLayout.invalidateLayout()
     }
 
     /// Anything that moves Continue Watching, Up Next or Recently Added, here or on another device, reloads Home while it or its
@@ -327,7 +339,7 @@ final class HomeViewController: UICollectionViewController {
                 layoutSection.contentInsets = insets
                 return layoutSection
             case .continueWatching:
-                let width = room.landscapeCardWidth
+                let width = self.railWidth(preferred: room.landscapeCardWidth, minimum: 150, room: room, environment: environment)
                 return Theme.railSection(
                     width: width,
                     estimatedHeight: width * 9 / 16 + 52,
@@ -335,7 +347,7 @@ final class HomeViewController: UICollectionViewController {
                     gutter: room.gutter
                 )
             case .upNext, .recentlyAdded, .watchlistReleases, .rateWatched:
-                let width = room.posterRailWidth
+                let width = self.railWidth(preferred: room.posterRailWidth, minimum: 96, room: room, environment: environment)
                 return Theme.railSection(
                     width: width,
                     estimatedHeight: width * Theme.Size.posterAspect + Theme.Size.captionBlockHeight,
@@ -344,6 +356,17 @@ final class HomeViewController: UICollectionViewController {
                 )
             }
         }
+    }
+
+    /// The width a rail's cards take so a whole number of them fills the screen beside the bar rather than running under it.
+    private func railWidth(
+        preferred: CGFloat,
+        minimum: CGFloat,
+        room: Theme.Room,
+        environment: NSCollectionLayoutEnvironment
+    ) -> CGFloat {
+        let available = environment.container.effectiveContentSize.width - room.gutter * 2
+        return Theme.railWidth(preferred: preferred, minimum: minimum, available: available, gap: Theme.Space.s)
     }
 
     private static func fullWidthSection(estimatedHeight: CGFloat) -> NSCollectionLayoutSection {
@@ -485,8 +508,21 @@ final class HomeViewController: UICollectionViewController {
         })
 
         serverMenuItem.image = UIImage(systemName: "server.rack")
-        navigationItem.rightBarButtonItems = HostedBrain.isAvailable ? [serverMenuItem, surpriseMenuItem, whatToWatchItem] : [serverMenuItem, surpriseMenuItem]
+        updateBarChrome()
         updateServerMenu()
+        VerticalBar.observe(self) { (controller: HomeViewController) in controller.updateBarChrome() }
+    }
+
+    /// Where Home keeps its one-press actions: at the foot of a vertical bar, beside the server and Surprise Me menus at
+    /// the top, and in the navigation bar where the bars run across the screen.
+    private func updateBarChrome() {
+        let vertical = VerticalBar.isPresent(in: traitCollection)
+        var top = [serverMenuItem]
+        if HostedBrain.isAvailable, !vertical { top.append(whatToWatchItem) }
+        top.append(surpriseMenuItem)
+        navigationItem.rightBarButtonItems = top
+        let foot = HostedBrain.isAvailable ? [whatToWatchItem, resumeItem] : [resumeItem]
+        VerticalBar.show(vertical ? foot : nil, on: self)
     }
 
     private func updateServerMenu() {

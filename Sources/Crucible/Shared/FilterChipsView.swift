@@ -50,6 +50,18 @@ final class FilterChipsView: UIView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
+    /// The last chip stops short of the system's side bar instead of running under it; the row keeps its own 16 points of air.
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let bar = Theme.barInsets(of: self)
+        scrollView.contentInset = UIEdgeInsets(
+            top: 0,
+            left: Theme.Space.m + bar.leading,
+            bottom: 0,
+            right: Theme.Space.m + bar.trailing
+        )
+    }
+
     func setChips(_ chips: [Chip]) {
         stack.arrangedSubviews.forEach {
             stack.removeArrangedSubview($0)

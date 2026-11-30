@@ -64,6 +64,10 @@ final class MediaDetailViewController: UICollectionViewController {
         navigationItem: navigationItem,
         heightRatio: heroRatio
     ) { [weak self] in self?.play() }
+    /// The title's one press at the foot of a vertical bar; the hero's play control is a custom view, which the bar cannot take.
+    private lazy var footPlayItem = VerticalBar.item(title: String(localized: "Play"), symbol: "play.fill") { [weak self] in
+        self?.play()
+    }
     private var heroRatio: CGFloat { mediaType == "episode" ? 0.95 : 1.28 }
     /// The title's Trakt community: its pulse, what people say, the comments and Write a Review.
     private lazy var community = TraktCommunityDetailBlock(api: api, ratingKey: ratingKey, host: self)
@@ -87,7 +91,7 @@ final class MediaDetailViewController: UICollectionViewController {
         collectionView.allowsKeyboardFocus()
         collectionView.dragDelegate = mediaDrag
         hero.install(on: collectionView)
-        navigationItem.rightBarButtonItems = [hero.chrome.playItem, moreItem]
+        updateBarChrome()
         configureDataSource()
         community.onStructureChange = { [weak self] in
             Task { await self?.applySnapshot(animated: true) }
@@ -97,6 +101,7 @@ final class MediaDetailViewController: UICollectionViewController {
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (controller: MediaDetailViewController, _: UITraitCollection) in
             controller.reconfigure(controller.dataSource.snapshot().itemIdentifiers)
         }
+        VerticalBar.observe(self) { (controller: MediaDetailViewController) in controller.updateBarChrome() }
         followServerState()
     }
 
@@ -495,6 +500,8 @@ final class MediaDetailViewController: UICollectionViewController {
         hero.chrome.setTitle(model.item.title)
         (tabBarController as? TabBarController)?.updateWindowTitle()
         hero.chrome.setPlay(label: model.playAccessibilityLabel, available: true)
+        footPlayItem.title = model.playTitle
+        updateBarChrome()
         let remembered = model.isEpisode ? ShowTrackMemory.languages(forShow: model.showKey, server: ServerBootstrap.savedMachineIdentifier) : nil
         let tracks = model.reconciledTracks(
             audioId: selectedAudioTrackId,
@@ -777,6 +784,14 @@ final class MediaDetailViewController: UICollectionViewController {
             selectedAudioStreamId: selectedAudioTrackId,
             serverStart: .resume
         ), intent: .poised)
+    }
+
+    /// The hero's play control keeps the navigation bar where the bars run across the screen; down a side edge its place at
+    /// the foot of the bar holds a plain item that the system can draw there.
+    private func updateBarChrome() {
+        let vertical = VerticalBar.isPresent(in: traitCollection)
+        navigationItem.rightBarButtonItems = vertical ? [moreItem] : [hero.chrome.playItem, moreItem]
+        VerticalBar.show(vertical ? [footPlayItem] : nil, on: self)
     }
 
     func play() {

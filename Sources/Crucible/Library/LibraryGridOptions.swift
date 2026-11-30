@@ -13,7 +13,7 @@ extension LibraryGridOptions {
 @MainActor
 enum LibraryFoldersButton {
     static func barButtonItem(open: @escaping @MainActor () -> Void) -> UIBarButtonItem {
-        let item = UIBarButtonItem(title: nil, image: UIImage(systemName: "folder"), primaryAction: UIAction { _ in open() }, menu: nil)
+        let item = UIBarButtonItem(title: String(localized: "Browse Folders"), image: UIImage(systemName: "folder"), primaryAction: UIAction { _ in open() }, menu: nil)
         item.accessibilityLabel = String(localized: "Browse Folders")
         item.accessibilityIdentifier = "library.folders"
         return item

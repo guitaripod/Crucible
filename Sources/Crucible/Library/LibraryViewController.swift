@@ -37,6 +37,10 @@ final class LibraryViewController: UIViewController, LibraryGridHosting {
         self?.openFolderBrowser()
     }
 
+    private lazy var collectionsItem = VerticalBar.item(title: String(localized: "Collections"), symbol: "rectangle.stack") { [weak self] in
+        self?.openCollections()
+    }
+
     private func reloadGrids() {
         libraries.forEach { $0.grid.reloadGridLayout() }
     }
@@ -64,6 +68,7 @@ final class LibraryViewController: UIViewController, LibraryGridHosting {
         navigationController?.navigationBar.prefersLargeTitles = true
         navigationItem.largeTitleDisplayMode = .never
         navigationItem.backButtonDisplayMode = .minimal
+        VerticalBar.observe(self) { (controller: LibraryViewController) in controller.updateBarChrome() }
         if let preloaded {
             self.preloaded = nil
             install(sections: preloaded)
@@ -74,6 +79,7 @@ final class LibraryViewController: UIViewController, LibraryGridHosting {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        updateBarChrome()
         MidgarSignals.noteScreen("library", feature: true)
     }
 
@@ -154,7 +160,15 @@ final class LibraryViewController: UIViewController, LibraryGridHosting {
         navigationItem.titleMenuProvider = { [weak self] _ in
             self?.libraryMenu()
         }
-        navigationItem.rightBarButtonItems = [optionsItem, gridSizeItem, foldersItem]
+        updateBarChrome()
+    }
+
+    /// The library's own rooms at the foot of a vertical bar: its folders and its collections, one press each, while the
+    /// sort and grid menus keep the top. Across the screen the same items stay in the navigation bar.
+    private func updateBarChrome() {
+        let vertical = VerticalBar.isPresent(in: traitCollection)
+        navigationItem.rightBarButtonItems = vertical ? [optionsItem, gridSizeItem] : [optionsItem, gridSizeItem, foldersItem]
+        VerticalBar.show(vertical ? [collectionsItem, foldersItem] : nil, on: self)
     }
 
     /// Opens the shown library's collections, as its title menu does.
