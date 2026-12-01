@@ -2,6 +2,7 @@ import CrucibleCore
 import CrucibleDesign
 import CrucibleStats
 import MidgarCore
+import MidgarUI
 import UIKit
 
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
@@ -153,6 +154,16 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         launchTask = nil
         Self.launchLeader = nil
         Self.otherWindows(than: self).first?.reconfigureRoot()
+    }
+
+    /// A window that moves between the Duo's displays hears about its new geometry before it takes the new size,
+    /// so the layout it leaves is dissolved out over the one it arrives in.
+    @available(iOS 26.0, *)
+    func windowScene(
+        _ windowScene: UIWindowScene, didUpdateEffectiveGeometry previousEffectiveGeometry: UIWindowScene.Geometry
+    ) {
+        guard !windowScene.effectiveGeometry.isInteractivelyResizing else { return }
+        MidgarDisplayMove.perform(in: window)
     }
 
     /// The demo library lives inside the app, so a long stay in the background can end it. Coming back asks it to start again, and if it

@@ -17,6 +17,7 @@ let widgetKeep: [LinkerSetting] = [
 let grdb: Target.Dependency = .product(name: "GRDB", package: "GRDB.swift")
 let midgarCore: Target.Dependency = .product(name: "MidgarCore", package: "MidgarKit")
 let midgarCommerce: Target.Dependency = .product(name: "MidgarCommerce", package: "MidgarKit")
+let midgarUI: Target.Dependency = .product(name: "MidgarUI", package: "MidgarKit")
 let linuxCrypto: Target.Dependency = .product(name: "Crypto", package: "swift-crypto", condition: .when(platforms: [.linux]))
 
 let coreOnly = ProcessInfo.processInfo.environment["CRUCIBLE_CORE_ONLY"] != nil
@@ -30,7 +31,7 @@ var products: [Product] = []
 
 var dependencies: [Package.Dependency] = [
     .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.0.0"),
-    .package(url: "https://github.com/guitaripod/MidgarKit.git", exact: "4.9.0"),
+    .package(url: "https://github.com/guitaripod/MidgarKit.git", exact: "4.9.2"),
     .package(url: "https://github.com/apple/swift-crypto.git", "3.0.0"..<"6.0.0"),
 ]
 
@@ -140,6 +141,7 @@ if coreOnly {
                 "CrucibleIntelligence",
                 grdb,
                 midgarCore,
+                midgarUI,
             ],
             linkerSettings: iosStamp
         ),
