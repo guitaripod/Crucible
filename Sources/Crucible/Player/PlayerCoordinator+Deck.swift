@@ -27,6 +27,8 @@ extension PlayerCoordinator {
         deck.onMenu = { [weak self] control in self?.menu(for: control) }
 
         deck.show(pictureInPictureAvailable: pictureInPictureLayer() != nil)
+        deck.isHidden = true
+        playerVC.showsPlaybackControls = true
         startDeck()
         refreshDeck()
     }
@@ -48,6 +50,12 @@ extension PlayerCoordinator {
 
     @objc private func deckTicked() {
         guard let deck, let playerVC else { return }
+        let held = FoldRegion.division(in: deck).map { FoldRegion.isHorizontal($0) } ?? false
+        if deck.isHidden == held {
+            deck.isHidden = !held
+            playerVC.showsPlaybackControls = !held
+        }
+        guard held else { return }
         deck.place(video: deck.convert(playerVC.videoBounds, from: playerVC.view))
         if abs(itemDuration - deck.content.duration) > 0.5 { refreshDeck() }
         let seconds = session.player?.currentTime().seconds ?? 0
