@@ -402,6 +402,7 @@ final class LibraryScreen: ScreenView {
     private func updateRail() {
         let visible = state.isHidden && model.offersAlphabetJump
         rail.isHidden = !visible
+        page.scrollbarInset = visible ? AlphabetRailView.scrollbarInset : 0
         guard visible, let alphabet = model.alphabet else { return }
         rail.update(letters: alphabet.availableLetters)
         setNeedsLayout()

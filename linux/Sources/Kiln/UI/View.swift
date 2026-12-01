@@ -55,6 +55,10 @@ open class View {
     /// Clips subviews to the bounds (shelves and pages).
     public var clipsToBounds = false
 
+    /// Drawn over its siblings, whichever order they join in: a scroll view's desktop bar, over the page fades and rails
+    /// that lie over the scroll view rather than inside it.
+    public var staysAboveSiblings = false
+
     /// Whether the superview preferred this view at the moment it was hidden, so focus inside goes where it prefers next.
     private var wasPreferredWhenHidden = false
 
@@ -132,8 +136,17 @@ open class View {
         subviews.insert(view, at: min(max(index, 0), subviews.count))
         view.superview = self
         view.window = window
+        raiseViewsStayingAboveSiblings()
         setNeedsLayout()
         setNeedsDisplay()
+    }
+
+    /// Keeps the views that stay above their siblings last, so joining in never puts one under a sibling.
+    private func raiseViewsStayingAboveSiblings() {
+        guard subviews.contains(where: \.staysAboveSiblings), subviews.last?.staysAboveSiblings != true else { return }
+        let floating = subviews.filter(\.staysAboveSiblings)
+        subviews.removeAll(where: \.staysAboveSiblings)
+        subviews.append(contentsOf: floating)
     }
 
     public func insertSubview(_ view: View, below sibling: View) {

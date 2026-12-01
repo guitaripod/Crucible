@@ -20,6 +20,13 @@ public final class AlphabetRailView: View {
     /// The strip the rail takes on the trailing edge, fade included.
     public static var width: Float { Theme.current.metrics.tv(96) }
 
+    /// How far the letters reach in from the trailing edge: a library's page keeps this much to its trailing edge free, so
+    /// a desktop scrollbar's lane sits in the gutter between the grid and the letters rather than under them.
+    public static var scrollbarInset: Float {
+        let metrics = Theme.current.metrics
+        return metrics.tv(12) + metrics.tv(56)
+    }
+
     public func update(letters newLetters: [String]) {
         guard newLetters != letters else { return }
         letters = newLetters

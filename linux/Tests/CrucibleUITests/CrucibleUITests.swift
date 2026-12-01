@@ -58,6 +58,15 @@ enum SharedGPU {
     }
 }
 
+/// A view that only fills its bounds in black: a page's fade or rail laid over a scroll view, for the scrollbar to stay
+/// above.
+@MainActor
+final class SolidView: View {
+    override func draw(_ context: inout DrawContext) {
+        context.fill(bounds, color: .black)
+    }
+}
+
 @MainActor
 @Suite(.serialized) struct ComponentTests {
     let window: Window
@@ -512,6 +521,75 @@ enum SharedGPU {
         window.handlePointerMoved(to: Point(x: 392, y: thumbStart + 60))
         window.handlePointerButton(.primary, pressed: false)
         #expect(scroller.offset > before + 150, "dragging the thumb scrolls")
+        scroller.removeFromSuperview()
+    }
+
+    @Test func aDesktopScrollbarDrawsOverWhatAPagePutsOverIt() {
+        ScrollView.desktopScrollbars = true
+        ScrollView.indicatorColor = .white
+        defer { ScrollView.desktopScrollbars = false }
+        window.background = .black
+        let scroller = ScrollView(axis: .vertical)
+        scroller.frame = Rect(x: 0, y: 0, width: 400, height: 300)
+        scroller.contentLength = 1200
+        window.contentView.addSubview(scroller)
+        let fade = SolidView(frame: Rect(x: 0, y: 0, width: 400, height: 300))
+        window.contentView.addSubview(fade)
+        window.render()
+        let capture = window.capture()
+        func red(_ x: Int, _ y: Int) -> Float { capture.pixels[(y * capture.width + x) * 4] }
+        #expect(red(394, 20) > 0.1, "the bar stays visible over the view the page draws above the scroller")
+        #expect(red(380, 20) < 0.01, "and takes nothing but its own lane")
+        scroller.removeFromSuperview()
+        fade.removeFromSuperview()
+    }
+
+    @Test func aDesktopScrollbarLivesOnListsThatHideTheTVIndicator() {
+        ScrollView.desktopScrollbars = true
+        ScrollView.indicatorColor = .white
+        defer { ScrollView.desktopScrollbars = false }
+        window.background = .black
+        let list = ScrollView(axis: .vertical)
+        list.showsIndicator = false
+        list.frame = Rect(x: 0, y: 0, width: 400, height: 300)
+        list.contentLength = 1200
+        window.contentView.addSubview(list)
+        window.render()
+        let capture = window.capture()
+        #expect(capture.pixels[(20 * capture.width + 394) * 4] > 0.1, "the sidebar and a dialog's list get a bar too")
+        list.removeFromSuperview()
+    }
+
+    @Test func aDesktopScrollbarSitsClearOfAPagesTrailingEdgeWhenItAsks() {
+        ScrollView.desktopScrollbars = true
+        ScrollView.indicatorColor = .white
+        defer { ScrollView.desktopScrollbars = false }
+        window.background = .black
+        let scroller = ScrollView(axis: .vertical)
+        scroller.frame = Rect(x: 0, y: 0, width: 400, height: 300)
+        scroller.contentLength = 1200
+        scroller.scrollbarInset = 60
+        window.contentView.addSubview(scroller)
+        window.render()
+        let capture = window.capture()
+        func red(_ x: Int, _ y: Int) -> Float { capture.pixels[(y * capture.width + x) * 4] }
+        #expect(red(334, 20) > 0.1, "the bar moves in beside what takes the trailing edge")
+        #expect(red(394, 20) < 0.01, "the edge itself stays free")
+        scroller.removeFromSuperview()
+    }
+
+    @Test func theWheelOverADesktopScrollbarsLaneScrollsThePage() {
+        ScrollView.desktopScrollbars = true
+        defer { ScrollView.desktopScrollbars = false }
+        let scroller = ScrollView(axis: .vertical)
+        scroller.frame = Rect(x: 0, y: 0, width: 400, height: 300)
+        scroller.contentLength = 1200
+        window.contentView.addSubview(scroller)
+        window.render()
+        window.handlePointerMoved(to: Point(x: 392, y: 150))
+        window.handleScroll(ScrollEvent(dx: 0, dy: 15, notchesY: 1, source: .wheel))
+        window.settle()
+        #expect(abs(scroller.offset - scroller.wheelStep) < 0.5, "the wheel over the bar scrolls the page, not nothing")
         scroller.removeFromSuperview()
     }
 

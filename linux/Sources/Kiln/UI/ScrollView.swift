@@ -2,7 +2,8 @@ import Foundation
 
 /// A scrolling container on one axis: wheel notches glide, a touchpad moves the content under the fingers with rubber
 /// banding past the ends and momentum after the fingers lift, and focus moving inside scrolls the focused view into
-/// view on a spring. An overlay indicator shows while it scrolls and on hover, never as a permanent bar.
+/// view on a spring. An overlay indicator shows while it scrolls and on hover, never as a permanent bar, except on a desk:
+/// there a scrollbar stays in a lane of its own, drawn over whatever the page puts over the scroller's edge.
 @MainActor
 open class ScrollView: View {
     public enum Axis: Sendable { case vertical, horizontal }
@@ -25,7 +26,8 @@ open class ScrollView: View {
     /// Points per wheel notch.
     public var wheelStep: Float = 120
 
-    /// Whether the overlay indicator shows.
+    /// Whether the tvOS-style overlay indicator shows while the view scrolls (the Steam Deck layout); a desk draws the
+    /// scrollbar instead, whatever this says.
     public var showsIndicator = true
 
     /// Desktop scrollbars for every vertical scroll view (the app's Desktop layout): a slim thumb that stays while there is
@@ -34,6 +36,14 @@ open class ScrollView: View {
     public static var desktopScrollbars = false
     /// The indicator's colour: light over the dark appearance, dark over the light one.
     public static var indicatorColor = Color.white
+    /// How wide the strip along the trailing edge a desktop scrollbar takes, in points.
+    public static let scrollbarLane: Float = 16
+
+    /// How far in from the trailing edge the desktop scrollbar sits, in points: a page sets this to clear the furniture it
+    /// draws down that edge, as a library's A-Z rail does.
+    public var scrollbarInset: Float = 0 {
+        didSet { if scrollbarInset != oldValue { setNeedsLayout() } }
+    }
 
     /// Called whenever the offset changes (the tab bar hides as content scrolls).
     public var onScroll: ((Float) -> Void)?
@@ -51,6 +61,9 @@ open class ScrollView: View {
     private var widen = Animated(0)
     /// Where on the thumb a drag took hold, in points from its start, while the thumb is being dragged.
     private var thumbGrab: Float?
+    /// The scrollbar's lane, drawn over the view's siblings so the fades and rails a page draws over its content cannot
+    /// bury the bar.
+    private var scrollbarLayer: ScrollbarLayer?
 
     public init(axis: Axis, frame: Rect = .zero) {
         self.axis = axis
@@ -80,6 +93,41 @@ open class ScrollView: View {
             position.reset(clamped)
             apply()
         }
+        syncScrollbarLayer()
+    }
+
+    /// Puts the bar's lane in the superview, above the siblings that would draw over it, and follows this view's frame.
+    private func syncScrollbarLayer() {
+        guard Self.desktopScrollbars else {
+            scrollbarLayer?.removeFromSuperview()
+            scrollbarLayer = nil
+            return
+        }
+        guard let superview else { return }
+        let layer = scrollbarLayer ?? {
+            let layer = ScrollbarLayer(scrollView: self)
+            scrollbarLayer = layer
+            return layer
+        }()
+        if layer.superview !== superview {
+            layer.removeFromSuperview()
+            superview.addSubview(layer)
+        }
+        let lane = scrollbarStrip
+        layer.frame = Rect(x: lane.minX, y: 0, width: lane.width, height: frame.height)
+        layer.scale = scale
+        layer.translation = translation
+    }
+
+    open override func removeFromSuperview() {
+        scrollbarLayer?.removeFromSuperview()
+        scrollbarLayer = nil
+        super.removeFromSuperview()
+    }
+
+    open override func setNeedsDisplay() {
+        super.setNeedsDisplay()
+        scrollbarLayer?.setNeedsDisplay()
     }
 
     /// Scrolls to `value` along the axis.
@@ -194,6 +242,9 @@ open class ScrollView: View {
         startAnimating()
     }
 
+    /// Whether the pointer is over the bar's lane rather than the content.
+    private var isScrollbarHovered: Bool { scrollbarLayer?.isHovered ?? false }
+
     open override func advanceAnimations(_ dt: Float) -> Bool {
         var moving = false
         if momentum != 0 {
@@ -217,14 +268,15 @@ open class ScrollView: View {
             indicatorIdle = 0
         }
         if moving || dragging { apply() }
-        if !moving && !dragging && indicator.target > 0 && !isHovered {
+        let hovering = isHovered || isScrollbarHovered
+        if !moving && !dragging && indicator.target > 0 && !hovering {
             indicatorIdle += dt
             if indicatorIdle > 0.8 { indicator.set(0, animation: .timed(duration: 0.3, curve: .easeInOut)) }
         }
         let fading = indicator.advance(dt)
         let widening = widen.advance(dt)
         if fading || widening { setNeedsDisplay() }
-        return moving || dragging || fading || widening || (indicator.target > 0 && !isHovered)
+        return moving || dragging || fading || widening || (indicator.target > 0 && !hovering)
     }
 
     open override func pointerEntered() {
@@ -244,10 +296,13 @@ open class ScrollView: View {
 
     // MARK: Desktop scrollbar
 
-    private var hasScrollbar: Bool { Self.desktopScrollbars && axis == .vertical && showsIndicator && maximumOffset > 0 }
+    fileprivate var hasScrollbar: Bool { Self.desktopScrollbars && axis == .vertical && maximumOffset > 0 }
 
     /// The strip along the trailing edge the scrollbar takes, in this view's points (its content scrolls; the strip does not).
-    private var scrollbarStrip: Rect { Rect(x: frame.width - 16, y: 0, width: 16, height: frame.height) }
+    private var scrollbarStrip: Rect {
+        let inset = min(max(scrollbarInset, 0), max(frame.width - Self.scrollbarLane, 0))
+        return Rect(x: frame.width - inset - Self.scrollbarLane, y: 0, width: Self.scrollbarLane, height: frame.height)
+    }
 
     /// The scrollbar's strip takes the pointer even over content that would, so the thumb can be grabbed anywhere.
     open override func hitTest(_ point: Point) -> View? {
@@ -263,6 +318,25 @@ open class ScrollView: View {
 
     open override func pointerPressed(_ button: MouseButton, at point: Point) -> Bool {
         guard hasScrollbar, button == .primary, scrollbarStrip.contains(point) else { return false }
+        return pressScrollbar(at: point)
+    }
+
+    open override func pointerDragged(to point: Point) {
+        dragScrollbar(to: point)
+    }
+
+    open override func pointerReleased(_ button: MouseButton, at point: Point, inside: Bool) {
+        releaseScrollbar(inside: inside && scrollbarStrip.contains(point))
+    }
+
+    fileprivate func releaseScrollbar(inside: Bool) {
+        thumbGrab = nil
+        setWidened(inside)
+    }
+
+    /// A press on the thumb, or beside it; the point is app-y along the bar.
+    fileprivate func pressScrollbar(at point: Point) -> Bool {
+        guard hasScrollbar else { return false }
         let thumb = thumbSpan
         if point.y >= thumb.start && point.y <= thumb.start + thumb.length {
             thumbGrab = point.y - thumb.start
@@ -274,16 +348,18 @@ open class ScrollView: View {
         return true
     }
 
-    open override func pointerDragged(to point: Point) {
+    fileprivate func dragScrollbar(to point: Point) {
         guard let grab = thumbGrab else { return }
         let thumb = thumbSpan
         let travel = max(viewportLength - thumb.length - 8, 1)
         setOffset((point.y - grab - 4) / travel * maximumOffset, animated: false)
     }
 
-    open override func pointerReleased(_ button: MouseButton, at point: Point, inside: Bool) {
-        thumbGrab = nil
-        setWidened(scrollbarStrip.contains(point))
+    /// The pointer is over the bar's lane.
+    fileprivate func scrollbarHovered() {
+        guard hasScrollbar else { return }
+        setWidened(true)
+        wake()
     }
 
     private func setWidened(_ on: Bool) {
@@ -317,14 +393,84 @@ open class ScrollView: View {
         return (4 + travel * min(max(progress, 0), 1), thumb)
     }
 
+    /// The bar drawn in its own lane, over the page's fades and rails: it stays as a slim thumb while there is more to
+    /// scroll, whatever the tvOS-style indicator is asked to do.
+    fileprivate func drawDesktopScrollbar(_ context: inout DrawContext) {
+        guard hasScrollbar, isVisible else { return }
+        let thumb = thumbSpan
+        let thickness: Float = 5 + 4 * widen.value
+        let rect = Rect(x: Self.scrollbarLane - thickness - 3, y: thumb.start, width: thickness, height: thumb.length)
+        let shown = max(indicator.value, 0.55)
+        context.fill(rect, radius: thickness / 2, color: Self.indicatorColor.withAlpha((0.42 + 0.2 * widen.value) * shown * alpha))
+    }
+
     open override func drawOverlay(_ context: inout DrawContext) {
-        let shown = hasScrollbar ? max(indicator.value, 0.55) : indicator.value
+        guard !Self.desktopScrollbars else { return }
+        let shown = indicator.value
         guard showsIndicator, shown > 0.01, maximumOffset > 0 else { return }
         let thumb = thumbSpan
-        let thickness: Float = hasScrollbar ? 5 + 4 * widen.value : 5
+        let thickness: Float = 5
         let rect = axis == .vertical
             ? Rect(x: frame.width - thickness - 3, y: thumb.start, width: thickness, height: thumb.length)
             : Rect(x: thumb.start, y: frame.height - thickness - 3, width: thumb.length, height: thickness)
-        context.fill(rect, radius: thickness / 2, color: Self.indicatorColor.withAlpha((0.42 + 0.2 * widen.value) * shown))
+        context.fill(rect, radius: thickness / 2, color: Self.indicatorColor.withAlpha(0.42 * shown))
+    }
+}
+
+/// A scroll view's desktop scrollbar in its own lane: drawn over whatever the page puts over the scroll view (a soft top
+/// edge, an A-Z rail) and taking the pointer in its lane alone, so the content under it still hovers and scrolls.
+@MainActor
+private final class ScrollbarLayer: View {
+    private weak var scrollView: ScrollView?
+
+    init(scrollView: ScrollView) {
+        self.scrollView = scrollView
+        super.init()
+        staysAboveSiblings = true
+    }
+
+    override var isPointerInteractive: Bool { true }
+    override var cursor: Cursor { .default }
+    override var accessibilityRole: AccessibilityRole { .none }
+
+    private var isActive: Bool { scrollView.map { $0.hasScrollbar && $0.isVisible } ?? false }
+
+    override func draw(_ context: inout DrawContext) {
+        scrollView?.drawDesktopScrollbar(&context)
+    }
+
+    override func hitTest(_ point: Point) -> View? {
+        guard isActive, bounds.contains(point) else { return nil }
+        return self
+    }
+
+    override func pointerEntered() {
+        scrollView?.scrollbarHovered()
+    }
+
+    override func pointerMoved(to point: Point) {
+        scrollView?.scrollbarHovered()
+    }
+
+    override func pointerExited() {
+        scrollView?.pointerExited()
+    }
+
+    override func pointerPressed(_ button: MouseButton, at point: Point) -> Bool {
+        guard button == .primary else { return false }
+        return scrollView?.pressScrollbar(at: point) ?? false
+    }
+
+    override func pointerDragged(to point: Point) {
+        scrollView?.dragScrollbar(to: point)
+    }
+
+    override func pointerReleased(_ button: MouseButton, at point: Point, inside: Bool) {
+        guard button == .primary else { return }
+        scrollView?.releaseScrollbar(inside: inside)
+    }
+
+    override func scrolled(_ event: ScrollEvent) -> Bool {
+        scrollView?.scrolled(event) ?? false
     }
 }
