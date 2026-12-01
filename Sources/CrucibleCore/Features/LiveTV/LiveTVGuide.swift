@@ -232,12 +232,13 @@ package final class LiveTVGuide {
         return sources
     }
 
-    /// Asks for the airings of `channelIDs` (the rows on screen) that are not loaded or are older than a quarter hour.
-    package func loadPrograms(for channelIDs: [String]) {
+    /// Reads the airings of `channelIDs`, the rows on screen: one not loaded or older than a quarter hour, or any at all
+    /// when `force` asks for it again as a manual refresh does.
+    package func loadPrograms(for channelIDs: [String], force: Bool = false) {
         let now = Date()
         let wanted = channelIDs.filter { id in
             guard requested.contains(id) else { return true }
-            return now.timeIntervalSince(requestedAt[id] ?? .distantPast) > 15 * 60
+            return force || now.timeIntervalSince(requestedAt[id] ?? .distantPast) > 15 * 60
         }
         guard !wanted.isEmpty else { return }
         let byID = Dictionary(allChannels.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })

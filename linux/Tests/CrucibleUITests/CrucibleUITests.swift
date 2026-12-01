@@ -578,6 +578,40 @@ final class SolidView: View {
         scroller.removeFromSuperview()
     }
 
+    @Test func aGuideScrollsItsChannelsWithADesktopScrollbar() {
+        ScrollView.desktopScrollbars = true
+        ScrollView.indicatorColor = .white
+        defer { ScrollView.desktopScrollbars = false }
+        window.background = .black
+        let guide = GuideGridView()
+        guide.rows = (0..<30).map { GuideRow(id: "r\($0)", number: "\($0)", title: "Channel \($0)", logo: nil, isFavorite: false, cells: nil) }
+        guide.frame = Rect(x: 0, y: 0, width: 800, height: 400)
+        var seen: [[String]] = []
+        var refreshed: [String] = []
+        guide.onVisibleRows = { seen.append($0) }
+        guide.onRefreshVisibleRows = { refreshed = $0 }
+        window.contentView.addSubview(guide)
+        window.render()
+        func red(_ capture: (width: Int, height: Int, pixels: [Float]), _ x: Int, _ y: Int) -> Float { capture.pixels[(y * capture.width + x) * 4] }
+        let rest = window.capture()
+        #expect(red(rest, 794, 60) > red(rest, 780, 60) + 0.1, "the channels have a scrollbar down the guide's trailing edge")
+        window.handlePointerMoved(to: Point(x: 792, y: 300))
+        window.settle()
+        let hovered = window.capture()
+        #expect(red(hovered, 789, 60) > red(rest, 789, 60) + 0.05, "the bar widens under the pointer")
+        window.handlePointerMoved(to: Point(x: 792, y: 380))
+        window.handlePointerButton(.primary, pressed: true)
+        window.handlePointerButton(.primary, pressed: false)
+        window.settle()
+        #expect(seen.last?.first != "r0", "a click below the thumb pages the channels")
+        guide.refreshVisibleRows()
+        #expect(refreshed == (seen.last ?? []), "a manual refresh asks for the airings of the rows on screen again")
+        ScrollView.desktopScrollbars = false
+        window.render()
+        #expect(red(window.capture(), 794, 60) < red(rest, 794, 60) - 0.1, "the Steam Deck layout keeps no bar")
+        guide.removeFromSuperview()
+    }
+
     @Test func theWheelOverADesktopScrollbarsLaneScrollsThePage() {
         ScrollView.desktopScrollbars = true
         defer { ScrollView.desktopScrollbars = false }

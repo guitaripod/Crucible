@@ -53,7 +53,8 @@ public struct GuideCell: Equatable, Sendable {
 /// present moment, and one focus that moves airing by airing with the arrows or the d-pad (Up and Down keep the time),
 /// Page Up and Page Down by a screenful, Home back to now. Only the rows on screen are drawn, so a guide of hundreds of
 /// channels scrolls as lightly as a short one. Select opens the focused airing, Play plays its channel, the Menu key or a
-/// right click opens its menu; the wheel scrolls (with Shift, through time).
+/// right click opens its menu; the wheel scrolls (with Shift, through time), and on a desk the channels have a scrollbar
+/// down the guide's trailing edge that widens under the pointer, drags and pages on a click.
 @MainActor
 public final class GuideGridView: View {
     public var rows: [GuideRow] = [] {
@@ -86,6 +87,8 @@ public final class GuideGridView: View {
     public var onContextMenu: ((GuideRow, GuideCell?, Point?) -> Void)?
     /// The ids of the rows on screen, whenever they change, so their airings can load.
     public var onVisibleRows: (([String]) -> Void)?
+    /// The ids of the rows on screen, when a manual refresh asks for their airings again.
+    public var onRefreshVisibleRows: (([String]) -> Void)?
     public var onFocusMove: ((GuideRow, GuideCell?) -> Void)?
     /// The pointer came to rest over an airing (with its rectangle in window points), or left the airings (nil).
     public var onHover: ((GuideRow, GuideCell, Rect)?) -> Void = { _ in }
@@ -105,6 +108,10 @@ public final class GuideGridView: View {
     private var scrollY = Animated(0)
     private var scrollX = Animated(0)
     private var lift = Animated(0)
+    /// How far the desktop scrollbar has widened under the pointer, 0 to 1.
+    private var widen = Animated(0)
+    /// Where on the bar's thumb a drag took hold, in points from its start, while it is being dragged.
+    private var thumbGrab: Float?
     private var hovered: (row: Int, cell: Int?)?
     private var logos: [String: ArtworkSlot] = [:]
     private var lastVisible: [String] = []
@@ -155,6 +162,28 @@ public final class GuideGridView: View {
         return first..<min(first + count, rows.count)
     }
 
+    // MARK: Scrollbar
+
+    /// The rows' height, which is the part of the guide the channel scroll moves.
+    private var rowsHeight: Float { max(bounds.height - headerHeight, 0) }
+
+    /// How far the channel scroll can go, as `clampY` leaves it.
+    private var maximumOffset: Float { max(Float(rows.count) * rowPitch - rowsHeight + rowGap, 0) }
+
+    /// Whether the channels have a desktop scrollbar to show.
+    private var hasScrollbar: Bool { ScrollView.desktopScrollbars && maximumOffset > 0 }
+
+    /// The strip along the trailing edge the bar takes, below the time ruler.
+    private var scrollbarLane: Rect {
+        Rect(x: bounds.width - DesktopScrollbar.laneWidth, y: headerHeight, width: DesktopScrollbar.laneWidth, height: rowsHeight)
+    }
+
+    /// Where the bar's thumb starts in its lane and how long it is.
+    private var thumbSpan: (start: Float, length: Float) {
+        DesktopScrollbar.thumb(viewport: rowsHeight, content: Float(rows.count) * rowPitch,
+                               progress: maximumOffset > 0 ? scrollY.value / maximumOffset : 0)
+    }
+
     /// The index of the focused row's airing at the cursor's time.
     private var focusedCell: Int? {
         guard rows.indices.contains(cursorRow), let cells = rows[cursorRow].cells else { return nil }
@@ -169,6 +198,11 @@ public final class GuideGridView: View {
         scrollX.set(0, animation: animated ? .scroll : nil)
         reveal(animated: animated)
         focusMoved()
+    }
+
+    /// Asks for the airings of the rows on screen again, even ones read within the last fifteen minutes.
+    public func refreshVisibleRows() {
+        onRefreshVisibleRows?(visibleRange.map { rows[$0].id })
     }
 
     /// Moves the focus to the row with `id`, at the present.
@@ -307,6 +341,10 @@ public final class GuideGridView: View {
         scrollY.set(clampY(scrollY.target), animation: animated ? .scroll : nil)
     }
 
+    public override func cursor(at point: Point) -> Cursor {
+        hasScrollbar && scrollbarLane.contains(point) ? .default : super.cursor(at: point)
+    }
+
     public override func scrolled(_ event: ScrollEvent) -> Bool {
         let horizontal = event.modifiers.contains(.shift) || abs(event.dx) > abs(event.dy)
         let amount = horizontal ? (event.modifiers.contains(.shift) ? event.dy : event.dx) : event.dy
@@ -324,6 +362,15 @@ public final class GuideGridView: View {
     }
 
     public override func pointerMoved(to point: Point) {
+        if hasScrollbar, scrollbarLane.contains(point) {
+            setWidened(true)
+            guard hovered != nil else { return }
+            hovered = nil
+            setNeedsDisplay()
+            reportHover()
+            return
+        }
+        setWidened(thumbGrab != nil)
         let hit = self.hit(point)
         if hit?.row != hovered?.row || hit?.cell != hovered?.cell {
             hovered = hit
@@ -334,6 +381,7 @@ public final class GuideGridView: View {
 
     public override func pointerExited() {
         hovered = nil
+        setWidened(thumbGrab != nil)
         setNeedsDisplay()
         reportHover()
     }
@@ -357,6 +405,10 @@ public final class GuideGridView: View {
     }
 
     public override func pointerPressed(_ button: MouseButton, at point: Point) -> Bool {
+        if hasScrollbar, scrollbarLane.contains(point) {
+            if button == .primary { pressScrollbar(at: point) }
+            return true
+        }
         guard let hit = hit(point) else { return false }
         let wasFocused = isFocused && hit.row == cursorRow && (hit.cell == focusedCell || hit.cell == nil && point.x < gridLeft)
         cursorRow = hit.row
@@ -389,6 +441,44 @@ public final class GuideGridView: View {
         return true
     }
 
+    public override func pointerDragged(to point: Point) {
+        guard let grab = thumbGrab else { return }
+        let thumb = thumbSpan
+        let travel = max(rowsHeight - thumb.length - 8, 1)
+        scrollY.reset(clampY((point.y - headerHeight - grab - 4) / travel * maximumOffset))
+        hovered = nil
+        reportHover()
+        reportVisibleRows()
+        setNeedsDisplay()
+    }
+
+    public override func pointerReleased(_ button: MouseButton, at point: Point, inside: Bool) {
+        guard thumbGrab != nil else { return }
+        thumbGrab = nil
+        setWidened(inside && scrollbarLane.contains(point))
+    }
+
+    /// A press on the bar's thumb, or beside it: takes hold of the thumb, or pages by a screenful towards the click.
+    private func pressScrollbar(at point: Point) {
+        let thumb = thumbSpan
+        let top = headerHeight + thumb.start
+        if point.y >= top, point.y <= top + thumb.length {
+            thumbGrab = point.y - top
+        } else {
+            let page = rowsHeight * 0.9
+            scrollY.set(clampY(scrollY.target + (point.y < top ? -page : page)), animation: .scroll)
+            startAnimating()
+            reportVisibleRows()
+        }
+        setWidened(true)
+    }
+
+    private func setWidened(_ on: Bool) {
+        guard widen.target != (on ? 1 : 0) else { return }
+        widen.set(on ? 1 : 0, animation: .timed(duration: 0.12, curve: .easeOut))
+        startAnimating()
+    }
+
     /// The row and airing under `point`.
     private func hit(_ point: Point) -> (row: Int, cell: Int?)? {
         guard point.y >= headerHeight else { return nil }
@@ -408,6 +498,7 @@ public final class GuideGridView: View {
         var moving = scrollY.advance(dt)
         moving = scrollX.advance(dt) || moving
         moving = lift.advance(dt) || moving
+        moving = widen.advance(dt) || moving
         for slot in logos.values { moving = slot.advance(dt) || moving }
         if moving { reportVisibleRows() }
         setNeedsDisplay()
@@ -465,6 +556,12 @@ public final class GuideGridView: View {
             let dot = metrics.tv(14)
             context.fill(Rect(x: nowX - dot / 2, y: headerHeight - metrics.tv(10) - dot / 2, width: dot, height: dot), radius: dot / 2, color: palette.accent)
         }
+    }
+
+    public override func drawOverlay(_ context: inout DrawContext) {
+        guard hasScrollbar else { return }
+        DesktopScrollbar.draw(&context, lane: scrollbarLane, thumb: thumbSpan, widen: widen.value,
+                              color: ScrollView.indicatorColor.withAlpha(0.55))
     }
 
     private func drawHeader(_ context: inout DrawContext) {

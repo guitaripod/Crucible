@@ -5,8 +5,9 @@ import Kiln
 import MidgarCore
 
 /// The Live TV destination: the title with its Beta tag, the filters (all channels, favourites, recent, each source and
-/// group) beside Recordings, Playlists and Now, what the focused airing is, and the guide. Select plays a channel that is
-/// on, or opens what can be done with an airing still to come (record it on a tuner, watch the channel now).
+/// group) beside Recordings, Playlists and Now, which reads the guide again, what the focused airing is, and the guide.
+/// Select plays a channel that is on, or opens what can be done with an airing still to come (record it on a tuner, watch
+/// the channel now).
 @MainActor
 final class LiveTVScreen: ScreenView, Reloadable {
     private let payload: LaunchPayload
@@ -55,6 +56,7 @@ final class LiveTVScreen: ScreenView, Reloadable {
         grid.loadingText = LiveTVCopy.loadingGuide
         grid.emptyText = LiveTVCopy.noGuide
         grid.onVisibleRows = { [weak self] ids in self?.guide.loadPrograms(for: ids) }
+        grid.onRefreshVisibleRows = { [weak self] ids in self?.guide.loadPrograms(for: ids, force: true) }
         grid.onFocusMove = { [weak self] row, cell in self?.showPanel(row: row, cell: cell) }
         grid.onActivate = { [weak self] row, cell in self?.activate(row: row, cell: cell) }
         grid.onPlay = { [weak self] row in self?.play(row.id) }
@@ -123,6 +125,7 @@ final class LiveTVScreen: ScreenView, Reloadable {
     func reload() {
         loadedEveryGuide = false
         guide.load(force: true)
+        grid.refreshVisibleRows()
     }
 
     /// Keeps the line at the present moment and the guide's start on the current half hour.
@@ -379,13 +382,20 @@ final class LiveTVScreen: ScreenView, Reloadable {
 
     private func choose(_ id: String) {
         switch id {
-        case "now": grid.jumpToNow()
+        case "now": jumpToNowAndRefresh()
         case "categories": presentCategories()
         case "recordings": rootView?.push(LiveRecordingsScreen(api: payload.api))
         case "playlists": openPlaylists(adding: false)
         default:
             if let filter = guide.filters().first(where: { Self.chipID($0) == id }) { guide.filter = filter }
         }
+    }
+
+    /// Back to the present with the guide read again: a guide left open has stale channels and airings, and the present is
+    /// where a stale one shows first.
+    private func jumpToNowAndRefresh() {
+        grid.jumpToNow()
+        reload()
     }
 
     /// The groups the channels are filed under, as a menu below the Categories chip.

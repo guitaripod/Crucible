@@ -36,8 +36,6 @@ open class ScrollView: View {
     public static var desktopScrollbars = false
     /// The indicator's colour: light over the dark appearance, dark over the light one.
     public static var indicatorColor = Color.white
-    /// How wide the strip along the trailing edge a desktop scrollbar takes, in points.
-    public static let scrollbarLane: Float = 16
 
     /// How far in from the trailing edge the desktop scrollbar sits, in points: a page sets this to clear the furniture it
     /// draws down that edge, as a library's A-Z rail does.
@@ -300,8 +298,9 @@ open class ScrollView: View {
 
     /// The strip along the trailing edge the scrollbar takes, in this view's points (its content scrolls; the strip does not).
     private var scrollbarStrip: Rect {
-        let inset = min(max(scrollbarInset, 0), max(frame.width - Self.scrollbarLane, 0))
-        return Rect(x: frame.width - inset - Self.scrollbarLane, y: 0, width: Self.scrollbarLane, height: frame.height)
+        let lane = DesktopScrollbar.laneWidth
+        let inset = min(max(scrollbarInset, 0), max(frame.width - lane, 0))
+        return Rect(x: frame.width - inset - lane, y: 0, width: lane, height: frame.height)
     }
 
     /// The scrollbar's strip takes the pointer even over content that would, so the thumb can be grabbed anywhere.
@@ -386,22 +385,16 @@ open class ScrollView: View {
 
     /// Where the thumb starts along the axis and how long it is.
     private var thumbSpan: (start: Float, length: Float) {
-        let length = viewportLength
-        let thumb = max(length * length / max(contentLength, 1), 36)
-        let progress = maximumOffset > 0 ? position.value / maximumOffset : 0
-        let travel = length - thumb - 8
-        return (4 + travel * min(max(progress, 0), 1), thumb)
+        DesktopScrollbar.thumb(viewport: viewportLength, content: contentLength, progress: maximumOffset > 0 ? position.value / maximumOffset : 0)
     }
 
     /// The bar drawn in its own lane, over the page's fades and rails: it stays as a slim thumb while there is more to
     /// scroll, whatever the tvOS-style indicator is asked to do.
     fileprivate func drawDesktopScrollbar(_ context: inout DrawContext) {
         guard hasScrollbar, isVisible else { return }
-        let thumb = thumbSpan
-        let thickness: Float = 5 + 4 * widen.value
-        let rect = Rect(x: Self.scrollbarLane - thickness - 3, y: thumb.start, width: thickness, height: thumb.length)
-        let shown = max(indicator.value, 0.55)
-        context.fill(rect, radius: thickness / 2, color: Self.indicatorColor.withAlpha((0.42 + 0.2 * widen.value) * shown * alpha))
+        let lane = Rect(x: 0, y: 0, width: DesktopScrollbar.laneWidth, height: frame.height)
+        DesktopScrollbar.draw(&context, lane: lane, thumb: thumbSpan, widen: widen.value,
+                              color: Self.indicatorColor.withAlpha(max(indicator.value, 0.55) * alpha))
     }
 
     open override func drawOverlay(_ context: inout DrawContext) {
