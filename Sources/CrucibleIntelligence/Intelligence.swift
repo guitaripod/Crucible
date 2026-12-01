@@ -4,14 +4,15 @@ import MidgarCore
 #if canImport(UIKit)
 import UIKit
 #endif
-#if canImport(FoundationModels) && (!os(tvOS) || compiler(>=6.4.2))
+#if canImport(FoundationModels) && !os(tvOS)
 import FoundationModels
 #endif
 
 /// Apple Intelligence in Crucible, set up at launch: the translator for comments, reviews and descriptions, the languages
 /// it translates into, and the on-device model that answers What to Watch and Previously On. A device without any of it
-/// keeps the hosted model and shows no translation. On Apple TV the model first runs in tvOS 27.3, so its code builds
-/// only with that SDK's compiler (Swift 6.4.2); a build made with an earlier Xcode leaves Apple TV without it.
+/// keeps the hosted model and shows no translation. Apple TV runs at least tvOS 27.3, whose Foundation Models SDK the
+/// model code needs, so it is built for iPhone, iPad and Mac only and Apple TV keeps the hosted model and the system's
+/// own translation.
 @MainActor
 package enum Intelligence {
     private static var watching = false
@@ -21,14 +22,10 @@ package enum Intelligence {
     package static func configureForLaunch(environment: [String: String] = ProcessInfo.processInfo.environment) {
         guard !isScripted(environment) else { return }
         observeForeground()
-        #if os(tvOS)
-        #if compiler(>=6.4.2)
-        if #available(tvOS 27.3, *) { configureModelTranslation() }
-        #endif
-        #else
+        #if !os(tvOS)
         if #available(iOS 26.0, macOS 26.0, *) { configureSystemTranslation() }
         #endif
-        #if canImport(FoundationModels) && (!os(tvOS) || compiler(>=6.4.2))
+        #if canImport(FoundationModels) && !os(tvOS)
         if #available(iOS 26.0, macOS 26.0, tvOS 27.3, *) { installOnDeviceBrain() }
         #endif
     }
@@ -82,17 +79,7 @@ package enum Intelligence {
     }
     #endif
 
-    #if canImport(FoundationModels) && (!os(tvOS) || compiler(>=6.4.2))
-    @available(iOS 26.0, macOS 26.0, tvOS 27.3, *)
-    private static func configureModelTranslation() {
-        let languages = ModelTextTranslator.supportedLanguages()
-        TranslationCenter.shared.translator = languages.isEmpty ? nil : ModelTextTranslator()
-        TranslationLanguages.setSupported(languages)
-        MidgarLog.notice("On-device translation: model \(SystemLanguageModel.default.availability), \(TranslationLanguages.available.count) languages", category: .lifecycle)
-        NotificationCenter.default.post(name: .translationPreferencesChanged, object: nil)
-        watchModelAvailability()
-    }
-
+    #if canImport(FoundationModels) && !os(tvOS)
     @available(iOS 26.0, macOS 26.0, tvOS 27.3, *)
     private static func installOnDeviceBrain() {
         guard let brain = OnDeviceBrain(appLanguage: appLanguage, translator: TranslationCenter.shared.translator) else { return }
