@@ -118,6 +118,16 @@ final class ScrubPreview: NSObject, UIGestureRecognizerDelegate {
 
     // MARK: - The system scrubber
 
+    /// Reads `slider` rather than looking for the player's own, for a surface whose scrubber is its own.
+    func attach(to slider: UISlider) {
+        guard slider !== self.slider else { return }
+        if let valueChanged { self.slider?.removeAction(valueChanged, for: .valueChanged) }
+        let action = UIAction { [weak self] _ in self?.viewerMovedSlider = true }
+        slider.addAction(action, for: .valueChanged)
+        valueChanged = action
+        self.slider = slider
+    }
+
     /// The system player's scrubber: the widest slider in it, and one that spans most of the player (the other is its
     /// volume, which never does). It is made with the controls, so it is looked for again whenever the one found before
     /// has gone.

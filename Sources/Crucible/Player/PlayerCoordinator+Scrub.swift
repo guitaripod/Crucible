@@ -10,6 +10,9 @@ extension PlayerCoordinator {
     func installScrubPreview(on playerVC: AVPlayerViewController) {
         playerVC.loadViewIfNeeded()
         let preview = ScrubPreview(playerController: playerVC)
+        if let slider = deck?.scrubberSlider {
+            preview.attach(to: slider)
+        }
         preview.moment = { [weak self] place in
             guard let self, let item = session.player?.currentItem else { return nil }
             let duration = item.duration.seconds

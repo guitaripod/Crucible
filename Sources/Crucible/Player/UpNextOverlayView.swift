@@ -164,7 +164,8 @@ final class UpNextOverlayView: UIView {
 
     /// Anchors the card bottom-right in landscape and bottom-center in portrait, following the
     /// host's shape as the device rotates.
-    func present(in host: UIView) {
+    /// Pins the card above the deck when the player has one, so the card and the controls never sit on each other.
+    func present(in host: UIView, above anchor: UIView? = nil) {
         translatesAutoresizingMaskIntoConstraints = false
         host.addSubview(self)
         let guide = host.safeAreaLayoutGuide
@@ -172,11 +173,11 @@ final class UpNextOverlayView: UIView {
         preferredWidth.priority = Self.cardWidthPriority
         landscapeConstraints = [
             trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -44),
-            bottomAnchor.constraint(equalTo: guide.bottomAnchor, constant: -44),
+            bottomAnchor.constraint(equalTo: anchor?.topAnchor ?? guide.bottomAnchor, constant: anchor == nil ? -44 : -16),
         ]
         portraitConstraints = [
             centerXAnchor.constraint(equalTo: guide.centerXAnchor),
-            bottomAnchor.constraint(equalTo: guide.bottomAnchor, constant: -96),
+            bottomAnchor.constraint(equalTo: anchor?.topAnchor ?? guide.bottomAnchor, constant: anchor == nil ? -96 : -16),
         ]
         NSLayoutConstraint.activate([
             preferredWidth,

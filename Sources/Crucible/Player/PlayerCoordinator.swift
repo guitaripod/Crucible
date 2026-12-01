@@ -42,8 +42,10 @@ final class PlayerCoordinator: NSObject {
     /// The window's dock that holds this player while it plays.
     weak var dock: MiniPlayerDock?
     private var lastOfflineWrite: Double = 0
-    private var skipPill: SkipPillView?
     private var moreButton: PlayerMoreButton?
+    var deck: PlayerDeck?
+    var deckLink: CADisplayLink?
+    var pipController: AVPictureInPictureController?
     var scrubPreview: ScrubPreview?
     var shownSkip: (title: String, target: Double)?
     var shownUpNext: UpNextOffer?
@@ -219,7 +221,11 @@ final class PlayerCoordinator: NSObject {
 
         let playerVC = makePlayerController(for: player)
         self.playerVC = playerVC
-        installMoreButton(on: playerVC)
+        if playerVC.traitCollection.userInterfaceIdiom == .phone {
+            installDeck(on: playerVC)
+        } else {
+            installMoreButton(on: playerVC)
+        }
         installScrubPreview(on: playerVC)
 
         updateNowPlaying()
@@ -239,6 +245,9 @@ final class PlayerCoordinator: NSObject {
 
     /// The system player, with Picture in Picture and the speed menu. Now Playing is left to `NowPlayingBridge`: the system
     /// player would publish the item's own clock, which on a stream converted from a resume position starts at zero.
+    ///
+    /// On an iPhone the deck owns the controls, so the system player draws none: the picture keeps the top region the system
+    /// player gives it, and the rows under it are Crucible's own.
     private func makePlayerController(for player: AVPlayer) -> AVPlayerViewController {
         let playerVC = AVPlayerViewController()
         playerVC.player = player
@@ -248,6 +257,9 @@ final class PlayerCoordinator: NSObject {
         playerVC.modalPresentationStyle = .fullScreen
         playerVC.speeds = AVPlaybackSpeed.systemDefaultSpeeds
         playerVC.delegate = self
+        if playerVC.traitCollection.userInterfaceIdiom == .phone {
+            playerVC.showsPlaybackControls = false
+        }
         return playerVC
     }
 
@@ -323,6 +335,7 @@ final class PlayerCoordinator: NSObject {
             close()
         case .tracksChanged:
             moreButton?.refreshMenu()
+            refreshDeck()
             followScrubStills()
         case .clockRemapped:
             break
@@ -343,14 +356,21 @@ final class PlayerCoordinator: NSObject {
         session.setSleepTimer(choice)
         upNextOverlay?.setCountdownHeld(session.stopsAtEndOfItem)
         moreButton?.refreshMenu()
+        refreshDeck()
     }
 
-    private func playerMenu() -> UIMenu {
-        var children: [UIMenuElement] = trackMenus() + [
-            PlayerSleepMenu.menu(timer: session.sleepTimer, isEpisode: request.isEpisode) { [weak self] choice in
-                self?.setSleepTimer(choice)
-            },
-        ]
+    func playerMenu() -> UIMenu {
+        var children: [UIMenuElement] = trackMenus()
+        if let speed = menu(for: .speed) { children.append(speed) }
+        if let quality = menu(for: .quality) { children.append(quality) }
+        if pictureInPictureLayer() != nil, !isInPiP {
+            children.append(UIAction(title: PlayerDeckControl.pictureInPicture.title, image: UIImage(systemName: "pip.enter")) { [weak self] _ in
+                self?.startPictureInPicture()
+            })
+        }
+        children.append(PlayerSleepMenu.menu(timer: session.sleepTimer, isEpisode: request.isEpisode) { [weak self] choice in
+            self?.setSleepTimer(choice)
+        })
         if let chapters = session.stream?.chapters, !chapters.isEmpty {
             let current = session.absolutePosition.flatMap { ChapterList.current(chapters, at: $0) }
             children.append(UIMenu(title: ChapterList.title, image: UIImage(systemName: "list.bullet.rectangle"), children: chapters.map { chapter in
@@ -365,6 +385,13 @@ final class PlayerCoordinator: NSObject {
                 self?.showStreamInfo()
             })
         }
+        children.append(UIAction(
+            title: String(localized: "Customize controls", comment: "Player menu row that opens the sheet choosing the deck's controls"),
+            image: UIImage(systemName: "slider.horizontal.3")
+        ) { [weak self] _ in
+            guard let self, let host = playerVC else { return }
+            customizeControls(from: host)
+        })
         return UIMenu(children: children)
     }
 
@@ -388,7 +415,7 @@ final class PlayerCoordinator: NSObject {
         return menus
     }
 
-    private func selectStreams(subtitleId: Int?, audioId: Int?) {
+    func selectStreams(subtitleId: Int?, audioId: Int?) {
         viewerActed()
         MidgarLog.notice("Switching streams ratingKey=\(request.ratingKey) audio=\(String(describing: audioId)) subtitle=\(String(describing: subtitleId))", category: .playback)
         let session = session
@@ -400,6 +427,7 @@ final class PlayerCoordinator: NSObject {
                 self?.showPlaybackError(error.localizedDescription)
             }
             self?.moreButton?.refreshMenu()
+            self?.refreshDeck()
         }
     }
 
@@ -428,7 +456,7 @@ final class PlayerCoordinator: NSObject {
         )
     }
 
-    private func showPlaybackError(_ message: String) {
+    func showPlaybackError(_ message: String) {
         let alert = UIAlertController(title: String(localized: "Playback Error"), message: message, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .default))
         let host = isDocked ? dock?.presentationHost : (playerVC ?? presentingVC)
@@ -536,7 +564,7 @@ final class PlayerCoordinator: NSObject {
             self?.viewerActed()
             self?.undoSkip(returningTo: position)
         }
-        toast.present(in: host)
+        toast.present(in: host, above: deck)
         skipToast = toast
     }
 
@@ -552,23 +580,18 @@ final class PlayerCoordinator: NSObject {
     }
 
     private func showSkipButton(for marker: SkipMarker, progress: Double) {
-        guard let host = playerVC?.contentOverlayView else { return }
-        let pill: SkipPillView
-        if let existing = skipPill {
-            pill = existing
-        } else {
-            pill = SkipPillView()
-            pill.present(in: host)
-            skipPill = pill
-        }
         let target = marker.endSecs
-        pill.onTap = { [weak self] in
-            Haptics.light()
-            self?.viewerActed()
-            self?.skip(to: target)
-        }
-        pill.update(title: marker.title, accessibilityTitle: marker.title, progress: progress)
         shownSkip = (marker.title, target)
+        deck?.show(skip: PlayerDeck.Skip(
+            title: marker.title,
+            compactTitle: Self.compactSkipTitle(marker.title),
+            progress: progress
+        ))
+    }
+
+    /// The short word the skip falls back to on a narrow deck: "Skip Intro" becomes "Skip".
+    private static func compactSkipTitle(_ title: String) -> String {
+        title.split(separator: " ").first.map(String.init) ?? title
     }
 
     func skip(to target: Double) {
@@ -577,9 +600,8 @@ final class PlayerCoordinator: NSObject {
     }
 
     private func removeSkipButton() {
-        skipPill?.dismiss(animated: true)
-        skipPill = nil
         shownSkip = nil
+        deck?.show(skip: nil)
     }
 
     private func presentUpNext(_ offer: UpNextOffer) {
@@ -628,7 +650,7 @@ final class PlayerCoordinator: NSObject {
                 }
             }
         )
-        overlay.present(in: host)
+        overlay.present(in: host, above: deck)
         upNextOverlay = overlay
         shownUpNext = offer
         session.setUpNextVisible(true)
@@ -930,8 +952,8 @@ final class PlayerCoordinator: NSObject {
         dock?.release(self)
         removeUpNextOverlay()
         removePostPlay(dismissing: false)
-        skipPill?.dismiss(animated: false)
-        skipPill = nil
+        stopDeck()
+        pipController = nil
         moreButton?.remove()
         moreButton = nil
         scrubPreview?.remove()

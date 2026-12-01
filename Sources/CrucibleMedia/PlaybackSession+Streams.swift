@@ -77,9 +77,17 @@ extension PlaybackSession {
         }
     }
 
+    /// Resolves the stream again at the playhead for a setting that is not a track, such as the quality the server
+    /// sends: the item is replaced in the same player and playback goes on where it was.
+    package func reloadStream() async throws {
+        guard !isStopped, player != nil, stream != nil else { return }
+        let choice = StreamChoice(subtitleId: selectedSubtitleId, audioStreamId: selectedAudioStreamId)
+        try await changeStreams(choice, rebuild: true)
+    }
+
     /// Switches the audio track or subtitle by re-resolving the stream at the playhead: a non-default audio track or a
-    /// subtitle the file cannot show makes the server convert it, choosing none of them returns to the original stream when it
-    /// can direct play. The item is replaced in the same player. The picture holds still while the server answers, so the new
+    /// subtitle the file cannot show makes the server convert it, choosing none of them returns to the original stream when
+    /// it can direct play. The item is replaced in the same player. The picture holds still while the server answers, so the new
     /// track starts exactly where the old one stopped instead of replaying the moments the answer took; a failed resolve
     /// throws and plays on as before.
     private func resolveStreams(_ choice: StreamChoice) async throws {

@@ -60,7 +60,17 @@ final class SkipPillView: UIView {
     private let button = UIButton(configuration: .plain())
     private var progress: CGFloat = 0
     private var isRemoving = false
+    private var title = ""
+    private var compactTitle = ""
     var onTap: (() -> Void)?
+
+    /// Whether the pill has only room for its short word ("Skip" rather than "Skip Intro").
+    var showsCompactTitle = false {
+        didSet {
+            guard showsCompactTitle != oldValue else { return }
+            applyTitle()
+        }
+    }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -117,8 +127,15 @@ final class SkipPillView: UIView {
     /// Updates the label and sweep. The sweep glides between the once-a-second updates unless
     /// Reduce Motion is on.
     func update(title: String, accessibilityTitle: String, progress newProgress: Double) {
-        button.configuration?.title = title
+        update(title: title, compactTitle: title, accessibilityTitle: accessibilityTitle, progress: newProgress)
+    }
+
+    /// Updates the label, the word it falls back to when the deck is narrow, and the sweep.
+    func update(title: String, compactTitle: String, accessibilityTitle: String, progress newProgress: Double) {
+        self.title = title
+        self.compactTitle = compactTitle
         button.accessibilityLabel = accessibilityTitle
+        applyTitle()
         let clamped = CGFloat(min(max(newProgress, 0), 1))
         guard clamped != progress else { return }
         progress = clamped
@@ -129,6 +146,10 @@ final class SkipPillView: UIView {
                 self.applyFill()
             }
         }
+    }
+
+    private func applyTitle() {
+        button.configuration?.title = showsCompactTitle ? compactTitle : title
     }
 
     private func applyFill() {
@@ -213,8 +234,17 @@ final class SkipToastView: UIView {
         onUndo()
     }
 
-    func present(in host: UIView) {
-        anchorAboveTransport(self, in: host)
+    func present(in host: UIView, above anchor: UIView? = nil) {
+        if let anchor {
+            translatesAutoresizingMaskIntoConstraints = false
+            host.addSubview(self)
+            NSLayoutConstraint.activate([
+                trailingAnchor.constraint(equalTo: host.safeAreaLayoutGuide.trailingAnchor, constant: -16),
+                bottomAnchor.constraint(equalTo: anchor.topAnchor, constant: -12),
+            ])
+        } else {
+            anchorAboveTransport(self, in: host)
+        }
         fadeIn(self)
         UIAccessibility.post(notification: .announcement, argument: String(localized: "Skipped intro. Undo available."))
     }
