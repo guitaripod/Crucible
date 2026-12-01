@@ -3,6 +3,10 @@ import Foundation
 /// A control the player's deck can carry in its second row: the one-press row under the transport.
 package enum PlayerDeckControl: String, CaseIterable, Sendable {
     case volume
+
+    /// The controls a person chooses between. Volume is not one of them: it is the deck's own slider,
+    /// always on the deck, so it is never behind a tap.
+    package static var selectable: [PlayerDeckControl] { allCases.filter { $0 != .volume } }
     case subtitles
     case audio
     case speed

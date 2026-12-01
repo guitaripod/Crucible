@@ -9,7 +9,7 @@ final class PlayerControlsSheet: UITableViewController {
     /// Called after a change has been stored, so the deck behind the sheet takes it up at once.
     var onChanged: (() -> Void)?
 
-    private let controls = PlayerDeckControl.allCases
+    private let controls = PlayerDeckControl.selectable
     private var chosen: [PlayerDeckControl] = Preferences.playerDeckControls
 
     init() {

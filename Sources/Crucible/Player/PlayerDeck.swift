@@ -76,8 +76,11 @@ final class PlayerDeck: UIView {
 
     private var chips: [PlayerDeckControl: DeckChip] = [:]
     private var isScrubbing = false
-    private var isVolumeOpen = false
     private var placement: Placement = .floating
+
+    /// The height of the volume row, which is a slider rather than a chip: it is on the deck in
+    /// every laptop pose, so turning the sound down never costs a tap or a way back.
+    private static let volumeRowHeight: CGFloat = 44
 
     private struct Metrics {
         let play: CGFloat
@@ -162,7 +165,6 @@ final class PlayerDeck: UIView {
         speed = rate
         isInPictureInPicture = pictureInPicture
         volumePanel.show(level: level, muted: muted)
-        chips[.volume]?.show(symbol: Self.volumeSymbol(level: level, muted: muted))
         chips[.speed]?.show(value: Self.speedLabel(rate))
         chips[.pictureInPicture]?.show(symbol: pictureInPicture ? "pip.exit" : "pip.enter")
     }
@@ -173,7 +175,7 @@ final class PlayerDeck: UIView {
         controls = newControls
         for chip in chips.values { chip.removeFromSuperview() }
         chips.removeAll()
-        for (index, control) in newControls.enumerated() {
+        for (index, control) in newControls.filter({ $0 != .volume }).enumerated() {
             let chip = DeckChip(control)
             chip.onTap = { [weak self] in self?.controlTapped(control) }
             if onMenu?(control) != nil {
@@ -186,7 +188,6 @@ final class PlayerDeck: UIView {
             chips[control] = chip
             chipsRow.insertArrangedSubview(chip, at: index)
         }
-        chips[.volume]?.show(symbol: Self.volumeSymbol(level: volume, muted: isMuted))
         chips[.speed]?.show(value: Self.speedLabel(speed))
         setNeedsLayout()
     }
@@ -281,7 +282,7 @@ final class PlayerDeck: UIView {
 
         volumePanel.onVolume = { [weak self] level in self?.onVolume?(level) }
         volumePanel.onMute = { [weak self] in self?.onMute?() }
-        volumePanel.isHidden = true
+        volumePanel.isHidden = false
         addSubview(volumePanel)
 
         closeButton.label = String(localized: "Close", comment: "Accessibility label of the player's close button")
@@ -344,16 +345,8 @@ final class PlayerDeck: UIView {
 
     // MARK: - The second row
 
-    /// The volume chip opens its slider in place of the row, and any other chip puts the row back.
     private func controlTapped(_ control: PlayerDeckControl) {
-        if control == .volume {
-            isVolumeOpen.toggle()
-        } else {
-            isVolumeOpen = false
-        }
-        chipsRow.isHidden = isVolumeOpen
-        volumePanel.isHidden = !isVolumeOpen
-        if control != .volume { onControl?(control) }
+        onControl?(control)
     }
 
     // MARK: - The scrubber
@@ -407,7 +400,8 @@ final class PlayerDeck: UIView {
     }
 
     private var dockedHeight: CGFloat {
-        PlayerScrubber.height + Metrics.docked.play + Metrics.docked.chipHeight + Metrics.docked.gap * 2 + 24
+        PlayerScrubber.height + Metrics.docked.play + Self.volumeRowHeight + Metrics.docked.chipHeight
+            + Metrics.docked.gap * 3 + 24
     }
 
     private func layoutTitle(x: CGFloat, width: CGFloat, safe: UIEdgeInsets) {
@@ -454,18 +448,19 @@ final class PlayerDeck: UIView {
     private func layoutDocked(from top: CGFloat, to bottom: CGFloat, x: CGFloat, width: CGFloat, metrics: Metrics) {
         let scrub = PlayerScrubber.height
         let available = bottom - top - 12
-        let spare = available - (scrub + metrics.play + metrics.chipHeight)
-        let gap = min(max(spare / 2, metrics.gap), 84)
-        let block = scrub + metrics.play + metrics.chipHeight + gap * 2
+        let spare = available - (scrub + metrics.play + Self.volumeRowHeight + metrics.chipHeight)
+        let gap = min(max(spare / 3, metrics.gap), 84)
+        let block = scrub + metrics.play + Self.volumeRowHeight + metrics.chipHeight + gap * 3
         let blockTop = top + max((available - block) / 2, 0)
 
         scrubber.frame = CGRect(x: x, y: blockTop, width: width, height: scrub)
         transport.frame = CGRect(x: x, y: scrubber.frame.maxY + gap, width: width, height: metrics.play)
         layoutTransport(x: x, width: width, metrics: metrics)
-        chipsRow.frame = CGRect(x: x, y: transport.frame.maxY + gap, width: width, height: metrics.chipHeight)
-        volumePanel.frame = chipsRow.frame
-        chipsRow.isHidden = isVolumeOpen
-        volumePanel.isHidden = !isVolumeOpen
+        volumePanel.frame = CGRect(
+            x: x, y: transport.frame.maxY + gap, width: width, height: Self.volumeRowHeight)
+        chipsRow.frame = CGRect(
+            x: x, y: volumePanel.frame.maxY + gap, width: width, height: metrics.chipHeight)
+        chipsRow.isHidden = false
         layoutChips(width: width)
         layoutSkip(x: x, width: width)
         panel.isHidden = true
@@ -474,7 +469,7 @@ final class PlayerDeck: UIView {
     private func layoutFloating(x: CGFloat, width: CGFloat, bottom: CGFloat, metrics: Metrics) {
         let showsChips = bounds.height >= 600
         let scrub = PlayerScrubber.height
-        let height = 12 + scrub + metrics.gap + metrics.play
+        let height = 12 + scrub + metrics.gap + metrics.play + metrics.gap + Self.volumeRowHeight
             + (showsChips ? metrics.gap + metrics.chipHeight : 0) + 12
         let panelFrame = CGRect(x: x, y: bottom - height, width: width, height: height)
         panel.frame = panelFrame
@@ -483,11 +478,14 @@ final class PlayerDeck: UIView {
         scrubber.frame = CGRect(x: inner.minX, y: panelFrame.minY + 12, width: inner.width, height: scrub)
         transport.frame = CGRect(x: inner.minX, y: scrubber.frame.maxY + metrics.gap, width: inner.width, height: metrics.play)
         layoutTransport(x: inner.minX, width: inner.width, metrics: metrics)
-        chipsRow.isHidden = !showsChips || isVolumeOpen
-        volumePanel.isHidden = !showsChips || !isVolumeOpen
+        volumePanel.frame = CGRect(
+            x: inner.minX, y: transport.frame.maxY + metrics.gap, width: inner.width,
+            height: Self.volumeRowHeight)
+        chipsRow.isHidden = !showsChips
         if showsChips {
-            chipsRow.frame = CGRect(x: inner.minX, y: transport.frame.maxY + metrics.gap, width: inner.width, height: metrics.chipHeight)
-            volumePanel.frame = chipsRow.frame
+            chipsRow.frame = CGRect(
+                x: inner.minX, y: volumePanel.frame.maxY + metrics.gap, width: inner.width,
+                height: metrics.chipHeight)
             layoutChips(width: inner.width)
         }
         layoutSkip(x: inner.minX, width: inner.width, shows: showsChips)
