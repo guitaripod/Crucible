@@ -44,6 +44,7 @@ final class PlayerCoordinator: NSObject {
     private var lastOfflineWrite: Double = 0
     private var moreButton: PlayerMoreButton?
     var deck: PlayerDeck?
+    var screen: PlayerScreenViewController?
     var deckLink: CADisplayLink?
     var pipController: AVPictureInPictureController?
     var scrubPreview: ScrubPreview?
@@ -237,7 +238,13 @@ final class PlayerCoordinator: NSObject {
         if let title = request.metadata?.title {
             windowScene?.title = title
         }
-        viewController.present(playerVC, animated: true) {
+        let presented: UIViewController = {
+            guard playerVC.traitCollection.userInterfaceIdiom == .phone, let deck else { return playerVC }
+            let screen = PlayerScreenViewController(player: playerVC, deck: deck)
+            self.screen = screen
+            return screen
+        }()
+        viewController.present(presented, animated: true) {
             DemoTour.shared.record(.play)
             MidgarSignals.noteScreen("player", feature: true)
         }
@@ -929,7 +936,7 @@ final class PlayerCoordinator: NSObject {
         let wasDocked = isDocked
         await cleanup()
         guard !wasDocked else { return }
-        (pvc?.presentingViewController ?? pvc)?.dismiss(animated: true)
+        (screen ?? pvc?.presentingViewController ?? pvc)?.dismiss(animated: true)
     }
 
     private func removeUpNextOverlay() {

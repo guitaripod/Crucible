@@ -10,16 +10,7 @@ extension PlayerCoordinator {
     /// Puts the deck over the player's picture and points it at the session.
     func installDeck(on playerVC: AVPlayerViewController) {
         playerVC.loadViewIfNeeded()
-        let host = playerVC.view!
         let deck = PlayerDeck()
-        deck.translatesAutoresizingMaskIntoConstraints = false
-        host.addSubview(deck)
-        NSLayoutConstraint.activate([
-            deck.leadingAnchor.constraint(equalTo: host.leadingAnchor),
-            deck.trailingAnchor.constraint(equalTo: host.trailingAnchor),
-            deck.topAnchor.constraint(equalTo: host.topAnchor),
-            deck.bottomAnchor.constraint(equalTo: host.bottomAnchor),
-        ])
         self.deck = deck
 
         deck.onPlayPause = { [weak self] in self?.togglePlayback() }

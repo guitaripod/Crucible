@@ -9,6 +9,7 @@ settings:
   base:
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
+    CRUCIBLE_PACKAGE_NAME: crucible
     OTHER_SWIFT_FLAGS: "$(inherited) -package-name ${CRUCIBLE_PACKAGE_NAME}"
     MARKETING_VERSION: "2.9.0"
     CURRENT_PROJECT_VERSION: "11"
