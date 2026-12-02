@@ -16,6 +16,7 @@ final class WebSettingsScreen: SettingsScaffold {
         static let sponsor = "web.sponsor"
         static let shorts = "web.shorts"
         static let destination = "web.destination"
+        static let panels = "web.panels"
         static let importFile = "web.import"
         static let export = "web.export"
         static let clearHistory = "web.clearHistory"
@@ -60,6 +61,7 @@ final class WebSettingsScreen: SettingsScaffold {
             RowItem.onOff(id: RowID.shorts, title: WebSettingsCopy.hideShorts, isOn: WebSettings.hidesShorts, symbol: "eye.slash"),
             RowItem.onOff(id: RowID.destination, title: WebSettingsCopy.showDestination, subtitle: WebSettingsCopy.showDestinationHint,
                           isOn: WebSettings.showsDestination, symbol: "play.rectangle"),
+            RowItem(id: RowID.panels, title: WebWatchCopy.customize, subtitle: WebWatchCopy.customizeHint, symbol: "sidebar.left", accessory: .chevron),
             RowItem(id: RowID.importFile, title: WebSettingsCopy.importFile, subtitle: WebSettingsCopy.importFileHint, symbol: "tray.and.arrow.down", accessory: .chevron),
         ]
         if !library.subscriptions.isEmpty {
@@ -86,6 +88,10 @@ final class WebSettingsScreen: SettingsScaffold {
     }
 
     override func rowSelected(_ id: String) {
+        if id == RowID.panels {
+            presentPanels()
+            return
+        }
         guard let window else { return }
         switch id {
         case RowID.quality:
@@ -263,6 +269,14 @@ final class WebSettingsScreen: SettingsScaffold {
             AlertView.notice(title: WebSettingsCopy.exportFailed, message: error.localizedDescription, in: window)
         }
     }
+    /// Opens the Watch Panels sheet over Settings, so the rail can be arranged without a video playing.
+    private func presentPanels() {
+        guard let window else { return }
+        let sheet = WebWatchCustomizeSheet(layout: WebSettings.watchLayout)
+        sheet.onChange = { layout in WebSettings.watchLayout = layout }
+        sheet.present(in: window)
+    }
+
 }
 
 /// The words of Settings › Web Video.

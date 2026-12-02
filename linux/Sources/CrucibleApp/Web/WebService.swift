@@ -83,6 +83,21 @@ final class WebService {
         return listing
     }
 
+    private var channelCache: [String: (entries: [WebEntry], at: Date)] = [:]
+    private static let channelLife: TimeInterval = 15 * 60
+
+    /// A channel's newest videos from its public feed, its Shorts left out: no yt-dlp run, one small request, which is
+    /// what the watch room's Up Next panel shows when nothing is queued.
+    func channelVideos(channelID: String, limit: Int = 10, fresh: Bool = false) async -> [WebEntry] {
+        if !fresh, let kept = channelCache[channelID], Date().timeIntervalSince(kept.at) < Self.channelLife { return kept.entries }
+        guard let address = WebFeed.address(channelID: channelID), let data = try? await WebArtwork.data(from: address, timeout: 10),
+              let feed = WebFeed(atom: data) else { return channelCache[channelID]?.entries ?? [] }
+        let entries = Array(feed.entries.filter { !$0.isShort }.prefix(max(limit, 0)))
+        channelCache[channelID] = (entries, Date())
+        if channelCache.count > 60, let oldest = channelCache.min(by: { $0.value.at < $1.value.at })?.key { channelCache[oldest] = nil }
+        return entries
+    }
+
     /// Saves the video at `address` into `folder`, within the quality the viewer set, and returns the file's path.
     func download(_ address: String, into folder: URL) async throws -> String {
         let tool = try tool()

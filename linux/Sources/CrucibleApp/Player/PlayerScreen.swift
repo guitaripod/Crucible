@@ -45,6 +45,8 @@ final class PlayerScreen: View {
     var onPlayWeb: ((WebPlayback, PlayerRun) -> Void)?
     /// The web side of the player while a web video plays.
     var web: WebSession?
+    /// The panels beside a web video, and what each one reads (`PlayerScreen+Watch`).
+    var watchRoom: WebWatchRoom?
     /// The live TV side of the player while a channel plays.
     var live: LiveSession?
     /// The viewer asked for the mini player (P, its button, the menu) or for the full player back from it.
@@ -156,7 +158,7 @@ final class PlayerScreen: View {
 
     /// Match Content follows the window into full screen and out of it: the screen matches the title only while the player
     /// fills it.
-    private func followFullscreen() {
+    func followFullscreen() {
         guard let window, (window.isFullscreen && !isMini) != matchedFullscreen, !closed else { return }
         matchedFullscreen = window.isFullscreen && !isMini
         if matchedFullscreen, let stream {
@@ -463,6 +465,7 @@ final class PlayerScreen: View {
         }
         wasPaused = playerState.isPaused
         followBorrowedSubtitle(muted: playerState.isMuted)
+        updateWatchPlayhead()
         setNeedsDisplay()
     }
 
@@ -589,6 +592,7 @@ final class PlayerScreen: View {
     override func advanceAnimations(_ dt: Float) -> Bool {
         let moving = [chrome.advance(dt), miniHover.advance(dt)].contains(true)
         transport.alpha = isMini ? 0 : chrome.value
+        watchRoom?.reveal.alpha = isMini ? 0 : chrome.value
         transport.translation = Point(x: 0, y: (1 - chrome.value) * Theme.current.metrics.tv(40))
         setNeedsDisplay()
         return moving
@@ -607,6 +611,7 @@ final class PlayerScreen: View {
         let onPicture = window?.focusedView === self
         if !onPicture, [Key.left, .right, .up, .down, .return, .keypadEnter, .space].contains(event.key) { return false }
         viewerActed()
+        if watchKey(event) { return true }
         if event.modifiers.contains(.shift), handleShifted(event) {
             showChrome(autoHide: true)
             return true
@@ -833,7 +838,7 @@ final class PlayerScreen: View {
 
     /// The window changing size (its border dragged) keeps shown chrome up for another rest, so it does not vanish
     /// mid-resize.
-    private func windowResized() {
+    func windowResized() {
         guard chrome.target > 0, player?.state.isPaused == false else { return }
         showChrome(autoHide: true)
     }
@@ -947,48 +952,10 @@ final class PlayerScreen: View {
     }
 
     /// The size the player was last laid out at, to tell a resize from other layouts.
-    private var laidOutSize: Size?
+    var laidOutSize: Size?
 
     override func layoutSubviews() {
-        let metrics = Theme.current.metrics
-        for overlay in [skip, card, infoPanel, toast] as [View?] { overlay?.alpha = isMini ? 0 : 1 }
-        transport.alpha = isMini ? 0 : chrome.value
-        if isMini {
-            laidOutSize = nil
-            followFullscreen()
-            for layer in [videoView, web?.poster, seekVeil, calibration, preroll, postPlay] as [View?] { layer?.frame = bounds }
-            return
-        }
-        if let previous = laidOutSize, previous != bounds.size { windowResized() }
-        laidOutSize = bounds.size
-        followFullscreen()
-        videoView?.frame = bounds
-        web?.poster?.frame = bounds
-        seekVeil?.frame = bounds
-        calibration?.frame = bounds
-        preroll?.frame = bounds
-        postPlay?.frame = bounds
-        let desk = Theme.current.density == .desk
-        let width = desk ? frame.width - metrics.tv(64) : min(frame.width - metrics.sideMargin * 2, metrics.tv(1600))
-        let height = transport.sizeThatFits(Size(width: width, height: 0)).height
-        transport.frame = Rect(x: ((frame.width - width) / 2).rounded(), y: frame.height - height - metrics.tv(desk ? 32 : 48), width: width, height: height)
-        transport.isFullscreen = window?.isFullscreen ?? false
-        if let infoPanel {
-            let room = transport.frame.y - metrics.tv(24) - metrics.tv(desk ? 32 : 48)
-            let panelHeight = infoPanel.sizeThatFits(Size(width: width, height: room)).height
-            infoPanel.frame = Rect(x: transport.frame.x, y: transport.frame.y - panelHeight - metrics.tv(24), width: width, height: panelHeight)
-        }
-        layoutToast()
-        placeSubtitles()
-        let above = infoPanel?.frame.y ?? transport.frame.y
-        let size = skip.sizeThatFits(Size(width: 600, height: 200))
-        skip.frame = Rect(x: frame.width - metrics.sideMargin - size.width, y: above - size.height - metrics.tv(32),
-                          width: size.width, height: size.height)
-        if let card {
-            let cardSize = card.sizeThatFits(bounds.size)
-            card.frame = Rect(x: frame.width - metrics.sideMargin - cardSize.width, y: above - cardSize.height - metrics.tv(32),
-                              width: cardSize.width, height: cardSize.height)
-        }
+        layoutPlayer()
     }
 }
 

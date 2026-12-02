@@ -65,6 +65,7 @@ final class WebSession {
 extension PlayerScreen {
     func startWeb() {
         guard let web else { return }
+        setUpWatchRoom()
         if let path = web.playback.localPath, FileManager.default.fileExists(atPath: path) {
             openDownload(at: path)
         } else {
@@ -132,6 +133,7 @@ extension PlayerScreen {
             loadWebArtworkForMediaControls(entry)
         }
         web.video = video
+        updateWatchRoom()
         var preferences = WebService.shared.preferences(in: window, surround: !spdifCodecs.isEmpty, audioLanguage: web.audioLanguage, excluded: web.failed)
         preferences.soundOnly = web.soundOnly
         guard let selection = WebFormatPicker.pick(from: video, preferences: preferences, quality: web.chosenQuality), let plan = WebPlaybackPlan(selection) else {

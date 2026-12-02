@@ -98,6 +98,8 @@ extension PlayerScreen {
         alert?.dismiss()
         alert = nil
         contextMenu?.dismiss()
+        watchRoom?.customize?.dismiss()
+        watchRoom?.rail.tearDown()
         calibration?.removeFromSuperview()
         calibration = nil
         closeWeb()

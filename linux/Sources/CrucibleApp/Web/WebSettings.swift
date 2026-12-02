@@ -1,4 +1,5 @@
 import CrucibleCore
+import CrucibleUI
 import CrucibleWeb
 import Foundation
 
@@ -108,6 +109,20 @@ enum WebSettings {
     static var shortsSpeed: Double {
         get { defaults.object(forKey: "web.shortsSpeed") as? Double ?? 1 }
         set { defaults.set(newValue, forKey: "web.shortsSpeed") }
+    }
+
+    /// The watch room's panels as the viewer left them: which show, in what order, on which side and how wide.
+    @MainActor static var watchLayout: WebWatchLayout {
+        get {
+            guard let data = defaults.data(forKey: "web.watchLayout"), let layout = try? JSONDecoder().decode(WebWatchLayout.self, from: data) else {
+                return .standard(desk: Theme.current.density == .desk)
+            }
+            return layout.sanitized()
+        }
+        set {
+            guard let data = try? JSONEncoder().encode(newValue.sanitized()) else { return }
+            defaults.set(data, forKey: "web.watchLayout")
+        }
     }
 
     /// Whether a watched video is also noted in the signed-in account's own history on its site.
