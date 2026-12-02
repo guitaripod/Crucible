@@ -18,7 +18,15 @@ extension PlayerCoordinator: @preconcurrency AVPlayerViewControllerDelegate {
         _ playerViewController: AVPlayerViewController,
         restoreUserInterfaceForPictureInPictureStopWithCompletionHandler completionHandler: @escaping (Bool) -> Void
     ) {
+        let shown = isDocked || screen?.presentingViewController != nil || playerVC?.presentingViewController != nil
+        guard shown else {
+            MidgarLog.notice("Picture in Picture stays up: nothing is on screen to restore into", category: .playback)
+            return completionHandler(false)
+        }
         pipRestoreInProgress = true
+        if isDocked {
+            expand()
+        }
         completionHandler(true)
     }
 

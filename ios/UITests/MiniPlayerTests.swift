@@ -9,8 +9,8 @@ final class MiniPlayerTests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func enterDemo() -> XCUIApplication {
-        let app = IOSTest.launch()
+    private func enterDemo(folded: Bool = false) -> XCUIApplication {
+        let app = IOSTest.launch(extraEnvironment: folded ? ["CRUCIBLE_FOLD": "laptop"] : [:])
         let demo = IOSTest.element(app, "onboarding.demo")
         XCTAssertTrue(demo.waitForExistence(timeout: 120), "Welcome never showed Try the demo")
         demo.tap()
@@ -150,5 +150,52 @@ final class MiniPlayerTests: XCTestCase {
         XCTAssertTrue(IOSTest.wait(for: bar, "hittable == true", timeout: 20), "the same player did not dock again")
         IOSTest.element(app, "miniPlayer.close").tap()
         XCTAssertTrue(IOSTest.wait(for: bar, "exists == false", timeout: 20))
+    }
+
+    /// Held open like a laptop the player is the app's own screen, which lays the deck under the fold and draws the picture above it, so
+    /// UIKit has no swipe of its own to give it: the drag that shrinks it and the close that ends it are the screen's and the deck's.
+    func testFoldedPlayerMinimizesByDraggingThePictureAndClosesFromTheDeck() {
+        let app = enterDemo(folded: true)
+        let play = playAfterglow(app)
+        let close = IOSTest.element(app, "player.deck.close")
+        let minimize = IOSTest.element(app, "player.deck.minimize")
+        XCTAssertTrue(close.waitForExistence(timeout: 20), "the folded player never showed the deck")
+        XCTAssertTrue(minimize.exists, "the folded player has no way to shrink itself for a finger that cannot drag")
+        IOSTest.capture("01-folded-player", in: self)
+
+        // A drag that stops short is a drag the viewer changed their mind about: the player stays where it is.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+            .press(forDuration: 0.05,
+                   thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.42)),
+                   withVelocity: .slow,
+                   thenHoldForDuration: 0)
+        let bar = IOSTest.element(app, "miniPlayer")
+        XCTAssertFalse(bar.exists, "a drag that stopped short shrank the player anyway")
+
+        swipeFullPlayerDown(app)
+        XCTAssertTrue(bar.waitForExistence(timeout: 20), "dragging the folded player down left no mini player")
+        XCTAssertTrue(IOSTest.wait(for: IOSTest.element(app, "miniPlayer.playPause"), "label == 'Pause'", timeout: 20),
+                      "the docked player stopped playing")
+        IOSTest.capture("02-folded-docked", in: self)
+
+        IOSTest.element(app, "miniPlayer.expand").tap()
+        XCTAssertTrue(IOSTest.wait(for: bar, "hittable == false", timeout: 20), "tapping the mini player did not open the player")
+        XCTAssertTrue(close.waitForExistence(timeout: 20), "the reopened folded player lost its deck")
+        IOSTest.settle(1)
+        IOSTest.capture("03-folded-expanded", in: self)
+
+        minimize.tap()
+        XCTAssertTrue(IOSTest.wait(for: bar, "hittable == true", timeout: 20), "the deck's minimize did not shrink the player into the bar")
+        XCTAssertTrue(IOSTest.wait(for: IOSTest.element(app, "miniPlayer.playPause"), "label == 'Pause'", timeout: 20),
+                      "minimizing from the deck stopped the player")
+        IOSTest.element(app, "miniPlayer.expand").tap()
+        XCTAssertTrue(close.waitForExistence(timeout: 20), "tapping the mini player did not open the folded player again")
+        IOSTest.settle(1)
+
+        IOSTest.element(app, "player.deck.close").tap()
+        XCTAssertTrue(IOSTest.wait(for: play, "hittable == true", timeout: 20), "the deck's close did not return to the title")
+        IOSTest.settle(1)
+        XCTAssertFalse(IOSTest.element(app, "miniPlayer").exists, "the deck's close left the player in the mini player")
+        IOSTest.capture("04-folded-closed", in: self)
     }
 }

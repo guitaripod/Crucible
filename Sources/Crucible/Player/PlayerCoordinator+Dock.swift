@@ -1,5 +1,6 @@
 import AVKit
 import CrucibleCore
+import CrucibleDesign
 import CrucibleMedia
 import MidgarCore
 @preconcurrency import UIKit
@@ -13,6 +14,13 @@ extension PlayerCoordinator {
 
     /// The item this player plays, so starting the same title again opens this player instead of a second one.
     var playingRatingKey: String { request.ratingKey }
+
+    /// Whether this window has a bar that would take the player if it were minimized now. The bar's own view is out of the window
+    /// while the full player is presented over it, so the window is not asked: a dock at all means the window it belongs to has one.
+    var canMinimize: Bool {
+        guard !isFinishing, let dock else { return false }
+        return dock.active === self
+    }
 
     /// The system player's full screen is going away. Swiping it down shrinks it into the bar above the tab bar and it plays on;
     /// its close button stops playback there and then, so nothing is left playing to close a second time.
@@ -35,7 +43,7 @@ extension PlayerCoordinator {
             _ = coordinator.animate(alongsideTransition: nil) { [weak self] context in
                 guard !context.isCancelled else { return }
                 Task { @MainActor [weak self] in
-                    guard let self, !self.isFinishing else { return }
+                    guard let self, !self.isFinishing, !self.isChangingPresentation else { return }
                     guard !self.isInPiP else { return self.withdrawDock() }
                     if swipedDown, self.dockAfterDismissal(resuming: wasPlaying) { return }
                     await self.finishAfterDismissal()
@@ -44,16 +52,8 @@ extension PlayerCoordinator {
         }
     }
 
-    /// Brings the bar up, live, as soon as a swipe lets go of the full player, so the shrinking picture slides down into a bar that
-    /// is already there instead of vanishing before the bar appears.
-    private func revealDock() {
-        guard let dock, dock.active === self, let player = session.player, !isFinishing,
-              dock.tabBarController.view.window != nil else { return }
-        dock.dock(self, player: player)
-        MidgarLog.notice("Player dock revealed ratingKey=\(request.ratingKey)", category: .playback)
-    }
-
-    /// Takes the bar a swipe brought up back down when the player went into Picture in Picture instead of docking.
+    /// The bar a swipe's own reveal was bringing up has to go when the swipe changed its mind, or it would be left over a player
+    /// that is still full screen with nothing to open.
     private func withdrawDock() {
         guard !isDocked else { return }
         dock?.withdraw(self)
@@ -63,13 +63,47 @@ extension PlayerCoordinator {
     /// plays on if it was playing; the system player may pause it on the way out. False when this window has no bar to dock in (a
     /// player opened outside the main app), so the caller ends playback as before.
     func dockAfterDismissal(resuming wasPlaying: Bool) -> Bool {
-        guard let dock, dock.active === self, let player = session.player, let playerVC,
-              dock.tabBarController.view.window != nil else { return false }
+        guard canMinimize, let player = session.player, let playerVC, screen?.presentingViewController == nil else {
+            return false
+        }
         isDocked = true
         playerVC.player = nil
-        dock.dock(self, player: player)
+        dock?.dock(self, player: player)
+        stopDeckClock()
         if wasPlaying, player.rate == 0 { player.play() }
         MidgarLog.notice("Player docked ratingKey=\(request.ratingKey) playing=\(wasPlaying)", category: .playback)
+        return true
+    }
+
+    /// Brings the bar up while a swipe is still on the screen, so the shrinking picture slides down into a bar that is already
+    /// there instead of vanishing before the bar appears.
+    private func revealDock() {
+        guard canMinimize, let player = session.player else { return }
+        dock?.dock(self, player: player)
+        MidgarLog.notice("Player dock revealed ratingKey=\(request.ratingKey)", category: .playback)
+    }
+
+    /// Shrinks the full player into the bar without ending playback, for a screen of the app's own that UIKit will not dismiss by a
+    /// drag. The bar takes the picture first, so playback never stops for the journey, and the screen goes once it has it.
+    @discardableResult
+    func minimize(animated: Bool = true) -> Bool {
+        guard canMinimize, let player = session.player else { return false }
+        let shown = screen ?? playerVC
+        let wasPlaying = player.rate > 0
+        Haptics.light()
+        isDocked = true
+        dock?.dock(self, player: player)
+        stopDeckClock()
+        if wasPlaying, player.rate == 0 { player.play() }
+        MidgarLog.notice("Player minimized ratingKey=\(request.ratingKey) playing=\(wasPlaying)", category: .playback)
+        guard let shown, shown.presentingViewController != nil else {
+            playerVC?.player = nil
+            return true
+        }
+        shown.dismiss(animated: animated) { [weak self] in
+            guard let self, self.isDocked else { return }
+            self.playerVC?.player = nil
+        }
         return true
     }
 
@@ -77,15 +111,65 @@ extension PlayerCoordinator {
     func expand() {
         guard isDocked, let dock, let playerVC, !isFinishing else { return }
         let host = dock.presentationHost
-        guard host.view.window != nil else { return }
+        guard host.view.window != nil, host.presentedViewController == nil,
+              screen?.presentingViewController == nil, screen?.isBeingDismissed != true else { return }
+        let presented = presentation(of: playerVC, in: host)
         isDocked = false
         dock.expanding(self)
         playerVC.player = session.player
+        if presented !== playerVC { startDeck() }
         MidgarLog.notice("Player expanded ratingKey=\(request.ratingKey)", category: .playback)
-        host.present(playerVC, animated: !UIAccessibility.isReduceMotionEnabled) { [weak self] in
+        host.present(presented, animated: !UIAccessibility.isReduceMotionEnabled) { [weak self] in
             MidgarSignals.noteScreen("player", feature: true)
             self?.flushPendingUpNext()
         }
+    }
+
+    /// Hands the player from the system player to the screen that lays the deck under a fold, for a window that has just been folded
+    /// open while something plays. The picture and the sound never stop: only which controller carries them changes, and the deck takes
+    /// the controls as soon as the screen is up.
+    func adoptFoldIfNeeded() {
+        guard screen == nil, !isFinishing, !isDocked, let playerVC,
+              let host = playerVC.presentingViewController else { return }
+        let presented = presentation(of: playerVC, in: host)
+        guard presented !== playerVC else { return }
+        isChangingPresentation = true
+        MidgarLog.notice("Player folded open ratingKey=\(request.ratingKey)", category: .playback)
+        playerVC.dismiss(animated: false) { [weak self] in
+            guard let self, !self.isFinishing else { return }
+            host.present(presented, animated: false) { [weak self] in
+                self?.isChangingPresentation = false
+                self?.startDeck()
+                self?.flushPendingUpNext()
+            }
+        }
+    }
+
+    /// The screen left the window without the app asking it to, which the system player's own controls can do. Playback ends cleanly
+    /// rather than leaving sound playing over nothing, and the window finds its bar again.
+    func screenWentAway() {
+        guard !isFinishing, !isDocked else { return }
+        MidgarLog.notice("Player screen went away ratingKey=\(request.ratingKey)", category: .playback)
+        Task { @MainActor in await self.finishAfterDismissal() }
+    }
+
+    /// What carries the player in `host`: the screen that lays the deck under a fold when the window is a phone with a crease to
+    /// lay it under, and the system player on its own everywhere else, where UIKit's own swipe down and close button shrink it
+    /// into the bar. A screen made once keeps the player for the rest of its life, so a window that folds back flat hands the
+    /// picture back to the deck inside the same screen rather than moving it between two.
+    func presentation(of playerVC: AVPlayerViewController, in host: UIViewController) -> UIViewController {
+        if let screen { return screen }
+        guard playerVC.traitCollection.userInterfaceIdiom == .phone, let deck, hasFold(host) else { return playerVC }
+        let screen = PlayerScreenViewController(player: playerVC, deck: deck)
+        screen.canMinimize = { [weak self] in self?.canMinimize ?? false }
+        screen.onMinimize = { [weak self] in self?.minimize(animated: false) ?? false }
+        screen.onGone = { [weak self] in self?.screenWentAway() }
+        self.screen = screen
+        return screen
+    }
+
+    private func hasFold(_ host: UIViewController) -> Bool {
+        FoldRegion.division(in: host.view).map { FoldRegion.isHorizontal($0) } ?? false
     }
 
     /// The player docked in the window of `viewController` when it plays the same title as `request`, which then opens it instead

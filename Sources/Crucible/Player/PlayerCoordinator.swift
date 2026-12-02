@@ -37,6 +37,9 @@ final class PlayerCoordinator: NSObject {
     private var foregroundObserver: (any NSObjectProtocol)?
     private var suspensionObservers: [any NSObjectProtocol] = []
     private(set) var isFinishing = false
+    /// The player is being moved between the system player and the screen that lays the deck under a fold, which is not a dismissal
+    /// and must not be read as one.
+    var isChangingPresentation = false
     /// Shrunk into the bar above the tab bar, playing on while the viewer browses.
     var isDocked = false
     /// The window's dock that holds this player while it plays.
@@ -238,12 +241,10 @@ final class PlayerCoordinator: NSObject {
         if let title = request.metadata?.title {
             windowScene?.title = title
         }
-        let presented: UIViewController = {
-            guard playerVC.traitCollection.userInterfaceIdiom == .phone, let deck else { return playerVC }
-            let screen = PlayerScreenViewController(player: playerVC, deck: deck)
-            self.screen = screen
-            return screen
-        }()
+        let presented = presentation(of: playerVC, in: viewController)
+        if presented === playerVC, screen == nil {
+            stopDeckClock()
+        }
         viewController.present(presented, animated: true) {
             DemoTour.shared.record(.play)
             MidgarSignals.noteScreen("player", feature: true)
@@ -256,7 +257,8 @@ final class PlayerCoordinator: NSObject {
     /// On an iPhone the deck owns the controls, so the system player draws none: the picture keeps the top region the system
     /// player gives it, and the rows under it are Crucible's own.
     private func makePlayerController(for player: AVPlayer) -> AVPlayerViewController {
-        let playerVC = AVPlayerViewController()
+        let playerVC = FoldAwarePlayerViewController()
+        playerVC.onLayout = { [weak self] in self?.adoptFoldIfNeeded() }
         playerVC.player = player
         playerVC.updatesNowPlayingInfoCenter = false
         playerVC.allowsPictureInPicturePlayback = true
@@ -838,10 +840,11 @@ final class PlayerCoordinator: NSObject {
         advanceTask?.cancel()
         advanceTask = nil
         let pvc = playerVC
+        let shown = screen
         let wasDocked = isDocked
         await cleanup()
         guard !wasDocked else { return }
-        (screen ?? pvc?.presentingViewController ?? pvc)?.dismiss(animated: true)
+        (shown ?? pvc?.presentingViewController ?? pvc)?.dismiss(animated: true)
     }
 
     private func removeUpNextOverlay() {
@@ -851,12 +854,17 @@ final class PlayerCoordinator: NSObject {
         session.setUpNextVisible(false)
     }
 
-    /// Ends playback once the full screen has gone without docking.
+    /// Ends playback once the full screen has gone without docking. The system player's own dismissal has already happened by the
+    /// time this runs; a screen of the app's own that was still up has not, so it is taken away here rather than left emptied out
+    /// with nothing to close it.
     func finishAfterDismissal() async {
         guard !isFinishing else { return }
         isFinishing = true
         removeUpNextOverlay()
+        let candidate: UIViewController? = screen ?? playerVC
+        let shown = candidate?.presentingViewController != nil ? candidate : nil
         await cleanup()
+        shown?.dismiss(animated: true)
     }
 
     private func cleanup() async {
@@ -900,6 +908,7 @@ final class PlayerCoordinator: NSObject {
         nowPlaying = nil
 
         playerVC = nil
+        screen = nil
         isPresenting = false
         windowTabBar?.updateWindowTitle()
         if let finalPosition, session.hasFinished(at: finalPosition), !request.isExtra {
@@ -910,5 +919,16 @@ final class PlayerCoordinator: NSObject {
     /// The main screen of the window this player plays in, whose title follows what it shows.
     private var windowTabBar: TabBarController? {
         dock?.tabBarController ?? presentingVC?.tabBarController as? TabBarController
+    }
+}
+
+/// The system player, which says when its window has been given a new shape: a phone folded open while something plays hands the
+/// picture to the screen that lays the deck under the crease, so the controls and the letterboxing follow the hand that holds it.
+private final class FoldAwarePlayerViewController: AVPlayerViewController {
+    var onLayout: (() -> Void)?
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        onLayout?()
     }
 }

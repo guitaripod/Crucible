@@ -90,6 +90,12 @@ class DeckButton: UIView {
         set { button.accessibilityIdentifier = newValue }
     }
 
+    /// What VoiceOver adds after the label, saying what the control will do.
+    var hint: String? {
+        get { button.accessibilityHint }
+        set { button.accessibilityHint = newValue }
+    }
+
     /// Whether the control carries a menu of its own, opened by a press.
     var menu: UIMenu? {
         get { button.menu }

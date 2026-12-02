@@ -437,9 +437,14 @@ final class TabBarController: UITabBarController {
         command.title = contentHandler?.title(for: appCommand) ?? appCommand.title
     }
 
-    /// The player on screen in this window, which takes the skip and next-episode keys.
+    /// The player on screen in this window, which takes the skip and next-episode keys. On a phone held like a laptop the
+    /// player is inside the screen that lays the deck under the fold, not presented on its own.
     private var presentedPlayer: PlayerCoordinator? {
-        (presentedViewController as? AVPlayerViewController)?.delegate as? PlayerCoordinator
+        if let player = presentedViewController as? AVPlayerViewController {
+            return player.delegate as? PlayerCoordinator
+        }
+        guard let screen = presentedViewController as? PlayerScreenViewController else { return nil }
+        return screen.playerController.delegate as? PlayerCoordinator
     }
 
     /// The screen on top of the selected tab, when it acts on commands about what it shows.

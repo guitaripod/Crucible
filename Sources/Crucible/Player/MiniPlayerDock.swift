@@ -13,6 +13,8 @@ final class MiniPlayerDock {
     private(set) var active: PlayerCoordinator?
     private var bar: MiniPlayerBar?
     private var fallbackContainer: UIView?
+    /// Whether the bar has told VoiceOver about itself since it last went away.
+    private var announced = false
 
     private static let fallbackHeight: CGFloat = 56
     private static let fallbackGap: CGFloat = 8
@@ -60,13 +62,22 @@ final class MiniPlayerDock {
         removeBar(animated: true)
     }
 
-    /// Shows the bar for `coordinator`, live, now that its full screen has gone.
+    /// Shows the bar for `coordinator`, live, now that its full screen has gone. A swipe calls this twice, once as the finger lets go
+    /// and once as it finishes, so nothing is announced twice.
     func dock(_ coordinator: PlayerCoordinator, player: AVPlayer) {
         guard active === coordinator else { return }
         let bar = bar ?? installBar()
         bar.attach(player: player, scene: tabBar.view.window?.windowScene)
         describe(coordinator, in: bar)
         bar.isLive = true
+        guard UIAccessibility.isVoiceOverRunning, !announced else { return }
+        announced = true
+        UIAccessibility.post(notification: .layoutChanged, argument: bar)
+        guard player.timeControlStatus != .paused else { return }
+        UIAccessibility.post(
+            notification: .announcement,
+            argument: String(localized: "Playing in the mini player", comment: "VoiceOver announcement when the player shrinks into the bar")
+        )
     }
 
     /// Takes the bar down again for a player that did not dock after all.
@@ -125,6 +136,7 @@ final class MiniPlayerDock {
     private func removeBar(animated: Bool) {
         guard let bar else { return }
         self.bar = nil
+        announced = false
         bar.detach()
         let animates = animated && !UIAccessibility.isReduceMotionEnabled
         if #available(iOS 26.0, *) {
@@ -132,6 +144,8 @@ final class MiniPlayerDock {
         } else {
             removeFallback(animated: animates)
         }
+        guard UIAccessibility.isVoiceOverRunning else { return }
+        UIAccessibility.post(notification: .layoutChanged, argument: tabBar.tabBar)
     }
 
     // MARK: - Before iOS 26

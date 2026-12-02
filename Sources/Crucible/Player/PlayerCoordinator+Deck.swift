@@ -18,7 +18,8 @@ extension PlayerCoordinator {
         deck.onSkipForward = { [weak self] in self?.move(by: Double(Preferences.skipForwardSeconds)) }
         deck.onSeek = { [weak self] seconds in self?.seek(toItemClock: seconds) }
         deck.onScrubbing = { [weak self] scrubbing, landing in self?.session.viewerScrubbing(scrubbing, landing: landing) }
-        deck.onClose = { [weak self] in self?.close() }
+        deck.onClose = { [weak self] in Haptics.light(); self?.close() }
+        deck.onMinimize = { [weak self] in self?.minimize() }
         deck.onSkipShown = { [weak self] in self?.performShownSkip() }
         deck.onControl = { [weak self] control in self?.handle(control) }
         deck.onVolume = { [weak self] level in self?.setVolume(level) }
@@ -27,6 +28,7 @@ extension PlayerCoordinator {
         deck.onMenu = { [weak self] control in self?.menu(for: control) }
 
         deck.show(pictureInPictureAvailable: pictureInPictureLayer() != nil)
+        deck.show(minimize: canMinimize)
         deck.isHidden = true
         playerVC.showsPlaybackControls = true
         startDeck()
@@ -34,11 +36,18 @@ extension PlayerCoordinator {
     }
 
     /// Follows the picture and the playhead while the player is on screen, and lets go of the deck when it closes.
-    private func startDeck() {
+    func startDeck() {
         deckLink?.invalidate()
         let link = CADisplayLink(target: self, selector: #selector(deckTicked))
         link.add(to: .main, forMode: .common)
         deckLink = link
+    }
+
+    /// Stops following the picture without taking the deck away, for a player docked in the bar whose deck is off screen:
+    /// nothing it redraws can be seen, and the bar tells the playhead where it is.
+    func stopDeckClock() {
+        deckLink?.invalidate()
+        deckLink = nil
     }
 
     func stopDeck() {
@@ -49,13 +58,11 @@ extension PlayerCoordinator {
     }
 
     @objc private func deckTicked() {
-        guard let deck, let playerVC else { return }
-        let held = FoldRegion.division(in: deck).map { FoldRegion.isHorizontal($0) } ?? false
-        if deck.isHidden == held {
-            deck.isHidden = !held
-            playerVC.showsPlaybackControls = !held
+        guard let deck, let playerVC, deck.window != nil else { return }
+        if deck.isHidden {
+            deck.isHidden = false
+            playerVC.showsPlaybackControls = false
         }
-        guard held else { return }
         deck.place(video: deck.convert(playerVC.videoBounds, from: playerVC.view))
         if abs(itemDuration - deck.content.duration) > 0.5 { refreshDeck() }
         let seconds = session.player?.currentTime().seconds ?? 0
@@ -78,6 +85,7 @@ extension PlayerCoordinator {
         ))
         MidgarLog.notice("DECK content duration=\(duration) chapters=\(chapterPlaces(duration: duration, offset: offset)) credits=\(String(describing: creditsPlace(duration: duration, offset: offset))) segments=\(session.stream?.segments.count ?? -1) chaptersRaw=\(session.stream?.chapters.count ?? -1)", category: .playback)
         deck.show(controls: Preferences.playerDeckControls)
+        deck.show(minimize: canMinimize)
         deck.refreshSkipIntervals()
         deck.show(volume: player.volume, muted: player.isMuted, speed: player.defaultRate, pictureInPicture: isInPiP)
     }

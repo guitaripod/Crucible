@@ -22,6 +22,8 @@ extension PlayerCoordinator {
         skip(to: shownSkip.target)
     }
 
+    /// Ends playback. The haptic belongs to the control that was touched, not here: the player also closes by itself when a window
+    /// closes, when another title starts in its place, and when another device finishes the item.
     func close() {
         Task { await dismissPlayer() }
     }

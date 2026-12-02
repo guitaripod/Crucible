@@ -37,6 +37,7 @@ final class PlayerDeck: UIView {
     var onSeek: ((Double) -> Void)?
     var onScrubbing: ((Bool, Double?) -> Void)?
     var onClose: (() -> Void)?
+    var onMinimize: (() -> Void)?
     var onSkipShown: (() -> Void)?
     var onControl: ((PlayerDeckControl) -> Void)?
     var onVolume: ((Float) -> Void)?
@@ -70,6 +71,7 @@ final class PlayerDeck: UIView {
     private let chipsRow = UIStackView()
     private let volumePanel = DeckVolumePanel()
     private let closeButton = DeckButton(shape: .circle)
+    private let minimizeButton = DeckButton(shape: .circle)
     private let moreButton = DeckButton(shape: .circle)
     private let airPlay = AVRoutePickerView()
     private let airPlayGlass = Glass.effectView(fallback: .systemThinMaterialDark, interactive: false)
@@ -201,6 +203,12 @@ final class PlayerDeck: UIView {
         show(controls: controls.filter { $0 != .pictureInPicture })
     }
 
+    /// Whether the screen can hand the player to the bar, which it cannot do in a window that has none: the button for it is
+    /// then not drawn at all rather than drawn and doing nothing.
+    func show(minimize available: Bool) {
+        minimizeButton.isHidden = !available
+    }
+
     /// Whether the deck has a skip to offer, for the keyboard and the remote.
     var offersSkip: Bool { skip != nil }
 
@@ -285,11 +293,19 @@ final class PlayerDeck: UIView {
         volumePanel.isHidden = false
         addSubview(volumePanel)
 
-        closeButton.label = String(localized: "Close", comment: "Accessibility label of the player's close button")
+        closeButton.label = String(localized: "Close Player", comment: "Accessibility label of the player's close button")
         closeButton.identifier = "player.deck.close"
+        closeButton.hint = String(localized: "Stops playback", comment: "Hint of the player's close button")
         closeButton.show(symbol: "xmark")
         closeButton.onTap = { [weak self] in self?.onClose?() }
         addSubview(closeButton)
+
+        minimizeButton.label = String(localized: "Minimize", comment: "Accessibility label of the player's minimize button")
+        minimizeButton.identifier = "player.deck.minimize"
+        minimizeButton.hint = String(localized: "Keeps playing in the mini player", comment: "Hint of the player's minimize button")
+        minimizeButton.show(symbol: "chevron.down")
+        minimizeButton.onTap = { [weak self] in self?.onMinimize?() }
+        addSubview(minimizeButton)
 
         moreButton.label = String(localized: "More", comment: "Accessibility label of the player's own menu button")
         moreButton.identifier = "player.deck.more"
@@ -438,10 +454,13 @@ final class PlayerDeck: UIView {
         gradient.locations = [0, 1]
     }
 
+    /// The corner the thumb reaches first is the one that shrinks the player, as it is in every other player; the close that ends
+    /// playback is the next one along, where a mis-reach costs nothing.
     private func layoutTopBar(safe: UIEdgeInsets) {
         let size: CGFloat = 44
         let top = max(safe.top, 0) + 8
-        closeButton.frame = CGRect(x: 20, y: top, width: size, height: size)
+        minimizeButton.frame = CGRect(x: 20, y: top, width: size, height: size)
+        closeButton.frame = CGRect(x: 20 + size + 8, y: top, width: size, height: size)
         airPlayGlass.frame = CGRect(x: bounds.width - 20 - size, y: top, width: size, height: size)
     }
 

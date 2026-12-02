@@ -4,9 +4,10 @@ import CrucibleDesign
 @preconcurrency import UIKit
 
 /// The compact player docked above the tab bar: the live picture, what is playing, play or pause and close. Tapping it or
-/// swiping it up opens the full player again. Above a minimized tab bar it keeps only the picture, the title and play or pause.
+/// swiping it up opens the full player again. Above a minimized tab bar it keeps only the picture, the title and play or pause,
+/// and its close is the press-and-hold menu on the title.
 @MainActor
-final class MiniPlayerBar: UIView {
+final class MiniPlayerBar: UIView, UIGestureRecognizerDelegate {
     var onExpand: (() -> Void)?
     var onClose: (() -> Void)?
 
@@ -19,7 +20,7 @@ final class MiniPlayerBar: UIView {
     private let titleLabel = UILabel()
     private let subtitleLabel = UILabel()
     private let progress = ProgressBar()
-    private let info = UIView()
+    private let info = ExpandControl()
     private let playPause = UIButton(configuration: .plain())
     private let closeButton = UIButton(configuration: .plain())
     private weak var player: AVPlayer?
@@ -28,7 +29,6 @@ final class MiniPlayerBar: UIView {
     private var isInForeground = true
     private var duration: Double = 0
     private var regularVideoHeight: NSLayoutConstraint?
-    private var inlineVideoHeight: NSLayoutConstraint?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -142,6 +142,14 @@ final class MiniPlayerBar: UIView {
         info.accessibilityTraits = .button
         info.accessibilityHint = String(localized: "Opens the player")
         info.accessibilityIdentifier = "miniPlayer.expand"
+        info.onExpand = { [weak self] in self?.expandFromGesture() }
+        info.addAction(UIAction { [weak self] _ in self?.expandFromGesture() }, for: .primaryActionTriggered)
+        info.accessibilityCustomActions = [UIAccessibilityCustomAction(
+            name: String(localized: "Close Player", comment: "VoiceOver action on the mini player's title")) { [weak self] _ in
+                self?.close()
+                return true
+            }
+        ]
 
         let row = UIStackView(arrangedSubviews: [info, playPause, closeButton])
         row.alignment = .center
@@ -157,9 +165,7 @@ final class MiniPlayerBar: UIView {
         }
 
         let regular = video.heightAnchor.constraint(equalToConstant: 32)
-        let inline = video.heightAnchor.constraint(equalToConstant: 24)
         regularVideoHeight = regular
-        inlineVideoHeight = inline
         NSLayoutConstraint.activate([
             regular,
             video.widthAnchor.constraint(equalTo: video.heightAnchor, multiplier: 16.0 / 9.0),
@@ -186,10 +192,19 @@ final class MiniPlayerBar: UIView {
         closeButton.configuration = Self.buttonConfiguration(symbol: "xmark", size: 15)
         closeButton.accessibilityIdentifier = "miniPlayer.close"
         closeButton.accessibilityLabel = String(localized: "Close Player")
-        closeButton.addAction(UIAction { [weak self] _ in
-            Haptics.light()
-            self?.onClose?()
-        }, for: .primaryActionTriggered)
+        closeButton.accessibilityHint = String(localized: "Stops playback", comment: "Hint of the mini player's close button")
+        closeButton.addAction(UIAction { [weak self] _ in self?.close() }, for: .primaryActionTriggered)
+        info.menu = UIMenu(children: [
+            UIAction(title: String(localized: "Close Player"), image: UIImage(systemName: "xmark")) { [weak self] _ in
+                self?.close()
+            },
+        ])
+    }
+
+    /// Ends the window's player, from the close button or from the title's own menu where the close has no room.
+    private func close() {
+        Haptics.light()
+        onClose?()
     }
 
     private static func buttonConfiguration(symbol: String, size: CGFloat) -> UIButton.Configuration {
@@ -197,18 +212,30 @@ final class MiniPlayerBar: UIView {
         configuration.image = UIImage(systemName: symbol)
         configuration.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: size, weight: .semibold)
         configuration.baseForegroundColor = .label
-        configuration.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 9, bottom: 8, trailing: 9)
+        configuration.contentInsets = NSDirectionalEdgeInsets(top: 13, leading: 12, bottom: 13, trailing: 12)
         return configuration
     }
 
     private func configureGestures() {
         let tap = UITapGestureRecognizer(target: nil, action: nil)
         tap.addTarget(self, action: #selector(expandFromGesture))
+        tap.cancelsTouchesInView = false
+        tap.delegate = self
         addGestureRecognizer(tap)
         let swipe = UISwipeGestureRecognizer(target: nil, action: nil)
         swipe.direction = .up
         swipe.addTarget(self, action: #selector(expandFromGesture))
+        swipe.cancelsTouchesInView = false
+        swipe.delegate = self
         addGestureRecognizer(swipe)
+    }
+
+    /// The bar's own tap never takes a touch meant for its title block, its play or pause or its close, which would otherwise open the
+    /// full player instead of pausing, ending it, or offering the title's own menu. The swipe up is the bar's alone, so it still
+    /// expands from anywhere on it.
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        guard gestureRecognizer is UITapGestureRecognizer, let touched = touch.view else { return true }
+        return [info, playPause, closeButton].allSatisfy { !touched.isDescendant(of: $0) }
     }
 
     /// Gesture recognizers have no closure-based initializer, so a tap or upward swipe reaches the bar through this selector.
@@ -227,7 +254,8 @@ final class MiniPlayerBar: UIView {
         }
     }
 
-    /// Above a minimized tab bar the accessory is a small capsule, so the bar drops to the picture, the title and play or pause.
+    /// Above a minimized tab bar the accessory is a small capsule, so the bar drops the picture and keeps the title, play or pause
+    /// and the close: playback can always be ended from the bar, without a menu nobody can see.
     private func applyEnvironment() {
         var isInline = false
         if #available(iOS 26.0, *) {
@@ -235,9 +263,9 @@ final class MiniPlayerBar: UIView {
         }
         subtitleLabel.isHidden = isInline || (subtitleLabel.text ?? "").isEmpty
         progress.isHidden = isInline || duration <= 0
-        closeButton.isHidden = isInline
+        video.isHidden = isInline
         regularVideoHeight?.isActive = !isInline
-        inlineVideoHeight?.isActive = isInline
+        closeButton.isHidden = false
     }
 }
 
@@ -248,5 +276,16 @@ private final class PlayerLayerView: UIView {
     var playerLayer: AVPlayerLayer {
         guard let layer = layer as? AVPlayerLayer else { fatalError("PlayerLayerView is backed by an AVPlayerLayer") }
         return layer
+    }
+}
+
+/// The bar's title block. A double tap with VoiceOver opens the player again, and a press and hold offers to close it where the
+/// bar has no room for a close button.
+private final class ExpandControl: UIButton {
+    var onExpand: (() -> Void)?
+
+    override func accessibilityActivate() -> Bool {
+        onExpand?()
+        return true
     }
 }
