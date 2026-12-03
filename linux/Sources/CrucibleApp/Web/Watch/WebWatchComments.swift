@@ -29,12 +29,10 @@ enum WebWatchCopy {
     static let noTranscript = String(localized: "No transcript.", comment: "Transcript panel of a video without captions")
     static let nothingNext = String(localized: "Nothing next.", comment: "Up Next panel of a video with nothing queued after it")
     static let inTheQueue = String(localized: "In the Queue", comment: "Up Next panel: the videos a playlist plays after this one")
-    static let tooNarrow = String(localized: "The window is too narrow for panels.", comment: "Said when the viewer asks for the panels in a window with no room for them")
     static let commentsOff = String(localized: "Comments are turned off.", comment: "Comments panel of a video whose publisher turned them off")
     static let loadingComments = String(localized: "Loading comments…", comment: "Comments panel while they are read")
     static let customizeHint = String(localized: "Which panels stand beside a video, in what order, on which side and how wide.",
                                       comment: "Settings row: what the Watch Panels sheet arranges")
-    static let noPanels = String(localized: "Every panel is hidden.", comment: "The rail of panels beside a web video when the viewer has hidden them all")
 
     static func replies(_ count: Int) -> String {
         String(localized: "\(count) replies", comment: "A comment's answers, as in \"12 replies\"")
@@ -69,7 +67,14 @@ enum WebWatchCopy {
 /// with a plate under the pointer and a ring under the keyboard.
 @MainActor
 final class WebWatchLinkButton: View {
-    var title: String { didSet { if title != oldValue { superview?.setNeedsLayout(); setNeedsDisplay() } } }
+    var title: String {
+        didSet {
+            guard title != oldValue else { return }
+            cached = nil
+            superview?.setNeedsLayout()
+            setNeedsDisplay()
+        }
+    }
     var symbol: Symbol?
     var isSelected = false { didSet { if isSelected != oldValue { setNeedsDisplay() } } }
     var onPress: (() -> Void)?

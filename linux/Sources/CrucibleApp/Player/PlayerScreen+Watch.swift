@@ -5,132 +5,230 @@ import Foundation
 import Kiln
 import MidgarCore
 
-/// The watch room of one web player: the panels beside the picture, the title and actions under it, and the handle that
-/// widens or narrows the rail.
+/// The watch room of one web player: the bar over the picture with the panels as tabs, the sheet one of them opens, and
+/// what every panel reads. The picture keeps the whole window; only the chrome moves aside.
 @MainActor
 final class WebWatchRoom {
     var layout: WebWatchLayout
-    let rail: WebWatchRail
-    let head = WebWatchHead()
-    let edge = WebWatchEdge()
-    /// The button over the picture that brings the rail back once it is hidden.
-    let reveal = WebWatchHeadButton(symbol: "sidebar.left", name: WebWatchCopy.show)
+    let panels: WebWatchPanels
+    let toolbar: WebWatchToolbar
+    let modal = WebWatchModal()
+    var openPanel: WebWatchLayout.Panel?
     var customize: WebWatchCustomizeSheet?
 
     init(layout: WebWatchLayout) {
         self.layout = layout
-        rail = WebWatchRail(layout: layout)
+        panels = WebWatchPanels()
+        toolbar = WebWatchToolbar(layout: layout)
     }
 }
 
-/// The grip between the picture and the rail: a drag widens or narrows the rail, and the width is kept.
-@MainActor
-final class WebWatchEdge: View {
-    var onDrag: ((Point) -> Void)?
-    var onRelease: (() -> Void)?
-    private var dragging = false
-    private var hover = Animated(0)
-
-    override var isPointerInteractive: Bool { true }
-    override var cursor: Cursor { .default }
-
-    override func pointerEntered() {
-        hover.set(1, animation: .fade)
-        startAnimating()
-    }
-
-    override func pointerExited() {
-        hover.set(0, animation: .fade)
-        startAnimating()
-    }
-
-    override func pointerPressed(_ button: MouseButton, at point: Point) -> Bool {
-        guard button == .primary else { return false }
-        dragging = true
-        return true
-    }
-
-    override func pointerDragged(to point: Point) {
-        guard dragging else { return }
-        onDrag?(transformToWindow.apply(point))
-    }
-
-    override func pointerReleased(_ button: MouseButton, at point: Point, inside: Bool) {
-        guard dragging else { return }
-        dragging = false
-        onRelease?()
-    }
-
-    override func advanceAnimations(_ dt: Float) -> Bool {
-        let moving = hover.advance(dt)
-        setNeedsDisplay()
-        return moving
-    }
-
-    override func draw(_ context: inout DrawContext) {
-        guard hover.value > 0.01 else { return }
-        let width: Float = 2
-        let bar = Rect(x: (bounds.width - width) / 2, y: bounds.height * 0.5 - bounds.height * 0.12, width: width, height: bounds.height * 0.24)
-        context.fill(bar, radius: width / 2, color: Theme.current.palette.label.withAlpha(0.35 * hover.value))
-    }
-}
-
-/// The player's watch room for a web video: setting it up, keeping it in step with what plays, and the menus that arrange
-/// its panels.
+/// The player's watch room for a web video: setting it up, keeping it in step with what plays, opening and closing its
+/// panel sheets, and the menus that arrange the bar.
 extension PlayerScreen {
-    /// Gives a web player its watch room, once it knows it is playing from the web.
+    /// Gives a web player its watch bar and panel sheet.
     func setUpWatchRoom() {
         guard web != nil, watchRoom == nil else { return }
         let room = WebWatchRoom(layout: WebSettings.watchLayout)
         watchRoom = room
-        room.rail.onSeek = { [weak self] seconds in self?.watchSeek(seconds) }
-        room.rail.onPlay = { [weak self] entry in self?.playWatchEntry(entry) }
-        room.rail.onTogglePanel = { [weak self] panel in self?.toggleWatchPanel(panel) }
-        room.rail.onPanelMenu = { [weak self] panel, anchor in self?.presentWatchPanelMenu(panel, at: anchor) }
-        room.rail.onFollow = { [weak self] in self?.toggleWatchFollow() }
-        room.rail.onOpenChannel = { [weak self] in self?.openWatchChannel() }
-        room.rail.onCustomize = { [weak self] in self?.presentWatchCustomize() }
-        room.rail.onEscape = { [weak self] in
+        room.panels.onSeek = { [weak self] seconds in self?.watchSeek(seconds) }
+        room.panels.onPlay = { [weak self] entry in self?.playWatchEntry(entry) }
+        room.panels.onFollow = { [weak self] in self?.toggleWatchFollow() }
+        room.panels.onOpenChannel = { [weak self] in self?.openWatchChannel() }
+        room.panels.onSizeChange = { [weak self] in self?.watchRoom?.modal.relayout() }
+        room.panels.onChange = { [weak self] in self?.refreshOpenWatchPanel() }
+        room.toolbar.onSelectPanel = { [weak self] panel in self?.toggleWatchPanel(panel) }
+        room.toolbar.onPanelMenu = { [weak self] panel, anchor in self?.presentWatchTabMenu(panel, at: anchor) }
+        room.toolbar.onFollow = { [weak self] in self?.toggleWatchFollow() }
+        room.toolbar.onSave = { [weak self] in self?.toggleWatchSaved() }
+        room.toolbar.onMore = { [weak self] anchor in self?.presentWatchMenu(at: anchor) }
+        room.toolbar.onEscape = { [weak self] in
             guard let self else { return }
-            self.window?.focus.focus(self, animated: true)
+            window?.focus.focus(self, animated: true)
         }
-        room.head.onFollow = { [weak self] in self?.toggleWatchFollow() }
-        room.head.onSave = { [weak self] in self?.toggleWatchSaved() }
-        room.head.onMore = { [weak self] anchor in self?.presentWatchMenu(at: anchor) }
-        room.head.onHidePanels = { [weak self] in self?.setWatchShown(false) }
-        room.edge.onDrag = { [weak self] point in self?.resizeWatchRail(to: point.x) }
-        room.edge.onRelease = { [weak self] in self?.saveWatchLayout() }
-        room.reveal.onPress = { [weak self] in self?.setWatchShown(true) }
-        room.rail.isHidden = true
-        room.head.isHidden = true
-        room.edge.isHidden = true
-        room.reveal.isHidden = true
-        addSubview(room.rail)
-        addSubview(room.head)
-        addSubview(room.edge)
-        addSubview(room.reveal)
+        room.modal.onClose = { [weak self] in self?.closeWatchPanel(animated: true) }
+        room.modal.onResize = { [weak self] point in self?.resizeWatchPanel(to: point.x) }
+        room.modal.onResizeEnd = { [weak self] in self?.saveWatchLayout() }
+        room.modal.isHidden = true
+        room.toolbar.isHidden = true
+        addSubview(room.modal)
+        addSubview(room.toolbar)
         updateWatchRoom()
     }
 
-    /// Keeps the room showing what plays now: the video, its channel, whether it is followed or saved, and the queue.
+    /// Keeps the bar showing what plays now: the video, its channel, whether it is followed or saved, and the queue.
     func updateWatchRoom() {
         guard let room = watchRoom, let web else { return }
         let entry = web.video.map(WebEntry.init) ?? web.playback.entry
         let library = WebService.shared.library
         let following = entry.channelID.map { library.isSubscribed(to: $0) } ?? false
         let avatar = entry.channelID.flatMap { id in library.subscriptions.first { $0.id == id }?.avatar }
-        room.rail.show(entry, video: web.video, queue: web.playback.queue, isFollowing: following, avatar: avatar)
-        room.head.entry = entry
-        room.head.video = web.video
-        room.head.isFollowing = following
-        room.head.isSaved = library.isSavedForLater(entry.id)
+        room.panels.show(entry, video: web.video, queue: web.playback.queue, isFollowing: following, avatar: avatar, preloads: room.layout.isShown)
+        room.toolbar.show(entry, video: web.video)
+        room.toolbar.setLayout(room.layout)
+        room.toolbar.setFollowing(following, saved: library.isSavedForLater(entry.id))
         setNeedsLayout()
     }
 
-    /// The playhead reaching the room, four times a second, for the transcript to follow.
+    /// The playhead reaching the panels, four times a second, for the transcript to follow.
     func updateWatchPlayhead() {
-        guard let room = watchRoom, showsWatchRoom else { return }
-        room.rail.update(position: playhead)
+        guard let room = watchRoom, !isMini else { return }
+        room.panels.update(position: playhead)
+    }
+
+    // MARK: The panel sheets
+
+    func toggleWatchPanel(_ panel: WebWatchLayout.Panel) {
+        guard let room = watchRoom else { return }
+        if room.openPanel == panel {
+            closeWatchPanel(animated: true)
+        } else {
+            openWatchPanel(panel)
+        }
+    }
+
+    func openWatchPanel(_ panel: WebWatchLayout.Panel) {
+        guard let room = watchRoom, showsWatchBar, room.layout.isShown(panel) else { return }
+        viewerActed()
+        room.openPanel = panel
+        room.toolbar.openPanel = panel
+        room.modal.side = room.layout.side
+        room.modal.width = room.layout.width
+        room.modal.show(panel, title: WebWatchCopy.title(of: panel), detail: room.panels.detail(for: panel),
+                        content: room.panels.view(for: panel))
+        MidgarLog.notice("Watch panel \(panel.rawValue) opens over a picture \(videoView?.frame ?? .zero) in a window \(bounds)", category: .playback)
+        setNeedsLayout()
+        showChrome(autoHide: true)
+        window?.focus.focus(room.modal, animated: true)
+    }
+
+    func closeWatchPanel(animated: Bool) {
+        guard let room = watchRoom, room.openPanel != nil else { return }
+        let hadFocus = room.modal.containsFocus
+        room.openPanel = nil
+        room.toolbar.openPanel = nil
+        room.modal.hide(animated: animated)
+        if hadFocus { window?.focus.focus(self, animated: false) }
+        setNeedsLayout()
+    }
+
+    /// What the open sheet's header says under its name, after a panel read something new.
+    func refreshOpenWatchPanel() {
+        guard let room = watchRoom, let panel = room.openPanel else { return }
+        room.modal.update(detail: room.panels.detail(for: panel))
+        room.modal.relayout()
+    }
+
+    // MARK: Keys and menus
+
+    /// The watch room's keys: R shows or hides the bar, Shift+R opens the sheet that arranges it, and Tab reaches the bar
+    /// from the picture.
+    func watchKey(_ event: KeyEvent) -> Bool {
+        guard let room = watchRoom, !isMini else { return false }
+        let plain = event.modifiers.subtracting(.shift).isEmpty
+        if event.key == Key.character("R") || (event.modifiers == .shift && event.key == Key.character("r")) {
+            presentWatchCustomize()
+            return true
+        }
+        if plain, event.key == Key.character("r") {
+            toggleWatchShown()
+            return true
+        }
+        if event.key == .tab, window?.focusedView === self, showsWatchBar {
+            window?.focus.focus(room.toolbar, animated: true)
+            return true
+        }
+        return false
+    }
+
+    func setWatchShown(_ shown: Bool) {
+        guard let room = watchRoom else { return }
+        if !shown { closeWatchPanel(animated: false) }
+        room.layout.isShown = shown
+        applyWatchLayout(room.layout)
+        if shown {
+            room.panels.preloadComments()
+            showChrome(autoHide: true)
+        }
+        if !shown, room.toolbar.containsFocus || room.modal.containsFocus { window?.focus.focus(self, animated: false) }
+        setNeedsLayout()
+    }
+
+    func toggleWatchShown() {
+        guard let room = watchRoom else { return }
+        setWatchShown(!room.layout.isShown)
+    }
+
+    func applyWatchLayout(_ layout: WebWatchLayout) {
+        guard let room = watchRoom else { return }
+        room.layout = layout
+        room.toolbar.setLayout(layout)
+        room.modal.side = layout.side
+        room.modal.width = layout.width
+        WebSettings.watchLayout = layout
+        if let open = room.openPanel, !layout.isShown || !layout.isShown(open) { closeWatchPanel(animated: true) }
+        setNeedsLayout()
+    }
+
+    func saveWatchLayout() {
+        guard let room = watchRoom else { return }
+        WebSettings.watchLayout = room.layout
+    }
+
+    /// Widens or narrows a panel's sheet to where the pointer dragged its grip.
+    func resizeWatchPanel(to x: Float) {
+        guard let room = watchRoom, room.openPanel != nil else { return }
+        let margin = Theme.current.metrics.tv(40)
+        let width = room.layout.side == .right ? bounds.maxX - margin - x : x - margin
+        room.layout.setWidth(width)
+        room.modal.width = room.layout.width
+        setNeedsLayout()
+    }
+
+    func presentWatchCustomize() {
+        guard let room = watchRoom, room.customize == nil, window != nil else { return }
+        let sheet = WebWatchCustomizeSheet(layout: room.layout)
+        sheet.onChange = { [weak self] layout in self?.applyWatchLayout(layout) }
+        sheet.onDismiss = { [weak self] in self?.watchRoom?.customize = nil }
+        room.customize = sheet
+        DispatchQueue.main.async { [weak self, weak sheet] in
+            guard let self, let sheet, let window = self.window else { return }
+            sheet.present(in: window)
+        }
+    }
+
+    /// What a tab's right click offers: its place on the bar, or the sheet that arranges every panel.
+    func presentWatchTabMenu(_ panel: WebWatchLayout.Panel, at anchor: Rect) {
+        guard let window, let room = watchRoom else { return }
+        let index = room.layout.panels.firstIndex { $0.panel == panel } ?? 0
+        var entries: [ContextMenuView.Entry] = []
+        entries.append(.action(ContextMenuView.Action(String(localized: "Move Up", comment: "Button that moves a panel up the bar"), symbol: "arrow.up",
+                                                      isEnabled: index > 0) { [weak self] in
+            guard let self, let room = self.watchRoom else { return }
+            room.layout.move(panel, by: -1)
+            self.applyWatchLayout(room.layout)
+        }))
+        entries.append(.action(ContextMenuView.Action(String(localized: "Move Down", comment: "Button that moves a panel down the bar"), symbol: "arrow.down",
+                                                      isEnabled: index < room.layout.panels.count - 1) { [weak self] in
+            guard let self, let room = self.watchRoom else { return }
+            room.layout.move(panel, by: 1)
+            self.applyWatchLayout(room.layout)
+        }))
+        entries.append(.separator)
+        entries.append(.action(ContextMenuView.Action(WebWatchCopy.hidePanel, symbol: "eye.slash") { [weak self] in
+            guard let self, let room = self.watchRoom else { return }
+            room.layout.setShown(false, for: panel)
+            self.applyWatchLayout(room.layout)
+        }))
+        entries.append(.separator)
+        entries.append(.action(ContextMenuView.Action(WebWatchCopy.customizeRow, symbol: "slider.horizontal.3") { [weak self] in
+            self?.presentWatchCustomize()
+        }))
+        let menu = ContextMenuView(anchor: anchor, highlightingFirstRow: true) { entries }
+        menu.onDismiss = { [weak self] in self?.showChrome(autoHide: true) }
+        menu.present(in: window)
+        showChrome(autoHide: false)
+        holdChrome()
     }
 
     // MARK: What the panels do
@@ -155,13 +253,6 @@ extension PlayerScreen {
         onClose = nil
         close()
         hand(playback, next)
-    }
-
-    func toggleWatchPanel(_ panel: WebWatchLayout.Panel) {
-        guard let room = watchRoom else { return }
-        let keepsFocus = room.rail.containsFocus
-        room.layout.toggleExpanded(panel)
-        applyWatchLayout(room.layout, focus: keepsFocus ? panel : nil)
     }
 
     func toggleWatchFollow() {
@@ -206,92 +297,9 @@ extension PlayerScreen {
         root?.push(WebVideoScreen(entry: entry))
     }
 
-    // MARK: The room's own layout
+    // MARK: The bar's More menu
 
-    func setWatchShown(_ shown: Bool) {
-        guard let room = watchRoom else { return }
-        if shown, !watchRoomFits {
-            say(WebWatchCopy.tooNarrow, symbol: "sidebar.left")
-            return
-        }
-        room.layout.isShown = shown
-        applyWatchLayout(room.layout)
-        window?.focus.focus(shown ? room.rail : self, animated: shown)
-    }
-
-    /// Whether the keyboard is somewhere in the watch room, which the player takes back when the room goes away.
-    var watchRoomContainsFocus: Bool {
-        guard let room = watchRoom, let focused = window?.focusedView else { return false }
-        return focused === room.rail || focused.isDescendant(of: room.rail) || focused === room.head || focused.isDescendant(of: room.head)
-            || focused === room.edge
-    }
-
-    func toggleWatchShown() {
-        guard let room = watchRoom else { return }
-        setWatchShown(!room.layout.isShown)
-    }
-
-    func applyWatchLayout(_ layout: WebWatchLayout, focus: WebWatchLayout.Panel? = nil) {
-        guard let room = watchRoom else { return }
-        room.layout = layout
-        room.rail.setLayout(layout)
-        WebSettings.watchLayout = layout
-        setNeedsLayout()
-        if let focus, let header = room.rail.header(for: focus) {
-            window?.focus.focus(header, animated: false)
-        }
-    }
-
-    func saveWatchLayout() {
-        guard let room = watchRoom else { return }
-        WebSettings.watchLayout = room.layout
-    }
-
-    /// Widens or narrows the rail to where the pointer dragged its edge.
-    func resizeWatchRail(to x: Float) {
-        guard let room = watchRoom else { return }
-        let gap = Theme.current.metrics.tv(40)
-        let width = room.layout.side == .right ? bounds.maxX - gap - x : x - gap
-        room.layout.setWidth(width)
-        room.rail.setLayout(room.layout)
-        setNeedsLayout()
-    }
-
-    func presentWatchCustomize() {
-        guard let room = watchRoom, room.customize == nil, window != nil else { return }
-        let sheet = WebWatchCustomizeSheet(layout: room.layout)
-        sheet.onChange = { [weak self] layout in self?.applyWatchLayout(layout) }
-        sheet.onDismiss = { [weak self] in self?.watchRoom?.customize = nil }
-        room.customize = sheet
-        DispatchQueue.main.async { [weak self, weak sheet] in
-            guard let self, let sheet, let window = self.window else { return }
-            sheet.present(in: window)
-        }
-    }
-
-    // MARK: Keys and menus
-
-    /// The watch room's keys: R shows or hides the panels, Tab reaches them from the picture, and Escape on them comes
-    /// back to the picture.
-    func watchKey(_ event: KeyEvent) -> Bool {
-        guard let room = watchRoom, !isMini else { return false }
-        let plain = event.modifiers.subtracting(.shift).isEmpty
-        if event.key == Key.character("R") || (event.modifiers == .shift && event.key == Key.character("r")) {
-            presentWatchCustomize()
-            return true
-        }
-        if plain, event.key == Key.character("r") {
-            toggleWatchShown()
-            return true
-        }
-        if event.key == .tab, window?.focusedView === self, showsWatchRoom {
-            window?.focus.focus(room.rail, animated: true)
-            return true
-        }
-        return false
-    }
-
-    /// The head's More menu: what can be done with the video without leaving it, and the way to arrange the room.
+    /// The bar's More menu: what can be done with the video without leaving it, and the way to arrange the bar.
     func presentWatchMenu(at anchor: Rect) {
         guard let window, let web else { return }
         let entry = web.video.map(WebEntry.init) ?? web.playback.entry
@@ -343,7 +351,7 @@ extension PlayerScreen {
         holdChrome()
     }
 
-    /// The Panels submenu: the rail on or off, the sheet, every panel, and the rail's side and width.
+    /// The Panels submenu: the bar on or off, the sheet, every panel, and the sheet's side.
     func watchRoomEntries() -> [ContextMenuView.Entry] {
         guard let room = watchRoom else { return [] }
         var entries: [ContextMenuView.Entry] = []
@@ -379,45 +387,5 @@ extension PlayerScreen {
             self.applyWatchLayout(standard)
         }))
         return entries
-    }
-
-    /// One panel's own menu: open or close it, move it, hide it, or open the sheet.
-    func presentWatchPanelMenu(_ panel: WebWatchLayout.Panel, at anchor: Rect) {
-        guard let window, let room = watchRoom else { return }
-        let index = room.layout.panels.firstIndex { $0.panel == panel } ?? 0
-        var entries: [ContextMenuView.Entry] = []
-        entries.append(.action(ContextMenuView.Action(room.layout.isExpanded(panel) ? String(localized: "Collapse", comment: "Menu row: close a panel to its header")
-                                                                                    : String(localized: "Expand", comment: "Menu row: open a panel"),
-                                                      symbol: room.layout.isExpanded(panel) ? "chevron.up" : "chevron.down", keepsOpen: true) { [weak self] in
-            self?.toggleWatchPanel(panel)
-        }))
-        entries.append(.action(ContextMenuView.Action(String(localized: "Move Up", comment: "Button that moves a panel up in the rail"), symbol: "arrow.up",
-                                                      isEnabled: index > 0) { [weak self] in
-            guard let self, let room = self.watchRoom else { return }
-            room.layout.move(panel, by: -1)
-            self.applyWatchLayout(room.layout, focus: panel)
-        }))
-        entries.append(.action(ContextMenuView.Action(String(localized: "Move Down", comment: "Button that moves a panel down in the rail"), symbol: "arrow.down",
-                                                      isEnabled: index < room.layout.panels.count - 1) { [weak self] in
-            guard let self, let room = self.watchRoom else { return }
-            room.layout.move(panel, by: 1)
-            self.applyWatchLayout(room.layout, focus: panel)
-        }))
-        entries.append(.separator)
-        entries.append(.action(ContextMenuView.Action(WebWatchCopy.hidePanel, symbol: "eye.slash", isDestructive: false) { [weak self] in
-            guard let self, let room = self.watchRoom else { return }
-            room.layout.setShown(false, for: panel)
-            self.applyWatchLayout(room.layout)
-        }))
-        entries.append(.separator)
-        entries.append(.action(ContextMenuView.Action(WebWatchCopy.customizeRow, symbol: "slider.horizontal.3") { [weak self] in
-            self?.presentWatchCustomize()
-        }))
-        entries.append(.action(ContextMenuView.Action(WebWatchCopy.hide, symbol: "sidebar.left") { [weak self] in self?.setWatchShown(false) }))
-        let menu = ContextMenuView(anchor: anchor, highlightingFirstRow: true) { entries }
-        menu.onDismiss = { [weak self] in self?.showChrome(autoHide: true) }
-        menu.present(in: window)
-        showChrome(autoHide: false)
-        holdChrome()
     }
 }

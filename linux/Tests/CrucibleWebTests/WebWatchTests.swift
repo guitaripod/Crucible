@@ -3,32 +3,30 @@ import Testing
 @testable import CrucibleWeb
 
 @Suite struct WebWatchLayoutTests {
-    @Test func aDeskStartsWithTheRailAndACouchWithout() {
+    @Test func aDeskStartsWithTheBarAndACouchWithout() {
         #expect(WebWatchLayout.standard(desk: true).isShown)
         #expect(!WebWatchLayout.standard(desk: false).isShown)
         #expect(WebWatchLayout.standard(desk: true).panels.map(\.panel) == WebWatchLayout.Panel.order)
-        let expanded = WebWatchLayout.standard(desk: true).panels.filter(\.isExpanded).map(\.panel)
-        #expect(expanded == [.comments, .upNext, .description])
+        #expect(WebWatchLayout.standard(desk: true).panels.allSatisfy { $0.isShown })
     }
 
     @Test func sanitizingKeepsOneOfEachPanelAndAddsWhatIsMissing() {
         var layout = WebWatchLayout(isShown: true, panels: [
-            .init(panel: .transcript, isShown: false, isExpanded: false),
+            .init(panel: .transcript, isShown: false),
             .init(panel: .comments),
-            .init(panel: .transcript, isShown: true, isExpanded: true),
+            .init(panel: .transcript, isShown: true),
         ])
         layout = layout.sanitized()
         #expect(layout.panels.map(\.panel) == [.transcript, .comments, .upNext, .description, .channel])
         #expect(layout.placement(of: .transcript)?.isShown == false)
-        #expect(layout.placement(of: .upNext)?.isExpanded == false)
     }
 
     @Test func theWidthStaysInItsRange() {
         var layout = WebWatchLayout.standard(desk: true)
         layout.setWidth(100)
-        #expect(layout.width == 300)
-        layout.setWidth(900)
-        #expect(layout.width == 560)
+        #expect(layout.width == 380)
+        layout.setWidth(1200)
+        #expect(layout.width == 760)
         layout.setWidth(412.6)
         #expect(layout.width == 413)
     }
@@ -43,36 +41,39 @@ import Testing
         #expect(layout.panels.map(\.panel) == [.comments, .upNext, .description, .transcript, .channel])
     }
 
-    @Test func showingAndCollapsingAPanelSticks() {
+    @Test func hidingAPanelKeepsItsPlaceOnTheBar() {
         var layout = WebWatchLayout.standard(desk: true)
         layout.setShown(false, for: .comments)
-        layout.toggleExpanded(.transcript)
         #expect(layout.isShown(.comments) == false)
-        #expect(layout.isExpanded(.transcript))
         #expect(layout.shown.map(\.panel) == [.upNext, .description, .transcript, .channel])
+        layout.move(.channel, by: -1)
+        #expect(layout.panels.map(\.panel) == [.comments, .upNext, .description, .channel, .transcript])
     }
 
     @Test func aSavedLayoutReadsBackAsItWasLeft() throws {
         var layout = WebWatchLayout.standard(desk: true)
         layout.side = .left
-        layout.setWidth(480)
+        layout.setWidth(640)
         layout.move(.transcript, by: -2)
         let data = try JSONEncoder().encode(layout)
         let read = try JSONDecoder().decode(WebWatchLayout.self, from: data)
         #expect(read == layout.sanitized())
     }
 
-    @Test func aLayoutFromBeforeAPanelExistedGainsIt() throws {
-        let json = #"{"isShown":true,"side":"right","width":400,"panels":[{"panel":"comments","isShown":true,"isExpanded":true}]}"#
+    @Test func aLayoutFromTheRailKeepsWhatStillMeansSomething() throws {
+        let json = #"{"isShown":true,"side":"right","width":400,"panels":[{"panel":"comments","isShown":true,"isExpanded":true},{"panel":"transcript","isShown":false,"isExpanded":false}]}"#
         let layout = try JSONDecoder().decode(WebWatchLayout.self, from: Data(json.utf8))
-        #expect(layout.panels.map(\.panel) == [.comments, .upNext, .description, .transcript, .channel])
-        #expect(layout.panels.dropFirst().allSatisfy { $0.isShown && !$0.isExpanded })
+        #expect(layout.width == 400)
+        #expect(layout.panels.map(\.panel) == [.comments, .transcript, .upNext, .description, .channel])
+        #expect(layout.isShown(.transcript) == false)
+        #expect(layout.isShown(.upNext))
     }
 
-    @Test func theRailOnlyFitsBesideAStageThatKeepsItsWidth() {
-        let layout = WebWatchLayout.standard(desk: true)
-        #expect(layout.fits(inWidth: 1280, gap: 24))
-        #expect(!layout.fits(inWidth: 1000, gap: 24))
+    @Test func aLayoutFromBeforeAPanelExistedGainsIt() throws {
+        let json = #"{"isShown":true,"side":"right","width":520,"panels":[{"panel":"comments","isShown":true}]}"#
+        let layout = try JSONDecoder().decode(WebWatchLayout.self, from: Data(json.utf8))
+        #expect(layout.panels.map(\.panel) == [.comments, .upNext, .description, .transcript, .channel])
+        #expect(layout.panels.allSatisfy { $0.isShown })
     }
 }
 

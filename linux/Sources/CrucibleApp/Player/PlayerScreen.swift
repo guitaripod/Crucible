@@ -592,7 +592,7 @@ final class PlayerScreen: View {
     override func advanceAnimations(_ dt: Float) -> Bool {
         let moving = [chrome.advance(dt), miniHover.advance(dt)].contains(true)
         transport.alpha = isMini ? 0 : chrome.value
-        watchRoom?.reveal.alpha = isMini ? 0 : chrome.value
+        watchRoom?.toolbar.alpha = isMini ? 0 : max(chrome.value, watchRoom?.openPanel != nil ? 1 : 0)
         transport.translation = Point(x: 0, y: (1 - chrome.value) * Theme.current.metrics.tv(40))
         setNeedsDisplay()
         return moving

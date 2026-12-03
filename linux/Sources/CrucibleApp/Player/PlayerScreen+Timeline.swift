@@ -99,7 +99,7 @@ extension PlayerScreen {
         alert = nil
         contextMenu?.dismiss()
         watchRoom?.customize?.dismiss()
-        watchRoom?.rail.tearDown()
+        watchRoom?.panels.tearDown()
         calibration?.removeFromSuperview()
         calibration = nil
         closeWeb()

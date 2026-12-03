@@ -83,7 +83,7 @@ final class WebWatchCustomizeSheet: View {
                                       selected: layout.side == .left ? 0 : 1) { [weak self] index in
             self?.change { $0.side = index == 0 ? .left : .right }
         })
-        let widths: [Float] = [340, 400, 500]
+        let widths: [Float] = [420, 520, 640]
         let selected = widths.firstIndex { abs($0 - layout.width) < 1 } ?? 1
         made.append(WebWatchChoiceRow(title: WebWatchCopy.width, options: [WebWatchCopy.narrow, WebWatchCopy.regular, WebWatchCopy.wide],
                                       selected: selected) { [weak self] index in
@@ -95,7 +95,6 @@ final class WebWatchCustomizeSheet: View {
             row.onMoveUp = { [weak self] in self?.change { $0.move(placement.panel, by: -1) } }
             row.onMoveDown = { [weak self] in self?.change { $0.move(placement.panel, by: 1) } }
             row.onToggle = { [weak self] in self?.change { $0.setShown(!placement.isShown, for: placement.panel) } }
-            row.onOpen = { [weak self] in self?.change { $0.toggleExpanded(placement.panel) } }
             made.append(row)
         }
         sections = made
@@ -441,7 +440,6 @@ private final class WebWatchPanelRow: View {
     var onMoveUp: (() -> Void)?
     var onMoveDown: (() -> Void)?
     var onToggle: (() -> Void)?
-    var onOpen: (() -> Void)?
     private let up = ButtonView(style: .plain, title: nil, symbol: "arrow.up")
     private let down = ButtonView(style: .plain, title: nil, symbol: "arrow.down")
     private let eye = ButtonView(style: .plain, title: nil, symbol: "eye")
@@ -483,17 +481,12 @@ private final class WebWatchPanelRow: View {
                            width: max(bounds.width - inset * 2 - side * 3 - metrics.tv(56), 1), height: metrics.tv(30))
     }
 
-    /// Whether the panel opens, beside its name, so the sheet says what a click on the name does.
     override func draw(_ context: inout DrawContext) {
         let metrics = Theme.current.metrics
         if hover.value > 0.01 {
             let plate = Rect(x: metrics.tv(24), y: metrics.tv(6), width: bounds.width - metrics.tv(48), height: bounds.height - metrics.tv(12))
             context.fill(plate, radius: metrics.tv(14), color: Theme.current.palette.label.withAlpha(0.05 * hover.value))
         }
-        let side = metrics.tv(26)
-        let chevron: Symbol = placement.isExpanded ? "chevron.up" : "chevron.down"
-        let rect = Rect(x: label.frame.maxX + metrics.tv(8), y: (bounds.height - side) / 2, width: side, height: side)
-        context.symbol(chevron, in: rect, color: Theme.current.palette.labelTertiary)
     }
 
     override func pointerEntered() {
@@ -508,7 +501,7 @@ private final class WebWatchPanelRow: View {
 
     override func pointerPressed(_ button: MouseButton, at point: Point) -> Bool {
         guard button == .primary, label.frame.contains(point) else { return false }
-        onOpen?()
+        onToggle?()
         return true
     }
 

@@ -1,15 +1,14 @@
 import Foundation
 
-/// The panels that can stand beside a web video while it plays, and how the viewer arranged them: the rail's side and
-/// width, and each panel's place, whether it shows and whether it is open. Kept with the app's settings, so a panel
-/// moved once stays moved for every video.
+/// The watch bar's panels as the viewer arranged them: which of them the bar carries and in what order, which side of
+/// the picture their sheet opens on, and how wide it is. The video itself never changes shape for it.
 package struct WebWatchLayout: Codable, Equatable, Sendable {
     package enum Panel: String, Codable, CaseIterable, Sendable, Identifiable {
         case comments, upNext, description, transcript, channel
 
         package var id: String { rawValue }
 
-        /// The order panels take in a layout made afresh: what a viewer reads while watching first.
+        /// The order panels take in a bar made afresh.
         package static let order: [Panel] = [.comments, .upNext, .description, .transcript, .channel]
     }
 
@@ -17,37 +16,35 @@ package struct WebWatchLayout: Codable, Equatable, Sendable {
         case right, left
     }
 
-    /// One panel's place in the rail.
+    /// One panel's place on the bar.
     package struct Placement: Codable, Equatable, Sendable, Identifiable {
         package var panel: Panel
         package var isShown: Bool
-        package var isExpanded: Bool
 
         package var id: Panel { panel }
 
-        package init(panel: Panel, isShown: Bool = true, isExpanded: Bool = true) {
+        package init(panel: Panel, isShown: Bool = true) {
             self.panel = panel
             self.isShown = isShown
-            self.isExpanded = isExpanded
         }
 
         private enum CodingKeys: String, CodingKey {
-            case panel, isShown, isExpanded
+            case panel, isShown
         }
 
         package init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
             panel = (try? container.decode(Panel.self, forKey: .panel)) ?? .comments
             isShown = (try? container.decodeIfPresent(Bool.self, forKey: .isShown)) ?? true
-            isExpanded = (try? container.decodeIfPresent(Bool.self, forKey: .isExpanded)) ?? true
         }
     }
 
-    /// The least and most room the rail may take, in points; a window narrower than the stage needs leaves it out.
-    package static let widthRange: ClosedRange<Float> = 300...560
-    package static let defaultWidth: Float = 400
-    /// The stage keeps at least this much width before the rail is drawn, so the picture never shrinks into a stamp.
-    package static let leastStageWidth: Float = 560
+    /// The least and most room a panel's sheet takes, in points, and the strip of picture it always leaves visible.
+    package static let widthRange: ClosedRange<Float> = 380...760
+    package static let defaultWidth: Float = 520
+    /// The picture the sheet never covers at the side it opens on: a window narrower than the sheet and this leaves the
+    /// sheet narrower.
+    package static let leastPictureWidth: Float = 320
 
     package var isShown: Bool
     package var side: Side
@@ -75,14 +72,14 @@ package struct WebWatchLayout: Codable, Equatable, Sendable {
         self = sanitized()
     }
 
-    /// The layout a viewer starts with: comments, what plays next and the description open, the transcript and the
-    /// channel one click away. A couch starts without the rail, as the tvOS player has no room for one.
+    /// The layout a viewer starts with: every panel on the bar. A couch starts without the bar, as the tvOS player has no
+    /// room for one.
     package static func standard(desk: Bool) -> WebWatchLayout {
         WebWatchLayout(isShown: desk, panels: standardPanels)
     }
 
     package static var standardPanels: [Placement] {
-        Panel.order.map { Placement(panel: $0, isShown: true, isExpanded: $0 == .comments || $0 == .upNext || $0 == .description) }
+        Panel.order.map { Placement(panel: $0) }
     }
 
     /// The layout with every panel once, in the viewer's order and with any panel added since the layout was saved at its
@@ -94,7 +91,7 @@ package struct WebWatchLayout: Codable, Equatable, Sendable {
             kept.append(placement)
         }
         for panel in Panel.order where !seen.contains(panel) {
-            kept.append(Placement(panel: panel, isShown: true, isExpanded: false))
+            kept.append(Placement(panel: panel))
         }
         var layout = self
         layout.panels = kept
@@ -112,27 +109,13 @@ package struct WebWatchLayout: Codable, Equatable, Sendable {
         placement(of: panel)?.isShown ?? false
     }
 
-    package func isExpanded(_ panel: Panel) -> Bool {
-        placement(of: panel)?.isExpanded ?? false
-    }
-
     package mutating func setShown(_ shown: Bool, for panel: Panel) {
         guard let index = panels.firstIndex(where: { $0.panel == panel }) else { return }
         panels[index].isShown = shown
     }
 
-    package mutating func setExpanded(_ expanded: Bool, for panel: Panel) {
-        guard let index = panels.firstIndex(where: { $0.panel == panel }) else { return }
-        panels[index].isExpanded = expanded
-    }
-
-    package mutating func toggleExpanded(_ panel: Panel) {
-        guard let index = panels.firstIndex(where: { $0.panel == panel }) else { return }
-        panels[index].isExpanded.toggle()
-    }
-
-    /// Moves a panel `offset` places through the rail, its neighbours keeping their order. A move past either end stops
-    /// at it, so a panel hidden at the top can still be brought down past the ones shown.
+    /// Moves a panel `offset` places along the bar, its neighbours keeping their order. A move past either end stops at
+    /// it, so a panel hidden at the top can still be brought down past the ones shown.
     package mutating func move(_ panel: Panel, by offset: Int) {
         guard let index = panels.firstIndex(where: { $0.panel == panel }) else { return }
         let target = min(max(index + offset, 0), panels.count - 1)
@@ -141,13 +124,8 @@ package struct WebWatchLayout: Codable, Equatable, Sendable {
         panels.insert(moved, at: target)
     }
 
-    /// The width the rail takes, within its range and rounded to whole points.
+    /// The width the sheet takes, within its range and rounded to whole points.
     package mutating func setWidth(_ points: Float) {
         width = min(max(points.rounded(), Self.widthRange.lowerBound), Self.widthRange.upperBound)
-    }
-
-    /// Whether the rail fits beside a stage in a window `windowWidth` points wide, the gaps around it included.
-    package func fits(inWidth windowWidth: Float, gap: Float) -> Bool {
-        windowWidth - width - gap * 2 >= Self.leastStageWidth
     }
 }
