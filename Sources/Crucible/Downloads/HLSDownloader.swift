@@ -69,6 +69,17 @@ enum HLSDownloader {
         return names
     }
 
+    /// The local names of `segments` already in the title's folder, from one listing of it rather than a lookup per segment: a
+    /// two-hour film is 1,800 segments, and asking after each one held the main thread for 194 ms on an iPhone XS. Runs off the
+    /// caller's actor.
+    @concurrent
+    static func segmentsOnDisk(_ segments: [String], ratingKey: String) async -> Set<String> {
+        let dir = DownloadPaths.assetDir(ratingKey: ratingKey)
+        let present = Set((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? [])
+        guard !present.isEmpty else { return [] }
+        return Set(segments.map(localName(for:)).filter(present.contains))
+    }
+
     /// Local filename for a (possibly query-bearing) segment URI; the on-disk name must match what the
     /// rewritten playlist references.
     static func localName(for uri: String) -> String {

@@ -25,14 +25,11 @@ extension DownloadManager {
                 fetchPoster(path: posterPath, ratingKey: ratingKey, baseURL: cfg.baseURL, token: cfg.token)
             }
             let resolved = try await HLSDownloader.resolve(masterURL: plan.url, ratingKey: ratingKey)
+            let onDisk = await HLSDownloader.segmentsOnDisk(resolved.segments, ratingKey: ratingKey)
             guard let liveIdx = index(ratingKey), items[liveIdx].state == .downloading else {
                 abandonTranscodeSession(plan.sessionID, ratingKey: ratingKey)
                 return
             }
-            let dir = DownloadPaths.assetDir(ratingKey: ratingKey)
-            let onDisk = Set(resolved.segments
-                .map { HLSDownloader.localName(for: $0) }
-                .filter { FileManager.default.fileExists(atPath: dir.appendingPathComponent($0).path) })
             let token = UUID().uuidString
             jobs[ratingKey] = SegmentJob(base: resolved.base, names: resolved.segments, onDisk: onDisk, token: token, refreshes: refreshes)
             cancelInflight(ratingKey, scope: .excluding(token))
