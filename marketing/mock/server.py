@@ -395,6 +395,40 @@ def keep_long_titles(hubs, minutes=70):
         h["size"] = len(h["Metadata"])
 
 
+def household_rows():
+    """MOCK_HOUSEHOLD=1: three more people on the server watched over the last fortnight, so Home's Top 10 has a household to
+    rank. Eleven titles, half films and half shows, take this week's places in a fixed order, eight of them also played the
+    week before in another order, so the board shows titles that are new, that rose, that fell and that held their place.
+    The rows are the same for a given clock, so a relaunch draws the same board."""
+    movies = [m for m in LIB.movies][:6]
+    shows = [s for s in LIB.shows if any(se["_episodes"] for se in s["_seasons"])][:6]
+    titles = [t for pair in zip(movies, shows) for t in pair][:11]
+    last_week_rank = [3, 0, 6, 2, None, 1, None, 5, 4, None, 7]
+    rows = []
+
+    def play(title, account, days_ago, n):
+        if title["type"] == "show":
+            episodes = [e for se in title["_seasons"] for e in se["_episodes"]]
+            item = episodes[n % len(episodes)]
+        else:
+            item = title
+        row = LIB._entry(item, LIB.now - int(days_ago * 86400))
+        row["accountID"] = account
+        row["historyKey"] = f"/status/sessions/history/household-{len(rows) + 1}"
+        rows.append(row)
+
+    for place, title in enumerate(titles):
+        viewers = [2, 3, 4][: max(1, 3 - place // 4)]
+        for k, account in enumerate(viewers):
+            for extra in range(1 + (place + k) % 2):
+                play(title, account, 0.3 + ((place * 0.53 + k * 1.7 + extra * 0.41) % 6.2), place + k + extra)
+        before = last_week_rank[place]
+        if before is not None:
+            for k, account in enumerate([2, 3, 4][: max(1, 3 - before // 3)]):
+                play(title, account, 7.4 + ((before * 0.61 + k * 1.3) % 6.0), before + k)
+    return rows
+
+
 def env_sections(name):
     return set(env(name).split(","))
 
@@ -1012,6 +1046,14 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_empty()
             return self.not_found()
 
+        m = re.match(r"^/library/metadata/(\d+(?:,\d+)+)$", p)
+        if m:
+            with LOCK:
+                found = [LIB.render(LIB.items[k]) for k in m.group(1).split(",") if k in LIB.items]
+            if not found:
+                return self.not_found()
+            return self.send_json(container(size=len(found), Metadata=found))
+
         m = re.match(r"^/library/metadata/(\d+)(?:/(children|allLeaves))?$", p)
         if m:
             rk, sub = m.groups()
@@ -1158,6 +1200,8 @@ class Handler(BaseHTTPRequestHandler):
                 time.sleep(int(env("MOCK_SLOW_HISTORY_MS", "0") or 0) / 1000)
             with LOCK:
                 rows = list(LIB.history)
+                if env("MOCK_HOUSEHOLD") == "1":
+                    rows = sorted(rows + household_rows(), key=lambda r: -r["viewedAt"])
                 if env("MOCK_NO_HISTORY") == "1":
                     rows = []
                 sid = one("librarySectionID")

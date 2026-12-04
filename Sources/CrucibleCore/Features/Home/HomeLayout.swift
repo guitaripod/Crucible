@@ -6,6 +6,7 @@ package enum HomeRow: String, CaseIterable, Codable, Sendable {
     case upNext
     case thisWeek
     case recentlyAdded
+    case topTen
     case watchlistReleases
     case rateWatched
 
@@ -17,6 +18,7 @@ package enum HomeRow: String, CaseIterable, Codable, Sendable {
         case .recentlyAdded: return String(localized: "Recently Added")
         case .watchlistReleases: return WatchlistReleaseCopy.rowTitle
         case .rateWatched: return RatingAskCopy.rowTitle
+        case .topTen: return TopTenCopy.settingsTitle
         }
     }
 
@@ -28,6 +30,7 @@ package enum HomeRow: String, CaseIterable, Codable, Sendable {
         case .recentlyAdded: return "sparkles.tv"
         case .watchlistReleases: return "bookmark"
         case .rateWatched: return "star"
+        case .topTen: return "chart.bar.xaxis"
         }
     }
 
@@ -39,6 +42,7 @@ package enum HomeRow: String, CaseIterable, Codable, Sendable {
         case .recentlyAdded: return String(localized: "What arrived on your server most recently.")
         case .watchlistReleases: return WatchlistReleaseCopy.rowExplanation
         case .rateWatched: return String(localized: "Movies and shows you just finished and have not rated yet.")
+        case .topTen: return TopTenCopy.explanation
         }
     }
 }

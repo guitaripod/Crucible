@@ -50,6 +50,8 @@ final class TVHomeViewController: TVScreenViewController {
     /// Shows or hides the What to Watch tile when Midgar learns whether model calls are made where the device connects from.
     nonisolated(unsafe) private var regionObserver: NSObjectProtocol?
     private lazy var missingNextSlot = makeTaskSlot()
+    private var topTen = ServerTopTen.Board.empty
+    private lazy var topTenSlot = makeTaskSlot()
     private var skipNextAppearanceLoad = true
     private var hasAwaitedFirstSync = false
     private weak var seeAll: TVHomeSeeAllViewController?
@@ -115,6 +117,7 @@ final class TVHomeViewController: TVScreenViewController {
             self?.releasesChanged()
         }
         releases = WatchlistReleases.shared.releases()
+        topTen = ServerTopTenStore.currentViewer().map { ServerTopTenStore.shared.board(viewer: $0, excluded: LibraryVisibility.excluded) } ?? .empty
         missingNextObserver = UpNextGaps.shared.addObserver { [weak self] in
             self?.missingNextChanged()
         }
@@ -165,6 +168,7 @@ final class TVHomeViewController: TVScreenViewController {
         loadWeek()
         loadAsks()
         loadReleases()
+        loadTopTen()
         _ = serverState?.takeStale()
         if skipNextAppearanceLoad {
             skipNextAppearanceLoad = false
@@ -175,7 +179,7 @@ final class TVHomeViewController: TVScreenViewController {
 
     override func initialFocusIndexPath() -> IndexPath? {
         let snapshot = dataSource.snapshot()
-        for section in [TVHomeSection.nothingFits, .continueWatching, .upNext, .recentlyAdded, .watchlistReleases, .rateWatched] {
+        for section in [TVHomeSection.nothingFits, .continueWatching, .upNext, .recentlyAdded, .watchlistReleases, .rateWatched, .topTen] {
             guard let sectionIndex = snapshot.indexOfSection(section),
                   !snapshot.itemIdentifiers(inSection: section).isEmpty else { continue }
             return IndexPath(item: 0, section: sectionIndex)
@@ -184,6 +188,10 @@ final class TVHomeViewController: TVScreenViewController {
     }
 
     override func playFocused(at indexPath: IndexPath) -> Bool {
+        if let media = topTenItem(at: indexPath) {
+            actions.playPause(media, from: self)
+            return true
+        }
         guard let target = cardTarget(at: indexPath) else { return false }
         actions.playPause(target.media, from: self)
         return true
@@ -212,6 +220,8 @@ final class TVHomeViewController: TVScreenViewController {
                 return TVShelf.tile(TVHomeMetrics.weekTileSize)
             case .recentlyAdded, .watchlistReleases, .rateWatched:
                 return TVShelf.poster()
+            case .topTen:
+                return TVShelf.tile(TVTopTenCell.size)
             }
         }
     }
@@ -238,6 +248,7 @@ final class TVHomeViewController: TVScreenViewController {
         }
         let landscape = TVLandscapeCell.registration()
         let poster = TVPosterCell.registration()
+        let topTenCell = TVTopTenCell.registration()
         let weekTile = TVHostCell.registration { [weak self] (_: TVHomeItem) -> UIView in
             self?.makeWeekTile() ?? UIView()
         }
@@ -284,6 +295,12 @@ final class TVHomeViewController: TVScreenViewController {
                 let data = release.map { TVHomeContent.card(for: $0) } ?? TVCardItem(id: id, title: "")
                 cell = collectionView.dequeueConfiguredReusableCell(using: poster, for: indexPath, item: data)
                 cell.accessibilityIdentifier = "home.release.\(release?.discoverKey ?? id)"
+            case .top(let id):
+                let entry = self?.topTen.entries.first { $0.id == id }
+                let data = entry.flatMap { entry in entry.item.map { TVHomeContent.topTen(entry, item: $0) } }
+                    ?? TVTopTenCard(rank: 0, card: TVCardItem(id: id, title: ""), spokenLabel: "")
+                cell = collectionView.dequeueConfiguredReusableCell(using: topTenCell, for: indexPath, item: data)
+                cell.accessibilityIdentifier = "home.top10.\(entry?.rank ?? 0)"
             case .week:
                 cell = collectionView.dequeueConfiguredReusableCell(using: weekTile, for: indexPath, item: item)
             case .clips:
@@ -418,6 +435,7 @@ final class TVHomeViewController: TVScreenViewController {
         if section == .nothingFits { return TVSectionHeader(title: "") }
         if section == .rateWatched { return TVSectionHeader(title: RatingAskCopy.rowTitle) }
         if section == .watchlistReleases { return TVSectionHeader(title: WatchlistReleaseCopy.rowTitle) }
+        if section == .topTen { return TVSectionHeader(title: TopTenCopy.rowTitle(server: ServerBootstrap.connection()?.serverName)) }
         guard let bucket = section.bucket else { return nil }
         let title = feed.arrangement.title(for: bucket)
         guard bucket != .continueWatching, !feed.arrangement.shelf(for: bucket).isEmpty else { return TVSectionHeader(title: title) }
@@ -501,6 +519,9 @@ final class TVHomeViewController: TVScreenViewController {
             case .rateWatched where arrangement.hasContent && !visibleAsks.isEmpty:
                 snapshot.appendSections([.rateWatched])
                 snapshot.appendItems(visibleAsks.map { .rate($0.id) }, toSection: .rateWatched)
+            case .topTen where arrangement.hasContent && topTen.isShown:
+                snapshot.appendSections([.topTen])
+                snapshot.appendItems(topTen.entries.map { .top($0.id) }, toSection: .topTen)
             default:
                 break
             }
@@ -694,6 +715,7 @@ final class TVHomeViewController: TVScreenViewController {
         render(animated: true)
         loadWeek()
         loadReleases()
+        loadTopTen()
     }
 
     private func presentSurpriseMenu() {
@@ -749,12 +771,37 @@ final class TVHomeViewController: TVScreenViewController {
             TVSeerrRequestViewController.open(release.asMetadata, env: env, isOnServer: false, from: self)
             return
         }
+        if let media = topTenItem(at: indexPath) {
+            actions.openDetail(media, from: self)
+            return
+        }
         if case .missingNext(let id)? = dataSource.itemIdentifier(for: indexPath), let entry = missingNext.first(where: { $0.id == id }) {
             TVNavigation.push(TVScreens.showDetail(env, ratingKey: entry.showRatingKey, initialSeasonKey: entry.initialSeasonKey), from: self)
             return
         }
         guard let target = cardTarget(at: indexPath) else { return }
         actions.select(target.media, in: target.bucket, from: self)
+    }
+
+    // MARK: - Top 10 on Your Server
+
+    private func topTenItem(at indexPath: IndexPath) -> PlexMetadata? {
+        guard case .top(let id)? = dataSource.itemIdentifier(for: indexPath) else { return nil }
+        return topTen.entries.first { $0.id == id }?.item
+    }
+
+    /// Ranks what the people on the server watched this week while the shelf is on Home; a board under a quarter of an hour
+    /// old stands unless the libraries Home leaves out changed.
+    private func loadTopTen() {
+        guard HomeLayout.isOn(.topTen), let viewer = ServerTopTenStore.currentViewer() else { return }
+        let api = env.api
+        let excluded = LibraryVisibility.excluded
+        topTenSlot.run { [weak self] in
+            let board = await ServerTopTenStore.shared.refresh(api: api, viewer: viewer, excluded: excluded)
+            guard !Task.isCancelled, let self, board != topTen else { return }
+            topTen = board
+            if !collectionView.isHidden { applySnapshot(animated: true) }
+        }
     }
 
     // MARK: - Out Now on Your Watchlist
@@ -914,6 +961,9 @@ final class TVHomeViewController: TVScreenViewController {
         }
         if let release = release(at: indexPath) {
             return TVContextMenu.configuration(menu: releaseMenu(for: release))
+        }
+        if let media = topTenItem(at: indexPath) {
+            return TVContextMenu.configuration(menu: actions.menu(for: media, from: self))
         }
         if case .missingNext(let id)? = dataSource.itemIdentifier(for: indexPath), let entry = missingNext.first(where: { $0.id == id }), SeerrAccount.shared.isConnected {
             return TVContextMenu.configuration(menu: UIMenu(title: entry.showTitle, children: [

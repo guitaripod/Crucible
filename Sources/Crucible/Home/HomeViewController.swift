@@ -7,13 +7,14 @@ import os
 
 final class HomeViewController: UICollectionViewController {
     enum Section: Hashable {
-        case skeleton, tonight, hero, nothingFits, continueWatching, upNext, week, recentlyAdded, watchlistReleases, rateWatched
+        case skeleton, tonight, hero, nothingFits, continueWatching, upNext, week, recentlyAdded, watchlistReleases, rateWatched, topTen
     }
 
     enum Item: Hashable {
         case media(String, HomeBucket)
         case rate(String)
         case release(String)
+        case top(String)
         case missingNext(String)
         case week
         case skeleton
@@ -79,6 +80,8 @@ final class HomeViewController: UICollectionViewController {
     private var releasesTask: Task<Void, Never>?
     private var missingNext: [MissingNext] = []
     private var missingNextObserver: UUID?
+    private var topTen = ServerTopTen.Board.empty
+    private var topTenTask: Task<Void, Never>?
     /// Shows or hides What to Watch when Midgar learns whether model calls are made where the device connects from.
     nonisolated(unsafe) private var regionObserver: NSObjectProtocol?
     private var missingNextTask: Task<Void, Never>?
@@ -120,6 +123,7 @@ final class HomeViewController: UICollectionViewController {
         asksTask?.cancel()
         releasesTask?.cancel()
         missingNextTask?.cancel()
+        topTenTask?.cancel()
     }
 
     override func viewDidLoad() {
@@ -143,6 +147,7 @@ final class HomeViewController: UICollectionViewController {
             self?.loadData()
             self?.loadWeek()
             self?.loadReleases(force: true)
+            self?.loadTopTen(force: true)
         }, for: .valueChanged)
         collectionView.refreshControl = refresh
         visibilityObserver = LibraryVisibility.addObserver { [weak self] in
@@ -151,6 +156,7 @@ final class HomeViewController: UICollectionViewController {
         layoutObserver = HomeLayout.addObserver { [weak self] in
             self?.libraryVisibilityChanged()
             self?.loadReleases(force: false)
+            self?.loadTopTen(force: false)
         }
         budgetObserver = TonightBudgetStore.addObserver { [weak self] in
             self?.budgetChanged()
@@ -159,6 +165,7 @@ final class HomeViewController: UICollectionViewController {
             self?.releasesChanged()
         }
         releases = WatchlistReleases.shared.releases()
+        topTen = ServerTopTenStore.currentViewer().map { ServerTopTenStore.shared.board(viewer: $0, excluded: LibraryVisibility.excluded) } ?? .empty
         missingNextObserver = UpNextGaps.shared.addObserver { [weak self] in
             self?.missingNextChanged()
         }
@@ -187,6 +194,7 @@ final class HomeViewController: UICollectionViewController {
         loadWeek()
         loadAsks()
         loadReleases(force: false)
+        loadTopTen(force: false)
         _ = serverState?.takeStale()
         hasWarmedLead = false
         if skipNextAppearanceLoad {
@@ -266,6 +274,7 @@ final class HomeViewController: UICollectionViewController {
         contentUnavailableConfiguration = feed.isEmpty ? Self.emptyHomeConfiguration() : nil
         sectionGrid.map { $0.update(items: feed.arrangement.items(for: $0.bucket)) }
         loadWeek()
+        loadTopTen(force: false)
     }
 
     /// A new Tonight I have budget re-sorts what is already loaded, and the title Home now leads with is made ready to play.
@@ -355,6 +364,9 @@ final class HomeViewController: UICollectionViewController {
             case .rateWatched where layout.hasContent && !visibleAsks.isEmpty:
                 snapshot.appendSections([.rateWatched])
                 snapshot.appendItems(visibleAsks.map { .rate($0.id) }, toSection: .rateWatched)
+            case .topTen where layout.hasContent && topTen.isShown:
+                snapshot.appendSections([.topTen])
+                snapshot.appendItems(topTen.entries.map { .top($0.id) }, toSection: .topTen)
             default:
                 break
             }
@@ -428,6 +440,20 @@ final class HomeViewController: UICollectionViewController {
                     columns: hugeType ? 2 : nil,
                     gutter: room.gutter
                 )
+            case .topTen:
+                let geometry = RankNumeralView.Geometry.self
+                let width = self.railWidth(
+                    preferred: geometry.cardWidth(poster: room.posterRailWidth),
+                    minimum: geometry.cardWidth(poster: 96),
+                    room: room,
+                    environment: environment
+                )
+                return Theme.railSection(
+                    width: width,
+                    estimatedHeight: geometry.posterWidth(card: width) * Theme.Size.posterAspect + Theme.Size.captionBlockHeight,
+                    columns: nil,
+                    gutter: room.gutter
+                )
             }
         }
     }
@@ -489,6 +515,12 @@ final class HomeViewController: UICollectionViewController {
             cell.accessibilityIdentifier = "home.release.\(release.discoverKey)"
         }
 
+        let topTenReg = UICollectionView.CellRegistration<UICollectionViewCell, String> { [weak self] cell, _, id in
+            guard let entry = self?.topTen.entries.first(where: { $0.id == id }), let item = entry.item else { return }
+            cell.contentConfiguration = TopTenCardConfiguration(entry: entry, item: item)
+            cell.accessibilityIdentifier = "home.top10.\(entry.rank)"
+        }
+
         let weekReg = UICollectionView.CellRegistration<UICollectionViewCell, Item> { [weak self] cell, _, _ in
             cell.contentConfiguration = HomeWeekConfiguration(model: self?.weekSummary?.cardModel)
         }
@@ -524,6 +556,8 @@ final class HomeViewController: UICollectionViewController {
                 return collectionView.dequeueConfiguredReusableCell(using: rateReg, for: indexPath, item: id)
             case .release(let id):
                 return collectionView.dequeueConfiguredReusableCell(using: releaseReg, for: indexPath, item: id)
+            case .top(let id):
+                return collectionView.dequeueConfiguredReusableCell(using: topTenReg, for: indexPath, item: id)
             case .missingNext(let id):
                 return collectionView.dequeueConfiguredReusableCell(using: missingNextReg, for: indexPath, item: id)
             case .week:
@@ -555,6 +589,8 @@ final class HomeViewController: UICollectionViewController {
                 config.onAction = { [weak self] in self?.showAll(.recentlyAdded) }
             case .watchlistReleases:
                 config.title = WatchlistReleaseCopy.rowTitle
+            case .topTen:
+                config.title = TopTenCopy.rowTitle(server: ServerBootstrap.connection()?.serverName)
             case .rateWatched:
                 config.title = RatingAskCopy.rowTitle
                 config.actionTitle = String(localized: "See All")
@@ -845,6 +881,9 @@ final class HomeViewController: UICollectionViewController {
         case .release(let id):
             guard let release = releases.first(where: { $0.id == id }) else { return }
             WatchlistReleaseActions.open(release, api: api, from: self)
+        case .top(let id):
+            guard let media = topTenItem(id) else { return }
+            HomeMediaActions.openDetail(media, api: api, from: navigationController)
         case .missingNext(let id):
             guard let entry = missingNext.first(where: { $0.id == id }) else { return }
             navigationController?.pushViewController(ShowDetailViewController(api: api, showRatingKey: entry.showRatingKey, initialSeasonKey: entry.initialSeasonKey), animated: true)
@@ -900,6 +939,18 @@ final class HomeViewController: UICollectionViewController {
                 return WatchlistReleaseActions.menu(for: release, api: api, host: self)
             })
         }
+        if case .top(let id) = item, let media = topTenItem(id) {
+            return UIContextMenuConfiguration(actionProvider: { [weak self] _ in
+                guard let self else { return nil }
+                return HomeMediaActions.contextMenu(
+                    for: media,
+                    api: api,
+                    navigation: { [weak self] in self?.navigationController },
+                    play: { [weak self] item in self?.play(item) },
+                    didChange: { [weak self] in self?.loadData() }
+                ).addingNewWindow(for: media)
+            })
+        }
         guard case .media(let id, let bucket) = item, let media = feed.item(id: id) else { return nil }
         return UIContextMenuConfiguration(actionProvider: { [weak self] _ in
             guard let self else { return nil }
@@ -915,8 +966,31 @@ final class HomeViewController: UICollectionViewController {
     }
 
     private func media(at indexPath: IndexPath) -> PlexMetadata? {
-        guard case .media(let id, _) = dataSource.itemIdentifier(for: indexPath) else { return nil }
-        return feed.item(id: id)
+        switch dataSource.itemIdentifier(for: indexPath) {
+        case .media(let id, _): feed.item(id: id)
+        case .top(let id): topTenItem(id)
+        default: nil
+        }
+    }
+
+    // MARK: - Top 10 on Your Server
+
+    private func topTenItem(_ id: String) -> PlexMetadata? {
+        topTen.entries.first { $0.id == id }?.item
+    }
+
+    /// Ranks what the people on the server watched this week while the row is on Home; a board under a quarter of an hour old
+    /// stands unless the viewer pulled to refresh or changed the libraries Home leaves out.
+    private func loadTopTen(force: Bool) {
+        guard HomeLayout.isOn(.topTen), let viewer = ServerTopTenStore.currentViewer() else { return }
+        let excluded = LibraryVisibility.excluded
+        topTenTask?.cancel()
+        topTenTask = Task { [weak self, api] in
+            let board = await ServerTopTenStore.shared.refresh(api: api, viewer: viewer, excluded: excluded, force: force)
+            guard !Task.isCancelled, let self, board != topTen else { return }
+            topTen = board
+            if !isShowingSkeleton { rebuildSnapshot(animated: true) }
+        }
     }
 
     // MARK: - Rate What You Watched
@@ -1082,8 +1156,12 @@ final class HomeViewController: UICollectionViewController {
 
     private func play(id: String) {
         guard let media = feed.item(id: id) else { return }
+        play(media)
+    }
+
+    private func play(_ media: PlexMetadata) {
         guard HomeTapPolicy.playOrDetail(for: media) == .play else {
-            openDetail(id: id)
+            HomeMediaActions.openDetail(media, api: api, from: navigationController)
             return
         }
         Haptics.light()

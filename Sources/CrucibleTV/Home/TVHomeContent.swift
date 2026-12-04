@@ -10,13 +10,14 @@ enum TVHomeSection: Hashable {
     case recentlyAdded
     case watchlistReleases
     case rateWatched
+    case topTen
 
     var bucket: HomeBucket? {
         switch self {
         case .continueWatching: .continueWatching
         case .upNext: .upNext
         case .recentlyAdded: .recentlyAdded
-        case .hero, .nothingFits, .week, .watchlistReleases, .rateWatched: nil
+        case .hero, .nothingFits, .week, .watchlistReleases, .rateWatched, .topTen: nil
         }
     }
 }
@@ -26,6 +27,7 @@ enum TVHomeItem: Hashable {
     case card(String, HomeBucket)
     case rate(String)
     case release(String)
+    case top(String)
     case missingNext(String)
     case week
     case clips
@@ -92,6 +94,21 @@ enum TVHomeContent {
             badgeText: release.news.badge.localizedUppercase,
             placeholderSymbol: "tv"
         )
+    }
+
+    /// A place on Top 10 on Your Server: the title's poster, who watched it this week and its move since the week before.
+    static func topTen(_ entry: ServerTopTen.Entry, item: PlexMetadata) -> TVTopTenCard {
+        let model = HomeCardModel(item: item, bucket: .recentlyAdded, layout: .poster)
+        let card = TVCardItem(
+            id: entry.id,
+            artworkPath: model.imagePath,
+            title: model.title,
+            subtitle: TopTenCopy.caption(entry),
+            isUnwatched: model.isUnwatched,
+            badgeText: TopTenCopy.badge(entry.movement)?.localizedUppercase,
+            placeholderSymbol: model.usesSeriesPlaceholder ? "tv" : "film"
+        )
+        return TVTopTenCard(rank: entry.rank, card: card, spokenLabel: TopTenCopy.spoken(entry, title: model.title))
     }
 
     static func heroInfo(for media: PlexMetadata, model: HomeHeroModel) -> TVHeroInfo {
