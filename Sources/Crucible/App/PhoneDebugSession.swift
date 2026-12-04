@@ -45,6 +45,15 @@ enum PhoneDebugSession {
             MidgarLog.notice("Debug session: mock connection \(base.absoluteString)", category: .lifecycle)
         }
         FinishedTitlesLedger.shared.seedFromEnvironment()
+        applyTonight(environment)
+    }
+
+    /// With `CRUCIBLE_TONIGHT=any|halfHour|hour|twoHours` starts Home on that Tonight I have budget; a UI test run starts on Any
+    /// length unless it asks, so no test inherits a time another one chose.
+    @MainActor
+    private static func applyTonight(_ environment: [String: String]) {
+        guard let value = environment["CRUCIBLE_TONIGHT"] ?? (environment["CRUCIBLE_UITEST"] == "1" ? TonightBudget.any.rawValue : nil) else { return }
+        TonightBudgetStore.set(TonightBudget(rawValue: value) ?? .any)
     }
 
     /// With `CRUCIBLE_OPEN=sports` and `CRUCIBLE_SPORTS_FIXTURE=<file>` shows Sports Research over the first screen with the report in

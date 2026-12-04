@@ -32,6 +32,11 @@ enum TVShelf {
         shelf(itemSize: style.itemSize, header: header)
     }
 
+    /// A shelf of one-off tiles of `size`, such as a wide message tile under a header.
+    static func tile(_ size: CGSize, header: Bool = true) -> NSCollectionLayoutSection {
+        shelf(itemSize: size, header: header)
+    }
+
     static func person(header: Bool = true) -> NSCollectionLayoutSection {
         shelf(itemSize: TVCardStyle.person.itemSize, header: header)
     }

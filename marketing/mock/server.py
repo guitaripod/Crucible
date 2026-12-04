@@ -387,6 +387,14 @@ def lengthen_first_continue_item(continue_hub):
                         "around to hold her to it, so she keeps walking out across the open seabed.")
 
 
+def keep_long_titles(hubs, minutes=70):
+    """MOCK_HOME_LONG_ONLY=1: Home keeps only titles that need more than `minutes` to finish, so a Tonight I have budget of
+    half an hour or an hour sets every one of them aside."""
+    for h in hubs:
+        h["Metadata"] = [i for i in h["Metadata"] if i.get("duration", 0) - i.get("viewOffset", 0) > minutes * 60000]
+        h["size"] = len(h["Metadata"])
+
+
 def env_sections(name):
     return set(env(name).split(","))
 
@@ -1100,6 +1108,8 @@ class Handler(BaseHTTPRequestHandler):
                         hub("home.recentlyadded", "Recently Added", LIB.recently_added()[:max(count, 16)])]
                 if env("MOCK_HOME_LONG_HERO") == "1":
                     lengthen_first_continue_item(hubs[0])
+                if env("MOCK_HOME_LONG_ONLY") == "1":
+                    keep_long_titles(hubs)
                 payload = container(size=len(hubs), allowSync=True, identifier="com.plexapp.plugins.library", Hub=hubs)
             return self.send_json(payload)
 

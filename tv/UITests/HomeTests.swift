@@ -128,6 +128,91 @@ final class HomeTests: TVTestCase {
         TVTest.capture("07-back-in-recently-added", in: self)
     }
 
+    private func card(_ bucket: String, _ id: String) -> XCUIElement {
+        element("\(Self.cardPrefix)\(bucket).\(id)")
+    }
+
+    private static let tonightChoices = ["Any length", "30 min", "1 hour", "2 hours"]
+
+    /// Moves through the open Tonight I have menu, which opens on the checked entry, to `title` and picks it.
+    private func choose(_ title: String, from current: String) {
+        guard let start = Self.tonightChoices.firstIndex(of: current), let end = Self.tonightChoices.firstIndex(of: title) else {
+            return XCTFail("unknown choice \(title)")
+        }
+        if end != start {
+            press(end > start ? .down : .up, times: abs(end - start), settle: 0.4)
+        }
+        press(.select, settle: 1.5)
+    }
+
+    func testTonightIHaveKeepsOnlyWhatFinishesInTime() {
+        launchHome()
+        focusFirstContinueWatching()
+        XCTAssertTrue(card("continueWatching", "1002").exists, "the film with 72 minutes left is on Home before a time is chosen")
+        press(.up)
+        XCTAssertEqual(focusedIdentifier, "home.tonight", "Up from the first card reaches Tonight I have")
+        XCTAssertTrue(element("home.tonight").label.contains("Any length"))
+        TVTest.capture("01-tonight-chip-focused", in: self)
+
+        press(.select, settle: 1.2)
+        TVTest.capture("02-tonight-menu-open", in: self)
+        choose("30 min", from: "Any length")
+        XCTAssertTrue(TVTest.waitForNoElement(card("continueWatching", "1002")), "72 minutes left does not fit half an hour")
+        XCTAssertFalse(card("continueWatching", "4087").exists, "47 minutes left does not fit half an hour")
+        XCTAssertTrue(card("continueWatching", "4012").exists, "17 minutes left fits")
+        XCTAssertTrue(card("continueWatching", "4095").exists, "7 minutes left fits")
+        XCTAssertTrue(element("home.tonight").label.contains("30 min"), "the chip names the chosen time, got \(element("home.tonight").label)")
+        XCTAssertTrue(
+            app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Everything here ends by'")).firstMatch.exists,
+            "the header says when everything left ends"
+        )
+        XCTAssertEqual(focusedIdentifier, "home.tonight", "focus stays on the chip after choosing")
+        TVTest.capture("03-tonight-half-hour", in: self)
+
+        press(.down)
+        XCTAssertTrue(focusedIdentifier.hasPrefix(Self.cardPrefix + "continueWatching."), "Down returns to the cards that fit, got \(focusedIdentifier)")
+        TVTest.capture("04-tonight-half-hour-card", in: self)
+
+        press(.down)
+        XCTAssertTrue(focusedIdentifier.hasPrefix(Self.cardPrefix + "upNext."), "Up Next follows, got \(focusedIdentifier)")
+        XCTAssertTrue(card("upNext", "4096").exists, "a 26-minute episode fits")
+        XCTAssertFalse(card("upNext", "4038").exists, "a 45-minute episode does not fit")
+        TVTest.capture("05-tonight-half-hour-up-next", in: self)
+
+        for _ in 0..<3 where !focusedIdentifier.hasPrefix(Self.cardPrefix + "continueWatching.") {
+            press(.up, settle: 1.0)
+        }
+        XCTAssertTrue(focusedIdentifier.hasPrefix(Self.cardPrefix + "continueWatching."), "Up returns to Continue Watching, got \(focusedIdentifier)")
+        press(.up)
+        XCTAssertEqual(focusedIdentifier, "home.tonight", "the chip is one press above the first shelf")
+        press(.select, settle: 1.2)
+        choose("Any length", from: "30 min")
+        XCTAssertTrue(card("continueWatching", "1002").waitForExistence(timeout: 5), "Any length brings every title back")
+        XCTAssertTrue(element("home.tonight").label.contains("Any length"))
+    }
+
+    func testABudgetThatLeavesNothingOffersEverythingBack() {
+        app = TVTest.launch(mock: ["MOCK_HOME_LONG_ONLY": "1"], extraEnvironment: ["CRUCIBLE_TONIGHT": "hour"])
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 60))
+        let tile = element("home.showEverything")
+        XCTAssertTrue(tile.waitForExistence(timeout: 30), "an hour fits nothing on a Home of long films")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Nothing Here Fits in 1 hour")).firstMatch.exists, "the hero says why Home is bare")
+        XCTAssertFalse(firstCard("continueWatching").exists)
+        TVTest.settle(1.5)
+        if !tile.hasFocus { press(.down) }
+        XCTAssertEqual(focusedIdentifier, "home.showEverything", "focus starts on Show Everything")
+        TVTest.capture("01-nothing-fits", in: self)
+
+        press(.up)
+        XCTAssertEqual(focusedIdentifier, "home.tonight", "Tonight I have stays reachable on the message's header")
+        press(.down)
+        press(.select, settle: 1.5)
+        XCTAssertTrue(firstCard("continueWatching").waitForExistence(timeout: 10), "Show Everything brings every title back")
+        XCTAssertTrue(element("home.tonight").label.contains("Any length"))
+        XCTAssertEqual(focusedIdentifier, "home.tonight", "focus lands on Tonight I have rather than nowhere")
+        TVTest.capture("02-everything-back", in: self)
+    }
+
     func testTheHeroComesBackWhenFocusClimbsToTheFirstRail() {
         launchHome()
         focusFirstContinueWatching()
@@ -148,6 +233,9 @@ final class HomeTests: TVTestCase {
         TVTest.capture("30-back-on-the-first-rail", in: self)
         XCTAssertEqual(header.frame.minY, restingTop, accuracy: 2, "with focus on the first rail the hero is fully back in view")
 
+        press(.up)
+        XCTAssertEqual(focusedIdentifier, "home.tonight", "one more Up reaches Tonight I have on the first shelf's header")
+        XCTAssertEqual(header.frame.minY, restingTop, accuracy: 2, "the hero stays in view with focus on the header")
         press(.up)
         XCTAssertTrue(tabBarHasFocus, "one more Up reaches the tab bar")
         TVTest.settle(1.0)

@@ -19,6 +19,8 @@ import UIKit
 /// - `pro` has Crucible Pro arrive for this launch, as after a purchase, so a sealed answer opens where it stands.
 /// - `light` and `dark` pin the appearance for this launch without touching the viewer's setting.
 /// - `scroll` runs the front screen's list to its end and back.
+/// - `tonight=<budget>` chooses Tonight I have on Home (`any`, `halfHour`, `hour`, `twoHours`), as a tap on its chip does; end a
+///   walk on a device in real use with `tonight=any`, since the choice otherwise holds until five in the morning.
 /// - `dismiss` closes whatever is presented, and `snapshot=<name>` writes the window.
 /// - `playlead` plays the title Home leads with, `title=<rating key>` opens a film's or (`title=<rating key>:episode`) an
 ///   episode's page and `play` presses Play on it, `upnext` plays what the show page in front would play, and `close` ends
@@ -141,6 +143,9 @@ enum PhoneDebugWalk {
             player.close()
         case "scroll":
             return scroll(front)
+        case "tonight":
+            guard let budget = step.argument.flatMap(TonightBudget.init(rawValue:)) else { return false }
+            TonightBudgetStore.set(budget)
         case "dismiss":
             return dismissTheTop(over: tabBar)
         case "snapshot":

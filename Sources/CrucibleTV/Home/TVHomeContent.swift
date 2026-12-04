@@ -3,6 +3,7 @@ import UIKit
 
 enum TVHomeSection: Hashable {
     case hero
+    case nothingFits
     case continueWatching
     case upNext
     case week
@@ -15,7 +16,7 @@ enum TVHomeSection: Hashable {
         case .continueWatching: .continueWatching
         case .upNext: .upNext
         case .recentlyAdded: .recentlyAdded
-        case .hero, .week, .watchlistReleases, .rateWatched: nil
+        case .hero, .nothingFits, .week, .watchlistReleases, .rateWatched: nil
         }
     }
 }
@@ -29,6 +30,7 @@ enum TVHomeItem: Hashable {
     case week
     case whatToWatch
     case surprise
+    case showEverything
 }
 
 /// Numbers only Home uses.

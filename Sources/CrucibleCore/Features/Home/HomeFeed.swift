@@ -15,6 +15,7 @@ package final class HomeFeed {
         package var machineIdentifier: () -> String?
         package var excludedLibraries: () -> Set<Int>
         package var now: () -> Date
+        package var budget: () -> TonightBudget
 
         package init(
             fetchHubs: @escaping @Sendable () async throws -> PlexMediaContainer,
@@ -23,7 +24,8 @@ package final class HomeFeed {
             saveSnapshot: @escaping (HomeSnapshot) -> Void,
             machineIdentifier: @escaping () -> String?,
             excludedLibraries: @escaping () -> Set<Int>,
-            now: @escaping () -> Date
+            now: @escaping () -> Date,
+            budget: @escaping () -> TonightBudget = { .any }
         ) {
             self.fetchHubs = fetchHubs
             self.fetchRecentlyAdded = fetchRecentlyAdded
@@ -32,6 +34,7 @@ package final class HomeFeed {
             self.machineIdentifier = machineIdentifier
             self.excludedLibraries = excludedLibraries
             self.now = now
+            self.budget = budget
         }
 
         package static func live(api: APIClient) -> Environment {
@@ -42,7 +45,8 @@ package final class HomeFeed {
                 saveSnapshot: { HomeSnapshotStore.save($0) },
                 machineIdentifier: { ServerBootstrap.connection()?.machineIdentifier },
                 excludedLibraries: { LibraryVisibility.excluded },
-                now: { Date() }
+                now: { Date() },
+                budget: { TonightBudgetStore.current() }
             )
         }
     }
@@ -61,7 +65,8 @@ package final class HomeFeed {
         self.init(environment: .live(api: api))
     }
 
-    package var isEmpty: Bool { arrangement.isEmpty }
+    /// Nothing to offer at all. A budget that sets every title aside leaves Home with content, which `arrangement.nothingFits` reports.
+    package var isEmpty: Bool { !arrangement.hasContent }
 
     /// Every title the last load listed, in rows the viewer hides too.
     package var fetchedItems: [PlexMetadata] { fetched.continueWatching + fetched.onDeck + fetched.recent }
@@ -113,13 +118,14 @@ package final class HomeFeed {
         ))
     }
 
-    /// Re-derives the arrangement from the last fetched content after the library choice or the Home rows changed.
+    /// Re-derives the arrangement from the last fetched content after the library choice, the Home rows or tonight's
+    /// budget changed.
     package func reapplyLibraryVisibility() {
         setContent(fetched)
     }
 
     /// Picks a title for Surprise Me from a fresh recently-added fetch plus the recent items on
-    /// screen. A failed fetch falls back to the on-screen items alone; when they hold nothing either,
+    /// screen, keeping to tonight's budget. A failed fetch falls back to the on-screen items alone; when they hold nothing either,
     /// the failure is thrown as `SurpriseMe.LookupFailure` instead of reporting an empty library.
     /// Throws `CancellationError` if cancelled.
     package func surprise(_ kind: SurpriseMe.Kind) async throws -> SurpriseMe.Target? {
@@ -133,7 +139,8 @@ package final class HomeFeed {
             MidgarLog.error("Surprise Me fetch failed, using cached Home items: \(error.localizedDescription)", category: .networking)
         }
         try Task.checkCancellation()
-        let pick = SurpriseMe.pick(from: pool, kind: kind)
+        let budget = arrangement.budget
+        let pick = SurpriseMe.pick(from: pool.filter { budget.fits($0, position: $0.resumeSecs) }, kind: kind)
         if pick == nil, let lookupError {
             throw SurpriseMe.LookupFailure(message: ConnectionError.message(for: lookupError))
         }
@@ -148,7 +155,7 @@ package final class HomeFeed {
             (visible.continueWatching + visible.onDeck + visible.recent).map { ($0.id, $0) },
             uniquingKeysWith: { _, latest in latest }
         )
-        arrangement = HomeArrangement(buckets: visible, rows: Set(HomeLayout.visibleRows()))
+        arrangement = HomeArrangement(buckets: visible, rows: Set(HomeLayout.visibleRows()), budget: environment.budget())
         return visible
     }
 }

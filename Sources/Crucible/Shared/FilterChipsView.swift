@@ -72,20 +72,26 @@ final class FilterChipsView: UIView {
         }
     }
 
-    private func makeButton(for chip: Chip) -> UIButton {
+    /// The capsule every chip wears: the ember tint when selected, the raised surface otherwise.
+    static func chipConfiguration(title: String, isSelected: Bool) -> UIButton.Configuration {
         var config = UIButton.Configuration.plain()
-        config.title = chip.title
+        config.title = title
         config.cornerStyle = .capsule
         config.contentInsets = NSDirectionalEdgeInsets(top: 7, leading: 14, bottom: 7, trailing: 14)
-        config.background.backgroundColor = chip.isSelected ? Theme.Color.accentTint : Theme.Color.surfaceRaised
-        config.background.strokeColor = chip.isSelected ? Theme.Color.accentText : Theme.Color.separator
+        config.background.backgroundColor = isSelected ? Theme.Color.accentTint : Theme.Color.surfaceRaised
+        config.background.strokeColor = isSelected ? Theme.Color.accentText : Theme.Color.separator
         config.background.strokeWidth = 1
-        config.baseForegroundColor = chip.isSelected ? Theme.Color.accentText : Theme.Color.label
+        config.baseForegroundColor = isSelected ? Theme.Color.accentText : Theme.Color.label
         config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
             var outgoing = incoming
             outgoing.font = Theme.Font.scaled(.subheadline, 14, .semibold, maximum: 20)
             return outgoing
         }
+        return config
+    }
+
+    private func makeButton(for chip: Chip) -> UIButton {
+        var config = Self.chipConfiguration(title: chip.title, isSelected: chip.isSelected)
         if chip.menu != nil {
             config.image = UIImage(systemName: "chevron.down", withConfiguration: UIImage.SymbolConfiguration(pointSize: 10, weight: .bold))
             config.imagePlacement = .trailing

@@ -40,6 +40,14 @@ enum TVDebugSession {
 
     private static let mockMachineIdentifier = "9c1f0e2a7b3d4e5f8a6b1c2d3e4f5a6b"
 
+    /// With `CRUCIBLE_TONIGHT=any|halfHour|hour|twoHours` starts Home on that Tonight I have budget; a UI test run starts on Any
+    /// length unless it asks, so no test inherits a time another one chose.
+    @MainActor
+    private static func applyTonight(_ environment: [String: String]) {
+        guard let value = environment["CRUCIBLE_TONIGHT"] ?? (environment["CRUCIBLE_UITEST"] == "1" ? TonightBudget.any.rawValue : nil) else { return }
+        TonightBudgetStore.set(TonightBudget(rawValue: value) ?? .any)
+    }
+
     /// With `CRUCIBLE_FRESH=1` first forgets the account, server, remembered address and Top Shelf
     /// snapshot, so every launch starts as a new install; it owes the welcome of a first library only with `CRUCIBLE_WELCOME=1`.
     /// UI tests (`CRUCIBLE_UITEST=1`) see the Trakt invitation on title pages only with `CRUCIBLE_TRAKT_INVITE=1`, so the tests
@@ -61,6 +69,7 @@ enum TVDebugSession {
         if environment["CRUCIBLE_UITEST"] == "1", environment["CRUCIBLE_TRAKT_INVITE"] != "1" {
             WelcomeLedger.shared.dismissTraktInvite()
         }
+        applyTonight(environment)
         guard let value = environment["CRUCIBLE_MOCK"], let base = URL(string: value) else { return }
         forgetDemo()
         ServerBootstrap.clear()

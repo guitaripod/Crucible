@@ -7,7 +7,7 @@ import os
 
 final class HomeViewController: UICollectionViewController {
     enum Section: Hashable {
-        case skeleton, hero, continueWatching, upNext, week, recentlyAdded, watchlistReleases, rateWatched
+        case skeleton, tonight, hero, nothingFits, continueWatching, upNext, week, recentlyAdded, watchlistReleases, rateWatched
     }
 
     enum Item: Hashable {
@@ -17,6 +17,8 @@ final class HomeViewController: UICollectionViewController {
         case missingNext(String)
         case week
         case skeleton
+        case tonight
+        case nothingFits
     }
 
     private let api: APIClient
@@ -64,6 +66,7 @@ final class HomeViewController: UICollectionViewController {
     private var asksTask: Task<Void, Never>?
     private var ledgerObserver: UUID?
     private var layoutObserver: UUID?
+    private var budgetObserver: UUID?
     private var releases: [WatchlistRelease] = []
     private var releasesObserver: UUID?
     private var releasesTask: Task<Void, Never>?
@@ -97,6 +100,9 @@ final class HomeViewController: UICollectionViewController {
         }
         if let layoutObserver {
             Task { @MainActor in HomeLayout.removeObserver(layoutObserver) }
+        }
+        if let budgetObserver {
+            Task { @MainActor in TonightBudgetStore.removeObserver(budgetObserver) }
         }
         if let releasesObserver {
             Task { @MainActor in WatchlistReleases.shared.removeObserver(releasesObserver) }
@@ -138,6 +144,9 @@ final class HomeViewController: UICollectionViewController {
         layoutObserver = HomeLayout.addObserver { [weak self] in
             self?.libraryVisibilityChanged()
             self?.loadReleases(force: false)
+        }
+        budgetObserver = TonightBudgetStore.addObserver { [weak self] in
+            self?.budgetChanged()
         }
         releasesObserver = WatchlistReleases.shared.addObserver { [weak self] in
             self?.releasesChanged()
@@ -247,6 +256,37 @@ final class HomeViewController: UICollectionViewController {
         loadWeek()
     }
 
+    /// A new Tonight I have budget re-sorts what is already loaded, and the title Home now leads with is made ready to play.
+    /// The cards that stay show the same titles as before, so only the row of times and the nothing-fits message are drawn
+    /// again: redrawing every card on screen held an iPhone XS for 58 ms at each tap.
+    private func budgetChanged() {
+        guard !isShowingSkeleton else { return }
+        feed.reapplyLibraryVisibility()
+        rebuildSnapshot(animated: true) { $0 == .tonight || $0 == .nothingFits }
+        contentUnavailableConfiguration = feed.isEmpty ? Self.emptyHomeConfiguration() : nil
+        sectionGrid.map { $0.update(items: feed.arrangement.items(for: $0.bucket)) }
+        hasWarmedLead = false
+        warmLead()
+    }
+
+    /// What Home says when tonight's budget sets every title aside, with the way back to all of them.
+    private static func nothingFitsConfiguration(for arrangement: HomeArrangement) -> UIContentUnavailableConfiguration {
+        var config = UIContentUnavailableConfiguration.empty()
+        config.image = UIImage(systemName: "moon.zzz")
+        config.text = TonightCopy.nothingFitsTitle(arrangement.budget)
+        config.secondaryText = TonightCopy.nothingFitsMessage(hidden: arrangement.setAside)
+        var button = UIButton.Configuration.filled()
+        button.title = TonightCopy.showEverything
+        button.cornerStyle = .capsule
+        button.baseBackgroundColor = Theme.Color.accent
+        config.button = button
+        config.buttonProperties.primaryAction = UIAction { _ in
+            Haptics.selection()
+            TonightBudgetStore.set(.any)
+        }
+        return config
+    }
+
     private static func emptyHomeConfiguration() -> UIContentUnavailableConfiguration {
         let copy = HomeStateCopy.empty(librariesAreFiltered: LibraryVisibility.isCustomized, rowsAreHidden: HomeLayout.contentRowsAreOff)
         var config = UIContentUnavailableConfiguration.empty()
@@ -266,12 +306,22 @@ final class HomeViewController: UICollectionViewController {
         dataSource.apply(snapshot, animatingDifferences: false)
     }
 
-    private func rebuildSnapshot(animated: Bool) {
+    /// Rebuilds Home from the arrangement. Every item still on screen is drawn again unless `redraws` names the ones whose
+    /// content changed.
+    private func rebuildSnapshot(animated: Bool, redraws: ((Item) -> Bool)? = nil) {
         let layout = feed.arrangement
         var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
+        if layout.hasContent {
+            snapshot.appendSections([.tonight])
+            snapshot.appendItems([.tonight], toSection: .tonight)
+        }
         if let hero = layout.hero {
             snapshot.appendSections([.hero])
             snapshot.appendItems([.media(hero.id, .hero)], toSection: .hero)
+        }
+        if layout.nothingFits {
+            snapshot.appendSections([.nothingFits])
+            snapshot.appendItems([.nothingFits], toSection: .nothingFits)
         }
         for row in HomeLayout.visibleRows() {
             switch row {
@@ -287,10 +337,10 @@ final class HomeViewController: UICollectionViewController {
             case .recentlyAdded where !layout.recent.isEmpty:
                 snapshot.appendSections([.recentlyAdded])
                 snapshot.appendItems(layout.recent.map { .media($0.id, .recentlyAdded) }, toSection: .recentlyAdded)
-            case .watchlistReleases where !layout.isEmpty && !releases.isEmpty:
+            case .watchlistReleases where layout.hasContent && !releases.isEmpty:
                 snapshot.appendSections([.watchlistReleases])
                 snapshot.appendItems(releases.map { .release($0.id) }, toSection: .watchlistReleases)
-            case .rateWatched where !layout.isEmpty && !visibleAsks.isEmpty:
+            case .rateWatched where layout.hasContent && !visibleAsks.isEmpty:
                 snapshot.appendSections([.rateWatched])
                 snapshot.appendItems(visibleAsks.map { .rate($0.id) }, toSection: .rateWatched)
             default:
@@ -299,11 +349,11 @@ final class HomeViewController: UICollectionViewController {
         }
 
         let current = dataSource.snapshot()
-        snapshot.reconfigureItems(snapshot.itemIdentifiers.filter { current.indexOfItem($0) != nil })
+        snapshot.reconfigureItems(snapshot.itemIdentifiers.filter { current.indexOfItem($0) != nil && redraws?($0) != false })
 
         let wasSkeleton = isShowingSkeleton
         isShowingSkeleton = false
-        if wasSkeleton, !layout.isEmpty, view.window != nil, !UIAccessibility.isReduceMotionEnabled {
+        if wasSkeleton, layout.hasContent, view.window != nil, !UIAccessibility.isReduceMotionEnabled {
             UIView.transition(with: collectionView, duration: 0.25, options: .transitionCrossDissolve) {
                 self.dataSource.apply(snapshot, animatingDifferences: false)
             }
@@ -330,6 +380,14 @@ final class HomeViewController: UICollectionViewController {
             case .skeleton:
                 let layoutSection = Self.fullWidthSection(estimatedHeight: 420)
                 layoutSection.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 0, bottom: 0, trailing: 0)
+                return layoutSection
+            case .tonight:
+                let layoutSection = Self.fullWidthSection(estimatedHeight: 72)
+                layoutSection.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 0, bottom: Theme.Space.xs, trailing: 0)
+                return layoutSection
+            case .nothingFits:
+                let layoutSection = Self.fullWidthSection(estimatedHeight: 280)
+                layoutSection.contentInsets = Theme.sideInsets(environment, maxWidth: Theme.readableWidth)
                 return layoutSection
             case .hero:
                 let layoutSection = Self.fullWidthSection(estimatedHeight: Theme.Size.heroCardHeight)
@@ -386,16 +444,19 @@ final class HomeViewController: UICollectionViewController {
         let heroReg = UICollectionView.CellRegistration<UICollectionViewCell, String> { [weak self] cell, _, id in
             guard let self, let item = feed.item(id: id) else { return }
             cell.contentConfiguration = heroConfiguration(for: item)
+            cell.accessibilityIdentifier = "home.card.hero.\(id)"
         }
 
         let landscapeReg = UICollectionView.CellRegistration<UICollectionViewCell, String> { [weak self] cell, _, id in
             guard let item = self?.feed.item(id: id) else { return }
             cell.contentConfiguration = HomeMediaActions.landscapeConfiguration(for: item)
+            cell.accessibilityIdentifier = "home.card.continueWatching.\(id)"
         }
 
         let posterReg = UICollectionView.CellRegistration<UICollectionViewCell, Item> { [weak self] cell, _, entry in
             guard case .media(let id, let bucket) = entry, let item = self?.feed.item(id: id) else { return }
             cell.contentConfiguration = HomeMediaActions.posterConfiguration(for: item, bucket: bucket)
+            cell.accessibilityIdentifier = "home.card.\(bucket.rawValue).\(id)"
         }
 
         let rateReg = UICollectionView.CellRegistration<UICollectionViewCell, String> { [weak self] cell, _, id in
@@ -424,6 +485,17 @@ final class HomeViewController: UICollectionViewController {
             cell.contentConfiguration = HomeSkeletonConfiguration()
         }
 
+        let tonightReg = UICollectionView.CellRegistration<UICollectionViewCell, Item> { [weak self] cell, _, _ in
+            guard let self else { return }
+            cell.contentConfiguration = TonightChoiceConfiguration(budget: feed.arrangement.budget) { TonightBudgetStore.set($0) }
+        }
+
+        let nothingFitsReg = UICollectionView.CellRegistration<UICollectionViewCell, Item> { [weak self] cell, _, _ in
+            guard let self else { return }
+            cell.contentConfiguration = Self.nothingFitsConfiguration(for: feed.arrangement)
+            cell.accessibilityIdentifier = "home.nothingFits"
+        }
+
         dataSource = UICollectionViewDiffableDataSource(collectionView: collectionView) { collectionView, indexPath, item in
             switch item {
             case .media(let id, .hero):
@@ -442,6 +514,10 @@ final class HomeViewController: UICollectionViewController {
                 return collectionView.dequeueConfiguredReusableCell(using: weekReg, for: indexPath, item: item)
             case .skeleton:
                 return collectionView.dequeueConfiguredReusableCell(using: skeletonReg, for: indexPath, item: item)
+            case .tonight:
+                return collectionView.dequeueConfiguredReusableCell(using: tonightReg, for: indexPath, item: item)
+            case .nothingFits:
+                return collectionView.dequeueConfiguredReusableCell(using: nothingFitsReg, for: indexPath, item: item)
             }
         }
 
@@ -467,7 +543,7 @@ final class HomeViewController: UICollectionViewController {
                 config.title = RatingAskCopy.rowTitle
                 config.actionTitle = String(localized: "See All")
                 config.onAction = { [weak self] in self?.showAllAsks() }
-            case .skeleton, .hero, .week:
+            case .skeleton, .tonight, .hero, .nothingFits, .week:
                 break
             }
             cell.contentConfiguration = config
@@ -757,8 +833,16 @@ final class HomeViewController: UICollectionViewController {
             navigationController?.pushViewController(ShowDetailViewController(api: api, showRatingKey: entry.showRatingKey, initialSeasonKey: entry.initialSeasonKey), animated: true)
         case .week:
             navigationController?.pushViewController(StatisticsViewController(api: api), animated: true)
-        case .skeleton:
+        case .skeleton, .tonight, .nothingFits:
             break
+        }
+    }
+
+    /// The Tonight I have row and its nothing-fits message hold their own buttons; the cell around them is not a target.
+    override func collectionView(_ collectionView: UICollectionView, shouldHighlightItemAt indexPath: IndexPath) -> Bool {
+        switch dataSource.itemIdentifier(for: indexPath) {
+        case .tonight, .nothingFits: false
+        default: true
         }
     }
 

@@ -34,6 +34,9 @@ final class TVHomeViewController: TVScreenViewController {
     private var weekSummary: HomeWeekSummary?
     private var visibilityObserver: UUID?
     private var layoutObserver: UUID?
+    private var budgetObserver: UUID?
+    /// Where focus goes once a new budget has redrawn Home: the Tonight I have chip, which may now sit on another shelf.
+    private weak var pendingFocus: UIView?
     private var ledgerObserver: UUID?
     private lazy var rateFeed = RatingAsksFeed(api: env.api)
     private lazy var asksSlot = makeTaskSlot()
@@ -76,6 +79,9 @@ final class TVHomeViewController: TVScreenViewController {
         if let layoutObserver {
             Task { @MainActor in HomeLayout.removeObserver(layoutObserver) }
         }
+        if let budgetObserver {
+            Task { @MainActor in TonightBudgetStore.removeObserver(budgetObserver) }
+        }
         if let ledgerObserver {
             Task { @MainActor in FinishedTitlesLedger.shared.removeObserver(ledgerObserver) }
         }
@@ -96,6 +102,9 @@ final class TVHomeViewController: TVScreenViewController {
         }
         layoutObserver = HomeLayout.addObserver { [weak self] in
             self?.libraryVisibilityChanged()
+        }
+        budgetObserver = TonightBudgetStore.addObserver { [weak self] in
+            self?.budgetChanged()
         }
         ledgerObserver = FinishedTitlesLedger.shared.addObserver { [weak self] in
             guard let self else { return }
@@ -166,7 +175,7 @@ final class TVHomeViewController: TVScreenViewController {
 
     override func initialFocusIndexPath() -> IndexPath? {
         let snapshot = dataSource.snapshot()
-        for section in [TVHomeSection.continueWatching, .upNext, .recentlyAdded, .watchlistReleases, .rateWatched] {
+        for section in [TVHomeSection.nothingFits, .continueWatching, .upNext, .recentlyAdded, .watchlistReleases, .rateWatched] {
             guard let sectionIndex = snapshot.indexOfSection(section),
                   !snapshot.itemIdentifiers(inSection: section).isEmpty else { continue }
             return IndexPath(item: 0, section: sectionIndex)
@@ -199,6 +208,8 @@ final class TVHomeViewController: TVScreenViewController {
                 return TVShelf.landscape()
             case .week:
                 return Self.weekSection()
+            case .nothingFits:
+                return TVShelf.tile(TVHomeMetrics.weekTileSize)
             case .recentlyAdded, .watchlistReleases, .rateWatched:
                 return TVShelf.poster()
             }
@@ -235,6 +246,9 @@ final class TVHomeViewController: TVScreenViewController {
         }
         let whatToWatchTile = TVHostCell.registration { [weak self] (_: TVHomeItem) -> UIView in
             self?.makeWhatToWatchTile() ?? UIView()
+        }
+        let showEverythingTile = TVHostCell.registration { [weak self] (_: TVHomeItem) -> UIView in
+            self?.makeShowEverythingTile() ?? UIView()
         }
         let header = TVSectionHeaderView.registration { [weak self] indexPath in
             self?.sectionHeader(at: indexPath)
@@ -273,6 +287,8 @@ final class TVHomeViewController: TVScreenViewController {
                 cell = collectionView.dequeueConfiguredReusableCell(using: whatToWatchTile, for: indexPath, item: item)
             case .surprise:
                 cell = collectionView.dequeueConfiguredReusableCell(using: surpriseTile, for: indexPath, item: item)
+            case .showEverything:
+                cell = collectionView.dequeueConfiguredReusableCell(using: showEverythingTile, for: indexPath, item: item)
             }
             return cell
         }
@@ -312,6 +328,19 @@ final class TVHomeViewController: TVScreenViewController {
         return atPosterHeight(tile)
     }
 
+    /// The wide tile under "Nothing Here Fits": how many titles need longer, and Select drops the budget.
+    private func makeShowEverythingTile() -> UIView {
+        let tile = TVHomeSurpriseSurface(
+            symbol: "moon.zzz",
+            title: TonightCopy.showEverything,
+            subtitle: TonightCopy.hint(.any),
+            hint: TonightCopy.hint(.any)
+        )
+        tile.accessibilityIdentifier = "home.showEverything"
+        tile.addAction(UIAction { _ in TonightBudgetStore.set(.any) }, for: .primaryActionTriggered)
+        return tile
+    }
+
     private func atPosterHeight(_ tile: UIView) -> UIView {
         let captionHeight = TVCardStyle.poster.itemSize.height - TVMetrics.Card.posterSize.height
         let host = UIView()
@@ -327,7 +356,28 @@ final class TVHomeViewController: TVScreenViewController {
     }
 
     private func sectionHeader(at indexPath: IndexPath) -> TVSectionHeader? {
-        guard let section = dataSource.snapshot().sectionIdentifiers[safe: indexPath.section] else { return nil }
+        guard var header = plainHeader(at: indexPath) else { return nil }
+        guard indexPath.section == firstHeaderSectionIndex else { return header }
+        let budget = feed.arrangement.budget
+        header.choice = TVSectionHeader.Choice(
+            title: TonightCopy.choiceTitle(budget),
+            isOn: budget != .any,
+            menu: Self.tonightMenu(current: budget),
+            identifier: "home.tonight"
+        )
+        if section(at: indexPath) != .nothingFits {
+            header.secondaryText = TonightCopy.endsBy(budget)
+        }
+        return header
+    }
+
+    private func section(at indexPath: IndexPath) -> TVHomeSection? {
+        dataSource.snapshot().sectionIdentifiers[safe: indexPath.section]
+    }
+
+    private func plainHeader(at indexPath: IndexPath) -> TVSectionHeader? {
+        guard let section = section(at: indexPath) else { return nil }
+        if section == .nothingFits { return TVSectionHeader(title: "") }
         if section == .rateWatched { return TVSectionHeader(title: RatingAskCopy.rowTitle) }
         if section == .watchlistReleases { return TVSectionHeader(title: WatchlistReleaseCopy.rowTitle) }
         guard let bucket = section.bucket else { return nil }
@@ -336,12 +386,60 @@ final class TVHomeViewController: TVScreenViewController {
         return TVSectionHeader(title: title, seeAllAction: { [weak self] in self?.showAll(bucket) })
     }
 
-    private func applySnapshot(animated: Bool) {
+    /// The first shelf with a header carries Tonight I have, so the choice sits right under the hero whatever rows are on.
+    private var firstHeaderSectionIndex: Int? {
+        dataSource.snapshot().sectionIdentifiers.firstIndex { ![.hero, .week].contains($0) }
+    }
+
+    /// One entry per time, the current one checked; choosing one keeps it for the night and redraws Home.
+    private static func tonightMenu(current: TonightBudget) -> UIMenu {
+        UIMenu(title: TonightCopy.prompt, options: .singleSelection, children: TonightBudget.allCases.map { budget in
+            UIAction(title: budget.title, discoverabilityTitle: TonightCopy.hint(budget), state: budget == current ? .on : .off) { _ in
+                TonightBudgetStore.set(budget)
+            }
+        })
+    }
+
+    /// A new budget re-sorts what is loaded; focus returns to the Tonight I have chip wherever the redraw put it. The cards
+    /// that stay show the same titles, so they are not drawn again, and nothing is fetched.
+    private func budgetChanged() {
+        feed.reapplyLibraryVisibility()
+        render(animated: true, redrawingCards: false)
+        guard viewIfLoaded?.window != nil, let index = firstHeaderSectionIndex else { return }
+        collectionView.layoutIfNeeded()
+        let header = collectionView.supplementaryView(forElementKind: TVShelf.headerKind, at: IndexPath(item: 0, section: index)) as? TVSectionHeaderView
+        guard let chip = header?.choiceButton, !chip.isHidden else { return }
+        pendingFocus = chip
+        setNeedsFocusUpdate()
+        updateFocusIfNeeded()
+        pendingFocus = nil
+    }
+
+    override var preferredFocusEnvironments: [UIFocusEnvironment] {
+        if let pendingFocus { return [pendingFocus] }
+        return super.preferredFocusEnvironments
+    }
+
+    /// Headers are not items, so a redraw that keeps a shelf leaves its header as it was; this brings each one up to date.
+    private func refreshHeaders() {
+        for indexPath in collectionView.indexPathsForVisibleSupplementaryElements(ofKind: TVShelf.headerKind) {
+            (collectionView.supplementaryView(forElementKind: TVShelf.headerKind, at: indexPath) as? TVSectionHeaderView)?
+                .configure(sectionHeader(at: indexPath))
+        }
+    }
+
+    /// Rebuilds the shelves from the arrangement; `redrawingCards` draws every card still on screen again, for content that
+    /// may have changed under it.
+    private func applySnapshot(animated: Bool, redrawingCards: Bool = true) {
         let arrangement = feed.arrangement
         var snapshot = NSDiffableDataSourceSnapshot<TVHomeSection, TVHomeItem>()
-        if arrangement.hero != nil {
+        if arrangement.hero != nil || arrangement.nothingFits {
             snapshot.appendSections([.hero])
             snapshot.appendItems([.hero], toSection: .hero)
+        }
+        if arrangement.nothingFits {
+            snapshot.appendSections([.nothingFits])
+            snapshot.appendItems([.showEverything], toSection: .nothingFits)
         }
         for row in HomeLayout.visibleRows() {
             switch row {
@@ -359,17 +457,22 @@ final class TVHomeViewController: TVScreenViewController {
             case .recentlyAdded where !arrangement.recent.isEmpty:
                 snapshot.appendSections([.recentlyAdded])
                 snapshot.appendItems(arrangement.recent.map { .card($0.id, .recentlyAdded) } + (HostedBrain.isAvailable ? [.whatToWatch, .surprise] : [.surprise]), toSection: .recentlyAdded)
-            case .watchlistReleases where !arrangement.isEmpty && !releases.isEmpty:
+            case .watchlistReleases where arrangement.hasContent && !releases.isEmpty:
                 snapshot.appendSections([.watchlistReleases])
                 snapshot.appendItems(releases.map { .release($0.id) }, toSection: .watchlistReleases)
-            case .rateWatched where !arrangement.isEmpty && !visibleAsks.isEmpty:
+            case .rateWatched where arrangement.hasContent && !visibleAsks.isEmpty:
                 snapshot.appendSections([.rateWatched])
                 snapshot.appendItems(visibleAsks.map { .rate($0.id) }, toSection: .rateWatched)
             default:
                 break
             }
         }
-        dataSource.applyReconfiguringExisting(snapshot, animated: animated)
+        if redrawingCards {
+            dataSource.applyReconfiguringExisting(snapshot, animated: animated)
+        } else {
+            dataSource.apply(snapshot, animatingDifferences: animated && TVMotion.animationsEnabled)
+        }
+        refreshHeaders()
     }
 
     private var firstRailSectionIndex: Int? {
@@ -383,14 +486,14 @@ final class TVHomeViewController: TVScreenViewController {
     }
 
     /// Paints the feed: the grid and hero when there is content, the empty state otherwise.
-    private func render(animated: Bool) {
+    private func render(animated: Bool, redrawingCards: Bool = true) {
         guard !feed.isEmpty else {
             showEmpty()
             return
         }
         skeleton.isHidden = true
         let wasHidden = isShowingState || collectionView.isHidden
-        applySnapshot(animated: animated && !wasHidden)
+        applySnapshot(animated: animated && !wasHidden, redrawingCards: redrawingCards)
         if wasHidden { showContent() }
         syncHero(animated: false)
         seeAll?.update(items: feed.arrangement.shelf(for: seeAll?.bucket ?? .upNext))
@@ -464,7 +567,23 @@ final class TVHomeViewController: TVScreenViewController {
             showHero(for: target.media, bucket: target.bucket, animated: animated)
         } else if let hero = feed.arrangement.hero {
             showHero(for: hero, bucket: .hero, animated: animated)
+        } else {
+            showNothingFitsHero(animated: animated)
         }
+    }
+
+    /// With every title set aside the hero says so, over a bare backdrop, and the shelf under it offers everything back.
+    private func showNothingFitsHero(animated: Bool) {
+        let arrangement = feed.arrangement
+        currentHero = arrangement.nothingFits ? TVHeroInfo(
+            eyebrow: TonightCopy.prompt,
+            title: TonightCopy.nothingFitsTitle(arrangement.budget),
+            synopsis: TonightCopy.nothingFitsMessage(hidden: arrangement.setAside)
+        ) : nil
+        backdrop.show(path: nil)
+        guard let currentHero, let sectionIndex = dataSource.snapshot().indexOfSection(.hero),
+              let cell = collectionView.cellForItem(at: IndexPath(item: 0, section: sectionIndex)) as? TVHeroCell else { return }
+        cell.infoView.configure(currentHero, animated: animated)
     }
 
     private func showHero(for media: PlexMetadata, bucket: HomeBucket, animated: Bool) {

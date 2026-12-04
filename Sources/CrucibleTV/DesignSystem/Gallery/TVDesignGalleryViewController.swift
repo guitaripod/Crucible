@@ -25,7 +25,18 @@ final class TVDesignGalleryViewController: TVScreenViewController {
         var header: TVSectionHeader? {
             switch self {
             case .hero: nil
-            case .continueWatching: TVSectionHeader(title: "Continue Watching")
+            case .continueWatching: TVSectionHeader(
+                title: "Continue Watching",
+                secondaryText: "Everything here ends by 10:15 PM",
+                choice: TVSectionHeader.Choice(
+                    title: "Tonight I have: 1 hour",
+                    isOn: true,
+                    menu: UIMenu(options: .singleSelection, children: ["Any length", "30 min", "1 hour", "2 hours"].map { title in
+                        UIAction(title: title, state: title == "1 hour" ? .on : .off) { _ in }
+                    }),
+                    identifier: "gallery.headerChoice"
+                )
+            )
             case .recentlyAdded: TVSectionHeader(title: "Recently Added", secondaryText: "9 titles", seeAllAction: {})
             case .episodes: TVSectionHeader(title: "Season 1", secondaryText: "5 episodes")
             case .cast: TVSectionHeader(title: "Cast & Crew")

@@ -2,32 +2,46 @@ import CrucibleDesign
 import UIKit
 
 struct TVSectionHeader: Hashable {
+    /// A menu chip in the header that changes what the screen shows, such as Home's Tonight I have.
+    struct Choice {
+        var title: String
+        var isOn: Bool
+        var menu: UIMenu
+        var identifier: String
+    }
+
     var title: String
     var secondaryText: String?
     var seeAllAction: (@MainActor () -> Void)?
+    var choice: Choice?
 
-    init(title: String, secondaryText: String? = nil, seeAllAction: (@MainActor () -> Void)? = nil) {
+    init(title: String, secondaryText: String? = nil, seeAllAction: (@MainActor () -> Void)? = nil, choice: Choice? = nil) {
         self.title = title
         self.secondaryText = secondaryText
         self.seeAllAction = seeAllAction
+        self.choice = choice
     }
 
     static func == (lhs: TVSectionHeader, rhs: TVSectionHeader) -> Bool {
         lhs.title == rhs.title && lhs.secondaryText == rhs.secondaryText && (lhs.seeAllAction == nil) == (rhs.seeAllAction == nil)
+            && lhs.choice?.title == rhs.choice?.title && lhs.choice?.isOn == rhs.choice?.isOn
     }
 
     func hash(into hasher: inout Hasher) {
         hasher.combine(title)
         hasher.combine(secondaryText)
         hasher.combine(seeAllAction == nil)
+        hasher.combine(choice?.title)
+        hasher.combine(choice?.isOn)
     }
 }
 
-/// The header above every shelf: a headline title, optional quiet secondary text and an optional
-/// "See All" text button, which sits right after the title.
+/// The header above every shelf: a headline title, optional quiet secondary text, an optional menu chip
+/// and an optional "See All" text button, which sit right after the title.
 final class TVSectionHeaderView: UICollectionReusableView {
     private let titleLabel = UILabel()
     private let secondaryLabel = UILabel()
+    let choiceButton = UIButton(type: .system)
     private let seeAllButton = UIButton(type: .system)
     private var seeAllActionIdentifier: UIAction.Identifier?
 
@@ -45,7 +59,9 @@ final class TVSectionHeaderView: UICollectionReusableView {
         seeAllButton.configuration = TVButton.configuration(.plain, title: String(localized: "See All"), symbol: "chevron.right", symbolTrailing: true)
         seeAllButton.accessibilityIdentifier = "tv.sectionHeader.seeAll"
 
-        let row = UIStackView(arrangedSubviews: [titleLabel, secondaryLabel, seeAllButton, UIView()])
+        choiceButton.isHidden = true
+
+        let row = UIStackView(arrangedSubviews: [titleLabel, choiceButton, secondaryLabel, seeAllButton, UIView()])
         row.axis = .horizontal
         row.alignment = .center
         row.spacing = Theme.Space.m
@@ -73,6 +89,7 @@ final class TVSectionHeaderView: UICollectionReusableView {
 
     func configure(_ header: TVSectionHeader?) {
         titleLabel.text = header?.title
+        titleLabel.isHidden = (header?.title ?? "").isEmpty
         secondaryLabel.text = header?.secondaryText
         secondaryLabel.isHidden = (header?.secondaryText ?? "").isEmpty
         seeAllButton.isHidden = header?.seeAllAction == nil
@@ -86,6 +103,18 @@ final class TVSectionHeaderView: UICollectionReusableView {
             seeAllButton.addAction(seeAll, for: .primaryActionTriggered)
         }
         seeAllButton.accessibilityLabel = header.map { String(localized: "See all \($0.title)") }
+        configureChoice(header?.choice)
+    }
+
+    private func configureChoice(_ choice: TVSectionHeader.Choice?) {
+        choiceButton.isHidden = choice == nil
+        guard let choice else {
+            choiceButton.menu = nil
+            return
+        }
+        TVButton.configure(menu: choice.menu, title: choice.title, style: .chip(selected: choice.isOn), on: choiceButton)
+        choiceButton.accessibilityIdentifier = choice.identifier
+        choiceButton.accessibilityTraits = choice.isOn ? [.button, .selected] : .button
     }
 
     override func prepareForReuse() {
