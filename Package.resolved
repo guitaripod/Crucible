@@ -1,5 +1,5 @@
 {
-  "originHash" : "f847eddaf423f77a4b68dfb396ebb3bbb89584e75bd2537682dcda910791ad3e",
+  "originHash" : "67d88f277696bb4f0181ba23fcea35c13f649789dfcf6554299699bda5d8ec20",
   "pins" : [
     {
       "identity" : "grdb.swift",
@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/guitaripod/MidgarKit.git",
       "state" : {
-        "revision" : "5602de28012713d5f3d5bf3ce8b2a05fba630370",
-        "version" : "4.10.1"
+        "revision" : "e4d9edb37414f7fcc37294ed94e35cf94aecb153",
+        "version" : "4.10.3"
       }
     },
     {
