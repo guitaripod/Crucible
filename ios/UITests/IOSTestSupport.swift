@@ -28,7 +28,19 @@ enum IOSTest {
             collapsed.tap()
             if button.waitForExistence(timeout: 5) { return button }
         }
-        return app.buttons.matching(identifier: name).firstMatch
+        let anywhere = app.buttons.matching(identifier: name).firstMatch
+        turnPages(app, toward: anywhere)
+        return anywhere
+    }
+
+    /// A top tab bar too narrow for every tab shows them a page at a time, and a tab on the next page sits under or past the Next Page
+    /// chevron, so a tap there turns the page instead of choosing the tab.
+    private static func turnPages(_ app: XCUIApplication, toward button: XCUIElement) {
+        let next = app.buttons["Next Page"]
+        for _ in 0..<3 where button.exists && next.exists && button.frame.maxX > next.frame.minX {
+            next.tap()
+            settle(0.5)
+        }
     }
 
     static func element(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
