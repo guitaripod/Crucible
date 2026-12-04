@@ -1248,9 +1248,7 @@ class Handler(BaseHTTPRequestHandler):
             if (q.get("subtitles") or ["auto"])[0] != "none":
                 with LOCK:
                     subtitle = LIB.streamed_subtitle(path.rsplit("/", 1)[-1])
-            if subtitle:
-                return self.send_master_with_subtitle(session, subtitle)
-            return self.send_session_playlist(session)
+            return self.send_master(session, subtitle)
         if name == "stop":
             return self.send_empty()
         if name == "decision":
@@ -1278,9 +1276,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_file(hls, kind)
         return self.send_empty()
 
-    def send_master_with_subtitle(self, session, subtitle):
-        """A master playlist like a real server's when a text subtitle is selected and the client takes WebVTT: the session's
-        media playlist plus the subtitle as a WebVTT rendition, declared after the variant as the server writes it."""
+    def send_master(self, session, subtitle=None):
+        """A master playlist like a real server's: the session's media playlist under session/<id>/, which a downloader follows
+        to the segment list, plus, when a text subtitle is selected and the client takes WebVTT, the subtitle as a WebVTT
+        rendition declared after the variant as the server writes it."""
+        if not subtitle:
+            if session not in SESSION_TIMELINES and not os.path.isfile(os.path.join(ASSETS, "hls", "index.m3u8")):
+                return self.not_found()
+            lines = ["#EXTM3U", "#EXT-X-STREAM-INF:PROGRAM-ID=1,BANDWIDTH=2802000,RESOLUTION=1920x1080", f"session/{session}/index.m3u8"]
+            return self.send_text("\n".join(lines) + "\n", HLS_TYPES[".m3u8"])
         lines = [
             "#EXTM3U",
             '#EXT-X-STREAM-INF:PROGRAM-ID=1,BANDWIDTH=2802000,RESOLUTION=1920x1080,SUBTITLES="vtt-base"',
@@ -1345,32 +1349,6 @@ class Handler(BaseHTTPRequestHandler):
                 out += [f"#EXTINF:{duration:.6f},", prefix + uri]
         out.append("#EXT-X-ENDLIST")
         return "\n".join(out) + "\n"
-
-    def send_session_playlist(self, session):
-        """The clip's playlist with every segment and the init section moved under session/<id>/."""
-        if session in SESSION_TIMELINES:
-            prefix = f"session/{session}/" if session else ""
-            return self.send_text(self.plex_timeline_playlist(prefix, *SESSION_TIMELINES[session]), HLS_TYPES[".m3u8"])
-        path = os.path.join(ASSETS, "hls", "index.m3u8")
-        if not os.path.isfile(path):
-            return self.not_found()
-        prefix = f"session/{session}/" if session else ""
-        lines = []
-        with open(path, encoding="utf-8") as playlist:
-            for raw in playlist.read().splitlines():
-                line = raw.strip()
-                if line.startswith("#EXT-X-MAP:") and 'URI="' in line:
-                    head, uri = line.split('URI="', 1)
-                    line = f'{head}URI="{prefix}{uri}'
-                elif line and not line.startswith("#"):
-                    line = prefix + line
-                lines.append(line)
-        body = ("\n".join(lines) + "\n").encode("utf-8")
-        self.send_response(200)
-        self.send_header("Content-Type", HLS_TYPES[".m3u8"])
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
 
     def detail_fault(self, rk):
         if rk == DETAIL_ERROR_KEY:

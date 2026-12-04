@@ -36,7 +36,7 @@ Runtime switches for player tests, read from `MOCK_*` environment variables at s
 
 `GET /mock/log?q=<text>` returns the last 3000 request lines containing `<text>` as a JSON array (`GET /:/timeline?...`), so a UI test can assert which timeline states, transcode starts or pings reached the server.
 
-`./make_hls.sh` cuts `assets/clip.mp4` into `assets/hls` (fMP4, 6 s segments). Once it exists, `/video/:/transcode/universal/start.m3u8` serves that playlist whatever the `offset`, so transcode playback, restarts and pings can be exercised; without it the endpoint answers an empty 200. Every request is logged to stderr, so `/:/timeline`, `ping` and `stop` calls can be checked in the server log.
+`./make_hls.sh` cuts `assets/clip.mp4` into `assets/hls` (fMP4, 6 s segments). Once it exists, `/video/:/transcode/universal/start.m3u8` answers, whatever the `offset`, with a master playlist that points at the session's copy of it under `session/<id>/`, as a real server does, so transcode playback, downloads, restarts and pings can be exercised; without it the endpoint answers 404. Every request is logged to stderr, so `/:/timeline`, `ping` and `stop` calls can be checked in the server log.
 
 ## In-app demo library
 
