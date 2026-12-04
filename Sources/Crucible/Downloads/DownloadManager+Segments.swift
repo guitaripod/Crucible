@@ -9,20 +9,15 @@ extension DownloadManager {
     func enqueueAllSegments(_ ratingKey: String) {
         guard let job = jobs[ratingKey], let idx = index(ratingKey), items[idx].state == .downloading else { return }
         updateProgress(ratingKey)
-        let pending: [(url: URL, descriptor: String)] = job.names.compactMap { name in
-            let local = HLSDownloader.localName(for: name)
-            guard !job.onDisk.contains(local),
-                  let url = HLSDownloader.segmentURL(name: name, base: job.base) else { return nil }
-            return (url, "\(ratingKey)|\(local)|\(job.token)")
-        }
-        guard !pending.isEmpty else { finalizeComplete(ratingKey); return }
-        recordContinuedProgress(addedUnits: Int64(pending.count))
+        let remaining = job.total - job.onDisk.count
+        guard remaining > 0 else { finalizeComplete(ratingKey); return }
+        recordContinuedProgress(addedUnits: Int64(remaining))
         if backgroundSessionBroken {
             MidgarLog.notice("Background session known broken; fetching in-process key=\(ratingKey)", category: .persistence)
             startFallbackFetch(ratingKey, token: job.token)
             return
         }
-        resumeSegmentTasks(pending, allowsCellular: Preferences.downloadOverCellular)
+        resumeSegmentTasks(of: job, ratingKey: ratingKey, allowsCellular: Preferences.downloadOverCellular)
         scheduleStallWatchdog(ratingKey, token: job.token)
     }
 
@@ -48,21 +43,26 @@ extension DownloadManager {
 
     /// Creates and resumes the background segment tasks off the main thread: spawning a few hundred
     /// background tasks at once is XPC-heavy and would hitch the UI at every item boundary (painfully
-    /// visible when downloading a whole season). The serial queue preserves playlist order, which the
-    /// single-connection session then streams sequentially for Plex's on-demand transcoder.
-    private func resumeSegmentTasks(_ pending: [(url: URL, descriptor: String)], allowsCellular: Bool) {
+    /// visible when downloading a whole season), and even naming the URLs of a film's 1,800 segments
+    /// held the main thread for 35 ms on an iPhone XS. The serial queue preserves playlist order, which
+    /// the single-connection session then streams sequentially for Plex's on-demand transcoder.
+    private func resumeSegmentTasks(of job: SegmentJob, ratingKey: String, allowsCellular: Bool) {
         let session = self.session
         enqueueQueue.async {
-            for segment in pending {
-                var request = URLRequest(url: segment.url)
+            var enqueued = 0
+            for name in job.names {
+                let local = HLSDownloader.localName(for: name)
+                guard !job.onDisk.contains(local), let url = HLSDownloader.segmentURL(name: name, base: job.base) else { continue }
+                var request = URLRequest(url: url)
                 request.timeoutInterval = 90
                 request.allowsCellularAccess = allowsCellular
                 request.setValue("*/*", forHTTPHeaderField: "Accept")
                 let task = session.downloadTask(with: request)
-                task.taskDescription = segment.descriptor
+                task.taskDescription = "\(ratingKey)|\(local)|\(job.token)"
                 task.resume()
+                enqueued += 1
             }
-            MidgarLog.notice("Enqueued \(pending.count) background segment tasks", category: .persistence)
+            MidgarLog.notice("Enqueued \(enqueued) background segment tasks", category: .persistence)
         }
     }
 
