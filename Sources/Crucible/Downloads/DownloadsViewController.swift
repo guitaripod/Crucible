@@ -564,9 +564,3 @@ final class DownloadsViewController: UICollectionViewController {
         playerCoordinator = OfflinePlayback.start(item, api: api, from: self)
     }
 }
-
-private extension Array {
-    subscript(safe index: Int) -> Element? {
-        indices.contains(index) ? self[index] : nil
-    }
-}

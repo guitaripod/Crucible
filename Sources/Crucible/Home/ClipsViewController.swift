@@ -360,9 +360,3 @@ final class ClipsViewController: UIViewController, UICollectionViewDelegate {
         return true
     }
 }
-
-private extension Array {
-    subscript(safe index: Int) -> Element? {
-        indices.contains(index) ? self[index] : nil
-    }
-}
