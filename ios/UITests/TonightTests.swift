@@ -1,7 +1,8 @@
 import XCTest
 
 /// Tonight I have on Home, against the mock Plex server named in `CRUCIBLE_PHONE_MOCK` (`tv.sh mock-up` prints it), whose
-/// Continue Watching leaves 17, 72, 7 and 47 minutes and whose Up Next episodes run 45, 52, 56 and 26 minutes.
+/// Continue Watching leaves 17, 72, 7 and 47 minutes and whose Up Next episodes run 45, 52, 56 and 26 minutes. Every launch puts
+/// the mock's library back as seeded first: a player test before it leaves its titles elsewhere, and the minutes then differ.
 @MainActor
 final class TonightTests: XCTestCase {
     override func setUp() {
@@ -18,6 +19,7 @@ final class TonightTests: XCTestCase {
         guard let mock = ProcessInfo.processInfo.environment["CRUCIBLE_PHONE_MOCK"] else {
             throw XCTSkip("Needs the mock server named in CRUCIBLE_PHONE_MOCK")
         }
+        if let url = URL(string: mock + "/mock/reset") { _ = Self.fetch(url) }
         if let url = URL(string: mock + "/mock/env?reset=1" + mockSettings) { _ = Self.fetch(url) }
         let app = IOSTest.launch(extraEnvironment: ["CRUCIBLE_PHONE_MOCK": mock, "CRUCIBLE_PLEXTV": mock, "CRUCIBLE_TONIGHT": tonight])
         if !IOSTest.element(app, "home.tonight").waitForExistence(timeout: 90) { IOSTest.capture("launch", in: self) }
