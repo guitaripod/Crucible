@@ -221,7 +221,7 @@ final class DemoTests: TVTestCase {
         YouNavigation.moveFocus(app, to: "you.leaveDemo", limit: 30)
         XCTAssertFalse(element(app, "you.signOut").exists, "Sign Out is replaced by Leave the Demo")
         XCTAssertFalse(element(app, "you.server").exists, "Server & Connection is hidden while the demo runs")
-        YouNavigation.moveFocusUp(app, to: "you.demo")
+        YouNavigation.moveFocusUp(app, to: "you.demo", limit: 30)
 
         TVTest.remote.press(.select)
         XCTAssertTrue(element(app, "demo.step.play").waitForExistence(timeout: 15))
