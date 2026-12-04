@@ -2,7 +2,9 @@ import XCTest
 
 /// Drives the system player through the mock server. Playback starts from the `crucible://play/<id>`
 /// link, the same seam Top Shelf uses. States are reached like this:
-/// - pre-roll: `CRUCIBLE_PLAYER_HOLD` (DEBUG only) delays the stream resolve so the pre-roll stays up;
+/// - pre-roll: `CRUCIBLE_PLAYER_HOLD` (DEBUG only) delays the stream resolve so the pre-roll stays up, with `CRUCIBLE_INSTANT=0`:
+///   a started title is the first in Continue Watching, where Home's focus lands at launch, so Instant Start would have it
+///   loaded before the link plays it and the player would open on its picture with no pre-roll at all;
 /// - a resolve that fails once: `CRUCIBLE_PLAYER_FAIL_RESOLVE_ONCE=<ratingKey>` (DEBUG only) makes that item's first
 ///   resolve fail with a connection error, so Retry can be tested without racing other requests;
 /// - resume: the item's progress is written to the mock with a `/:/timeline` call before the link;
@@ -20,7 +22,7 @@ import XCTest
 final class PlayerTests: PlayerTestCase {
     func testMoviePlaysFromPreRollToTransportBarAndBack() {
         setProgress(Self.movie, seconds: 1)
-        let app = launch(playing: Self.movie, environment: ["CRUCIBLE_PLAYER_HOLD": "6"])
+        let app = launch(playing: Self.movie, environment: ["CRUCIBLE_PLAYER_HOLD": "6", "CRUCIBLE_INSTANT": "0"])
         let waiting = app.otherElements["player.preroll"].waitForExistence(timeout: 60)
         TVTest.capture("01-preroll", in: self)
         XCTAssertTrue(waiting)
@@ -340,7 +342,7 @@ final class PlayerTests: PlayerTestCase {
         setProgress(Self.episode, seconds: 1)
         let app = launch(
             playing: Self.episode,
-            environment: ["CRUCIBLE_PLAYER_HOLD": "4", "CRUCIBLE_PLAYER_FAIL_RESOLVE_ONCE": Self.episode]
+            environment: ["CRUCIBLE_PLAYER_HOLD": "4", "CRUCIBLE_PLAYER_FAIL_RESOLVE_ONCE": Self.episode, "CRUCIBLE_INSTANT": "0"]
         )
         XCTAssertTrue(app.otherElements["player.preroll"].waitForExistence(timeout: 60))
         let alert = app.alerts["Playback Error"]

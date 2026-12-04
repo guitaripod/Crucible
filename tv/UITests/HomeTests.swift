@@ -266,8 +266,9 @@ final class HomeTests: TVTestCase {
         XCTAssertEqual(header.frame.minY, restingTop, accuracy: 2, "with focus on the first rail, whichever it is, the hero is fully back in view")
     }
 
+    /// Instant Start is off: the focused card would otherwise be loaded ahead, and Select would open its picture with no pre-roll.
     func testSelectPlaysOrOpensDetailPerRailAndBackRestoresFocus() {
-        launchHome(extraEnvironment: ["CRUCIBLE_PLAYER_HOLD": "20"])
+        launchHome(extraEnvironment: ["CRUCIBLE_PLAYER_HOLD": "20", "CRUCIBLE_INSTANT": "0"])
         focusFirstContinueWatching()
 
         TVTest.remote.press(.select)
