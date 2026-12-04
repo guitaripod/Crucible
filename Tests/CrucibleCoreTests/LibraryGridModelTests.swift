@@ -5,7 +5,7 @@ import FoundationNetworking
 import Testing
 @testable import CrucibleCore
 
-final class LibraryStubProtocol: URLProtocol, @unchecked Sendable {
+final class LibraryStubProtocol: StubURLProtocol, @unchecked Sendable {
     struct Reply {
         var status = 200
         var body = #"{"MediaContainer":{}}"#
@@ -73,11 +73,13 @@ final class LibraryStubProtocol: URLProtocol, @unchecked Sendable {
     private func deliver(_ reply: Reply, for request: URLRequest) {
         delivery.lock()
         defer { delivery.unlock() }
-        guard !stopped, task?.state == .running, let url = request.url, let client else { return }
+        guard !stopped, task?.state == .running, let url = request.url else { return }
         let response = HTTPURLResponse(url: url, statusCode: reply.status, httpVersion: nil, headerFields: nil)!
-        client.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client.urlProtocol(self, didLoad: Data(reply.body.utf8))
-        client.urlProtocolDidFinishLoading(self)
+        answerOnce { client in
+            client.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client.urlProtocol(self, didLoad: Data(reply.body.utf8))
+            client.urlProtocolDidFinishLoading(self)
+        }
     }
 
     /// Waits out a reply being delivered, so a cancelled task is never answered afterwards (swift-corelibs-foundation

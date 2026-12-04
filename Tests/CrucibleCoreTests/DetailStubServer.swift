@@ -98,7 +98,7 @@ final class DetailStubServer: @unchecked Sendable {
     }
 }
 
-final class StubProtocol: URLProtocol {
+final class StubProtocol: StubURLProtocol {
     override class func canInit(with request: URLRequest) -> Bool {
         DetailStubServer.server(for: request) != nil
     }
@@ -109,19 +109,21 @@ final class StubProtocol: URLProtocol {
 
     override func startLoading() {
         guard let server = DetailStubServer.server(for: request), let url = request.url else {
-            client?.urlProtocol(self, didFailWithError: URLError(.cannotFindHost))
+            answerOnce { $0.urlProtocol(self, didFailWithError: URLError(.cannotFindHost)) }
             return
         }
         let reply = server.answer(request)
         if reply.failsAtTransport {
-            client?.urlProtocol(self, didFailWithError: URLError(.badURL))
+            answerOnce { $0.urlProtocol(self, didFailWithError: URLError(.badURL)) }
             return
         }
         let data = (try? JSONSerialization.data(withJSONObject: reply.body)) ?? Data()
         let response = HTTPURLResponse(url: url, statusCode: reply.status, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/json"])!
-        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: data)
-        client?.urlProtocolDidFinishLoading(self)
+        answerOnce { client in
+            client.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client.urlProtocol(self, didLoad: data)
+            client.urlProtocolDidFinishLoading(self)
+        }
     }
 
     override func stopLoading() {}
