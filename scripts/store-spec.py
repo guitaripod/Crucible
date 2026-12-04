@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.9"
+# dependencies = ["pyyaml"]
+# ///
 """Derive the root-level XcodeGen spec that buildvm archives for the App Store.
 
 buildvm stages a whole checkout, runs `xcodegen generate` on a project.yml at its root and archives a scheme. The iPhone and
