@@ -11,9 +11,12 @@ import UIKit
 /// existing one work from the background, so teardown/updates are never gated by the enabled flag.
 @MainActor
 final class DownloadActivityController {
-    private static let log = Logger(subsystem: "com.guitaripod.crucible", category: "downloads")
+    private nonisolated static let log = Logger(subsystem: "com.guitaripod.crucible", category: "downloads")
 
     private var activity: Activity<DownloadActivityAttributes>?
+    private var isStarting = false
+    private var startGeneration = 0
+    private var contentAfterStart: ActivityContent<DownloadActivityAttributes.ContentState>?
     private var sessionKeys: [String] = []
     private var lastUpdate = Date.distantPast
     private var needsForeground = false
@@ -29,6 +32,7 @@ final class DownloadActivityController {
     /// Duplicate leftovers beyond the first are genuinely stale and are dismissed.
     func endStale() {
         sessionKeys = []
+        forgetStart()
         let surviving = Activity<DownloadActivityAttributes>.activities
         activity = surviving.first
         guard surviving.count > 1 else { return }
@@ -156,17 +160,69 @@ final class DownloadActivityController {
     private func present(_ state: DownloadActivityAttributes.ContentState) {
         let content = ActivityContent(state: state, staleDate: nil)
         if let activity, activity.activityState == .active {
-            let boxedActivity = UncheckedSendable(value: activity)
-            let boxedContent = UncheckedSendable(value: content)
-            Task { await Self.update(boxedActivity, boxedContent) }
+            send(content, to: activity)
             return
         }
-        guard ActivityAuthorizationInfo().areActivitiesEnabled,
-              UIApplication.shared.applicationState != .background else { return }
+        guard !isStarting else {
+            contentAfterStart = content
+            return
+        }
+        guard UIApplication.shared.applicationState != .background else { return }
+        start(with: content)
+    }
+
+    private func send(_ content: ActivityContent<DownloadActivityAttributes.ContentState>, to activity: Activity<DownloadActivityAttributes>) {
+        let boxedActivity = UncheckedSendable(value: activity)
+        let boxedContent = UncheckedSendable(value: content)
+        Task { await Self.update(boxedActivity, boxedContent) }
+    }
+
+    /// Asks ActivityKit for the activity off the main thread: the request is a round trip to the system that held the main thread
+    /// for 38 ms on an iPhone XS, at the moment a batch is queued and its sheet is closing. A sync meanwhile leaves its content to
+    /// be sent once the activity exists, and an end meanwhile ends the activity as soon as it arrives.
+    private func start(with content: ActivityContent<DownloadActivityAttributes.ContentState>) {
+        isStarting = true
+        let generation = startGeneration
+        let boxedContent = UncheckedSendable(value: content)
+        Task {
+            let started = await Self.request(boxedContent)
+            didStart(started.value, generation: generation)
+        }
+    }
+
+    private func didStart(_ started: Activity<DownloadActivityAttributes>?, generation: Int) {
+        guard generation == startGeneration else {
+            if let started {
+                let ending = UncheckedSendable(value: [started])
+                Task { await Self.end(ending) }
+            }
+            return
+        }
+        isStarting = false
+        let latest = contentAfterStart
+        contentAfterStart = nil
+        guard let started else { return }
+        activity = started
+        if let latest { send(latest, to: started) }
+    }
+
+    /// Lets a start still in flight land as stale, so `didStart` ends what it brings instead of adopting it.
+    private func forgetStart() {
+        startGeneration += 1
+        isStarting = false
+        contentAfterStart = nil
+    }
+
+    @concurrent
+    private nonisolated static func request(
+        _ content: UncheckedSendable<ActivityContent<DownloadActivityAttributes.ContentState>>
+    ) async -> UncheckedSendable<Activity<DownloadActivityAttributes>?> {
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return UncheckedSendable(value: nil) }
         do {
-            activity = try Activity.request(attributes: DownloadActivityAttributes(), content: content, pushType: nil)
+            return UncheckedSendable(value: try Activity.request(attributes: DownloadActivityAttributes(), content: content.value, pushType: nil))
         } catch {
-            Self.log.error("Live Activity start failed: \(error.localizedDescription, privacy: .public)")
+            log.error("Live Activity start failed: \(error.localizedDescription, privacy: .public)")
+            return UncheckedSendable(value: nil)
         }
     }
 
@@ -174,6 +230,7 @@ final class DownloadActivityController {
         sessionKeys = []
         lastUpdate = .distantPast
         resetRate()
+        forgetStart()
         guard let activity else { return }
         self.activity = nil
         let ending = UncheckedSendable(value: [activity])
