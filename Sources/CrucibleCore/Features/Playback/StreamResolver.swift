@@ -279,7 +279,9 @@ package enum StreamResolver {
 
     /// Asks the server what it would do with the stream about to start, with the very query the stream uses. A server that
     /// does not answer is not a refusal: the stream starts as it always did.
-    private static func fetchDecision(startURL: URL, token: String) async -> PlaybackDecision? {
+    /// What the server decided for the transcode `startURL` asks for: asked before the stream is opened, as the player does,
+    /// so the server sets the session up for this device and says why when it refuses.
+    package static func fetchDecision(startURL: URL, token: String) async -> PlaybackDecision? {
         guard let url = decisionURL(for: startURL) else { return nil }
         var request = URLRequest(url: url)
         request.timeoutInterval = 8

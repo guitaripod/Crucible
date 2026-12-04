@@ -19,6 +19,7 @@ import UIKit
 /// - `pro` has Crucible Pro arrive for this launch, as after a purchase, so a sealed answer opens where it stands.
 /// - `light` and `dark` pin the appearance for this launch without touching the viewer's setting.
 /// - `scroll` runs the front screen's list to its end and back.
+/// - `clips` opens Clips from Home, `clipnext` moves to the next clip and `clipplay` plays the whole title from the clip's moment.
 /// - `tonight=<budget>` chooses Tonight I have on Home (`any`, `halfHour`, `hour`, `twoHours`), as a tap on its chip does; end a
 ///   walk on a device in real use with `tonight=any`, since the choice otherwise holds until five in the morning.
 /// - `dismiss` closes whatever is presented, and `snapshot=<name>` writes the window.
@@ -143,6 +144,15 @@ enum PhoneDebugWalk {
             player.close()
         case "scroll":
             return scroll(front)
+        case "clips":
+            guard tabBar.open(.home) != nil, let home = tabBar.homeScreen else { return false }
+            home.openClips()
+        case "clipnext":
+            guard let clips = front as? ClipsViewController else { return false }
+            clips.move(by: 1)
+        case "clipplay":
+            guard let clips = front as? ClipsViewController else { return false }
+            clips.playFromHere()
         case "tonight":
             guard let budget = step.argument.flatMap(TonightBudget.init(rawValue:)) else { return false }
             TonightBudgetStore.set(budget)
@@ -254,7 +264,7 @@ enum PhoneDebugWalk {
     /// Writes the window as it stands to `Library/Logs/<name>.png`. The frame watch reports first and leaves the drawing out
     /// of the next stretch, so it is not held against the app.
     private static func snapshot(_ name: String, of tabBar: TabBarController) -> Bool {
-        guard let window = PlayerCoordinator.current?.playerVC?.view.window ?? tabBar.view.window else { return false }
+        guard let window = PlayerCoordinator.current?.playerVC?.view.window ?? front(of: tabBar).view.window ?? tabBar.view.window else { return false }
         PhoneFrameWatch.shared.report("until \(name)")
         let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: false)

@@ -36,6 +36,11 @@ final class TVHomeActions {
         TVScreens.play(env, request: request, from: screen)
     }
 
+    /// Plays `media` from `seconds` into it, the way Clips starts a title at the scene that was on screen.
+    func play(_ media: PlexMetadata, at seconds: Double, from screen: UIViewController) {
+        TVScreens.play(env, request: TVPlaybackRequest(item: media, resumeSeconds: seconds), from: screen)
+    }
+
     func openDetail(_ media: PlexMetadata, from screen: UIViewController) {
         let destination: UIViewController
         switch HomeMediaRules.detailRoute(for: media) {

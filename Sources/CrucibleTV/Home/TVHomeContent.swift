@@ -28,6 +28,7 @@ enum TVHomeItem: Hashable {
     case release(String)
     case missingNext(String)
     case week
+    case clips
     case whatToWatch
     case surprise
     case showEverything

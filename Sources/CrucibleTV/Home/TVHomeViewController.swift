@@ -244,6 +244,9 @@ final class TVHomeViewController: TVScreenViewController {
         let surpriseTile = TVHostCell.registration { [weak self] (_: TVHomeItem) -> UIView in
             self?.makeSurpriseTile() ?? UIView()
         }
+        let clipsTile = TVHostCell.registration { [weak self] (_: TVHomeItem) -> UIView in
+            self?.makeClipsTile() ?? UIView()
+        }
         let whatToWatchTile = TVHostCell.registration { [weak self] (_: TVHomeItem) -> UIView in
             self?.makeWhatToWatchTile() ?? UIView()
         }
@@ -283,6 +286,8 @@ final class TVHomeViewController: TVScreenViewController {
                 cell.accessibilityIdentifier = "home.release.\(release?.discoverKey ?? id)"
             case .week:
                 cell = collectionView.dequeueConfiguredReusableCell(using: weekTile, for: indexPath, item: item)
+            case .clips:
+                cell = collectionView.dequeueConfiguredReusableCell(using: clipsTile, for: indexPath, item: item)
             case .whatToWatch:
                 cell = collectionView.dequeueConfiguredReusableCell(using: whatToWatchTile, for: indexPath, item: item)
             case .surprise:
@@ -315,6 +320,39 @@ final class TVHomeViewController: TVScreenViewController {
         tile.accessibilityIdentifier = "home.surprise"
         tile.addAction(UIAction { [weak self] _ in self?.presentSurpriseMenu() }, for: .primaryActionTriggered)
         return atPosterHeight(tile)
+    }
+
+    /// The Clips tile, first after the posters: Select opens the reel of scenes from the library.
+    private func makeClipsTile() -> UIView {
+        let tile = TVHomeSurpriseSurface(symbol: "play.rectangle.on.rectangle", title: ClipsCopy.title, subtitle: ClipsCopy.subtitle, hint: ClipsCopy.subtitle)
+        tile.accessibilityIdentifier = "home.clips"
+        tile.addAction(UIAction { [weak self] _ in self?.openClips() }, for: .primaryActionTriggered)
+        return atPosterHeight(tile)
+    }
+
+    /// Opens the reel over Home. The reel closes itself before Home plays a title or opens its page, so the player never
+    /// rises over a reel still holding its own streams.
+    func openClips() {
+        let feed = feed
+        let clips = TVClipsViewController(
+            env: env,
+            load: { await feed.clips() },
+            onPlay: { [weak self] item, position in
+                guard let self else { return }
+                actions.play(item, at: position, from: self)
+            },
+            onDetails: { [weak self] item in
+                guard let self else { return }
+                actions.openDetail(item, from: self)
+            }
+        )
+        clips.modalPresentationStyle = .fullScreen
+        present(clips, animated: TVMotion.animationsEnabled)
+    }
+
+    /// The tiles that end Recently Added: Clips outside the demo, What to Watch where the hosted brain answers, Surprise Me.
+    private var recentTiles: [TVHomeItem] {
+        (DemoMode.shared.isActive ? [] : [.clips]) + (HostedBrain.isAvailable ? [.whatToWatch, .surprise] : [.surprise])
     }
 
     /// The What to Watch tile beside it: Select asks what the person feels like and picks from their library.
@@ -456,7 +494,7 @@ final class TVHomeViewController: TVScreenViewController {
                 snapshot.appendItems([.week], toSection: .week)
             case .recentlyAdded where !arrangement.recent.isEmpty:
                 snapshot.appendSections([.recentlyAdded])
-                snapshot.appendItems(arrangement.recent.map { .card($0.id, .recentlyAdded) } + (HostedBrain.isAvailable ? [.whatToWatch, .surprise] : [.surprise]), toSection: .recentlyAdded)
+                snapshot.appendItems(arrangement.recent.map { .card($0.id, .recentlyAdded) } + recentTiles, toSection: .recentlyAdded)
             case .watchlistReleases where arrangement.hasContent && !releases.isEmpty:
                 snapshot.appendSections([.watchlistReleases])
                 snapshot.appendItems(releases.map { .release($0.id) }, toSection: .watchlistReleases)

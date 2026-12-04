@@ -2,11 +2,13 @@ import CrucibleCore
 import CrucibleDesign
 import UIKit
 
-/// Home's Tonight I have row: the prompt, or the latest end once a time is chosen, over one chip per time.
+/// Home's Tonight I have row: the prompt, or the latest end once a time is chosen, over one chip per time, with Clips at the
+/// end of the prompt's line, whose scenes keep to the same time.
 struct TonightChoiceConfiguration: UIContentConfiguration {
     var budget = TonightBudget.any
     var now = Date()
     var onSelect: ((TonightBudget) -> Void)?
+    var onClips: (() -> Void)?
 
     func makeContentView() -> UIView & UIContentView {
         TonightChoiceView(configuration: self)
@@ -23,6 +25,7 @@ final class TonightChoiceView: UIView, UIContentView {
     private let captionLabel = UILabel()
     private let captionRow = UIStackView()
     private let chipRow = UIStackView()
+    private let clipsButton = UIButton(configuration: .plain())
     private var chips: [TonightBudget: UIButton] = [:]
     private var captionLeading: NSLayoutConstraint!
     private var rowLeading: NSLayoutConstraint!
@@ -43,6 +46,7 @@ final class TonightChoiceView: UIView, UIContentView {
         super.init(frame: .zero)
         buildCaption()
         buildChips()
+        buildClips()
         captionLeading = captionRow.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Theme.Space.m)
         rowLeading = chipRow.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Theme.Space.m)
         rowTrailing = chipRow.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Theme.Space.m)
@@ -50,8 +54,11 @@ final class TonightChoiceView: UIView, UIContentView {
         NSLayoutConstraint.activate([
             captionRow.topAnchor.constraint(equalTo: topAnchor, constant: Theme.Space.xs),
             captionLeading,
-            captionRow.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -Theme.Space.m),
+            captionRow.trailingAnchor.constraint(lessThanOrEqualTo: clipsButton.leadingAnchor, constant: -Theme.Space.s),
+            clipsButton.trailingAnchor.constraint(equalTo: chipRow.trailingAnchor),
+            clipsButton.centerYAnchor.constraint(equalTo: captionRow.centerYAnchor),
             chipRow.topAnchor.constraint(equalTo: captionRow.bottomAnchor, constant: Theme.Space.xs),
+            chipRow.topAnchor.constraint(greaterThanOrEqualTo: clipsButton.bottomAnchor, constant: Theme.Space.xxs),
             rowLeading,
             rowTrailing,
             chipRow.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -Theme.Space.m),
@@ -117,6 +124,31 @@ final class TonightChoiceView: UIView, UIContentView {
         addSubview(chipRow)
     }
 
+    /// Clips as a quiet text button with its mark, sized to its words, at the end of the prompt's line.
+    private func buildClips() {
+        var config = UIButton.Configuration.plain()
+        config.title = ClipsCopy.title
+        config.image = UIImage(systemName: "play.rectangle.on.rectangle")
+        config.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(textStyle: .footnote, scale: .medium)
+        config.imagePadding = 6
+        config.baseForegroundColor = Theme.Color.accentText
+        config.contentInsets = NSDirectionalEdgeInsets(top: Theme.Space.xxs, leading: Theme.Space.xs, bottom: Theme.Space.xxs, trailing: 0)
+        config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+            var attributes = attributes
+            attributes.font = Theme.Font.scaled(.footnote, 13, .semibold, maximum: 22)
+            return attributes
+        }
+        clipsButton.configuration = config
+        clipsButton.isPointerInteractionEnabled = true
+        clipsButton.accessibilityIdentifier = "home.clips"
+        clipsButton.accessibilityHint = ClipsCopy.subtitle
+        clipsButton.setContentHuggingPriority(.required, for: .horizontal)
+        clipsButton.setContentCompressionResistancePriority(.required, for: .horizontal)
+        clipsButton.translatesAutoresizingMaskIntoConstraints = false
+        clipsButton.addAction(UIAction { [weak self] _ in self?.current.onClips?() }, for: .primaryActionTriggered)
+        addSubview(clipsButton)
+    }
+
     /// One row of four at every everyday text size; a column at the accessibility sizes, where four would not fit across.
     private func fitTextSize() {
         let stacked = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
@@ -129,6 +161,7 @@ final class TonightChoiceView: UIView, UIContentView {
         symbolView.image = UIImage(systemName: budget == .any ? "clock" : "moon.stars.fill")
         captionLabel.text = endsBy ?? TonightCopy.prompt
         captionLabel.textColor = budget == .any ? Theme.Color.labelSecondary : Theme.Color.accentText
+        clipsButton.isHidden = configuration.onClips == nil
         captionRow.accessibilityLabel = endsBy.map { "\(TonightCopy.prompt) \(budget.title). \($0)" } ?? TonightCopy.prompt
         for (choice, chip) in chips {
             var config = FilterChipsView.chipConfiguration(title: choice.title, isSelected: choice == budget)

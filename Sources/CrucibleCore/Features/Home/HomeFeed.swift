@@ -147,6 +147,31 @@ package final class HomeFeed {
         return pick
     }
 
+    /// The Clips feed for what Home holds now, with a fresh look at what was added to the server for titles not seen yet,
+    /// inside tonight's budget. A failed fetch leaves the titles already on Home.
+    package func clips() async -> [LibraryClip] {
+        let arrangement = arrangement
+        var started = arrangement.continueRail
+        var next = arrangement.upNext
+        if let hero = arrangement.hero {
+            if arrangement.heroIsContinue { started.insert(hero, at: 0) } else { next.insert(hero, at: 0) }
+        }
+        var unwatched = arrangement.recent
+        do {
+            let container = try await environment.fetchRecentlyAdded()
+            unwatched = HomeBuckets.visible(container.Metadata ?? [], excluding: environment.excludedLibraries()) + unwatched
+        } catch {
+            MidgarLog.error("Clips fetch failed, using Home's titles: \(error.localizedDescription)", category: .networking)
+        }
+        return LibraryClips.feed(
+            continueWatching: started,
+            upNext: next,
+            unwatched: unwatched,
+            budget: arrangement.budget,
+            day: LibraryClips.day(of: environment.now())
+        )
+    }
+
     @discardableResult
     private func setContent(_ buckets: HomeBuckets) -> HomeBuckets {
         fetched = buckets

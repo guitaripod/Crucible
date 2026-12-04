@@ -39,6 +39,13 @@ final class HomeViewController: UICollectionViewController {
         item.accessibilityIdentifier = "home.whatToWatch"
         return item
     }()
+    private lazy var clipsItem: UIBarButtonItem = {
+        let item = VerticalBar.item(title: ClipsCopy.title, symbol: "play.rectangle.on.rectangle") { [weak self] in
+            self?.openClips()
+        }
+        item.accessibilityIdentifier = "home.bar.clips"
+        return item
+    }()
     private lazy var resumeItem: UIBarButtonItem = {
         let item = VerticalBar.item(title: String(localized: "Resume"), symbol: "play.fill") { [weak self] in
             self?.playHighlightedTitle()
@@ -209,15 +216,20 @@ final class HomeViewController: UICollectionViewController {
     }
 
     /// Anything that moves Continue Watching, Up Next or Recently Added, here or on another device, reloads Home while it or its
-    /// See All grid is on screen; otherwise Home reloads when it next appears, as it always does.
+    /// See All grid is on screen; otherwise Home reloads when it next appears, as it always does, or when Clips closes over it.
     private func followServerState() {
         serverState = ServerStateFollower(isOnScreen: { [weak self] in
             guard let self else { return false }
-            return viewIfLoaded?.window != nil || sectionGrid?.viewIfLoaded?.window != nil
+            return isUncovered || sectionGrid?.viewIfLoaded?.window != nil
         }, refresh: { [weak self] in
             self?.loadData()
             self?.loadWeek()
         })
+    }
+
+    /// Home is in the window and not under Clips, which leaves it there while covering it whole.
+    private var isUncovered: Bool {
+        viewIfLoaded?.window != nil && !(presentedViewController is ClipsViewController)
     }
 
     /// The hero grows with the window, so a resize or a rotation re-measures it. The pass can run inside a snapshot apply, so the
@@ -487,7 +499,11 @@ final class HomeViewController: UICollectionViewController {
 
         let tonightReg = UICollectionView.CellRegistration<UICollectionViewCell, Item> { [weak self] cell, _, _ in
             guard let self else { return }
-            cell.contentConfiguration = TonightChoiceConfiguration(budget: feed.arrangement.budget) { TonightBudgetStore.set($0) }
+            cell.contentConfiguration = TonightChoiceConfiguration(
+                budget: feed.arrangement.budget,
+                onSelect: { TonightBudgetStore.set($0) },
+                onClips: DemoMode.shared.isActive ? nil : { [weak self] in self?.openClips() }
+            )
         }
 
         let nothingFitsReg = UICollectionView.CellRegistration<UICollectionViewCell, Item> { [weak self] cell, _, _ in
@@ -597,11 +613,12 @@ final class HomeViewController: UICollectionViewController {
     /// the top, and in the navigation bar where the bars run across the screen.
     private func updateBarChrome() {
         let vertical = VerticalBar.isPresent(in: traitCollection)
+        let clips = DemoMode.shared.isActive ? [] : [clipsItem]
         var top = [serverMenuItem]
         if HostedBrain.isAvailable, !vertical { top.append(whatToWatchItem) }
         top.append(surpriseMenuItem)
         navigationItem.rightBarButtonItems = top
-        let foot = HostedBrain.isAvailable ? [whatToWatchItem, resumeItem] : [resumeItem]
+        let foot = (HostedBrain.isAvailable ? [whatToWatchItem] : []) + clips + [resumeItem]
         VerticalBar.show(vertical ? foot : nil, on: self)
     }
 
@@ -1005,6 +1022,43 @@ final class HomeViewController: UICollectionViewController {
     func openWhatToWatch() {
         guard !(navigationController?.topViewController is WhatToWatchViewController) else { return }
         navigationController?.pushViewController(WhatToWatchViewController(api: api), animated: true)
+    }
+
+    /// Opens Clips over Home, cut from what Home holds now and what was just added to the server. A clip's title plays, or
+    /// its page opens, here once the feed has closed.
+    func openClips() {
+        guard presentedViewController == nil else { return }
+        leadRest.moved(onto: nil)
+        let feed = feed
+        let clips = ClipsViewController(
+            api: api,
+            load: { await feed.clips() },
+            onPlay: { [weak self] item, position in
+                guard let self else { return }
+                playerCoordinator = Theme.quickPlay(api: api, item: item, from: self, resumePosition: position)
+            },
+            onDetails: { [weak self] item in
+                guard let self else { return }
+                HomeMediaActions.openDetail(item, api: api, from: navigationController)
+            },
+            onClose: { [weak self] in
+                Task { @MainActor in self?.clipsDidClose() }
+            }
+        )
+        present(clips, animated: true)
+    }
+
+    /// Clips covers Home without taking it off the screen, so Home is never told it appeared again: its close counts the visit,
+    /// reads a change the server announced meanwhile and warms the title Home leads with, as an appearance does. It runs once
+    /// the presentation has ended, so a clip's title starting to play finds Home covered and warms nothing.
+    private func clipsDidClose() {
+        MidgarSignals.noteScreen("home")
+        if serverState?.takeStale() == true {
+            loadData()
+            loadWeek()
+        }
+        hasWarmedLead = false
+        warmLead()
     }
 
     func playHighlightedTitle() {
