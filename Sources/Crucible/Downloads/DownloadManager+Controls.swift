@@ -90,12 +90,25 @@ extension DownloadManager {
         let wasWatched = items[idx].isWatched
         items[idx].viewOffsetMs = finished ? items[idx].durationMs : Int(max(0, positionSecs) * 1000)
         if !wasWatched, items[idx].isWatched { scrobbleBestEffort(ratingKey) }
-        if deleteIfWatched, Preferences.deleteWatchedDownloads, items[idx].isWatched {
+        if deleteIfWatched, Preferences.deleteWatchedDownloads || items[idx].deletesWhenWatched == true, items[idx].isWatched {
             delete(ratingKey)
         } else {
             persist()
             emit(.changed)
         }
+    }
+
+    /// Has each of these downloads deleted once it is watched, as Pack for a Trip asks of the titles it packs. Nothing on screen
+    /// shows the mark, so it is saved without telling the observers, which would redraw Downloads in the frame its sheet closes.
+    func deleteWhenWatched(_ ratingKeys: [String]) {
+        var changed = false
+        for key in ratingKeys {
+            guard let idx = index(key), items[idx].deletesWhenWatched != true else { continue }
+            items[idx].deletesWhenWatched = true
+            changed = true
+        }
+        guard changed else { return }
+        persist()
     }
 
     func cellularPreferenceChanged() {

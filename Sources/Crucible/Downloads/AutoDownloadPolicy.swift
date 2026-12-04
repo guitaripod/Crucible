@@ -117,7 +117,7 @@ final class AutoDownloadPolicy {
         for (showKey, setting) in Self.loadAll() where setting.count > 0 {
             guard !Task.isCancelled else { return }
             do {
-                let upcoming = try await upcomingEpisodes(showKey: showKey, count: setting.count, api: api)
+                let upcoming = try await UpcomingEpisodes.load(show: showKey, count: setting.count, api: api)
                 let missing = upcoming.filter { DownloadManager.shared.item(for: $0.id) == nil }
                 guard !missing.isEmpty else { continue }
                 let quality = DownloadQuality(rawValue: setting.quality) ?? Preferences.downloadQuality
@@ -138,39 +138,5 @@ final class AutoDownloadPolicy {
         default:
             return false
         }
-    }
-
-    /// The first `count` unwatched episodes after the last watched one. Seasons that are fully watched
-    /// only reset the window, and seasons with nothing watched are not fetched once the window is full.
-    private func upcomingEpisodes(showKey: String, count: Int, api: APIClient) async throws -> [PlexMetadata] {
-        await api.invalidate(ratingKey: showKey)
-        let seasonContainer = try await api.requestContainer(.children(ratingKey: showKey))
-        let seasons = (seasonContainer.Metadata ?? [])
-            .filter { $0.mediaType == "season" && ($0.index ?? 0) > 0 }
-            .sorted { ($0.index ?? 0) < ($1.index ?? 0) }
-
-        var window: [PlexMetadata] = []
-        for season in seasons {
-            let leaves = season.leafCount ?? 0
-            let viewed = season.viewedLeafCount ?? 0
-            if leaves > 0, viewed >= leaves {
-                window.removeAll()
-                continue
-            }
-            if viewed == 0, window.count >= count { continue }
-            await api.invalidate(ratingKey: season.id)
-            let container = try await api.requestContainer(.children(ratingKey: season.id))
-            let episodes = (container.Metadata ?? [])
-                .filter { $0.mediaType == "episode" }
-                .sorted { ($0.index ?? 0) < ($1.index ?? 0) }
-            for episode in episodes {
-                if episode.isWatched {
-                    window.removeAll()
-                } else {
-                    window.append(episode)
-                }
-            }
-        }
-        return Array(window.prefix(count))
     }
 }

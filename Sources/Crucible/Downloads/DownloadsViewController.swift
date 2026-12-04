@@ -38,6 +38,17 @@ final class DownloadsViewController: UICollectionViewController {
 
     /// Set when presented modally (offline launch fallback); survives the edit-mode item swaps.
     var closeItem: UIBarButtonItem?
+    private lazy var packItem: UIBarButtonItem = {
+        let item = UIBarButtonItem(image: UIImage(systemName: "suitcase.rolling"), primaryAction: UIAction { [weak self] _ in self?.openTripPack() })
+        item.accessibilityLabel = TripPackCopy.title
+        item.accessibilityIdentifier = "downloads.pack"
+        return item
+    }()
+    private lazy var packFootItem: UIBarButtonItem = {
+        let item = VerticalBar.item(title: TripPackCopy.title, symbol: "suitcase.rolling") { [weak self] in self?.openTripPack() }
+        item.accessibilityIdentifier = "downloads.pack.foot"
+        return item
+    }()
 
     init(api: APIClient) {
         self.api = api
@@ -64,7 +75,16 @@ final class DownloadsViewController: UICollectionViewController {
         collectionView.collectionViewLayout = makeLayout()
         configureDataSource()
         configureMultiSelect()
+        VerticalBar.observe(self) { (controller: DownloadsViewController) in
+            controller.updateNavItems(hasItems: !DownloadManager.shared.items.isEmpty)
+        }
         DownloadManager.shared.bootstrap()
+    }
+
+    /// Pack for a Trip, over Downloads.
+    func openTripPack() {
+        multiSelect.setEditing(false)
+        present(TripPackViewController.sheet(api: api), animated: true)
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -302,6 +322,10 @@ final class DownloadsViewController: UICollectionViewController {
             config.secondaryText = String(localized: "Movies and episodes you download appear here, ready to watch offline.")
             config.secondaryTextProperties.font = Theme.Font.subheadline
             config.secondaryTextProperties.color = Theme.Color.labelSecondary
+            var pack = ThemeButton.primaryConfiguration(title: TripPackCopy.title, symbol: "suitcase.rolling")
+            pack.buttonSize = .medium
+            config.button = pack
+            config.buttonProperties.primaryAction = UIAction { [weak self] _ in self?.openTripPack() }
             contentUnavailableConfiguration = config
         } else {
             contentUnavailableConfiguration = nil
@@ -309,9 +333,11 @@ final class DownloadsViewController: UICollectionViewController {
     }
 
     private func updateNavItems(hasItems: Bool) {
+        defer { updateBarChrome() }
+        let packsInNavigation = !VerticalBar.isPresent(in: traitCollection)
         guard hasItems else {
             navigationItem.leftBarButtonItem = closeItem
-            navigationItem.rightBarButtonItems = nil
+            navigationItem.rightBarButtonItems = packsInNavigation ? [packItem] : nil
             return
         }
         if multiSelect.isEditing {
@@ -329,7 +355,13 @@ final class DownloadsViewController: UICollectionViewController {
         ])
         let menuButton = UIBarButtonItem(image: UIImage(systemName: "ellipsis"), menu: menu)
         menuButton.accessibilityLabel = String(localized: "More")
-        navigationItem.rightBarButtonItems = [multiSelect.barButton, menuButton]
+        navigationItem.rightBarButtonItems = [multiSelect.barButton, menuButton] + (packsInNavigation ? [packItem] : [])
+    }
+
+    /// With a vertical bar Pack for a Trip sits at the bar's foot, unless choosing downloads has the toolbar for Delete.
+    private func updateBarChrome() {
+        guard !multiSelect.isEditing else { return }
+        VerticalBar.show(VerticalBar.isPresent(in: traitCollection) ? [.flexibleSpace(), packFootItem] : nil, on: self)
     }
 
     private func selectionToolbarItems(count: Int) -> [UIBarButtonItem] {

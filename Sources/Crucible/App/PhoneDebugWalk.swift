@@ -20,6 +20,8 @@ import UIKit
 /// - `light` and `dark` pin the appearance for this launch without touching the viewer's setting.
 /// - `scroll` runs the front screen's list to its end and back.
 /// - `clips` opens Clips from Home, `clipnext` moves to the next clip and `clipplay` plays the whole title from the clip's moment.
+/// - `pack` opens Pack for a Trip from Downloads, `packfor=<hours>` chooses how long (3, 6, 12 or 24), `packgo` presses Pack and
+///   `unpack` deletes every download, so a walk can pack again from empty.
 /// - `tonight=<budget>` chooses Tonight I have on Home (`any`, `halfHour`, `hour`, `twoHours`), as a tap on its chip does; end a
 ///   walk on a device in real use with `tonight=any`, since the choice otherwise holds until five in the morning.
 /// - `dismiss` closes whatever is presented, and `snapshot=<name>` writes the window.
@@ -153,6 +155,17 @@ enum PhoneDebugWalk {
         case "clipplay":
             guard let clips = front as? ClipsViewController else { return false }
             clips.playFromHere()
+        case "pack":
+            guard let downloads = tabBar.open(.downloads)?.topViewController as? DownloadsViewController else { return false }
+            downloads.openTripPack()
+        case "packfor":
+            guard let pack = front as? TripPackViewController, let length = step.argument.flatMap(Int.init).flatMap(TripPack.Length.init) else { return false }
+            pack.debugChoose(length)
+        case "packgo":
+            guard let pack = front as? TripPackViewController else { return false }
+            pack.debugPack()
+        case "unpack":
+            DownloadManager.shared.deleteAll()
         case "tonight":
             guard let budget = step.argument.flatMap(TonightBudget.init(rawValue:)) else { return false }
             TonightBudgetStore.set(budget)

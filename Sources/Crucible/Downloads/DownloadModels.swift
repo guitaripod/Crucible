@@ -60,6 +60,8 @@ struct DownloadItem: Codable, Sendable {
     var completedAt: Date?
     var viewOffsetMs: Int
     var markers: [StoredMarker]
+    /// Deleted once watched whatever the Delete Watched Downloads setting says, as Pack for a Trip's titles are.
+    var deletesWhenWatched: Bool? = nil
 
     var id: String { ratingKey }
 
