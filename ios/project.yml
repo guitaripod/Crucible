@@ -23,7 +23,7 @@ packages:
     from: 7.0.0
   MidgarKit:
     url: https://github.com/guitaripod/MidgarKit.git
-    exactVersion: 4.9.3
+    exactVersion: 4.10.1
 targets:
   CrucibleApp:
     type: application
@@ -67,6 +67,8 @@ targets:
         product: MidgarCore
       - package: MidgarKit
         product: MidgarUI
+      - package: MidgarKit
+        product: MidgarStage
       - target: CrucibleWidgetsExt
         embed: true
         codeSign: true

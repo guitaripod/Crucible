@@ -15,7 +15,9 @@ import UIKit
 /// - `whattowatch` opens What to Watch from Home; `ask=<n>` asks its example n, `ask=<words>` those words (a comma ends a step).
 /// - `show=<rating key>` opens that show's page, `previouslyon` its recap sheet, and `write` has the recap written.
 /// - `unseal` reaches for the sealed part of the answer on screen, which opens the paywall.
+/// - `paywall` opens the Crucible Pro sheet over whatever is in front, as the Crucible Pro row of You does.
 /// - `pro` has Crucible Pro arrive for this launch, as after a purchase, so a sealed answer opens where it stands.
+/// - `light` and `dark` pin the appearance for this launch without touching the viewer's setting.
 /// - `scroll` runs the front screen's list to its end and back.
 /// - `dismiss` closes whatever is presented, and `snapshot=<name>` writes the window.
 /// - `playlead` plays the title Home leads with, `title=<rating key>` opens a film's or (`title=<rating key>:episode`) an
@@ -108,8 +110,14 @@ enum PhoneDebugWalk {
             } else {
                 return false
             }
+        case "paywall":
+            PaywallPresenter.showOffer(from: front)
         case "pro":
             ProAccess.shared.apply(.pro(ProEntitlement(kind: .lifetime, productIdentifier: "debug.walk")))
+        case "light":
+            tabBar.view.window?.overrideUserInterfaceStyle = .light
+        case "dark":
+            tabBar.view.window?.overrideUserInterfaceStyle = .dark
         case "playlead":
             guard tabBar.open(.home) != nil, let home = tabBar.homeScreen else { return false }
             home.playHighlightedTitle()

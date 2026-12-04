@@ -2,6 +2,7 @@ import AVFoundation
 import CrucibleCore
 import CrucibleDesign
 import MidgarCore
+import MidgarStage
 import UIKit
 
 public final class TVAppDelegate: UIResponder, UIApplicationDelegate {
@@ -18,6 +19,7 @@ public final class TVAppDelegate: UIResponder, UIApplicationDelegate {
         #endif
         WelcomeLedger.shared.settleAtLaunch()
         ServerRouteMonitor.shared.start()
+        MidgarHeroRenderer.prepare()
         Self.followAppActivity()
         return true
     }

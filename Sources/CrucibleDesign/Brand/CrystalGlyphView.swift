@@ -26,6 +26,13 @@ package final class GradientHostView: UIView {
 /// a hot core, with a soft ambient glow behind it.
 package final class CrystalGlyphView: UIView {
     package static let canvas = UIColor(red: 0.094, green: 0.094, blue: 0.094, alpha: 1)
+    /// The crystal's own ambers: its body from the lit facet to the one in shade, then its ambient glow. A stage that hangs the
+    /// crystal is lit in them.
+    package static let molten: [UInt32] = [0xFF9E40, 0xED731A, 0x8C3D0F, 0xFF730D]
+    /// The same ambers a shade deeper, which hold their own against a light canvas.
+    package static let moltenOnLight: [UInt32] = [0xED731A, 0xD9600F, 0x8C3D0F, 0xFF730D]
+    /// How far past its outline the crystal's picture reaches, as a share of the glyph's side, to keep the glow of its edges.
+    private static let pictureMargin: CGFloat = 0.09
 
     private let ambient = CAGradientLayer()
     private let body = CAGradientLayer()
@@ -49,20 +56,13 @@ package final class CrystalGlyphView: UIView {
         accessibilityLabel = brandName
 
         ambient.type = .radial
-        ambient.colors = [
-            UIColor(red: 1, green: 0.45, blue: 0.05, alpha: 0.55).cgColor,
-            UIColor(red: 1, green: 0.45, blue: 0.05, alpha: 0.12).cgColor,
-            UIColor.clear.cgColor,
-        ]
+        let glow = UIColor(hex: Self.molten[3])
+        ambient.colors = [glow.withAlphaComponent(0.55).cgColor, glow.withAlphaComponent(0.12).cgColor, UIColor.clear.cgColor]
         ambient.locations = [0, 0.45, 1]
         ambient.startPoint = CGPoint(x: 0.5, y: 0.5)
         ambient.endPoint = CGPoint(x: 1, y: 1)
 
-        body.colors = [
-            UIColor(red: 1.0, green: 0.62, blue: 0.25, alpha: 1).cgColor,
-            UIColor(red: 0.93, green: 0.45, blue: 0.10, alpha: 1).cgColor,
-            UIColor(red: 0.55, green: 0.24, blue: 0.06, alpha: 1).cgColor,
-        ]
+        body.colors = Self.molten.prefix(3).map { UIColor(hex: $0).cgColor }
         body.locations = [0, 0.5, 1]
         body.startPoint = CGPoint(x: 0.15, y: 0.1)
         body.endPoint = CGPoint(x: 0.85, y: 0.95)
@@ -136,6 +136,28 @@ package final class CrystalGlyphView: UIView {
         coreMask.frame = core.bounds
         coreMask.path = UIBezierPath(ovalIn: core.bounds).cgPath
         CATransaction.commit()
+    }
+
+    /// The crystal drawn once on a clear ground and cropped to its outline, for a stage that lights it itself: its ambient glow
+    /// is left out. `side` is the glyph's size in points, which sets how heavy its edges are, and `scale` the pixels per point.
+    package static func picture(side: CGFloat = 96, scale: CGFloat = 6) -> CGImage? {
+        let glyph = CrystalGlyphView(frame: CGRect(x: 0, y: 0, width: side, height: side))
+        glyph.ambient.isHidden = true
+        glyph.layoutIfNeeded()
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = scale
+        format.opaque = false
+        format.preferredRange = .standard
+        let drawn = UIGraphicsImageRenderer(size: glyph.bounds.size, format: format).image { context in
+            glyph.layer.render(in: context.cgContext)
+        }
+        let across = outline.map(\.x), down = outline.map(\.y)
+        guard let left = across.min(), let right = across.max(), let top = down.min(), let bottom = down.max() else { return nil }
+        let pixels = side * scale
+        let frame = CGRect(x: left, y: top, width: right - left, height: bottom - top).insetBy(dx: -pictureMargin, dy: -pictureMargin)
+        return drawn.cgImage?.cropping(to: CGRect(
+            x: frame.minX * pixels, y: frame.minY * pixels, width: frame.width * pixels, height: frame.height * pixels
+        ).integral)
     }
 
     package func startBreathing() {

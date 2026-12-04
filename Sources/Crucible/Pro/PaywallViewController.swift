@@ -1,14 +1,20 @@
 import CrucibleCore
 import CrucibleDesign
 import MidgarCore
+import MidgarStage
 @preconcurrency import UIKit
 
 /// The Crucible Pro sheet. It draws `PaywallModel` and nothing else: every phase, notice and busy state comes from the model,
 /// and a finished model either dismisses the sheet with the pending action unlocked or leaves it as it was.
-final class PaywallViewController: UIViewController, UISheetPresentationControllerDelegate {
+final class PaywallViewController: UIViewController, UISheetPresentationControllerDelegate, UIScrollViewDelegate {
     static func present(_ request: PaywallRequest, from presenter: UIViewController, completion: @escaping @MainActor (Bool) -> Void) {
         let controller = PaywallViewController(model: PaywallModel(request: request), facts: .live, completion: completion)
         presenter.present(controller, animated: true)
+    }
+
+    private enum Layout {
+        static let closeInset: CGFloat = 20
+        static let closeSide: CGFloat = 36
     }
 
     private let model: PaywallModel
@@ -17,17 +23,21 @@ final class PaywallViewController: UIViewController, UISheetPresentationControll
     private var didComplete = false
     private var dismissedBySystem = false
     private var didStart = false
+    private var isCelebrating = false
+    private var stageTask: Task<Void, Never>?
     private var proObservation: ProObservation?
     private var renderedPhase: PaywallModel.Phase?
     private var shownNotice: PaywallModel.Notice?
     private var cards: [String: PaywallOfferCardView] = [:]
 
     private let rootStack = UIStackView()
-    private let closeButton = ThemeButton.icon(symbol: "xmark", label: String(localized: "Close", comment: "Accessibility label of the close button on the paywall"), size: 36)
+    private let lid = PaywallLid()
+    private let closeButton = ThemeButton.icon(symbol: "xmark", label: String(localized: "Close", comment: "Accessibility label of the close button on the paywall"), size: Layout.closeSide)
     private let noticeBanner = PaywallNoticeBannerView()
     private let scrollView = UIScrollView()
     private let contentStack = UIStackView()
-    private let glyph = CrystalGlyphView()
+    private let stage = MidgarHeroView(look: PaywallStage.look)
+    private lazy var stageHeight = stage.heightAnchor.constraint(equalToConstant: PaywallStage.height(inSheet: view.bounds.height))
     private let subtitleLabel = UILabel()
     private let offersStack = UIStackView()
     private let footerContainer = UIView()
@@ -76,11 +86,13 @@ final class PaywallViewController: UIViewController, UISheetPresentationControll
             self?.model.start()
         }
         render(model.state, animated: false)
+        stageTask = PaywallStage.raise(on: stage)
     }
 
-    override func viewWillAppear(_ animated: Bool) {
-        super.viewWillAppear(animated)
-        if !UIAccessibility.isReduceMotionEnabled { glyph.startBreathing() }
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        let height = PaywallStage.height(inSheet: view.bounds.height)
+        if stageHeight.constant != height { stageHeight.constant = height }
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -93,7 +105,12 @@ final class PaywallViewController: UIViewController, UISheetPresentationControll
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
-        glyph.stopBreathing()
+        stageTask?.cancel()
+    }
+
+    func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        stage.isOutOfSight = scrollView.contentOffset.y > stage.frame.maxY + stage.bleed.bottom
+        lid.cover(scrolled: scrollView.contentOffset.y + scrollView.adjustedContentInset.top)
     }
 
     override func accessibilityPerformEscape() -> Bool {
@@ -116,16 +133,47 @@ final class PaywallViewController: UIViewController, UISheetPresentationControll
             completion(unlocked)
             return
         }
-        dismiss(animated: true) { completion(unlocked) }
+        guard unlocked, renderedPhase?.isReady == true, view.window != nil, let watch = MidgarHeroView.celebrationWorthWatching else {
+            dismiss(animated: true) { completion(unlocked) }
+            return
+        }
+        celebrate(for: watch) { completion(unlocked) }
+    }
+
+    /// Pro arrived while the plans were on screen: the stage celebrates, and the sheet stays where it is until that has been
+    /// seen. `completion` runs once the sheet is gone, or at once when it went another way in the meantime.
+    private func celebrate(for watch: Duration, completion: @escaping @MainActor () -> Void) {
+        isCelebrating = true
+        isModalInPresentation = true
+        closeButton.isEnabled = false
+        view.isUserInteractionEnabled = false
+        stage.isOutOfSight = false
+        scrollView.setContentOffset(CGPoint(x: 0, y: -scrollView.adjustedContentInset.top), animated: true)
+        stage.celebrate()
+        Task { [weak self] in
+            try? await Task.sleep(for: watch)
+            guard let self, !self.dismissedBySystem, self.presentingViewController != nil else {
+                completion()
+                return
+            }
+            self.dismiss(animated: true, completion: completion)
+        }
+    }
+
+    /// Chooses a plan by hand. The stage answers a change of plan with a pulse of light.
+    private func choose(_ offerID: String) {
+        let previous = model.state.selectedOfferID
+        model.select(offerID)
+        if model.state.selectedOfferID != previous { stage.pulse() }
     }
 
     // MARK: - Layout
 
+    /// The scroll view starts at the sheet's top edge and nothing opaque lies over it there: the close button floats, the lid
+    /// is clear until the content has scrolled, and a notice sits between the content and the buttons. That leaves the
+    /// stage's light free to reach the top of the sheet.
     private func buildLayout() {
         closeButton.addAction(UIAction { [weak self] _ in self?.model.cancel() }, for: .primaryActionTriggered)
-        let topBar = UIStackView(arrangedSubviews: [UIView(), closeButton])
-        topBar.isLayoutMarginsRelativeArrangement = true
-        topBar.layoutMargins = UIEdgeInsets(top: 20, left: 16, bottom: 0, right: 16)
 
         noticeBanner.onDismiss = { [weak self] in self?.model.dismissNotice() }
         noticeBanner.isHidden = true
@@ -136,12 +184,13 @@ final class PaywallViewController: UIViewController, UISheetPresentationControll
 
         scrollView.alwaysBounceVertical = false
         scrollView.showsVerticalScrollIndicator = false
+        scrollView.delegate = self
         scrollView.translatesAutoresizingMaskIntoConstraints = false
 
         contentStack.axis = .vertical
         contentStack.spacing = 18
         contentStack.isLayoutMarginsRelativeArrangement = true
-        contentStack.layoutMargins = UIEdgeInsets(top: 4, left: 20, bottom: 24, right: 20)
+        contentStack.layoutMargins = UIEdgeInsets(top: PaywallStage.bleed.top, left: 20, bottom: 24, right: 20)
         contentStack.translatesAutoresizingMaskIntoConstraints = false
         scrollView.addSubview(contentStack)
         NSLayoutConstraint.activate([
@@ -160,28 +209,34 @@ final class PaywallViewController: UIViewController, UISheetPresentationControll
         buildFooter()
 
         rootStack.axis = .vertical
-        rootStack.addArrangedSubview(topBar)
-        rootStack.addArrangedSubview(noticeWrap)
         rootStack.addArrangedSubview(scrollView)
+        rootStack.addArrangedSubview(noticeWrap)
         rootStack.addArrangedSubview(footerContainer)
         rootStack.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(rootStack)
+        lid.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(lid)
+        closeButton.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(closeButton)
         NSLayoutConstraint.activate([
             rootStack.topAnchor.constraint(equalTo: view.topAnchor),
             rootStack.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             rootStack.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             rootStack.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            lid.topAnchor.constraint(equalTo: view.topAnchor),
+            lid.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            lid.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            lid.heightAnchor.constraint(equalToConstant: Layout.closeInset + Layout.closeSide + 8),
+            closeButton.topAnchor.constraint(equalTo: view.topAnchor, constant: Layout.closeInset),
+            closeButton.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -16),
         ])
     }
 
+    /// The stage with the name and the reason under it. The stage scrolls with them, and its light reaches the sheet's top and
+    /// sides, under the close button that floats over it.
     private func makeHeader() -> UIView {
-        glyph.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            glyph.widthAnchor.constraint(equalToConstant: 64),
-            glyph.heightAnchor.constraint(equalToConstant: 64),
-        ])
-        let glyphRow = UIStackView(arrangedSubviews: [UIView(), glyph, UIView()])
-        glyphRow.distribution = .equalCentering
+        stage.bleed = PaywallStage.bleed
+        stageHeight.isActive = true
 
         let title = UILabel()
         let productName = "Crucible Pro"
@@ -200,10 +255,10 @@ final class PaywallViewController: UIViewController, UISheetPresentationControll
         subtitleLabel.numberOfLines = 0
         subtitleLabel.adjustsFontForContentSizeCategory = true
 
-        let header = UIStackView(arrangedSubviews: [glyphRow, title, subtitleLabel])
+        let header = UIStackView(arrangedSubviews: [stage, title, subtitleLabel])
         header.axis = .vertical
         header.spacing = 6
-        header.setCustomSpacing(10, after: glyphRow)
+        header.setCustomSpacing(2, after: stage)
         return header
     }
 
@@ -322,8 +377,8 @@ final class PaywallViewController: UIViewController, UISheetPresentationControll
     // MARK: - Rendering
 
     private func render(_ state: PaywallModel.State, animated: Bool) {
-        isModalInPresentation = state.isBusy
-        closeButton.isEnabled = !state.isBusy
+        isModalInPresentation = state.isBusy || isCelebrating
+        closeButton.isEnabled = !state.isBusy && !isCelebrating
         renderOffers(state)
         renderPurchaseControls(state)
         renderNotice(state.notice)
@@ -351,7 +406,7 @@ final class PaywallViewController: UIViewController, UISheetPresentationControll
                     card.accessibilityIdentifier = "paywall.offer.\(offer.kind == .lifetime ? "lifetime" : "annual")"
                     card.addAction(UIAction { [weak self] _ in
                         Haptics.selection()
-                        self?.model.select(offer.id)
+                        self?.choose(offer.id)
                     }, for: .touchUpInside)
                     cards[offer.id] = card
                     offersStack.addArrangedSubview(card)
@@ -495,6 +550,11 @@ final class PaywallViewController: UIViewController, UISheetPresentationControll
 private extension PaywallModel.Phase {
     var isUnavailable: Bool {
         if case .unavailable = self { return true }
+        return false
+    }
+
+    var isReady: Bool {
+        if case .ready = self { return true }
         return false
     }
 }

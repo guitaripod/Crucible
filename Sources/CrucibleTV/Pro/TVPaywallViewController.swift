@@ -1,12 +1,16 @@
 import CrucibleCore
 import CrucibleDesign
 import MidgarCore
+import MidgarStage
 import UIKit
 
 /// The Crucible Pro paywall on Apple TV, a full-screen modal driven only by `PaywallModel`: what Pro includes on the left;
-/// on the right the plans (Select chooses one), the separate button that buys the chosen plan, Restore Purchases, the
-/// renewal terms while the annual plan is chosen and a status line. The legal pages are plain text, because tvOS has no links.
+/// on the right the stage with the viewer's posters (`TVPaywallStage`), the plans (Select chooses one), the separate button
+/// that buys the chosen plan, Restore Purchases, the renewal terms while the annual plan is chosen and a status line. The legal
+/// pages are plain text, because tvOS has no links.
 ///
+/// - The stage pulses when focus comes to rest on another plan, and celebrates when Pro arrives while the plans are on screen;
+///   the paywall closes once that has been seen.
 /// - Loading and an unavailable store use the shared `TVStateView`; the unavailable state focuses Retry.
 /// - While the store works, controls dim and ignore Select but stay focusable, so focus never jumps; the button that was
 ///   pressed shows a spinner. A cancelled purchase returns to the ready state without a message.
@@ -27,6 +31,9 @@ final class TVPaywallViewController: UIViewController {
     private let scrollView = UIScrollView()
     private let columns = UIStackView()
     private let stateView = TVStateView()
+    private let stage = MidgarHeroView(look: TVPaywallStage.look)
+    private var stageTask: Task<Void, Never>?
+    private weak var planInFocus: TVPaywallOfferCard?
     private let offersStack = UIStackView()
     private let statusPanel = TVPaywallStatusPanel()
     private let disclosureLabel = UILabel()
@@ -74,6 +81,19 @@ final class TVPaywallViewController: UIViewController {
         model.onChange = { [weak self] state in self?.render(state) }
         model.onFinish = { [weak self] unlocked in self?.finish(unlocked: unlocked) }
         render(model.state)
+        stageTask = TVPaywallStage.raise(on: stage, scale: traitCollection.displayScale)
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        stageTask?.cancel()
+    }
+
+    override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
+        super.didUpdateFocus(in: context, with: coordinator)
+        guard let plan = context.nextFocusedView as? TVPaywallOfferCard, plan !== planInFocus else { return }
+        planInFocus = plan
+        stage.pulse()
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -195,12 +215,30 @@ final class TVPaywallViewController: UIViewController {
     }
 
     /// Success closes the paywall and then hands control back, so the range, the screen or the action the user wanted continues on a screen that is already visible again.
+    /// Passes a press on to the plans unless the sheet has finished, so nothing is bought or restored while the stage celebrates.
+    private func whileOpen(_ act: (PaywallModel) -> Void) {
+        guard !isFinished else { return }
+        act(model)
+    }
+
     private func finish(unlocked: Bool) {
         guard !isFinished else { return }
         isFinished = true
         if unlocked { UIAccessibility.post(notification: .announcement, argument: String(localized: "Crucible Pro is on")) }
         let completion = completion
-        dismiss(animated: TVMotion.animationsEnabled) { completion(unlocked) }
+        guard unlocked, case .ready = renderedPhase, let watch = MidgarHeroView.celebrationWorthWatching else {
+            dismiss(animated: TVMotion.animationsEnabled) { completion(unlocked) }
+            return
+        }
+        stage.celebrate()
+        Task { [weak self] in
+            try? await Task.sleep(for: watch)
+            guard let self, self.presentingViewController != nil else {
+                completion(unlocked)
+                return
+            }
+            self.dismiss(animated: TVMotion.animationsEnabled) { completion(unlocked) }
+        }
     }
 
     private func refocus() {
@@ -217,13 +255,13 @@ final class TVPaywallViewController: UIViewController {
     }
 
     private func makeBuyButton() -> UIButton {
-        let button = TVButton.make(.primary, title: String(localized: "Continue")) { [weak self] in self?.model.purchaseSelected() }
+        let button = TVButton.make(.primary, title: String(localized: "Continue")) { [weak self] in self?.whileOpen { $0.purchaseSelected() } }
         button.accessibilityIdentifier = "paywall.buy"
         return button
     }
 
     private func makeRestoreButton() -> UIButton {
-        let button = TVButton.make(.glass, title: String(localized: "Restore Purchases")) { [weak self] in self?.model.restore() }
+        let button = TVButton.make(.glass, title: String(localized: "Restore Purchases")) { [weak self] in self?.whileOpen { $0.restore() } }
         button.accessibilityIdentifier = "paywall.restore"
         return button
     }
@@ -291,12 +329,29 @@ final class TVPaywallViewController: UIViewController {
         offersStack.spacing = Theme.Space.s
         offersStack.alignment = .fill
 
-        let column = UIStackView(arrangedSubviews: [statusPanel, offersStack, buyButton, restoreButton, disclosurePanel])
+        let column = UIStackView(arrangedSubviews: [makeStageRoom(), offersStack, buyButton, restoreButton, disclosurePanel, statusPanel])
         column.axis = .vertical
         column.alignment = .fill
         column.spacing = Theme.Space.s
         column.setCustomSpacing(Theme.Space.m, after: offersStack)
         return column
+    }
+
+    /// The room the stage takes over the plans. The stage stands on its floor and is taller than it, rising into the margin
+    /// above the columns.
+    private func makeStageRoom() -> UIView {
+        let room = UIView()
+        stage.bleed = TVPaywallStage.bleed
+        stage.translatesAutoresizingMaskIntoConstraints = false
+        room.addSubview(stage)
+        NSLayoutConstraint.activate([
+            room.heightAnchor.constraint(equalToConstant: TVPaywallStage.room),
+            stage.heightAnchor.constraint(equalToConstant: TVPaywallStage.height),
+            stage.bottomAnchor.constraint(equalTo: room.bottomAnchor),
+            stage.leadingAnchor.constraint(equalTo: room.leadingAnchor),
+            stage.trailingAnchor.constraint(equalTo: room.trailingAnchor),
+        ])
+        return room
     }
 
     private func installStateView() {

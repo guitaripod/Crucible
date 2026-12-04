@@ -2,6 +2,7 @@ import AVFoundation
 import CrucibleCore
 import CrucibleIntelligence
 import MidgarCore
+import MidgarStage
 import UIKit
 import UserNotifications
 
@@ -23,6 +24,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         HostedBrain.configureForLaunch()
         Intelligence.configureForLaunch()
         PaywallPresenter.install()
+        MidgarHeroRenderer.prepare()
         DemoCoordinator.shared.install()
         DownloadManager.shared.bootstrap()
         NotificationCoordinator.shared.install()
