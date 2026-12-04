@@ -171,8 +171,11 @@ package final class PlaybackWarmUp {
         cool()
     }
 
+    /// A session whose stream failed to load ahead is no use to the player: handed over, its dead item never reports the failure
+    /// to the player, so the pre-roll stayed up for good instead of the player retrying the title through the transcoder or
+    /// offering Retry. Such a session is given back, and the player starts the title afresh.
     private func isUsable(_ held: Held) -> Bool {
-        !held.session.isSpent && held.since.duration(to: .now) < WarmStartRule.freshness
+        !held.session.isSpent && !held.session.preloadFailed && held.since.duration(to: .now) < WarmStartRule.freshness
     }
 
     /// `CRUCIBLE_INSTANT=0` starts a debug build with Instant Start off without touching the setting, so the same device

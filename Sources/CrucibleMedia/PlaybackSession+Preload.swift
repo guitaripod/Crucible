@@ -62,6 +62,11 @@ extension PlaybackSession {
         preloaded?.currentItem?.status == .readyToPlay && !preloadSeekPending
     }
 
+    /// Whether the stream loaded ahead failed to load, so the preloaded player can never show it.
+    package var preloadFailed: Bool {
+        preloaded?.currentItem?.status == .failed
+    }
+
     /// How far the session has been made ready so far.
     package var warmth: WarmDepth {
         if preloaded != nil { return .loaded }
