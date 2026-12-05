@@ -88,6 +88,8 @@ public final class Window {
     private var repeatDelay: Int32 = 600
     private var repeatTask: Task<Void, Never>?
     private var closed = false
+    private var pumpDepth = 0
+    private var surfaceCloseDeferred = false
     private let listener: SurfaceListener
 
     /// Where frame time goes; `KILN_TRACE=path` writes it out, and the HUD draws it.
@@ -174,7 +176,9 @@ public final class Window {
         fitSwapchain(width: renderer.viewport.width, height: renderer.viewport.height)
         loop.add(fd: surface.fileDescriptor) { [weak self] readable in
             guard let self, let surface = self.surface, !self.closed else { return }
-            if !surface.pump(readable: readable) {
+            let alive = self.pump(surface, readable: readable)
+            guard !self.closed else { return }
+            if !alive {
                 self.delegate?.windowShouldClose(self)
                 return
             }
@@ -185,7 +189,8 @@ public final class Window {
             loop.add(fd: secondary) { [weak self] readable in
                 guard let self, let surface = self.surface, !self.closed else { return }
                 if readable {
-                    _ = surface.pump(readable: false)
+                    _ = self.pump(surface, readable: false)
+                    guard !self.closed else { return }
                     self.checkDisplayColor()
                 }
                 if surface.secondaryFileDescriptor != secondary { self.loop?.remove(fd: secondary) }
@@ -289,7 +294,25 @@ public final class Window {
         contentView.window = nil
         gpu.saveShaderCache()
         swapchain?.release()
-        surface?.close()
+        if pumpDepth > 0 {
+            surfaceCloseDeferred = true
+        } else {
+            surface?.close()
+        }
+    }
+
+    /// Dispatches the display's events. A close one of them asks for (the window's close button) only marks the surface,
+    /// which is let go once the dispatch has returned: freeing the connection inside it left the dispatch flushing freed
+    /// memory, which hung the app on a stale lock.
+    private func pump(_ surface: PlatformWindow, readable: Bool) -> Bool {
+        pumpDepth += 1
+        let alive = surface.pump(readable: readable)
+        pumpDepth -= 1
+        if pumpDepth == 0, surfaceCloseDeferred {
+            surfaceCloseDeferred = false
+            surface.close()
+        }
+        return alive
     }
 
     public func setFullscreen(_ fullscreen: Bool) {
