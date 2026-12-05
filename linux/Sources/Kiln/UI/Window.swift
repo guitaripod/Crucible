@@ -32,6 +32,8 @@ extension WindowDelegate {
 public final class Window {
     public weak var delegate: WindowDelegate?
     public let gpu: GPU
+    /// The window's swapchain on `gpu`, which every titled window shares; nil offscreen.
+    private let swapchain: Swapchain?
     let renderer: SceneRenderer
     private let surface: PlatformWindow?
     public let focus = FocusEngine()
@@ -60,7 +62,7 @@ public final class Window {
     public private(set) var isLeavingFullscreen = false
     public private(set) var hasKeyboardFocus = true
 
-    private var needsDisplay = true
+    var needsDisplay = true
     private var changedSinceFrame = true
     private var rendering = false
     private var waitingForFrame = false
@@ -71,7 +73,7 @@ public final class Window {
     private var animating: [ObjectIdentifier: View] = [:]
     private var parked: [ObjectIdentifier: ParkedView] = [:]
     private var lastShaderSave = Window.now()
-    private var lastFrameTime: Double?
+    var lastFrameTime: Double?
     private var hovered: View?
     private var pressed: (view: View, button: MouseButton)?
     private var pointer: Point?
@@ -119,8 +121,9 @@ public final class Window {
         if let shared {
             gpu = shared
         } else {
-            gpu = try GPU(display: nil, surface: nil)
+            gpu = try GPU()
         }
+        swapchain = nil
         surface = nil
         listener = SurfaceListener()
         self.size = size
@@ -134,8 +137,9 @@ public final class Window {
         attach(contentView)
     }
 
-    /// Opens a toplevel on the session's display (`PlatformWindow.makeForSession`) and its swapchain, then the loop drives
-    /// it. Compiled shaders persist in `shaderCache`, so a launch after the first draws its first frames without compiling.
+    /// Opens a toplevel on the session's display (`PlatformWindow.makeForSession`) and its swapchain, on the device the
+    /// app's other windows draw on (`GPU.windowDevice`) when there is one, then the loop drives it. Compiled shaders persist
+    /// in `shaderCache`, so a launch after the first draws its first frames without compiling.
     public init(title: String, appID: String, loop: EventLoop, contentView: View = View(), shaderCache: URL? = nil) throws(RenderError) {
         guard let surface = PlatformWindow.makeForSession() else { throw .device("no Wayland or X11 display") }
         let listener = SurfaceListener()
@@ -148,7 +152,9 @@ public final class Window {
         scale = Float(surface.scale)
         surfaceSize = size
         outputScale = scale
-        gpu = try surface.makeGPU()
+        let swapchain = try surface.makeSwapchain(sharing: GPU.windowDevice)
+        self.swapchain = swapchain
+        gpu = swapchain.gpu
         if let shaderCache { gpu.useShaderCache(at: shaderCache) }
         renderer = try SceneRenderer(gpu: gpu, width: Int((size.width * scale).rounded()), height: Int((size.height * scale).rounded()))
         renderer.scale = scale
@@ -234,12 +240,31 @@ public final class Window {
     private func applyOutput() {
         guard let surface else { return }
         let sdr = drawsSDR
-        gpu.setOutput(gain: sdr ? 1 : surface.outputGain, sdr: sdr)
+        swapchain?.setOutput(gain: sdr ? 1 : surface.outputGain, sdr: sdr)
     }
 
-    /// Attaches an image store that views load artwork through.
+    /// Attaches an image store of its own that views load artwork through.
     public func useImages(diskDirectory: URL?, fetch: @escaping ImageStore.Fetch) {
         images = ImageStore(gpu: gpu, diskDirectory: diskDirectory, fetch: fetch)
+    }
+
+    /// Shares `store` with the other windows that use it, so each poster is fetched, decoded and held on the GPU once;
+    /// false, attaching nothing, when the store's textures live on another device than the window's.
+    @discardableResult
+    public func useImages(_ store: ImageStore) -> Bool {
+        guard store.gpu === gpu else { return false }
+        images = store
+        return true
+    }
+
+    /// Tells the compositor the brightest the window's content gets, in cd/m² on the scRGB scale.
+    public func setContentPeak(nits: Float) {
+        swapchain?.setContentPeak(nits: nits)
+    }
+
+    /// GPU time of the window's passes since the last call, in milliseconds.
+    public func takeGPUMilliseconds() -> Double {
+        swapchain?.takeGPUMilliseconds() ?? gpu.takeGPUMilliseconds()
     }
 
     private func attach(_ view: View) {
@@ -262,9 +287,8 @@ public final class Window {
         }
         repeatTask?.cancel()
         contentView.window = nil
-        gpu.finish()
         gpu.saveShaderCache()
-        gpu.releaseSurface()
+        swapchain?.release()
         surface?.close()
     }
 
@@ -479,15 +503,16 @@ public final class Window {
         contentView.layoutIfNeeded()
         frame.layout = Window.now() - mark
         mark = Window.now()
+        gpu.beginFrame(on: swapchain)
         renderer.render(root: contentView, background: background)
         if showsPerformanceHUD { renderer.drawHUD(trace.summary) }
         frame.draw = Window.now() - mark
         frameCount += 1
-        if let surface {
+        if let surface, let swapchain {
             mark = Window.now()
             surface.requestFrame()
             trace.frameRequested()
-            if gpu.present(renderer.target, width: renderer.viewport.width, height: renderer.viewport.height) {
+            if swapchain.present(renderer.target, width: renderer.viewport.width, height: renderer.viewport.height) {
                 waitingForFrame = true
                 lastPresent = mark
             } else {
@@ -495,7 +520,7 @@ public final class Window {
             }
             surface.flush()
             frame.present = Window.now() - mark
-            trace.gpu(gpu.takeGPUMilliseconds())
+            trace.gpu(swapchain.takeGPUMilliseconds())
         }
         let settled = animating.isEmpty && !showsPerformanceHUD
         trace.end(frame, settled: settled)
@@ -606,50 +631,6 @@ public final class Window {
         return Double(spec.tv_sec) + Double(spec.tv_nsec) / 1e9
     }
 
-    // MARK: Offscreen driving
-
-    /// Draws now (offscreen windows render only when asked).
-    public func render() {
-        needsDisplay = true
-        renderIfNeeded(time: lastFrameTime ?? 0)
-    }
-
-    /// Advances animations by `seconds` in 1/120 s steps and draws, for deterministic tests and gallery captures.
-    public func advance(by seconds: Double) {
-        var time = lastFrameTime ?? 0
-        let end = time + seconds
-        lastFrameTime = time
-        while time < end - 1e-9 {
-            time = min(time + 1.0 / 120, end)
-            needsDisplay = true
-            renderIfNeeded(time: time)
-        }
-    }
-
-    /// Settles every animation and draws the result.
-    public func settle() {
-        var steps = 0
-        while isAnimating && steps < 2400 {
-            advance(by: 1.0 / 120)
-            steps += 1
-        }
-        render()
-    }
-
-    /// The last drawn frame as linear RGBA floats, top row first.
-    public func capture() -> (width: Int, height: Int, pixels: [Float]) {
-        gpu.finish()
-        let full = renderer.target.download()
-        let (width, height) = renderer.viewport
-        guard width != renderer.target.width || height != renderer.target.height else { return (width, height, full) }
-        var pixels = [Float](repeating: 0, count: width * height * 4)
-        for row in 0..<height {
-            let from = row * renderer.target.width * 4
-            pixels.replaceSubrange(row * width * 4..<(row + 1) * width * 4, with: full[from..<from + width * 4])
-        }
-        return (width, height, pixels)
-    }
-
     // MARK: Resizing
 
     /// The window's size in the compositor's points and the output's scale, before any canvas.
@@ -696,14 +677,14 @@ public final class Window {
     /// target is: recreating it for every size a dragged edge passes through allocates new buffers, waits for the GPU and
     /// makes the compositor import them each time.
     private func fitSwapchain(width: Int, height: Int) {
-        guard let surface else { return }
+        guard let surface, let swapchain else { return }
         guard surface.canCropBuffer else {
-            _ = gpu.resize(width: width, height: height)
+            _ = swapchain.resize(width: width, height: height)
             return
         }
         let fits = swapchainSize.map { width <= $0.width && height <= $0.height } ?? false
         let roomy = swapchainSize.map { width * 4 >= $0.width * 3 || height * 4 >= $0.height * 3 } ?? false
-        if !fits || !roomy, let made = gpu.resize(width: SceneRenderer.allocated(width + 128), height: SceneRenderer.allocated(height + 128)) {
+        if !fits || !roomy, let made = swapchain.resize(width: SceneRenderer.allocated(width + 128), height: SceneRenderer.allocated(height + 128)) {
             swapchainSize = made
         }
         guard let size = swapchainSize else { return }

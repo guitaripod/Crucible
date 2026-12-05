@@ -86,8 +86,11 @@ public final class X11Window: PlatformWindow {
         return color
     }
 
-    public override func makeGPU() throws(RenderError) -> GPU {
-        try GPU(xcbConnection: kiln_x11_connection(connection), window: kiln_x11_window(connection))
+    public override func makeSwapchain(sharing shared: GPU?) throws(RenderError) -> Swapchain {
+        let xcb = kiln_x11_connection(connection)
+        let window = kiln_x11_window(connection)
+        if let shared, let swapchain = Swapchain.make(on: shared, xcbConnection: xcb, window: window) { return swapchain }
+        return try GPU.withSwapchain(xcbConnection: xcb, window: window)
     }
 
     public override func pump(readable: Bool) -> Bool {

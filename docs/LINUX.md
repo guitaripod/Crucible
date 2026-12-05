@@ -169,39 +169,29 @@ Glass is a layer content type with a shape (rounded rectangle or capsule, as a s
 
 Reduce Transparency (the desktop setting, read through the portal) turns every variant into the opaque `surfaceRaised` fallback that `Glass` uses on older Apple TVs. Glass gets its own gallery page with every variant over a still, a bright poster and a playing HDR clip, each with golden images.
 
-### 5.8 Windows on one device (planned)
+### 5.8 Windows on one device
 
-Every window (§6, Windows) builds a GPU stack of its own: `Window.init(title:)` calls `surface.makeGPU()`, so each has its own Vulkan instance, `pl_vulkan` device, dispatch, renderer and shader cache, its own `ImageStore` with a 768 MiB budget, and its own Wayland connection (`kiln_wl_connect`). Measured on arch (RTX PRO 6000, driver 620.73, offscreen 1600 x 900 at 1.5x, two runs that matched, 2026-12-05): each window costs 1.3 to 1.4 s on the main thread and 95 MiB of VRAM before any artwork loads. On one shared device a further window costs 0 ms and 30 MiB, which is its own render targets. Artwork is uploaded once per window, so N windows may hold N x 768 MiB of posters, and each trims the same disk cache.
-
-Facts the design rests on:
+Every titled window draws on one Vulkan device: the first window makes it (`GPU.withSwapchain`, which lets libplacebo pick a device that can present to that window) and every later one adds a `Swapchain` to it (`PlatformWindow.makeSwapchain(sharing: GPU.windowDevice)`). The device (`kiln_gpu`) holds the instance, `pl_vulkan`, dispatch, renderer, shader cache and mpv's view of the device; each `kiln_surface` holds its window's `VkSurfaceKHR`, swapchain, output gain, SDR state and HDR hint, plus that window's pass timers and vertex ring, which `kiln_gpu_begin_frame` points the passes at. A surface the device cannot present to (a second GPU driving another screen) or one of the other platform gets a device of its own, as every window did before. The session's artwork lives in one `ImageStore` that `AppCoordinator` hands to every window on that device, under one 768 MiB budget.
 
 | Fact | Source |
 | --- | --- |
-| A `pl_swapchain` is its own object over a `pl_vulkan`, so one device takes any number of them; `vkQueuePresentKHR` goes through the device's `lock_queue` | libplacebo `src/vulkan/swapchain.c` at the vendored commit 58dfee7 |
-| libplacebo enables `VK_KHR_swapchain_maintenance1` itself (it is in `pl_vulkan_recommended_features`), so destroying one window's swapchain waits on that swapchain's present fences, not on an idle queue | the same file, `vk_sw_destroy`; `vulkaninfo` on arch lists the extension |
-| The driver exposes `VK_KHR_internally_synchronized_queues`, which Kiln already turns on outside gamescope, so several windows and their mpv players can submit to one queue | `vulkaninfo` on arch; `create_device` in `kiln_gpu.c` |
-| mpv's render context already imports Kiln's device rather than making its own (patches 0002, 0011), so players need no change | `kiln_video_create` |
-| Upstream libmpv still has no Vulkan render API (mpv issue 18343, PRs 16818 and 18607 open), so the vendored series stays | github.com/mpv-player/mpv |
+| A `pl_swapchain` is its own object over a `pl_vulkan`, so one device takes any number; `vkQueuePresentKHR` goes through the device's `lock_queue` | libplacebo `src/vulkan/swapchain.c` at the vendored commit 58dfee7 |
+| Destroying a swapchain waits for the work libplacebo has in flight on the device (`vk_sw_destroy` calls `vk_wait_idle`), a frame of the other windows at most, so closing a window needs no `pl_gpu_finish` of its own | the same file |
+| libplacebo turns on `VK_KHR_swapchain_maintenance1` itself (`pl_vulkan_recommended_features`), and the driver's internally synchronised queues, which Kiln enables outside gamescope, let several windows and their mpv players submit to one queue | the same source; `vulkaninfo` on arch (driver 620.73) |
+| mpv's render context imports Kiln's device rather than making one (patches 0002, 0011); upstream libmpv still has no Vulkan render API (mpv issue 18343, PRs 16818 and 18607 open) | `kiln_video_create`; github.com/mpv-player/mpv |
 
-The change, in order:
+Measured on arch in the headless KWin with the mock library (`mock-session.sh`, 2560 x 1440, windows restored through `WindowRestoration`), 2026-12-05:
 
-1. **Split `kiln_gpu` in two.** `kiln_gpu` keeps the instance, `pl_vulkan`, dispatch, renderer, shader cache, the lock, the `videos` count and the graphics queue. A new `kiln_surface` holds a window's `VkSurfaceKHR`, `pl_swapchain`, output gain, SDR state, colour hints, pass timers and vertex ring. `kiln_surface_begin_frame` makes a surface current, so `kiln_gpu_pass` and `kiln_gpu_draw` time and allocate vertices against the window being drawn. All windows draw on the main thread, so sharing the dispatch and renderer needs no new locking. The first titled window creates the device with its surface, so libplacebo picks a physical device that can present to it. Each later surface is checked with `vkGetPhysicalDeviceSurfaceSupportKHR` on the graphics family, and a window whose surface fails gets a device of its own, as today (a multi-GPU setup). The instance carries the surface extension of the session's one backend, Wayland or X11 (`PlatformWindow.makeForSession`).
-2. **Close without stalling the others.** `Window.close` releases only its surface. It drops `gpu.finish()` and the `pl_gpu_finish` in `kiln_gpu_release_surface`, since swapchain maintenance 1 waits for that swapchain's own presents. The device lives until the app quits (`GPU.shutDownAll`), so closing the first window hands nothing over.
-3. **One device in Swift.** `GPU` stays the device and is made once per process by the first titled window. A new `WindowSurface` per window wraps `kiln_surface`, and `present`, `resize`, `setOutput`, `setContentPeak` and `takeGPUMilliseconds` move onto it. The shader cache loads once and saves at each window's close and at quit. Offscreen windows keep taking a GPU, as the tests already share `TestGPU.shared`.
-4. **One `ImageStore`.** `AppCoordinator` makes one store with the session's fetcher and hands it to every window in place of `Window.useImages`. Its least recently drawn order already spans every view that draws from it, so one 768 MiB budget covers all windows, and the disk trim runs once. Signing out or changing server closes the extra windows (§6) and replaces the store with the session.
-5. **Players unchanged.** Two windows playing share decode queues on one device. Gamescope's WSI layer can't take internally synchronised queues (`gamescope_layer_active`), but Game Mode only ever has one window.
-
-Gate, from the headless harness (`linux/scripts/headless.sh` with `mock-session.sh`, four windows restored through `WindowRestoration` so nothing opens on the desktop), each before and after:
-
-| Measure | Now | Target |
+| Measure | One device per window | One device |
 | --- | --- | --- |
-| Vulkan devices with four windows open | 4 | 1 |
-| Main-thread time to open a window after the first | 1.3 to 1.4 s | under 50 ms |
-| VRAM per window after the first, before artwork | 95 MiB | 35 MiB or less |
-| Poster textures with two windows showing Home | twice | once, inside one 768 MiB budget |
-| Frame times of one window (`KILN_FRAMES`), all `KilnTests` and `CrucibleUITests`, the Steam Deck's X11 window | baseline | unchanged |
+| Vulkan devices with four windows | 4 | 1 |
+| Main-thread time to open each window after the first | 1.6 to 1.7 s | 13 to 27 ms (`Opened window N in … ms` in the log) |
+| VRAM, one window then four | 854 then 1332 MiB | 854 then 1080 MiB |
+| One window's frames while scrolling Home (`KILN_FRAMES`, two runs each, median CPU / GPU / present ms) | 1.36-1.61 / 0.06-0.07 / 0.17-0.21 | 1.36-1.51 / 0.06 / 0.17-0.18 |
 
-Left for later, each measured before it is done: one Wayland connection for every window. Today each window does its own registry roundtrips, xkb keymap, seat, data device, text input and cursor. That means splitting `kiln_wl` into a connection and its toplevels, and it is worth doing only if a connection costs over 10 ms or the per-connection seat moves keyboard focus or the clipboard wrongly between windows. After that, `xdg-session-management-v1` (wayland-protocols 1.48, KWin 6.7 and later; arch runs 6.8.3) can restore each window's size and place beside the tab and title page `WindowRestoration` already keeps.
+Closing the first window hands its place to the next and the others keep drawing; quitting with several open frees the device with their surfaces (`kiln_gpu_shut_down`). `SharedDeviceTests` covers an offscreen device refusing swapchains, two windows sharing a store while a window on another device keeps its own, and two windows drawing on one device.
+
+Left for later, each measured before it is done: one Wayland connection for every window. Each window still makes its own registry roundtrips, xkb keymap, seat, data device, text input and cursor. That means splitting `kiln_wl` into a connection and its toplevels, and it is worth doing only if a connection costs over 10 ms or the seat on each connection moves keyboard focus or the clipboard wrongly between windows. After that, `xdg-session-management-v1` (wayland-protocols 1.48, KWin 6.7 and later; arch runs 6.8.3) can restore each window's size and place beside the tab and title page `WindowRestoration` already keeps.
 
 ## 6. Navigation and screens
 

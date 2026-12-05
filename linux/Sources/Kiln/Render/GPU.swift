@@ -126,7 +126,7 @@ public final class Readback {
     }
 }
 
-/// Kiln's GPU: libplacebo on a Vulkan device shared with mpv, presenting an FP16 scRGB swapchain. Passes are GLSL
+/// Kiln's GPU: libplacebo on a Vulkan device shared with mpv and every window's `Swapchain`. Passes are GLSL
 /// bodies that write `color`; positions are `gl_FragCoord` in target pixels with the origin at the top left, and
 /// colours are linear BT.709 where 1.0 is the UI's reference white (203 cd/m2).
 @MainActor
@@ -165,41 +165,50 @@ public final class GPU {
         weak var gpu: GPU?
     }
 
-    public init(display: OpaquePointer?, surface: OpaquePointer?) throws(RenderError) {
+    /// The device titled windows draw on, made by the first of them; each later window adds its swapchain to it
+    /// (`Swapchain.make`), so windows share compiled shaders, artwork and video instead of a device each.
+    public private(set) static weak var windowDevice: GPU?
+
+    /// An offscreen device: rendering, tests and captures without a display.
+    public convenience init() throws(RenderError) {
         var error = [CChar](repeating: 0, count: 256)
-        guard let handle = kiln_gpu_create(display, surface, &error, error.count) else {
-            throw .device(error.withUnsafeBufferPointer { String(cString: $0.baseAddress!) })
-        }
+        guard let handle = kiln_gpu_create(nil, nil, nil, &error, error.count) else { throw Self.failure(error) }
+        self.init(handle: handle)
+    }
+
+    init(handle: OpaquePointer) {
         self.handle = handle
         deviceName = String(cString: kiln_gpu_device_name(handle))
         Self.remember(self)
     }
 
-    /// The device with a FIFO swapchain on an X11 window (`xcbConnection` is its `xcb_connection_t`).
-    public init(xcbConnection: UnsafeMutableRawPointer?, window: UInt32) throws(RenderError) {
+    /// A new device chosen for a Wayland surface, with that surface's swapchain.
+    public static func withSwapchain(display: OpaquePointer?, surface: OpaquePointer?) throws(RenderError) -> Swapchain {
         var error = [CChar](repeating: 0, count: 256)
-        guard let handle = kiln_gpu_create_xcb(xcbConnection, window, &error, error.count) else {
-            throw .device(error.withUnsafeBufferPointer { String(cString: $0.baseAddress!) })
-        }
-        self.handle = handle
-        deviceName = String(cString: kiln_gpu_device_name(handle))
-        Self.remember(self)
+        var first: OpaquePointer?
+        guard let handle = kiln_gpu_create(display, surface, &first, &error, error.count), let first else { throw failure(error) }
+        return adopt(device: GPU(handle: handle), first: first)
+    }
+
+    /// A new device chosen for an X11 window (`xcbConnection` is its `xcb_connection_t`), with its FIFO swapchain.
+    public static func withSwapchain(xcbConnection: UnsafeMutableRawPointer?, window: UInt32) throws(RenderError) -> Swapchain {
+        var error = [CChar](repeating: 0, count: 256)
+        var first: OpaquePointer?
+        guard let handle = kiln_gpu_create_xcb(xcbConnection, window, &first, &error, error.count), let first else { throw failure(error) }
+        return adopt(device: GPU(handle: handle), first: first)
+    }
+
+    /// Wraps a new window device's first swapchain, making the device the one later windows share when none is alive.
+    private static func adopt(device: GPU, first: OpaquePointer) -> Swapchain {
+        if windowDevice == nil { windowDevice = device }
+        return Swapchain(handle: first, gpu: device)
+    }
+
+    static func failure(_ error: [CChar]) -> RenderError {
+        .device(error.withUnsafeBufferPointer { String(cString: $0.baseAddress!) })
     }
 
     public var vulkanHandles: VulkanHandles { VulkanHandles(raw: kiln_gpu_vulkan_handles(handle)) }
-
-    /// Multiplies the light the swapchain shows by `gain`, and presents SDR instead of scRGB when `sdr` (the compositor's
-    /// output is SDR and it wants SDR buffers).
-    public func setOutput(gain: Float, sdr: Bool) {
-        kiln_gpu_set_output(handle, gain, sdr)
-    }
-
-    public func resize(width: Int, height: Int) -> (width: Int, height: Int)? {
-        var w = Int32(width)
-        var h = Int32(height)
-        guard kiln_gpu_resize(handle, &w, &h) else { return nil }
-        return (Int(w), Int(h))
-    }
 
     /// Makes sampled textures on other threads when the device allows it (Vulkan does), so decoded artwork is uploaded
     /// beside decoding instead of on the main thread.
@@ -300,17 +309,12 @@ public final class GPU {
 
     private var blanks: [Texture] = []
 
-    @discardableResult
-    /// Presents the top-left `width` by `height` pixels of `source`.
-    public func present(_ source: Texture, width: Int, height: Int) -> Bool {
-        kiln_gpu_present(handle, source.handle, Int32(width), Int32(height))
+    /// Counts the passes that follow against `swapchain`'s window, or against offscreen rendering when nil.
+    public func beginFrame(on swapchain: Swapchain?) {
+        kiln_gpu_begin_frame(handle, swapchain?.handle)
     }
 
-    /// Tells the compositor the brightest the window's content gets, in cd/m² on the scRGB scale (`kiln_gpu_set_content_peak`).
-    public func setContentPeak(nits: Float) {
-        kiln_gpu_set_content_peak(handle, nits)
-    }
-
+    /// GPU time of the offscreen passes since the last call; a window's come from its `Swapchain`.
     public func takeGPUMilliseconds() -> Double {
         kiln_gpu_take_gpu_ms(handle)
     }
@@ -329,11 +333,6 @@ public final class GPU {
     /// Writes shaders compiled since the last save.
     public func saveShaderCache() {
         _ = kiln_gpu_save_shader_cache(handle)
-    }
-
-    /// Lets go of the window surface before its Wayland connection closes.
-    public func releaseSurface() {
-        kiln_gpu_release_surface(handle)
     }
 
     /// Frees every device still alive, for the end of the app (`kiln_gpu_shut_down`); nothing draws on them afterwards.

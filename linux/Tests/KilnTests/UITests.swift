@@ -5,7 +5,7 @@ import Testing
 @MainActor
 enum TestGPU {
     static let shared: GPU = {
-        do { return try GPU(display: nil, surface: nil) } catch { fatalError("\(error)") }
+        do { return try GPU() } catch { fatalError("\(error)") }
     }()
 }
 

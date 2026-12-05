@@ -57,8 +57,8 @@ public class PlatformWindow {
 
     public func open(title: String, appID: String, delegate: PlatformWindowDelegate) -> Bool { false }
 
-    /// The GPU device with a swapchain on this window.
-    public func makeGPU() throws(RenderError) -> GPU {
+    /// A swapchain on this window: on `shared` when that device can present here, else on a new device of its own.
+    public func makeSwapchain(sharing shared: GPU?) throws(RenderError) -> Swapchain {
         throw .device("no window")
     }
 

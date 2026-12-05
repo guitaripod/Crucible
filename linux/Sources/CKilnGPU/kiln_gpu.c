@@ -59,7 +59,7 @@ static bool gamescope_layer_active(void) {
     return enabled && strcmp(enabled, "1") == 0 && !(disabled && strcmp(disabled, "1") == 0);
 }
 
-static pl_vulkan create_device(kiln_gpu *g) {
+static pl_vulkan create_device(kiln_gpu *g, VkSurfaceKHR surface) {
 #ifdef VK_KHR_internally_synchronized_queues
     VkPhysicalDeviceInternallySynchronizedQueuesFeaturesKHR synchronized_queues = {
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_INTERNALLY_SYNCHRONIZED_QUEUES_FEATURES_KHR,
@@ -100,7 +100,7 @@ static pl_vulkan create_device(kiln_gpu *g) {
     return pl_vulkan_create(g->log, pl_vulkan_params(
         .instance = g->instance->instance,
         .get_proc_addr = g->instance->get_proc_addr,
-        .surface = g->surface,
+        .surface = surface,
         .async_transfer = true,
         .async_compute = true,
         .extra_queues = VK_QUEUE_VIDEO_DECODE_BIT_KHR,
@@ -129,55 +129,110 @@ typedef struct {
     xcb_window_t window;
 } kiln_surface_target;
 
-static kiln_gpu *create(kiln_surface_target target, char *error, size_t error_size) {
+static enum kiln_platform platform_of(kiln_surface_target target) {
+    if (target.surface) return KILN_PLATFORM_WAYLAND;
+    if (target.connection && target.window) return KILN_PLATFORM_XCB;
+    return KILN_PLATFORM_NONE;
+}
+
+static PFN_vkVoidFunction instance_function(kiln_gpu *g, const char *name) {
+    return g->instance->get_proc_addr(g->instance->instance, name);
+}
+
+/** The Vulkan surface on `target`, which must be on the platform the instance was made for. */
+static VkSurfaceKHR create_vk_surface(kiln_gpu *g, kiln_surface_target target, char *error, size_t error_size) {
+    VkSurfaceKHR surface = VK_NULL_HANDLE;
+    if (platform_of(target) == KILN_PLATFORM_WAYLAND) {
+        PFN_vkCreateWaylandSurfaceKHR create_surface = (PFN_vkCreateWaylandSurfaceKHR) instance_function(g, "vkCreateWaylandSurfaceKHR");
+        VkWaylandSurfaceCreateInfoKHR info = { .sType = VK_STRUCTURE_TYPE_WAYLAND_SURFACE_CREATE_INFO_KHR, .display = target.display, .surface = target.surface };
+        if (!create_surface || create_surface(g->instance->instance, &info, NULL, &surface) != VK_SUCCESS) fail(error, error_size, "wayland surface");
+    } else if (platform_of(target) == KILN_PLATFORM_XCB) {
+        PFN_vkCreateXcbSurfaceKHR create_surface = (PFN_vkCreateXcbSurfaceKHR) instance_function(g, "vkCreateXcbSurfaceKHR");
+        VkXcbSurfaceCreateInfoKHR info = { .sType = VK_STRUCTURE_TYPE_XCB_SURFACE_CREATE_INFO_KHR, .connection = target.connection, .window = target.window };
+        if (!create_surface || create_surface(g->instance->instance, &info, NULL, &surface) != VK_SUCCESS) fail(error, error_size, "x11 surface");
+    }
+    return surface;
+}
+
+static void destroy_vk_surface(kiln_gpu *g, VkSurfaceKHR surface) {
+    if (!surface || !g->instance) return;
+    PFN_vkDestroySurfaceKHR destroy_surface = (PFN_vkDestroySurfaceKHR) instance_function(g, "vkDestroySurfaceKHR");
+    if (destroy_surface) destroy_surface(g->instance->instance, surface, NULL);
+}
+
+/** Whether the device's graphics queue can present to `surface`: a device chosen for one window may sit on a GPU that
+ * cannot reach another (a second GPU driving another screen). */
+static bool can_present(kiln_gpu *g, VkSurfaceKHR surface) {
+    PFN_vkGetPhysicalDeviceSurfaceSupportKHR supported = (PFN_vkGetPhysicalDeviceSurfaceSupportKHR) instance_function(g, "vkGetPhysicalDeviceSurfaceSupportKHR");
+    VkBool32 answer = VK_FALSE;
+    return supported && supported(g->vulkan->phys_device, g->vulkan->queue_graphics.index, surface, &answer) == VK_SUCCESS && answer;
+}
+
+/** Wraps `surface` (now owned by the result) in an FP16 swapchain hinted as scRGB; NULL, the surface destroyed, when the
+ * device cannot present to it. */
+static kiln_surface *make_surface(kiln_gpu *g, VkSurfaceKHR surface, char *error, size_t error_size) {
+    if (!can_present(g, surface)) {
+        fail(error, error_size, "device cannot present to the surface");
+        destroy_vk_surface(g, surface);
+        return NULL;
+    }
+    pl_swapchain swapchain = pl_vulkan_create_swapchain(g->vulkan, pl_vulkan_swapchain_params(
+        .surface = surface,
+        .present_mode = present_mode(g->platform == KILN_PLATFORM_XCB),
+        .swapchain_depth = 2,
+    ));
+    if (!swapchain) {
+        fail(error, error_size, "swapchain");
+        destroy_vk_surface(g, surface);
+        return NULL;
+    }
+    pl_swapchain_colorspace_hint(swapchain, &(struct pl_color_space) {
+        .primaries = PL_COLOR_PRIM_BT_709,
+        .transfer = PL_COLOR_TRC_SCRGB,
+    });
+    kiln_surface *s = calloc(1, sizeof(*s));
+    s->surface = surface;
+    s->swapchain = swapchain;
+    s->output_gain = 1;
+    s->next = g->surfaces;
+    g->surfaces = s;
+    return s;
+}
+
+static kiln_gpu *create(kiln_surface_target target, kiln_surface **first, char *error, size_t error_size) {
+    if (first) *first = NULL;
     kiln_gpu *g = calloc(1, sizeof(*g));
     pthread_rwlock_init(&g->lock, NULL);
-    g->output_gain = 1;
+    g->current = &g->offscreen;
+    g->platform = platform_of(target);
     g->log = pl_log_create(PL_API_VER, pl_log_params(.log_cb = pl_log_color, .log_level = getenv("KILN_PL_TRACE") ? PL_LOG_TRACE : getenv("KILN_PL_DEBUG") ? PL_LOG_DEBUG : PL_LOG_WARN));
-    bool wayland = target.surface != NULL;
-    bool x11 = target.connection != NULL && target.window != 0;
-    const char *surface_extensions[] = { VK_KHR_SURFACE_EXTENSION_NAME, x11 ? VK_KHR_XCB_SURFACE_EXTENSION_NAME : VK_KHR_WAYLAND_SURFACE_EXTENSION_NAME };
+    bool presents = g->platform != KILN_PLATFORM_NONE;
+    const char *surface_extensions[] = { VK_KHR_SURFACE_EXTENSION_NAME, g->platform == KILN_PLATFORM_XCB ? VK_KHR_XCB_SURFACE_EXTENSION_NAME : VK_KHR_WAYLAND_SURFACE_EXTENSION_NAME };
     const char *instance_optional[] = { VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME, VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME };
     g->instance = pl_vk_inst_create(g->log, pl_vk_inst_params(
-        .extensions = wayland || x11 ? surface_extensions : NULL,
-        .num_extensions = wayland || x11 ? 2 : 0,
+        .extensions = presents ? surface_extensions : NULL,
+        .num_extensions = presents ? 2 : 0,
         .opt_extensions = instance_optional,
         .num_opt_extensions = 2,
     ));
     if (!g->instance) { fail(error, error_size, "vulkan instance"); kiln_gpu_destroy(g); return NULL; }
-    if (wayland) {
-        PFN_vkCreateWaylandSurfaceKHR create_surface = (PFN_vkCreateWaylandSurfaceKHR)
-            g->instance->get_proc_addr(g->instance->instance, "vkCreateWaylandSurfaceKHR");
-        VkWaylandSurfaceCreateInfoKHR info = { .sType = VK_STRUCTURE_TYPE_WAYLAND_SURFACE_CREATE_INFO_KHR, .display = target.display, .surface = target.surface };
-        if (!create_surface || create_surface(g->instance->instance, &info, NULL, &g->surface) != VK_SUCCESS) {
-            fail(error, error_size, "wayland surface");
-            kiln_gpu_destroy(g);
-            return NULL;
-        }
-    } else if (x11) {
-        PFN_vkCreateXcbSurfaceKHR create_surface = (PFN_vkCreateXcbSurfaceKHR)
-            g->instance->get_proc_addr(g->instance->instance, "vkCreateXcbSurfaceKHR");
-        VkXcbSurfaceCreateInfoKHR info = { .sType = VK_STRUCTURE_TYPE_XCB_SURFACE_CREATE_INFO_KHR, .connection = target.connection, .window = target.window };
-        if (!create_surface || create_surface(g->instance->instance, &info, NULL, &g->surface) != VK_SUCCESS) {
-            fail(error, error_size, "x11 surface");
-            kiln_gpu_destroy(g);
-            return NULL;
-        }
+    VkSurfaceKHR surface = VK_NULL_HANDLE;
+    if (presents) {
+        surface = create_vk_surface(g, target, error, error_size);
+        if (!surface) { kiln_gpu_destroy(g); return NULL; }
     }
-    g->vulkan = create_device(g);
-    if (!g->vulkan) { fail(error, error_size, "vulkan device"); kiln_gpu_destroy(g); return NULL; }
+    g->vulkan = create_device(g, surface);
+    if (!g->vulkan) {
+        fail(error, error_size, "vulkan device");
+        destroy_vk_surface(g, surface);
+        kiln_gpu_destroy(g);
+        return NULL;
+    }
     g->gpu = g->vulkan->gpu;
-    if (g->surface) {
-        g->swapchain = pl_vulkan_create_swapchain(g->vulkan, pl_vulkan_swapchain_params(
-            .surface = g->surface,
-            .present_mode = present_mode(x11),
-            .swapchain_depth = 2,
-        ));
-        if (!g->swapchain) { fail(error, error_size, "swapchain"); kiln_gpu_destroy(g); return NULL; }
-        pl_swapchain_colorspace_hint(g->swapchain, &(struct pl_color_space) {
-            .primaries = PL_COLOR_PRIM_BT_709,
-            .transfer = PL_COLOR_TRC_SCRGB,
-        });
+    if (surface) {
+        kiln_surface *s = make_surface(g, surface, error, error_size);
+        if (!s) { kiln_gpu_destroy(g); return NULL; }
+        if (first) *first = s;
     }
     g->dispatch = pl_dispatch_create(g->log, g->gpu);
     g->renderer = pl_renderer_create(g->log, g->gpu);
@@ -189,7 +244,7 @@ static kiln_gpu *create(kiln_surface_target target, char *error, size_t error_si
         .flags = g->vulkan->queue_graphics.flags,
 #endif
     };
-    PFN_vkGetDeviceQueue2 get_queue = (PFN_vkGetDeviceQueue2) g->instance->get_proc_addr(g->instance->instance, "vkGetDeviceQueue2");
+    PFN_vkGetDeviceQueue2 get_queue = (PFN_vkGetDeviceQueue2) instance_function(g, "vkGetDeviceQueue2");
     if (get_queue) get_queue(g->vulkan->device, &queue_info, &g->graphics_queue);
     if (!g->graphics_queue) {
         queue_info.flags = 0;
@@ -200,12 +255,64 @@ static kiln_gpu *create(kiln_surface_target target, char *error, size_t error_si
     return g;
 }
 
-kiln_gpu *kiln_gpu_create(struct wl_display *display, struct wl_surface *surface, char *error, size_t error_size) {
-    return create((kiln_surface_target) { .display = display, .surface = surface }, error, error_size);
+kiln_gpu *kiln_gpu_create(struct wl_display *display, struct wl_surface *surface, kiln_surface **first, char *error, size_t error_size) {
+    return create((kiln_surface_target) { .display = display, .surface = surface }, first, error, error_size);
 }
 
-kiln_gpu *kiln_gpu_create_xcb(void *connection, uint32_t window, char *error, size_t error_size) {
-    return create((kiln_surface_target) { .connection = connection, .window = window }, error, error_size);
+kiln_gpu *kiln_gpu_create_xcb(void *connection, uint32_t window, kiln_surface **first, char *error, size_t error_size) {
+    return create((kiln_surface_target) { .connection = connection, .window = window }, first, error, error_size);
+}
+
+static kiln_surface *add_surface(kiln_gpu *g, kiln_surface_target target, char *error, size_t error_size) {
+    if (!g || g->shut_down || !g->vulkan) { fail(error, error_size, "device shut down"); return NULL; }
+    if (g->platform == KILN_PLATFORM_NONE || platform_of(target) != g->platform) { fail(error, error_size, "device made for another platform"); return NULL; }
+    VkSurfaceKHR surface = create_vk_surface(g, target, error, error_size);
+    return surface ? make_surface(g, surface, error, error_size) : NULL;
+}
+
+kiln_surface *kiln_surface_create(kiln_gpu *g, struct wl_display *display, struct wl_surface *surface, char *error, size_t error_size) {
+    return add_surface(g, (kiln_surface_target) { .display = display, .surface = surface }, error, error_size);
+}
+
+kiln_surface *kiln_surface_create_xcb(kiln_gpu *g, void *connection, uint32_t window, char *error, size_t error_size) {
+    return add_surface(g, (kiln_surface_target) { .connection = connection, .window = window }, error, error_size);
+}
+
+/** Frees a frame's timers and vertex buffers. */
+static void release_frame(kiln_gpu *g, struct kiln_frame *f) {
+    for (int i = 0; i < f->timer_count; i++) pl_timer_destroy(g->gpu, &f->timers[i]);
+    f->timer_count = 0;
+    f->pass_index = 0;
+    for (int i = 0; i < KILN_VERTEX_FRAMES; i++) pl_buf_destroy(g->gpu, &f->vertex_bufs[i]);
+}
+
+/** Destroys what a surface holds on the device (libplacebo waits for the device's work in flight before the swapchain
+ * goes), leaving the struct for its owner to free. */
+static void release_surface_objects(kiln_gpu *g, kiln_surface *s) {
+    if (s->released) return;
+    s->released = true;
+    if (g->current == &s->frame) g->current = &g->offscreen;
+    pl_swapchain_destroy(&s->swapchain);
+    if (g->gpu) release_frame(g, &s->frame);
+    destroy_vk_surface(g, s->surface);
+    s->surface = VK_NULL_HANDLE;
+}
+
+void kiln_surface_release(kiln_gpu *g, kiln_surface *s) {
+    if (!g || !s) return;
+    release_surface_objects(g, s);
+}
+
+void kiln_surface_destroy(kiln_gpu *g, kiln_surface *s) {
+    if (!g || !s) return;
+    release_surface_objects(g, s);
+    for (kiln_surface **link = &g->surfaces; *link; link = &(*link)->next) {
+        if (*link == s) {
+            *link = s->next;
+            break;
+        }
+    }
+    free(s);
 }
 
 /** Frees everything the device holds and then the device, leaving `g` itself for the calls that come after. */
@@ -214,25 +321,24 @@ static void release_device(kiln_gpu *g) {
     kiln_gpu_save_shader_cache(g);
     if (g->gpu && g->shader_cache) pl_gpu_set_cache(g->gpu, NULL);
     pl_cache_destroy(&g->shader_cache);
-    for (int i = 0; i < g->timer_count; i++) pl_timer_destroy(g->gpu, &g->timers[i]);
-    g->timer_count = 0;
-    for (int i = 0; i < KILN_VERTEX_FRAMES; i++) pl_buf_destroy(g->gpu, &g->vertex_bufs[i]);
+    for (kiln_surface *s = g->surfaces; s; s = s->next) release_surface_objects(g, s);
+    if (g->gpu) release_frame(g, &g->offscreen);
+    g->current = &g->offscreen;
     pl_renderer_destroy(&g->renderer);
     pl_dispatch_destroy(&g->dispatch);
-    pl_swapchain_destroy(&g->swapchain);
     pl_vulkan_destroy(&g->vulkan);
     g->gpu = NULL;
-    if (g->surface && g->instance) {
-        PFN_vkDestroySurfaceKHR destroy_surface = (PFN_vkDestroySurfaceKHR) g->instance->get_proc_addr(g->instance->instance, "vkDestroySurfaceKHR");
-        if (destroy_surface) destroy_surface(g->instance->instance, g->surface, NULL);
-        g->surface = VK_NULL_HANDLE;
-    }
     pl_vk_inst_destroy(&g->instance);
 }
 
 void kiln_gpu_destroy(kiln_gpu *g) {
     if (!g) return;
     if (!g->shut_down) release_device(g);
+    while (g->surfaces) {
+        kiln_surface *next = g->surfaces->next;
+        free(g->surfaces);
+        g->surfaces = next;
+    }
     free(g->shader_cache_path);
     pl_log_destroy(&g->log);
     pthread_rwlock_destroy(&g->lock);
@@ -256,17 +362,6 @@ bool kiln_gpu_shut_down(kiln_gpu *g) {
     return true;
 }
 
-void kiln_gpu_release_surface(kiln_gpu *g) {
-    if (!g) return;
-    if (g->gpu) pl_gpu_finish(g->gpu);
-    pl_swapchain_destroy(&g->swapchain);
-    if (g->surface && g->instance) {
-        PFN_vkDestroySurfaceKHR destroy_surface = (PFN_vkDestroySurfaceKHR) g->instance->get_proc_addr(g->instance->instance, "vkDestroySurfaceKHR");
-        if (destroy_surface) destroy_surface(g->instance->instance, g->surface, NULL);
-        g->surface = VK_NULL_HANDLE;
-    }
-}
-
 bool kiln_gpu_thread_safe(kiln_gpu *g) {
     return g && g->gpu && g->gpu->limits.thread_safe;
 }
@@ -282,6 +377,7 @@ const char *kiln_gpu_device_name(kiln_gpu *g) {
 
 bool kiln_gpu_use_shader_cache(kiln_gpu *g, const char *path) {
     if (!g || !path) return false;
+    if (g->shader_cache && g->shader_cache_path && strcmp(g->shader_cache_path, path) == 0) return true;
     if (!g->shader_cache) {
         g->shader_cache = pl_cache_create(pl_cache_params(.log = g->log, .max_total_size = 64 << 20, .max_object_size = 8 << 20));
         pl_gpu_set_cache(g->gpu, g->shader_cache);
@@ -332,8 +428,8 @@ kiln_vulkan_handles kiln_gpu_vulkan_handles(kiln_gpu *g) {
     };
 }
 
-bool kiln_gpu_resize(kiln_gpu *g, int *width, int *height) {
-    return g->swapchain && pl_swapchain_resize(g->swapchain, width, height);
+bool kiln_surface_resize(kiln_surface *s, int *width, int *height) {
+    return s && s->swapchain && pl_swapchain_resize(s->swapchain, width, height);
 }
 
 static pl_fmt find_format(kiln_gpu *g, enum kiln_format format, bool renderable) {
@@ -552,16 +648,21 @@ void kiln_tex_release_vulkan(kiln_gpu *g, kiln_tex *t, uint32_t layout) {
     pl_vulkan_release_ex(g->gpu, pl_vulkan_release_params(.tex = t->tex, .layout = (VkImageLayout) layout, .qf = VK_QUEUE_FAMILY_IGNORED));
 }
 
-static pl_timer next_timer(kiln_gpu *g) {
-    if (g->pass_index == KILN_MAX_TIMERS) return NULL;
-    if (g->pass_index == g->timer_count) g->timers[g->timer_count++] = pl_timer_create(g->gpu);
-    return g->timers[g->pass_index++];
+void kiln_gpu_begin_frame(kiln_gpu *g, kiln_surface *s) {
+    g->current = s && !s->released ? &s->frame : &g->offscreen;
 }
 
-static void collect_timers(kiln_gpu *g) {
-    for (int i = 0; i < g->timer_count; i++) {
+static pl_timer next_timer(kiln_gpu *g) {
+    struct kiln_frame *f = g->current;
+    if (f->pass_index == KILN_MAX_TIMERS) return NULL;
+    if (f->pass_index == f->timer_count) f->timers[f->timer_count++] = pl_timer_create(g->gpu);
+    return f->timers[f->pass_index++];
+}
+
+static void collect_timers(kiln_gpu *g, struct kiln_frame *f) {
+    for (int i = 0; i < f->timer_count; i++) {
         uint64_t ns;
-        while ((ns = pl_timer_query(g->gpu, g->timers[i]))) g->pending_ms += ns / 1e6;
+        while ((ns = pl_timer_query(g->gpu, f->timers[i]))) f->pending_ms += ns / 1e6;
     }
 }
 
@@ -615,33 +716,34 @@ bool kiln_gpu_pass(kiln_gpu *g, kiln_tex *target, const char *header, const char
 
 /* Moves vertex data to the next frame's buffer: each frame (or each 4 MB, for windows that never present) writes its
  * own host-mapped buffer, which the GPU finished reading frames ago. */
-static void next_vertex_buffer(kiln_gpu *g) {
-    g->vertex_frame = (g->vertex_frame + 1) % KILN_VERTEX_FRAMES;
-    g->vertex_used = 0;
-    g->vertex_ready = false;
+static void next_vertex_buffer(struct kiln_frame *f) {
+    f->vertex_frame = (f->vertex_frame + 1) % KILN_VERTEX_FRAMES;
+    f->vertex_used = 0;
+    f->vertex_ready = false;
 }
 
 /* Room for `size` bytes of vertices in this frame's buffer, mapped; NULL when it cannot be had (the draw then hands its
  * vertices to libplacebo, which makes a buffer for them). */
 static pl_buf vertex_space(kiln_gpu *g, size_t size, size_t *offset) {
+    struct kiln_frame *f = g->current;
     if (size > KILN_VERTEX_BYTES) return NULL;
-    if (g->vertex_used + size > KILN_VERTEX_BYTES) next_vertex_buffer(g);
-    pl_buf buf = g->vertex_bufs[g->vertex_frame];
+    if (f->vertex_used + size > KILN_VERTEX_BYTES) next_vertex_buffer(f);
+    pl_buf buf = f->vertex_bufs[f->vertex_frame];
     if (!buf) {
         buf = pl_buf_create(g->gpu, pl_buf_params(.size = KILN_VERTEX_BYTES, .host_mapped = true, .drawable = true));
         if (!buf || !buf->data) {
             pl_buf_destroy(g->gpu, &buf);
             return NULL;
         }
-        g->vertex_bufs[g->vertex_frame] = buf;
-        g->vertex_ready = true;
+        f->vertex_bufs[f->vertex_frame] = buf;
+        f->vertex_ready = true;
     }
-    if (!g->vertex_ready) {
+    if (!f->vertex_ready) {
         while (pl_buf_poll(g->gpu, buf, UINT64_MAX)) {}
-        g->vertex_ready = true;
+        f->vertex_ready = true;
     }
-    *offset = g->vertex_used;
-    g->vertex_used += (size + 15) & ~(size_t) 15;
+    *offset = f->vertex_used;
+    f->vertex_used += (size + 15) & ~(size_t) 15;
     return buf;
 }
 
@@ -682,28 +784,29 @@ bool kiln_gpu_draw(kiln_gpu *g, kiln_tex *target, const char *header, const char
     ));
 }
 
-void kiln_gpu_set_content_peak(kiln_gpu *g, float nits) {
-    if (!g->swapchain || g->sdr_output) return;
-    pl_swapchain_colorspace_hint(g->swapchain, &(struct pl_color_space) {
+void kiln_surface_set_content_peak(kiln_surface *s, float nits) {
+    if (!s || !s->swapchain || s->sdr_output) return;
+    pl_swapchain_colorspace_hint(s->swapchain, &(struct pl_color_space) {
         .primaries = PL_COLOR_PRIM_BT_709,
         .transfer = PL_COLOR_TRC_SCRGB,
         .hdr = { .max_luma = nits, .max_cll = nits },
     });
 }
 
-void kiln_gpu_set_output(kiln_gpu *g, float gain, bool sdr) {
-    g->output_gain = gain > 0 ? gain : 1;
-    if (!g->swapchain || sdr == g->sdr_output) return;
-    g->sdr_output = sdr;
-    pl_swapchain_colorspace_hint(g->swapchain, sdr
+void kiln_surface_set_output(kiln_surface *s, float gain, bool sdr) {
+    if (!s) return;
+    s->output_gain = gain > 0 ? gain : 1;
+    if (!s->swapchain || sdr == s->sdr_output) return;
+    s->sdr_output = sdr;
+    pl_swapchain_colorspace_hint(s->swapchain, sdr
         ? &(struct pl_color_space) { .primaries = PL_COLOR_PRIM_BT_709, .transfer = PL_COLOR_TRC_SRGB }
         : &(struct pl_color_space) { .primaries = PL_COLOR_PRIM_BT_709, .transfer = PL_COLOR_TRC_SCRGB });
 }
 
-bool kiln_gpu_present(kiln_gpu *g, kiln_tex *source, int width, int height) {
-    if (!g->swapchain) return false;
+bool kiln_surface_present(kiln_gpu *g, kiln_surface *s, kiln_tex *source, int width, int height) {
+    if (!s || !s->swapchain) return false;
     struct pl_swapchain_frame frame;
-    if (!pl_swapchain_start_frame(g->swapchain, &frame)) return false;
+    if (!pl_swapchain_start_frame(s->swapchain, &frame)) return false;
     struct pl_frame image = {
         .num_planes = 1,
         .planes = { { .texture = source->tex, .components = 4, .component_mapping = { 0, 1, 2, 3 } } },
@@ -718,26 +821,35 @@ bool kiln_gpu_present(kiln_gpu *g, kiln_tex *source, int width, int height) {
     color_map.tone_mapping_function = &pl_tone_map_clip;
     color_map.gamut_mapping = &pl_gamut_map_clip;
     struct pl_color_adjustment gain = pl_color_adjustment_neutral;
-    gain.contrast = g->output_gain;
+    gain.contrast = s->output_gain;
     pl_render_image(g->renderer, &image, &target, pl_render_params(
         .upscaler = &pl_filter_bilinear, .downscaler = &pl_filter_bilinear,
         .skip_anti_aliasing = true, .disable_linear_scaling = true,
         .color_map_params = &color_map,
-        .color_adjustment = g->output_gain != 1 ? &gain : NULL,
+        .color_adjustment = s->output_gain != 1 ? &gain : NULL,
     ));
-    bool ok = pl_swapchain_submit_frame(g->swapchain);
-    if (ok) pl_swapchain_swap_buffers(g->swapchain);
-    collect_timers(g);
-    g->pass_index = 0;
-    next_vertex_buffer(g);
+    bool ok = pl_swapchain_submit_frame(s->swapchain);
+    if (ok) pl_swapchain_swap_buffers(s->swapchain);
+    collect_timers(g, &s->frame);
+    s->frame.pass_index = 0;
+    next_vertex_buffer(&s->frame);
     return ok;
 }
 
-double kiln_gpu_take_gpu_ms(kiln_gpu *g) {
-    collect_timers(g);
-    double value = g->pending_ms;
-    g->pending_ms = 0;
+static double take_gpu_ms(kiln_gpu *g, struct kiln_frame *f) {
+    if (!g->gpu) return 0;
+    collect_timers(g, f);
+    double value = f->pending_ms;
+    f->pending_ms = 0;
     return value;
+}
+
+double kiln_surface_take_gpu_ms(kiln_gpu *g, kiln_surface *s) {
+    return s && !s->released ? take_gpu_ms(g, &s->frame) : 0;
+}
+
+double kiln_gpu_take_gpu_ms(kiln_gpu *g) {
+    return take_gpu_ms(g, &g->offscreen);
 }
 
 void kiln_gpu_finish(kiln_gpu *g) { pl_gpu_finish(g->gpu); }

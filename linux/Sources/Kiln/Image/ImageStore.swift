@@ -145,7 +145,7 @@ public final class ImageStore {
         var bytes: Int { texture.width * texture.height * 4 }
     }
 
-    private let gpu: GPU
+    public let gpu: GPU
     private let fetch: Fetch
     private let diskDirectory: URL?
     private let budgetBytes: Int

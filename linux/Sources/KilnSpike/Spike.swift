@@ -12,6 +12,7 @@ final class Spike: PlatformWindowDelegate {
     let loop = EventLoop()
     var window: WaylandWindow?
     var gpu: GPU?
+    var swapchain: Swapchain?
     var glass: LiquidGlassRenderer?
     var sceneTarget: Texture?
     var finalTarget: Texture?
@@ -58,16 +59,19 @@ final class Spike: PlatformWindowDelegate {
         glass = nil
         sceneTarget = nil
         finalTarget = nil
+        swapchain = nil
         gpu = nil
         window.close()
     }
 
     /// The GPU lives only in `self.gpu`, so tearing it down before the Wayland connection closes is explicit.
     func setUpRendering(on window: WaylandWindow) throws {
-        let gpu = try GPU(display: window.display, surface: window.surface)
+        let swapchain = try GPU.withSwapchain(display: window.display, surface: window.surface)
+        let gpu = swapchain.gpu
+        self.swapchain = swapchain
         self.gpu = gpu
         report["device"] = gpu.deviceName
-        if let size = gpu.resize(width: width, height: height) { report["swapchain"] = "\(size.width)x\(size.height)" }
+        if let size = swapchain.resize(width: width, height: height) { report["swapchain"] = "\(size.width)x\(size.height)" }
         report["size"] = "\(width)x\(height)"
         glass = try LiquidGlassRenderer(gpu: gpu, width: width, height: height)
         sceneTarget = try gpu.texture(width: width, height: height, format: .rgba16f, renderable: true)
@@ -82,8 +86,9 @@ final class Spike: PlatformWindowDelegate {
     }
 
     func renderFrame() {
-        guard let gpu, let glass, let sceneTarget, let finalTarget, let window else { return }
+        guard let gpu, let swapchain, let glass, let sceneTarget, let finalTarget, let window else { return }
         let time = Float(frame) / 144 + 4.65
+        gpu.beginFrame(on: swapchain)
         gpu.pass(into: sceneTarget, header: SpikeScene.header, body: SpikeScene.body, uniforms: [
             .init("size", Float(width), Float(height)),
             .init("time", time),
@@ -94,9 +99,9 @@ final class Spike: PlatformWindowDelegate {
         if frame == 90 || frame == frameLimit - 1 { capture(finalTarget, name: "frame-\(frame)") }
         window.requestFrame()
         waitingForFrame = true
-        gpu.present(finalTarget, width: finalTarget.width, height: finalTarget.height)
+        swapchain.present(finalTarget, width: finalTarget.width, height: finalTarget.height)
         window.flush()
-        let milliseconds = gpu.takeGPUMilliseconds()
+        let milliseconds = swapchain.takeGPUMilliseconds()
         if milliseconds > 0 { gpuTimes.append(milliseconds) }
         frame += 1
     }

@@ -6,7 +6,7 @@ import Testing
 @Suite("GPU shut down")
 struct GPUShutDownTests {
     @Test func waitsForThePlayersAndThenRefusesNewTexturesWhileOldOnesStillGo() throws {
-        let gpu = try GPU(display: nil, surface: nil)
+        let gpu = try GPU()
         var textures = [try gpu.texture(width: 64, height: 64, format: .rgba8, renderable: true)]
         let uploader = try #require(gpu.uploader)
         let player = try VideoPlayer(gpu: gpu, loop: EventLoop())

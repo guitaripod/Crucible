@@ -51,7 +51,7 @@ extension PlayerScreen {
         player.set("target-peak", String(Int(peak)))
         player.set("tone-mapping", headroom.value >= DisplayCalibrationStore.maximumHeadroom ? "clip" : "spline")
         player.set("hdr-compute-peak", "yes")
-        window.gpu.setContentPeak(nits: Float(peak))
+        window.setContentPeak(nits: Float(peak))
         guard peak != appliedDisplayPeak else { return }
         appliedDisplayPeak = peak
         let color = window.displayColor

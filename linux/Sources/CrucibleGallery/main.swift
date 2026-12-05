@@ -233,7 +233,7 @@ struct Gallery {
             window.advance(by: 1.0 / 120)
             let elapsed = ContinuousClock.now - start
             cpu.append(Double(elapsed.components.attoseconds) / 1e15 + Double(elapsed.components.seconds) * 1000)
-            let milliseconds = window.gpu.takeGPUMilliseconds()
+            let milliseconds = window.takeGPUMilliseconds()
             if milliseconds > 0 { gpu.append(milliseconds) }
         }
         func describe(_ values: [Double]) -> String {

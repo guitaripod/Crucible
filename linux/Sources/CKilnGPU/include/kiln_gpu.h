@@ -10,6 +10,7 @@ struct wl_surface;
 
 typedef struct kiln_gpu kiln_gpu;
 typedef struct kiln_tex kiln_tex;
+typedef struct kiln_surface kiln_surface;
 
 enum kiln_format {
     KILN_FORMAT_RGBA16F = 0,
@@ -47,22 +48,42 @@ typedef struct {
     uint32_t graphics_queue_flags;
 } kiln_vulkan_handles;
 
-/** Creates the Vulkan device (mpv's recipe: Vulkan Video decode queues, internally synchronised queues) and, when a
- * Wayland surface is given, an FP16 swapchain on it hinted as scRGB. Writes a reason into `error` on failure. */
-kiln_gpu *kiln_gpu_create(struct wl_display *display, struct wl_surface *surface, char *error, size_t error_size);
-/** Multiplies the light presented by `gain` (1 leaves it), and presents SDR (sRGB) rather than scRGB while `sdr`. */
-void kiln_gpu_set_output(kiln_gpu *gpu, float gain, bool sdr);
+/** Creates the Vulkan device (mpv's recipe: Vulkan Video decode queues, internally synchronised queues). With a Wayland
+ * surface it picks a device that can present to it and returns that surface's swapchain in `first`; without one the
+ * device is offscreen and takes no surfaces. Writes a reason into `error` on failure. */
+kiln_gpu *kiln_gpu_create(struct wl_display *display, struct wl_surface *surface, kiln_surface **first, char *error, size_t error_size);
 /** The same on an X11 window (`connection` is its `xcb_connection_t`), presenting FIFO since X11 has no frame callbacks. */
-kiln_gpu *kiln_gpu_create_xcb(void *connection, uint32_t window, char *error, size_t error_size);
+kiln_gpu *kiln_gpu_create_xcb(void *connection, uint32_t window, kiln_surface **first, char *error, size_t error_size);
 void kiln_gpu_destroy(kiln_gpu *gpu);
+
+/** An FP16 swapchain hinted as scRGB on another Wayland surface of the device's platform, so every window draws on one
+ * device. NULL, with a reason in `error`, when the device was made for another platform or cannot present there. */
+kiln_surface *kiln_surface_create(kiln_gpu *gpu, struct wl_display *display, struct wl_surface *surface, char *error, size_t error_size);
+kiln_surface *kiln_surface_create_xcb(kiln_gpu *gpu, void *connection, uint32_t window, char *error, size_t error_size);
+/** Destroys the swapchain and the Vulkan surface, so the window's connection under them can close while the device lives
+ * on for the other windows. Presenting afterwards does nothing. */
+void kiln_surface_release(kiln_gpu *gpu, kiln_surface *surface);
+void kiln_surface_destroy(kiln_gpu *gpu, kiln_surface *surface);
+/** Multiplies the light presented by `gain` (1 leaves it), and presents SDR (sRGB) rather than scRGB while `sdr`. */
+void kiln_surface_set_output(kiln_surface *surface, float gain, bool sdr);
+/** Resizes the swapchain; width and height come back as the swapchain chose them. */
+bool kiln_surface_resize(kiln_surface *surface, int *width, int *height);
+/** Tells the compositor, through the swapchain's HDR metadata, the brightest the window's content gets (cd/m² on the
+ * scRGB scale), so it does not tone-map content that already fits the screen. */
+void kiln_surface_set_content_peak(kiln_surface *surface, float nits);
+/** Presents the top-left `width` by `height` pixels of `source` into the top-left of the swapchain image; both may be
+ * larger than the window, whose buffer the compositor crops to it. False when nothing reached the compositor. */
+bool kiln_surface_present(kiln_gpu *gpu, kiln_surface *surface, kiln_tex *source, int width, int height);
+/** GPU time of the window's passes since the last call, in milliseconds (a frame or two late). */
+double kiln_surface_take_gpu_ms(kiln_gpu *gpu, kiln_surface *surface);
+/** Counts the passes that follow, and takes their vertex memory, against `surface`'s frames, or the device's offscreen
+ * frames when NULL, until the next call. */
+void kiln_gpu_begin_frame(kiln_gpu *gpu, kiln_surface *surface);
 /** Frees the Vulkan device and everything on it now, while the app quits, instead of leaving it to the driver's exit
  * handler: on NVIDIA that handler frees it in one call that holds the GPU for a tenth of a second or more, freezing the
  * compositor and the pointer with it. Textures created, uploaded or destroyed afterwards, from any thread, are refused
  * or only forgotten. False, leaving the device as it is, while an mpv player still decodes on it. */
 bool kiln_gpu_shut_down(kiln_gpu *gpu);
-/** Destroys the swapchain and the Vulkan surface, so the Wayland connection under them can close while the device
- * lives on until its last texture goes. Presenting afterwards does nothing. */
-void kiln_gpu_release_surface(kiln_gpu *gpu);
 const char *kiln_gpu_device_name(kiln_gpu *gpu);
 
 /** Whether textures may be created, uploaded and destroyed from any thread (true on Vulkan). */
@@ -70,15 +91,10 @@ bool kiln_gpu_thread_safe(kiln_gpu *gpu);
 kiln_vulkan_handles kiln_gpu_vulkan_handles(kiln_gpu *gpu);
 
 /** Compiles shaders through a cache kept at `path` (loaded now, saved by `kiln_gpu_save_shader_cache` and on destroy), so
- * a pass compiled once never stalls a frame again, across launches too. */
+ * a pass compiled once never stalls a frame again, across launches too. Asking again for the path in use loads nothing. */
 bool kiln_gpu_use_shader_cache(kiln_gpu *gpu, const char *path);
 bool kiln_gpu_save_shader_cache(kiln_gpu *gpu);
 
-/** Resizes the swapchain; width and height come back as the swapchain chose them. */
-bool kiln_gpu_resize(kiln_gpu *gpu, int *width, int *height);
-/** Tells the compositor, through the swapchain's HDR metadata, the brightest the window's content gets (cd/m² on the
- * scRGB scale), so it does not tone-map content that already fits the screen. */
-void kiln_gpu_set_content_peak(kiln_gpu *gpu, float nits);
 
 kiln_tex *kiln_tex_create(kiln_gpu *gpu, int width, int height, enum kiln_format format, bool renderable);
 void kiln_tex_destroy(kiln_gpu *gpu, kiln_tex *tex);
@@ -121,12 +137,7 @@ bool kiln_gpu_draw(kiln_gpu *gpu, kiln_tex *target, const char *header, const ch
                    const kiln_attribute *attributes, int attribute_count,
                    const float *vertices, int vertex_count, bool blend);
 
-/** Starts a swapchain frame, draws `source` onto it, submits and swaps; false when nothing reached the compositor. */
-/** Presents the top-left `width` by `height` pixels of `source` into the top-left of the swapchain image; both may be
- * larger than the window, whose buffer the compositor crops to it. */
-bool kiln_gpu_present(kiln_gpu *gpu, kiln_tex *source, int width, int height);
-
-/** GPU time of the passes since the last call, in milliseconds (a frame or two late). */
+/** GPU time of the offscreen passes since the last call, in milliseconds (a frame or two late). */
 double kiln_gpu_take_gpu_ms(kiln_gpu *gpu);
 void kiln_gpu_finish(kiln_gpu *gpu);
 

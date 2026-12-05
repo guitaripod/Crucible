@@ -43,6 +43,8 @@ final class AppCoordinator: WindowDelegate {
     private var newsWatcher: LibraryNewsWatcher?
     /// The windows beside the first, oldest first.
     private var scenes: [SceneWindow] = []
+    /// The session's artwork, shared by every window on the first window's device.
+    private var sessionImages: ImageStore?
     private weak var activeWindow: Window?
     private var focusedWindows: Set<ObjectIdentifier> = []
     /// When Crucible last lost the keyboard in every window, which tells how long it was behind another app or minimized.
@@ -139,7 +141,10 @@ final class AppCoordinator: WindowDelegate {
         StatsManager.shared.configure(api: payload.api)
         StatsManager.shared.kickBackgroundSync()
         Artwork.pipeline = PlexArtworkPipeline(baseURL: payload.connection.serverURI)
-        window.useImages(diskDirectory: LinuxSession.imageCacheDirectory, fetch: PlexArtworkPipeline.fetcher(token: payload.connection.authToken))
+        let images = ImageStore(gpu: window.gpu, diskDirectory: LinuxSession.imageCacheDirectory,
+                                fetch: PlexArtworkPipeline.fetcher(token: payload.connection.authToken))
+        sessionImages = images
+        window.useImages(images)
         ArtworkShapes.shared.use(file: LinuxSession.artworkShapesFile(machineIdentifier: payload.connection.machineIdentifier))
         let main = RootView(payload: payload)
         wire(main) { [weak self] in self?.closeFirstWindow() }
@@ -176,6 +181,7 @@ final class AppCoordinator: WindowDelegate {
     /// when there is one, or on the tab and title `state` kept from the last run; nothing until the main UI is up.
     func openWindow(link: URL? = nil, restoring state: WindowRestoration.State? = nil) {
         guard let payload, root != nil, let loop = window.loop else { return }
+        let started = Window.now()
         let opened: Window
         do {
             opened = try Window(title: "Crucible", appID: "org.guitaripod.Crucible", loop: loop,
@@ -188,7 +194,9 @@ final class AppCoordinator: WindowDelegate {
         opened.hudTraceFile = AppPlatform.cachesDirectory.appendingPathComponent("frame-trace.txt")
         LinuxDisplay.applyCanvas(to: opened)
         DesktopAccessibility.apply(to: opened)
-        opened.useImages(diskDirectory: LinuxSession.imageCacheDirectory, fetch: PlexArtworkPipeline.fetcher(token: payload.connection.authToken))
+        if sessionImages.map({ opened.useImages($0) }) != true {
+            opened.useImages(diskDirectory: LinuxSession.imageCacheDirectory, fetch: PlexArtworkPipeline.fetcher(token: payload.connection.authToken))
+        }
         let main = RootView(payload: payload)
         let scene = SceneWindow(window: opened, root: main)
         wire(main) { [weak self, weak scene] in
@@ -202,7 +210,9 @@ final class AppCoordinator: WindowDelegate {
         scenes.append(scene)
         main.restoreWindow(state)
         if let link { scene.router.handle(link) }
-        MidgarLog.notice("Opened window \(scenes.count + 1)", category: .lifecycle)
+        let milliseconds = Int((Window.now() - started) * 1000)
+        let shared = opened.gpu === window.gpu ? "on the first window's device" : "on a device of its own"
+        MidgarLog.notice("Opened window \(scenes.count + 1) in \(milliseconds) ms, \(shared)", category: .lifecycle)
     }
 
     /// A window beside the first closed on its own: what it played stops and it is not reopened next time.
@@ -210,6 +220,7 @@ final class AppCoordinator: WindowDelegate {
         scenes.removeAll { $0 === scene }
         WindowRestoration.untrack(scene.root)
         scene.close()
+        MidgarLog.notice("Closed a window; \(scenes.count + 1) left", category: .lifecycle)
     }
 
     /// The session behind every window ended (sign-out, another server, the demo leaving): the windows beside the first
@@ -240,6 +251,7 @@ final class AppCoordinator: WindowDelegate {
         window.delegate = self
         router.activate(next.root)
         closing.close()
+        MidgarLog.notice("Closed the first window; the next of \(scenes.count + 1) takes its place", category: .lifecycle)
     }
 
     /// Stops what plays in every window, before quitting.

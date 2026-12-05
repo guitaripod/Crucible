@@ -21,29 +21,50 @@ struct kiln_tex {
     uint64_t semaphore_value;
 };
 
-struct kiln_gpu {
-    pl_log log;
-    pl_vk_inst instance;
-    VkSurfaceKHR surface;
-    pl_vulkan vulkan;
-    pl_gpu gpu;
-    pl_swapchain swapchain;
-    pl_dispatch dispatch;
-    pl_renderer renderer;
+/** What one window's frames (or the device's offscreen frames) keep between passes: the GPU timers of the frame's passes
+ * and the ring of host-mapped buffers their vertices go through. */
+struct kiln_frame {
     pl_timer timers[KILN_MAX_TIMERS];
     int timer_count;
     int pass_index;
     double pending_ms;
-    VkQueue graphics_queue;
-    pl_cache shader_cache;
-    char *shader_cache_path;
-    int shader_cache_objects;
     pl_buf vertex_bufs[KILN_VERTEX_FRAMES];
     int vertex_frame;
     size_t vertex_used;
     bool vertex_ready;
+};
+
+enum kiln_platform {
+    KILN_PLATFORM_NONE = 0,
+    KILN_PLATFORM_WAYLAND = 1,
+    KILN_PLATFORM_XCB = 2,
+};
+
+struct kiln_surface {
+    VkSurfaceKHR surface;
+    pl_swapchain swapchain;
     float output_gain;
     bool sdr_output;
+    bool released;
+    struct kiln_frame frame;
+    struct kiln_surface *next;
+};
+
+struct kiln_gpu {
+    pl_log log;
+    pl_vk_inst instance;
+    enum kiln_platform platform;
+    pl_vulkan vulkan;
+    pl_gpu gpu;
+    pl_dispatch dispatch;
+    pl_renderer renderer;
+    struct kiln_frame offscreen;
+    struct kiln_frame *current;
+    struct kiln_surface *surfaces;
+    VkQueue graphics_queue;
+    pl_cache shader_cache;
+    char *shader_cache_path;
+    int shader_cache_objects;
     pthread_rwlock_t lock;
     bool shut_down;
     atomic_int videos;

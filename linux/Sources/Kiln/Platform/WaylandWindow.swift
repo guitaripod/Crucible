@@ -36,8 +36,9 @@ public final class WaylandWindow: PlatformWindow {
         return kiln_wl_create_window(connection, title, appID, Self.callbacks, context)
     }
 
-    public override func makeGPU() throws(RenderError) -> GPU {
-        try GPU(display: display, surface: surface)
+    public override func makeSwapchain(sharing shared: GPU?) throws(RenderError) -> Swapchain {
+        if let shared, let swapchain = Swapchain.make(on: shared, display: display, surface: surface) { return swapchain }
+        return try GPU.withSwapchain(display: display, surface: surface)
     }
 
     public override func pump(readable: Bool) -> Bool {
