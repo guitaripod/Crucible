@@ -4,7 +4,8 @@ import Kiln
 
 /// The one running Crucible: it owns `org.guitaripod.Crucible` on the session bus and serves
 /// `org.freedesktop.Application`, so a later launch (a `crucible://` link, the menu entry clicked again) hands its links
-/// and the launcher's activation token to it and quits instead of opening a second window.
+/// and the launcher's activation token to it and quits; the running one opens the links, or a new window for a launch
+/// without any.
 @MainActor
 final class AppInstance {
     enum Claim {

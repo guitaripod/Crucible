@@ -10,7 +10,11 @@ Categories=AudioVideo;Video;Player;TV;
 Keywords=Plex;Movies;TV;Media;
 StartupWMClass=org.guitaripod.Crucible
 MimeType=x-scheme-handler/crucible;
-Actions=Couch;
+Actions=NewWindow;Couch;
+
+[Desktop Action NewWindow]
+Name=New Window
+Exec=crucible
 
 [Desktop Action Couch]
 Name=Open on the TV (Couch)

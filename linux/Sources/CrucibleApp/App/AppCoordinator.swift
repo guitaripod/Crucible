@@ -179,8 +179,9 @@ final class AppCoordinator: WindowDelegate {
 
     /// Opens another window on the connection the first one holds (Ctrl+N, Open in New Window, a middle click), on `link`
     /// when there is one, or on the tab and title `state` kept from the last run; nothing until the main UI is up.
-    func openWindow(link: URL? = nil, restoring state: WindowRestoration.State? = nil) {
-        guard let payload, root != nil, let loop = window.loop else { return }
+    @discardableResult
+    func openWindow(link: URL? = nil, restoring state: WindowRestoration.State? = nil) -> SceneWindow? {
+        guard let payload, root != nil, let loop = window.loop else { return nil }
         let started = Window.now()
         let opened: Window
         do {
@@ -188,7 +189,7 @@ final class AppCoordinator: WindowDelegate {
                                 shaderCache: AppPlatform.cachesDirectory.appendingPathComponent("shaders.cache"))
         } catch {
             MidgarLog.error("Opening a new window failed: \(error)", category: .lifecycle)
-            return
+            return nil
         }
         opened.makeTooltip = { TooltipView(text: $0) }
         opened.hudTraceFile = AppPlatform.cachesDirectory.appendingPathComponent("frame-trace.txt")
@@ -213,6 +214,7 @@ final class AppCoordinator: WindowDelegate {
         let milliseconds = Int((Window.now() - started) * 1000)
         let shared = opened.gpu === window.gpu ? "on the first window's device" : "on a device of its own"
         MidgarLog.notice("Opened window \(scenes.count + 1) in \(milliseconds) ms, \(shared)", category: .lifecycle)
+        return scene
     }
 
     /// A window beside the first closed on its own: what it played stops and it is not reopened next time.
@@ -298,8 +300,13 @@ final class AppCoordinator: WindowDelegate {
     }
 
     /// Links a later launch or a notification handed over: the window last used comes to the front with the token and
-    /// each link opens in it.
+    /// each link opens in it. A launch with no links (the menu entry again, a middle click on the task) opens a new
+    /// window instead, or brings the first one forward before the main UI is up.
     func open(_ urls: [URL], activationToken: String?) {
+        if urls.isEmpty, let opened = openWindow() {
+            if let activationToken { _ = opened.window.activate(token: activationToken) }
+            return
+        }
         let scene = scenes.first { $0.window === activeWindow }
         if let activationToken { (scene?.window ?? window).activate(token: activationToken) }
         for url in urls { _ = (scene?.router ?? router).handle(url) }
