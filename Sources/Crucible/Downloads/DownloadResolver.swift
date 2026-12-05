@@ -5,11 +5,13 @@ import os
 enum DownloadResolverError: Error, LocalizedError {
     case noMediaFound
     case noURL
+    case refused(String)
 
     var errorDescription: String? {
         switch self {
         case .noMediaFound: return String(localized: "No downloadable media found")
         case .noURL: return String(localized: "Could not build download URL")
+        case .refused(let reason): return reason
         }
     }
 }
@@ -74,6 +76,8 @@ enum DownloadResolver {
             throw DownloadResolverError.noURL
         }
 
+        try await requestDecision(startURL: url, token: token)
+
         log.notice("Planned HLS download \(ratingKey, privacy: .public) quality=\(quality.shortLabel, privacy: .public) bitrate=\(bitrate ?? 0)")
 
         return Plan(
@@ -109,6 +113,15 @@ enum DownloadResolver {
         return components.url
     }
 
+    /// Asks the server to decide on the download's stream before it starts, as the player does. A Plex server that holds a
+    /// playback or clip session for this device refuses a transcode it has not decided on ("session lacking permission to
+    /// transcode key"), so without this the next title in the queue failed whenever a clip or a paused download had left one
+    /// open. A server that does not answer is not a refusal; one that refuses says why.
+    private static func requestDecision(startURL: URL, token: String) async throws {
+        guard let decision = await StreamResolver.fetchDecision(startURL: startURL, token: token), decision.isRefusal else { return }
+        throw DownloadResolverError.refused(PlaybackDecisionCopy.refusalMessage(decision))
+    }
+
     private static func estimateBytes(kbps: Int, durationMs: Int) -> Int64 {
         let seconds = Double(durationMs) / 1000.0
         let videoBytes = Double(kbps) * 1000.0 / 8.0 * seconds
@@ -123,6 +136,7 @@ enum DownloadResolver {
             + "&mediaIndex=0&partIndex=0&protocol=hls"
             + "&fastSeek=1&directPlay=0&directStream=1&directStreamAudio=1"
             + "&session=\(sessionID)"
+            + "&X-Plex-Session-Identifier=\(sessionID)"
             + "&subtitleSize=100&audioBoost=100&subtitles=none"
             + "&location=lan&autoAdjustQuality=0"
             + "&X-Plex-Client-Profile-Extra=\(StreamProfile.queryValue(for: .current))"
