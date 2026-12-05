@@ -166,8 +166,10 @@ package struct WebComment: Sendable, Decodable, Equatable, Identifiable {
     /// The comment this one answers, or nil for one on the video itself.
     package let parentID: String?
     package let author: String
+    /// The channel of the account that wrote it.
+    package let authorID: String?
     package let authorThumbnail: String?
-    package let text: String
+    package var text: String
     package let likeCount: Int?
     package let published: Date?
     package let isPinned: Bool
@@ -177,6 +179,7 @@ package struct WebComment: Sendable, Decodable, Equatable, Identifiable {
     enum CodingKeys: String, CodingKey {
         case id, parent, author, text, timestamp
         case authorThumbnail = "author_thumbnail"
+        case authorID = "author_id"
         case likeCount = "like_count"
         case isPinned = "is_pinned"
         case isByUploader = "author_is_uploader"
@@ -189,6 +192,7 @@ package struct WebComment: Sendable, Decodable, Equatable, Identifiable {
         let parent = container.text(.parent)
         parentID = parent == "root" ? nil : parent
         author = container.text(.author) ?? ""
+        authorID = container.text(.authorID)
         authorThumbnail = container.text(.authorThumbnail)
         text = container.text(.text) ?? ""
         likeCount = container.number(.likeCount).map { Int($0) }
@@ -196,6 +200,21 @@ package struct WebComment: Sendable, Decodable, Equatable, Identifiable {
         isPinned = (try? container.decodeIfPresent(Bool.self, forKey: .isPinned)) ?? false
         isByUploader = (try? container.decodeIfPresent(Bool.self, forKey: .isByUploader)) ?? false
         isFavorited = (try? container.decodeIfPresent(Bool.self, forKey: .isFavorited)) ?? false
+    }
+
+    /// A comment the viewer just wrote here, before the site's own listing has it.
+    package init(id: String, parentID: String?, author: String, authorID: String?, authorThumbnail: String?, text: String, published: Date) {
+        self.id = id
+        self.parentID = parentID
+        self.author = author
+        self.authorID = authorID
+        self.authorThumbnail = authorThumbnail
+        self.text = text
+        likeCount = nil
+        self.published = published
+        isPinned = false
+        isByUploader = false
+        isFavorited = false
     }
 }
 

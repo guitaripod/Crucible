@@ -63,6 +63,11 @@ package struct YouTubeRatings: Sendable {
         if Self.isSignedOut(data) { throw YouTubeError.signedOut }
     }
 
+    /// Rates a video through an account's calls.
+    package static func rate(_ videoID: String, _ rating: WebRating, with account: YouTubeAccount) async throws {
+        try await account.rate(videoID, rating)
+    }
+
     /// The account's rating in a `next` answer: the first `likeStatus` it carries, which is the video's own.
     package static func rating(in data: Data) throws -> WebRating {
         if isSignedOut(data) { throw YouTubeError.signedOut }
