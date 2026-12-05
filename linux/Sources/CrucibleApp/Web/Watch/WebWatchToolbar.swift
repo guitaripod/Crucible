@@ -4,14 +4,14 @@ import CrucibleWeb
 import Foundation
 import Kiln
 
-/// The watch bar over a web video: what is playing, the panels as tabs that open their sheet, and Follow, Watch Later and
-/// the rest of the menu. It floats over a picture that keeps the whole window.
+/// The watch bar over a web video: what is playing, the panels as tabs that open and close them in the sheet (several
+/// at once), Like and Dislike with their counts, and Follow, Watch Later and the rest of the menu. It floats over a picture that keeps the whole window.
 @MainActor
 final class WebWatchToolbar: View {
     private(set) var layout: WebWatchLayout
     private(set) var entry: WebEntry?
     private(set) var video: WebVideo?
-    var openPanel: WebWatchLayout.Panel? { didSet { if openPanel != oldValue { refreshTabs() } } }
+    var openPanels: Set<WebWatchLayout.Panel> = [] { didSet { if openPanels != oldValue { refreshTabs() } } }
     var isFollowing = false { didSet { refreshActions() } }
     var isSaved = false { didSet { refreshActions() } }
 
@@ -20,6 +20,7 @@ final class WebWatchToolbar: View {
     var onFollow: (() -> Void)?
     var onSave: (() -> Void)?
     var onMore: ((Rect) -> Void)?
+    var onRate: ((WebRating) -> Void)?
     var onEscape: (() -> Void)?
 
     private let titleLabel = Label("", font: Theme.current.type.headline, color: Theme.current.palette.label, maxLines: 1)
@@ -27,6 +28,7 @@ final class WebWatchToolbar: View {
     private let followButton = WebWatchBarButton(symbol: "person.badge.plus", name: String(localized: "Follow", comment: "Button that follows a channel"))
     private let saveButton = WebWatchBarButton(symbol: "clock", name: WebCopy.watchLater)
     private let moreButton = WebWatchBarButton(symbol: "ellipsis", name: String(localized: "More", comment: "Button that opens the rest of a web video's actions"))
+    private let ratingView = WebWatchRatingView()
     private var tabs: [WebWatchLayout.Panel: WebWatchTab] = [:]
 
     init(layout: WebWatchLayout) {
@@ -38,7 +40,9 @@ final class WebWatchToolbar: View {
             guard let self else { return }
             self.onMore?(self.moreButton.transformToWindow.apply(self.moreButton.bounds))
         }
-        [titleLabel, bylineLabel, followButton, saveButton, moreButton].forEach(addSubview)
+        ratingView.onPress = { [weak self] rating in self?.onRate?(rating) }
+        ratingView.isHidden = true
+        [titleLabel, bylineLabel, ratingView, followButton, saveButton, moreButton].forEach(addSubview)
         refreshTabs()
         refreshActions()
     }
@@ -72,6 +76,13 @@ final class WebWatchToolbar: View {
         if arrangement { refreshTabs() }
         setNeedsLayout()
         setNeedsDisplay()
+    }
+
+    /// Like and Dislike for a YouTube video, or nothing for a video elsewhere.
+    func setRating(_ rating: WebRating?, votes: WebVotes, available: Bool) {
+        ratingView.isHidden = !available
+        ratingView.show(rating: rating, votes: votes)
+        setNeedsLayout()
     }
 
     func setFollowing(_ following: Bool, saved: Bool) {
@@ -109,7 +120,7 @@ final class WebWatchToolbar: View {
         for placement in layout.panels where placement.isShown {
             let tab = tabs[placement.panel] ?? WebWatchTab(panel: placement.panel, title: WebWatchCopy.title(of: placement.panel))
             tab.title = WebWatchCopy.title(of: placement.panel)
-            tab.isSelected = placement.panel == openPanel
+            tab.isSelected = openPanels.contains(placement.panel)
             tab.onPress = { [weak self] in self?.onSelectPanel?(placement.panel) }
             tab.onMenu = { [weak self] anchor in self?.onPanelMenu?(placement.panel, anchor) }
             if tab.superview == nil { addSubview(tab) }
@@ -125,7 +136,10 @@ final class WebWatchToolbar: View {
     private var inset: Float { Theme.current.metrics.tv(32) }
     private var gap: Float { Theme.current.metrics.tv(14) }
     private var side: Float { Theme.current.metrics.tv(66) }
-    private var actionsWidth: Float { side * 3 + gap * 2 }
+    private var ratingWidth: Float {
+        ratingView.isHidden ? 0 : ratingView.sizeThatFits(Size(width: bounds.width, height: side)).width + gap
+    }
+    private var actionsWidth: Float { side * 3 + gap * 2 + ratingWidth }
     private var tabHeight: Float { Theme.current.metrics.tv(62) }
     private var tabGap: Float { Theme.current.metrics.tv(8) }
 
@@ -153,6 +167,10 @@ final class WebWatchToolbar: View {
         for button in [moreButton, saveButton, followButton] {
             button.frame = Rect(x: x, y: (bounds.height - side) / 2, width: side, height: side)
             x -= side + gap
+        }
+        if !ratingView.isHidden {
+            let width = ratingView.sizeThatFits(Size(width: bounds.width, height: side)).width
+            ratingView.frame = Rect(x: x + side - width, y: (bounds.height - side) / 2, width: width, height: side)
         }
         let tabsStart = bounds.maxX - inset - actionsWidth - gap - tabsWidth
         var tabX = tabsStart

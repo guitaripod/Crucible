@@ -34,6 +34,18 @@ enum WebWatchCopy {
     static let customizeHint = String(localized: "Which panels stand beside a video, in what order, on which side and how wide.",
                                       comment: "Settings row: what the Watch Panels sheet arranges")
 
+    static let like = String(localized: "Like", comment: "Button that likes a web video on the signed-in account")
+    static let dislike = String(localized: "Dislike", comment: "Button that dislikes a web video on the signed-in account")
+    static let dislikesSource = String(localized: "Dislikes estimated by Return YouTube Dislike",
+                                       comment: "Tooltip of a web video's dislike count, which YouTube hides and an outside archive estimates")
+    static let signInToRate = String(localized: "Sign in with your browser’s cookies in Settings › Web Video to like videos.",
+                                     comment: "Player message: liking a web video needs the signed-in account")
+    static let ratingLoading = String(localized: "Still reading your rating…", comment: "Player message: the account's rating of the video is not read yet")
+    static let ratingFailed = String(localized: "YouTube didn’t take the rating. Try again.", comment: "Player message: liking or disliking a web video failed")
+    static let openPanel = String(localized: "Open Panel", comment: "Menu row: open one panel beside a web video, next to any already open")
+    static let openAlone = String(localized: "Open Only This Panel", comment: "Menu row: open one panel beside a web video and close the others")
+    static let closePanel = String(localized: "Close Panel", comment: "Button that closes one of the panels open beside a web video")
+
     static func replies(_ count: Int) -> String {
         String(localized: "\(count) replies", comment: "A comment's answers, as in \"12 replies\"")
     }

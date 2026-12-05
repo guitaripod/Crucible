@@ -201,3 +201,117 @@ import Testing
         #expect(stamps.map(\.seconds) == [120])
     }
 }
+
+@Suite struct WebWatchPanesTests {
+    @Test func panelsOpenTogetherInTheBarsOrder() {
+        var layout = WebWatchLayout.standard(desk: true)
+        layout.toggleOpen(.transcript)
+        layout.toggleOpen(.comments)
+        #expect(layout.openPanels == [.comments, .transcript])
+        #expect(layout.openPanes.map(\.share) == [0.5, 0.5])
+        layout.move(.transcript, by: -9)
+        #expect(layout.openPanels == [.transcript, .comments])
+        layout.toggleOpen(.transcript)
+        #expect(layout.openPanels == [.comments])
+        #expect(layout.openPanes.map(\.share) == [1])
+    }
+
+    @Test func hidingAPanelClosesItAndHidingTheBarKeepsThemOpen() {
+        var layout = WebWatchLayout.standard(desk: true)
+        layout.setOpen(true, for: .comments)
+        layout.setOpen(true, for: .description)
+        layout.isShown = false
+        #expect(layout.openPanels == [.comments, .description])
+        layout.setShown(false, for: .comments)
+        #expect(layout.openPanels == [.description])
+        layout.setShown(true, for: .comments)
+        #expect(layout.openPanels == [.description])
+        layout.setOpen(true, for: .channel)
+        layout.setShown(false, for: .upNext)
+        layout.setOpen(true, for: .upNext)
+        #expect(layout.openPanels == [.description, .channel])
+    }
+
+    @Test func aDividerSharesTheHeightAndStopsAtTheLeastShare() {
+        var layout = WebWatchLayout.standard(desk: true)
+        layout.setOpen(true, for: .comments)
+        layout.setOpen(true, for: .upNext)
+        layout.setOpen(true, for: .description)
+        layout.moveDivider(below: 0, by: 0.1)
+        let shares = layout.openPanes.map(\.share)
+        #expect(abs(shares[0] - (1.0 / 3 + 0.1)) < 0.0001)
+        #expect(abs(shares[1] - (1.0 / 3 - 0.1)) < 0.0001)
+        #expect(abs(shares[2] - 1.0 / 3) < 0.0001)
+        layout.moveDivider(below: 0, by: 5)
+        #expect(abs(layout.openPanes[1].share - WebWatchLayout.leastShare) < 0.0001)
+        #expect(abs(layout.openPanes.map(\.share).reduce(0, +) - 1) < 0.0001)
+        layout.moveDivider(below: 2, by: 0.1)
+        layout.moveDivider(below: 0, by: .nan)
+        #expect(abs(layout.openPanes.map(\.share).reduce(0, +) - 1) < 0.0001)
+    }
+
+    @Test func aPanelOpenedBesideOthersTakesTheirAverage() {
+        var layout = WebWatchLayout.standard(desk: true)
+        layout.setOpen(true, for: .comments)
+        layout.setOpen(true, for: .upNext)
+        layout.moveDivider(below: 0, by: 0.3)
+        layout.setOpen(true, for: .transcript)
+        let shares = layout.openPanes.map(\.share)
+        #expect(abs(shares[2] - 1.0 / 3) < 0.0001)
+        #expect(shares[0] > shares[1])
+    }
+
+    @Test func theOpenPanelsReadBackAsTheyWereLeft() throws {
+        var layout = WebWatchLayout.standard(desk: true)
+        layout.setOpen(true, for: .comments)
+        layout.setOpen(true, for: .transcript)
+        layout.moveDivider(below: 0, by: 0.25)
+        let read = try JSONDecoder().decode(WebWatchLayout.self, from: try JSONEncoder().encode(layout))
+        #expect(read.openPanels == [.comments, .transcript])
+        #expect(abs(read.openPanes[0].share - 0.75) < 0.0001)
+    }
+
+    @Test func savedPanesAreCleanedOnRead() throws {
+        let json = #"{"isShown":true,"side":"right","width":520,"panels":[{"panel":"comments","isShown":true},{"panel":"upNext","isShown":false}],"panes":[{"panel":"comments","share":-3},{"panel":"comments","share":2},{"panel":"upNext","share":1},{"panel":"nope","share":1}]}"#
+        let layout = try JSONDecoder().decode(WebWatchLayout.self, from: Data(json.utf8))
+        #expect(layout.openPanels == [.comments])
+        #expect(layout.openPanes.map(\.share) == [1])
+    }
+
+    @Test func aLayoutFromBeforePanesOpensNothing() throws {
+        let json = #"{"isShown":true,"side":"left","width":520,"panels":[{"panel":"comments","isShown":true}]}"#
+        let layout = try JSONDecoder().decode(WebWatchLayout.self, from: Data(json.utf8))
+        #expect(layout.openPanels.isEmpty)
+        #expect(layout.side == .left)
+    }
+}
+
+@Suite struct WebRatingTests {
+    @Test func pressingTheSameRatingTakesItBack() {
+        #expect(WebRating.none.pressing(.like) == .like)
+        #expect(WebRating.like.pressing(.like) == .none)
+        #expect(WebRating.like.pressing(.dislike) == .dislike)
+        #expect(WebRating.dislike.pressing(.dislike) == .none)
+    }
+
+    @Test func countsFollowTheViewersRating() {
+        let read = WebVotes(likes: 10, dislikes: 2)
+        #expect(read.rerated(from: .none, to: .like) == WebVotes(likes: 11, dislikes: 2))
+        #expect(read.rerated(from: .like, to: .dislike) == WebVotes(likes: 9, dislikes: 3))
+        #expect(read.rerated(from: .dislike, to: .none) == WebVotes(likes: 10, dislikes: 1))
+        #expect(WebVotes(likes: 0, dislikes: nil).rerated(from: .like, to: .none) == WebVotes(likes: 0, dislikes: nil))
+    }
+
+    @Test func readsTheAccountsRatingFromTheWatchPage() throws {
+        let page = #"{"responseContext":{"mainAppWebResponseContext":{"loggedOut":false}},"contents":{"likeStatusEntity":{"key":"x","likeStatus":"DISLIKE"}},"later":{"likeStatus":"LIKE"}}"#
+        #expect(try YouTubeRatings.rating(in: Data(page.utf8)) == .dislike)
+        let signedOut = #"{"responseContext":{"mainAppWebResponseContext":{"loggedOut":true}},"likeStatus":"INDIFFERENT"}"#
+        #expect(throws: YouTubeError.signedOut) { try YouTubeRatings.rating(in: Data(signedOut.utf8)) }
+        #expect(throws: YouTubeError.unreadable) { try YouTubeRatings.rating(in: Data("{}".utf8)) }
+    }
+
+    @Test func readsTheArchivesCounts() throws {
+        let body = #"{"id":"dQw4w9WgXcQ","likes":19528381,"rawDislikes":6755,"dislikes":522534,"rating":4.89,"deleted":false}"#
+        #expect(try ReturnYouTubeDislike.votes(in: Data(body.utf8)) == WebVotes(likes: 19528381, dislikes: 522534))
+    }
+}

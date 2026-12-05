@@ -60,7 +60,7 @@ extension PlayerScreen {
         guard let watchRoom else { return }
         let metrics = Theme.current.metrics
         watchRoom.toolbar.isHidden = !showsWatchBar
-        watchRoom.toolbar.alpha = isMini ? 0 : max(chrome.value, watchRoom.openPanel != nil ? 1 : 0)
+        watchRoom.toolbar.alpha = isMini ? 0 : max(chrome.value, watchRoom.hasOpenPanels ? 1 : 0)
         guard showsWatchBar else { return }
         let inset = metrics.tv(40)
         watchRoom.toolbar.frame = Rect(x: inset, y: inset, width: max(bounds.width - inset * 2, 1),
@@ -74,21 +74,20 @@ extension PlayerScreen {
     /// The room the transport and the menus keep: the window, less a sheet the viewer has open, so the controls never sit
     /// under it. The picture is not part of this.
     func watchChromeStage() -> Rect {
-        guard let watchRoom, watchRoom.openPanel != nil else { return bounds }
+        guard let watchRoom, watchRoom.hasOpenPanels else { return bounds }
         let sheet = watchRoom.modal.sheet
         let gap = Theme.current.metrics.tv(40)
-        guard watchRoom.modal.panel != nil, !watchRoom.modal.isHidden else { return bounds }
         return watchRoom.layout.side == .right
             ? Rect(x: 0, y: 0, width: max(sheet.minX - gap, 1), height: bounds.height)
             : Rect(x: sheet.maxX + gap, y: 0, width: max(bounds.width - sheet.maxX - gap, 1), height: bounds.height)
     }
 
-    /// Takes the bar and its sheet away when the player goes somewhere they do not belong: full screen, the mini player,
-    /// or the bar turned off.
+    /// Takes the sheet away when the player goes somewhere it does not belong (full screen, the mini player, the bar
+    /// turned off) and brings its panels back when the player returns, as the layout keeps them open meanwhile.
     func closeWatchPanelIfCovered() {
-        guard watchRoom?.openPanel != nil else { return }
-        if isMini || (window?.isFullscreen ?? false) || !(watchRoom?.layout.isShown ?? false) {
-            closeWatchPanel(animated: false)
-        }
+        guard let watchRoom else { return }
+        let wanted = showsWatchBar ? watchRoom.layout.openPanels : []
+        guard wanted != watchRoom.modal.panels else { return }
+        syncWatchSheet(animated: false)
     }
 }

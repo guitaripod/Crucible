@@ -114,6 +114,7 @@
   "hand.raised": "hand",
   "hand.raised.slash": "circle-slash",
   "hand.thumbsdown": "thumbs-down",
+  "hand.thumbsdown.fill": {"icon": "thumbs-down", "fill": true},
   "hand.thumbsup": "thumbs-up",
   "hand.thumbsup.fill": {"icon": "thumbs-up", "fill": true},
   "heart": "heart",
