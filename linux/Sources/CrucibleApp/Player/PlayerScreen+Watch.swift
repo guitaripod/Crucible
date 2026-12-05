@@ -38,6 +38,7 @@ extension PlayerScreen {
         watchRoom = room
         room.panels.onSeek = { [weak self] seconds in self?.watchSeek(seconds) }
         room.panels.onPlay = { [weak self] entry in self?.playWatchEntry(entry) }
+        room.panels.onUpNextMenu = { [weak self] entry, queued, anchor in self?.presentUpNextMenu(for: entry, queued: queued, at: anchor) }
         room.panels.onFollow = { [weak self] in self?.toggleWatchFollow() }
         room.panels.onOpenChannel = { [weak self] in self?.openWatchChannel() }
         room.panels.onSizeChange = { [weak self] in self?.watchRoom?.modal.relayout() }
@@ -53,6 +54,8 @@ extension PlayerScreen {
         }
         room.rating.onChange = { [weak self] in self?.refreshWatchRating() }
         room.rating.onMessage = { [weak self] message in self?.say(message, symbol: "hand.thumbsup") }
+        room.panels.onMessage = { [weak self] message in self?.say(message, symbol: "bubble.left") }
+        room.panels.onConfirmDeleteComment = { [weak self] comment in self?.confirmDeleteComment(comment) }
         room.toolbar.onEscape = { [weak self] in
             guard let self else { return }
             window?.focus.focus(self, animated: true)
@@ -77,7 +80,7 @@ extension PlayerScreen {
         let library = WebService.shared.library
         let following = entry.channelID.map { library.isSubscribed(to: $0) } ?? false
         let avatar = entry.channelID.flatMap { id in library.subscriptions.first { $0.id == id }?.avatar }
-        room.panels.show(entry, video: web.video, queue: web.playback.queue, isFollowing: following, avatar: avatar, preloads: room.layout.isShown)
+        room.panels.show(entry, video: web.video, isFollowing: following, avatar: avatar, preloads: room.layout.isShown)
         room.toolbar.show(entry, video: web.video)
         room.toolbar.setLayout(room.layout)
         room.toolbar.setFollowing(following, saved: library.isSavedForLater(entry.id))
@@ -300,12 +303,42 @@ extension PlayerScreen {
         showChrome(autoHide: true)
     }
 
-    /// Plays a video the Up Next panel offers, carrying the rest of the queue when it is one of the queue's.
+    /// Plays a video the Up Next panel offers, taking it out of the queue when it was queued; the rest of the queue stays.
     func playWatchEntry(_ entry: WebEntry) {
-        guard let web else { return }
-        let queue = web.playback.queue
-        let rest = queue.firstIndex(where: { $0.id == entry.id }).map { Array(queue.dropFirst($0 + 1)) } ?? []
-        playWatch(WebPlayback(entry: entry, queue: rest, localPath: WebService.shared.library.download(of: entry.id)?.path))
+        guard web != nil else { return }
+        _ = WebPlayQueue.shared.take(entry.id)
+        playWatch(WebPlayback(entry: entry, localPath: WebService.shared.library.download(of: entry.id)?.path))
+    }
+
+    /// A right click on an Up Next row: a queued video moves, plays at once or leaves the queue; a suggestion plays at once
+    /// or joins the queue.
+    func presentUpNextMenu(for entry: WebEntry, queued: Bool, at anchor: Rect) {
+        guard let window else { return }
+        let queue = WebPlayQueue.shared
+        var entries: [ContextMenuView.Entry] = [
+            .action(ContextMenuView.Action(WebWatchCopy.playNow, symbol: "play.fill") { [weak self] in self?.playWatchEntry(entry) }),
+        ]
+        if queued {
+            let index = queue.entries.firstIndex { $0.id == entry.id } ?? 0
+            entries.append(.action(ContextMenuView.Action(WebCopy.playNext, symbol: "text.insert", isEnabled: index > 0) { queue.playNext(entry) }))
+            entries.append(.action(ContextMenuView.Action(WebWatchCopy.moveUp, symbol: "arrow.up", isEnabled: index > 0) { queue.move(entry.id, by: -1) }))
+            entries.append(.action(ContextMenuView.Action(WebWatchCopy.moveDown, symbol: "arrow.down", isEnabled: index < queue.entries.count - 1) {
+                queue.move(entry.id, by: 1)
+            }))
+            entries.append(.separator)
+            entries.append(.action(ContextMenuView.Action(WebWatchCopy.removeFromQueue, symbol: "xmark") { queue.remove(entry.id) }))
+            entries.append(.action(ContextMenuView.Action(WebWatchCopy.clearQueue, symbol: "trash") { queue.removeAll() }))
+        } else {
+            entries.append(.action(ContextMenuView.Action(WebCopy.playNext, symbol: "text.insert") { queue.playNext(entry) }))
+            entries.append(.action(ContextMenuView.Action(WebCopy.addToQueue, symbol: "text.append") { queue.append(entry) }))
+        }
+        entries.append(.separator)
+        entries.append(.action(ContextMenuView.Action(String(localized: "Copy Link", comment: "Web video menu"), symbol: "link") { window.copy(entry.url) }))
+        let menu = ContextMenuView(anchor: anchor, highlightingFirstRow: true) { entries }
+        menu.onDismiss = { [weak self] in self?.showChrome(autoHide: true) }
+        menu.present(in: window)
+        showChrome(autoHide: false)
+        holdChrome()
     }
 
     private func playWatch(_ playback: WebPlayback) {
@@ -388,6 +421,7 @@ extension PlayerScreen {
                                                                    : String(localized: "Follow \(entry.channel ?? "")", comment: "Web video menu: follow the video's channel"),
                                                           symbol: follows ? "xmark.circle" : "person.badge.plus") { [weak self] in self?.toggleWatchFollow() }))
         }
+        entries += watchAccountEntries(for: entry)
         if entry.channelURL != nil || entry.channelID != nil {
             entries.append(.action(ContextMenuView.Action(String(localized: "Go to Channel", comment: "Web video menu"), symbol: "person.crop.circle") { [weak self] in
                 self?.openWatchChannel()
@@ -400,16 +434,73 @@ extension PlayerScreen {
         entries.append(.action(ContextMenuView.Action(String(localized: "Copy Link", comment: "Web video menu"), symbol: "link") {
             window.copy(entry.url)
         }))
+        if !entry.isLive, position >= 1 {
+            let seconds = Int(position)
+            entries.append(.action(ContextMenuView.Action(WebWatchCopy.copyLinkAtTime, detail: TransportView.clock(Double(seconds)), symbol: "clock") {
+                window.copy(Self.address(entry.url, at: seconds))
+            }))
+        }
         entries.append(.action(ContextMenuView.Action(String(localized: "Open in Browser", comment: "Web video menu"), symbol: "globe") {
             if let url = URL(string: entry.url) { Browser.open(url) }
         }))
         entries.append(.separator)
+        entries.append(.action(ContextMenuView.Action(WebWatchCopy.autoplay, symbol: "play.circle", isChecked: WebSettings.autoplay, keepsOpen: true) { [weak self] in
+            WebSettings.autoplay.toggle()
+            self?.watchRoom?.panels.refreshUpNextNow()
+        }))
         entries.append(.submenu(WebWatchCopy.title, symbol: "sidebar.left") { [weak self] in self?.watchRoomEntries() ?? [] })
         let menu = ContextMenuView(anchor: anchor, highlightingFirstRow: false) { entries }
         menu.onDismiss = { [weak self] in self?.showChrome(autoHide: true) }
         menu.present(in: window)
         showChrome(autoHide: false)
         holdChrome()
+    }
+
+    /// What the YouTube account does from the menu: subscribe on the site and save to one of its playlists.
+    private func watchAccountEntries(for entry: WebEntry) -> [ContextMenuView.Entry] {
+        guard let rating = watchRoom?.rating, rating.videoID != nil else { return [] }
+        var entries: [ContextMenuView.Entry] = []
+        if let channelID = entry.channelID ?? web?.video?.channelID {
+            let subscribed = rating.subscribed == true
+            entries.append(.action(ContextMenuView.Action(subscribed ? WebWatchCopy.unsubscribe : WebWatchCopy.subscribe,
+                                                          symbol: subscribed ? "bell.badge" : "bell", isChecked: subscribed,
+                                                          isEnabled: rating.subscribed != nil || rating.isSignedOut) { [weak self] in
+                self?.watchRoom?.rating.toggleSubscription(to: channelID)
+            }))
+        }
+        entries.append(.submenu(WebWatchCopy.saveToPlaylist, symbol: "text.badge.plus", isEnabled: !rating.isSignedOut) { [weak self] in
+            self?.watchPlaylistEntries() ?? []
+        })
+        return entries
+    }
+
+    private func watchPlaylistEntries() -> [ContextMenuView.Entry] {
+        guard let rating = watchRoom?.rating else { return [] }
+        guard let playlists = rating.playlists else {
+            return [.action(ContextMenuView.Action(WebWatchCopy.loadingPlaylists, isEnabled: false) {})]
+        }
+        return playlists.map { playlist in
+            .action(ContextMenuView.Action(playlist.title, symbol: playlist.isPrivate ? "lock" : "list.bullet",
+                                           isChecked: rating.savedIn[playlist.id] == true, keepsOpen: true) { [weak self] in
+                self?.watchRoom?.rating.toggleSaved(in: playlist)
+            })
+        }
+    }
+
+    /// The video's address starting `seconds` in, as the site's own Share at time gives it.
+    static func address(_ url: String, at seconds: Int) -> String {
+        guard var components = URLComponents(string: url) else { return url }
+        var items = (components.queryItems ?? []).filter { $0.name != "t" && $0.name != "start" }
+        items.append(URLQueryItem(name: "t", value: "\(seconds)s"))
+        components.queryItems = items
+        return components.string ?? url
+    }
+
+    private func confirmDeleteComment(_ comment: WebComment) {
+        guard let window else { return }
+        AlertView.confirm(title: WebWatchCopy.deleteCommentTitle, message: WebWatchCopy.deleteCommentMessage, confirm: WebWatchCopy.delete, in: window) {
+            [weak self] in self?.watchRoom?.panels.commentActions.delete(comment)
+        }
     }
 
     /// The Panels submenu: the bar on or off, the sheet, every panel, and the sheet's side.

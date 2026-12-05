@@ -10,8 +10,6 @@ struct WebPlayback {
     var entry: WebEntry
     /// The moment to start at when a link names one; otherwise the video carries on where the viewer left it.
     var start: Double?
-    /// What plays after this one: the rest of a playlist.
-    var queue: [WebEntry] = []
     /// The file a downloaded video plays from, without asking its site anything.
     var localPath: String?
 }
@@ -522,10 +520,13 @@ extension PlayerScreen {
         })
     }
 
-    /// Plays the next entry of the queue in this player's place; false when nothing is queued.
+    /// Plays the next video in this player's place: the queue's first, else, with Autoplay on, the first video Up Next
+    /// offers; false when there is none.
     func playNextWeb(byViewer: Bool) -> Bool {
-        guard let web, let next = web.playback.queue.first, let hand = onPlayWeb else { return false }
-        let following = WebPlayback(entry: next, start: nil, queue: Array(web.playback.queue.dropFirst()))
+        guard web != nil, onPlayWeb != nil else { return false }
+        let next = WebPlayQueue.shared.popFirst() ?? ((byViewer || WebSettings.autoplay) ? watchRoom?.panels.suggestions.first : nil)
+        guard let next, let hand = onPlayWeb else { return false }
+        let following = WebPlayback(entry: next, start: nil, localPath: WebService.shared.library.download(of: next.id)?.path)
         let run = run.advancing(byViewer: byViewer, languages: nil, sleepTimer: sleepTimer)
         onClose = nil
         close()

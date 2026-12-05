@@ -134,6 +134,8 @@
   "line.3.horizontal.decrease.circle.fill": {"icon": "funnel", "fill": true},
   "link": "link",
   "list.and.film": "list-video",
+  "text.insert": "list-ordered",
+  "text.append": "list-plus",
   "list.bullet": "list",
   "list.bullet.rectangle": "list-video",
   "list.bullet.rectangle.fill": "list",

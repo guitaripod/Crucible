@@ -4,23 +4,34 @@ import CrucibleWeb
 import Foundation
 import Kiln
 
-/// What plays after the video: the rest of a playlist, or the newest videos of the channel that published it, each with
-/// its picture, title and facts, one click away from playing.
+/// The Up Next panel: the queue the viewer lined up, which a right click or a row's close button rearranges or empties,
+/// then what the channel offers after it, which Autoplay plays when the queue runs out.
 @MainActor
 final class WebWatchUpNextView: View {
-    var entries: [WebEntry] {
-        didSet { rebuild() }
-    }
     var onPlay: ((WebEntry) -> Void)?
+    /// A right click on a row: its video, whether it is queued, and where to open the menu.
+    var onMenu: ((WebEntry, Bool, Rect) -> Void)?
+    var onRemove: ((WebEntry) -> Void)?
+    var onClear: (() -> Void)?
+    var onToggleAutoplay: (() -> Void)?
     var onSizeChange: (() -> Void)?
 
+    private(set) var queued: [WebEntry] = []
+    private(set) var suggested: [WebEntry] = []
+    private var autoplay = true
+    private var suggestionsTitle = ""
     private var rows: [WebWatchVideoRow] = []
+    private let queueHeading = WebWatchSectionHeading()
+    private let suggestionsHeading = WebWatchSectionHeading()
+    private let clearButton = WebWatchLinkButton(title: WebWatchCopy.clearQueue, symbol: "xmark")
+    private let autoplayButton = WebWatchLinkButton(title: WebWatchCopy.autoplayOn, symbol: "play.fill")
     private let status = StatusLineView()
 
-    init(entries: [WebEntry] = []) {
-        self.entries = entries
-        super.init()
-        addSubview(status)
+    override init(frame: Rect = .zero) {
+        super.init(frame: frame)
+        clearButton.onPress = { [weak self] in self?.onClear?() }
+        autoplayButton.onPress = { [weak self] in self?.onToggleAutoplay?() }
+        [status, queueHeading, suggestionsHeading, clearButton, autoplayButton].forEach(addSubview)
         rebuild()
     }
 
@@ -29,35 +40,105 @@ final class WebWatchUpNextView: View {
         onSizeChange?()
     }
 
+    func set(queued: [WebEntry], suggested: [WebEntry], suggestionsTitle: String, autoplay: Bool) {
+        guard queued != self.queued || suggested != self.suggested || suggestionsTitle != self.suggestionsTitle || autoplay != self.autoplay else { return }
+        self.queued = queued
+        self.suggested = suggested
+        self.suggestionsTitle = suggestionsTitle
+        self.autoplay = autoplay
+        rebuild()
+    }
+
     private func rebuild() {
         rows.forEach { $0.removeFromSuperview() }
-        rows = entries.map { entry in
-            let row = WebWatchVideoRow(entry)
-            row.onPress = { [weak self] in self?.onPlay?(entry) }
-            addSubview(row)
-            return row
-        }
+        queueHeading.text = WebWatchCopy.queueTitle(queued.count)
+        suggestionsHeading.text = suggestionsTitle
+        autoplayButton.title = autoplay ? WebWatchCopy.autoplayOn : WebWatchCopy.autoplayOff
+        autoplayButton.symbol = autoplay ? "play.fill" : "pause"
+        autoplayButton.isSelected = autoplay
+        queueHeading.isHidden = queued.isEmpty
+        clearButton.isHidden = queued.isEmpty
+        suggestionsHeading.isHidden = suggested.isEmpty
+        autoplayButton.isHidden = suggested.isEmpty
+        rows = queued.map { makeRow($0, isQueued: true) } + suggested.map { makeRow($0, isQueued: false) }
+        setNeedsLayout()
         onSizeChange?()
+    }
+
+    private func makeRow(_ entry: WebEntry, isQueued: Bool) -> WebWatchVideoRow {
+        let row = WebWatchVideoRow(entry, removable: isQueued)
+        row.onPress = { [weak self] in self?.onPlay?(entry) }
+        row.onMenu = { [weak self] anchor in self?.onMenu?(entry, isQueued, anchor) }
+        row.onRemove = { [weak self] in self?.onRemove?(entry) }
+        addSubview(row)
+        return row
     }
 
     private var inset: Float { Theme.current.metrics.tv(36) }
 
     override func sizeThatFits(_ size: Size) -> Size {
-        let statusHeight = status.sizeThatFits(Size(width: max(size.width - inset * 2, 1), height: size.height)).height
-        let rowsHeight = rows.reduce(Float(0)) { $0 + $1.sizeThatFits(Size(width: size.width, height: size.height)).height }
-        return Size(width: size.width, height: statusHeight + rowsHeight)
+        Size(width: size.width, height: place(width: size.width, apply: false))
     }
 
     override func layoutSubviews() {
-        let width = max(bounds.width - inset * 2, 1)
-        let statusHeight = status.sizeThatFits(Size(width: width, height: bounds.height)).height
-        status.frame = Rect(x: inset, y: 0, width: width, height: statusHeight)
-        var y = statusHeight
-        for row in rows {
-            let height = row.sizeThatFits(Size(width: bounds.width, height: bounds.height)).height
-            row.frame = Rect(x: 0, y: y, width: bounds.width, height: height)
-            y += height
+        _ = place(width: bounds.width, apply: true)
+    }
+
+    /// Lays the panel out top to bottom and gives its height: the status, the queue under its heading, then the
+    /// suggestions under theirs.
+    private func place(width: Float, apply: Bool) -> Float {
+        let metrics = Theme.current.metrics
+        let column = max(width - inset * 2, 1)
+        var y: Float = 0
+        let statusHeight = status.sizeThatFits(Size(width: column, height: 0)).height
+        if apply { status.frame = Rect(x: inset, y: y, width: column, height: statusHeight) }
+        y += statusHeight
+        func heading(_ title: WebWatchSectionHeading, _ button: WebWatchLinkButton) {
+            guard !title.isHidden else { return }
+            let buttonSize = button.sizeThatFits(Size(width: column, height: 0))
+            let height = max(title.sizeThatFits(Size(width: column, height: 0)).height, buttonSize.height)
+            if apply {
+                title.frame = Rect(x: inset, y: y + metrics.tv(8), width: max(column - buttonSize.width, 1), height: height)
+                button.frame = Rect(x: width - inset - buttonSize.width + metrics.tv(10), y: y + metrics.tv(8) + (height - buttonSize.height) / 2,
+                                    width: buttonSize.width, height: buttonSize.height)
+            }
+            y += height + metrics.tv(12)
         }
+        func place(_ placed: ArraySlice<WebWatchVideoRow>) {
+            for row in placed {
+                let height = row.sizeThatFits(Size(width: width, height: 0)).height
+                if apply { row.frame = Rect(x: 0, y: y, width: width, height: height) }
+                y += height
+            }
+        }
+        heading(queueHeading, clearButton)
+        place(rows.prefix(queued.count))
+        heading(suggestionsHeading, autoplayButton)
+        place(rows.dropFirst(queued.count))
+        return y
+    }
+}
+
+/// A heading inside a panel, in small capitals and the secondary colour.
+@MainActor
+final class WebWatchSectionHeading: View {
+    var text = "" { didSet { if text != oldValue { setNeedsDisplay() } } }
+
+    override var accessibilityRole: AccessibilityRole { .heading }
+    override var accessibilityLabel: String? { text }
+
+    private func layout(width: Float, scale: Float) -> TextLayout {
+        TextLayout(text.uppercased(), font: Theme.current.type.caption1, maxWidth: max(width, 1), maxLines: 1, scale: scale)
+    }
+
+    override func sizeThatFits(_ size: Size) -> Size {
+        Size(width: size.width, height: layout(width: size.width, scale: window?.scale ?? 1).size.height)
+    }
+
+    override func draw(_ context: inout DrawContext) {
+        guard let scale = window?.scale else { return }
+        let laidOut = layout(width: bounds.width, scale: scale)
+        context.text(laidOut, at: Point(x: 0, y: (bounds.height - laidOut.size.height) / 2), color: Theme.current.palette.labelSecondary)
     }
 }
 
@@ -66,16 +147,25 @@ final class WebWatchUpNextView: View {
 final class WebWatchVideoRow: View {
     let entry: WebEntry
     var onPress: (() -> Void)?
+    var onMenu: ((Rect) -> Void)?
+    var onRemove: (() -> Void)?
     private let picture = ArtworkView()
+    private let removeButton: ButtonView?
     private var hover = Animated(0)
     private var focus = Animated(0)
 
-    init(_ entry: WebEntry) {
+    init(_ entry: WebEntry, removable: Bool = false) {
         self.entry = entry
+        removeButton = removable ? ButtonView(style: .plain, title: nil, symbol: "xmark") : nil
         super.init()
         picture.source = WebArtwork.source(for: entry)
         picture.cornerRadius = Theme.current.metrics.tv(12)
         addSubview(picture)
+        if let removeButton {
+            removeButton.spokenTitle = WebWatchCopy.removeFromQueue
+            removeButton.onPress = { [weak self] in self?.onRemove?() }
+            addSubview(removeButton)
+        }
     }
 
     override var canBecomeFocused: Bool { true }
@@ -90,13 +180,14 @@ final class WebWatchVideoRow: View {
         return Size(width: (height * 16 / 9).rounded(), height: height)
     }
     private var textX: Float { inset + artSize.width + Theme.current.metrics.tv(16) }
+    private var removeSide: Float { removeButton == nil ? 0 : Theme.current.metrics.tv(56) }
 
     private var cachedLayouts: (width: Float, scale: Float, title: TextLayout, byline: TextLayout?)?
 
     private func layouts(width: Float, scale: Float) -> (title: TextLayout, byline: TextLayout?) {
         if let cachedLayouts, cachedLayouts.width == width, cachedLayouts.scale == scale { return (cachedLayouts.title, cachedLayouts.byline) }
         let type = Theme.current.type
-        let column = max(width - textX - inset, 1)
+        let column = max(width - textX - inset - removeSide, 1)
         let title = TextLayout(entry.title, font: type.callout, maxWidth: column, maxLines: 2, scale: scale)
         let byline = WebFormatting.byline(entry).map { TextLayout($0, font: type.footnote, maxWidth: column, maxLines: 1, scale: scale) }
         cachedLayouts = (width, scale, title, byline)
@@ -113,6 +204,8 @@ final class WebWatchVideoRow: View {
     override func layoutSubviews() {
         let metrics = Theme.current.metrics
         picture.frame = Rect(x: inset, y: metrics.tv(12), width: artSize.width, height: artSize.height)
+        removeButton?.frame = Rect(x: bounds.width - inset - removeSide + metrics.tv(12), y: (bounds.height - removeSide) / 2,
+                                   width: removeSide, height: removeSide)
     }
 
     override func draw(_ context: inout DrawContext) {
@@ -158,14 +251,24 @@ final class WebWatchVideoRow: View {
     }
 
     override func pointerPressed(_ button: MouseButton, at point: Point) -> Bool {
+        if button == .secondary, let onMenu {
+            onMenu(transformToWindow.apply(Rect(x: point.x, y: point.y, width: 1, height: 1)))
+            return true
+        }
         guard button == .primary else { return false }
         onPress?()
         return true
     }
 
     override func keyPressed(_ event: KeyEvent) -> Bool {
-        guard event.key == .return || event.key == .keypadEnter || event.key == .space else { return false }
-        onPress?()
+        switch event.key {
+        case .return, .keypadEnter, .space: onPress?()
+        case .menu: onMenu?(transformToWindow.apply(bounds))
+        case .delete, .backspace:
+            guard removeButton != nil else { return false }
+            onRemove?()
+        default: return false
+        }
         return true
     }
 }

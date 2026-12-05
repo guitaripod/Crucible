@@ -288,6 +288,10 @@ enum WebCopy {
     static let watchLater = String(localized: "Watch Later", comment: "Web video menu: save the video for later")
     static let channels = String(localized: "Your Channels", comment: "YouTube row: the channels the viewer follows")
     static let openLink = String(localized: "Open Link…", comment: "Command that asks for the address of a video to play")
+    static let playNext = String(localized: "Play Next", comment: "Web video menu: put the video first in the queue")
+    static let addToQueue = String(localized: "Add to Queue", comment: "Web video menu: put the video last in the queue")
+    static let playsNext = String(localized: "Plays Next", comment: "Player message: the video was put first in the queue")
+    static let addedToQueue = String(localized: "Added to Queue", comment: "Player message: the video was put last in the queue")
     static let welcome = String(localized: "Follow channels to see their newest videos here. Search for a channel or a video, open any link with Ctrl+L, or bring your subscriptions over in Settings. What you follow and watch stays on this computer.",
                                 comment: "Shown on the YouTube page before the viewer follows any channel")
 }

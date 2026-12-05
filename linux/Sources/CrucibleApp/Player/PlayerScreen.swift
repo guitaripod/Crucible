@@ -449,7 +449,7 @@ final class PlayerScreen: View {
             offerNext(.credits)
         }
         controls?.update(playing: !playerState.isPaused, title: transport.title, show: showTitle, artURL: artworkFile, duration: duration,
-                         position: position, canGoNext: upNext?.canOfferNext ?? (web?.playback.queue.isEmpty == false))
+                         position: position, canGoNext: upNext?.canOfferNext ?? (web != nil && (!WebPlayQueue.shared.entries.isEmpty || watchRoom?.panels.suggestions.isEmpty == false)))
         let reportState = playerState.isPaused ? "paused" : "playing"
         let held = scrubOrigin != nil || scan != nil
         if !held { notePause(playerState.isPaused) }

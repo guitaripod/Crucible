@@ -26,8 +26,26 @@ enum WebActions {
             return
         }
         guard let root = view.rootView, isReady(in: view) else { return }
+        if !queue.isEmpty { WebPlayQueue.shared.replace(with: queue) }
+        _ = WebPlayQueue.shared.take(entry.id)
         root.closePlayer()
-        root.playWeb(WebPlayback(entry: entry, start: start, queue: queue, localPath: WebService.shared.library.download(of: entry.id)?.path))
+        root.playWeb(WebPlayback(entry: entry, start: start, localPath: WebService.shared.library.download(of: entry.id)?.path))
+    }
+
+    /// Lines a video up after the one playing, first (`next`) or last. With nothing playing it starts at once in the mini
+    /// player, as the site's queue does.
+    static func enqueue(_ entry: WebEntry, next: Bool, from view: View) {
+        guard entry.kind == .video, let root = view.rootView else { return }
+        if let player = root.player, player.web != nil {
+            if next { WebPlayQueue.shared.playNext(entry) } else { WebPlayQueue.shared.append(entry) }
+            player.say(next ? WebCopy.playsNext : WebCopy.addedToQueue, symbol: "list.and.film")
+            return
+        }
+        guard isReady(in: view) else { return }
+        _ = WebPlayQueue.shared.take(entry.id)
+        root.closePlayer()
+        root.playWeb(WebPlayback(entry: entry, localPath: WebService.shared.library.download(of: entry.id)?.path))
+        root.minimizePlayer()
     }
 
     /// Opens the Shorts player on `feed`.
@@ -94,6 +112,8 @@ enum WebActions {
                                        symbol: notification.isMuted ? "bell" : "bell-dot"))
                 }
             }
+            items.append(.init(id: "queue.next", title: WebCopy.playNext, symbol: "text.insert"))
+            items.append(.init(id: "queue.add", title: WebCopy.addToQueue, symbol: "text.append"))
             let saved = library.isSavedForLater(entry.id)
             items.append(.init(id: "later", title: saved ? String(localized: "Remove from Watch Later", comment: "Web video menu")
                                                         : String(localized: "Watch Later", comment: "Web video menu: save the video for later"),
@@ -135,6 +155,8 @@ enum WebActions {
             switch item.id {
             case "play": play(entry, from: view)
             case "restart": play(entry, at: 0, from: view)
+            case "queue.next": enqueue(entry, next: true, from: view)
+            case "queue.add": enqueue(entry, next: false, from: view)
             case "notification.read":
                 if notification?.isUnread == true { notification?.markRead() } else { notification?.markUnread() }
                 afterChange?()

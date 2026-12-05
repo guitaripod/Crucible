@@ -19,14 +19,20 @@ enum WebWatchLoad<Value> {
 final class WebWatchPanels {
     private(set) var entry: WebEntry?
     private(set) var video: WebVideo?
-    private(set) var queue: [WebEntry] = []
     private(set) var followed = false
     private(set) var avatar: String?
 
     var onSeek: ((Double) -> Void)?
     var onPlay: ((WebEntry) -> Void)?
+    /// A right click on an Up Next row: its video, whether it is queued, and where to open the menu.
+    var onUpNextMenu: ((WebEntry, Bool, Rect) -> Void)?
     var onFollow: (() -> Void)?
     var onOpenChannel: (() -> Void)?
+    /// Something the account did (or could not do) in the comments, for the player to say.
+    var onMessage: ((String) -> Void)?
+    /// Delete was pressed on one of the viewer's comments, for the player to ask first.
+    var onConfirmDeleteComment: ((WebComment) -> Void)?
+    let commentActions = WebWatchCommentActions()
     /// A panel changed size, so the sheet holding it lays out again.
     var onSizeChange: (() -> Void)?
     /// What the panels read changed, so the open sheet takes its new detail.
@@ -43,22 +49,33 @@ final class WebWatchPanels {
     private var transcriptTask: Task<Void, Never>?
     private var channelTask: Task<Void, Never>?
     private var position: Double = 0
+    private var queueObserver: NSObjectProtocol?
+
+    init() {
+        commentActions.onChange = { [weak self] in
+            (self?.views[.comments] as? WebWatchCommentsView)?.refreshActions()
+        }
+        commentActions.onMessage = { [weak self] message in self?.onMessage?(message) }
+        queueObserver = NotificationCenter.default.addObserver(forName: WebPlayQueue.didChange, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshUpNext() }
+        }
+    }
 
     isolated deinit {
+        queueObserver.map(NotificationCenter.default.removeObserver)
         commentsTask?.cancel()
         transcriptTask?.cancel()
         channelTask?.cancel()
     }
 
-    /// The video the panels stand beside, what plays after it, and whether the viewer follows its channel. `preloads` is
-    /// whether the comments should be read before their sheet is asked for.
-    func show(_ entry: WebEntry, video: WebVideo?, queue: [WebEntry], isFollowing: Bool, avatar: String?, preloads: Bool) {
+    /// The video the panels stand beside and whether the viewer follows its channel. `preloads` is whether the comments
+    /// should be read before their sheet is asked for. What plays after it is the app's queue, which the panels follow.
+    func show(_ entry: WebEntry, video: WebVideo?, isFollowing: Bool, avatar: String?, preloads: Bool) {
         let startedOver = self.entry?.id != entry.id
-        let contentChanged = startedOver || self.video?.id != video?.id || self.queue != queue
+        let contentChanged = startedOver || self.video?.id != video?.id
         let followsChanged = followed != isFollowing || self.avatar != avatar
         self.entry = entry
         self.video = video
-        self.queue = queue
         followed = isFollowing
         self.avatar = avatar
         if startedOver {
@@ -75,6 +92,7 @@ final class WebWatchPanels {
             position = 0
             if preloads { startComments() }
         }
+        commentActions.show(entry, uploaderID: video?.channelID ?? entry.channelID)
         startChannel()
         if views[.transcript] != nil { startTranscript() }
         if contentChanged {
@@ -128,7 +146,8 @@ final class WebWatchPanels {
             guard let count = video?.commentCount, count > 0 else { return nil }
             return Formatters.compactCount(count)
         case .upNext:
-            if !queue.isEmpty { return WebWatchCopy.inTheQueue }
+            let queued = WebPlayQueue.shared.entries.count
+            if queued > 0 { return WebWatchCopy.queueTitle(queued) }
             return entry?.channel.map { WebWatchCopy.moreFrom($0) }
         case .transcript:
             return transcriptLanguage
@@ -143,6 +162,8 @@ final class WebWatchPanels {
         switch panel {
         case .comments:
             let view = WebWatchCommentsView()
+            view.actions = commentActions
+            view.onConfirmDelete = { [weak self] comment in self?.onConfirmDeleteComment?(comment) }
             view.onSeek = { [weak self] seconds in self?.onSeek?(seconds) }
             view.onShowMore = { [weak self] in
                 self?.showsAllComments = true
@@ -153,6 +174,13 @@ final class WebWatchPanels {
         case .upNext:
             let view = WebWatchUpNextView()
             view.onPlay = { [weak self] entry in self?.onPlay?(entry) }
+            view.onMenu = { [weak self] entry, queued, anchor in self?.onUpNextMenu?(entry, queued, anchor) }
+            view.onRemove = { entry in WebPlayQueue.shared.remove(entry.id) }
+            view.onClear = { WebPlayQueue.shared.removeAll() }
+            view.onToggleAutoplay = { [weak self] in
+                WebSettings.autoplay.toggle()
+                self?.refreshUpNext()
+            }
             view.onSizeChange = { [weak self] in self?.onSizeChange?() }
             return view
         case .description:
@@ -215,9 +243,11 @@ final class WebWatchPanels {
 
     private func applyUpNext(to view: View) {
         guard let view = view as? WebWatchUpNextView else { return }
-        view.entries = upNextEntries
-        view.show(upNextEntries.isEmpty && channelTried && channelTask == nil ? WebWatchCopy.nothingNext : nil,
-                  busy: channelTask != nil)
+        let queued = WebPlayQueue.shared.entries.filter { $0.id != entry?.id }
+        view.set(queued: queued, suggested: suggestions, suggestionsTitle: entry?.channel.map { WebWatchCopy.moreFrom($0) } ?? WebWatchCopy.suggestions,
+                 autoplay: WebSettings.autoplay)
+        view.show(queued.isEmpty && suggestions.isEmpty && channelTried && channelTask == nil ? WebWatchCopy.nothingNext : nil,
+                  busy: queued.isEmpty && channelTask != nil)
     }
 
     private func applyDescription(to view: View) {
@@ -264,6 +294,10 @@ final class WebWatchPanels {
     private func refreshChannel() {
         guard let view = views[.channel] else { return }
         applyChannel(to: view)
+    }
+
+    func refreshUpNextNow() {
+        refreshUpNext()
     }
 
     private func refreshUpNext() {
@@ -343,7 +377,7 @@ final class WebWatchPanels {
             guard let self, !Task.isCancelled else { return }
             self.channelTask = nil
             self.channelVideos = videos
-            if self.queue.isEmpty { self.refreshUpNext() }
+            self.refreshUpNext()
         }
     }
 
@@ -352,9 +386,12 @@ final class WebWatchPanels {
         return []
     }
 
-    private var upNextEntries: [WebEntry] {
-        if !queue.isEmpty { return queue }
-        return channelVideos.filter { $0.id != entry?.id }
+    /// What Up Next offers after the queue, and Autoplay plays when it runs out: the channel's newest videos, less the one
+    /// playing, those queued and those finished.
+    var suggestions: [WebEntry] {
+        let library = WebService.shared.library
+        let queued = Set(WebPlayQueue.shared.entries.map(\.id))
+        return channelVideos.filter { $0.id != entry?.id && !queued.contains($0.id) && library.watch(of: $0.id)?.isFinished != true }
     }
 
     private var descriptionFacts: String? {

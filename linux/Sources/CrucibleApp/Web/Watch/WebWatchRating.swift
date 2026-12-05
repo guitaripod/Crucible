@@ -13,7 +13,13 @@ final class WebWatchRating {
     private(set) var videoID: String?
     /// The account's rating, or nil while it is read or when no account is signed in.
     private(set) var rating: WebRating?
+    /// Whether the account subscribes to the video's channel on YouTube, or nil while unknown.
+    private(set) var subscribed: Bool?
     private(set) var isSignedOut = false
+    /// The account's playlists, for Save to Playlist, or nil until they are read.
+    private(set) var playlists: [WebAccountPlaylist]?
+    /// The playlists the video went into (or came out of) while it played; the site does not say which hold it.
+    private(set) var savedIn: [String: Bool] = [:]
 
     var onChange: (() -> Void)?
     var onMessage: ((String) -> Void)?
@@ -53,6 +59,8 @@ final class WebWatchRating {
         votesTask?.cancel()
         videoID = id
         rating = nil
+        subscribed = nil
+        savedIn = [:]
         initial = nil
         confirmed = nil
         isSignedOut = false
@@ -61,18 +69,20 @@ final class WebWatchRating {
         onChange?()
         guard let id else { return }
         loadTask = Task { [weak self] in
-            let outcome: Result<WebRating, any Error>
+            let outcome: Result<YouTubeWatchState, any Error>
             do {
-                outcome = .success(try await WebService.shared.rating(of: id))
+                outcome = .success(try await WebService.shared.account { try await $0.watchState(of: id) })
             } catch {
                 outcome = .failure(error)
             }
             guard let self, !Task.isCancelled, self.videoID == id else { return }
             switch outcome {
-            case .success(let rating):
-                self.rating = rating
-                self.initial = rating
-                self.confirmed = rating
+            case .success(let state):
+                self.rating = state.rating
+                self.initial = state.rating
+                self.confirmed = state.rating
+                self.subscribed = state.subscribed
+                self.readPlaylists(for: id)
             case .failure(let error):
                 self.isSignedOut = Self.meansSignedOut(error)
                 MidgarLog.notice("The rating of \(id) could not be read: \(error)", category: .networking)
@@ -99,12 +109,62 @@ final class WebWatchRating {
         send()
     }
 
+    /// Subscribes the account to the channel on YouTube, or unsubscribes it; the change shows at once and is put back
+    /// if the site refuses it.
+    func toggleSubscription(to channelID: String) {
+        guard let current = subscribed else {
+            onMessage?(isSignedOut ? WebWatchCopy.signInToSubscribe : WebWatchCopy.ratingLoading)
+            return
+        }
+        let id = videoID
+        subscribed = !current
+        onChange?()
+        Task { [weak self] in
+            do {
+                try await WebService.shared.account { try await $0.setSubscribed(!current, to: channelID) }
+                self?.onMessage?(current ? WebWatchCopy.unsubscribed : WebWatchCopy.subscribedMessage)
+            } catch {
+                guard let self, self.videoID == id else { return }
+                MidgarLog.notice("Subscribing to \(channelID) failed: \(error)", category: .networking)
+                self.subscribed = current
+                self.onChange?()
+                self.onMessage?(Self.meansSignedOut(error) ? WebWatchCopy.signInToSubscribe : WebWatchCopy.accountActionFailed)
+            }
+        }
+    }
+
+    /// Reads the account's playlists once a signed-in account answered, so Save to Playlist opens on them.
+    private func readPlaylists(for id: String) {
+        Task { [weak self] in
+            guard let read = try? await WebService.shared.account({ try await $0.playlists(for: id) }), let self, self.videoID == id else { return }
+            self.playlists = read
+        }
+    }
+
+    /// Puts the video in a playlist of the account's, or takes it out when it went in while it played.
+    func toggleSaved(in playlist: WebAccountPlaylist) {
+        guard let id = videoID else { return }
+        let saving = savedIn[playlist.id] != true
+        savedIn[playlist.id] = saving
+        Task { [weak self] in
+            do {
+                try await WebService.shared.account { try await $0.setSaved(saving, videoID: id, in: playlist.id) }
+                self?.onMessage?(saving ? WebWatchCopy.savedTo(playlist.title) : WebWatchCopy.removedFrom(playlist.title))
+            } catch {
+                guard let self, self.videoID == id else { return }
+                MidgarLog.notice("Saving \(id) to \(playlist.id) failed: \(error)", category: .networking)
+                self.savedIn[playlist.id] = !saving
+                self.onMessage?(Self.meansSignedOut(error) ? WebWatchCopy.signInToSubscribe : WebWatchCopy.accountActionFailed)
+            }
+        }
+    }
+
     private func send() {
         guard sendTask == nil, let id = videoID, let wanted = rating, wanted != confirmed else { return }
         sendTask = Task { [weak self] in
             let outcome: Result<Void, any Error>
             do {
-                try await WebService.shared.rate(id, wanted)
+                try await WebService.shared.account { try await YouTubeRatings.rate(id, wanted, with: $0) }
                 outcome = .success(())
             } catch {
                 outcome = .failure(error)
@@ -126,7 +186,7 @@ final class WebWatchRating {
         }
     }
 
-    private static func meansSignedOut(_ error: any Error) -> Bool {
+    static func meansSignedOut(_ error: any Error) -> Bool {
         if case YouTubeError.signedOut = error { return true }
         if case YtDlpError.cookiesUnreadable = error { return true }
         return false
@@ -134,18 +194,27 @@ final class WebWatchRating {
 }
 
 extension WebService {
-    /// The signed-in account's rating of a YouTube video, reading the browser's cookies afresh once when they no longer sign in.
-    func rating(of videoID: String) async throws -> WebRating {
+    /// Runs `body` as the signed-in account, reading the browser's cookies afresh once when they no longer sign in.
+    func account<Value: Sendable>(_ body: @Sendable (YouTubeAccount) async throws -> Value) async throws -> Value {
         do {
-            return try await YouTubeRatings(cookies: accountCookieJar(fresh: false)).rating(of: videoID)
+            return try await body(YouTubeAccount(cookies: accountCookieJar(fresh: false)))
         } catch YouTubeError.signedOut {
-            return try await YouTubeRatings(cookies: accountCookieJar(fresh: true)).rating(of: videoID)
+            return try await body(YouTubeAccount(cookies: accountCookieJar(fresh: true)))
         }
     }
 
-    func rate(_ videoID: String, _ rating: WebRating) async throws {
-        try await YouTubeRatings(cookies: accountCookieJar(fresh: false)).rate(videoID, rating)
+    /// The signed-in account's channel, handle and picture, read once a launch.
+    func accountIdentity() async throws -> WebAccountIdentity {
+        if let known = WebAccountIdentityCache.value { return known }
+        let identity = try await account { try await $0.identity() }
+        WebAccountIdentityCache.value = identity
+        return identity
     }
+}
+
+@MainActor
+private enum WebAccountIdentityCache {
+    static var value: WebAccountIdentity?
 }
 
 /// Like and Dislike on the watch bar: one pill, each half with its thumb and count, the account's own rating lit.

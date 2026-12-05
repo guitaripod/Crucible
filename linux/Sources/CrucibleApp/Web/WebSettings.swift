@@ -75,6 +75,12 @@ enum WebSettings {
         set { defaults.set(newValue ?? "", forKey: "web.cookiesBrowser") }
     }
 
+    /// Whether a web video that ends with nothing queued goes on to the next one Up Next offers, as the site's Autoplay does.
+    static var autoplay: Bool {
+        get { defaults.object(forKey: "web.autoplay") as? Bool ?? true }
+        set { defaults.set(newValue, forKey: "web.autoplay") }
+    }
+
     /// Whether the YouTube page leaves out its shelf of Shorts. Shorts never mix into the rows of videos either way.
     static var hidesShorts: Bool {
         get { defaults.object(forKey: "web.hidesShorts") as? Bool ?? false }
