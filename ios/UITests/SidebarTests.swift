@@ -179,6 +179,12 @@ final class SidebarTests: XCTestCase {
         IOSTest.element(app, "sidebar.home").tap()
         XCTAssertTrue(card(app, "hero").waitForExistence(timeout: 10), "its Home row goes Home")
         XCTAssertTrue(isShut(app))
+
+        IOSTest.tab(app, "Search").tap()
+        IOSTest.settle(2)
+        drag(app, from: 0.005, to: 0.7, height: 0.5)
+        XCTAssertTrue(isOpen(app), "and over Search")
+        XCTAssertTrue(IOSTest.element(app, "sidebar.search").isSelected, "Search is marked as where the viewer is")
     }
 
     func testTheCardOnTopResumesWhatHomeLeadsWith() {

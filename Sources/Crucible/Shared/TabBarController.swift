@@ -383,6 +383,7 @@ final class TabBarController: UITabBarController {
     var placeInFront: String? {
         if #available(iOS 18.0, *), !tabs.isEmpty {
             guard let tab = selectedTab else { return nil }
+            if tab === searchTab { return Tab.search.identifier }
             return ((tab as? UITabGroup)?.selectedChild ?? tab).identifier
         }
         return Tab(rawValue: selectedIndex)?.identifier
