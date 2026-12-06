@@ -42,6 +42,7 @@ pub struct AppState {
     pub jobs: Jobs,
     pub home: Home,
     pub sports: Option<Arc<Sports>>,
+    pub started: i64,
     accepted: Mutex<HashMap<String, Instant>>,
 }
 
@@ -55,7 +56,7 @@ impl AppState {
         writer: Option<Arc<Writer>>,
         home: Home,
     ) -> Self {
-        AppState { config, store, pairings, fingerprint, plex, writer, jobs: Jobs::default(), home, sports: None, accepted: Mutex::new(HashMap::new()) }
+        AppState { config, store, pairings, fingerprint, plex, writer, jobs: Jobs::default(), home, sports: None, started: crate::store::now(), accepted: Mutex::new(HashMap::new()) }
     }
 }
 
@@ -115,6 +116,7 @@ pub fn router(state: Shared) -> Router {
         .route("/devices", get(devices))
         .route("/devices/{id}", delete(remove_device))
         .route("/brain", get(brain))
+        .route("/overview", get(overview))
         .route("/segments/{rating_key}", get(segments_for))
         .route("/recaps", post(start_recap))
         .route("/recaps/{id}", get(collect))
@@ -329,6 +331,22 @@ async fn brain(State(state): State<Shared>, headers: HeaderMap) -> Result<Json<V
         ModelPlace::Outside(host) => Some(host),
     };
     Ok(Json(json!({"model": writer.brain.model.name, "reachable": reachable, "outside": outside})))
+}
+
+/// What the server has been doing, for the app's Crucible Server page: since when it runs, whether the caller owns
+/// it, and how much it keeps (recaps written, events researched, fight cards).
+async fn overview(State(state): State<Shared>, headers: HeaderMap) -> Result<Json<Value>, ApiError> {
+    let caller = caller(&state, &headers).await?;
+    let tallies = state.store.tallies().map_err(|error| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "database", error.to_string()))?;
+    Ok(Json(json!({
+        "started": state.started,
+        "owner": state.home.is_owner(&caller.plex_token).await,
+        "device": caller.device.id,
+        "recaps": tallies.summaries,
+        "events": tallies.events,
+        "cards": tallies.cards,
+        "port": state.config.port,
+    })))
 }
 
 async fn segments_for(State(state): State<Shared>, headers: HeaderMap, Path(rating_key): Path<String>) -> Result<Json<Value>, ApiError> {

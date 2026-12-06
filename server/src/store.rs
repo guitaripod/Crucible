@@ -69,6 +69,14 @@ pub struct Device {
     pub last_seen: i64,
 }
 
+/// How much the server keeps, for the app's overview.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Tallies {
+    pub summaries: i64,
+    pub events: i64,
+    pub cards: i64,
+}
+
 /// A summary kept for an episode, valid while its dialogue, model and prompt are the same.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Summary {
@@ -183,6 +191,16 @@ impl Store {
         let rows = statement
             .query_map([], |row| Ok(Device { id: row.get(0)?, name: row.get(1)?, platform: row.get(2)?, created: row.get(3)?, last_seen: row.get(4)? }))?;
         rows.collect()
+    }
+
+    pub fn tallies(&self) -> rusqlite::Result<Tallies> {
+        let connection = self.lock();
+        let count = |sql: &str| connection.query_row(sql, [], |row| row.get::<_, i64>(0));
+        Ok(Tallies {
+            summaries: count("SELECT COUNT(*) FROM summaries")?,
+            events: count("SELECT COUNT(*) FROM sports_events WHERE key NOT LIKE 'card:%'")?,
+            cards: count("SELECT COUNT(*) FROM sports_events WHERE key LIKE 'card:%'")?,
+        })
     }
 
     /// Unpairs a device; returns whether there was one.
@@ -554,6 +572,17 @@ mod tests {
         assert_ne!(stored, "secret-token");
         assert!(store.remove_device(&id).unwrap());
         assert!(store.device_for_token("secret-token").unwrap().is_none());
+    }
+
+    #[test]
+    fn tallies_count_cards_apart_from_researched_events() {
+        let store = Store::in_memory().unwrap();
+        assert_eq!(store.tallies().unwrap(), Tallies::default());
+        store.save_sports_event("UFC 334", "{}").unwrap();
+        store.save_sports_event("card:ufc:2026-12-05:fight night 295", "{}").unwrap();
+        store.save_sports_event("card:ufc:2026-12-12:ufc 335", "{}").unwrap();
+        store.save_summary("1", "h", "m", 1, &Summary { text: "t".into(), grounded: true }).unwrap();
+        assert_eq!(store.tallies().unwrap(), Tallies { summaries: 1, events: 1, cards: 2 });
     }
 
     #[test]
