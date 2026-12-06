@@ -1,5 +1,6 @@
 import datetime
 import hashlib
+import os
 import random
 import time
 
@@ -398,6 +399,8 @@ class Library:
         self._build_extras()
         self._build_watchlist()
         self._build_clips()
+        if os.environ.get("MOCK_DUPLICATES") == "1":
+            self._build_duplicate()
 
     def _rk(self, kind):
         v = self._next[kind]
@@ -551,6 +554,18 @@ class Library:
             })
             self.items[rk] = item
             self.clips.append(item)
+
+    def _build_duplicate(self):
+        """A second copy of Halcyon in Movies, at 1080p and smaller, listed apart as Plex lists a film it found twice, so
+        Clean Up has a duplicate to show. Only when MOCK_DUPLICATES asks for it, so screenshots keep one Halcyon."""
+        source = next(movie for movie in self.movies if movie["title"] == "Halcyon")
+        rk = "1901"
+        item = {key: value for key, value in source.items() if key not in ("viewCount", "viewOffset", "lastViewedAt")}
+        item.update({"ratingKey": rk, "key": f"/library/metadata/{rk}"})
+        item["_media"] = self._media(rk, source["duration"], 1920, 1080, False, int(7.4 * 1073741824), "movie")
+        item["_markers"] = self._markers(rk, source["duration"], "movie")
+        self.items[rk] = item
+        self.movies.append(item)
 
     def _build_shows(self):
         for show in SHOWS:
