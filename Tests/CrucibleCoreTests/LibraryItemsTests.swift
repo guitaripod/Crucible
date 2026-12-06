@@ -142,9 +142,9 @@ struct LibraryItemsTests {
     @Test func sectionsKeepOnlyMoviesAndShowsInServerOrder() throws {
         let json = #"""
         {"MediaContainer":{"Directory":[
-          {"key":"1","type":"movie","title":"Films"},
+          {"key":"1","type":"movie","title":"Films","agent":"tv.plex.agents.movie"},
           {"key":"2","type":"artist","title":"Music"},
-          {"key":"3","type":"show"},
+          {"key":"3","type":"show","agent":"tv.plex.agents.none"},
           {"type":"movie","title":"No key"},
           {"key":"4","type":"photo","title":"Photos"},
           {"key":"5","type":"movie"}
@@ -153,8 +153,8 @@ struct LibraryItemsTests {
         let sections = LibrarySection.sections(in: try LibraryFixtures.container(json))
         #expect(sections == [
             LibrarySection(id: "1", title: "Films", kind: .movie),
-            LibrarySection(id: "3", title: "TV Shows", kind: .show),
-            LibrarySection(id: "5", title: "Movies", kind: .movie),
+            LibrarySection(id: "3", title: "TV Shows", kind: .show, matchesTitles: false),
+            LibrarySection(id: "5", title: "Movies", kind: .movie, matchesTitles: false),
         ])
     }
 
