@@ -5,6 +5,7 @@
 
 pub mod ages;
 pub mod apply;
+pub mod card;
 pub mod checks;
 pub mod cli;
 pub mod record;

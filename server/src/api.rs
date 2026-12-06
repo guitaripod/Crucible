@@ -123,6 +123,7 @@ pub fn router(state: Shared) -> Router {
         .route("/sports", get(sports_status).put(sports_settings))
         .route("/sports/run", post(sports_run))
         .route("/sports/checks", post(sports_checks))
+        .route("/sports/items/{rating_key}/card", get(sports_card))
         .route("/sports/items/{rating_key}/redo", post(sports_redo))
         .route("/sports/items/{rating_key}/undo", post(sports_undo))
         .route("/sports/libraries/{key}/undo", post(sports_undo_library));
@@ -628,6 +629,15 @@ async fn sports_undo_library(State(state): State<Shared>, headers: HeaderMap, Pa
 }
 
 /// The owner asks for one item to be researched again from scratch.
+/// The fight card of a researched sports file, for anyone the server admits: who fights whom, in which part, with
+/// photos, flags, ranks and records going into the event, and never a result.
+async fn sports_card(State(state): State<Shared>, headers: HeaderMap, Path(rating_key): Path<String>) -> Result<Json<Value>, ApiError> {
+    caller(&state, &headers).await?;
+    let key = sanitize_key(&rating_key).ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "not_found", "No such item."))?;
+    let (card, part) = sports(&state)?.card(key).await.ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "no_card", "Research has no card for that item."))?;
+    Ok(Json(json!({"ratingKey": key, "part": part, "card": card})))
+}
+
 async fn sports_redo(State(state): State<Shared>, headers: HeaderMap, Path(rating_key): Path<String>) -> Result<StatusCode, ApiError> {
     owner(&state, &headers).await?;
     let key = sanitize_key(&rating_key).ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "not_found", "No such item."))?;

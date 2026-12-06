@@ -11,6 +11,7 @@ use serde::Serialize;
 use tokio::sync::Notify;
 
 use super::apply::{apply, artwork_of, edited_by_owner, undo_pairs, Original};
+use super::card::{self, Card, UfcCards};
 use super::checks::{self, Check, Inputs};
 use super::record::{days_from_civil, Desired, Record};
 use super::release::Release;
@@ -235,6 +236,22 @@ pub struct Sports {
     changed: tokio::sync::watch::Sender<u64>,
     /// One lock per item, so research writing an item and the owner taking it back never run at once.
     item_locks: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
+    cards: UfcCards,
+    /// When each card the UFC would not give was last asked for, so a page opened again does not wait on it each time.
+    card_misses: Mutex<HashMap<String, i64>>,
+}
+
+/// How long a card the UFC would not give is not asked for again.
+const CARD_MISS_KEPT: i64 = 10 * 60;
+/// How long a card fetched before its event had settled is kept before it is fetched again.
+const UNSETTLED_CARD_KEPT: i64 = 60 * 60;
+
+/// Whether a card was fetched long enough after its event that it will not change again.
+fn card_settled(card: &Card, now: i64) -> bool {
+    let Ok(day) = card.date.parse::<jiff::civil::Date>() else { return now - card.fetched < UNSETTLED_CARD_KEPT };
+    let (_, days) = day_of(card.fetched);
+    let event_days = days_from_civil(i32::from(day.year()), day.month() as u32, day.day() as u32);
+    days - event_days >= card::FRESH_DAYS_BEFORE_EVENT || now - card.fetched < UNSETTLED_CARD_KEPT
 }
 
 /// The start of the note on an item whose research is done but whose write Plex refused.
@@ -320,6 +337,8 @@ impl Sports {
             by_hand: AtomicBool::new(false),
             changed: tokio::sync::watch::channel(0).0,
             item_locks: Mutex::new(HashMap::new()),
+            cards: UfcCards::new(),
+            card_misses: Mutex::new(HashMap::new()),
             paths,
         }
     }
@@ -584,6 +603,62 @@ impl Sports {
                 status.last_error = None;
             }
         });
+        if !paused {
+            self.warm_cards().await;
+        }
+    }
+
+    /// The fight card of a researched sports file and the part of it the file holds. A UFC event's card comes from the
+    /// UFC, fetched once per event and kept; any other event's is built from the lineup research wrote, as is a UFC
+    /// event's while the UFC cannot be reached. Nothing for a file research has not identified as a sports event.
+    pub async fn card(&self, rating_key: &str) -> Option<(Card, Option<String>)> {
+        let item = self.store.sports_item(rating_key).ok().flatten()?;
+        if self.settings().kind_of(&item.section) != Kind::Sports || !matches!(item.state.as_str(), "matched" | "edited") {
+            return None;
+        }
+        let record: Record = serde_json::from_str(item.record.as_deref()?).ok().filter(|record: &Record| record.identified)?;
+        let part = record.part.clone();
+        if !card::is_ufc(&record) {
+            return card::card_from_record(&record).map(|card| (card, part));
+        }
+        let key = card::store_key(&record);
+        let lock = self.item_lock(&key);
+        let _held = lock.lock().await;
+        let kept = self.store.sports_event(&key).ok().flatten().and_then(|(text, _)| serde_json::from_str::<Card>(&text).ok());
+        if let Some(kept) = kept.as_ref().filter(|kept| card_settled(kept, now())) {
+            return Some((kept.clone(), part));
+        }
+        let missed = self.card_misses.lock().unwrap_or_else(PoisonError::into_inner).get(&key).is_some_and(|at| now() - at < CARD_MISS_KEPT);
+        if !missed {
+            match self.cards.card(&record).await {
+                Ok(mut fresh) => {
+                    fresh.fetched = now();
+                    if let Ok(text) = serde_json::to_string(&fresh) {
+                        let _ = self.store.save_sports_event(&key, &text);
+                    }
+                    self.card_misses.lock().unwrap_or_else(PoisonError::into_inner).remove(&key);
+                    return Some((fresh, part));
+                }
+                Err(error) => {
+                    tracing::warn!(%key, %error, "could not fetch the UFC card");
+                    self.card_misses.lock().unwrap_or_else(PoisonError::into_inner).insert(key.clone(), now());
+                }
+            }
+        }
+        kept.or_else(|| card::card_from_record(&record)).map(|card| (card, part))
+    }
+
+    /// Fetches, one event at a time, the UFC cards of researched files that have none yet, so a page shows its card at once.
+    async fn warm_cards(&self) {
+        let Ok(items) = self.store.sports_items(10_000) else { return };
+        let mut seen = std::collections::HashSet::new();
+        for item in items.iter().filter(|item| item.state == "matched") {
+            let Some(record) = item.record.as_deref().and_then(|text| serde_json::from_str::<Record>(text).ok()) else { continue };
+            if !record.identified || !card::is_ufc(&record) || !seen.insert(card::store_key(&record)) {
+                continue;
+            }
+            let _ = self.card(&item.rating_key).await;
+        }
     }
 
     /// Keeps the title of each item the owner edited as Plex shows it now, since research leaves those items alone and
