@@ -20,6 +20,15 @@ struct HomeBucketsTests {
         #expect(ids(buckets.recent) == ["4", "5"])
     }
 
+    @Test func recentlyAddedMergesLibraryHubsNewestFirst() {
+        let buckets = HomeBuckets(hubs: F.hubs([
+            F.hub("home.movies.recent", [F.raw("m1", fields: ["addedAt": 300]), F.raw("m2", fields: ["addedAt": 100])]),
+            F.hub("home.television.recent", [F.raw("t1", fields: ["addedAt": 250])]),
+            F.hub("home.videos.recent", [F.raw("v1", fields: ["addedAt": 400]), F.raw("v2", fields: ["addedAt": 50])]),
+        ]))
+        #expect(ids(buckets.recent) == ["v1", "m1", "t1", "m2", "v2"])
+    }
+
     @Test func identifierMatchingIgnoresCase() {
         let buckets = HomeBuckets(hubs: F.hubs([
             F.hub("Home.ContinueWatching", [F.raw("1")]),

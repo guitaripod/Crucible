@@ -29,6 +29,16 @@ package struct HomeBuckets: Sendable {
                 recent.append(contentsOf: items)
             }
         }
+        recent = Self.newestFirst(recent)
+    }
+
+    /// Recently Added arrives as one hub per library kind (movies, TV, videos), so the merged list is newest first
+    /// only within each hub; this puts the newest item of every library at the front. Items with equal or
+    /// unknown dates keep the server's order.
+    package static func newestFirst(_ items: [PlexMetadata]) -> [PlexMetadata] {
+        items.enumerated()
+            .sorted { ($0.element.addedAt ?? 0, -$0.offset) > ($1.element.addedAt ?? 0, -$1.offset) }
+            .map(\.element)
     }
 
     package init(snapshot: HomeSnapshot) {
