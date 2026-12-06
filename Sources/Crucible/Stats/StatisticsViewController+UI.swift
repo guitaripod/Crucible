@@ -55,23 +55,29 @@ extension StatisticsViewController {
         let room = Theme.Room(environment)
         switch section {
         case .range:
-            return cardSection(environment, estimatedHeight: 44, top: 4, bottom: 12)
+            return cardSection(environment, estimatedHeight: 70, top: 4, bottom: 12)
+        case .path:
+            return cardSection(environment, estimatedHeight: 84, top: 0, bottom: 12)
         case .hero:
             return cardSection(environment, estimatedHeight: 188, bottom: 10)
-        case .kpis:
-            let columns = room == .compact ? 2 : 4
-            let size = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1 / CGFloat(columns)), heightDimension: .estimated(96))
-            let item = NSCollectionLayoutItem(layoutSize: size)
-            let group = NSCollectionLayoutGroup.horizontal(layoutSize: .init(widthDimension: .fractionalWidth(1), heightDimension: .estimated(96)), repeatingSubitem: item, count: columns)
-            group.interItemSpacing = .fixed(10)
-            let s = NSCollectionLayoutSection(group: group)
-            s.interGroupSpacing = 10
-            s.contentInsets = Self.insets(environment, top: 0, bottom: 14)
-            return s
-        case .heatmap, .topShows, .clock, .momentum, .libraries, .binges, .genres:
-            return cardSection(environment)
+        case .vitals:
+            return cardSection(environment, estimatedHeight: 186, bottom: 14)
+        case .heatmap:
+            return cardSection(environment, estimatedHeight: 200)
+        case .topShows:
+            return cardSection(environment, estimatedHeight: 310)
         case .topMovies, .onThisDay:
             return posterRail(environment)
+        case .clock:
+            return cardSection(environment, estimatedHeight: 250)
+        case .momentum:
+            return cardSection(environment, estimatedHeight: 210)
+        case .libraries:
+            return cardSection(environment, estimatedHeight: 200)
+        case .binges:
+            return cardSection(environment, estimatedHeight: 190)
+        case .genres:
+            return cardSection(environment, estimatedHeight: 150)
         case .superlatives:
             let width: NSCollectionLayoutDimension = room == .compact ? .fractionalWidth(0.82) : .absolute(380)
             let item = NSCollectionLayoutItem(layoutSize: .init(widthDimension: .fractionalWidth(1), heightDimension: .fractionalHeight(1)))
@@ -82,8 +88,8 @@ extension StatisticsViewController {
             s.contentInsets = Self.insets(environment, top: 4, bottom: 14)
             s.boundarySupplementaryItems = [headerItem()]
             return s
-        case .share:
-            return cardSection(environment, estimatedHeight: Theme.Size.primaryButtonHeight, top: 2, bottom: 28)
+        case .closing:
+            return cardSection(environment, estimatedHeight: 124, top: 2, bottom: 28)
         }
     }
 }
@@ -97,19 +103,41 @@ extension StatisticsViewController {
             chips.setLocked(lockedRanges)
             chips.onRange = { [weak self] newRange in self?.selectRange(newRange) }
             rangeChips = chips
+            let period = makePeriodCaption()
             guard StatsManager.shared.offersEverything else {
                 sourceChips = nil
-                return host(chips, in: cell)
+                let stack = UIStackView(arrangedSubviews: [chips, period])
+                stack.axis = .vertical
+                stack.spacing = 8
+                host(stack, in: cell)
+                return
             }
             let sources = StatsSourceChipsView()
             sources.select(source)
             sources.setEverythingLocked(ProAccess.shared.showsLocks)
             sources.onSource = { [weak self] newSource in self?.selectSource(newSource) }
             sourceChips = sources
-            let stack = UIStackView(arrangedSubviews: [chips, sources])
+            let stack = UIStackView(arrangedSubviews: [chips, sources, period])
             stack.axis = .vertical
             stack.spacing = 8
             host(stack, in: cell)
+        }
+
+        let pathReg = UICollectionView.CellRegistration<UICollectionViewCell, Int> { [weak self] cell, _, _ in
+            guard let self else { return }
+            let journey = StatsJourney(page: page)
+            guard !journey.isEmpty else {
+                host(UIView(), in: cell)
+                return
+            }
+            let card = StatsPathCardView()
+            card.configure(
+                title: String(localized: "Follow your story"),
+                subtitle: String(localized: "\(journey.steps.count) stops through \(page.periodText)"),
+                stops: journey.steps.count
+            )
+            card.onTap = { [weak self] in self?.openPath() }
+            host(card, in: cell)
         }
 
         let heroReg = UICollectionView.CellRegistration<UICollectionViewCell, Int> { [weak self] cell, _, _ in
@@ -120,11 +148,11 @@ extension StatisticsViewController {
             host(hero, in: cell)
         }
 
-        let kpiReg = UICollectionView.CellRegistration<UICollectionViewCell, StatsPage.Tile> { cell, _, tile in
-            let tileView = StatTileView()
-            tileView.configure(.init(title: tile.title, value: tile.value, systemImage: tile.systemImage, caption: tile.caption))
-            tileView.setSparkline(tile.sparkline)
-            Self.host(tileView, in: cell)
+        let vitalsReg = UICollectionView.CellRegistration<UICollectionViewCell, Int> { [weak self] cell, _, _ in
+            guard let self else { return }
+            let band = StatsVitalBandView()
+            band.configure(page.tiles)
+            host(band, in: cell)
         }
 
         let heatmapReg = UICollectionView.CellRegistration<UICollectionViewCell, Int> { [weak self] cell, _, _ in
@@ -132,17 +160,32 @@ extension StatisticsViewController {
             let heatmap = ContributionHeatmapView()
             heatmap.setModel(page.heatmap)
             heatmap.onSelectDay = { [weak self] dayEpoch in self?.pushDayDetail(dayEpoch: dayEpoch) }
-            host(StatsCardView(title: String(localized: "Activity"), accessory: StatsHeatLegendView(), content: heatmap), in: cell)
+            host(StatsCardView(
+                title: String(localized: "Activity"),
+                accessory: StatsHeatLegendView(),
+                subtitle: page.activity.summary,
+                appearance: .bleed,
+                content: heatmap
+            ), in: cell)
         }
 
         let showsReg = UICollectionView.CellRegistration<UICollectionViewCell, Int> { [weak self] cell, _, _ in
             guard let self else { return }
-            host(StatsCardView(title: String(localized: "Top Shows"), content: makeTopShowsView()), in: cell)
+            let podium = StatsPodiumView()
+            podium.configure(page.topShows) { [weak self] ratingKey in
+                self?.pushDestination(.show(ratingKey: ratingKey))
+            }
+            host(StatsCardView(title: String(localized: "Top Shows"), content: podium), in: cell)
         }
 
         let clockReg = UICollectionView.CellRegistration<UICollectionViewCell, Int> { [weak self] cell, _, _ in
             guard let self else { return }
-            host(StatsCardView(title: String(localized: "When You Watch"), content: makeClockView()), in: cell)
+            host(StatsCardView(
+                title: String(localized: "When You Watch"),
+                subtitle: page.clock.peakWeekdayText,
+                appearance: .ember,
+                content: makeClockView()
+            ), in: cell)
         }
 
         let momentumReg = UICollectionView.CellRegistration<UICollectionViewCell, Int> { [weak self] cell, _, _ in
@@ -154,7 +197,12 @@ extension StatisticsViewController {
             trend.isAccessibilityElement = true
             trend.accessibilityTraits = .image
             trend.accessibilityLabel = momentum.summary
-            host(StatsCardView(title: String(localized: "Your Momentum"), content: trend), in: cell)
+            host(StatsCardView(
+                title: String(localized: "Your Momentum"),
+                accessory: makeDeltaPill(momentum),
+                appearance: .bleed,
+                content: trend
+            ), in: cell)
         }
 
         let movieReg = UICollectionView.CellRegistration<UICollectionViewCell, StatsPoster> { cell, _, poster in
@@ -170,7 +218,8 @@ extension StatisticsViewController {
             guard let self else { return }
             let timeline = BingeTimelineView()
             timeline.setSessions(page.binges)
-            host(StatsCardView(title: String(localized: "Binges & Streaks"), content: timeline), in: cell)
+            let longest = page.longestBinge.map { String(localized: "Longest binge \($0.value) · \($0.date)") }
+            host(StatsCardView(title: String(localized: "Binges & Streaks"), subtitle: longest, appearance: .bleed, content: timeline), in: cell)
         }
 
         let genresReg = UICollectionView.CellRegistration<UICollectionViewCell, Int> { [weak self] cell, _, _ in
@@ -188,16 +237,17 @@ extension StatisticsViewController {
             Self.host(card, in: cell)
         }
 
-        let shareReg = UICollectionView.CellRegistration<UICollectionViewCell, Int> { [weak self] cell, _, _ in
+        let closingReg = UICollectionView.CellRegistration<UICollectionViewCell, Int> { [weak self] cell, _, _ in
             guard let self else { return }
-            host(makeShareButton(), in: cell)
+            host(makeClosingBand(), in: cell)
         }
 
         dataSource = UICollectionViewDiffableDataSource(collectionView: collectionView) { collectionView, indexPath, row in
             switch row {
             case .range(let v): return collectionView.dequeueConfiguredReusableCell(using: rangeReg, for: indexPath, item: v)
+            case .path(let v): return collectionView.dequeueConfiguredReusableCell(using: pathReg, for: indexPath, item: v)
             case .hero(let v): return collectionView.dequeueConfiguredReusableCell(using: heroReg, for: indexPath, item: v)
-            case .kpi(let tile): return collectionView.dequeueConfiguredReusableCell(using: kpiReg, for: indexPath, item: tile)
+            case .vitals(let v): return collectionView.dequeueConfiguredReusableCell(using: vitalsReg, for: indexPath, item: v)
             case .heatmap(let v): return collectionView.dequeueConfiguredReusableCell(using: heatmapReg, for: indexPath, item: v)
             case .showsCard(let v): return collectionView.dequeueConfiguredReusableCell(using: showsReg, for: indexPath, item: v)
             case .clock(let v): return collectionView.dequeueConfiguredReusableCell(using: clockReg, for: indexPath, item: v)
@@ -208,7 +258,7 @@ extension StatisticsViewController {
             case .genresCard(let v): return collectionView.dequeueConfiguredReusableCell(using: genresReg, for: indexPath, item: v)
             case .onThisDayPoster(let item): return collectionView.dequeueConfiguredReusableCell(using: onThisDayReg, for: indexPath, item: item)
             case .superlative(let s): return collectionView.dequeueConfiguredReusableCell(using: superlativeReg, for: indexPath, item: s)
-            case .shareButton(let v): return collectionView.dequeueConfiguredReusableCell(using: shareReg, for: indexPath, item: v)
+            case .closing(let v): return collectionView.dequeueConfiguredReusableCell(using: closingReg, for: indexPath, item: v)
             }
         }
 
@@ -226,62 +276,26 @@ extension StatisticsViewController {
 
     // MARK: - Composite subviews
 
-    private func makeTopShowsView() -> UIView {
-        let stack = UIStackView()
-        stack.axis = .vertical
-        stack.spacing = 0
-        for show in page.topShows {
-            let row = RankedRowView()
-            var accessory: UIView?
-            if let completion = show.completion {
-                let ring = CompletionRingView()
-                ring.setProgress(completion, animated: true)
-                accessory = ring
-            }
-            row.configure(
-                title: show.title,
-                valueText: show.valueText,
-                fraction: show.fraction,
-                colorIndex: 0,
-                thumbPath: show.thumb,
-                rank: show.rank,
-                accessory: accessory
-            )
-            row.onTap = { [weak self] in
-                guard let self else { return }
-                pushDestination(.show(ratingKey: show.ratingKey))
-            }
-            stack.addArrangedSubview(row)
-        }
-        return stack
-    }
-
     private func makeGenresView() -> UIView {
         switch page.genres {
         case .pending(let pending):
             return makePendingView(pending)
         case .ranked(let genres):
-            let stack = UIStackView()
-            stack.axis = .vertical
-            for genre in genres {
-                let row = RankedRowView()
-                row.configure(title: genre.title, valueText: genre.valueText, fraction: genre.fraction, colorIndex: genre.colorIndex, thumbPath: nil)
-                row.isAccessibilityElement = true
-                row.accessibilityLabel = genre.accessibilityLabel
-                stack.addArrangedSubview(row)
-            }
-            return stack
+            let spectrum = StatsTasteSpectrumView()
+            spectrum.configure(genres)
+            return spectrum
         }
     }
 
     private func makeClockView() -> UIView {
+        let side: CGFloat = traitCollection.horizontalSizeClass == .regular ? 190 : 150
         let clock = RadialClockView()
         clock.setHours(page.clock.hours)
         clock.isAccessibilityElement = true
         clock.accessibilityTraits = .image
         clock.accessibilityLabel = page.clock.accessibilitySummary
         clock.setContentHuggingPriority(.required, for: .horizontal)
-        let clockWidth = clock.widthAnchor.constraint(equalToConstant: 150)
+        let clockWidth = clock.widthAnchor.constraint(equalToConstant: side)
         clockWidth.priority = .required
         clockWidth.isActive = true
 
@@ -292,30 +306,52 @@ extension StatisticsViewController {
         charts.axis = .horizontal
         charts.spacing = 12
         charts.alignment = .fill
-        charts.heightAnchor.constraint(equalToConstant: 150).isActive = true
+        charts.heightAnchor.constraint(equalToConstant: side).isActive = true
 
-        let verdict = UILabel()
-        verdict.text = page.clock.verdict
-        verdict.font = Theme.Font.scaled(.callout, 14, .semibold)
-        verdict.adjustsFontForContentSizeCategory = true
-        verdict.textColor = Theme.Color.accentText
-        verdict.textAlignment = .center
-        verdict.numberOfLines = 0
+        let badgeRow = UIStackView(arrangedSubviews: [makeVerdictBadge(page.clock.verdict), UIView()])
+        badgeRow.axis = .horizontal
+        badgeRow.spacing = 0
 
-        let stack = UIStackView(arrangedSubviews: [charts, verdict])
+        let stack = UIStackView(arrangedSubviews: [badgeRow, charts])
         stack.axis = .vertical
-        stack.spacing = 10
+        stack.spacing = 12
         return stack
+    }
+
+    private func makeVerdictBadge(_ text: String) -> UIView {
+        guard !text.isEmpty else { return UIView() }
+        let label = UILabel()
+        label.text = text
+        label.font = Theme.Font.footnoteSemibold
+        label.adjustsFontForContentSizeCategory = true
+        label.textColor = Theme.Color.accentText
+        label.translatesAutoresizingMaskIntoConstraints = false
+
+        let pill = UIView()
+        pill.backgroundColor = Theme.Color.accentTint
+        pill.layer.cornerRadius = 10
+        pill.layer.cornerCurve = .continuous
+        pill.addSubview(label)
+        NSLayoutConstraint.activate([
+            label.topAnchor.constraint(equalTo: pill.topAnchor, constant: 4),
+            label.bottomAnchor.constraint(equalTo: pill.bottomAnchor, constant: -4),
+            label.leadingAnchor.constraint(equalTo: pill.leadingAnchor, constant: 10),
+            label.trailingAnchor.constraint(equalTo: pill.trailingAnchor, constant: -10),
+        ])
+        pill.setContentHuggingPriority(.required, for: .horizontal)
+        pill.setContentCompressionResistancePriority(.required, for: .horizontal)
+        return pill
     }
 
     private func makeLibrariesView() -> UIView {
         let libraries = page.libraries
+        let side: CGFloat = traitCollection.horizontalSizeClass == .regular ? 160 : 132
         let donut = DonutChartView()
         donut.setSegments(libraries.segments)
         donut.setCenter(title: libraries.centerTitle, subtitle: libraries.centerSubtitle)
         donut.setContentHuggingPriority(.required, for: .horizontal)
-        donut.widthAnchor.constraint(equalToConstant: 150).isActive = true
-        donut.heightAnchor.constraint(equalToConstant: 150).isActive = true
+        donut.widthAnchor.constraint(equalToConstant: side).isActive = true
+        donut.heightAnchor.constraint(equalToConstant: side).isActive = true
         donut.isAccessibilityElement = false
         donut.accessibilityElementsHidden = true
 
@@ -333,10 +369,22 @@ extension StatisticsViewController {
         legendWrap.axis = .vertical
         legendWrap.distribution = .equalCentering
 
-        let stack = UIStackView(arrangedSubviews: [donut, legendWrap])
-        stack.axis = .horizontal
-        stack.spacing = 16
-        stack.alignment = .fill
+        let row = UIStackView(arrangedSubviews: [donut, legendWrap])
+        row.axis = .horizontal
+        row.spacing = 16
+        row.alignment = .fill
+
+        let total = max(1, libraries.segments.reduce(0) { $0 + $1.value })
+        let ribbon = StatsSpectrumBar(height: 10)
+        ribbon.configure(
+            fractions: libraries.segments.map { Double($0.value) / Double(total) },
+            colorIndexes: libraries.segments.map(\.colorIndex),
+            animated: true
+        )
+
+        let stack = UIStackView(arrangedSubviews: [ribbon, row])
+        stack.axis = .vertical
+        stack.spacing = 14
         return stack
     }
 
@@ -390,14 +438,99 @@ extension StatisticsViewController {
         return stack
     }
 
-    private func makeShareButton() -> UIButton {
+    /// The exact window the chips are showing, under them, so "Week" also reads as "Nov 30 – Dec 6".
+    private func makePeriodCaption() -> UIView {
+        let symbol = UIImageView(image: UIImage(systemName: "calendar"))
+        symbol.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 10, weight: .semibold)
+        symbol.tintColor = Theme.Color.labelTertiary
+        symbol.setContentHuggingPriority(.required, for: .horizontal)
+
+        let label = UILabel()
+        label.text = page.periodText.uppercased()
+        label.font = Theme.Font.caption2Regular
+        label.adjustsFontForContentSizeCategory = true
+        label.textColor = Theme.Color.labelTertiary
+        label.numberOfLines = 1
+
+        let row = UIStackView(arrangedSubviews: [symbol, label, UIView()])
+        row.axis = .horizontal
+        row.spacing = 5
+        row.alignment = .center
+        row.isAccessibilityElement = false
+        row.accessibilityElementsHidden = true
+        row.accessibilityLabel = String(localized: "Showing \(page.periodText)")
+        return row
+    }
+
+    private func makeDeltaPill(_ momentum: StatsPage.Momentum) -> UIView? {
+        guard let text = momentum.deltaText else { return nil }
+        let color = momentum.deltaIsUp ? Theme.Color.accentText : Theme.Color.labelSecondary
+        let symbol = UIImageView(image: UIImage(systemName: momentum.deltaIsUp ? "arrow.up.right" : "arrow.down.right"))
+        symbol.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 10, weight: .bold)
+        symbol.tintColor = color
+
+        let label = UILabel()
+        label.text = text
+        label.font = Theme.Font.caption2
+        label.adjustsFontForContentSizeCategory = true
+        label.textColor = color
+        label.numberOfLines = 1
+
+        let row = UIStackView(arrangedSubviews: [symbol, label])
+        row.axis = .horizontal
+        row.spacing = 4
+        row.alignment = .center
+        row.translatesAutoresizingMaskIntoConstraints = false
+
+        let pill = UIView()
+        pill.backgroundColor = color.withAlphaComponent(0.12)
+        pill.layer.cornerRadius = 9
+        pill.layer.cornerCurve = .continuous
+        pill.addSubview(row)
+        NSLayoutConstraint.activate([
+            row.topAnchor.constraint(equalTo: pill.topAnchor, constant: 3),
+            row.bottomAnchor.constraint(equalTo: pill.bottomAnchor, constant: -3),
+            row.leadingAnchor.constraint(equalTo: pill.leadingAnchor, constant: 8),
+            row.trailingAnchor.constraint(equalTo: pill.trailingAnchor, constant: -8),
+        ])
+        pill.setContentHuggingPriority(.required, for: .horizontal)
+        pill.accessibilityLabel = text
+        return pill
+    }
+
+    /// The page's last card: the way into One View beside the existing share poster.
+    private func makeClosingBand() -> UIView {
+        let caption = UILabel()
+        caption.text = String(localized: "One card, your picks, ready to share.")
+        caption.font = Theme.Font.footnote
+        caption.adjustsFontForContentSizeCategory = true
+        caption.textColor = Theme.Color.labelSecondary
+        caption.numberOfLines = 0
+
+        var oneViewConfig = ThemeButton.glassConfiguration(title: String(localized: "One View"), symbol: "square.grid.2x2")
+        oneViewConfig.contentInsets = NSDirectionalEdgeInsets(top: 13, leading: 16, bottom: 13, trailing: 16)
+        let oneView = UIButton(configuration: oneViewConfig)
+        oneView.isPointerInteractionEnabled = true
+        oneView.accessibilityHint = String(localized: "Pick the parts of your data to put on one shareable card")
+        oneView.addAction(UIAction { [weak self] _ in self?.openOneView() }, for: .primaryActionTriggered)
+
         let locked = ProAccess.shared.showsLocks
-        let button = ThemeButton.primary(title: String(localized: "Share Your Year"), symbol: locked ? ProLock.symbolName : nil)
-        button.accessibilityHint = locked ? String(localized: "Requires Crucible Pro") : nil
-        button.addAction(UIAction { [weak self] action in
+        let share = ThemeButton.primary(title: String(localized: "Share"), symbol: locked ? ProLock.symbolName : "square.and.arrow.up")
+        share.accessibilityHint = locked ? String(localized: "Requires Crucible Pro") : nil
+        share.addAction(UIAction { [weak self] action in
             self?.shareWrapped(from: action.sender as? UIButton)
         }, for: .touchUpInside)
-        return button
+
+        let buttons = UIStackView(arrangedSubviews: [oneView, share])
+        buttons.axis = .horizontal
+        buttons.distribution = .fillEqually
+        buttons.spacing = 10
+        oneView.heightAnchor.constraint(greaterThanOrEqualToConstant: Theme.Size.primaryButtonHeight).isActive = true
+
+        let stack = UIStackView(arrangedSubviews: [caption, buttons])
+        stack.axis = .vertical
+        stack.spacing = 12
+        return stack
     }
 
     // MARK: - Hosting helpers

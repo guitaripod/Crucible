@@ -3,9 +3,10 @@ import CrucibleStats
 import CrucibleStatsUI
 import UIKit
 
-/// The Week / Month / Year / All switcher, drawn like the system segmented control it replaces so the ranges that need Crucible
-/// Pro can carry a lock and say so to VoiceOver. It reports taps and leaves the selection to its owner, which may send the
-/// user to the paywall instead of changing range.
+/// The Week / Month / Year / All switcher, drawn as a raised track with the chosen range in the app's
+/// ember so the period reads at a glance. Ranges that need Crucible Pro carry a lock and say so to
+/// VoiceOver. It reports taps and leaves the selection to its owner, which may send the user to the
+/// paywall instead of changing range.
 final class StatsRangeChipsView: UIView {
     var onRange: ((StatsRange) -> Void)?
 
@@ -73,8 +74,8 @@ final class StatsRangeChipsView: UIView {
             let isLocked = locked.contains(range)
             var config = UIButton.Configuration.plain()
             config.title = range.title
-            config.baseForegroundColor = isSelected ? Theme.Color.label : Theme.Color.labelSecondary
-            config.background.backgroundColor = isSelected ? Theme.Color.surfaceHigh : .clear
+            config.baseForegroundColor = isSelected ? Theme.Color.onAccent : Theme.Color.labelSecondary
+            config.background.backgroundColor = isSelected ? Theme.Color.accent : .clear
             config.background.cornerRadius = 8
             config.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 4, bottom: 8, trailing: 4)
             config.titleLineBreakMode = .byTruncatingTail

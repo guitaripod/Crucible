@@ -496,7 +496,7 @@ final class HomeViewController: UICollectionViewController {
             guard let entry = missingNext.first(where: { $0.id == id }) else { return }
             navigationController?.pushViewController(ShowDetailViewController(api: api, showRatingKey: entry.showRatingKey, initialSeasonKey: entry.initialSeasonKey), animated: true)
         case .week:
-            navigationController?.pushViewController(StatisticsViewController(api: api), animated: true)
+            navigationController?.pushViewController(StatisticsViewController(api: api, entry: .homeWeek), animated: true)
         case .skeleton, .tonight, .nothingFits:
             break
         }

@@ -6,14 +6,15 @@ import MidgarCore
 
 final class StatisticsViewController: UICollectionViewController {
     enum StatSection: Hashable {
-        case range, hero, kpis, heatmap, topShows, topMovies, clock, momentum
-        case libraries, binges, genres, onThisDay, superlatives, share
+        case range, path, hero, vitals, heatmap, topShows, topMovies, clock, momentum
+        case libraries, binges, genres, onThisDay, superlatives, closing
     }
 
     enum Row: Hashable {
         case range(Int)
+        case path(Int)
         case hero(Int)
-        case kpi(StatsPage.Tile)
+        case vitals(Int)
         case heatmap(Int)
         case clock(Int)
         case momentum(Int)
@@ -24,12 +25,13 @@ final class StatisticsViewController: UICollectionViewController {
         case genresCard(Int)
         case onThisDayPoster(StatsPoster)
         case superlative(Superlative)
-        case shareButton(Int)
+        case closing(Int)
     }
 
     let api: APIClient
     let loader: StatsPageLoader?
     let statsTime = StatsTime()
+    let entry: StatsEntryPoint
 
     var page = StatsPage.empty
     var range: StatsRange = .year
@@ -51,10 +53,11 @@ final class StatisticsViewController: UICollectionViewController {
         .superlatives: String(localized: "Wrapped Moments"),
     ]
 
-    init(api: APIClient) {
+    init(api: APIClient, entry: StatsEntryPoint = .statistics) {
         self.api = api
         self.loader = StatsManager.shared.pageLoader
-        self.range = ProAccess.shared.hasFullAccess ? .year : .week
+        self.entry = entry
+        self.range = StatsRangeChoice.initial(for: entry)
         self.source = StatsSourceChoice.initial()
         super.init(collectionViewLayout: UICollectionViewLayout())
     }
@@ -86,6 +89,13 @@ final class StatisticsViewController: UICollectionViewController {
         refresh.addAction(UIAction { [weak self] _ in self?.refresh() }, for: .valueChanged)
         collectionView.refreshControl = refresh
         configureLibrariesItem()
+        navigationItem.rightBarButtonItem = UIBarButtonItem(
+            image: UIImage(systemName: "square.grid.2x2"),
+            primaryAction: UIAction { [weak self] _ in self?.openOneView() }
+        )
+        navigationItem.rightBarButtonItem?.accessibilityLabel = String(localized: "One View")
+        navigationItem.rightBarButtonItem?.accessibilityHint = String(localized: "Pick the parts of your data to put on one shareable card")
+        navigationItem.rightBarButtonItem?.accessibilityIdentifier = "stats.oneView"
         proObservation = ProObservation { [weak self] in self?.proChanged() }
         traktObservation = TraktAccount.shared.observe { [weak self] in self?.traktChanged() }
     }
@@ -179,8 +189,17 @@ final class StatisticsViewController: UICollectionViewController {
 
     private func applyRange(_ newRange: StatsRange) {
         range = newRange
+        StatsRangeChoice.remember(newRange)
         rangeChips?.select(newRange)
+        scrollToTop()
         load(animateHero: true)
+    }
+
+    /// A new range is a new page: go back to its hero so the count-up and the cards are seen from the
+    /// top, not from wherever the last range was scrolled to.
+    private func scrollToTop() {
+        let top = CGPoint(x: 0, y: -collectionView.adjustedContentInset.top)
+        collectionView.setContentOffset(top, animated: !UIAccessibility.isReduceMotionEnabled)
     }
 
     /// Pro turning on or off: the locks, the library filter and the share button follow, and a range that is no longer
@@ -202,7 +221,7 @@ final class StatisticsViewController: UICollectionViewController {
         var snapshot = dataSource.snapshot()
         let rows = snapshot.itemIdentifiers.filter {
             switch $0 {
-            case .shareButton: return true
+            case .closing: return true
             default: return false
             }
         }
@@ -248,10 +267,15 @@ final class StatisticsViewController: UICollectionViewController {
         snapshot.appendSections([.range])
         snapshot.appendItems([.range(0)], toSection: .range)
 
+        let journey = StatsJourney(page: page)
+        if !journey.isEmpty {
+            append(.path, [.path(v)], to: &snapshot)
+        }
+
         for section in page.sections {
             switch section {
             case .hero: append(.hero, [.hero(v)], to: &snapshot)
-            case .kpis: append(.kpis, page.tiles.map { .kpi($0) }, to: &snapshot)
+            case .kpis: append(.vitals, [.vitals(v)], to: &snapshot)
             case .heatmap: append(.heatmap, [.heatmap(v)], to: &snapshot)
             case .topShows: append(.topShows, [.showsCard(v)], to: &snapshot)
             case .topMovies: append(.topMovies, page.topMovies.map { .moviePoster($0) }, to: &snapshot)
@@ -265,8 +289,7 @@ final class StatisticsViewController: UICollectionViewController {
             }
         }
 
-        snapshot.appendSections([.share])
-        snapshot.appendItems([.shareButton(v)], toSection: .share)
+        append(.closing, [.closing(v)], to: &snapshot)
 
         heroShouldAnimate = animateHero
         dataSource.apply(snapshot, animatingDifferences: false)

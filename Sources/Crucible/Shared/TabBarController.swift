@@ -1,6 +1,7 @@
 import AVKit
 import CrucibleCore
 import CrucibleDesign
+import CrucibleStats
 import UIKit
 
 final class TabBarController: UITabBarController {
@@ -458,9 +459,9 @@ final class TabBarController: UITabBarController {
     }
 
     /// Opens Statistics on the You tab, for the weekly recap and Year in Review notifications.
-    func openStatistics() {
+    func openStatistics(entry: StatsEntryPoint = .statistics) {
         if presentedViewController != nil { dismiss(animated: false) }
-        show(StatisticsViewController(api: api), onTopOf: .you)
+        show(StatisticsViewController(api: api, entry: entry), onTopOf: .you)
     }
 
     /// Opens Rate What You Watched on the Home tab for a rating reminder, with the title the reminder named first.

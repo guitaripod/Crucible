@@ -80,7 +80,7 @@ final class DemoCoordinator {
 
     private func openStatistics(in tabBar: TabBarController, showingPoster: Bool) {
         let navigation = tabBar.open(.you)
-        let statistics = StatisticsViewController(api: tabBar.api)
+        let statistics = StatisticsViewController(api: tabBar.api, entry: .tour)
         statistics.opensPosterWhenLoaded = showingPoster
         navigation?.pushViewController(statistics, animated: true)
     }

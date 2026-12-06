@@ -62,7 +62,7 @@ final class TVHomeActions {
     }
 
     func openStatistics(from screen: UIViewController) {
-        TVNavigation.push(TVScreens.statistics(env), from: screen)
+        TVNavigation.push(TVScreens.statistics(env, entry: .homeWeek), from: screen)
     }
 
     /// Play/Resume, Play from Beginning, View Details, Go to Show, Mark (Un)Watched and Remove from Continue Watching;

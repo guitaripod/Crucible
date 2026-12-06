@@ -158,7 +158,7 @@ final class TVYouViewController: TVSettingsScaffold {
         yearCard.isHidden = true
         yearCard.addAction(UIAction { [weak self] _ in
             guard let self else { return }
-            push(TVScreens.statistics(env))
+            push(TVScreens.statistics(env, entry: .yearInReview))
         }, for: .primaryActionTriggered)
 
         let stack = UIStackView(arrangedSubviews: [profilePanel, yearCard])

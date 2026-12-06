@@ -35,10 +35,8 @@ package struct StatsShareFacts: Sendable {
         let titles = Self.rankedTitles(in: page.snapshot)
         let value = hero.value.formatted()
         let detail = hero.detail.components(separatedBy: " · ").first ?? hero.detail
-        let headline = Self.headline(page.range, year: year)
-
-        period = Self.period(page.range, year: year)
-        shareTitle = headline
+        period = StatsRangeCopy.period(page.range, year: year)
+        shareTitle = StatsRangeCopy.headline(page.range, year: year)
         eyebrow = hero.eyebrow
         heroValue = value
         heroUnit = hero.unit
@@ -54,51 +52,19 @@ package struct StatsShareFacts: Sendable {
         genres = page.snapshot.genres.prefix(4).map(\.genre)
         heatmap = page.heatmap.cells.isEmpty ? nil : page.heatmap
         let names = titles.map(\.name).joined(separator: ", ")
-        summary = String(localized: "\(headline): \(value) \(hero.unit) \(detail), \(overview.totalPlays) plays, \(overview.daysActive) days active.")
+        summary = String(localized: "\(shareTitle): \(value) \(hero.unit) \(detail), \(overview.totalPlays) plays, \(overview.daysActive) days active.")
             + (titles.isEmpty ? "" : " " + String(localized: "Most watched: \(names)."))
-    }
-
-    private static func period(_ range: StatsRange, year: Int) -> String {
-        switch range {
-        case .week: return String(localized: "LAST 7 DAYS")
-        case .month: return String(localized: "LAST 30 DAYS")
-        case .year: return "\(year)"
-        case .allTime: return String(localized: "ALL TIME")
-        }
-    }
-
-    private static func headline(_ range: StatsRange, year: Int) -> String {
-        switch range {
-        case .week: return String(localized: "My Week in Crucible")
-        case .month: return String(localized: "My Month in Crucible")
-        case .year: return String(localized: "My \(String(year)) in Crucible")
-        case .allTime: return String(localized: "My Crucible, All Time")
-        }
     }
 
     /// The three most-played titles across shows and movies. Ties go to shows.
     private static func rankedTitles(in snapshot: StatsSnapshot) -> [Title] {
-        struct Entry {
-            let name: String
-            let thumb: String?
-            let count: Int
-            let isShow: Bool
-        }
-        let shows = snapshot.topShows.map { Entry(name: $0.title, thumb: $0.thumb, count: $0.count, isShow: true) }
-        let movies = snapshot.topMovies.map { Entry(name: $0.title, thumb: $0.thumb, count: $0.count, isShow: false) }
-        let top = (shows + movies).enumerated()
-            .sorted { ($0.element.count, $1.offset) > ($1.element.count, $0.offset) }
-            .prefix(3)
-            .map(\.element)
-        return top.enumerated().map { index, entry in
+        StatsTitleRanking.top(snapshot, limit: 3).enumerated().map { index, entry in
             Title(
                 rank: index + 1,
                 name: entry.name,
-                caption: entry.isShow
-                    ? (entry.count == 1 ? String(localized: "1 episode") : String(localized: "\(entry.count) episodes"))
-                    : (entry.count == 1 ? String(localized: "Movie") : String(localized: "Movie · \(entry.count) plays")),
+                caption: entry.caption,
                 thumb: entry.thumb,
-                placeholderSymbol: entry.isShow ? "tv" : "film"
+                placeholderSymbol: entry.placeholderSymbol
             )
         }
     }

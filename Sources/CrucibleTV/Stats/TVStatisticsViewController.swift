@@ -27,7 +27,8 @@ final class TVStatisticsViewController: TVScreenViewController {
     private var loader: StatsPageLoader? { StatsManager.shared.pageLoader }
 
     private var page = StatsPage.empty
-    private var range = StatsRange.year
+    private var range: StatsRange
+    private let entry: StatsEntryPoint
     private var source = StatsSourceChoice.initial()
     private var traktObserver: UUID?
     private var dataVersion = 0
@@ -37,8 +38,10 @@ final class TVStatisticsViewController: TVScreenViewController {
     private var visibilityObserver: UUID?
     private var proObserver: UUID?
 
-    init(environment: TVAppEnvironment) {
+    init(environment: TVAppEnvironment, entry: StatsEntryPoint = .statistics) {
         env = environment
+        self.entry = entry
+        self.range = StatsRangeChoice.initial(for: entry)
         let source = LayoutSource()
         let layout = Self.makeLayout(source)
         super.init(layout: layout)
@@ -210,6 +213,7 @@ final class TVStatisticsViewController: TVScreenViewController {
     private func selectRange(_ newRange: StatsRange) {
         guard newRange != range else { return }
         range = newRange
+        StatsRangeChoice.remember(newRange)
         load(animateHero: true)
     }
 

@@ -46,8 +46,16 @@ package struct StatsPage: Equatable, Sendable {
         package let title: String
         package let valueText: String
         package let fraction: Double
+        package let share: Double
         package let colorIndex: Int
         package let accessibilityLabel: String
+    }
+
+    /// The Activity card's one-line read of the 53-week heatmap: how many days carry a play and which day
+    /// carried the most, already formatted.
+    package struct Activity: Hashable, Sendable {
+        package let summary: String
+        package let bestDayText: String?
     }
 
     package struct GenresPending: Hashable, Sendable {
@@ -68,12 +76,17 @@ package struct StatsPage: Equatable, Sendable {
         package let values: [Double]
         package let peakText: String?
         package let summary: String
+        /// "Up 18% vs last month", or nil while there is nothing to compare.
+        package let deltaText: String?
+        package let deltaIsUp: Bool
     }
 
     package struct Clock: Hashable, Sendable {
         package let hours: [Int]
         package let weekdays: [Int]
         package let verdict: String
+        package let peakText: String?
+        package let peakWeekdayText: String?
         package let accessibilitySummary: String
     }
 
@@ -93,9 +106,13 @@ package struct StatsPage: Equatable, Sendable {
 
     package let range: StatsRange
     package let snapshot: StatsSnapshot
+    /// The window the page covers in the reader's own calendar ("Nov 30 – Dec 6", "Since Mar 2021"), so the
+    /// range chips are never the only thing naming the period.
+    package let periodText: String
     package let heatmap: HeatmapModel
     package let hero: Hero
     package let tiles: [Tile]
+    package let activity: Activity
     package let longestBinge: LongestBinge?
     package let topShows: [ShowRow]
     package let topMovies: [StatsPoster]
@@ -117,11 +134,13 @@ package struct StatsPage: Equatable, Sendable {
         self.range = range
         self.snapshot = snapshot
         heatmap = time.heatmapModel(days: snapshot.heatmap, today: time.todayDayEpoch(now: now))
+        periodText = Self.periodText(range, snapshot: snapshot, time: time, now: now)
         let verdict = Self.watchVerdict(snapshot)
         let binge = Self.longestBinge(snapshot)
         longestBinge = binge
         hero = Self.hero(snapshot, range: range, verdict: verdict, time: time, now: now)
         tiles = Self.tiles(snapshot, binge: binge)
+        activity = Self.activity(snapshot, time: time)
         topShows = Self.topShows(snapshot)
         topMovies = snapshot.topMovies.map { StatsPoster($0) }
         onThisDay = snapshot.onThisDay.map { StatsPoster(onThisDay: $0) }
@@ -129,6 +148,8 @@ package struct StatsPage: Equatable, Sendable {
             hours: snapshot.hourHistogram,
             weekdays: snapshot.weekdayHistogram,
             verdict: verdict,
+            peakText: Self.peakHourText(snapshot.hourHistogram),
+            peakWeekdayText: Self.peakWeekdayText(snapshot.weekdayHistogram),
             accessibilitySummary: Self.clockSummary(snapshot.hourHistogram)
         )
         momentum = Self.momentum(snapshot)
@@ -203,6 +224,58 @@ package struct StatsPage: Equatable, Sendable {
         }
     }
 
+    /// The window in calendar words: both ends for a week or a month, since day one for a year, and the
+    /// member's first play for all time.
+    private static func periodText(_ range: StatsRange, snapshot: StatsSnapshot, time: StatsTime, now: Date) -> String {
+        let calendar = time.calendar
+        let end = calendar.startOfDay(for: now)
+        let formatter = DateFormatter()
+        formatter.locale = Formatters.displayLocale
+        formatter.setLocalizedDateFormatFromTemplate("MMMd")
+        switch range {
+        case .week, .month:
+            let days = range == .week ? -6 : -29
+            guard let start = calendar.date(byAdding: .day, value: days, to: end) else { return "" }
+            return "\(formatter.string(from: start)) – \(formatter.string(from: end))"
+        case .year:
+            guard let start = calendar.date(from: calendar.dateComponents([.year], from: now)) else { return "" }
+            return "\(formatter.string(from: start)) – \(formatter.string(from: end))"
+        case .allTime:
+            guard let since = snapshot.overview.memberSinceViewedAt else { return String(localized: "all time") }
+            let sinceFormatter = DateFormatter()
+            sinceFormatter.locale = Formatters.displayLocale
+            sinceFormatter.setLocalizedDateFormatFromTemplate("MMMyyyy")
+            return String(localized: "Since \(sinceFormatter.string(from: Date(timeIntervalSince1970: TimeInterval(since))))")
+        }
+    }
+
+    /// The heatmap's read: how many days in its 53 weeks carry a play, and the day that carried the most.
+    private static func activity(_ snapshot: StatsSnapshot, time: StatsTime) -> Activity {
+        let days = snapshot.heatmap.filter { $0.count > 0 }
+        guard let best = days.max(by: { $0.count < $1.count }) else {
+            return Activity(summary: String(localized: "No plays in the last year."), bestDayText: nil)
+        }
+        let formatter = DateFormatter()
+        formatter.locale = Formatters.displayLocale
+        formatter.setLocalizedDateFormatFromTemplate("MMMd")
+        let date = formatter.string(from: time.date(forDayEpoch: best.dayEpoch))
+        let bestText = best.count == 1 ? String(localized: "\(date) · 1 play") : String(localized: "\(date) · \(best.count) plays")
+        return Activity(
+            summary: String(localized: "\(days.count) days watched · best \(bestText)"),
+            bestDayText: bestText
+        )
+    }
+
+    private static func peakHourText(_ hours: [Int]) -> String? {
+        guard let peak = hours.max(), peak > 0, let hour = hours.firstIndex(of: peak) else { return nil }
+        return String(localized: "Busiest at \(StatsFormat.hour(hour))")
+    }
+
+    private static func peakWeekdayText(_ weekdays: [Int]) -> String? {
+        guard let peak = weekdays.max(), peak > 0, let index = weekdays.firstIndex(of: peak) else { return nil }
+        return String(localized: "Most plays on \(StatsFormat.weekdayLong(index + 1))")
+    }
+
     private static func subtitle(_ snapshot: StatsSnapshot) -> String {
         if snapshot.traktImportPending {
             return String(localized: "Bringing in your Trakt history…", comment: "Statistics hero subtitle while Everything still lacks part of the Trakt history")
@@ -256,11 +329,13 @@ package struct StatsPage: Equatable, Sendable {
             ))
         }
         let maxCount = max(1, snapshot.genres.first?.count ?? 1)
+        let total = max(1, snapshot.genres.reduce(0) { $0 + $1.count })
         return .ranked(snapshot.genres.enumerated().map { index, genre in
             GenreRow(
                 title: genre.genre,
                 valueText: "\(genre.count)",
                 fraction: Double(genre.count) / Double(maxCount),
+                share: Double(genre.count) / Double(total),
                 colorIndex: index,
                 accessibilityLabel: String(localized: "\(genre.genre), \(genre.count) plays")
             )
@@ -277,7 +352,16 @@ package struct StatsPage: Equatable, Sendable {
             peakText = text
             summary += " " + String(localized: "Peak in \(text) with \(peak.count) plays.")
         }
-        return Momentum(values: snapshot.monthly.map { Double($0.count) }, peakText: peakText, summary: summary)
+        var deltaText: String?
+        var deltaIsUp = true
+        if let last = snapshot.monthly.last, let previous = snapshot.monthly.dropLast().last, previous.count > 0 {
+            let percent = Int(((Double(last.count - previous.count) / Double(previous.count)) * 100).rounded())
+            if percent != 0 {
+                deltaIsUp = percent > 0
+                deltaText = percent > 0 ? String(localized: "Up \(percent)% vs last month") : String(localized: "Down \(abs(percent))% vs last month")
+            }
+        }
+        return Momentum(values: snapshot.monthly.map { Double($0.count) }, peakText: peakText, summary: summary, deltaText: deltaText, deltaIsUp: deltaIsUp)
     }
 
     private static func libraries(_ snapshot: StatsSnapshot) -> Libraries {

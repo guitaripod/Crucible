@@ -53,6 +53,7 @@ extension HomeViewController {
 
         let weekReg = UICollectionView.CellRegistration<UICollectionViewCell, Item> { [weak self] cell, _, _ in
             cell.contentConfiguration = HomeWeekConfiguration(model: self?.weekSummary?.cardModel)
+            cell.accessibilityIdentifier = "home.week"
         }
 
         let skeletonReg = UICollectionView.CellRegistration<UICollectionViewCell, Item> { cell, _, _ in

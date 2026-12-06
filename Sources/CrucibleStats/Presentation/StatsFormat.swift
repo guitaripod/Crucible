@@ -9,6 +9,21 @@ package enum StatsFormat {
         return labels[max(1, min(7, gregorianWeekday))]
     }
 
+    /// The weekday in a sentence: "Sunday", "Monday", and so on.
+    package static func weekdayLong(_ gregorianWeekday: Int) -> String {
+        let labels = [
+            "",
+            String(localized: "Sunday", comment: "Weekday in the statistics journey's rhythm line"),
+            String(localized: "Monday", comment: "Weekday in the statistics journey's rhythm line"),
+            String(localized: "Tuesday", comment: "Weekday in the statistics journey's rhythm line"),
+            String(localized: "Wednesday", comment: "Weekday in the statistics journey's rhythm line"),
+            String(localized: "Thursday", comment: "Weekday in the statistics journey's rhythm line"),
+            String(localized: "Friday", comment: "Weekday in the statistics journey's rhythm line"),
+            String(localized: "Saturday", comment: "Weekday in the statistics journey's rhythm line"),
+        ]
+        return labels[max(1, min(7, gregorianWeekday))]
+    }
+
     /// An hour of the day (0 to 23) as the reader's clock writes it: "8 PM" with a 12-hour clock, "20" or "20 Uhr" with a 24-hour one.
     package static func hour(_ hour: Int) -> String {
         let formatter = DateFormatter()

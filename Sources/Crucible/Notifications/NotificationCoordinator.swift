@@ -70,6 +70,9 @@ final class NotificationCoordinator {
     /// Asks for permission the first time a notification is about to matter. Returns whether alerts may show.
     @discardableResult
     func requestPermissionIfNeeded() async -> Bool {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["CRUCIBLE_NO_PROMPTS"] != nil { return false }
+        #endif
         let settings = await center.notificationSettings()
         switch settings.authorizationStatus {
         case .authorized, .provisional, .ephemeral:
@@ -191,7 +194,7 @@ final class NotificationCoordinator {
         case "rate":
             tabBar.openRateWatched(leadingKey: tap.ratingKey)
         case "statistics":
-            tabBar.openStatistics()
+            tabBar.openStatistics(entry: tap.entry ?? .statistics)
         default:
             guard let ratingKey = tap.ratingKey, let mediaType = tap.mediaType else { return }
             tabBar.openMedia(ratingKey: ratingKey, mediaType: mediaType)
@@ -240,7 +243,7 @@ final class NotificationCoordinator {
         content.title = NotificationCopy.recapTitle
         content.body = NotificationCopy.recapBody(seconds: summary.thisWeekSeconds, deltaPercent: summary.deltaPercent)
         content.interruptionLevel = .passive
-        content.userInfo = ["kind": "statistics"]
+        content.userInfo = ["kind": "statistics", "entry": StatsEntryPoint.weeklyRecap.rawValue]
         let components = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: date)
         let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
         try? await center.add(UNNotificationRequest(identifier: Self.recapIdentifier, content: content, trigger: trigger))
@@ -265,7 +268,7 @@ final class NotificationCoordinator {
         let content = UNMutableNotificationContent()
         content.title = NotificationCopy.yearInReviewTitle(year: year)
         content.body = NotificationCopy.yearInReviewBody
-        content.userInfo = ["kind": "statistics"]
+        content.userInfo = ["kind": "statistics", "entry": StatsEntryPoint.yearRecap.rawValue]
         let components = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: date)
         let request = UNNotificationRequest(identifier: identifier, content: content, trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: false))
         Task { [center] in try? await center.add(request) }
@@ -384,6 +387,7 @@ struct NotificationTap: Sendable {
     let kind: String?
     let ratingKey: String?
     let mediaType: String?
+    let entry: StatsEntryPoint?
 
     init(_ response: UNNotificationResponse) {
         let content = response.notification.request.content
@@ -392,5 +396,6 @@ struct NotificationTap: Sendable {
         kind = content.userInfo["kind"] as? String
         ratingKey = content.userInfo["ratingKey"] as? String
         mediaType = content.userInfo["mediaType"] as? String
+        entry = (content.userInfo["entry"] as? String).flatMap(StatsEntryPoint.init(rawValue:))
     }
 }

@@ -3,34 +3,60 @@ import CrucibleStats
 import UIKit
 
 /// The shared card language of the Statistics screen: a surface card with a hairline, a headline
-/// title, an optional trailing accessory and one content view.
+/// title, an optional trailing accessory and one content view. Three appearances keep the page from
+/// reading as one repeated card: `surface` for most, `ember` for the viewing rhythm, and `bleed`
+/// for charts that run edge to edge under the card's title.
 package final class StatsCardView: UIView {
-    package init(title: String?, accessory: UIView? = nil, content: UIView, contentHeight: CGFloat? = nil, accessibilityLabelText: String? = nil, metrics: StatsMetrics = .platform) {
+    package enum Appearance {
+        case surface
+        case ember
+        case bleed
+    }
+
+    private let appearance: Appearance
+    private let metrics: StatsMetrics
+    private let gradient = CAGradientLayer()
+
+    package init(
+        title: String?,
+        accessory: UIView? = nil,
+        subtitle: String? = nil,
+        appearance: Appearance = .surface,
+        content: UIView,
+        contentHeight: CGFloat? = nil,
+        accessibilityLabelText: String? = nil,
+        metrics: StatsMetrics = .platform
+    ) {
+        self.appearance = appearance
+        self.metrics = metrics
         super.init(frame: .zero)
         backgroundColor = StatsStyle.cardBackground
         layer.cornerRadius = StatsStyle.cornerRadius
         layer.cornerCurve = .continuous
+        layer.masksToBounds = true
         layer.borderWidth = metrics.card.borderWidth
         applyBorderColor()
 
-        var arranged = [UIView]()
-        if let title {
-            let titleLabel = UILabel()
-            titleLabel.text = title
-            titleLabel.font = Theme.Font.headline
-            titleLabel.adjustsFontForContentSizeCategory = true
-            titleLabel.textColor = Theme.Color.label
-            titleLabel.numberOfLines = 0
-            titleLabel.accessibilityTraits = .header
-            titleLabel.setContentCompressionResistancePriority(.required, for: .vertical)
+        if appearance == .ember {
+            layer.insertSublayer(gradient, at: 0)
+            applyGradient()
+        }
 
-            let header = UIStackView(arrangedSubviews: [titleLabel] + (accessory.map { [$0] } ?? []))
-            header.axis = .horizontal
-            header.alignment = .firstBaseline
-            header.spacing = metrics.card.headerSpacing
+        var arranged = [UIView]()
+        if let header = makeHeader(title: title, subtitle: subtitle, accessory: accessory) {
             arranged.append(header)
         }
-        arranged.append(content)
+        let contentWrap = UIView()
+        content.translatesAutoresizingMaskIntoConstraints = false
+        contentWrap.addSubview(content)
+        NSLayoutConstraint.activate([
+            content.topAnchor.constraint(equalTo: contentWrap.topAnchor),
+            content.bottomAnchor.constraint(equalTo: contentWrap.bottomAnchor),
+            content.leadingAnchor.constraint(equalTo: contentWrap.leadingAnchor),
+            content.trailingAnchor.constraint(equalTo: contentWrap.trailingAnchor),
+        ])
+        arranged.append(contentWrap)
+
         let slack = UIView()
         slack.setContentHuggingPriority(.fittingSizeLevel, for: .vertical)
         slack.setContentCompressionResistancePriority(.fittingSizeLevel, for: .vertical)
@@ -39,15 +65,23 @@ package final class StatsCardView: UIView {
         let stack = UIStackView(arrangedSubviews: arranged)
         stack.axis = .vertical
         stack.spacing = metrics.card.spacing
-        stack.setCustomSpacing(0, after: content)
+        stack.setCustomSpacing(0, after: contentWrap)
+        stack.isLayoutMarginsRelativeArrangement = true
+        let horizontal = appearance == .bleed ? 0 : metrics.card.inset
+        stack.directionalLayoutMargins = NSDirectionalEdgeInsets(
+            top: metrics.card.inset,
+            leading: horizontal,
+            bottom: metrics.card.inset,
+            trailing: horizontal
+        )
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
 
         NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: topAnchor, constant: metrics.card.inset),
-            stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -metrics.card.inset),
-            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: metrics.card.inset),
-            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -metrics.card.inset),
+            stack.topAnchor.constraint(equalTo: topAnchor),
+            stack.bottomAnchor.constraint(equalTo: bottomAnchor),
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor),
         ])
         if let contentHeight {
             content.heightAnchor.constraint(equalToConstant: contentHeight).isActive = true
@@ -60,14 +94,85 @@ package final class StatsCardView: UIView {
 
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: StatsCardView, _: UITraitCollection) in
             view.applyBorderColor()
+            view.applyGradient()
         }
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
+    package override func layoutSubviews() {
+        super.layoutSubviews()
+        guard appearance == .ember else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        gradient.frame = bounds
+        CATransaction.commit()
+    }
+
+    /// The title block with an optional quiet second line, and the accessory kept on the first line.
+    private func makeHeader(title: String?, subtitle: String?, accessory: UIView?) -> UIView? {
+        guard title != nil || subtitle != nil || accessory != nil else { return nil }
+        let titleStack = UIStackView()
+        titleStack.axis = .vertical
+        titleStack.spacing = 2
+        if let title {
+            let titleLabel = UILabel()
+            titleLabel.text = title
+            titleLabel.font = Theme.Font.headline
+            titleLabel.adjustsFontForContentSizeCategory = true
+            titleLabel.textColor = Theme.Color.label
+            titleLabel.numberOfLines = 0
+            titleLabel.accessibilityTraits = .header
+            titleLabel.setContentCompressionResistancePriority(.required, for: .vertical)
+            titleStack.addArrangedSubview(titleLabel)
+        }
+        if let subtitle, !subtitle.isEmpty {
+            let subtitleLabel = UILabel()
+            subtitleLabel.text = subtitle
+            subtitleLabel.font = Theme.Font.footnote
+            subtitleLabel.adjustsFontForContentSizeCategory = true
+            subtitleLabel.textColor = Theme.Color.labelSecondary
+            subtitleLabel.numberOfLines = 0
+            titleStack.addArrangedSubview(subtitleLabel)
+        }
+        let header = UIStackView(arrangedSubviews: [titleStack] + (accessory.map { [$0] } ?? []))
+        header.axis = .horizontal
+        header.alignment = .firstBaseline
+        header.spacing = metrics.card.headerSpacing
+
+        guard appearance == .bleed else { return header }
+        let wrap = UIView()
+        header.translatesAutoresizingMaskIntoConstraints = false
+        wrap.addSubview(header)
+        NSLayoutConstraint.activate([
+            header.topAnchor.constraint(equalTo: wrap.topAnchor),
+            header.bottomAnchor.constraint(equalTo: wrap.bottomAnchor),
+            header.leadingAnchor.constraint(equalTo: wrap.leadingAnchor, constant: metrics.card.inset),
+            header.trailingAnchor.constraint(equalTo: wrap.trailingAnchor, constant: -metrics.card.inset),
+        ])
+        return wrap
+    }
+
     private func applyBorderColor() {
-        layer.borderColor = StatsStyle.hairline.resolvedColor(with: traitCollection).cgColor
+        switch appearance {
+        case .surface, .bleed:
+            layer.borderColor = StatsStyle.hairline.resolvedColor(with: traitCollection).cgColor
+        case .ember:
+            layer.borderColor = StatsStyle.accent.withAlphaComponent(0.24).resolvedColor(with: traitCollection).cgColor
+        }
+    }
+
+    private func applyGradient() {
+        guard appearance == .ember else { return }
+        gradient.colors = [
+            StatsStyle.accent.withAlphaComponent(0.16).resolvedColor(with: traitCollection).cgColor,
+            StatsStyle.accent.withAlphaComponent(0.04).resolvedColor(with: traitCollection).cgColor,
+            UIColor.clear.cgColor,
+        ]
+        gradient.locations = [0, 0.45, 1]
+        gradient.startPoint = CGPoint(x: 0, y: 0)
+        gradient.endPoint = CGPoint(x: 1, y: 1)
     }
 }
 
@@ -120,6 +225,8 @@ package final class StatsRangeControl: UIView {
 package final class StatsHeroView: UIView {
     private let gradient = CAGradientLayer.ember()
     private let eyebrowLabel = UILabel()
+    private let periodPill = UIView()
+    private let periodLabel = UILabel()
     private let odometer = CountUpOdometerView()
     private let unitLabel = UILabel()
     private let detailLabel = UILabel()
@@ -138,6 +245,26 @@ package final class StatsHeroView: UIView {
         eyebrowLabel.font = Theme.Font.caption2
         eyebrowLabel.textColor = Theme.Color.emberEyebrow
         eyebrowLabel.numberOfLines = 0
+
+        periodLabel.font = Theme.Font.caption2
+        periodLabel.adjustsFontForContentSizeCategory = true
+        periodLabel.textColor = Theme.Color.onArt
+        periodLabel.numberOfLines = 1
+        periodLabel.translatesAutoresizingMaskIntoConstraints = false
+        periodPill.backgroundColor = UIColor.white.withAlphaComponent(0.14)
+        periodPill.layer.cornerRadius = 9
+        periodPill.layer.cornerCurve = .continuous
+        periodPill.addSubview(periodLabel)
+        NSLayoutConstraint.activate([
+            periodLabel.topAnchor.constraint(equalTo: periodPill.topAnchor, constant: 3),
+            periodLabel.bottomAnchor.constraint(equalTo: periodPill.bottomAnchor, constant: -3),
+            periodLabel.leadingAnchor.constraint(equalTo: periodPill.leadingAnchor, constant: 8),
+            periodLabel.trailingAnchor.constraint(equalTo: periodPill.trailingAnchor, constant: -8),
+        ])
+        periodPill.setContentHuggingPriority(.required, for: .horizontal)
+        periodPill.setContentCompressionResistancePriority(.required, for: .horizontal)
+        periodPill.isHidden = true
+        periodPill.accessibilityElementsHidden = true
 
         odometer.font = metrics.hero.odometerFont.uiFont
         odometer.textColor = Theme.Color.onArt
@@ -172,11 +299,16 @@ package final class StatsHeroView: UIView {
             unitLabel.lastBaselineAnchor.constraint(equalTo: odometer.textBaselineAnchor),
         ])
 
-        let stack = UIStackView(arrangedSubviews: [eyebrowLabel, numberRow, detailLabel, sinceLabel])
+        let eyebrowRow = UIStackView(arrangedSubviews: [eyebrowLabel, UIView(), periodPill])
+        eyebrowRow.axis = .horizontal
+        eyebrowRow.alignment = .center
+        eyebrowRow.spacing = 8
+
+        let stack = UIStackView(arrangedSubviews: [eyebrowRow, numberRow, detailLabel, sinceLabel])
         stack.axis = .vertical
         stack.alignment = .fill
         stack.spacing = metrics.hero.stackSpacing
-        stack.setCustomSpacing(metrics.hero.eyebrowSpacing, after: eyebrowLabel)
+        stack.setCustomSpacing(metrics.hero.eyebrowSpacing, after: eyebrowRow)
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
 
@@ -203,14 +335,21 @@ package final class StatsHeroView: UIView {
     }
 
     /// Fills the hero and, unless Reduce Motion is on or `animate` is false, counts the number up.
-    package func configure(eyebrow: String, value: Int, unit: String, detail: String, since: String, animate: Bool) {
+    /// `period` is the exact window ("Jan 1 – Dec 6") shown as a pill beside the eyebrow.
+    package func configure(eyebrow: String, value: Int, unit: String, detail: String, since: String, period: String? = nil, animate: Bool) {
         eyebrowLabel.attributedText = NSAttributedString(string: eyebrow.uppercased(), attributes: [.kern: 1.0])
         eyebrowLabel.isHidden = eyebrow.isEmpty
+        if let period, !period.isEmpty {
+            periodLabel.text = period.uppercased()
+            periodPill.isHidden = false
+        } else {
+            periodPill.isHidden = true
+        }
         unitLabel.text = unit
         detailLabel.text = detail
         sinceLabel.text = since
         odometer.setValue(value, animated: animate)
-        accessibilityLabel = [eyebrow, String(localized: "\(value) \(unit)"), detail, since].filter { !$0.isEmpty }.joined(separator: ". ")
+        accessibilityLabel = [eyebrow, String(localized: "\(value) \(unit)"), detail, period, since].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ". ")
     }
 }
 

@@ -42,6 +42,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     /// Asks for permission to send notifications; the system answers at once when it was already given or refused. A new install asks
     /// when its welcome closes instead of at launch, over the sign-in screen, before the viewer has seen anything worth hearing about.
     static func askForNotifications() {
+        #if DEBUG
+        guard ProcessInfo.processInfo.environment["CRUCIBLE_NO_PROMPTS"] == nil else { return }
+        #endif
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
 

@@ -1,6 +1,7 @@
 #if DEBUG
 import AVFoundation
 import CrucibleCore
+import CrucibleStats
 import MidgarCore
 import QuartzCore
 import UIKit
@@ -27,6 +28,8 @@ import UIKit
 /// - `destination=<identifier>` selects any tab or sidebar entry by its identifier (`crucibleServer`, `you.watchlist`), and
 ///   `crucibleserver` opens Crucible Server's page on top of You, as Settings does.
 /// - `dismiss` closes whatever is presented, and `snapshot=<name>` writes the window.
+/// - `statistics` opens Statistics (optionally `statistics=homeWeek`, `yearInReview`, `weeklyRecap`, `yearRecap` or
+///   `tour` to arrive from that place), `journey` opens the guided path over it and `oneview` the shared One View sheet.
 /// - `playlead` plays the title Home leads with, `title=<rating key>` opens a film's or (`title=<rating key>:episode`) an
 ///   episode's page and `play` presses Play on it, `upnext` plays what the show page in front would play, and `close` ends
 ///   the player. With the log's "ms after Play" lines these time a start; `CRUCIBLE_INSTANT=0` times it without Instant Start.
@@ -96,6 +99,16 @@ enum PhoneDebugWalk {
         case "history":
             guard tabBar.open(.you) != nil else { return false }
             tabBar.currentNavigation?.pushViewController(ActivityHistoryViewController(api: tabBar.api), animated: true)
+        case "statistics":
+            guard tabBar.open(.you) != nil else { return false }
+            let entry = step.argument.flatMap(StatsEntryPoint.init(rawValue:)) ?? .statistics
+            tabBar.currentNavigation?.pushViewController(StatisticsViewController(api: tabBar.api, entry: entry), animated: true)
+        case "journey":
+            guard let statistics = front as? StatisticsViewController else { return false }
+            statistics.openPath()
+        case "oneview":
+            guard let statistics = front as? StatisticsViewController else { return false }
+            statistics.openOneView()
         case "search":
             guard tabBar.open(.search) != nil else { return false }
             (tabBar.currentNavigation?.topViewController as? SearchViewController)?.activateSearchField()

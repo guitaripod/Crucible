@@ -237,6 +237,7 @@ final class YouViewController: UICollectionViewController {
         let yearRegistration = UICollectionView.CellRegistration<UICollectionViewCell, Item> { [weak self] cell, _, _ in
             guard let summary = self?.yearSummary else { return }
             cell.contentConfiguration = YouYearCardContentConfiguration(summary: summary)
+            cell.accessibilityIdentifier = "you.year"
             cell.backgroundConfiguration = .clear()
             cell.configurationUpdateHandler = { cell, state in
                 cell.contentView.alpha = state.isHighlighted ? 0.85 : 1
@@ -321,7 +322,8 @@ final class YouViewController: UICollectionViewController {
             return profiles
         case .profile where isInDemo: return nil
         case .profile, .server: return ServerDetailViewController(api: api)
-        case .year, .statistics: return StatisticsViewController(api: api)
+        case .year: return StatisticsViewController(api: api, entry: .yearInReview)
+        case .statistics: return StatisticsViewController(api: api, entry: .statistics)
         case .playlists: return PlaylistScreens.playlists(api: api)
         case .watchlist: return WatchlistScreen.watchlist(api: api)
         case .liveTV: return LiveTVViewController(context: .current(api: api), api: api)

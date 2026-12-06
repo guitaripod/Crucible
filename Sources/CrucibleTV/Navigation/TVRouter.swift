@@ -155,7 +155,7 @@ final class TVRouter {
         dismissPresented(over: tabBar) {
             guard let navigation = tabBar.select(.you) else { return }
             navigation.popToRootViewController(animated: false)
-            navigation.pushViewController(TVScreens.statistics(tabBar.environment), animated: true)
+            navigation.pushViewController(TVScreens.statistics(tabBar.environment, entry: .yearRecap), animated: true)
         }
     }
 
