@@ -126,7 +126,9 @@ final class RootView: View, WindowRestoration.Restorable {
         return sidebar.sections.flatMap(\.items).map { TabBarView.Tab(id: $0.id, title: $0.title, symbol: $0.symbol) }
     }
 
-    private func installSidebar() {
+    /// The sidebar's destinations by section: Home and Search, the libraries, Live TV, YouTube with its places, You with
+    /// its pages, and the paired Crucible Server with Library Research.
+    private func sidebarSections() -> [SidebarView.Section] {
         var libraries: [SidebarView.Item] = []
         for directory in allLibraries {
             guard let key = directory.key, let title = directory.title else { continue }
@@ -146,7 +148,30 @@ final class RootView: View, WindowRestoration.Restorable {
             sections.append(.init(title: String(localized: "Web", comment: "Sidebar section holding video from the web"),
                                   items: [.init(id: Self.webID, title: WebCopy.destination, symbol: "play.rectangle")] + places))
         }
-        sections.append(.init(items: [.init(id: "you", title: String(localized: "You"), symbol: "person.crop.circle")]))
+        sections.append(.init(title: String(localized: "You"), items: [.init(id: "you", title: String(localized: "Profile & Settings", comment: "Sidebar row that opens the You page"), symbol: "person.crop.circle")]
+            + YouShortcut.allCases.map { .init(id: $0.identifier, title: $0.title, symbol: Symbol($0.symbol), level: 1) }, id: "you"))
+        if let server = CompanionStore.current() {
+            sections.append(.init(title: CompanionCopy.title, items: [
+                .init(id: Self.serverID, title: server.name, symbol: "server.rack"),
+                .init(id: Self.serverSportsID, title: SportsCopy.title, symbol: "sportscourt", level: 1),
+            ], id: "crucibleServer"))
+        }
+        return sections
+    }
+
+    private func installSidebar() {
+        applySidebarSections()
+        sidebar.collapsedSections = Set(UserDefaults.standard.stringArray(forKey: Self.sidebarFoldedKey) ?? [])
+        sidebar.onCollapseChange = { folded in UserDefaults.standard.set(folded.sorted(), forKey: Self.sidebarFoldedKey) }
+        notificationObservers.append(NotificationCenter.default.addObserver(forName: .companionChanged, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.applySidebarSections() }
+        })
+        installSidebarFooter()
+    }
+
+    /// Lists the sections again (a pairing came or went), numbering the destinations Ctrl with a number opens.
+    private func applySidebarSections() {
+        let sections = sidebarSections()
         var numbered = 0
         sidebar.sections = sections.map { section in
             var section = section
@@ -161,6 +186,10 @@ final class RootView: View, WindowRestoration.Restorable {
             }
             return section
         }
+        updateSidebar()
+    }
+
+    private func installSidebarFooter() {
         sidebar.footer = [
             .init(id: "settings", title: String(localized: "Settings"), symbol: "gearshape", shortcut: KeyName.chord(KeyName.ctrl, ",")),
             .init(id: "menu", title: AppCommandCopy.menu, symbol: "line.3.horizontal", shortcut: "F10"),
@@ -181,6 +210,11 @@ final class RootView: View, WindowRestoration.Restorable {
     }
 
     private static let sidebarCollapsedKey = "linux.sidebarCollapsed"
+    private static let sidebarFoldedKey = "linux.sidebarFoldedSections"
+
+    /// The paired Crucible Server's overview and its Library Research among the destinations.
+    static let serverID = "crucibleServer"
+    static let serverSportsID = "crucibleServer.sports"
 
     /// A window this narrow keeps the sidebar a rail whatever the viewer chose.
     private var isTooNarrowForSidebar: Bool { frame.width < Theme.current.metrics.tv(1900) }
@@ -264,6 +298,14 @@ final class RootView: View, WindowRestoration.Restorable {
             screen = LiveTVScreen(payload: payload)
         } else if id == "search" {
             screen = SearchScreen(api: payload.api)
+        } else if let shortcut = YouShortcut(identifier: id) {
+            screen = shortcut.makeScreen(api: payload.api)
+        } else if id == Self.serverID {
+            screen = CrucibleServerScreen()
+        } else if id == Self.serverSportsID, let client = PreviouslyOnRequest.client() {
+            screen = SportsResearchScreen(source: client)
+        } else if id == Self.serverSportsID {
+            screen = CrucibleServerScreen()
         } else if id == "you" {
             let you = YouScreen(payload: payload)
             you.onSignOut = { [weak self] in self?.onSignOut?() }

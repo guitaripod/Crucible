@@ -4,7 +4,8 @@ import Kiln
 /// The Desktop layout's navigation (the tab bar's place on a desk): a column down the window's leading edge with Back
 /// and Forward at its head, sections of destinations (Home and Search, the libraries, the viewer's own pages) and a
 /// footer (Settings, the app's menu). One row is selected; the pointer lights the row under it; rows name their key in a
-/// tooltip. Collapsed, it is a rail of symbols whose names show in tooltips.
+/// tooltip. A titled section folds away under its heading and stays folded (`collapsedSections`). Collapsed, the
+/// column is a rail of symbols whose names show in tooltips, every row in it.
 @MainActor
 public final class SidebarView: View {
     public struct Item: Equatable {
@@ -28,15 +29,32 @@ public final class SidebarView: View {
     public struct Section: Equatable {
         public var title: String?
         public var items: [Item]
+        /// What the section's folding is kept under: its own id, or its title.
+        public var id: String?
 
-        public init(title: String? = nil, items: [Item]) {
+        public init(title: String? = nil, items: [Item], id: String? = nil) {
             self.title = title
             self.items = items
+            self.id = id ?? title
         }
+
+        /// Whether the section folds away under its heading: any titled one.
+        public var isFoldable: Bool { title != nil && id != nil }
     }
 
     public var sections: [Section] = [] { didSet { if sections != oldValue { rebuild() } } }
     public var footer: [Item] = [] { didSet { if footer != oldValue { rebuild() } } }
+    /// The sections folded under their headings, by id.
+    public var collapsedSections: Set<String> = [] {
+        didSet {
+            guard collapsedSections != oldValue else { return }
+            headingViews.forEach { $0.isFolded = $0.sectionID.map(collapsedSections.contains) ?? false }
+            setNeedsLayout()
+            setNeedsDisplay()
+        }
+    }
+    /// A section was folded or unfolded, with every folded section, for the app to keep.
+    public var onCollapseChange: ((Set<String>) -> Void)?
     public private(set) var selectedID: String?
     public var onSelect: ((Item, Rect) -> Void)?
     public var onBack: (() -> Void)?
@@ -58,6 +76,7 @@ public final class SidebarView: View {
         didSet {
             guard isCollapsed != oldValue else { return }
             rows.forEach { $0.isCollapsed = isCollapsed }
+            headingViews.forEach { $0.isHidden = isCollapsed }
             superview?.setNeedsLayout()
             setNeedsLayout()
             setNeedsDisplay()
@@ -68,7 +87,7 @@ public final class SidebarView: View {
     private let forward = SidebarNavButton(symbol: "chevron.right")
     private let scroller = ScrollView(axis: .vertical)
     private var rows: [SidebarRow] = []
-    private var headings: [(title: String, y: Float)] = []
+    private var headingViews: [SidebarHeading] = []
     private var branches: [(top: Float, bottom: Float)] = []
     /// Whether the selected row is to be scrolled into view once the rows have their places.
     private var revealsSelection = false
@@ -96,7 +115,7 @@ public final class SidebarView: View {
     public override var isPointerInteractive: Bool { true }
     public override var cursor: Cursor { .default }
     public override var remembersFocus: Bool { true }
-    public override var preferredFocusView: View? { rows.first { $0.item.id == selectedID } ?? rows.first }
+    public override var preferredFocusView: View? { rows.first { $0.item.id == selectedID && !$0.isHidden } ?? rows.first { !$0.isHidden } }
     public override var accessibilityRole: AccessibilityRole { .tabList }
 
     /// Marks `id`'s row selected (nil for none).
@@ -118,6 +137,25 @@ public final class SidebarView: View {
         guard badges[id] != value else { return }
         if let value { badges[id] = value } else { badges.removeValue(forKey: id) }
         rows.first { $0.item.id == id }?.badge = value
+        updateHeadingBadges()
+    }
+
+    /// Folds or unfolds the section `id` and tells the app.
+    public func toggleSection(_ id: String) {
+        if collapsedSections.contains(id) { collapsedSections.remove(id) } else { collapsedSections.insert(id) }
+        onCollapseChange?(collapsedSections)
+    }
+
+    private func isFolded(_ section: Section) -> Bool {
+        !isCollapsed && section.isFoldable && section.id.map(collapsedSections.contains) == true
+    }
+
+    /// A folded heading shows a dot while a row folded under it has news.
+    private func updateHeadingBadges() {
+        for heading in headingViews {
+            let section = sections.first { $0.id == heading.sectionID }
+            heading.hasNews = section?.items.contains { badges[$0.id] != nil } ?? false
+        }
     }
 
     private func rebuild() {
@@ -136,6 +174,17 @@ public final class SidebarView: View {
         for row in rows {
             if footer.contains(where: { $0.id == row.item.id }) { addSubview(row) } else { scroller.addSubview(row) }
         }
+        headingViews.forEach { $0.removeFromSuperview() }
+        headingViews = sections.compactMap { section in
+            guard let title = section.title else { return nil }
+            let heading = SidebarHeading(title: title, sectionID: section.isFoldable ? section.id : nil, count: section.items.count,
+                                         folded: section.isFoldable && section.id.map(collapsedSections.contains) == true)
+            heading.isHidden = isCollapsed
+            heading.onToggle = { [weak self] id in self?.toggleSection(id) }
+            scroller.addSubview(heading)
+            return heading
+        }
+        updateHeadingBadges()
         setNeedsLayout()
     }
 
@@ -152,17 +201,27 @@ public final class SidebarView: View {
         let footerHeight = Float(footer.count) * rowHeight + metrics.tv(24)
         scroller.frame = Rect(x: 0, y: top, width: bounds.width, height: max(bounds.height - top - footerHeight, 0))
         var y: Float = 0
-        headings = []
         branches = []
         var rowIndex = 0
+        var headingIndex = 0
         for (index, section) in sections.enumerated() {
             if index > 0 { y += metrics.tv(isCollapsed ? 20 : 26) }
-            if let title = section.title, !isCollapsed {
-                headings.append((title, top + y))
-                y += metrics.tv(52)
+            if section.title != nil {
+                let heading = headingViews[headingIndex]
+                headingIndex += 1
+                if !isCollapsed {
+                    heading.frame = Rect(x: pad, y: y, width: bounds.width - pad * 2, height: metrics.tv(52))
+                    y += metrics.tv(52)
+                }
             }
+            let folded = isFolded(section)
             var branchTop: Float?
             for item in section.items {
+                rows[rowIndex].isHidden = folded
+                if folded {
+                    rowIndex += 1
+                    continue
+                }
                 let height = item.level > 0 ? metrics.tv(64) : rowHeight
                 rows[rowIndex].frame = Rect(x: pad, y: y, width: bounds.width - pad * 2, height: height)
                 if item.level > 0, !isCollapsed {
@@ -179,7 +238,7 @@ public final class SidebarView: View {
         scroller.contentLength = y + metrics.tv(12)
         if revealsSelection {
             revealsSelection = false
-            if let row = rows.first(where: { row in row.isSelected && !footer.contains { $0.id == row.item.id } }) {
+            if let row = rows.first(where: { row in row.isSelected && !row.isHidden && !footer.contains { $0.id == row.item.id } }) {
                 scroller.reveal(row.frame, of: row, animated: false)
             }
         }
@@ -206,7 +265,7 @@ public final class SidebarView: View {
         let palette = theme.palette
         context.fill(bounds, color: palette.appearance == .dark ? Color(hex: 0x141210) : Color(hex: 0xECE7E1))
         context.fill(Rect(x: bounds.width - 1, y: 0, width: 1, height: bounds.height), color: palette.label.withAlpha(0.08))
-        guard let scale = window?.scale else { return }
+        guard window != nil else { return }
         let offset = scroller.offset
         context.clipped(to: scroller.frame) { inner in
             let lineX = theme.metrics.tv(20 + 18 + 17)
@@ -214,10 +273,126 @@ public final class SidebarView: View {
                 inner.fill(Rect(x: lineX, y: scroller.frame.y + branch.top - offset, width: max(theme.metrics.tv(2), 1), height: branch.bottom - branch.top),
                            color: palette.label.withAlpha(0.14))
             }
-            for heading in headings {
-                let layout = TextLayout(heading.title.uppercased(), font: theme.type.caption2, maxWidth: bounds.width - theme.metrics.tv(64), maxLines: 1,
-                                        scale: scale)
-                inner.text(layout, at: Point(x: theme.metrics.tv(36), y: heading.y - offset + theme.metrics.tv(18)), color: palette.labelSecondary)
+        }
+    }
+}
+
+/// A section's heading: its title in small capitals and, for a section that folds, a chevron that turns as it folds,
+/// with how many rows wait under a folded one and a dot when one of them has news. Clicking or activating it folds the
+/// section.
+@MainActor
+final class SidebarHeading: View {
+    let title: String
+    let sectionID: String?
+    let count: Int
+    var onToggle: ((String) -> Void)?
+    var isFolded = false {
+        didSet {
+            guard isFolded != oldValue else { return }
+            turn.set(isFolded ? 1 : 0, animation: .timed(duration: 0.18, curve: .easeOut))
+            startAnimating()
+        }
+    }
+    var hasNews = false { didSet { if hasNews != oldValue { setNeedsDisplay() } } }
+    private var turn = Animated(0)
+    private var hover = Animated(0)
+    private var pressed = false
+
+    init(title: String, sectionID: String?, count: Int, folded: Bool) {
+        self.title = title
+        self.sectionID = sectionID
+        self.count = count
+        isFolded = folded
+        turn = Animated(folded ? 1 : 0)
+        super.init()
+    }
+
+    override var canBecomeFocused: Bool { sectionID != nil }
+    override var isPointerInteractive: Bool { sectionID != nil }
+    override var cursor: Cursor { sectionID != nil ? .pointer : .default }
+    override var accessibilityLabel: String? { title }
+    override var accessibilityRole: AccessibilityRole { sectionID == nil ? .label : .button }
+    override var accessibilityValue: String? {
+        guard sectionID != nil else { return nil }
+        return Strings.text(isFolded ? "Collapsed" : "Expanded")
+    }
+
+    override func tooltip(at point: Point) -> String? {
+        guard sectionID != nil else { return nil }
+        return Strings.text(isFolded ? "Show" : "Hide")
+    }
+
+    override func pointerEntered() { animateHover() }
+    override func pointerExited() {
+        pressed = false
+        animateHover()
+    }
+
+    private func animateHover() {
+        hover.set(isHovered ? 1 : 0, animation: .timed(duration: 0.1, curve: .easeOut))
+        startAnimating()
+    }
+
+    override func focusDidChange(focused: Bool, animated: Bool) { setNeedsDisplay() }
+
+    override func pointerPressed(_ button: MouseButton, at point: Point) -> Bool {
+        guard button == .primary, sectionID != nil else { return false }
+        pressed = true
+        setNeedsDisplay()
+        return true
+    }
+
+    override func pointerReleased(_ button: MouseButton, at point: Point, inside: Bool) {
+        guard pressed else { return }
+        pressed = false
+        setNeedsDisplay()
+        if inside { activate() }
+    }
+
+    override func activate() {
+        guard let sectionID else { return }
+        onToggle?(sectionID)
+    }
+
+    override func advanceAnimations(_ dt: Float) -> Bool {
+        let moving = [turn.advance(dt), hover.advance(dt)].contains(true)
+        setNeedsDisplay()
+        return moving
+    }
+
+    override func draw(_ context: inout DrawContext) {
+        guard let scale = window?.scale else { return }
+        let theme = Theme.current
+        let metrics = theme.metrics
+        let palette = theme.palette
+        if isFocused && (window?.isFocusVisible ?? false) {
+            context.stroke(bounds, radius: metrics.radiusS, width: max(metrics.tv(3), 1.5), color: palette.accent)
+        }
+        let chevron = metrics.tv(22)
+        let trailing = sectionID == nil ? 0 : chevron + metrics.tv(14)
+        var countLayout: TextLayout?
+        if isFolded, count > 0 {
+            countLayout = TextLayout(count.formatted(), font: theme.type.caption2, maxLines: 1, scale: scale)
+        }
+        let countRoom = countLayout.map { $0.size.width + metrics.tv(12) } ?? 0
+        let layout = TextLayout(title.uppercased(), font: theme.type.caption2, maxWidth: bounds.width - metrics.tv(16) - trailing - countRoom - metrics.tv(8),
+                                maxLines: 1, scale: scale)
+        let textY = ((bounds.height - layout.size.height) / 2 * scale).rounded() / scale + metrics.tv(4)
+        let emphasis = max(hover.value, pressed ? 1 : 0)
+        let titleColor = palette.labelSecondary.mixed(with: palette.label, amount: emphasis * 0.6)
+        context.text(layout, at: Point(x: metrics.tv(16), y: textY), color: titleColor)
+        guard sectionID != nil else { return }
+        let chevronRect = Rect(x: bounds.width - metrics.tv(10) - chevron, y: textY + layout.size.height / 2 - chevron / 2, width: chevron, height: chevron)
+        let chevronColor = palette.labelTertiary.mixed(with: palette.label, amount: emphasis * 0.7)
+        if turn.value < 0.99 { context.symbol("chevron.down", in: chevronRect, color: chevronColor.multipliedAlpha(1 - turn.value)) }
+        if turn.value > 0.01 { context.symbol("chevron.right", in: chevronRect, color: chevronColor.multipliedAlpha(turn.value)) }
+        if let countLayout {
+            let x = chevronRect.x - metrics.tv(12) - countLayout.size.width
+            context.text(countLayout, at: Point(x: x, y: textY), color: palette.labelTertiary)
+            if hasNews {
+                let dot = metrics.tv(12)
+                context.fill(Rect(x: x - dot - metrics.tv(8), y: textY + countLayout.size.height / 2 - dot / 2, width: dot, height: dot), radius: dot / 2,
+                             color: palette.accent)
             }
         }
     }
