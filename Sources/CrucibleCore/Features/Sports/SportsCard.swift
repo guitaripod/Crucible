@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 /// The fight card Crucible Server serves for a researched sports file (`GET /sports/items/{key}/card`): every bout in
 /// its part of the card and order, each fighter as they came into the event. It never carries a result.
@@ -197,6 +200,7 @@ package enum SportsCardFormat {
     package static let fightsOutOf = String(localized: "Fights Out Of", comment: "Where a fighter trains and is billed from")
     package static let rank = String(localized: "Rank", comment: "Fighter's place in the division rankings")
     package static let champion = String(localized: "Champion", comment: "Rank of the fighter who holds the division title")
+    package static let versus = String(localized: "VS", comment: "Between the two fighters of a bout: versus, in two or three capital letters")
     package static let recordsNote = String(localized: "Records as they stood going into the event.", comment: "Note under a fight card")
 
     /// "Main Card", "Prelims", "Early Prelims", or "Fight Card" for a card that is not split.
@@ -316,11 +320,18 @@ package enum SportsCardFormat {
 package enum SportsCards {
     private static var kept: [String: SportsCardAnswer] = [:]
     private static var missing: Set<String> = []
+    #if DEBUG
+    /// Where a staged session reads every card from, in place of a paired Crucible Server.
+    package static var stagedSource: URL?
+    #endif
 
     /// Whether `item` can have a card: a video in an Other Videos library, while a Crucible Server is paired.
     package static func mayHaveCard(_ item: PlexMetadata) -> Bool {
         guard item.mediaType == "movie", let guid = item.guid else { return false }
         let personal = guid.hasPrefix("tv.plex.agents.none://") || guid.hasPrefix("com.plexapp.agents.none://") || guid.hasPrefix("local://")
+        #if DEBUG
+        if stagedSource != nil { return personal }
+        #endif
         return personal && CompanionStore.current() != nil
     }
 
@@ -332,6 +343,13 @@ package enum SportsCards {
     /// The card for `ratingKey`, or nil when the server has none, is not paired or cannot be reached.
     package static func card(ratingKey: String) async -> SportsCardAnswer? {
         if let answer = kept[ratingKey] { return answer }
+        #if DEBUG
+        if let stagedSource {
+            let answer = try? await JSONDecoder().decode(SportsCardAnswer.self, from: URLSession.shared.data(from: stagedSource).0)
+            kept[ratingKey] = answer
+            return answer
+        }
+        #endif
         guard !missing.contains(ratingKey), let client = PreviouslyOnRequest.client() else { return nil }
         do {
             let answer = try await client.sportsCard(ratingKey: ratingKey)

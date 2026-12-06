@@ -399,6 +399,7 @@ class Library:
         self._build_extras()
         self._build_watchlist()
         self._build_clips()
+        self._build_fight_night()
         if os.environ.get("MOCK_DUPLICATES") == "1":
             self._build_duplicate()
 
@@ -554,6 +555,23 @@ class Library:
             })
             self.items[rk] = item
             self.clips.append(item)
+
+    def _build_fight_night(self):
+        """One sports event in the Other Videos library, as research leaves it: a real title, a date, a summary and
+        artwork. Crucible Server's fight card for it is in fightnight.py."""
+        import fightnight
+        source = self.movies[3]
+        rk = fightnight.RATING_KEY
+        item = {key: value for key, value in source.items() if key not in ("viewCount", "viewOffset", "lastViewedAt")}
+        item.update({"_genres": [], "_cast": [], "_directors": [], "_writers": [], "studio": "Apex Fighting Championship", "audienceRating": None, "rating": None})
+        item.update({
+            "ratingKey": rk, "key": f"/library/metadata/{rk}", "guid": f"local://{rk}", "title": fightnight.EVENT, "titleSort": fightnight.EVENT,
+            "summary": fightnight.SUMMARY, "year": 2026, "originallyAvailableAt": "2026-11-21", "tagline": "", "contentRating": "",
+            "librarySectionID": int(CLIPS_SECTION), "librarySectionTitle": SECTIONS[CLIPS_SECTION][0],
+            "thumb": f"/library/metadata/{rk}/thumb/1765000000", "art": f"/library/metadata/{rk}/art/1765000000", "_own_art": fightnight.BACKDROP,
+        })
+        self.items[rk] = item
+        self.clips.append(item)
 
     def _build_duplicate(self):
         """A second copy of Halcyon in Movies, at 1080p and smaller, listed apart as Plex lists a film it found twice, so

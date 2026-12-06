@@ -16,6 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
 import library
+import fightnight
 import livetv
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -560,6 +561,8 @@ def resolve_image(path):
         it = LIB.items.get(rk)
         if not it:
             return None
+        if it.get("_own_art"):
+            return it["_own_art"]
         if kind == "art":
             owner = LIB.items[it["_show"]] if it["_kind"] in ("season", "episode") else it
             name = f"backdrop_{owner.get('_art_owner', owner['ratingKey'])}.jpg"
@@ -912,6 +915,11 @@ class Handler(BaseHTTPRequestHandler):
 
         if p == "/mock/hubs":
             return self.set_hubs_mode(one("mode", "ok"))
+        if p == "/crucible/card":
+            return self.send_json(fightnight.card(f"http://{self.headers.get('Host') or f'127.0.0.1:{PORT}'}"))
+        if p.startswith("/crucible/fighters/"):
+            photo = fightnight.photo_path(os.path.basename(p).rsplit(".", 1)[0])
+            return self.send_file(photo, "image/webp") if os.path.isfile(photo) else self.send_empty(404)
 
         if livetv.handle(self, p, q, f"http://{self.headers.get('Host') or f'127.0.0.1:{PORT}'}"):
             return

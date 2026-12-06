@@ -6,7 +6,7 @@ import MidgarCore
 
 final class MediaDetailViewController: UICollectionViewController {
     enum Section: Int, CaseIterable {
-        case hero, actions, progress, links, tracks, overview, genres, extras, cast, communityOverview, communityComments, communityActions, details, related
+        case hero, actions, progress, links, tracks, overview, genres, fightCard, extras, cast, communityOverview, communityComments, communityActions, details, related
     }
 
     typealias Fact = DetailFact
@@ -24,6 +24,9 @@ final class MediaDetailViewController: UICollectionViewController {
         case fact(Fact)
         case related(PlexMetadata)
         case community(TraktCommunityDetailBlock.Item)
+        case fightSegment(FightSegmentHeading)
+        case bout(FightCardSheet.Bout)
+        case fightWords(String)
     }
 
     private let api: APIClient
@@ -48,6 +51,9 @@ final class MediaDetailViewController: UICollectionViewController {
     private var isOverviewExpanded = false
     private var lastLayoutWidth: CGFloat = 0
     private var loadedFromServer = false
+    /// The fight card Crucible Server has for this video, when it is a researched sports event.
+    private lazy var fightCard: FightCardSheet? = SportsCards.cached(ratingKey: ratingKey).map { FightCardSheet($0) }
+    private var fightCardTask: Task<Void, Never>?
     private var subtitlesBeforeSearch: Set<Int>?
     private lazy var moreItem: UIBarButtonItem = {
         let item = UIBarButtonItem(image: UIImage(systemName: "ellipsis.circle"), menu: moreMenu())
@@ -223,6 +229,7 @@ final class MediaDetailViewController: UICollectionViewController {
             case .tracks: return DetailLayout.fullWidth(top: 16, environment: environment)
             case .overview: return DetailLayout.fullWidth(top: 20, environment: environment)
             case .genres: return DetailLayout.fullWidth(top: 16, environment: environment)
+            case .fightCard: return DetailLayout.fightCard(environment)
             case .extras: return DetailLayout.landscapeRail(environment)
             case .cast: return DetailLayout.castRail(environment)
             case .communityOverview: return self?.community.layout(.overview, environment: environment)
@@ -256,7 +263,8 @@ final class MediaDetailViewController: UICollectionViewController {
             cell.contentConfiguration = self.tracksConfiguration(model)
         }
         let overviewReg = UICollectionView.CellRegistration<UICollectionViewCell, Item> { [weak self] cell, _, _ in
-            guard let self, let summary = self.model?.item.summary else { return }
+            guard let self, let whole = self.model?.item.summary else { return }
+            let summary = self.fightCard == nil ? whole : SportsCardFormat.synopsis(whole)
             let lines = 4
             let width = DetailLayout.textWidth(in: self.collectionView.bounds.size)
             cell.contentConfiguration = DetailOverviewConfiguration(
@@ -294,6 +302,10 @@ final class MediaDetailViewController: UICollectionViewController {
             self?.community.configure(cell, item: item)
         }
 
+        let segmentReg = UICollectionView.CellRegistration<FightSegmentCell, FightSegmentHeading> { cell, _, heading in cell.show(heading) }
+        let boutReg = UICollectionView.CellRegistration<FightBoutCell, FightCardSheet.Bout> { cell, _, bout in cell.show(bout) }
+        let wordsReg = UICollectionView.CellRegistration<FightWordsCell, String> { cell, _, words in cell.show(words) }
+
         dataSource = UICollectionViewDiffableDataSource(collectionView: collectionView) { cv, indexPath, item in
             switch item {
             case .hero: return cv.dequeueConfiguredReusableCell(using: heroReg, for: indexPath, item: item)
@@ -308,6 +320,9 @@ final class MediaDetailViewController: UICollectionViewController {
             case .fact(let fact): return cv.dequeueConfiguredReusableCell(using: factReg, for: indexPath, item: fact)
             case .related(let related): return cv.dequeueConfiguredReusableCell(using: relatedReg, for: indexPath, item: related)
             case .community(let community): return cv.dequeueConfiguredReusableCell(using: communityReg, for: indexPath, item: community)
+            case .fightSegment(let heading): return cv.dequeueConfiguredReusableCell(using: segmentReg, for: indexPath, item: heading)
+            case .bout(let bout): return cv.dequeueConfiguredReusableCell(using: boutReg, for: indexPath, item: bout)
+            case .fightWords(let words): return cv.dequeueConfiguredReusableCell(using: wordsReg, for: indexPath, item: words)
             }
         }
 
@@ -315,6 +330,7 @@ final class MediaDetailViewController: UICollectionViewController {
             guard let section = self?.dataSource?.sectionIdentifier(for: indexPath.section) else { return }
             var config = SectionHeaderConfiguration()
             switch section {
+            case .fightCard: config.title = SportsCardFormat.cardTitle
             case .extras: config.title = DetailExtras.title
             case .cast: config.title = String(localized: "Cast & Crew")
             case .details: config.title = String(localized: "Details")
@@ -500,6 +516,7 @@ final class MediaDetailViewController: UICollectionViewController {
 
     private func display(_ model: MovieDetailModel) async {
         self.model = model
+        loadFightCard(for: model.item)
         title = model.item.title
         hero.chrome.setTitle(model.item.title)
         (tabBarController as? TabBarController)?.updateWindowTitle()
@@ -596,6 +613,8 @@ final class MediaDetailViewController: UICollectionViewController {
             snapshot.appendItems([.genres], toSection: .genres)
         }
 
+        appendFightCard(to: &snapshot)
+
         let extraItems = model.extras.map { Item.extra($0) }
         if !extraItems.isEmpty {
             snapshot.appendSections([.extras])
@@ -634,6 +653,40 @@ final class MediaDetailViewController: UICollectionViewController {
         hero.scrolled(collectionView)
     }
 
+    /// The fight card of a researched sports event: where it is held, then each part of the card under its heading, the
+    /// part this video holds first, then the note about records.
+    private func appendFightCard(to snapshot: inout NSDiffableDataSourceSnapshot<Section, Item>) {
+        guard let fightCard, !fightCard.bouts.isEmpty else { return }
+        var items: [Item] = []
+        if let place = fightCard.place { items.append(.fightWords(place)) }
+        let split = fightCard.segments.count > 1
+        for segment in fightCard.segments {
+            if split || segment.detail != nil {
+                items.append(.fightSegment(FightSegmentHeading(title: segment.title, detail: segment.detail, badge: segment.isThisVideo ? fightCard.thisVideoBadge : nil)))
+            }
+            items += segment.bouts.map { .bout($0) }
+        }
+        if let note = fightCard.note { items.append(.fightWords(note)) }
+        snapshot.appendSections([.fightCard])
+        snapshot.appendItems(items, toSection: .fightCard)
+    }
+
+    /// Asks the paired Crucible Server once for the fight card of a researched sports video and shows it when it comes.
+    private func loadFightCard(for item: PlexMetadata) {
+        guard fightCard == nil, fightCardTask == nil, SportsCards.mayHaveCard(item) else { return }
+        let ratingKey = ratingKey
+        fightCardTask = Task { [weak self] in
+            guard let answer = await SportsCards.card(ratingKey: ratingKey), !Task.isCancelled, let self else { return }
+            fightCard = FightCardSheet(answer)
+            await applySnapshot(animated: true)
+        }
+    }
+
+    private func openTape(_ bout: FightCardSheet.Bout) {
+        Haptics.selection()
+        present(TaleOfTheTapeViewController.sheet(bout: bout, note: fightCard?.note), animated: true)
+    }
+
     /// The Community sections, each only when it has something to show.
     private func appendCommunity(to snapshot: inout NSDiffableDataSourceSnapshot<Section, Item>) {
         let parts: [(Section, TraktCommunityDetailBlock.Part)] = [(.communityOverview, .overview), (.communityComments, .comments), (.communityActions, .actions)]
@@ -659,6 +712,7 @@ final class MediaDetailViewController: UICollectionViewController {
     override func collectionView(_ collectionView: UICollectionView, shouldSelectItemAt indexPath: IndexPath) -> Bool {
         switch dataSource.itemIdentifier(for: indexPath) {
         case .related, .extra: return true
+        case .bout(let bout): return !bout.tape.isEmpty
         case .castMember(let role): return PersonFilmography.canOpen(role)
         case .community(let item): return community.canSelect(item)
         default: return false
@@ -678,6 +732,8 @@ final class MediaDetailViewController: UICollectionViewController {
             navigationController?.pushViewController(PersonScreens.filmography(api: api, person: role), animated: true)
         case .extra(let extra):
             playExtra(extra)
+        case .bout(let bout):
+            openTape(bout)
         case .community(let item):
             community.didSelect(item)
         default:

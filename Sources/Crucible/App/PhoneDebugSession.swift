@@ -23,6 +23,8 @@ enum PhoneDebugSession {
 
     /// With `CRUCIBLE_FRESH=1` first forgets the account, the server, the demo and its tour, so every launch starts as a new install;
     /// the welcome is owed only with `CRUCIBLE_WELCOME=1`, which also stages it on its own over a saved session.
+    /// `CRUCIBLE_FIGHT_CARD=<url>` reads every sports video's fight card from that address (the mock's `/crucible/card`)
+    /// with no Crucible Server paired.
     /// With `CRUCIBLE_PHONE_MOCK=<url>` then signs in to the mock Plex server as Marcus, the way the Apple TV tests do, for what the
     /// built-in demo cannot show (a Plex Home); `CRUCIBLE_PLEXTV` points plex.tv at the same mock.
     @MainActor
@@ -33,6 +35,9 @@ enum PhoneDebugSession {
             forgetDemo()
             SidebarPeek.forget()
             MidgarLog.notice("Debug session: fresh install state", category: .lifecycle)
+        }
+        if let source = environment["CRUCIBLE_FIGHT_CARD"].flatMap(URL.init(string:)) {
+            SportsCards.stagedSource = source
         }
         if environment["CRUCIBLE_FRESH"] == "1" || environment["CRUCIBLE_WELCOME"] == "1" {
             WelcomeLedger.shared.stageFreshInstall(owesWelcome: environment["CRUCIBLE_WELCOME"] == "1")

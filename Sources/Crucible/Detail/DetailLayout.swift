@@ -110,6 +110,16 @@ enum DetailLayout {
         return section
     }
 
+    /// The fight card: its rows down the page at the width text reads at, a little air between bouts, under a heading.
+    static func fightCard(_ environment: NSCollectionLayoutEnvironment) -> NSCollectionLayoutSection {
+        let section = fullWidth(top: 0, environment: environment)
+        section.interGroupSpacing = Theme.Space.xs + 2
+        let heading = header()
+        heading.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: Theme.Space.m, bottom: 0, trailing: Theme.Space.m)
+        section.boundarySupplementaryItems = [heading]
+        return section
+    }
+
     static func header() -> NSCollectionLayoutBoundarySupplementaryItem {
         let size = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .estimated(52))
         return NSCollectionLayoutBoundarySupplementaryItem(layoutSize: size, elementKind: UICollectionView.elementKindSectionHeader, alignment: .top)
