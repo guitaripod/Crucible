@@ -81,6 +81,24 @@ struct CompanionTests {
         #expect(CompanionPairing.hostBesidePlex(nil) == nil)
     }
 
+    @Test func theOwnersTokenGoesOnlyToTheComputerPlexRunsOn() {
+        #expect(CompanionPairing.sameComputer("192.168.1.5:32500", "192.168.1.5:32400"))
+        #expect(CompanionPairing.sameComputer("192.168.1.5:32500", "192-168-1-5.abc123.plex.direct:32500"))
+        #expect(CompanionPairing.sameComputer("[FD00::5]:32500", "[fd00::5]:32400"))
+        #expect(CompanionPairing.sameComputer("Attic.tailnet.ts.net:32500", "attic.tailnet.ts.net:32500"))
+        #expect(!CompanionPairing.sameComputer("192.168.1.6:32500", "192.168.1.5:32500"))
+        #expect(!CompanionPairing.sameComputer("192.168.1.5:32500", "192-168-1-6.abc123.plex.direct:32500"))
+        #expect(!CompanionPairing.sameComputer("evil.plex.direct:32500", "192-168-1-5.abc123.plex.direct:32500"))
+        #expect(!CompanionPairing.sameComputer(":32500", ":32500"))
+    }
+
+    @Test func aServerWaitingForItsOwnerSaysSoAndASetUpOneSaysNothing() throws {
+        let waiting = #"{"protocol": 1, "name": "attic-pc", "version": "0.12.0", "fingerprint": "ab", "brain": false, "plexMachineIdentifier": "m", "awaitingOwner": true}"#
+        #expect(try JSONDecoder().decode(CompanionHello.self, from: Data(waiting.utf8)).awaitingOwner == true)
+        let setUp = #"{"protocol": 1, "name": "attic", "version": "0.11.0", "fingerprint": "ab", "brain": true, "plexMachineIdentifier": "m"}"#
+        #expect(try JSONDecoder().decode(CompanionHello.self, from: Data(setUp.utf8)).awaitingOwner == nil)
+    }
+
     @Test func aRecapDrawsOnlyOnWatchedEpisodesBeforeTheNextOne() throws {
         let json = #"[{"ratingKey":"1","type":"episode","title":"a","parentIndex":1,"index":1,"viewCount":1},{"ratingKey":"2","type":"episode","title":"b","parentIndex":1,"index":2,"viewCount":1},{"ratingKey":"3","type":"episode","title":"c","parentIndex":1,"index":3},{"ratingKey":"4","type":"episode","title":"d","parentIndex":1,"index":4,"viewCount":2}]"#
         let episodes = try JSONDecoder().decode([PlexMetadata].self, from: Data(json.utf8))

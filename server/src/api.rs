@@ -56,7 +56,19 @@ impl AppState {
         writer: Option<Arc<Writer>>,
         home: Home,
     ) -> Self {
-        AppState { config, store, pairings, fingerprint, plex, writer, jobs: Jobs::default(), home, sports: None, started: crate::store::now(), accepted: Mutex::new(HashMap::new()) }
+        AppState {
+            config,
+            store,
+            pairings,
+            fingerprint,
+            plex,
+            writer,
+            jobs: Jobs::default(),
+            home,
+            sports: None,
+            started: crate::store::now(),
+            accepted: Mutex::new(HashMap::new()),
+        }
     }
 }
 
@@ -71,11 +83,11 @@ pub struct ApiError {
 }
 
 impl ApiError {
-    fn new(status: StatusCode, code: &'static str, message: impl Into<String>) -> Self {
+    pub(crate) fn new(status: StatusCode, code: &'static str, message: impl Into<String>) -> Self {
         ApiError { status, code, message: message.into(), hint: None }
     }
 
-    fn hint(mut self, hint: &'static str) -> Self {
+    pub(crate) fn hint(mut self, hint: &'static str) -> Self {
         self.hint = Some(hint);
         self
     }
@@ -139,7 +151,7 @@ pub fn router(state: Shared) -> Router {
         .with_state(state)
 }
 
-async fn only_nearby(ConnectInfo(address): ConnectInfo<SocketAddr>, request: Request, next: Next) -> Response {
+pub(crate) async fn only_nearby(ConnectInfo(address): ConnectInfo<SocketAddr>, request: Request, next: Next) -> Response {
     if classify(address.ip()) == Peer::Outside {
         return ApiError::new(StatusCode::FORBIDDEN, "outside", "Crucible Server answers only this machine, the home network and your tailnet.")
             .into_response();
@@ -147,7 +159,7 @@ async fn only_nearby(ConnectInfo(address): ConnectInfo<SocketAddr>, request: Req
     next.run(request).await
 }
 
-async fn protocol_header(request: Request, next: Next) -> Response {
+pub(crate) async fn protocol_header(request: Request, next: Next) -> Response {
     let mut response = next.run(request).await;
     response.headers_mut().insert("Crucible-Protocol", PROTOCOL.into());
     response
@@ -294,7 +306,7 @@ async fn withdraw_code(State(state): State<Shared>, headers: HeaderMap, Path(id)
     }
 }
 
-fn refused(_: Refused) -> ApiError {
+pub(crate) fn refused(_: Refused) -> ApiError {
     ApiError::new(StatusCode::FORBIDDEN, "pairing_refused", "That pairing code is wrong or has expired.")
         .hint("Run crucible-server pair on the Plex machine for a new one.")
 }
@@ -691,11 +703,18 @@ async fn sports_undo_library(State(state): State<Shared>, headers: HeaderMap, Pa
 async fn sports_library_items(State(state): State<Shared>, headers: HeaderMap, Path(key): Path<String>) -> Result<Json<Value>, ApiError> {
     owner(&state, &headers).await?;
     let section = sanitize_key(&key).ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "not_found", "No such library."))?;
-    let items: Vec<Value> = sports(&state)?
-        .states_of(section)
-        .into_iter()
-        .map(|(rating_key, state, note)| if note.is_empty() { json!({"ratingKey": rating_key, "state": state}) } else { json!({"ratingKey": rating_key, "state": state, "note": note}) })
-        .collect();
+    let items: Vec<Value> =
+        sports(&state)?
+            .states_of(section)
+            .into_iter()
+            .map(|(rating_key, state, note)| {
+                if note.is_empty() {
+                    json!({"ratingKey": rating_key, "state": state})
+                } else {
+                    json!({"ratingKey": rating_key, "state": state, "note": note})
+                }
+            })
+            .collect();
     Ok(Json(json!({"section": section, "items": items})))
 }
 

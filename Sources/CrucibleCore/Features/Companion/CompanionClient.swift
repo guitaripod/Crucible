@@ -80,6 +80,7 @@ package enum CompanionError: Error, Equatable, Sendable {
     case otherPlexServer
     case pairingUnconfirmed
     case notNearby
+    case ownerNeeded
     case refused(String)
     case failed(String)
 
@@ -103,6 +104,7 @@ package enum CompanionError: Error, Equatable, Sendable {
         case .otherPlexServer: String(localized: "That Crucible Server runs beside a different Plex server than the one Crucible is using.", comment: "Crucible Server error when the server belongs to another Plex server")
         case .pairingUnconfirmed: String(localized: "Crucible Server may have paired this device without answering. Run crucible-server devices on the computer with Plex, unpair any extra entry, then pair again with a new code.", comment: "Crucible Server error when the last pairing step got no answer")
         case .notNearby: String(localized: "Crucible Server isn't at an address on your home network or tailnet, so an Apple TV can't pair through this iPhone. Enter a code from crucible-server pair on the Apple TV instead.", comment: "Crucible Server error when an iPhone cannot hand a pairing to a nearby Apple TV")
+        case .ownerNeeded: String(localized: "Crucible Server on that computer isn't signed in to Plex yet. Scan its code with the iPhone or iPad of the Plex server's owner, or use the browser code it shows.", comment: "Crucible Server error when a device that is not the Plex server owner's scans the code of a server nobody has signed in yet")
         case .refused(let message), .failed(let message): message
         }
     }
@@ -229,6 +231,7 @@ private struct Connection {
             let detail = try? JSONDecoder().decode(ErrorBody.self, from: data).error
             switch (status, detail?.code) {
             case (_, "pairing_refused"): throw .codeRefused
+            case (_, "not_owner"): throw .ownerNeeded
             case (_, "no_plex_token"), (_, "too_many_pairings"): throw .refused(detail?.message ?? HTTPURLResponse.localizedString(forStatusCode: status))
             case (401, _): throw .notPaired
             case (503, "no_model"): throw .noModel
@@ -291,9 +294,24 @@ package struct CompanionHello: Decodable, Equatable, Sendable {
     /// Where the server answers now, as `host:port` on its home network and tailnet; a server from before 0.6.4 says
     /// nothing.
     package let addresses: [String]?
+    /// True while `crucible-server setup` waits to learn whose Plex server it runs beside: the owner's device signs
+    /// it in by pairing. A server that is set up, or from before 0.12.0, says nothing.
+    package let awaitingOwner: Bool?
 
     enum CodingKeys: String, CodingKey {
-        case protocolVersion = "protocol", name, version, fingerprint, brain, plexMachineIdentifier, sports, addresses
+        case protocolVersion = "protocol", name, version, fingerprint, brain, plexMachineIdentifier, sports, addresses, awaitingOwner
+    }
+}
+
+/// What the owner's device may tell a Crucible Server that is not signed in to Plex yet: their Plex token, and the
+/// one computer it may go to, the one their Plex server runs on.
+package struct CompanionOwner: Sendable {
+    package let plexToken: String
+    package let host: String
+
+    package init(plexToken: String, host: String) {
+        self.plexToken = plexToken
+        self.host = host
     }
 }
 
@@ -344,8 +362,11 @@ package enum CompanionPairing {
     /// and proves it saw the same secret over the certificate this device sees, proves it back, and returns the pairing
     /// to keep. Pass `plexToken` only for a secret another device handed on, which the server admits by its owner's
     /// policy; a secret from the owner's terminal needs no Plex token, so a link that names someone else's computer
-    /// never receives one while pairing.
-    package static func pair(_ invite: CompanionInvite, deviceName: String, platform: String, machineIdentifier: String?, plexToken: String? = nil) async throws(CompanionError) -> CompanionServer {
+    /// never receives one while pairing. The one exception is a server that says it is not signed in to Plex yet:
+    /// `owner`, passed only on the owner's device, lets it learn who they are, after it proved it saw the secret and
+    /// only at the computer the owner's Plex server runs on. The pairing is returned once the set-up server answers
+    /// in its place.
+    package static func pair(_ invite: CompanionInvite, deviceName: String, platform: String, machineIdentifier: String?, plexToken: String? = nil, owner: CompanionOwner? = nil) async throws(CompanionError) -> CompanionServer {
         var failure = CompanionError.unreachable
         for host in invite.hosts {
             guard let connection = Connection(host: host, expected: invite.fingerprint, timeout: 8) else { continue }
@@ -356,7 +377,13 @@ package enum CompanionPairing {
                 if let machineIdentifier, hello.plexMachineIdentifier != machineIdentifier {
                     throw CompanionError.otherPlexServer
                 }
+                var plexToken = plexToken
+                if hello.awaitingOwner == true {
+                    guard let owner, sameComputer(host, owner.host) else { throw CompanionError.ownerNeeded }
+                    plexToken = owner.plexToken
+                }
                 let finished = try await exchange(invite, on: connection, fingerprint: seen, deviceName: deviceName, platform: platform, plexToken: plexToken)
+                if hello.awaitingOwner == true { await untilSetUp(at: host, fingerprint: seen) }
                 let others: [String] = invite.hosts.filter { $0 != host }
                 return CompanionServer(
                     name: finished.name,
@@ -372,6 +399,40 @@ package enum CompanionPairing {
             }
         }
         throw failure
+    }
+
+    /// Whether two `host:port` addresses name one computer: the same address, whatever the port, with a plex.direct
+    /// name read as the address it spells.
+    package static func sameComputer(_ one: String, _ other: String) -> Bool {
+        let (first, second) = (address(of: one), address(of: other))
+        return !first.isEmpty && first == second
+    }
+
+    /// The bare address in a `host:port`: without the port and the brackets of an IPv6 address, in lower case, and for
+    /// a plex.direct name (`192-168-1-20.<hash>.plex.direct`) the IPv4 address its first label spells.
+    private static func address(of host: String) -> String {
+        var bare = host.lowercased()
+        if bare.hasPrefix("["), let end = bare.firstIndex(of: "]") {
+            bare = String(bare[bare.index(after: bare.startIndex)..<end])
+        } else if bare.filter({ $0 == ":" }).count == 1, let colon = bare.lastIndex(of: ":") {
+            bare = String(bare[..<colon])
+        }
+        guard bare.hasSuffix(".plex.direct"), let label = bare.split(separator: ".").first else { return bare }
+        let spelled = label.split(separator: "-")
+        return spelled.count == 4 && spelled.allSatisfy({ UInt8($0) != nil }) ? spelled.joined(separator: ".") : bare
+    }
+
+    /// Waits, for at most a minute, until the server `setup` starts answers where its first-scan listener did, so the
+    /// pairing is handed back when it can be used.
+    private static func untilSetUp(at host: String, fingerprint: String) async {
+        let deadline = Date().addingTimeInterval(60)
+        while Date() < deadline, !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(1))
+            guard let connection = Connection(host: host, expected: fingerprint, timeout: 3) else { return }
+            defer { connection.session.invalidateAndCancel() }
+            let hello: CompanionHello? = try? await connection.send("GET", "hello", body: Nothing?.none)
+            if let hello, hello.awaitingOwner != true { return }
+        }
     }
 
     /// The two proofs over `connection`. When the last step goes unanswered, or its answer cannot be read, the server

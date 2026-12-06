@@ -3,9 +3,11 @@ import CrucibleDesign
 import MidgarCore
 @preconcurrency import UIKit
 
-/// Setting Crucible Server up, as three steps on one screen: install it on the computer with Plex, pair this device,
-/// done. The screen watches for the server beside Plex and ticks the first step by itself, pairs from a scanned code or
-/// a typed one without another tap, and asks at the end how it went.
+/// Setting Crucible Server up, as three steps on one screen: start it on the computer with Plex, scan the code that
+/// computer shows, done. The first step says each thing to do there in plain words and sends them to the computer;
+/// the screen watches for the server beside Plex and ticks that step by itself, pairs from a scanned code or a typed
+/// one without another tap, and asks at the end how it went. On the device of the Plex server's owner the scan also
+/// signs the server in to Plex, so the computer never asks for an account.
 final class CompanionSetupViewController: UIViewController, UITextFieldDelegate {
     private static let lookEvery: Duration = .seconds(3)
     private static let copiedFor: Duration = .seconds(2)
@@ -33,6 +35,7 @@ final class CompanionSetupViewController: UIViewController, UITextFieldDelegate 
     private let feedback = CompanionSetupFeedbackView()
     private let codeField = UITextField()
     private let copyButton = UIButton()
+    private let sendButton = UIButton()
     private let scanButton = UIButton()
     private let stuckButton = UIButton(configuration: CompanionSetupFeedbackView.plain(CompanionSetupCopy.stuck, symbol: "envelope"))
 
@@ -135,20 +138,22 @@ final class CompanionSetupViewController: UIViewController, UITextFieldDelegate 
         box.accessibilityIdentifier = "companionSetup.command"
         copyButton.addAction(UIAction { [weak self] _ in self?.copyCommand() }, for: .primaryActionTriggered)
         copyButton.accessibilityIdentifier = "companionSetup.copy"
-        let send = UIButton(configuration: CompanionSetupFeedbackView.plain(CompanionSetupCopy.send, symbol: "square.and.arrow.up"))
-        send.addAction(UIAction { [weak self, weak send] _ in if let send { self?.sendCommand(from: send) } }, for: .primaryActionTriggered)
-        send.contentHorizontalAlignment = .leading
-        send.accessibilityIdentifier = "companionSetup.send"
+        sendButton.addAction(UIAction { [weak self] _ in self?.sendGuide() }, for: .primaryActionTriggered)
+        sendButton.accessibilityIdentifier = "companionSetup.send"
         let docker = UIButton(configuration: CompanionSetupFeedbackView.plain(CompanionSetupCopy.dockerSteps, symbol: "shippingbox"))
         docker.addAction(UIAction { _ in UIApplication.shared.open(CompanionCopy.installURL) }, for: .primaryActionTriggered)
         docker.contentHorizontalAlignment = .leading
         docker.accessibilityIdentifier = "companionSetup.docker"
-        for view in [box, copyButton, send, Self.label(CompanionSetupCopy.platforms, Theme.Font.footnote, Theme.Color.labelSecondary), docker] {
+        let platforms = Self.label(CompanionSetupCopy.platforms, Theme.Font.footnote, Theme.Color.labelSecondary)
+        let pasteHint = Self.hint(CompanionSetupCopy.pasteHint, symbol: "doc.on.clipboard")
+        let terminalHint = Self.hint(CompanionSetupCopy.terminalHint, symbol: "apple.terminal")
+        for view in [Self.hint(CompanionSetupCopy.sendHint, symbol: "paperplane"), sendButton, terminalHint, pasteHint, box, copyButton, platforms, docker] {
             installTools.addArrangedSubview(view)
         }
-        installTools.setCustomSpacing(Theme.Space.s, after: box)
-        installTools.setCustomSpacing(Theme.Space.xxs, after: copyButton)
-        installTools.setCustomSpacing(0, after: installTools.arrangedSubviews[3])
+        installTools.setCustomSpacing(Theme.Space.m, after: sendButton)
+        installTools.setCustomSpacing(Theme.Space.m, after: terminalHint)
+        installTools.setCustomSpacing(Theme.Space.s, after: copyButton)
+        installTools.setCustomSpacing(0, after: platforms)
         installStep.add(installTools)
         foundStatus.accessibilityIdentifier = "companionSetup.found"
         installStep.add(foundStatus)
@@ -176,8 +181,12 @@ final class CompanionSetupViewController: UIViewController, UITextFieldDelegate 
         let box = Self.boxed(codeField)
         codeField.heightAnchor.constraint(greaterThanOrEqualToConstant: 28).isActive = true
 
+        let typeInstead = Self.label(CompanionSetupCopy.typeInstead, Theme.Font.footnote, Theme.Color.labelSecondary)
         pairTools.addArrangedSubview(scanButton)
+        pairTools.addArrangedSubview(typeInstead)
         pairTools.addArrangedSubview(box)
+        pairTools.setCustomSpacing(Theme.Space.s, after: scanButton)
+        typeInstead.isHidden = !CompanionCodeScanner.isSupported
         pairStep.add(pairTools)
         pairStatus.accessibilityIdentifier = "companionSetup.pairStatus"
         pairStep.add(pairStatus)
@@ -206,6 +215,21 @@ final class CompanionSetupViewController: UIViewController, UITextFieldDelegate 
         label.numberOfLines = 0
         label.adjustsFontForContentSizeCategory = true
         return label
+    }
+
+    /// One thing to do on the computer: a symbol and a sentence, read as one.
+    private static func hint(_ text: String, symbol: String) -> UIView {
+        let mark = UIImageView(image: UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(textStyle: .subheadline, scale: .medium)))
+        mark.tintColor = Theme.Color.accentText
+        mark.contentMode = .center
+        mark.setContentHuggingPriority(.required, for: .horizontal)
+        mark.setContentCompressionResistancePriority(.required, for: .horizontal)
+        mark.widthAnchor.constraint(greaterThanOrEqualToConstant: 24).isActive = true
+        mark.isAccessibilityElement = false
+        let row = UIStackView(arrangedSubviews: [mark, label(text, Theme.Font.subheadline, Theme.Color.label)])
+        row.alignment = .firstBaseline
+        row.spacing = Theme.Space.xs
+        return row
     }
 
     /// `content` on a raised shape of its own, as the command and the code field sit.
@@ -254,10 +278,12 @@ final class CompanionSetupViewController: UIViewController, UITextFieldDelegate 
         }
     }
 
-    /// The button of the step to do now is the filled one: Copy until the server is found, Scan Code after.
+    /// The button of the step to do now is the filled one: Send to My Computer until the server is found, Scan Code
+    /// after.
     private func drawLeadingButtons() {
         let installs = setup.current == .install
-        copyButton.configuration = Self.action(CompanionSetupCopy.copy, symbol: "doc.on.doc", leads: installs)
+        sendButton.configuration = Self.action(CompanionSetupCopy.send, symbol: "square.and.arrow.up", leads: installs)
+        copyButton.configuration = Self.action(CompanionSetupCopy.copy, symbol: "doc.on.doc", leads: false)
         scanButton.configuration = Self.action(CompanionSetupCopy.scan, symbol: "qrcode.viewfinder", leads: !installs)
     }
 
@@ -352,10 +378,12 @@ final class CompanionSetupViewController: UIViewController, UITextFieldDelegate 
         }
     }
 
-    private func sendCommand(from button: UIView) {
-        let share = UIActivityViewController(activityItems: [CompanionCopy.installCommand], applicationActivities: nil)
-        share.popoverPresentationController?.sourceView = button
-        share.popoverPresentationController?.sourceRect = button.bounds
+    /// Shares the page with these same steps, which AirDrop opens on a Mac at once and Mail or Messages carry anywhere
+    /// else, so the line is copied on the computer that needs it.
+    private func sendGuide() {
+        let share = UIActivityViewController(activityItems: [CompanionCopy.setupGuideURL], applicationActivities: nil)
+        share.popoverPresentationController?.sourceView = sendButton
+        share.popoverPresentationController?.sourceRect = sendButton.bounds
         share.completionWithItemsHandler = { _, completed, _, _ in
             if completed { CompanionSetupSignal.commandCopied.send() }
         }

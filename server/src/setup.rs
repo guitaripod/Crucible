@@ -1,16 +1,20 @@
-//! `crucible-server setup`: find Plex here, prove it refuses strangers, sign the owner in, pick a model, make the
-//! certificate, keep the server running, and show the first pairing code.
+//! `crucible-server setup`: find Plex here, prove it refuses strangers, sign the owner in, keep the server running,
+//! pair the first device, and settle ffmpeg and a model. It asks nothing unless told to with `--ask`: the owner points
+//! Crucible on their iPhone or iPad at the code it shows, which signs the server in and pairs that device at once, or
+//! enters a short code at plex.tv/link when no such device is to hand.
 
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
 use crate::brain::{Brain, Listed};
+use crate::claim::{asks_plextv, Listener, NotOwner, Owner, OwnerCheck, Scan, Waiting};
 use crate::config::{Config, Model, Policy, DEFAULT_CONTEXT};
 use crate::net::{carries_a_key, host_port, model_place, reachable_addresses, ModelPlace};
-use crate::pairing::Pairings;
+use crate::pairing::{Pairings, LIFETIME};
 use crate::paths::{same_address, write_private, Paths};
 use crate::plex::Plex;
-use crate::plextv::{owned_server, PlexTv};
+use crate::plextv::{Pin as PlexPin, PlexTv};
 use crate::store::Store;
 use crate::terminal::{ask, confirm, qr};
 use crate::{service, tls, tools};
@@ -24,6 +28,8 @@ pub struct Options {
     pub policy: Option<Policy>,
     pub assume_yes: bool,
     pub no_service: bool,
+    /// Ask about every choice and sign in at plex.tv/link, instead of taking the defaults and waiting for a scan.
+    pub ask: bool,
 }
 
 /// What the owner may say about the model instead of being asked: where it is, which one, the file holding the key
@@ -35,6 +41,9 @@ pub struct ModelOptions {
     pub key_file: Option<PathBuf>,
     pub context: Option<u32>,
     pub assume_yes: bool,
+    /// Take the best model that answers instead of asking which; what a model outside the owner's networks is sent
+    /// is still agreed to only with `assume_yes`.
+    pub pick_first: bool,
 }
 
 impl ModelOptions {
@@ -224,7 +233,7 @@ async fn pick_at(host: &ModelHost, key: Option<&str>, asked_for: Option<&str>, b
         println!("{} no longer lists {}.", host.label, gone.name);
     }
     let wanted = asked_for.or(still_listed);
-    let asks = !(options.assume_yes || wanted.is_some());
+    let asks = !(options.assume_yes || options.pick_first || wanted.is_some());
     let mut offered: Vec<Listed> = match wanted {
         Some(wanted) => vec![named(&models, wanted)],
         None if outside => {
@@ -473,37 +482,199 @@ Turn it off in Plex: Settings, Network, \"List of IP addresses and networks that
     println!("Plex Media Server {version} answers here and asks everyone to sign in.");
 
     step(2, "Your Plex account");
-    let token = match &options.token_file {
-        Some(file) => std::fs::read_to_string(file).map_err(|error| format!("Could not read {}: {error}", file.display()))?.trim().to_string(),
-        None => sign_in(&client).await?,
-    };
-    let plextv = PlexTv::new(&client);
-    let account = plextv.account(&token).await.map_err(|error| error.to_string())?;
-    let resources = plextv.resources(&token).await.map_err(|error| error.to_string())?;
-    let Some(server) = owned_server(&resources, &machine) else {
-        return Err(format!("Signed in as {}, but the Plex server on this computer belongs to another account.", account.username));
-    };
-    let server_token = server.access_token.clone().unwrap_or_else(|| token.clone());
-    write_private(&paths.plex_token(), server_token.as_bytes()).map_err(|error| error.to_string())?;
+    let identity = tls::load_or_create(paths, &config.name).map_err(|error| error.to_string())?;
+    let store = Arc::new(Store::open(&paths.database()).map_err(|error| error.to_string())?);
+    let check = asks_plextv(&client, &machine);
+    let signed_in = sign_owner_in(paths, &options, &config, &machine, &identity.fingerprint, store.clone(), check, &client).await?;
+    let owner = signed_in.owner;
+    write_private(&paths.plex_token(), owner.token.as_bytes()).map_err(|error| error.to_string())?;
     config.machine_identifier = machine.clone();
-    config.owner = account.username.clone();
-    config.name = if server.name.is_empty() { config.name } else { server.name.clone() };
-    println!("Signed in as {}. Found \"{}\" (Plex Media Server {version}) on this computer.", account.username, config.name);
+    config.owner = owner.username.clone();
+    config.name = if owner.server_name.is_empty() { config.name } else { owner.server_name.clone() };
+    println!("Signed in as {}. Found \"{}\" (Plex Media Server {version}) on this computer.", owner.username, config.name);
 
     step(3, "Who may use it");
     config.policy = match options.policy {
         Some(policy) => policy,
-        None if options.assume_yes => config.policy,
+        None if options.assume_yes || !options.ask => config.policy,
         None => match ask("Who may use Crucible Server? 1 only me, 2 my Plex Home, 3 everyone the server is shared with", "2").as_str() {
             "1" => Policy::OnlyMe,
             "3" => Policy::Everyone,
             _ => Policy::MyPlexHome,
         },
     };
+    println!("{}", policy_line(config.policy));
 
-    step(4, "Skips and recaps");
-    settle_ffmpeg(options.assume_yes);
-    let model_options = ModelOptions { assume_yes: options.assume_yes || options.model.assume_yes, ..options.model.clone() };
+    let Some(device) = signed_in.paired else {
+        step(4, "Skips and recaps");
+        settle_extras(paths, &mut config, &options).await;
+        config.save(&paths.config()).map_err(|error| error.to_string())?;
+        step(5, "Running and pairing");
+        keep_running(paths, &options);
+        return show_pairing(&config, &identity.fingerprint, &store);
+    };
+
+    config.save(&paths.config()).map_err(|error| error.to_string())?;
+    step(4, "Running");
+    keep_running(paths, &options);
+    println!("{device} is paired.");
+    step(5, "Skips and recaps");
+    let model_before = config.model.clone();
+    settle_extras(paths, &mut config, &options).await;
+    if config.model != model_before {
+        config.save(&paths.config()).map_err(|error| error.to_string())?;
+        if !options.no_service {
+            restart_for_the_change()?;
+        }
+    }
+    println!(
+        "\nAll set. Crucible on {device} is ready, and you can close this window.\nAnother device: Crucible on it finds this one, or run crucible-server pair."
+    );
+    Ok(())
+}
+
+/// The owner once setup knows them, and the device their scan paired, when a scan is how they signed in.
+struct SignedIn {
+    owner: Owner,
+    paired: Option<String>,
+}
+
+/// One line saying who the owner's policy lets in.
+fn policy_line(policy: Policy) -> &'static str {
+    match policy {
+        Policy::OnlyMe => "Only you may use it.",
+        Policy::MyPlexHome => "You and the people in your Plex Home may use it (change it with setup --policy).",
+        Policy::Everyone => "Everyone the Plex server is shared with may use it.",
+    }
+}
+
+/// Signs the owner in: with the token in the file they named; else, unless they asked to be asked, with the token
+/// kept from an earlier setup while plex.tv still takes it, or by the first scan or the browser code shown beside it;
+/// else at plex.tv/link.
+#[allow(clippy::too_many_arguments)]
+async fn sign_owner_in(
+    paths: &Paths,
+    options: &Options,
+    config: &Config,
+    machine: &str,
+    fingerprint: &str,
+    store: Arc<Store>,
+    check: OwnerCheck,
+    client: &str,
+) -> Result<SignedIn, String> {
+    if let Some(file) = &options.token_file {
+        let token = std::fs::read_to_string(file).map_err(|error| format!("Could not read {}: {error}", file.display()))?.trim().to_string();
+        return Ok(SignedIn { owner: owner_of(&check, token).await?, paired: None });
+    }
+    if !options.ask {
+        let kept = std::fs::read_to_string(paths.plex_token()).ok().map(|token| token.trim().to_string()).filter(|token| !token.is_empty());
+        if let (Some(token), true) = (kept, config.machine_identifier == machine) {
+            if let Ok(owner) = check(token).await {
+                println!("Still signed in from the last setup.");
+                return Ok(SignedIn { owner, paired: None });
+            }
+        }
+        match first_scan(paths, config, machine, fingerprint, store, check.clone(), client).await {
+            FirstScan::Paired(owner, device) => return Ok(SignedIn { owner, paired: Some(device) }),
+            FirstScan::Browser(token) => return Ok(SignedIn { owner: owner_of(&check, token).await?, paired: None }),
+            FirstScan::Unavailable(reason) => println!("{reason}"),
+        }
+    }
+    Ok(SignedIn { owner: owner_of(&check, sign_in(client).await?).await?, paired: None })
+}
+
+/// The owner a token belongs to, or why setup cannot go on with it.
+async fn owner_of(check: &OwnerCheck, token: String) -> Result<Owner, String> {
+    check(token).await.map_err(|reason| match reason {
+        NotOwner::Another(username) => format!("Signed in as {username}, but the Plex server on this computer belongs to another account."),
+        NotOwner::Unknown(reason) => reason,
+    })
+}
+
+/// How waiting for the first scan ended.
+enum FirstScan {
+    /// The owner's device scanned the code: they are signed in and it is paired.
+    Paired(Owner, String),
+    /// The owner entered the browser code instead; this is their token.
+    Browser(String),
+    /// Nothing could wait for a scan here, and why.
+    Unavailable(String),
+}
+
+/// Shows the code for the owner's iPhone or iPad with the browser code beside it, and waits for whichever is used
+/// first, showing fresh codes as they run out. See `claim` for what a scan does.
+async fn first_scan(paths: &Paths, config: &Config, machine: &str, fingerprint: &str, store: Arc<Store>, check: OwnerCheck, client: &str) -> FirstScan {
+    let hosts: Vec<String> = reachable_addresses().into_iter().map(|ip| host_port(ip, config.port)).collect();
+    if hosts.is_empty() {
+        return FirstScan::Unavailable("This computer has no address on a home network or tailnet for a device to reach yet.".into());
+    }
+    let (waiting, scans) = Waiting::new(fingerprint, &config.name, machine, config.port, store, check);
+    let mut listener = match Listener::open(paths, waiting, scans).await {
+        Ok(listener) => listener,
+        Err(reason) => return FirstScan::Unavailable(format!("{reason}.")),
+    };
+    let plextv = PlexTv::new(client);
+    let outcome = loop {
+        let shown = listener.show();
+        let pin = plextv.create_pin().await.ok();
+        println!("\nOn your iPhone or iPad, open Crucible, tap Set Up on the Crucible Server card, then Scan, and point it at this:\n");
+        println!("{}", qr(&shown.link(&config.name, &hosts, fingerprint)));
+        println!("Or type these letters there: {}", shown.code);
+        if let Some(pin) = &pin {
+            println!("\nNo iPhone or iPad to hand? Open https://plex.tv/link in a browser and enter  {}", pin.code);
+        }
+        println!("\nWaiting...");
+        match heard(&mut listener, &plextv, pin.as_ref()).await {
+            Some(outcome) => break outcome,
+            None => println!("Those codes ran out. Here are new ones."),
+        }
+    };
+    listener.close().await;
+    outcome
+}
+
+/// Waits on the codes now shown: the outcome once the owner used one, or nil when they ran out and new ones are due.
+/// A scan that was refused says why and asks for new codes at once, since it spent the one it used.
+async fn heard(listener: &mut Listener, plextv: &PlexTv, pin: Option<&PlexPin>) -> Option<FirstScan> {
+    let runs_out = tokio::time::sleep(LIFETIME);
+    tokio::pin!(runs_out);
+    let mut poll = tokio::time::interval(Duration::from_secs(2));
+    loop {
+        tokio::select! {
+            scan = listener.scans.recv() => match scan {
+                Some(Scan::Claimed { owner, device }) => return Some(FirstScan::Paired(owner, device)),
+                Some(Scan::Refused(NotOwner::Another(username))) => {
+                    println!("That device is signed in to Plex as {username}, and the Plex server on this computer belongs to another account.");
+                    return None;
+                }
+                Some(Scan::Refused(NotOwner::Unknown(reason))) => {
+                    println!("plex.tv could not say whose device that was ({reason}).");
+                    return None;
+                }
+                Some(Scan::Unnamed) => println!("That Crucible is too old to sign in by scanning. Update it, or use the browser code."),
+                None => return Some(FirstScan::Unavailable("The listener for the scan stopped.".into())),
+            },
+            _ = poll.tick() => {
+                let Some(pin) = pin else { continue };
+                if let Ok(PlexPin { auth_token: Some(token), .. }) = plextv.check_pin(pin.id).await {
+                    if !token.is_empty() {
+                        return Some(FirstScan::Browser(token));
+                    }
+                }
+            }
+            _ = &mut runs_out => return None,
+        }
+    }
+}
+
+/// ffmpeg and the model, which add to a server that already works without them.
+async fn settle_extras(paths: &Paths, config: &mut Config, options: &Options) {
+    settle_ffmpeg(options.assume_yes || !options.ask);
+    let model_options = ModelOptions {
+        assume_yes: options.assume_yes || options.model.assume_yes,
+        pick_first: !options.ask || options.model.pick_first,
+        ..options.model.clone()
+    };
     match settle_model(paths, config.model.as_ref(), config.model_agreed.as_deref(), &model_options).await {
         Ok(model) => config.use_model(model),
         Err(reason) => println!("{reason}"),
@@ -512,20 +683,20 @@ Turn it off in Plex: Settings, Network, \"List of IP addresses and networks that
         Some(model) => println!("Model: {}.", described(model, paths.model_key_for(&model.url).is_some())),
         None => println!("Model: none yet. Skips work now; recaps and answers start once a model is set (crucible-server model --url)."),
     }
+}
 
-    config.save(&paths.config()).map_err(|error| error.to_string())?;
-    step(5, "Running and pairing");
-    let identity = tls::load_or_create(paths, &config.name).map_err(|error| error.to_string())?;
-
-    if !options.no_service && (options.assume_yes || confirm("Keep Crucible Server running after you log out?", true)) {
+/// Installs the service that keeps Crucible Server running, unless the owner runs `serve` themselves.
+fn keep_running(paths: &Paths, options: &Options) {
+    if options.no_service {
+        println!("No service was installed: run `crucible-server serve` yourself.");
+        return;
+    }
+    if options.assume_yes || !options.ask || confirm("Keep Crucible Server running after you log out?", true) {
         match service::install(&paths.root, &paths.log()) {
             Ok(at) => println!("Running as a service ({}).", at.display()),
             Err(error) => println!("Could not install the service ({error}); run `crucible-server serve` yourself."),
         }
     }
-
-    let store = Store::open(&paths.database()).map_err(|error| error.to_string())?;
-    show_pairing(&config, &identity.fingerprint, &store)
 }
 
 /// A heading for one of setup's five steps.

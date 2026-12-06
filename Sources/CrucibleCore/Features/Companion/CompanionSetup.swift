@@ -104,10 +104,22 @@ package enum CompanionSetupFeedback {
 
 /// The words of the guided setup.
 package enum CompanionSetupCopy {
-    package static let installTitle = String(localized: "Install it on the computer with Plex", comment: "Crucible Server setup, step 1 title")
+    package static let installTitle = String(localized: "Start it on the computer with Plex", comment: "Crucible Server setup, step 1 title")
     package static let installBody = String(
-        localized: "Open Terminal on that computer and paste this line. It installs Crucible Server and walks you through the rest.",
-        comment: "Crucible Server setup, step 1: what to do with the install command shown below"
+        localized: "One line does it, and it asks you nothing.",
+        comment: "Crucible Server setup, step 1: the install command shown below is all the computer needs"
+    )
+    package static let sendHint = String(
+        localized: "Send the instructions to that computer.",
+        comment: "Crucible Server setup, step 1, first thing to do, above the button Send to My Computer"
+    )
+    package static let terminalHint = String(
+        localized: "Open Terminal there. On a Mac, press ⌘ and Space, type Terminal and press Return.",
+        comment: "Crucible Server setup, step 1, second thing to do: how to open the Terminal app on the computer"
+    )
+    package static let pasteHint = String(
+        localized: "Paste this line and press Return.",
+        comment: "Crucible Server setup, step 1, third thing to do, above the install command"
     )
     package static let copy = String(localized: "Copy", comment: "Button that copies the Crucible Server install command")
     package static let copied = String(localized: "Copied", comment: "Shown on the Copy button right after the Crucible Server install command was copied")
@@ -117,10 +129,14 @@ package enum CompanionSetupCopy {
         comment: "Crucible Server setup, step 1 footnote: which computers the install command works on"
     )
     package static let dockerSteps = String(localized: "Docker Instructions", comment: "Link to how to run Crucible Server with Docker")
-    package static let pairTitle = String(localized: "Pair this device", comment: "Crucible Server setup, step 2 title")
+    package static let pairTitle = String(localized: "Scan the code on its screen", comment: "Crucible Server setup, step 2 title")
     package static let pairBody = String(
-        localized: "Setup on the computer ends with a code. Scan it, or type the letters under it.",
-        comment: "Crucible Server setup, step 2: how to pair with the code the computer shows"
+        localized: "A moment later that window shows a square code. Scan it and you're done. Nothing to type, nothing to choose.",
+        comment: "Crucible Server setup, step 2: the computer shows a QR code, and scanning it finishes setup"
+    )
+    package static let typeInstead = String(
+        localized: "Or type the letters under the code.",
+        comment: "Crucible Server setup, step 2, above the field for typing the pairing code instead of scanning it"
     )
     package static let scan = String(localized: "Scan Code", comment: "Button that opens the camera to scan Crucible Server's pairing code")
     package static let scanHint = String(localized: "Point the camera at the code on the computer's screen.", comment: "Shown over the camera while scanning Crucible Server's pairing code")

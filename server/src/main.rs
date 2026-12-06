@@ -27,7 +27,7 @@ enum PolicyArgument {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Sign in with Plex, choose a model, start the service and show a pairing code.
+    /// Sign in with Plex by pointing Crucible on an iPhone or iPad at a code, start the service and pair that device.
     Setup {
         #[arg(long, env = "PLEX_URL")]
         plex_url: Option<String>,
@@ -57,6 +57,10 @@ enum Command {
         /// Do not install a service; run `serve` yourself.
         #[arg(long)]
         no_service: bool,
+        /// Ask about every choice (who may use it, ffmpeg, the model, the service) and sign in at plex.tv/link,
+        /// instead of taking the defaults and waiting for Crucible on an iPhone or iPad to scan the code.
+        #[arg(long)]
+        ask: bool,
     },
     /// Run the server (what the service runs).
     Serve,
@@ -190,17 +194,18 @@ fn context(paths: &Paths) -> Result<(Config, Store), String> {
 
 async fn run(command: Command, paths: Paths) -> Result<(), String> {
     match command {
-        Command::Setup { plex_url, token_file, model_url, model, model_key_file, model_context, policy, yes, no_service } => {
+        Command::Setup { plex_url, token_file, model_url, model, model_key_file, model_context, policy, yes, no_service, ask } => {
             let policy = policy.map(|policy| match policy {
                 PolicyArgument::OnlyMe => Policy::OnlyMe,
                 PolicyArgument::MyPlexHome => Policy::MyPlexHome,
                 PolicyArgument::Everyone => Policy::Everyone,
             });
-            let model = setup::ModelOptions { url: model_url, name: model, key_file: model_key_file, context: model_context, assume_yes: yes };
-            setup::run(&paths, setup::Options { plex_url, token_file, model, policy, assume_yes: yes, no_service }).await
+            let model =
+                setup::ModelOptions { url: model_url, name: model, key_file: model_key_file, context: model_context, assume_yes: yes, pick_first: !ask };
+            setup::run(&paths, setup::Options { plex_url, token_file, model, policy, assume_yes: yes, no_service, ask }).await
         }
         Command::Model { url, name, key_file, context, off, yes } => {
-            setup::model(&paths, setup::ModelOptions { url, name, key_file, context, assume_yes: yes }, off).await
+            setup::model(&paths, setup::ModelOptions { url, name, key_file, context, assume_yes: yes, pick_first: false }, off).await
         }
         Command::Serve => serve::run(&paths).await,
         Command::Sports {

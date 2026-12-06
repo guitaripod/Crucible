@@ -26,6 +26,8 @@ package enum CompanionCopy {
     package static let copyInstallCommand = String(localized: "Copy Install Command", comment: "Copies the one-line command that installs Crucible Server")
     package static let installCommandCopied = String(localized: "Copied. Paste it into a terminal on the computer with Plex.", comment: "Shown after the Crucible Server install command was copied")
     package static let installURL = URL(string: "https://github.com/guitaripod/Crucible/tree/master/server#readme")!
+    /// The page Send to My Computer shares: the same steps as the guided setup, to follow on the computer itself.
+    package static let setupGuideURL = URL(string: "https://github.com/guitaripod/Crucible/blob/master/server/SETUP.md")!
     package static let checking = String(localized: "Checking…", comment: "Crucible Server status while the app asks it")
     package static let previouslyOn = String(localized: "Previously On", comment: "Menu item and button that shows a recap of the episodes watched so far")
     package static let writing = String(localized: "Writing your Previously On…", comment: "Shown while Crucible Server writes a recap")
@@ -153,11 +155,25 @@ package enum PreviouslyOnRequest {
 
     /// Pairs from an invite as this device, for the Plex server Crucible is connected to, and keeps the pairing.
     /// `handedOn` marks an invite a paired iPhone handed over, whose secret the server admits by the person's Plex token.
+    /// On the device of the Plex server's owner, a Crucible Server that is not signed in to Plex yet is signed in by
+    /// this pairing.
     package static func pair(_ invite: CompanionInvite, deviceName: String, platform: String, handedOn: Bool = false) async throws(CompanionError) -> CompanionServer {
         let connection = ServerBootstrap.connection()
-        let server = try await CompanionPairing.pair(invite, deviceName: deviceName, platform: platform, machineIdentifier: connection?.machineIdentifier, plexToken: handedOn ? connection?.authToken : nil)
+        let server = try await CompanionPairing.pair(
+            invite, deviceName: deviceName, platform: platform, machineIdentifier: connection?.machineIdentifier,
+            plexToken: handedOn ? connection?.authToken : nil, owner: handedOn ? nil : await owner(connection)
+        )
         CompanionStore.save(server)
         return server
+    }
+
+    /// Who this device may say holds it to a Crucible Server nobody has signed in yet: the owner of the Plex server
+    /// Crucible uses, and nobody otherwise.
+    @MainActor
+    private static func owner(_ connection: PlexConnection?) -> CompanionOwner? {
+        guard let connection, ServerOwnership.isOwner(machineIdentifier: connection.machineIdentifier),
+              let host = CompanionPairing.hostBesidePlex(connection.serverURI) else { return nil }
+        return CompanionOwner(plexToken: connection.authToken, host: host)
     }
 
     /// The paired server's client, as the person signed in to Plex on this device.

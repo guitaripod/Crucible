@@ -47,7 +47,7 @@ with your own key.
 ```sh
 brew install guitaripod/tap/crucible-server     # macOS
 yay -S crucible-server-bin                      # Arch Linux
-crucible-server setup                           # signs in to Plex, finds your model, shows the pairing QR code
+crucible-server setup                           # asks nothing: scan the code it shows with Crucible and you're done
 ```
 
 ## Building

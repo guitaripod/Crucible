@@ -683,6 +683,14 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             pass
 
+    def is_a_stranger(self, path, query_token):
+        """Whether a request to the Plex server itself carries no token the mock handed out, as a real Plex server
+        that asks everyone to sign in would see it. Crucible Server's setup checks that Plex refuses these."""
+        if path in ("/identity", "/") or path.startswith(("/api/", "/mock/", "/crucible/")):
+            return False
+        token = self.headers.get("X-Plex-Token") or query_token
+        return not (token or "").startswith("mock-")
+
     def do_HEAD(self):
         self.route()
 
@@ -911,6 +919,9 @@ class Handler(BaseHTTPRequestHandler):
             with LOCK:
                 return self.send_json({"count": sum(1 for entry in PATH_LOG if needle in entry)})
         if REJECT_TOKEN and p not in ("/identity", "/") and not p.startswith("/mock/") and not p.startswith("/api/v2/pins"):
+            return self.send_json({"errors": [{"code": 1001, "message": "User could not be authenticated"}]}, 401)
+
+        if env("MOCK_REQUIRE_TOKEN") == "1" and self.is_a_stranger(p, one("X-Plex-Token", "")):
             return self.send_json({"errors": [{"code": 1001, "message": "User could not be authenticated"}]}, 401)
 
         if p == "/mock/hubs":

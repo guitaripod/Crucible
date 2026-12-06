@@ -39,10 +39,16 @@ docker compose -f server/packaging/compose.yml run --rm -it crucible-server setu
 docker compose -f server/packaging/compose.yml up -d
 ```
 
-`setup` finds Plex on this machine, checks that Plex refuses requests without a token, signs you in at
-plex.tv/link, finds a model server (llama-swap, Ollama or LM Studio on this machine, or `--model-url`), makes the
-server's certificate, keeps it running as a service (systemd user unit or launchd agent) and shows a QR code. Scan it
-with the iPhone's Camera, or in Crucible under Settings, Crucible Server.
+`setup` asks nothing ([the same steps in plain words](SETUP.md)). It finds Plex on this machine, checks that Plex
+refuses requests without a token, makes the server's certificate and shows a QR code. Scan it in Crucible on the
+iPhone or iPad of the Plex server's owner (Set Up on the Crucible Server card, or Settings, Crucible Server): that one
+scan signs the server in to Plex and pairs the device, because Crucible tells the server whose device it is, only
+after the server proved it knows the code and only at the computer your Plex server runs on. With no such device to
+hand, enter the four-letter code shown beside it at plex.tv/link. Setup then keeps the server running as a service
+(systemd user unit or launchd agent), installs ffmpeg with your package manager when it is missing, and takes the
+best model that answers on this machine (llama-swap, Ollama or LM Studio, or `--model-url`); your Plex Home may use
+it unless `--policy` says otherwise. `setup --ask` asks about each of those instead and signs in at plex.tv/link, as
+setup did before 0.12.0. Run again later, it keeps the sign-in and shows a code for another device.
 
 An Apple TV pairs through a paired iPhone or iPad: on the TV, You › Crucible Server › Pair with iPhone, pick the
 iPhone and tap Allow on it; or Show Code for iPhone and scan the TV's code with the iPhone's Camera. Or type the code
