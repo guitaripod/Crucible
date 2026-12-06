@@ -14,6 +14,108 @@
       },
       "shouldTranslate" : false
     },
+    "NSCameraUsageDescription" : {
+      "comment" : "Privacy - Camera Usage Description",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible bruger kameraet til at scanne parringskoden, som Crucible Server viser på din computer."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible nutzt die Kamera, um den Kopplungscode zu scannen, den Crucible Server auf deinem Computer anzeigt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Crucible uses the camera to scan the pairing code Crucible Server shows on your computer."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible usa la cámara para escanear el código de vinculación que Crucible Server muestra en tu ordenador."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible käyttää kameraa tietokoneen Crucible Serverin näyttämän parinmuodostuskoodin skannaamiseen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible utilise la caméra pour scanner le code d’appairage que Crucible Server affiche sur votre ordinateur."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible notar myndavélina til að skanna pörunarkóðann sem Crucible Server sýnir á tölvunni þinni."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible usa la fotocamera per scansionare il codice di abbinamento che Crucible Server mostra sul tuo computer."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible は、コンピュータで Crucible Server が表示するペアリングコードをスキャンするためにカメラを使います。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible은 컴퓨터의 Crucible Server에 표시되는 페어링 코드를 스캔하기 위해 카메라를 사용합니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible bruker kameraet til å skanne paringskoden som Crucible Server viser på datamaskinen din."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible używa aparatu, aby zeskanować kod parowania, który Crucible Server pokazuje na twoim komputerze."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Crucible usa a câmera para escanear o código de pareamento que o Crucible Server mostra no seu computador."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible använder kameran för att skanna kopplingskoden som Crucible Server visar på din dator."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible 使用相机扫描 Crucible Server 在你电脑上显示的配对代码。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible 使用相機掃描 Crucible Server 在你電腦上顯示的配對代碼。"
+          }
+        }
+      }
+    },
     "NSLocalNetworkUsageDescription" : {
       "comment" : "Privacy - Local Network Usage Description",
       "extractionState" : "extracted_with_value",
