@@ -333,7 +333,10 @@ final class DownloadsViewController: UICollectionViewController {
     }
 
     private func updateNavItems(hasItems: Bool) {
-        defer { updateBarChrome() }
+        defer {
+            updateBarChrome()
+            SidebarButton.offer(on: self)
+        }
         let packsInNavigation = !VerticalBar.isPresent(in: traitCollection)
         guard hasItems else {
             navigationItem.leftBarButtonItem = closeItem

@@ -126,6 +126,7 @@ final class SidebarTests: XCTestCase {
         drag(app, from: 0.3, to: 0.9, height: 0.6)
         IOSTest.settle(1)
         XCTAssertTrue(isShut(app), "a page behind the first has no sidebar")
+        XCTAssertFalse(app.navigationBars["Watchlist"].buttons["sidebar.button"].exists, "nor its button")
         app.navigationBars["Watchlist"].buttons.firstMatch.tap()
         XCTAssertTrue(button.waitForExistence(timeout: 10), "going back lands on Home")
 
@@ -171,6 +172,7 @@ final class SidebarTests: XCTestCase {
         drag(app, from: 0.3, to: 0.9, height: 0.6)
         IOSTest.settle(1)
         XCTAssertTrue(isShut(app), "a page behind the first has no sidebar")
+        XCTAssertFalse(app.navigationBars["Watchlist"].buttons["sidebar.button"].exists, "nor its button")
         app.navigationBars["Watchlist"].buttons.firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Downloads"].waitForExistence(timeout: 10), "going back lands on Downloads")
 
@@ -185,6 +187,23 @@ final class SidebarTests: XCTestCase {
         drag(app, from: 0.005, to: 0.7, height: 0.5)
         XCTAssertTrue(isOpen(app), "and over Search")
         XCTAssertTrue(IOSTest.element(app, "sidebar.search").isSelected, "Search is marked as where the viewer is")
+    }
+
+    func testEveryTabsFirstScreenHasTheSidebarsButton() {
+        let app = enterDemo()
+        for title in ["Library", "Downloads", "You", "Search"] {
+            IOSTest.tab(app, title).tap()
+            let button = app.navigationBars.buttons["sidebar.button"]
+            XCTAssertTrue(button.waitForExistence(timeout: 10), "\(title) has the sidebar's button")
+            XCTAssertTrue(button.isHittable, "where it can be pressed")
+            IOSTest.settle(1)
+            IOSTest.capture("14-bar-\(title.lowercased())", in: self)
+            button.tap()
+            XCTAssertTrue(isOpen(app), "and it opens the sidebar over \(title)")
+            IOSTest.capture("14-button-\(title.lowercased())", in: self)
+            drag(app, from: 0.6, to: 0.05, height: 0.5)
+            XCTAssertTrue(isShut(app))
+        }
     }
 
     func testTheCardOnTopResumesWhatHomeLeadsWith() {

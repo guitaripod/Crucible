@@ -93,6 +93,7 @@ final class TabBarController: UITabBarController {
         }
         registerForTraitChanges([UITraitHorizontalSizeClass.self]) { (controller: TabBarController, _: UITraitCollection) in
             controller.homeSidebar.widthChanged()
+            controller.offerSidebarButtons()
             guard #available(iOS 18.0, *) else { return }
             controller.updateTabsForWidth()
         }
@@ -387,6 +388,13 @@ final class TabBarController: UITabBarController {
             return ((tab as? UITabGroup)?.selectedChild ?? tab).identifier
         }
         return Tab(rawValue: selectedIndex)?.identifier
+    }
+
+    /// Gives every tab's first screen the sidebar's button, or takes it away, after the window changed width.
+    private func offerSidebarButtons() {
+        for case let navigation as UINavigationController in viewControllers ?? [] {
+            navigation.viewControllers.first.map(SidebarButton.offer(on:))
+        }
     }
 
     var currentNavigation: UINavigationController? {
@@ -779,6 +787,15 @@ final class ContentNavigationController: UINavigationController, UINavigationCon
     override func viewDidLoad() {
         super.viewDidLoad()
         delegate = self
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        viewControllers.first.map(SidebarButton.offer(on:))
+    }
+
+    func navigationController(_ navigationController: UINavigationController, willShow viewController: UIViewController, animated: Bool) {
+        SidebarButton.offer(on: viewController)
     }
 
     func navigationController(_ navigationController: UINavigationController, didShow viewController: UIViewController, animated: Bool) {
