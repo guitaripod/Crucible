@@ -191,7 +191,7 @@ package enum SportsCardFormat {
     package static let mainEvent = String(localized: "Main Event", comment: "Label of the first bout of a fight card")
     package static let coMainEvent = String(localized: "Co-Main Event", comment: "Label of the second bout of a fight card")
     package static let taleOfTheTape = String(localized: "Tale of the Tape", comment: "Title of the side-by-side comparison of two fighters")
-    package static let record = String(localized: "Record", comment: "Fighter's wins, losses and draws")
+    package static let record = String(localized: "sports.card.record", defaultValue: "Record", comment: "Fighter's tally of wins, losses and draws, as in 20-3-0; a noun, not the verb")
     package static let age = String(localized: "Age", comment: "Fighter's age")
     package static let height = String(localized: "Height", comment: "Fighter's height")
     package static let reach = String(localized: "Reach", comment: "Fighter's arm reach")
