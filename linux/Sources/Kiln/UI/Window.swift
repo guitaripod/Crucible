@@ -112,6 +112,22 @@ public final class Window {
     /// How long the pointer rests before a tooltip shows.
     private static let tooltipDelay: Duration = .milliseconds(650)
 
+    /// How far below the pointer's hotspot the cursor image reaches: the user's cursor size (`XCURSOR_SIZE`, else KDE's
+    /// `cursorSize`) scaled to the arrow's visible height, never less than a default cursor.
+    private static let cursorReach: Float = {
+        let configured = ProcessInfo.processInfo.environment["XCURSOR_SIZE"].flatMap(Float.init) ?? kdeCursorSize() ?? 24
+        return max(26, (configured * 0.9).rounded(.up))
+    }()
+
+    private static func kdeCursorSize() -> Float? {
+        let file = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/kcminputrc")
+        guard let text = try? String(contentsOf: file, encoding: .utf8) else { return nil }
+        for line in text.split(separator: "\n") where line.hasPrefix("cursorSize=") {
+            return Float(line.dropFirst("cursorSize=".count))
+        }
+        return nil
+    }
+
     /// Frames drawn (and presented, on Wayland) since the window opened.
     public private(set) var frameCount = 0
 
@@ -787,7 +803,7 @@ public final class Window {
             guard !Task.isCancelled, let self, self.tooltip?.text == text, let pointer = self.pointer, let view = self.makeTooltip?(text) else { return }
             let size = view.sizeThatFits(self.contentView.bounds.size)
             let bounds = self.contentView.bounds
-            let below = pointer.y + 26
+            let below = pointer.y + Window.cursorReach
             let y = below + size.height > bounds.height - 8 ? pointer.y - 12 - size.height : below
             let x = min(max(pointer.x - size.width / 2, 8), bounds.width - size.width - 8)
             view.frame = Rect(x: x.rounded(), y: y.rounded(), width: size.width, height: size.height)
