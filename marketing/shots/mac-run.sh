@@ -10,6 +10,7 @@ SIGNALS=/tmp/crucible-shots-$NAME
 RAW=${RAW:-$ROOT/marketing/shots/out/raw-$MODE}
 DEVICE_TYPE=${DEVICE_TYPE:-iPhone 17 Pro Max}
 DUO_STATE=${DUO_STATE:-}
+AXE=${AXE:-$([ -x /opt/homebrew/bin/axe ] && echo /opt/homebrew/bin/axe || echo axe)}
 APP_ID=com.guitaripod.crucible.shots
 DEVICE_NAME=CrucibleShots-$NAME
 PIDFILE=/tmp/crucible-mock-$PORT.pid
@@ -117,6 +118,13 @@ shoot() {
   else
     xcrun simctl io "$UDID" screenshot --type=png "$1" > /dev/null 2>&1
   fi
+}
+
+# Every touch goes through one AXe: Homebrew's when it is installed, since an older copy can sit first on the PATH of a
+# shell that is not a login shell, and AXe 1.8 cannot open an automation session on the simulators of Xcode 27 ("Timed
+# out creating the simulator remote automation session"), which showed as a scrubber that never came up.
+axe() {
+  command "$AXE" "$@"
 }
 
 # A tap in the middle of the screen, which the harness asks for (a signal named tap-center…) where only a real touch

@@ -59,8 +59,11 @@ enum StoreShotScript {
         await ShotHarness.capture("done")
     }
 
-    /// The guide with the mock's antenna and Plex's free channels, the airing on now shown above it.
+    /// The guide with the mock's antenna and Plex's free channels, the airing on now shown above it. The player the
+    /// recap shots leave up is closed first, or it covers the guide.
     private static func liveTV(tabBar: TabBarController, api: APIClient) async {
+        tabBar.presentedViewController?.dismiss(animated: false)
+        await ShotHarness.settle(2)
         tabBar.select(.home)
         await ShotHarness.settle(1)
         let home = ShotScript.navigation(tabBar)
