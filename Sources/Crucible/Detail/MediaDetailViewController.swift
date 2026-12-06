@@ -6,7 +6,7 @@ import MidgarCore
 
 final class MediaDetailViewController: UICollectionViewController {
     enum Section: Int, CaseIterable {
-        case hero, actions, progress, links, tracks, overview, genres, fightCard, extras, cast, communityOverview, communityComments, communityActions, details, related
+        case hero, actions, progress, links, tracks, overview, genres, fightCard, serverInvite, extras, cast, communityOverview, communityComments, communityActions, details, related
     }
 
     typealias Fact = DetailFact
@@ -27,6 +27,7 @@ final class MediaDetailViewController: UICollectionViewController {
         case fightSegment(FightSegmentHeading)
         case bout(FightCardSheet.Bout)
         case fightWords(String)
+        case serverInvite(ServerInvite)
     }
 
     private let api: APIClient
@@ -54,6 +55,7 @@ final class MediaDetailViewController: UICollectionViewController {
     /// The fight card Crucible Server has for this video, when it is a researched sports event.
     private lazy var fightCard: FightCardSheet? = SportsCards.cached(ratingKey: ratingKey).map { FightCardSheet($0) }
     private var fightCardTask: Task<Void, Never>?
+    private var companionWatch: CompanionWatch?
     private var subtitlesBeforeSearch: Set<Int>?
     private lazy var moreItem: UIBarButtonItem = {
         let item = UIBarButtonItem(image: UIImage(systemName: "ellipsis.circle"), menu: moreMenu())
@@ -230,6 +232,7 @@ final class MediaDetailViewController: UICollectionViewController {
             case .overview: return DetailLayout.fullWidth(top: 20, environment: environment)
             case .genres: return DetailLayout.fullWidth(top: 16, environment: environment)
             case .fightCard: return DetailLayout.fightCard(environment)
+            case .serverInvite: return DetailLayout.fullWidth(top: Theme.Space.l, environment: environment)
             case .extras: return DetailLayout.landscapeRail(environment)
             case .cast: return DetailLayout.castRail(environment)
             case .communityOverview: return self?.community.layout(.overview, environment: environment)
@@ -305,6 +308,12 @@ final class MediaDetailViewController: UICollectionViewController {
         let segmentReg = UICollectionView.CellRegistration<FightSegmentCell, FightSegmentHeading> { cell, _, heading in cell.show(heading) }
         let boutReg = UICollectionView.CellRegistration<FightBoutCell, FightCardSheet.Bout> { cell, _, bout in cell.show(bout) }
         let wordsReg = UICollectionView.CellRegistration<FightWordsCell, String> { cell, _, words in cell.show(words) }
+        let inviteReg = UICollectionView.CellRegistration<UICollectionViewCell, ServerInvite> { [weak self] cell, _, invite in
+            guard let self else { return }
+            cell.contentConfiguration = ServerInviteCardConfiguration.standard(invite, from: self) { [weak self] in
+                Task { await self?.applySnapshot(animated: true) }
+            }
+        }
 
         dataSource = UICollectionViewDiffableDataSource(collectionView: collectionView) { cv, indexPath, item in
             switch item {
@@ -323,6 +332,7 @@ final class MediaDetailViewController: UICollectionViewController {
             case .fightSegment(let heading): return cv.dequeueConfiguredReusableCell(using: segmentReg, for: indexPath, item: heading)
             case .bout(let bout): return cv.dequeueConfiguredReusableCell(using: boutReg, for: indexPath, item: bout)
             case .fightWords(let words): return cv.dequeueConfiguredReusableCell(using: wordsReg, for: indexPath, item: words)
+            case .serverInvite(let invite): return cv.dequeueConfiguredReusableCell(using: inviteReg, for: indexPath, item: invite)
             }
         }
 
@@ -517,6 +527,13 @@ final class MediaDetailViewController: UICollectionViewController {
     private func display(_ model: MovieDetailModel) async {
         self.model = model
         loadFightCard(for: model.item)
+        if companionWatch == nil, ServerInvite.suits(model.item) {
+            companionWatch = CompanionWatch { [weak self] in
+                guard let self, let item = self.model?.item else { return }
+                loadFightCard(for: item)
+                Task { await self.applySnapshot(animated: true) }
+            }
+        }
         title = model.item.title
         hero.chrome.setTitle(model.item.title)
         (tabBarController as? TabBarController)?.updateWindowTitle()
@@ -654,9 +671,19 @@ final class MediaDetailViewController: UICollectionViewController {
     }
 
     /// The fight card of a researched sports event: where it is held, then each part of the card under its heading, the
-    /// part this video holds first, then the note about records.
+    /// part this video holds first, then the note about records. An unnamed video with no card has the invitation to
+    /// Crucible Server there instead, when one is due.
     private func appendFightCard(to snapshot: inout NSDiffableDataSourceSnapshot<Section, Item>) {
-        guard let fightCard, !fightCard.bouts.isEmpty else { return }
+        guard let fightCard, !fightCard.bouts.isEmpty else {
+            let invite = model.flatMap { ServerInvite.suits($0.item) ? ServerInvite.current(.video) : nil }
+            community.yieldsInvite = invite != nil
+            if let invite {
+                snapshot.appendSections([.serverInvite])
+                snapshot.appendItems([.serverInvite(invite)], toSection: .serverInvite)
+            }
+            return
+        }
+        community.yieldsInvite = false
         var items: [Item] = []
         if let place = fightCard.place { items.append(.fightWords(place)) }
         let split = fightCard.segments.count > 1

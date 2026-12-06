@@ -5,7 +5,7 @@ import MidgarCore
 
 final class ShowDetailViewController: UICollectionViewController {
     enum Section: Int, CaseIterable {
-        case hero, actions, offer, overview, essentials, seasonBar, episodes, communityOverview, communityComments, communityActions, related
+        case hero, actions, offer, overview, serverInvite, essentials, seasonBar, episodes, communityOverview, communityComments, communityActions, related
     }
 
     enum Item: Hashable {
@@ -19,12 +19,14 @@ final class ShowDetailViewController: UICollectionViewController {
         case missing(MissingEpisode)
         case related(PlexMetadata)
         case community(TraktCommunityDetailBlock.Item)
+        case serverInvite(ServerInvite)
     }
 
     let api: APIClient
     let showRatingKey: String
     let initialSeasonKey: String?
     private var loadTask: Task<Void, Never>?
+    private var companionWatch: CompanionWatch?
     /// What Trakt and the sources it collects score this show, once Trakt is connected and the show matched.
     private lazy var scores: [TraktScore] = TraktScores.shared.cached(ratingKey: showRatingKey)
     var seasonTask: Task<Void, Never>?
@@ -267,6 +269,7 @@ final class ShowDetailViewController: UICollectionViewController {
             case .essentials: return DetailLayout.fullWidth(top: 20, environment: environment, maxWidth: Self.episodeListWidth)
             case .seasonBar: return DetailLayout.fullWidth(top: 20, bottom: 4, environment: environment, maxWidth: Self.episodeListWidth)
             case .episodes: return self.episodesSection(environment)
+            case .serverInvite: return DetailLayout.fullWidth(top: Theme.Space.l, environment: environment, maxWidth: Self.episodeListWidth)
             case .communityOverview: return self.community.layout(.overview, environment: environment)
             case .communityComments: return self.community.layout(.comments, environment: environment)
             case .communityActions: return self.community.layout(.actions, environment: environment)
@@ -363,8 +366,16 @@ final class ShowDetailViewController: UICollectionViewController {
             self?.community.configure(cell, item: item)
         }
 
+        let inviteReg = UICollectionView.CellRegistration<UICollectionViewCell, ServerInvite> { [weak self] cell, _, invite in
+            guard let self else { return }
+            cell.contentConfiguration = ServerInviteCardConfiguration.standard(invite, from: self) { [weak self] in
+                Task { await self?.applySnapshot(animated: true) }
+            }
+        }
+
         dataSource = UICollectionViewDiffableDataSource(collectionView: collectionView) { cv, indexPath, item in
             switch item {
+            case .serverInvite(let invite): return cv.dequeueConfiguredReusableCell(using: inviteReg, for: indexPath, item: invite)
             case .hero: return cv.dequeueConfiguredReusableCell(using: heroReg, for: indexPath, item: item)
             case .actions: return cv.dequeueConfiguredReusableCell(using: actionsReg, for: indexPath, item: item)
             case .overview: return cv.dequeueConfiguredReusableCell(using: overviewReg, for: indexPath, item: item)
@@ -746,6 +757,15 @@ final class ShowDetailViewController: UICollectionViewController {
             snapshot.appendSections([.overview])
             snapshot.appendItems([.overview], toSection: .overview)
         }
+        let invite = PreviouslyOnRequest.offer(model) == .none ? nil : ServerInvite.current(.show)
+        community.yieldsInvite = invite != nil
+        if let invite {
+            snapshot.appendSections([.serverInvite])
+            snapshot.appendItems([.serverInvite(invite)], toSection: .serverInvite)
+            if companionWatch == nil {
+                companionWatch = CompanionWatch { [weak self] in Task { await self?.applySnapshot(animated: true) } }
+            }
+        }
         if !model.episodes.isEmpty || model.essentials != nil {
             snapshot.appendSections([.essentials])
             snapshot.appendItems([.essentials], toSection: .essentials)
@@ -783,7 +803,7 @@ final class ShowDetailViewController: UICollectionViewController {
         let dynamic = refreshed.itemIdentifiers.filter { item in
             switch item {
             case .hero, .actions, .offer, .overview, .essentials, .seasonBar, .episode, .missing: return true
-            case .related, .community: return false
+            case .related, .community, .serverInvite: return false
             }
         }
         if !dynamic.isEmpty {

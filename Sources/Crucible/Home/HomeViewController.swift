@@ -7,7 +7,7 @@ import os
 
 final class HomeViewController: UICollectionViewController {
     enum Section: Hashable {
-        case skeleton, tonight, hero, nothingFits, continueWatching, upNext, week, recentlyAdded, watchlistReleases, rateWatched, topTen
+        case skeleton, tonight, hero, nothingFits, continueWatching, upNext, serverInvite, week, recentlyAdded, watchlistReleases, rateWatched, topTen
     }
 
     enum Item: Hashable {
@@ -20,6 +20,7 @@ final class HomeViewController: UICollectionViewController {
         case skeleton
         case tonight
         case nothingFits
+        case serverInvite(ServerInvite)
     }
 
     let api: APIClient
@@ -27,6 +28,10 @@ final class HomeViewController: UICollectionViewController {
     private var loadTask: Task<Void, Never>?
     var serverState: ServerStateFollower?
     private var weekTask: Task<Void, Never>?
+    private lazy var companionWatch = CompanionWatch { [weak self] in
+        guard let self, !isShowingSkeleton else { return }
+        rebuildSnapshot(animated: true) { _ in false }
+    }
     var surpriseTask: Task<Void, Never>?
     let surpriseMenuItem = UIBarButtonItem()
     let serverMenuItem = UIBarButtonItem()
@@ -149,6 +154,7 @@ final class HomeViewController: UICollectionViewController {
         collectionView.showsVerticalScrollIndicator = false
         configureNavButtons()
         configureDataSource()
+        _ = companionWatch
         collectionView.collectionViewLayout = createLayout()
 
         let refresh = UIRefreshControl()
@@ -312,6 +318,15 @@ final class HomeViewController: UICollectionViewController {
         dataSource.apply(snapshot, animatingDifferences: false)
     }
 
+    /// Puts the invitation to Crucible Server below what the viewer came for, Continue Watching and Up Next, and above
+    /// the rows they browse; once placed there is none left to place.
+    private static func place(_ invite: inout ServerInvite?, in snapshot: inout NSDiffableDataSourceSnapshot<Section, Item>) {
+        guard let due = invite else { return }
+        snapshot.appendSections([.serverInvite])
+        snapshot.appendItems([.serverInvite(due)], toSection: .serverInvite)
+        invite = nil
+    }
+
     /// Rebuilds Home from the arrangement. Every item still on screen is drawn again unless `redraws` names the ones whose
     /// content changed.
     func rebuildSnapshot(animated: Bool, redraws: ((Item) -> Bool)? = nil) {
@@ -329,7 +344,9 @@ final class HomeViewController: UICollectionViewController {
             snapshot.appendSections([.nothingFits])
             snapshot.appendItems([.nothingFits], toSection: .nothingFits)
         }
+        var invite = layout.hasContent ? ServerInvite.current(.home) : nil
         for row in HomeLayout.visibleRows() {
+            if row != .continueWatching, row != .upNext { Self.place(&invite, in: &snapshot) }
             switch row {
             case .continueWatching where !layout.continueRail.isEmpty:
                 snapshot.appendSections([.continueWatching])
@@ -356,6 +373,7 @@ final class HomeViewController: UICollectionViewController {
                 break
             }
         }
+        Self.place(&invite, in: &snapshot)
 
         let current = dataSource.snapshot()
         snapshot.reconfigureItems(snapshot.itemIdentifiers.filter { current.indexOfItem($0) != nil && redraws?($0) != false })
@@ -511,7 +529,7 @@ final class HomeViewController: UICollectionViewController {
             navigationController?.pushViewController(ShowDetailViewController(api: api, showRatingKey: entry.showRatingKey, initialSeasonKey: entry.initialSeasonKey), animated: true)
         case .week:
             navigationController?.pushViewController(StatisticsViewController(api: api, entry: .homeWeek), animated: true)
-        case .skeleton, .tonight, .nothingFits:
+        case .skeleton, .tonight, .nothingFits, .serverInvite:
             break
         }
     }
@@ -519,7 +537,7 @@ final class HomeViewController: UICollectionViewController {
     /// The Tonight I have row and its nothing-fits message hold their own buttons; the cell around them is not a target.
     override func collectionView(_ collectionView: UICollectionView, shouldHighlightItemAt indexPath: IndexPath) -> Bool {
         switch dataSource.itemIdentifier(for: indexPath) {
-        case .tonight, .nothingFits: false
+        case .tonight, .nothingFits, .serverInvite: false
         default: true
         }
     }

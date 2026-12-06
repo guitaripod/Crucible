@@ -129,10 +129,14 @@ final class TraktCommunityDetailBlock {
         snapshot != nil && TraktCommunity.shared.isAvailable
     }
 
-    /// The invitation to connect Trakt that stands where the community would be, while Trakt is not connected and the viewer has not
-    /// put it away.
+    /// Set while the page shows another invitation, Crucible Server's: a page asks one thing at a time, so Trakt's
+    /// waits until that one is answered.
+    var yieldsInvite = false
+
+    /// The invitation to connect Trakt that stands where the community would be, while Trakt is not connected, the viewer has not
+    /// put it away and the page is not already inviting them to something else.
     var invite: TraktInvite? {
-        guard !TraktCommunity.shared.isAvailable else { return nil }
+        guard !TraktCommunity.shared.isAvailable, !yieldsInvite else { return nil }
         return TraktInvite.current(titleName: titleName)
     }
 

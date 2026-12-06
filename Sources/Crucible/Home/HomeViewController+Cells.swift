@@ -75,8 +75,17 @@ extension HomeViewController {
             cell.accessibilityIdentifier = "home.nothingFits"
         }
 
+        let inviteReg = UICollectionView.CellRegistration<UICollectionViewCell, ServerInvite> { [weak self] cell, _, invite in
+            guard let self else { return }
+            cell.contentConfiguration = ServerInviteCardConfiguration.standard(invite, from: self) { [weak self] in
+                self?.rebuildSnapshot(animated: true) { _ in false }
+            }
+        }
+
         dataSource = UICollectionViewDiffableDataSource(collectionView: collectionView) { collectionView, indexPath, item in
             switch item {
+            case .serverInvite(let invite):
+                return collectionView.dequeueConfiguredReusableCell(using: inviteReg, for: indexPath, item: invite)
             case .media(let id, .hero):
                 return collectionView.dequeueConfiguredReusableCell(using: heroReg, for: indexPath, item: id)
             case .media(let id, .continueWatching):
@@ -126,7 +135,7 @@ extension HomeViewController {
                 config.title = RatingAskCopy.rowTitle
                 config.actionTitle = String(localized: "See All")
                 config.onAction = { [weak self] in self?.showAllAsks() }
-            case .skeleton, .tonight, .hero, .nothingFits, .week:
+            case .skeleton, .tonight, .hero, .nothingFits, .week, .serverInvite:
                 break
             }
             cell.contentConfiguration = config

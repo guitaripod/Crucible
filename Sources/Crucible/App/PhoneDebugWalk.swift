@@ -38,8 +38,8 @@ import UIKit
 ///   and `serverDetail`, `about` and `profiles` open those pages.
 /// - `statistics` opens Statistics (optionally `statistics=homeWeek`, `yearInReview`, `weeklyRecap`, `yearRecap` or
 ///   `tour` to arrive from that place), `journey` opens the guided path over it and `oneview` the shared One View sheet.
-/// - `playlead` plays the title Home leads with, `title=<rating key>` opens a film's or (`title=<rating key>:episode`) an
-///   episode's page and `play` presses Play on it, `upnext` plays what the show page in front would play, and `close` ends
+/// - `playlead` plays the title Home leads with, `title=<rating key>` opens a film's, (`title=<rating key>:episode`) an
+///   episode's or (`title=<rating key>:show`) a show's page and `play` presses Play on it, `upnext` plays what the show page in front would play, and `close` ends
 ///   the player. With the log's "ms after Play" lines these time a start; `CRUCIBLE_INSTANT=0` times it without Instant Start.
 /// - `scrub=<from>-<to>:<seconds>` drags the player's scrubber between two places along it (0 to 1), as a finger would, and
 ///   `point=<place>` rests a pointer on it there.
@@ -174,7 +174,10 @@ enum PhoneDebugWalk {
             home.playHighlightedTitle()
         case "title":
             guard let parts = step.argument?.split(separator: ":"), let key = parts.first, let navigation = tabBar.open(.home) else { return false }
-            let page = MediaDetailViewController(api: tabBar.api, ratingKey: String(key), mediaType: parts.count > 1 ? String(parts[1]) : "movie")
+            let kind = parts.count > 1 ? String(parts[1]) : "movie"
+            let page: UIViewController = kind == "show"
+                ? ShowDetailViewController(api: tabBar.api, showRatingKey: String(key))
+                : MediaDetailViewController(api: tabBar.api, ratingKey: String(key), mediaType: kind)
             navigation.pushViewController(page, animated: true)
         case "play":
             guard let page = front as? MediaDetailViewController else { return false }
