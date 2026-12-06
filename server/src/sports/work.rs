@@ -429,16 +429,22 @@ fn fingerprint_brief(found: &[Entry]) -> String {
     }
 }
 
-/// The one entry the fingerprint matched, when every entry it matched is that work and it came out before the file
-/// arrived (`newest`, days since 1970), so the record is written from it without a research.
-fn agreed(found: &[Entry], newest: i64) -> Option<&Entry> {
+/// The one entry the fingerprint matched, when every entry it matched is that work, it came out before the file
+/// arrived (`newest`, days since 1970) and within a year of the year the file's name carries, so the record is written
+/// from it without a research. A scene the catalog lists only as a later re-release of the movie the name gives is
+/// left to the model, which reads the name too.
+fn agreed<'a>(found: &'a [Entry], work: &Work, newest: i64) -> Option<&'a Entry> {
     let first = found.first()?;
-    let before = |entry: &Entry| parse_date(&entry.date).is_none_or(|(year, month, day)| super::record::days_from_civil(year, month, day) <= newest);
-    found.iter().all(|entry| catalog::fold(&entry.title) == catalog::fold(&first.title) && before(entry)).then_some(first)
+    let named = work.date.as_deref().and_then(parse_date).map(|(year, _, _)| year).or(work.year);
+    let fits = |entry: &Entry| match parse_date(&entry.date) {
+        Some((year, month, day)) => super::record::days_from_civil(year, month, day) <= newest && named.is_none_or(|named| (named - year).abs() <= 1),
+        None => true,
+    };
+    found.iter().all(|entry| catalog::fold(&entry.title) == catalog::fold(&first.title) && fits(entry)).then_some(first)
 }
 
 const LISTING: &str = "You write catalog listings for a private adult film library that belongs to an adult. From a scene's or movie's catalog entry, write:
-- summary: one or two plain sentences describing the scene or movie in neutral, non-graphic words, as a mainstream film catalog would. Never explicit, no em dashes. Leave it empty when the entry has no description.
+- summary: one or two plain sentences describing the scene or movie in neutral, non-graphic words, as a mainstream film catalog would: who is in it, the setting and the story, never sex acts, body parts or how it ends. No em dashes. Leave it empty when the entry has no description.
 - genres: one to three broad categories, such as Lesbian, MILF, Threesome, Interracial, Solo or Compilation.
 Answer with JSON only: {\"summary\": \"...\", \"genres\": [\"...\"]}";
 
@@ -532,7 +538,7 @@ pub async fn research_work(
     let catalog_use = match catalog {
         Some(catalog) => {
             let known = fingerprinted(catalog, path, step).await?;
-            if let Some(entry) = agreed(&known, newest) {
+            if let Some(entry) = agreed(&known, work, newest) {
                 return fingerprint_record(brain, entry, work, step).await;
             }
             brief = format!("{brief}\n{}", fingerprint_brief(&known));
@@ -769,6 +775,18 @@ mod tests {
         let (record, _) = research_work(&brain, &web(), Some(&catalog), Kind::Adult, &Work::read(&path), &path, "Holy Grail", "", newest, &|_| {}).await.unwrap();
         assert!(!record.identified);
         assert!(service.received.lock().unwrap()[0].body["messages"].to_string().contains("knows this exact file by its fingerprint"));
+    }
+
+    #[test]
+    fn a_fingerprint_entry_years_from_the_name_is_left_to_the_model() {
+        let entry = Entry { title: "Office Hours".into(), date: "2015-02-11".into(), ..Entry::default() };
+        let found = [entry];
+        assert!(agreed(&found, &Work::read("/x/Office Hours 2014 720p.mp4"), i64::MAX).is_some());
+        assert!(agreed(&found, &Work::read("/x/Full Streams Ahead 2 2009 [pov] 720p.mp4"), i64::MAX).is_none());
+        assert!(agreed(&found, &Work::read("/x/Brazzers - 2009.05.01 Office Hours.mp4"), i64::MAX).is_none());
+        assert!(agreed(&found, &Work::read("/x/1000Facials - Jane Doe 2.mp4"), i64::MAX).is_some());
+        let other = Entry { title: "Another Scene".into(), ..Entry::default() };
+        assert!(agreed(&[found[0].clone(), other], &Work::read("/x/a.mp4"), i64::MAX).is_none());
     }
 
     #[tokio::test]
