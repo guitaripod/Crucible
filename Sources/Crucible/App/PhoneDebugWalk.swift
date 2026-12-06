@@ -24,6 +24,8 @@ import UIKit
 ///   `unpack` deletes every download, so a walk can pack again from empty.
 /// - `tonight=<budget>` chooses Tonight I have on Home (`any`, `halfHour`, `hour`, `twoHours`), as a tap on its chip does; end a
 ///   walk on a device in real use with `tonight=any`, since the choice otherwise holds until five in the morning.
+/// - `destination=<identifier>` selects any tab or sidebar entry by its identifier (`crucibleServer`, `you.watchlist`), and
+///   `crucibleserver` opens Crucible Server's page on top of You, as Settings does.
 /// - `dismiss` closes whatever is presented, and `snapshot=<name>` writes the window.
 /// - `playlead` plays the title Home leads with, `title=<rating key>` opens a film's or (`title=<rating key>:episode`) an
 ///   episode's page and `play` presses Play on it, `upnext` plays what the show page in front would play, and `close` ends
@@ -82,6 +84,12 @@ enum PhoneDebugWalk {
         case "tab":
             guard let name = step.argument, let tab = TabBarController.Tab(identifier: name) else { return false }
             tabBar.select(tab)
+        case "destination":
+            guard let identifier = step.argument else { return false }
+            return tabBar.selectDestination(identifier)
+        case "crucibleserver":
+            guard tabBar.open(.you) != nil else { return false }
+            tabBar.currentNavigation?.pushViewController(CompanionViewController(), animated: true)
         case "settings":
             guard tabBar.open(.you) != nil else { return false }
             tabBar.currentNavigation?.pushViewController(SettingsViewController(api: tabBar.api), animated: true)

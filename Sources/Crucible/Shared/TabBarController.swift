@@ -36,6 +36,8 @@ final class TabBarController: UITabBarController {
     private var searchTab: AnyObject?
     private var liveTab: AnyObject?
     nonisolated(unsafe) private var liveObserver: NSObjectProtocol?
+    nonisolated(unsafe) private var companionObserver: NSObjectProtocol?
+    private var serverGroup: AnyObject?
     private lazy var liveNavigation = ContentNavigationController(rootViewController: LiveTVViewController(context: LiveTVGuide.Context(payload: payload), api: api))
     /// The window's player and the bar above the tab bar it shrinks into.
     private(set) lazy var miniPlayer = MiniPlayerDock(tabBar: self)
@@ -60,6 +62,7 @@ final class TabBarController: UITabBarController {
             Task { @MainActor in DownloadManager.shared.removeObserver(downloadObserver) }
         }
         if let liveObserver { NotificationCenter.default.removeObserver(liveObserver) }
+        if let companionObserver { NotificationCenter.default.removeObserver(companionObserver) }
     }
 
     override func viewDidLoad() {
@@ -68,13 +71,12 @@ final class TabBarController: UITabBarController {
         delegate = self
 
         let downloads = ContentNavigationController(rootViewController: DownloadsViewController(api: api))
-        let you = ContentNavigationController(rootViewController: YouViewController(api: api))
         let search = ContentNavigationController(rootViewController: SearchViewController(api: api))
 
         if #available(iOS 18.0, *) {
-            installTabs(downloads: downloads, you: you, search: search)
+            installTabs(downloads: downloads, search: search)
         } else {
-            installLegacyTabs(downloads: downloads, you: you, search: search)
+            installLegacyTabs(downloads: downloads, you: ContentNavigationController(rootViewController: YouViewController(api: api)), search: search)
         }
 
         downloadObserver = DownloadManager.shared.addObserver { [weak self] _ in
@@ -82,6 +84,9 @@ final class TabBarController: UITabBarController {
         }
         liveObserver = NotificationCenter.default.addObserver(forName: .liveDestinationChanged, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.updateLiveTab() }
+        }
+        companionObserver = NotificationCenter.default.addObserver(forName: .companionChanged, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.updateServerGroup() }
         }
         registerForTraitChanges([UITraitHorizontalSizeClass.self]) { (controller: TabBarController, _: UITraitCollection) in
             guard #available(iOS 18.0, *) else { return }
@@ -148,7 +153,7 @@ final class TabBarController: UITabBarController {
     /// The Library tab is a group of the server's libraries: the sidebar lists each one, the tab bar shows a single Library tab whose title
     /// menu moves between them. The group's stack starts at the selected library; the group's own screen is never shown.
     @available(iOS 18.0, *)
-    private func installTabs(downloads: UINavigationController, you: UINavigationController, search: UINavigationController) {
+    private func installTabs(downloads: UINavigationController, search: UINavigationController) {
         let home = homeNavigation
         let homeTab = UITab(title: String(localized: "Home"), image: UIImage(systemName: "house"), identifier: Tab.home.identifier) { _ in home }
         let libraryTab: UITab
@@ -176,14 +181,14 @@ final class TabBarController: UITabBarController {
             libraryTab = group
         }
         let downloadsTab = UITab(title: String(localized: "Downloads"), image: UIImage(systemName: "arrow.down.circle"), identifier: Tab.downloads.identifier) { _ in downloads }
-        let youTab = UITab(title: String(localized: "You"), image: UIImage(systemName: "person.crop.circle"), identifier: Tab.you.identifier) { _ in you }
+        let youTab = youGroup()
         let searchTab = UISearchTab { _ in search }
         searchTab.title = String(localized: "Search")
         self.downloadsTab = downloadsTab
         self.searchTab = searchTab
         let live = liveNavigationTab()
         self.liveTab = live
-        tabs = [homeTab, libraryTab] + (showsLiveTab ? [live] : []) + [downloadsTab, youTab, searchTab]
+        tabs = [homeTab, libraryTab] + (showsLiveTab ? [live] : []) + [downloadsTab, youTab, searchTab] + (showsServerGroup ? [crucibleServerGroup()] : [])
         customizationIdentifier = "com.guitaripod.crucible.tabs"
         updateTabsForWidth()
         if #available(iOS 26.0, *) {
@@ -193,6 +198,81 @@ final class TabBarController: UITabBarController {
             sidebar.preferredPlacement = .sidebar
         }
     }
+
+    /// You in the sidebar is a section, as the Library is: You itself, then the pages of it the sidebar opens directly (the
+    /// watchlist, watch history, statistics and playlists) on the section's stack. The tab bar shows a single You tab,
+    /// which always opens You itself.
+    @available(iOS 18.0, *)
+    private func youGroup() -> UITabGroup {
+        let you = YouViewController(api: api)
+        let home = UITab(title: String(localized: "Profile & Settings", comment: "Sidebar row that opens the You page"), image: UIImage(systemName: "person.crop.circle"),
+                         identifier: Tab.you.identifier) { _ in you }
+        let shortcuts = YouShortcut.allCases.map { shortcut in
+            let tab = UITab(title: shortcut.title, image: UIImage(systemName: shortcut.symbol), identifier: shortcut.identifier) { [api] _ in
+                shortcut.makeScreen(api: api)
+            }
+            tab.preferredPlacement = .sidebarOnly
+            tab.allowsHiding = true
+            return tab
+        }
+        let group = UITabGroup(title: String(localized: "You"), image: UIImage(systemName: "person.crop.circle"), identifier: Self.youGroupIdentifier,
+                               children: [home] + shortcuts) { _ in UIViewController() }
+        group.managingNavigationController = ContentNavigationController()
+        return group
+    }
+
+    /// The paired Crucible Server in the sidebar: its overview by the computer's name, and Library Research. Only while the
+    /// window has a sidebar: a narrow phone's bar would count the group as a sixth tab and push You behind More, so there
+    /// both are reached through You › Settings.
+    @available(iOS 18.0, *)
+    private func crucibleServerGroup() -> UITabGroup {
+        if let existing = serverGroup as? UITabGroup { return existing }
+        let name = CompanionStore.current()?.name ?? CompanionCopy.title
+        let overview = UITab(title: name, image: UIImage(systemName: "server.rack"), identifier: Self.serverIdentifier) { _ in
+            CompanionViewController()
+        }
+        let research = UITab(title: SportsCopy.title, image: UIImage(systemName: "sportscourt"), identifier: Self.serverSportsIdentifier) { _ in
+            PreviouslyOnRequest.client().map { SportsResearchViewController(source: $0) } ?? CompanionViewController()
+        }
+        for tab in [overview, research] {
+            tab.preferredPlacement = .sidebarOnly
+            tab.allowsHiding = true
+        }
+        let group = UITabGroup(title: CompanionCopy.title, image: UIImage(systemName: "server.rack"), identifier: Self.serverGroupIdentifier,
+                               children: [overview, research]) { _ in UIViewController() }
+        group.managingNavigationController = ContentNavigationController()
+        group.preferredPlacement = .sidebarOnly
+        serverGroup = group
+        return group
+    }
+
+    private var showsServerGroup: Bool {
+        showsTabSidebar && CompanionStore.current() != nil
+    }
+
+    /// Adds the Crucible Server section once this device pairs and the window has a sidebar, and takes it away when it
+    /// unpairs or the window narrows to a tab bar.
+    private func updateServerGroup() {
+        guard #available(iOS 18.0, *), !tabs.isEmpty else { return }
+        let wanted = showsServerGroup
+        let present = tabs.firstIndex { $0.identifier == Self.serverGroupIdentifier }
+        if wanted, present == nil {
+            tabs = tabs + [crucibleServerGroup()]
+        } else if !wanted, let present {
+            if let selected = selectedTab, selected.identifier.hasPrefix(Self.serverIdentifier) { select(.you) }
+            var updated = tabs
+            updated.remove(at: present)
+            tabs = updated
+            if CompanionStore.current() == nil { serverGroup = nil }
+        } else if wanted, let group = serverGroup as? UITabGroup, let name = CompanionStore.current()?.name {
+            group.children.first?.title = name
+        }
+    }
+
+    private static let youGroupIdentifier = "you.section"
+    private static let serverGroupIdentifier = "crucibleServer.section"
+    private static let serverIdentifier = "crucibleServer"
+    private static let serverSportsIdentifier = "crucibleServer.sports"
 
     /// Live TV has a tab wherever there is room for a sidebar, which an iPad and the iPhone Duo's inner display both have.
     /// A narrow phone's bar holds five, and a sixth would push You behind More, so Live TV is reached from You there.
@@ -211,6 +291,7 @@ final class TabBarController: UITabBarController {
     private func updateTabsForWidth() {
         mode = showsTabSidebar ? .tabSidebar : .automatic
         updateLiveTab()
+        updateServerGroup()
     }
 
     @available(iOS 18.0, *)
@@ -296,6 +377,14 @@ final class TabBarController: UITabBarController {
     /// Selects `tab` and leaves its stack where the user left it.
     func select(_ tab: Tab) {
         select(identifier: tab.identifier)
+    }
+
+    /// Selects the tab or sidebar entry `identifier` names, when this window has it.
+    @discardableResult
+    func selectDestination(_ identifier: String) -> Bool {
+        guard #available(iOS 18.0, *), uiTab(for: identifier) != nil else { return false }
+        select(identifier: identifier)
+        return true
     }
 
     /// Leaving a tab from the keyboard also ends any typing there, so the keyboard does not stay up over the new tab.
@@ -549,8 +638,12 @@ extension TabBarController: UITabBarControllerDelegate {
     /// Tapping the Library tab lands on the group itself, which has nothing of its own to show, so the tap picks its library instead.
     @available(iOS 18.0, *)
     func tabBarController(_ tabBarController: UITabBarController, shouldSelectTab tab: UITab) -> Bool {
-        guard let group = tab as? UITabGroup, group.identifier == Tab.library.identifier else { return true }
-        select(group)
+        guard let group = tab as? UITabGroup else { return true }
+        if group.identifier == Self.youGroupIdentifier, let you = group.children.first {
+            select(group, child: you)
+        } else {
+            select(group)
+        }
         return false
     }
 
@@ -565,7 +658,8 @@ extension TabBarController: UITabBarControllerDelegate {
         displayedViewControllersFor tab: UITab,
         proposedViewControllers: [UIViewController]
     ) -> [UIViewController] {
-        guard let group = tab as? UITabGroup, group.identifier == Tab.library.identifier, !group.children.isEmpty else {
+        guard let group = tab as? UITabGroup, !group.children.isEmpty,
+              [Tab.library.identifier, Self.youGroupIdentifier, Self.serverGroupIdentifier].contains(group.identifier) else {
             return proposedViewControllers
         }
         return []
