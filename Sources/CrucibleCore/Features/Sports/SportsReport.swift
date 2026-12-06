@@ -13,8 +13,10 @@ package struct SportsReport: Decodable, Equatable, Sendable {
     package var counts: [String: Int]
     package var items: [SportsItem]
     package var model: SportsModel?
+    /// The adult film catalog research asks first, for the owner; a server from before 0.10 sends none.
+    package var catalog: SportsCatalog?
 
-    package init(owner: Bool, ready: Bool, checks: [SportsCheck], settings: SportsSettings, libraries: [SportsLibrary], status: SportsStatus, counts: [String: Int], items: [SportsItem], model: SportsModel? = nil) {
+    package init(owner: Bool, ready: Bool, checks: [SportsCheck], settings: SportsSettings, libraries: [SportsLibrary], status: SportsStatus, counts: [String: Int], items: [SportsItem], model: SportsModel? = nil, catalog: SportsCatalog? = nil) {
         self.owner = owner
         self.ready = ready
         self.checks = checks
@@ -24,7 +26,48 @@ package struct SportsReport: Decodable, Equatable, Sendable {
         self.counts = counts
         self.items = items
         self.model = model
+        self.catalog = catalog
     }
+
+    /// Whether the owner has a chosen library of adult files, which the catalog serves.
+    package var researchesAdult: Bool {
+        libraries.contains { $0.chosen && $0.kind == .adult }
+    }
+}
+
+/// ThePornDB, the adult film catalog research looks adult files up in first once the owner gives it an API key.
+package struct SportsCatalog: Decodable, Equatable, Sendable {
+    package var name: String
+    /// Whether the server keeps a key.
+    package var isSet: Bool
+    /// The catalog account the key belongs to, once the catalog said.
+    package var account: String?
+    /// What is wrong with the key, when the catalog turned it away.
+    package var problem: String?
+    /// The page where an account's API keys are made.
+    package var keysPage: URL?
+
+    package init(name: String = "ThePornDB", isSet: Bool, account: String? = nil, problem: String? = nil, keysPage: URL? = nil) {
+        self.name = name
+        self.isSet = isSet
+        self.account = account
+        self.problem = problem
+        self.keysPage = keysPage
+    }
+
+    enum CodingKeys: String, CodingKey { case name, isSet = "set", account, problem, keysPage }
+
+    package init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        name = try container.decodeIfPresent(String.self, forKey: .name) ?? "ThePornDB"
+        isSet = try container.decodeIfPresent(Bool.self, forKey: .isSet) ?? false
+        account = try container.decodeIfPresent(String.self, forKey: .account)
+        problem = try container.decodeIfPresent(String.self, forKey: .problem)
+        keysPage = try container.decodeIfPresent(String.self, forKey: .keysPage).flatMap(URL.init(string:))
+    }
+
+    /// Whether the key is kept and the catalog has not turned it away.
+    package var works: Bool { isSet && problem == nil }
 }
 
 /// The model doing the research, by name and the host it runs on.

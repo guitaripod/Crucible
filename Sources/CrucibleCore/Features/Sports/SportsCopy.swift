@@ -290,6 +290,47 @@ package enum SportsCopy {
         String(localized: "Crucible could not tell what this file is. Research it again, or rename the file so it names what it holds.", comment: "Library Research: what to do about a file research could not identify")
     }
 
+    package static var catalogWhy: String {
+        String(localized: "Adult studios keep their pages behind age gates, so the web alone identifies few adult files. ThePornDB knows most scenes and movies, many by the file itself.", comment: "Library Research: why to give research a ThePornDB API key")
+    }
+    package static var catalogHowTo: String {
+        String(localized: "Make a free account there, copy an API key from its API Tokens page and paste it here: every adult file that needs a look is looked at again at once.", comment: "Library Research: how to give research a ThePornDB API key")
+    }
+    package static var catalogPitch: String { "\(catalogWhy) \(catalogHowTo)" }
+    package static var catalogNotSet: String { String(localized: "Optional: matches adult files by fingerprint and name", comment: "Library Research: the ThePornDB row before a key is given") }
+    package static func catalogAccount(_ account: String) -> String {
+        String(localized: "Looks adult files up first, as \(account)", comment: "Library Research: the ThePornDB row once its key works; the argument is the ThePornDB account name")
+    }
+    package static var catalogKeySet: String { String(localized: "Looks adult files up first", comment: "Library Research: the ThePornDB row once a key is kept") }
+    package static var catalogOn: String { String(localized: "On", comment: "Library Research: ThePornDB is in use") }
+    package static var catalogOff: String { String(localized: "Not set", comment: "Library Research: no ThePornDB key yet") }
+    package static var catalogFix: String { String(localized: "New key needed", comment: "Library Research: ThePornDB turned the key away") }
+    package static var catalogPaste: String { String(localized: "Paste your API key", comment: "Library Research: title of the field for the ThePornDB API key") }
+    package static var catalogKeyPlaceholder: String { String(localized: "API key", comment: "Library Research: placeholder of the ThePornDB API key field") }
+    package static var catalogSave: String { String(localized: "Save Key", comment: "Library Research: keep the pasted ThePornDB API key") }
+    package static var catalogGetKey: String { String(localized: "Get a Free Key", comment: "Library Research: open ThePornDB's API Tokens page in the browser") }
+    package static var catalogReplace: String { String(localized: "Replace Key", comment: "Library Research: give research another ThePornDB API key") }
+    package static var catalogRemove: String { String(localized: "Stop Using ThePornDB", comment: "Library Research: forget the ThePornDB API key") }
+    package static var catalogRemoveQuestion: String {
+        String(localized: "The key is forgotten. What research already wrote stays; new adult files are researched on the web alone.", comment: "Library Research: what forgetting the ThePornDB key does")
+    }
+    package static func catalogSaved(_ account: String?) -> String {
+        guard let account else { return String(localized: "Research looks adult files up in ThePornDB first.", comment: "Library Research: a ThePornDB key was kept") }
+        return String(localized: "ThePornDB accepted the key of \(account). Every adult file that needs a look is looked at again now.", comment: "Library Research: a ThePornDB key was kept; the argument is the account name")
+    }
+
+    /// What the catalog row says under its name.
+    package static func catalogDetail(_ catalog: SportsCatalog) -> String {
+        if let problem = catalog.problem { return problem }
+        guard catalog.isSet else { return catalogNotSet }
+        return catalog.account.map(catalogAccount) ?? catalogKeySet
+    }
+
+    /// What the catalog row shows at its end.
+    package static func catalogValue(_ catalog: SportsCatalog) -> String {
+        catalog.problem != nil ? catalogFix : catalog.isSet ? catalogOn : catalogOff
+    }
+
     package static var liveNow: String { String(localized: "Right now", comment: "Sports Research: heading of the live research card") }
     package static func elapsed(_ seconds: Int) -> String {
         String(localized: "\(duration(seconds)) elapsed", comment: "Sports Research: how long the current research has run, e.g. 1 min 12 s elapsed")

@@ -739,6 +739,25 @@ package struct CompanionClient: Sendable {
         }
     }
 
+    private struct SportsCatalogKey: Encodable {
+        let key: String
+    }
+
+    /// The owner gives research their ThePornDB API key, which the server checks with the catalog before it keeps it,
+    /// or forgets the kept one for nil.
+    package func setSportsCatalogKey(_ key: String?) async throws(CompanionError) {
+        if let key {
+            let body = SportsCatalogKey(key: key)
+            let _: SportsCatalog = try await onFirstHost(timeout: 30) { connection throws(CompanionError) in
+                try await connection.send("PUT", "sports/catalog", body: body, headers: headers)
+            }
+        } else {
+            let _: SportsCatalog = try await onFirstHost(timeout: 15) { connection throws(CompanionError) in
+                try await connection.send("DELETE", "sports/catalog", body: Nothing?.none, headers: headers)
+            }
+        }
+    }
+
     private func collect<Result: Decodable & Sendable>(_ connection: Connection, path: String) async throws(CompanionError) -> Result {
         for _ in 0..<5 {
             let collected: Collected<Result> = try await connection.send("GET", "\(path)?wait=25", body: Nothing?.none, headers: headers)

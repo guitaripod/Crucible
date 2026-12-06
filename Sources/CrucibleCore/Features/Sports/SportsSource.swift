@@ -16,6 +16,9 @@ package protocol SportsSource: Sendable {
     /// Takes research back from one file, or from every file of a library.
     func undoSports(ratingKey: String) async throws(CompanionError)
     func undoSports(library: String) async throws(CompanionError)
+    /// Gives research the owner's ThePornDB API key, which the server keeps once the catalog accepts it, or forgets
+    /// the kept one for nil.
+    func setSportsCatalogKey(_ key: String?) async throws(CompanionError)
 }
 
 extension CompanionClient: SportsSource {
@@ -48,4 +51,5 @@ package struct SportsFixture: SportsSource {
     package func redoSports(ratingKey: String) async throws(CompanionError) {}
     package func undoSports(ratingKey: String) async throws(CompanionError) {}
     package func undoSports(library: String) async throws(CompanionError) {}
+    package func setSportsCatalogKey(_ key: String?) async throws(CompanionError) {}
 }

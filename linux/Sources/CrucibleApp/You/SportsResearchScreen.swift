@@ -18,6 +18,7 @@ final class SportsResearchScreen: SettingsScaffold {
         static let switchedOn = "sports.on"
         static let schedule = "sports.schedule"
         static let agreement = "sports.agreement"
+        static let catalog = "sports.catalog"
         static let checkAgain = "sports.checkAgain"
         static let lookNow = "sports.lookNow"
         static let results = "sports.results"
@@ -191,6 +192,10 @@ final class SportsResearchScreen: SettingsScaffold {
             RowItem(id: ID.takeBack + library.key, title: SportsCopy.takeBackLibrary(library.title, files: library.researched), symbol: "arrow.uturn.backward",
                     isDestructive: true, isEnabled: !busy)
         }
+        if let catalog = report.catalog, report.researchesAdult || catalog.isSet {
+            rows.append(RowItem(id: ID.catalog, title: catalog.name, subtitle: SportsCopy.catalogDetail(catalog), value: SportsCopy.catalogValue(catalog),
+                                symbol: catalog.problem == nil ? "key" : "exclamationmark.triangle.fill", isEnabled: !busy))
+        }
         if report.settings.destination != nil {
             rows.append(RowItem(id: ID.agreement, title: report.settings.agreed ? SportsCopy.withdraw : SportsCopy.agree,
                                 symbol: report.settings.agreed ? "hand.raised.slash" : "hand.raised", isEnabled: !busy))
@@ -229,6 +234,9 @@ final class SportsResearchScreen: SettingsScaffold {
             stage.show(SportsStageContent(heading: SportsCopy.schedule, body: body.compactMap { $0 }.joined(separator: "\n\n")), key: id)
         } else if id.hasPrefix(ID.library), let library = report.libraries.first(where: { ID.library + $0.key == id }) {
             stage.show(SportsStageContent(heading: library.title, body: SportsCopy.why(.libraries)), key: id)
+        } else if id == ID.catalog, let catalog = report.catalog {
+            stage.show(SportsStageContent(eyebrow: SportsCopy.catalogValue(catalog), eyebrowTint: catalog.problem == nil ? palette.accentText : Self.attention,
+                                          heading: catalog.name, body: catalog.problem ?? SportsCopy.catalogWhy), key: id)
         } else if id == ID.agreement, let destination = report.settings.destination {
             stage.show(SportsStageContent(heading: SportsCopy.title(.agreement), body: SportsCopy.agreeQuestion(destination)), key: id)
         } else if id == ID.unreachable, let failure {
@@ -330,6 +338,8 @@ final class SportsResearchScreen: SettingsScaffold {
             })
         case ID.agreement:
             report.settings.agreed ? change(agree: false) : askToAgree()
+        case ID.catalog:
+            if let catalog = report.catalog { offerCatalog(catalog) }
         case ID.checkAgain:
             perform { source throws(CompanionError) in try await source.recheckSports() }
         case ID.lookNow:
@@ -369,6 +379,58 @@ final class SportsResearchScreen: SettingsScaffold {
             },
             AlertView.Action(String(localized: "Cancel"), role: .cancel),
         ]).present(in: window)
+    }
+
+    /// Without a working key, asks for one; with one, offers to replace or forget it.
+    private func offerCatalog(_ catalog: SportsCatalog) {
+        guard let window else { return }
+        guard catalog.works else { return askForCatalogKey(catalog) }
+        AlertView(title: catalog.name, message: SportsCopy.catalogDetail(catalog), actions: [
+            AlertView.Action(SportsCopy.catalogReplace) { [weak self] in self?.askForCatalogKey(catalog) },
+            AlertView.Action(SportsCopy.catalogRemove, role: .destructive) { [weak self] in
+                guard let self, let window = self.window else { return }
+                AlertView.confirm(title: SportsCopy.catalogRemove, message: SportsCopy.catalogRemoveQuestion, confirm: SportsCopy.catalogRemove, in: window) { [weak self] in
+                    self?.perform { source throws(CompanionError) in try await source.setSportsCatalogKey(nil) }
+                }
+            },
+            AlertView.Action(String(localized: "Cancel"), role: .cancel),
+        ]).present(in: window)
+    }
+
+    /// The key field, with the way to the page where a free account makes one.
+    private func askForCatalogKey(_ catalog: SportsCatalog) {
+        guard let window else { return }
+        weak var alert: AlertView?
+        var actions = [AlertView.Action(SportsCopy.catalogSave) { [weak self] in self?.saveCatalogKey(alert?.text ?? "") }]
+        if let page = catalog.keysPage {
+            actions.append(AlertView.Action(SportsCopy.catalogGetKey) { Browser.open(page) })
+        }
+        actions.append(AlertView.Action(String(localized: "Cancel"), role: .cancel))
+        let shown = AlertView(title: SportsCopy.catalogPaste, message: SportsCopy.catalogPitch, actions: actions,
+                              fieldPlaceholder: SportsCopy.catalogKeyPlaceholder, secureField: true)
+        alert = shown
+        shown.present(in: window)
+    }
+
+    private func saveCatalogKey(_ typed: String) {
+        let key = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty, !busy else { return }
+        busy = true
+        render()
+        Task { [weak self, source] in
+            do throws(CompanionError) {
+                try await source.setSportsCatalogKey(key)
+                let report = try? await source.sports()
+                if let window = self?.window {
+                    AlertView.notice(title: report?.catalog?.name ?? SportsCopy.title, message: SportsCopy.catalogSaved(report?.catalog?.account), in: window)
+                }
+            } catch {
+                if let window = self?.window { AlertView.notice(title: SportsCopy.title, message: error.message, in: window) }
+            }
+            self?.busy = false
+            await self?.load()
+            if self?.window != nil { self?.startRefreshing() }
+        }
     }
 
     private func askToAgree() {

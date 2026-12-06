@@ -38,6 +38,22 @@ struct SportsResearchTests {
         #expect(report.checks.first { $0.id == "someday" }?.state == .failed)
     }
 
+    @Test func readsTheCatalogOnlyFromAServerThatSendsIt() throws {
+        #expect(try board().report.catalog == nil, "a server from before 0.10 sends no catalog")
+        let withCatalog = json.replacingOccurrences(of: #""counts":"#, with: #""catalog": {"name": "ThePornDB", "set": true, "account": "owner", "problem": null, "keysPage": "https://theporndb.net/user/api-tokens"}, "counts":"#)
+            .replacingOccurrences(of: #"{"key": "4", "title": "Sports", "chosen": true}"#, with: #"{"key": "3", "title": "Holy Grail", "chosen": true, "kind": "adult"}"#)
+        let report = try JSONDecoder().decode(SportsReport.self, from: Data(withCatalog.utf8))
+        let catalog = try #require(report.catalog)
+        #expect(catalog.isSet && catalog.works && catalog.account == "owner")
+        #expect(catalog.keysPage?.host == "theporndb.net")
+        #expect(report.researchesAdult)
+        #expect(SportsCopy.catalogValue(catalog) == SportsCopy.catalogOn)
+        let refused = SportsCatalog(isSet: true, problem: "ThePornDB does not accept the API key")
+        #expect(!refused.works && SportsCopy.catalogDetail(refused) == "ThePornDB does not accept the API key")
+        #expect(SportsCopy.catalogDetail(SportsCatalog(isSet: false)) == SportsCopy.catalogNotSet)
+        #expect(!(try board().report.researchesAdult))
+    }
+
     @Test func groupsRequirementsInTheOrderAPersonMeetsThem() throws {
         let groups = try board().groups
         #expect(groups.map(\.0) == [.plex, .model, .web, .library])
