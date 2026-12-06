@@ -11,7 +11,7 @@ final class SportsResearchViewController: UICollectionViewController {
     }
 
     private enum Choice: Hashable {
-        case on, schedule, library(String), takeBack(String), catalog, agreement, checkAgain, lookNow
+        case on, schedule, library(String), takeBack(String), agreement, checkAgain, lookNow
     }
 
     private enum Row: Hashable {
@@ -323,7 +323,6 @@ final class SportsResearchViewController: UICollectionViewController {
             if board.report.settings.schedules { rows.append(.choice(.schedule)) }
             rows += board.report.libraries.map { Row.choice(.library($0.key)) }
             rows += board.report.libraries.filter { !$0.chosen && $0.researched > 0 }.map { Row.choice(.takeBack($0.key)) }
-            if let catalog = board.report.catalog, board.report.researchesAdult || catalog.isSet { rows.append(.choice(.catalog)) }
             if board.report.settings.destination != nil { rows.append(.choice(.agreement)) }
             rows += [.choice(.checkAgain), .choice(.lookNow)]
             snapshot.appendItems(rows, toSection: .choices)
@@ -482,10 +481,6 @@ extension SportsResearchViewController {
         case .choice(.takeBack(let key)):
             let library = report.libraries.first { $0.key == key }
             return IconRowContentConfiguration(symbol: "arrow.uturn.backward", symbolColor: .systemRed, title: SportsCopy.takeBackLibrary(library?.title ?? key, files: library?.researched ?? 0), isActionable: true)
-        case .choice(.catalog):
-            guard let catalog = report.catalog else { return nil }
-            return IconRowContentConfiguration(symbol: catalog.problem == nil ? "key" : "exclamationmark.triangle.fill", symbolColor: catalog.problem == nil ? Theme.Color.accent : .systemOrange,
-                                               title: catalog.name, subtitle: SportsCopy.catalogDetail(catalog), value: SportsCopy.catalogValue(catalog), isActionable: true)
         case .choice(.agreement):
             return IconRowContentConfiguration(symbol: report.settings.agreed ? "hand.raised.slash" : "hand.raised", symbolColor: report.settings.agreed ? Theme.Color.labelSecondary : .systemOrange, title: report.settings.agreed ? SportsCopy.withdraw : SportsCopy.agree, isActionable: true)
         case .choice(.checkAgain):
@@ -513,7 +508,7 @@ extension SportsResearchViewController {
         switch dataSource.itemIdentifier(for: indexPath) {
         case .result, .banner: true
         case .pill: mode != .viewer
-        case .choice(.schedule), .choice(.library), .choice(.takeBack), .choice(.catalog), .choice(.agreement), .choice(.checkAgain), .choice(.lookNow): !busy
+        case .choice(.schedule), .choice(.library), .choice(.takeBack), .choice(.agreement), .choice(.checkAgain), .choice(.lookNow): !busy
         default: false
         }
     }
@@ -539,7 +534,6 @@ extension SportsResearchViewController {
             if let library = board.report.libraries.first(where: { $0.key == key }) { toggle(library) }
         case .choice(.takeBack(let key)):
             if let library = board.report.libraries.first(where: { $0.key == key }) { askToTakeBack(library) }
-        case .choice(.catalog): if let catalog = board.report.catalog { offerCatalog(catalog) }
         case .choice(.agreement): board.report.settings.agreed ? change(agree: false) : askToAgree()
         case .choice(.checkAgain): perform { source throws(CompanionError) in try await source.recheckSports() }
         case .choice(.lookNow): perform { source throws(CompanionError) in try await source.runSports() }
@@ -641,69 +635,6 @@ extension SportsResearchViewController {
 
     private func takeBack(_ key: String) {
         perform { source throws(CompanionError) in try await source.undoSports(ratingKey: key) }
-    }
-
-    /// Without a working key, asks for one; with one, offers to replace or forget it.
-    private func offerCatalog(_ catalog: SportsCatalog) {
-        guard catalog.works else { return askForCatalogKey(catalog) }
-        let alert = UIAlertController(title: catalog.name, message: SportsCopy.catalogDetail(catalog), preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: SportsCopy.catalogReplace, style: .default) { [weak self] _ in self?.askForCatalogKey(catalog) })
-        alert.addAction(UIAlertAction(title: SportsCopy.catalogRemove, style: .destructive) { [weak self] _ in self?.askToForgetCatalogKey() })
-        alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
-        present(alert, animated: true)
-    }
-
-    private func askToForgetCatalogKey() {
-        let alert = UIAlertController(title: SportsCopy.catalogRemove, message: SportsCopy.catalogRemoveQuestion, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
-        alert.addAction(UIAlertAction(title: SportsCopy.catalogRemove, style: .destructive) { [weak self] _ in
-            self?.perform { source throws(CompanionError) in try await source.setSportsCatalogKey(nil) }
-        })
-        present(alert, animated: true)
-    }
-
-    /// The key field, with the way to the page where a free account makes one.
-    private func askForCatalogKey(_ catalog: SportsCatalog) {
-        let alert = UIAlertController(title: SportsCopy.catalogPaste, message: SportsCopy.catalogPitch, preferredStyle: .alert)
-        alert.addTextField { field in
-            field.placeholder = SportsCopy.catalogKeyPlaceholder
-            field.isSecureTextEntry = true
-            field.autocorrectionType = .no
-            field.autocapitalizationType = .none
-            field.textContentType = .password
-            field.accessibilityIdentifier = "settings.sports.catalogKey"
-        }
-        if let page = catalog.keysPage {
-            alert.addAction(UIAlertAction(title: SportsCopy.catalogGetKey, style: .default) { _ in UIApplication.shared.open(page) })
-        }
-        alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
-        let save = UIAlertAction(title: SportsCopy.catalogSave, style: .default) { [weak self, weak alert] _ in
-            self?.saveCatalogKey(alert?.textFields?.first?.text ?? "")
-        }
-        alert.addAction(save)
-        alert.preferredAction = save
-        present(alert, animated: true)
-    }
-
-    private func saveCatalogKey(_ typed: String) {
-        let key = typed.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !key.isEmpty, !busy else { return }
-        busy = true
-        applySnapshot()
-        Task { [weak self, source] in
-            do throws(CompanionError) {
-                try await source.setSportsCatalogKey(key)
-                Haptics.success()
-                let report = try? await source.sports()
-                if let self { CompanionPairingFlow.show(SportsCopy.catalogSaved(report?.catalog?.account), from: self) }
-            } catch {
-                Haptics.error()
-                if let self { CompanionPairingFlow.show(error.message, from: self) }
-            }
-            self?.busy = false
-            await self?.load()
-            self?.resumeRefreshingIfShown()
-        }
     }
 
     private func askToAgree() {
