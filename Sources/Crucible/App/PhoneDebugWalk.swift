@@ -15,11 +15,12 @@ import UIKit
 /// The steps:
 /// - `whattowatch` opens What to Watch from Home; `ask=<n>` asks its example n, `ask=<words>` those words (a comma ends a step).
 /// - `show=<rating key>` opens that show's page, `previouslyon` its recap sheet, and `write` has the recap written.
+/// - `video=<rating key>` opens that film's or video's page, where a researched sports event carries its fight card.
 /// - `unseal` reaches for the sealed part of the answer on screen, which opens the paywall.
 /// - `paywall` opens the Crucible Pro sheet over whatever is in front, as the Crucible Pro row of You does.
 /// - `pro` has Crucible Pro arrive for this launch, as after a purchase, so a sealed answer opens where it stands.
 /// - `light` and `dark` pin the appearance for this launch without touching the viewer's setting.
-/// - `scroll` runs the front screen's list to its end and back.
+/// - `scroll` runs the front screen's list to its end and back, and `scroll=<0 to 1>` takes it that far down and stays.
 /// - `clips` opens Clips from Home, `clipnext` moves to the next clip and `clipplay` plays the whole title from the clip's moment.
 /// - `pack` opens Pack for a Trip from Downloads, `packfor=<hours>` chooses how long (3, 6, 12 or 24), `packgo` presses Pack and
 ///   `unpack` deletes every download, so a walk can pack again from empty.
@@ -147,6 +148,9 @@ enum PhoneDebugWalk {
         case "show":
             guard let key = step.argument, let navigation = tabBar.open(.home) else { return false }
             navigation.pushViewController(ShowDetailViewController(api: tabBar.api, showRatingKey: key), animated: true)
+        case "video":
+            guard let key = step.argument, let navigation = tabBar.open(.home) else { return false }
+            navigation.pushViewController(MediaDetailViewController(api: tabBar.api, ratingKey: key, mediaType: "movie"), animated: true)
         case "previouslyon":
             guard let page = front as? ShowDetailViewController, let model = page.model else { return false }
             PreviouslyOnViewController.present(for: model, from: page)
@@ -194,7 +198,7 @@ enum PhoneDebugWalk {
             guard let player = PlayerCoordinator.current else { return false }
             player.close()
         case "scroll":
-            return scroll(front)
+            return scroll(front, to: step.argument.flatMap(Double.init))
         case "clips":
             guard tabBar.open(.home) != nil, let home = tabBar.homeScreen else { return false }
             home.openClips()
@@ -336,10 +340,14 @@ enum PhoneDebugWalk {
 
     /// Runs the largest list on `screen` to its end and back, the way the scroll view animates a jump, so every row on the way
     /// is built at speed.
-    private static func scroll(_ screen: UIViewController) -> Bool {
+    private static func scroll(_ screen: UIViewController, to place: Double?) -> Bool {
         guard let list = lists(in: screen.view).max(by: { $0.bounds.height < $1.bounds.height }) else { return false }
         let top = CGPoint(x: list.contentOffset.x, y: -list.adjustedContentInset.top)
         let end = CGPoint(x: top.x, y: max(top.y, list.contentSize.height - list.bounds.height + list.adjustedContentInset.bottom))
+        if let place {
+            list.setContentOffset(CGPoint(x: top.x, y: top.y + (end.y - top.y) * min(max(place, 0), 1)), animated: true)
+            return true
+        }
         list.setContentOffset(end, animated: true)
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { list.setContentOffset(top, animated: true) }
         return true
