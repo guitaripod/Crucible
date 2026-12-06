@@ -35,6 +35,11 @@ class LibraryGridViewController: UIViewController {
     private var serverState: ServerStateFollower?
     private var playerCoordinator: PlayerCoordinator?
     private lazy var mediaDrag = MediaDragSource { [weak self] indexPath in self?.media(at: indexPath) }
+    private lazy var selection = LibrarySelection(api: api, host: self)
+    /// What Library Research made of each file, by rating key, once the paired Crucible Server said; empty for a library it
+    /// does not research.
+    private var research: [String: ResearchState] = [:]
+    private var researchTask: Task<Void, Never>?
 
     private lazy var optionsItem: UIBarButtonItem = {
         let item = UIBarButtonItem(image: LibraryGridOptions.optionsImage(filtering: false), menu: nil)
@@ -129,6 +134,47 @@ class LibraryGridViewController: UIViewController {
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         recordBrowseIfShowingItems()
+        loadResearch()
+        if ServerOwnership.isOwner() {
+            CleanupReports.shared.warm(sectionId: sectionId, matchesTitles: matchesTitles, api: api, research: CompanionClient.paired())
+        }
+    }
+
+    /// Asks the paired Crucible Server what research made of this library, for the owner only, once per visit unless
+    /// `again`; a server that does not research it leaves research's tools out.
+    private func loadResearch(again: Bool = false) {
+        guard ServerOwnership.isOwner(), researchTask == nil, again || research.isEmpty, let client = CompanionClient.paired() else { return }
+        let section = sectionId
+        researchTask = Task { [weak self] in
+            let states = (try? await client.researchStates(library: section)) ?? []
+            guard let self else { return }
+            research = Dictionary(states.map { ($0.ratingKey, $0) }) { first, _ in first }
+            researchTask = nil
+        }
+    }
+
+    var isSelecting: Bool { selection.isActive }
+
+    /// Whether an agent matches the library's titles, which its host sets; Clean Up then lists those it could not.
+    var matchesTitles = true
+
+    /// Starts picking titles, from a menu.
+    func beginSelection() {
+        selection.begin()
+    }
+
+    /// Opens the owner's Clean Up of this library.
+    func openCleanUp() {
+        navigationController?.pushViewController(CleanupViewController(api: api, sectionId: sectionId, title: title ?? "", kind: kind,
+                                                                       matchesTitles: matchesTitles) { [weak self] in
+            self?.libraryChanged()
+        }, animated: true)
+    }
+
+    /// Something changed the library on the server: the loaded pages and research are read again.
+    private func libraryChanged() {
+        model.reloadLoadedPages(anchor: firstVisibleGridIndex)
+        loadResearch(again: true)
     }
 
     /// The tour's "Browse a library" step: a grid with titles in it is on screen.
@@ -139,6 +185,7 @@ class LibraryGridViewController: UIViewController {
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        selection.end()
         model.disappear()
         if let downloadObserver {
             DownloadManager.shared.removeObserver(downloadObserver)
@@ -286,6 +333,7 @@ class LibraryGridViewController: UIViewController {
             }
             var config = RecentlyWatchedActions.posterConfiguration(for: item, kind: kind)
             config.artworkAspect = artworkAspect
+            config.isPickable = false
             cell.contentConfiguration = config
         }
 
@@ -747,7 +795,8 @@ class LibraryGridViewController: UIViewController {
         model.setWatched(ratingKey: item.id, watched: watched)
     }
 
-    private func contextMenu(for item: PlexMetadata) -> UIMenu {
+    /// A poster's menu: its own actions, then Select, Add to Playlist and the owner's tools.
+    private func contextMenu(for item: PlexMetadata, at indexPath: IndexPath) -> UIMenu {
         var elements: [UIMenuElement] = LibraryItemAction.grid(for: item, kind: kind).map { action in
             action.menuAction { [weak self] in
                 self?.perform(action, on: item)
@@ -756,7 +805,15 @@ class LibraryGridViewController: UIViewController {
         if kind == .movie {
             elements.insert(DownloadMenu.action(for: item), at: elements.count - 1)
         }
-        return UIMenu(children: elements)
+        var more: [UIMenuElement] = [UIAction(title: SelectionCopy.select, image: UIImage(systemName: "checkmark.circle")) { [weak self] _ in
+            self?.selection.begin(with: indexPath)
+        }]
+        if item.isPlaylistable { more.append(PlaylistMenu.addMenu(for: [item], api: api, host: self)) }
+        if let manage = ManageMenus.itemMenu(for: item, api: api, host: self, researched: research[item.id] != nil, leavesScreenWhenDeleted: false,
+                                             reload: { [weak self] in self?.libraryChanged() }) {
+            more.append(manage)
+        }
+        return UIMenu(children: [UIMenu(options: .displayInline, children: elements), UIMenu(options: .displayInline, children: more)])
     }
 
     private func perform(_ action: LibraryItemAction, on item: PlexMetadata) {
@@ -781,7 +838,20 @@ extension LibraryGridViewController: UICollectionViewDelegate {
     }
 
     func collectionView(_ collectionView: UICollectionView, shouldSelectItemAt indexPath: IndexPath) -> Bool {
-        dataSource.itemIdentifier(for: indexPath) != .header
+        guard collectionView.isEditing else { return dataSource.itemIdentifier(for: indexPath) != .header }
+        return selectableItem(at: indexPath) != nil
+    }
+
+    func collectionView(_ collectionView: UICollectionView, shouldBeginMultipleSelectionInteractionAt indexPath: IndexPath) -> Bool {
+        selectableItem(at: indexPath) != nil
+    }
+
+    func collectionView(_ collectionView: UICollectionView, didBeginMultipleSelectionInteractionAt indexPath: IndexPath) {
+        selection.begin()
+    }
+
+    func collectionView(_ collectionView: UICollectionView, didDeselectItemAt indexPath: IndexPath) {
+        if selection.isActive { selection.update() }
     }
 
     func collectionView(_ collectionView: UICollectionView, canFocusItemAt indexPath: IndexPath) -> Bool {
@@ -789,6 +859,11 @@ extension LibraryGridViewController: UICollectionViewDelegate {
     }
 
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
+        if selection.isActive {
+            Haptics.selection()
+            selection.update()
+            return
+        }
         collectionView.deselectItem(at: indexPath, animated: true)
         switch dataSource.itemIdentifier(for: indexPath) {
         case .media(let id):
@@ -812,12 +887,12 @@ extension LibraryGridViewController: UICollectionViewDelegate {
         contextMenuConfigurationForItemsAt indexPaths: [IndexPath],
         point: CGPoint
     ) -> UIContextMenuConfiguration? {
-        guard let indexPath = indexPaths.first else { return nil }
+        guard !selection.isActive, let indexPath = indexPaths.first else { return nil }
         switch dataSource.itemIdentifier(for: indexPath) {
         case .media(let id):
             guard let item = model.item(withId: id) else { return nil }
             return UIContextMenuConfiguration(actionProvider: { [weak self] _ in
-                self?.contextMenu(for: item).addingNewWindow(for: item)
+                self?.contextMenu(for: item, at: indexPath).addingNewWindow(for: item)
             })
         case .recent(let id):
             guard let item = model.recentItem(withId: id) else { return nil }
@@ -849,5 +924,46 @@ extension LibraryGridViewController: UICollectionViewDataSourcePrefetching {
         guard let section = dataSource.snapshot().indexOfSection(.grid),
               let furthest = indexPaths.filter({ $0.section == section }).map(\.item).max() else { return }
         model.loadNextPageIfNeeded(near: furthest)
+    }
+}
+
+extension LibraryGridViewController: LibrarySelectionHosting {
+    var selectionCollectionView: UICollectionView { collectionView }
+
+    func selectableItem(at indexPath: IndexPath) -> PlexMetadata? {
+        guard case .media(let id) = dataSource.itemIdentifier(for: indexPath) else { return nil }
+        return model.item(withId: id)
+    }
+
+    var selectableTotal: Int { model.pager.titleCount }
+
+    func loadAllSelectable(_ done: @escaping @MainActor ([IndexPath]) -> Void) {
+        let pager = model.pager
+        guard pager.serverOffset < pager.totalSize else {
+            done(gridIndexPaths)
+            return
+        }
+        model.fetchPage(offset: pager.serverOffset, size: pager.totalSize - pager.serverOffset) { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                applySnapshot()
+                done(gridIndexPaths)
+            }
+        }
+    }
+
+    /// Every title cell's index path.
+    private var gridIndexPaths: [IndexPath] {
+        guard let section = dataSource.snapshot().indexOfSection(.grid) else { return [] }
+        return (0..<collectionView.numberOfItems(inSection: section)).map { IndexPath(item: $0, section: section) }
+    }
+
+    var selectionHasResearch: Bool { !research.isEmpty }
+
+    var selectionBarHost: UIViewController { parent as? LibraryViewController ?? self }
+
+    func selectionDidFinish(_ action: LibraryBatchAction, items: [PlexMetadata]) {
+        CleanupReports.shared.changed(sectionId: sectionId, api: api, by: action.cleanupChange(for: items))
+        libraryChanged()
     }
 }

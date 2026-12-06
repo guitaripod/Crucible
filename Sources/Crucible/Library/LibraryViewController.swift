@@ -111,12 +111,12 @@ final class LibraryViewController: UIViewController, LibraryGridHosting {
         sections = LibrarySection.sections(in: container)
         let shown = pinnedSectionID.map { id in sections.filter { $0.id == id } } ?? sections
         libraries = shown.map { section in
-            switch section.kind {
-            case .movie:
-                return Library(title: section.title, kind: .movie, grid: MovieGridViewController(api: api, sectionId: section.id))
-            case .show:
-                return Library(title: section.title, kind: .show, grid: ShowGridViewController(api: api, sectionId: section.id))
-            }
+            let grid: LibraryGridViewController = section.kind == .movie
+                ? MovieGridViewController(api: api, sectionId: section.id)
+                : ShowGridViewController(api: api, sectionId: section.id)
+            grid.matchesTitles = section.matchesTitles
+            grid.title = section.title
+            return Library(title: section.title, kind: section.kind, grid: grid)
         }
         currentIndex = 0
         MidgarLog.info("Library sections loaded: \(libraries.map(\.title).joined(separator: ", "))", category: .ui)
@@ -166,6 +166,7 @@ final class LibraryViewController: UIViewController, LibraryGridHosting {
     /// The library's own rooms at the foot of a vertical bar: its folders and its collections, one press each, while the
     /// sort and grid menus keep the top. Across the screen the same items stay in the navigation bar.
     private func updateBarChrome() {
+        guard currentChild?.isSelecting != true else { return }
         let vertical = VerticalBar.isPresent(in: traitCollection)
         navigationItem.rightBarButtonItems = vertical ? [optionsItem, gridSizeItem] : [optionsItem, gridSizeItem, foldersItem]
         VerticalBar.show(vertical ? [collectionsItem, foldersItem] : nil, on: self)
@@ -197,11 +198,16 @@ final class LibraryViewController: UIViewController, LibraryGridHosting {
         let folders = UIAction(title: String(localized: "Browse Folders"), image: UIImage(systemName: "folder")) { [weak self] _ in
             self?.currentChild?.openFolderBrowser()
         }
+        let select = UIAction(title: SelectionCopy.select, image: UIImage(systemName: "checkmark.circle")) { [weak self] _ in
+            self?.currentChild?.beginSelection()
+        }
         var children: [UIMenuElement] = [
             UIMenu(options: .displayInline, children: switcher),
-            UIMenu(options: .displayInline, children: [collections, folders]),
+            UIMenu(options: .displayInline, children: [collections, folders, select]),
         ]
-        if let section = currentSection, let manage = ManageMenus.libraryMenu(sectionId: section.id, api: api, host: self) {
+        if let section = currentSection, let manage = ManageMenus.libraryMenu(sectionId: section.id, api: api, host: self, cleanUp: { [weak self] in
+            self?.currentChild?.openCleanUp()
+        }) {
             children.append(UIMenu(options: .displayInline, children: [manage]))
         }
         return UIMenu(children: children)

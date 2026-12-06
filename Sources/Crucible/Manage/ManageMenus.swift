@@ -6,8 +6,12 @@ import MidgarCore
 /// The server owner's tools in a title's and a library's menus. Nobody else sees them: the server would refuse them anyway.
 @MainActor
 enum ManageMenus {
-    /// Refresh, analyze, fix the match, edit the details, pick artwork or delete a title.
-    static func itemMenu(for item: PlexMetadata, api: APIClient, host: UIViewController, reload: @escaping @MainActor () -> Void) -> UIMenu? {
+    /// Refresh, analyze, fix the match, edit the details, pick artwork, research again or take research back (`researched`,
+    /// for a file Library Research has seen), split or trim a title kept in several files, or delete a title.
+    /// `leavesScreenWhenDeleted` is for a title's own page, which has nothing left to show once the title is gone; a grid
+    /// reloads instead.
+    static func itemMenu(for item: PlexMetadata, api: APIClient, host: UIViewController, researched: Bool = false, leavesScreenWhenDeleted: Bool = true,
+                         reload: @escaping @MainActor () -> Void) -> UIMenu? {
         guard ServerOwnership.isOwner(), ["movie", "show", "season", "episode"].contains(item.mediaType) else { return nil }
         let key = item.id
         var actions: [UIMenuElement] = [
@@ -44,19 +48,49 @@ enum ManageMenus {
                 host.present(UINavigationController(rootViewController: picker), animated: true)
             }
         })
-        let delete = UIAction(title: ManageCopy.delete, image: UIImage(systemName: "trash"), attributes: .destructive) { _ in
-            confirmDelete(item, api: api, host: host)
+        if researched {
+            actions.append(UIAction(title: LibraryBatchAction.researchAgain.title, image: UIImage(systemName: LibraryBatchAction.researchAgain.symbol)) { _ in
+                run(host: host, reloadAfter: .seconds(2), reload: reload) { try await research { try await $0.redoSports(ratingKey: key) } }
+            })
+            actions.append(UIAction(title: LibraryBatchAction.takeBack.title, image: UIImage(systemName: LibraryBatchAction.takeBack.symbol)) { _ in
+                confirm(title: LibraryBatchAction.takeBack.title, message: SportsCopy.takeBackQuestion, action: LibraryBatchAction.takeBack.title,
+                        destructive: false, host: host) {
+                    run(host: host, reloadAfter: .seconds(2), reload: reload) { try await research { try await $0.undoSports(ratingKey: key) } }
+                }
+            })
         }
+        var removals: [UIMenuElement] = []
+        if (item.Media?.count ?? 0) > 1 {
+            actions.append(UIAction(title: CleanupCopy.split, image: UIImage(systemName: "square.split.2x1")) { _ in
+                run(host: host, reloadAfter: .seconds(1), reload: reload) { try await LibraryManagement.split(ratingKey: key, api: api) }
+            })
+            removals.append(UIAction(title: CleanupCopy.keepBest, image: UIImage(systemName: "square.stack.3d.down.right"), attributes: .destructive) { _ in
+                confirm(title: CleanupCopy.keepBest, message: CleanupCopy.keepBestMessage(item),
+                        action: String(localized: "Delete", comment: "Button that confirms deleting a title from the server"), host: host) {
+                    run(host: host, reloadAfter: .seconds(1), reload: reload) { try await LibraryCleanup.keepBestVersion(of: item, api: api) }
+                }
+            })
+        }
+        removals.append(UIAction(title: ManageCopy.delete, image: UIImage(systemName: "trash"), attributes: .destructive) { _ in
+            confirmDelete(item, api: api, host: host, leavesScreen: leavesScreenWhenDeleted, reload: reload)
+        })
         return UIMenu(title: ManageCopy.menuTitle, image: UIImage(systemName: "wrench.and.screwdriver"), children: [
             UIMenu(options: .displayInline, children: actions),
-            UIMenu(options: .displayInline, children: [delete]),
+            UIMenu(options: .displayInline, children: removals),
         ])
     }
 
-    /// Scan, refresh, analyze and empty the trash of a library.
-    static func libraryMenu(sectionId: String, api: APIClient, host: UIViewController) -> UIMenu? {
+    /// Sends `work` to the paired Crucible Server, or fails as unpaired when there is none.
+    private static func research(_ work: (CompanionClient) async throws -> Void) async throws {
+        guard let client = CompanionClient.paired() else { throw CompanionError.notPaired }
+        try await work(client)
+    }
+
+    /// Clean Up (when the screen offers it), scan, refresh, analyze and empty the trash of a library.
+    static func libraryMenu(sectionId: String, api: APIClient, host: UIViewController, cleanUp: (@MainActor () -> Void)? = nil) -> UIMenu? {
         guard ServerOwnership.isOwner() else { return nil }
-        return UIMenu(title: ManageCopy.menuTitle, image: UIImage(systemName: "wrench.and.screwdriver"), children: [
+        let cleanUpAction = cleanUp.map { open in UIAction(title: CleanupCopy.title, image: UIImage(systemName: "sparkles")) { _ in open() } }
+        return UIMenu(title: ManageCopy.menuTitle, image: UIImage(systemName: "wrench.and.screwdriver"), children: (cleanUpAction.map { [$0] } ?? []) + [
             UIAction(title: ManageCopy.scanLibrary, image: UIImage(systemName: "arrow.triangle.2.circlepath")) { _ in
                 run(host: host) { try await LibraryManagement.scan(sectionId: sectionId, force: false, api: api) }
             },
@@ -101,18 +135,24 @@ enum ManageMenus {
         }
     }
 
-    static func confirm(title: String, message: String, action: String, host: UIViewController, then: @escaping @MainActor () -> Void) {
+    static func confirm(title: String, message: String, action: String, destructive: Bool = true, host: UIViewController,
+                        then: @escaping @MainActor () -> Void) {
         let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: action, style: .destructive) { _ in then() })
+        alert.addAction(UIAlertAction(title: action, style: destructive ? .destructive : .default) { _ in then() })
         alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
         host.present(alert, animated: true)
     }
 
-    private static func confirmDelete(_ item: PlexMetadata, api: APIClient, host: UIViewController) {
+    private static func confirmDelete(_ item: PlexMetadata, api: APIClient, host: UIViewController, leavesScreen: Bool,
+                                      reload: @escaping @MainActor () -> Void) {
         confirm(title: ManageCopy.delete, message: ManageCopy.deleteMessage(item.title), action: String(localized: "Delete", comment: "Button that confirms deleting a title from the server"), host: host) {
             run(host: host) {
                 try await LibraryManagement.delete(ratingKey: item.id, api: api)
-                host.navigationController?.popViewController(animated: true)
+                if leavesScreen {
+                    host.navigationController?.popViewController(animated: true)
+                } else {
+                    reload()
+                }
             }
         }
     }

@@ -25,12 +25,18 @@ struct PosterContentConfiguration: UIContentConfiguration, Hashable {
     var isDimmed: Bool = false
     var showPlayButton: Bool = false
     var onQuickPlay: (() -> Void)?
+    /// While its grid picks titles, whether this one is picked (a filled check and an accent rim); nil otherwise. The
+    /// cell's editing and selected state set it.
+    var selection: Bool?
+    /// Whether the title can be picked when its grid picks titles; a card that cannot (a rail above the grid) dims instead and
+    /// offers no play button meanwhile.
+    var isPickable = true
 
     static func == (lhs: PosterContentConfiguration, rhs: PosterContentConfiguration) -> Bool {
         lhs.posterPath == rhs.posterPath && lhs.posterURL == rhs.posterURL && lhs.artworkAspect == rhs.artworkAspect && lhs.title == rhs.title && lhs.subtitle == rhs.subtitle
             && lhs.progress == rhs.progress && lhs.isUnwatched == rhs.isUnwatched
             && lhs.unwatchedCount == rhs.unwatchedCount && lhs.badgeText == rhs.badgeText && lhs.isDownloaded == rhs.isDownloaded
-            && lhs.isDimmed == rhs.isDimmed && lhs.showPlayButton == rhs.showPlayButton
+            && lhs.isDimmed == rhs.isDimmed && lhs.showPlayButton == rhs.showPlayButton && lhs.selection == rhs.selection && lhs.isPickable == rhs.isPickable
     }
 
     func hash(into hasher: inout Hasher) {
@@ -46,6 +52,7 @@ struct PosterContentConfiguration: UIContentConfiguration, Hashable {
         hasher.combine(isDownloaded)
         hasher.combine(isDimmed)
         hasher.combine(showPlayButton)
+        hasher.combine(selection)
     }
 
     func makeContentView() -> UIView & UIContentView {
@@ -53,7 +60,17 @@ struct PosterContentConfiguration: UIContentConfiguration, Hashable {
     }
 
     func updated(for state: UIConfigurationState) -> PosterContentConfiguration {
-        self
+        guard let cell = state as? UICellConfigurationState else { return self }
+        var updated = self
+        guard isPickable else {
+            if cell.isEditing {
+                updated.isDimmed = true
+                updated.showPlayButton = false
+            }
+            return updated
+        }
+        updated.selection = cell.isEditing ? cell.isSelected : nil
+        return updated
     }
 }
 
@@ -71,6 +88,7 @@ final class PosterContentView: UIView, UIContentView {
     private let countLabel = UILabel()
     private let downloadChip = Glass.effectView(fallback: .systemThinMaterialDark)
     private let playChip = UIButton()
+    private let selectionMark = UIImageView()
     private let titleLabel = UILabel()
     private let subtitleLabel = UILabel()
     private let captionStack = UIStackView()
@@ -158,7 +176,15 @@ final class PosterContentView: UIView, UIContentView {
         mainStack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(mainStack)
 
-        [imageView, placeholderView, progressBar, unwatchedDot, countPill, downloadChip, playChip].forEach {
+        selectionMark.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 22, weight: .semibold)
+        selectionMark.contentMode = .center
+        selectionMark.layer.shadowColor = UIColor.black.cgColor
+        selectionMark.layer.shadowOpacity = 0.45
+        selectionMark.layer.shadowRadius = 3
+        selectionMark.layer.shadowOffset = .zero
+        selectionMark.isHidden = true
+
+        [imageView, placeholderView, progressBar, unwatchedDot, countPill, downloadChip, playChip, selectionMark].forEach {
             $0.translatesAutoresizingMaskIntoConstraints = false
             cardView.addSubview($0)
         }
@@ -207,6 +233,11 @@ final class PosterContentView: UIView, UIContentView {
             downloadChip.bottomAnchor.constraint(equalTo: cardView.bottomAnchor, constant: -10),
             downloadChip.widthAnchor.constraint(equalToConstant: 22),
             downloadChip.heightAnchor.constraint(equalToConstant: 22),
+
+            selectionMark.topAnchor.constraint(equalTo: cardView.topAnchor, constant: 6),
+            selectionMark.trailingAnchor.constraint(equalTo: cardView.trailingAnchor, constant: -6),
+            selectionMark.widthAnchor.constraint(equalToConstant: 28),
+            selectionMark.heightAnchor.constraint(equalToConstant: 28),
 
             playChip.trailingAnchor.constraint(equalTo: cardView.trailingAnchor, constant: -6),
             playChip.bottomAnchor.constraint(equalTo: cardView.bottomAnchor, constant: -10),
@@ -283,6 +314,7 @@ final class PosterContentView: UIView, UIContentView {
         playChip.isHidden = !config.showPlayButton
         cardView.alpha = config.isDimmed ? 0.4 : 1
         titleLabel.alpha = config.isDimmed ? 0.65 : 1
+        applySelection(config.selection)
 
         accessibilityLabel = Self.spokenDescription(for: config)
 
@@ -309,6 +341,21 @@ final class PosterContentView: UIView, UIContentView {
             guard !Task.isCancelled, let self, let image else { return }
             self.show(image)
         }
+    }
+
+    /// A picked title wears a filled check and an accent rim; one not picked an empty ring, so the whole grid reads as
+    /// choosable. The corner badges step aside for the mark.
+    private func applySelection(_ selection: Bool?) {
+        selectionMark.isHidden = selection == nil
+        cardView.layer.borderWidth = selection == true ? 3 : 1
+        cardView.layer.borderColor = (selection == true ? Theme.Color.accent : Theme.Color.artHairline).cgColor
+        accessibilityTraits = selection == true ? [.button, .selected] : .button
+        guard let selection else { return }
+        unwatchedDot.isHidden = true
+        countPill.isHidden = true
+        playChip.isHidden = true
+        selectionMark.image = UIImage(systemName: selection ? "checkmark.circle.fill" : "circle")
+        selectionMark.tintColor = selection ? Theme.Color.accent : .white
     }
 
     /// Gives the card `aspect`, keeping the constraint when the shape is unchanged; the artwork always fills the card.
