@@ -9,14 +9,17 @@ package struct DemoEndpoint: Equatable, Sendable {
     package var machineIdentifier: String
     package var serverName: String
     package var accountName: String
+    /// The rating key of the library's fight night, the video its stand-in Crucible Server keeps a fight card for.
+    package var fightNight: String?
 
-    package init(serverURL: URL, plexTVURL: URL, token: String, machineIdentifier: String, serverName: String, accountName: String) {
+    package init(serverURL: URL, plexTVURL: URL, token: String, machineIdentifier: String, serverName: String, accountName: String, fightNight: String? = nil) {
         self.serverURL = serverURL
         self.plexTVURL = plexTVURL
         self.token = token
         self.machineIdentifier = machineIdentifier
         self.serverName = serverName
         self.accountName = accountName
+        self.fightNight = fightNight
     }
 }
 
@@ -86,6 +89,7 @@ package final class DemoMode {
         access.useDemoProWeek(false)
         access.useDemoProWeek(true)
         access.setDemoUnlocked(true)
+        SportsCards.forget()
         DemoTour.shared.begin()
         MidgarLog.notice("Demo started", category: .lifecycle)
         notify()
@@ -120,6 +124,7 @@ package final class DemoMode {
         forgetDemoState()
         await provider?.stop()
         endpoint = nil
+        SportsCards.forget()
         DemoTour.shared.reset()
         AccountSessionReset.signOut(collaborators)
         MidgarLog.notice("Demo left", category: .lifecycle)

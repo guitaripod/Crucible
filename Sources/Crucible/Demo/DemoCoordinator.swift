@@ -4,6 +4,13 @@ import CrucibleDesign
 import MidgarCore
 @preconcurrency import UIKit
 
+extension DemoCrucibleServer {
+    /// The demo's Crucible Server with this iPhone or iPad among its paired devices.
+    static var shownOverview: CrucibleServerOverview {
+        overview(deviceName: UIDevice.current.name, platform: UIDevice.current.userInterfaceIdiom == .pad ? "ipados" : "ios") // duo-audit:ignore names the device to the demo's server, not layout
+    }
+}
+
 /// Runs the iPhone side of the demo that no single screen owns: the welcome sheet after the first entry, the tour's "Show me" jumps,
 /// the soft paywall that waits for a quiet screen, and leaving the demo.
 @MainActor
@@ -19,6 +26,7 @@ final class DemoCoordinator {
 
     func install() {
         DemoTour.shared.onFinale = { [weak self] in self?.finaleIsDue() }
+        DemoTour.shared.hasSidebar = UIDevice.current.userInterfaceIdiom == .phone // duo-audit:ignore which devices have the sidebar that slides over the tabs, not layout
         trackKeyboard()
     }
 
@@ -53,7 +61,9 @@ final class DemoCoordinator {
         switch step {
         case .play: playHighlightedTitle(in: tabBar)
         case .browse: tabBar.open(.library)
+        case .sidebar: openSidebar(in: tabBar)
         case .search: searchForSample(in: tabBar)
+        case .fightCard: openFightNight(in: tabBar)
         case .whatToWatch: openWhatToWatch(in: tabBar)
         case .statistics: openStatistics(in: tabBar, showingPoster: false)
         case .poster: openStatistics(in: tabBar, showingPoster: true)
@@ -71,6 +81,18 @@ final class DemoCoordinator {
         guard let query = DemoPhoneSearchSample.query(fromTitles: tabBar.homeScreen?.sampleTitles ?? []),
               let search = navigation?.topViewController as? SearchViewController else { return }
         search.run(sample: query)
+    }
+
+    /// Home's first screen with the sidebar sliding over it, where the swipe that opens it would start.
+    private func openSidebar(in tabBar: TabBarController) {
+        tabBar.open(.home)
+        tabBar.homeSidebar.open()
+    }
+
+    /// The page of the demo library's fight night, which shows its fight card under the buttons.
+    private func openFightNight(in tabBar: TabBarController) {
+        guard let key = DemoCrucibleServer.fightNight else { return }
+        tabBar.openMedia(ratingKey: key, mediaType: "movie")
     }
 
     private func openWhatToWatch(in tabBar: TabBarController) {

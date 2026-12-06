@@ -17,10 +17,10 @@ struct DemoPhoneTourTests {
     }
 
     @Test func progressCountsOnlyTheStepsOfThePlatform() {
-        #expect(DemoPhoneTourPlan.progress(steps: steps, completed: []) == "0 of 6 done")
-        #expect(DemoPhoneTourPlan.progress(steps: steps, completed: [.play, .poster]) == "2 of 6 done")
+        #expect(DemoPhoneTourPlan.progress(steps: steps, completed: []) == "0 of 7 done")
+        #expect(DemoPhoneTourPlan.progress(steps: steps, completed: [.play, .poster]) == "2 of 7 done")
         let tv = DemoTourStep.listed(isTV: true)
-        #expect(DemoPhoneTourPlan.progress(steps: tv, completed: [.play, .poster]) == "1 of 4 done")
+        #expect(DemoPhoneTourPlan.progress(steps: tv, completed: [.play, .poster]) == "1 of 5 done")
     }
 
     @Test func eachRowSpeaksItsStateToVoiceOver() {

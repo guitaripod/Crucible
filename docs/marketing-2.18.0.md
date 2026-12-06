@@ -18,6 +18,10 @@ repository, and the list at the end says what each of them waits on.
 Not claimed: a fight card without Crucible Server, and real promotions by name. The store art shows the mock
 library's invented "Apex 41" night; no real fighter, photo or promotion's mark appears in it.
 
+The demo shows both without a server, which is also how App Review can see them: its library has a Sports section
+with the "Apex 41" night and its card on every platform, the tour has a "See a fight card" step, and on iPhone the
+tour's "Open the sidebar" step opens the sidebar with the demo's Crucible Server in it and its page behind it.
+
 Both headline claims need a Crucible Server release before they are true for anyone but me: the latest published
 server is 0.8.0, the fight card endpoint arrived in 0.9.0 and the one-scan setup in 0.12.0.
 

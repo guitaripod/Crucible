@@ -6,7 +6,7 @@ import CrucibleStatsUI
 /// Settings › Crucible Server once paired, the server at a glance: whether it answers and with which model, its tallies
 /// as tiles, what it does for this device, Library Research, the devices paired with it (the owner unpairs any of them),
 /// its details, and the way to unpair this device. Unpaired, it is one row into the guided setup, which `entry()` opens
-/// in its place.
+/// in its place. In the demo it shows the demo's stand-in server, with a note in place of the ways to change one.
 final class CompanionViewController: UICollectionViewController {
     private enum Section: Hashable {
         case setup, status, stats, features, devices, details, manage
@@ -33,8 +33,15 @@ final class CompanionViewController: UICollectionViewController {
         super.init(collectionViewLayout: UICollectionViewLayout())
     }
 
-    /// The screen a way into Crucible Server opens: the guided setup until this device is paired, the server's page after.
+    /// The screen a way into Crucible Server opens: the guided setup until this device is paired, the server's page after,
+    /// and in the demo the page of its stand-in.
     static func entry() -> UIViewController {
+        DemoCrucibleServer.isShown ? CompanionViewController() : invited()
+    }
+
+    /// The screen an invitation to set Crucible Server up opens: the guided setup, or the server's page when this device was
+    /// paired since the invitation was drawn. The demo's stand-in is no pairing, so an invitation staged there still sets up.
+    static func invited() -> UIViewController {
         CompanionStore.current() == nil ? CompanionSetupViewController() : CompanionViewController()
     }
 
@@ -82,7 +89,7 @@ final class CompanionViewController: UICollectionViewController {
             guard section != .stats else { return Self.tileSection(environment) }
             var config = UICollectionLayoutListConfiguration.wellRows()
             config.headerMode = Self.header(for: section, paired: self?.isPaired ?? false) == nil ? .none : .supplementary
-            config.footerMode = Self.footer(for: section, paired: self?.isPaired ?? false) == nil ? .none : .supplementary
+            config.footerMode = self?.footer(for: section) == nil ? .none : .supplementary
             config.trailingSwipeActionsConfigurationProvider = { [weak self] indexPath in self?.swipeActions(at: indexPath) }
             let list = NSCollectionLayoutSection.list(using: config, layoutEnvironment: environment)
             Theme.centerReadable(list, environment)
@@ -106,7 +113,10 @@ final class CompanionViewController: UICollectionViewController {
         return section
     }
 
-    private var isPaired: Bool { CompanionStore.current() != nil }
+    private var isPaired: Bool { CompanionStore.current() != nil || showsDemo }
+
+    /// Whether the page shows the demo's stand-in, which nothing on it can change.
+    private var showsDemo: Bool { DemoCrucibleServer.isShown }
 
     private static func header(for section: Section, paired: Bool) -> String? {
         switch section {
@@ -118,9 +128,12 @@ final class CompanionViewController: UICollectionViewController {
         }
     }
 
-    private static func footer(for section: Section, paired: Bool) -> String? {
+    /// What a section says under its rows: how an Apple TV joins under the ways to manage the server, and in the demo
+    /// that the server is the demo's under everything it shows.
+    private func footer(for section: Section) -> String? {
         switch section {
         case .manage: CompanionCopy.addAppleTV
+        case .details where showsDemo: DemoCrucibleServer.note
         default: nil
         }
     }
@@ -163,7 +176,7 @@ final class CompanionViewController: UICollectionViewController {
         let footer = UICollectionView.SupplementaryRegistration<UICollectionViewListCell>(elementKind: UICollectionView.elementKindSectionFooter) { [weak self] cell, _, indexPath in
             guard let self, let section = dataSource.sectionIdentifier(for: indexPath.section) else { return }
             var content = UIListContentConfiguration.groupedFooter().textSized()
-            content.text = Self.footer(for: section, paired: isPaired)
+            content.text = footer(for: section)
             content.textProperties.font = Theme.Font.caption1Regular
             content.textProperties.color = Theme.Color.labelSecondary
             cell.contentConfiguration = content
@@ -207,7 +220,7 @@ final class CompanionViewController: UICollectionViewController {
             return content
         case .feature(let id):
             guard let feature = overview?.features.first(where: { $0.id == id }) else { return IconRowContentConfiguration(symbol: "circle", title: "") }
-            let opens = id == Self.researchFeature
+            let opens = id == Self.researchFeature && !showsDemo
             var content = IconRowContentConfiguration(symbol: feature.symbol, title: feature.title,
                                                       subtitle: opens ? overview?.sportsSummary ?? ProFeature.sportsResearch.summary : nil,
                                                       value: feature.isOn ? ServerOverviewCopy.on : ServerOverviewCopy.off, isActionable: opens)
@@ -235,6 +248,7 @@ final class CompanionViewController: UICollectionViewController {
 
     private func accessories(for row: Row) -> [UICellAccessory] {
         switch row {
+        case .feature(Self.researchFeature) where showsDemo: []
         case .setUp, .feature(Self.researchFeature): [.disclosureIndicator()]
         case .copyAddress: [.customView(configuration: .init(customView: UIImageView(image: UIImage(systemName: "doc.on.doc")), placement: .trailing()))]
         default: []
@@ -287,8 +301,10 @@ final class CompanionViewController: UICollectionViewController {
                     snapshot.appendItems(details.map { .detail($0.id) }, toSection: .details)
                 }
             }
-            snapshot.appendSections([.manage])
-            snapshot.appendItems((overview?.hello?.addresses?.isEmpty == false ? [.copyAddress] : []) + [.unpair], toSection: .manage)
+            if !showsDemo {
+                snapshot.appendSections([.manage])
+                snapshot.appendItems((overview?.hello?.addresses?.isEmpty == false ? [.copyAddress] : []) + [.unpair], toSection: .manage)
+            }
         }
         snapshot.reconfigureItems(snapshot.itemIdentifiers)
         dataSource.apply(snapshot, animatingDifferences: false)
@@ -297,6 +313,7 @@ final class CompanionViewController: UICollectionViewController {
     /// Asks the server for its overview now and every little while the screen shows; a pairing that went away shows the
     /// setup again.
     private func reload(force: Bool) {
+        guard !showsDemo else { return showDemoServer() }
         guard let server = CompanionStore.current() else {
             overview = nil
             refreshing?.cancel()
@@ -322,11 +339,20 @@ final class CompanionViewController: UICollectionViewController {
         }
     }
 
+    /// The demo's stand-in as it stands now: there is nothing to ask and nothing to wait for.
+    private func showDemoServer() {
+        refreshing?.cancel()
+        refreshing = nil
+        overview = DemoCrucibleServer.shownOverview
+        applySnapshot()
+        collectionView.refreshControl?.endRefreshing()
+    }
+
     // MARK: - Actions
 
     override func collectionView(_ collectionView: UICollectionView, shouldHighlightItemAt indexPath: IndexPath) -> Bool {
         switch dataSource.itemIdentifier(for: indexPath) {
-        case .feature(Self.researchFeature): true
+        case .feature(Self.researchFeature): !showsDemo
         case .status, .stat, .feature, .detail, nil: false
         case .device(let id): overview?.devices.first { $0.id == id }.map(removable) ?? false
         default: true
@@ -338,7 +364,7 @@ final class CompanionViewController: UICollectionViewController {
         switch dataSource.itemIdentifier(for: indexPath) {
         case .setUp: navigationController?.pushViewController(CompanionSetupViewController(), animated: true)
         case .unpair: confirmUnpair()
-        case .feature(Self.researchFeature): openSports()
+        case .feature(Self.researchFeature) where !showsDemo: openSports()
         case .copyAddress: copyAddress()
         case .device(let id):
             guard let device = overview?.devices.first(where: { $0.id == id }), removable(device),

@@ -105,7 +105,10 @@ final class TVDemoTourViewController: TVSettingsScaffold {
             TVNavigation.push(TVScreens.whatToWatchAsk(env), from: self)
         case .play:
             playResumeItem()
-        case .poster, .download:
+        case .fightCard:
+            guard let key = DemoCrucibleServer.fightNight else { return }
+            TVNavigation.push(TVScreens.detail(env, ratingKey: key, mediaType: "movie"), from: self)
+        case .poster, .download, .sidebar:
             break
         }
     }

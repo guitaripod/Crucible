@@ -237,19 +237,20 @@ final class TabBarController: UITabBarController {
     @available(iOS 18.0, *)
     private func crucibleServerGroup() -> UITabGroup {
         if let existing = serverGroup as? UITabGroup { return existing }
-        let name = CompanionStore.current()?.name ?? CompanionCopy.title
+        let name = CompanionStore.current()?.name ?? DemoCrucibleServer.shownName ?? CompanionCopy.title
         let overview = UITab(title: name, image: UIImage(systemName: "server.rack"), identifier: Self.serverIdentifier) { _ in
             CompanionViewController()
         }
         let research = UITab(title: SportsCopy.title, image: UIImage(systemName: "sportscourt"), identifier: Self.serverSportsIdentifier) { _ in
             PreviouslyOnRequest.client().map { SportsResearchViewController(source: $0) } ?? CompanionViewController()
         }
-        for tab in [overview, research] {
+        let children = DemoCrucibleServer.isShown ? [overview] : [overview, research]
+        for tab in children {
             tab.preferredPlacement = .sidebarOnly
             tab.allowsHiding = true
         }
         let group = UITabGroup(title: CompanionCopy.title, image: UIImage(systemName: "server.rack"), identifier: Self.serverGroupIdentifier,
-                               children: [overview, research]) { _ in UIViewController() }
+                               children: children) { _ in UIViewController() }
         group.managingNavigationController = ContentNavigationController()
         group.preferredPlacement = .sidebarOnly
         serverGroup = group
@@ -257,7 +258,7 @@ final class TabBarController: UITabBarController {
     }
 
     private var showsServerGroup: Bool {
-        showsTabSidebar && CompanionStore.current() != nil
+        showsTabSidebar && (CompanionStore.current() != nil || DemoCrucibleServer.isShown)
     }
 
     /// Adds the Crucible Server section once this device pairs and the window has a sidebar, and takes it away when it
@@ -274,7 +275,7 @@ final class TabBarController: UITabBarController {
             updated.remove(at: present)
             tabs = updated
             if CompanionStore.current() == nil { serverGroup = nil }
-        } else if wanted, let group = serverGroup as? UITabGroup, let name = CompanionStore.current()?.name {
+        } else if wanted, let group = serverGroup as? UITabGroup, let name = CompanionStore.current()?.name ?? DemoCrucibleServer.shownName {
             group.children.first?.title = name
         }
     }
@@ -506,7 +507,8 @@ final class TabBarController: UITabBarController {
         case .library(let id): showLibrary(id)
         case .you(let shortcut): front.pushViewController(shortcut.makeScreen(api: api), animated: true)
         case .settings: front.pushViewController(SettingsViewController(api: api), animated: true)
-        case .server, .serverSetup: front.pushViewController(CompanionViewController.entry(), animated: true)
+        case .server: front.pushViewController(CompanionViewController.entry(), animated: true)
+        case .serverSetup: front.pushViewController(CompanionViewController.invited(), animated: true)
         case .research:
             let research = PreviouslyOnRequest.client().map { SportsResearchViewController(source: $0) }
             front.pushViewController(research ?? CompanionViewController(), animated: true)

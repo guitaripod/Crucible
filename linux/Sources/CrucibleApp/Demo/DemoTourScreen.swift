@@ -111,7 +111,10 @@ final class DemoTourScreen: SettingsScaffold {
             playResumeItem()
         case .whatToWatch:
             navigation?.push(WhatToWatchAskScreen(api: payload.api))
-        case .poster, .download:
+        case .fightCard:
+            guard let key = DemoCrucibleServer.fightNight else { return }
+            navigation?.push(DetailScreen.make(api: payload.api, route: .item(ratingKey: key, mediaType: "movie", showRatingKey: nil, seasonRatingKey: nil)))
+        case .poster, .download, .sidebar:
             break
         }
     }

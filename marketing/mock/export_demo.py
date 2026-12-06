@@ -3,8 +3,11 @@
 
 Writes Sources/CrucibleDemo/Data (override with --out):
 
-    library.json         the catalogue: movies, shows, seasons, episodes, cast, watch state as time offsets
+    library.json         the catalogue: movies, shows, seasons, episodes, cast, watch state as time offsets, and a
+                         Sports library holding the fight night of fightnight.py
+    cards.json           the fight card the demo's stand-in Crucible Server answers for the fight night, by rating key
     images/              posters (<= 400x600), backdrops (<= 1280x720), episode stills (<= 480x270), cast avatars (<= 200x200)
+                         and the fight night's fighters as they are
     video/clip.mp4       one short H.264/AAC clip, served as the direct-play part of every title
     video/hls/           the same clip cut into 2 second fMP4 segments, served as the transcode of every title
 
@@ -23,6 +26,7 @@ import sys
 
 from PIL import Image
 
+import fightnight
 import library
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -32,6 +36,10 @@ DEFAULT_OUT = os.path.normpath(os.path.join(HERE, "..", "..", "Sources", "Crucib
 REFERENCE_NOW = 2000000000
 DEMO_MACHINE_ID = "d3a41e7b5c9f4a2e8b60f1c7d5e93a24"
 DEMO_SECTIONS = ("1", "2", "3")
+SPORTS_SECTION = {"id": "4", "title": "Sports", "type": "movie", "agent": "tv.plex.agents.none"}
+FIGHT_NIGHT_ADDED_AGO = 36 * 3600
+CARD_BASE = "{base}"
+FIGHTER_PREFIX = "fighter_"
 CLIP_SECONDS = 30
 HLS_SEGMENT_SECONDS = 2
 CLIP_BACKDROP = "backdrop_1001.jpg"
@@ -95,6 +103,20 @@ def export_item(lib, item):
     return out
 
 
+def export_fight_night(lib):
+    """The mock's fight night as the only title of the demo's Sports library, a day and a half old so Home's Recently
+    Added shows it near the front."""
+    item = dict(lib.items[fightnight.RATING_KEY])
+    item.update({"librarySectionID": int(SPORTS_SECTION["id"]), "librarySectionTitle": SPORTS_SECTION["title"],
+                 "addedAt": REFERENCE_NOW - FIGHT_NIGHT_ADDED_AGO, "updatedAt": REFERENCE_NOW - FIGHT_NIGHT_ADDED_AGO, "_related": []})
+    return export_item(lib, {key: value for key, value in item.items() if value is not None and key != "_own_art"})
+
+
+def export_cards():
+    """The fight card of every sports event, with `{base}` where the demo puts the address it answers at."""
+    return {fightnight.RATING_KEY: fightnight.card(CARD_BASE)}
+
+
 def export_catalogue(lib):
     items = []
     for movie in lib.movies:
@@ -104,7 +126,8 @@ def export_catalogue(lib):
         for season in show["_seasons"]:
             items.append(export_item(lib, season))
             items.extend(export_item(lib, episode) for episode in season["_episodes"])
-    sections = [{"id": k, "title": library.SECTIONS[k][0], "type": library.SECTIONS[k][1]} for k in DEMO_SECTIONS]
+    items.append(export_fight_night(lib))
+    sections = [{"id": k, "title": library.SECTIONS[k][0], "type": library.SECTIONS[k][1]} for k in DEMO_SECTIONS] + [SPORTS_SECTION]
     return {"version": 1, "machineIdentifier": DEMO_MACHINE_ID, "sections": sections,
             "genres": [{"id": library.GENRE_ID[g], "title": g} for g in library.GENRES],
             "items": items, "onDeck": lib.on_deck, "clipSeconds": CLIP_SECONDS}
@@ -116,7 +139,7 @@ def artwork_names(lib):
     for item in lib.items.values():
         rk = item["ratingKey"]
         kind = item["_kind"]
-        if kind == "extra":
+        if kind == "extra" or str(item.get("librarySectionID")) not in DEMO_SECTIONS:
             continue
         if kind == "episode":
             names.add(f"still_{rk}.jpg")
@@ -136,12 +159,19 @@ def shrink(source, target, box, quality):
         image.save(target, "JPEG", quality=quality, optimize=True, progressive=True)
 
 
+def forget_exported(images, prefixes):
+    """Removes the artwork an earlier export wrote and leaves what it did not, such as Live TV's channel logos."""
+    for name in os.listdir(images):
+        if name.startswith(prefixes):
+            os.remove(os.path.join(images, name))
+
+
 def export_images(lib, out):
     images = os.path.join(out, "images")
-    shutil.rmtree(images, ignore_errors=True)
-    os.makedirs(images)
+    os.makedirs(images, exist_ok=True)
     rules = {"poster_": (POSTER_BOX, POSTER_QUALITY), "backdrop_": (BACKDROP_BOX, BACKDROP_QUALITY),
              "still_": (STILL_BOX, STILL_QUALITY), "actor_": (AVATAR_BOX, AVATAR_QUALITY)}
+    forget_exported(images, tuple(rules) + (FIGHTER_PREFIX,))
     names = artwork_names(lib)
     for remote in library.REMOTE_TITLES:
         source = os.path.join(ASSETS, f"remote_{remote['tmdb']}.jpg")
@@ -154,7 +184,16 @@ def export_images(lib, out):
             sys.exit(f"missing artwork {source}; run python3 art.py")
         box, quality = next(rule for prefix, rule in rules.items() if name.startswith(prefix))
         shrink(source, os.path.join(images, name), box, quality)
-    return len(names) + len(library.REMOTE_TITLES)
+    return len(names) + len(library.REMOTE_TITLES) + export_fight_night_images(images)
+
+
+def export_fight_night_images(images):
+    """The arena as the fight night's poster and backdrop, and each fighter's picture under the name its card asks for."""
+    shrink(fightnight.BACKDROP, os.path.join(images, f"poster_{fightnight.RATING_KEY}.jpg"), POSTER_BOX, POSTER_QUALITY)
+    shrink(fightnight.BACKDROP, os.path.join(images, f"backdrop_{fightnight.RATING_KEY}.jpg"), BACKDROP_BOX, BACKDROP_QUALITY)
+    for slug in fightnight.FIGHTERS:
+        shutil.copyfile(fightnight.photo_path(slug), os.path.join(images, f"{FIGHTER_PREFIX}{slug}.webp"))
+    return 2 + len(fightnight.FIGHTERS)
 
 
 def run(*args):
@@ -204,6 +243,8 @@ def main():
     with open(os.path.join(args.out, "library.json"), "w") as handle:
         json.dump(catalogue, handle, separators=(",", ":"), sort_keys=True)
     print(f"library.json: {len(catalogue['items'])} items")
+    with open(os.path.join(args.out, "cards.json"), "w") as handle:
+        json.dump(export_cards(), handle, separators=(",", ":"), sort_keys=True, ensure_ascii=False)
     if not args.skip_images:
         print(f"images: {export_images(lib, args.out)} files")
     if not args.skip_video:

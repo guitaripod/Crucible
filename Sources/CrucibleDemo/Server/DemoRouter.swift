@@ -5,6 +5,7 @@ struct DemoRouter: Sendable {
     let library: DemoLibrary
     let plexTV: DemoPlexTV
     let assets: DemoAssets
+    let cards: DemoFightCards
     let serverName: String
 
     private static let imageCacheControl = "public, max-age=3600"
@@ -27,6 +28,7 @@ struct DemoRouter: Sendable {
         if Self.isTrakt(request) { return await traktResponse(parts, request) }
         if parts.first != nil, let live = await DemoLiveTV.shared.respond(parts, request, viaPlexTV: false, assets: assets) { return live }
         if parts.first == "seerr" { return await seerrResponse(Array(parts.dropFirst()), request) }
+        if parts.first == DemoFightCards.prefix { return cards.respond(parts, request) }
         switch parts.first {
         case nil, "identity":
             return await library.identityResponse(serverName: serverName)

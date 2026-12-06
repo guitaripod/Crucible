@@ -4,7 +4,9 @@ import Foundation
 package enum DemoTourStep: String, CaseIterable, Sendable {
     case play
     case browse
+    case sidebar
     case search
+    case fightCard
     case whatToWatch
     case statistics
     case poster
@@ -14,7 +16,9 @@ package enum DemoTourStep: String, CaseIterable, Sendable {
         switch self {
         case .play: return String(localized: "Play something")
         case .browse: return String(localized: "Browse a library")
+        case .sidebar: return String(localized: "Open the sidebar", comment: "Demo tour step: open the iPhone's sidebar")
         case .search: return String(localized: "Search the library")
+        case .fightCard: return String(localized: "See a fight card", comment: "Demo tour step: open the fight night and look at its fight card")
         case .whatToWatch: return WatchCopy.title
         case .statistics: return String(localized: "Open Statistics")
         case .poster: return String(localized: "Preview your Year in Review")
@@ -26,7 +30,9 @@ package enum DemoTourStep: String, CaseIterable, Sendable {
         switch self {
         case .play: return String(localized: "Resume the highlighted title and try Skip Intro.")
         case .browse: return String(localized: "Filter by genre and watch state, sort, and jump with the A–Z index.")
+        case .sidebar: return String(localized: "Swipe in from the left edge on any tab: every library, your shortcuts and Crucible Server.", comment: "Demo tour step detail for opening the iPhone's sidebar")
         case .search: return String(localized: "Results group by type, with a top result.")
+        case .fightCard: return String(localized: "Fight night with every bout and its tale of the tape, from the free Crucible Server.", comment: "Demo tour step detail for the fight night's fight card")
         case .whatToWatch: return ProFeature.whatToWatch.summary
         case .statistics: return String(localized: "Your viewing, drawn from your Plex history.")
         case .poster: return String(localized: "A poster of your year, ready to share.")
@@ -38,7 +44,9 @@ package enum DemoTourStep: String, CaseIterable, Sendable {
         switch self {
         case .play: return "play.circle"
         case .browse: return "square.grid.2x2"
+        case .sidebar: return "sidebar.left"
         case .search: return "magnifyingglass"
+        case .fightCard: return "figure.boxing"
         case .whatToWatch: return ProFeature.whatToWatch.symbol
         case .statistics: return "chart.bar.xaxis"
         case .poster: return "sparkles.rectangle.stack"
@@ -46,14 +54,17 @@ package enum DemoTourStep: String, CaseIterable, Sendable {
         }
     }
 
-    /// The steps that exist on the current platform: downloads and the poster are iPhone features (Linux has neither, as
-    /// the Apple TV has neither), and What to Watch is there where the demo has its prepared answers.
-    package static func listed(isTV: Bool = AppPlatform.isTV || AppPlatform.isLinux, includingHosted: Bool = HostedBrain.isAvailable) -> [DemoTourStep] {
+    /// The steps that exist on the current platform: downloads and the poster are iPhone and iPad features (Linux has
+    /// neither, as the Apple TV has neither), the sidebar that slides over the tabs is the iPhone's, and What to Watch is
+    /// there where the demo has its prepared answers.
+    package static func listed(isTV: Bool = AppPlatform.isTV || AppPlatform.isLinux, includingHosted: Bool = HostedBrain.isAvailable,
+                               hasSidebar: Bool = false) -> [DemoTourStep] {
         allCases.filter { step in
             switch step {
             case .download, .poster: return !isTV
+            case .sidebar: return hasSidebar && !isTV
             case .whatToWatch: return includingHosted
-            case .play, .browse, .search, .statistics: return true
+            case .play, .browse, .search, .fightCard, .statistics: return true
             }
         }
     }
@@ -97,12 +108,16 @@ package final class DemoTour {
     private let isTV: Bool
     private var observers: [UUID: Observer] = [:]
 
-    package init(defaults: UserDefaults = .standard, isTV: Bool = AppPlatform.isTV || AppPlatform.isLinux) {
+    /// Whether this device has the sidebar that slides over the tabs, which only the app knows: an iPhone does.
+    package var hasSidebar: Bool
+
+    package init(defaults: UserDefaults = .standard, isTV: Bool = AppPlatform.isTV || AppPlatform.isLinux, hasSidebar: Bool = false) {
         self.defaults = defaults
         self.isTV = isTV
+        self.hasSidebar = hasSidebar
     }
 
-    package var steps: [DemoTourStep] { DemoTourStep.listed(isTV: isTV) }
+    package var steps: [DemoTourStep] { DemoTourStep.listed(isTV: isTV, hasSidebar: hasSidebar) }
 
     package var completed: Set<DemoTourStep> {
         let raw = defaults.stringArray(forKey: Self.completedKey) ?? []

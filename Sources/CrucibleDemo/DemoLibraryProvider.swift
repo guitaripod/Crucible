@@ -67,11 +67,12 @@ package actor DemoLibraryProvider: DemoProviding {
         let home = try await DemoHomeLibraries(catalogue: assets.catalogue, ownerStateFile: stateFileURL)
         let library = home.owner
         let plexTV = DemoPlexTV(machineIdentifier: library.machineIdentifier, serverName: Self.serverName)
+        let cards = DemoFightCards(assets: assets)
         let server = DemoHTTPServer { request in
             guard let library = try? await home.library(for: DemoHome.member(forToken: request.token)) else {
                 return DemoResponse(status: 500)
             }
-            return await DemoRouter(library: library, plexTV: plexTV, assets: assets, serverName: Self.serverName).handle(request)
+            return await DemoRouter(library: library, plexTV: plexTV, assets: assets, cards: cards, serverName: Self.serverName).handle(request)
         }
         let port = try await server.start()
         guard let url = URL(string: "http://127.0.0.1:\(port)") else { throw DemoServerError.notReady }
@@ -81,7 +82,8 @@ package actor DemoLibraryProvider: DemoProviding {
             token: DemoPlexTV.token,
             machineIdentifier: library.machineIdentifier,
             serverName: Self.serverName,
-            accountName: Self.accountName
+            accountName: Self.accountName,
+            fightNight: cards.ratingKeys.first
         )
         running = Running(server: server, home: home, endpoint: endpoint)
         Self.log.notice("Demo library listening on port \(port)")

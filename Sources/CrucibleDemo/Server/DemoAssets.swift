@@ -13,6 +13,8 @@ struct DemoAssets: Sendable {
 
     var catalogue: URL { root.appendingPathComponent("library.json") }
     var answers: URL { root.appendingPathComponent("answers.json") }
+    /// The fight cards of the library's sports events, by rating key.
+    var cards: URL { root.appendingPathComponent("cards.json") }
     var clip: URL { root.appendingPathComponent("video/clip.mp4") }
     /// The clip's preview stills, one every two seconds, in one BIF file.
     var stills: URL { root.appendingPathComponent("video/stills.bif") }
@@ -69,6 +71,7 @@ struct DemoAssets: Sendable {
         case "vtt": return "text/vtt"
         case "mp4", "m4s": return "video/mp4"
         case "jpg", "jpeg": return "image/jpeg"
+        case "webp": return "image/webp"
         default: return "application/octet-stream"
         }
     }

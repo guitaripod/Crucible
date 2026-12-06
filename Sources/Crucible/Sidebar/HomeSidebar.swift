@@ -272,6 +272,7 @@ final class HomeSidebar: NSObject {
         guard let overlay else { return }
         if open {
             UIAccessibility.post(notification: .screenChanged, argument: overlay.panel.firstElement)
+            DemoTour.shared.record(.sidebar)
             askTheServer()
         } else {
             isShown = false
@@ -333,7 +334,8 @@ final class HomeSidebar: NSObject {
             server: server,
             activeDownloads: DownloadManager.shared.items.filter { $0.state != .completed && $0.state != .failed }.count,
             newOnWatchlist: WatchlistReleases.shared.releases().count,
-            hasShortcuts: !ProAccess.shared.showsLocks
+            hasShortcuts: !ProAccess.shared.showsLocks,
+            offersResearch: !DemoCrucibleServer.isShown
         )
         let connection = ServerBootstrap.connection()
         let server = [connection?.serverName ?? String(localized: "Plex Server"), connection.map { HomeServerRoute.classify($0.serverURI).title }]
@@ -342,12 +344,13 @@ final class HomeSidebar: NSObject {
     }
 
     /// What Crucible Server's card shows: the paired server as it last answered, an invitation to set one up for the
-    /// person who owns the Plex server and so has the computer to put it on, and nothing in the demo or for a guest.
+    /// person who owns the Plex server and so has the computer to put it on, the demo's stand-in in the demo, and
+    /// nothing for a guest.
     private var server: SidebarOutline.Server? {
         #if DEBUG
         if let staged = Self.stagedServer { return staged }
         #endif
-        guard !DemoMode.shared.isActive else { return nil }
+        guard !DemoCrucibleServer.isShown else { return .paired(ServerCard(DemoCrucibleServer.shownOverview)) }
         guard let paired = CompanionStore.current() else { return ServerOwnership.isOwner() ? .invitation : nil }
         return .paired(serverCard ?? ServerCard(server: paired))
     }

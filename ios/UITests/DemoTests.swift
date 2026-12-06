@@ -184,6 +184,80 @@ final class DemoTests: XCTestCase {
         assertRunning(app, "opening a pick")
     }
 
+    /// The tour on the You tab, which may still be showing it from an earlier visit.
+    private func openTour(_ app: XCUIApplication) {
+        app.tabBars.buttons["You"].tap()
+        if element(app, "demo.step.play").waitForExistence(timeout: 3) { return }
+        let tour = element(app, "you.demo")
+        XCTAssertTrue(tour.waitForExistence(timeout: 20), "the You tab has no Demo row")
+        tour.tap()
+        XCTAssertTrue(element(app, "demo.step.play").waitForExistence(timeout: 20), "the tour never opened")
+    }
+
+    private func isDone(_ app: XCUIApplication, _ step: String) -> Bool {
+        element(app, "demo.step.\(step)").label.hasSuffix("Done.")
+    }
+
+    func testTheTourShowsTheFightNightsCardAndItsTaleOfTheTape() {
+        let app = enterDemo()
+        openTour(app)
+        let step = element(app, "demo.step.fightCard")
+        XCTAssertTrue(step.waitForExistence(timeout: 10), "the tour has no fight card step")
+        XCTAssertFalse(isDone(app, "fightCard"), "the fight card cannot be done before its page was opened")
+        step.tap()
+        XCTAssertTrue(app.staticTexts["Fight Card"].waitForExistence(timeout: 30), "the fight night's page never showed its card")
+        IOSTest.settle(2)
+        IOSTest.capture("fight-night", in: self)
+        app.swipeUp()
+        IOSTest.settle(1)
+        IOSTest.capture("fight-card", in: self)
+        let headline = element(app, "detail.fightCard.bout.Main card.0")
+        XCTAssertTrue(headline.waitForExistence(timeout: 5), "the card has no headline bout")
+        XCTAssertTrue(headline.label.contains("Varga") && headline.label.contains("Okoro"), "the headline bout does not name its fighters: \(headline.label)")
+        headline.tap()
+        XCTAssertTrue(element(app, "detail.fightCard.tape").waitForExistence(timeout: 5), "a tap on a bout did not open its tale of the tape")
+        IOSTest.settle(1)
+        IOSTest.capture("fight-tape", in: self)
+        assertRunning(app, "opening the tale of the tape")
+        app.terminate()
+    }
+
+    func testTheSidebarStepOpensItWithTheDemosCrucibleServerAndItsPage() {
+        let app = enterDemo()
+        openTour(app)
+        let step = element(app, "demo.step.sidebar")
+        XCTAssertTrue(step.waitForExistence(timeout: 10), "the tour has no sidebar step")
+        step.tap()
+        let server = element(app, "sidebar.crucibleServer")
+        XCTAssertTrue(element(app, "sidebar.list").waitForExistence(timeout: 15), "Show me never opened the sidebar")
+        IOSTest.settle(1.5)
+        IOSTest.capture("sidebar", in: self)
+        let list = element(app, "sidebar.list")
+        for _ in 0..<4 where !server.isHittable { list.swipeUp() }
+        XCTAssertTrue(server.waitForExistence(timeout: 5), "the sidebar has no Crucible Server in the demo")
+        XCTAssertTrue(server.label.contains("Crucible Demo"), "the card does not name the demo's server: \(server.label)")
+        XCTAssertTrue(server.label.contains("Ready"), "the demo's server is not ready: \(server.label)")
+        XCTAssertFalse(element(app, "sidebar.crucibleServer.sports").exists, "the demo's server has no Library Research to open")
+        IOSTest.settle(1)
+        IOSTest.capture("sidebar-server", in: self)
+        server.tap()
+        XCTAssertTrue(element(app, "settings.crucibleServer").waitForExistence(timeout: 15), "the card never opened the server's page")
+        IOSTest.settle(1.5)
+        IOSTest.capture("server-page", in: self)
+        let tally = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'Fight Cards'")).firstMatch
+        XCTAssertTrue(tally.exists, "the page has no tallies")
+        XCTAssertFalse(app.staticTexts["Unpair"].exists, "the demo's server cannot be unpaired")
+        element(app, "settings.crucibleServer").swipeUp()
+        IOSTest.settle(1)
+        IOSTest.capture("server-page-end", in: self)
+        let note = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'This is the demo'")).firstMatch
+        XCTAssertTrue(note.exists, "the page does not say the server is the demo's")
+        element(app, "settings.crucibleServer").swipeDown()
+        IOSTest.settle(1)
+        openTour(app)
+        XCTAssertTrue(isDone(app, "sidebar"), "opening the sidebar did not tick its step")
+    }
+
     func testAShowStartedInTheDemoWritesItsPreparedRecap() {
         let app = enterDemo()
         app.tabBars.buttons["Search"].tap()

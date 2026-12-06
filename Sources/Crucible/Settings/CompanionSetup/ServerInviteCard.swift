@@ -240,7 +240,7 @@ extension ServerInviteCardConfiguration {
     static func standard(_ invite: ServerInvite, from host: UIViewController, putAway: @escaping @MainActor () -> Void) -> ServerInviteCardConfiguration {
         var configuration = ServerInviteCardConfiguration(invite: invite)
         configuration.onSetUp = { [weak host] in
-            host?.navigationController?.pushViewController(CompanionViewController.entry(), animated: true)
+            host?.navigationController?.pushViewController(CompanionViewController.invited(), animated: true)
         }
         configuration.onNotNow = {
             ServerInviteLedger.shared.dismiss(invite.place)

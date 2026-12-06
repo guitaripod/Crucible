@@ -117,8 +117,11 @@ package struct SidebarOutline: Equatable, Sendable {
         package var newOnWatchlist: Int
         /// Whether the Pro features work now, the shortcuts among them: Pro, the Pro Week or the demo.
         package var hasShortcuts: Bool
+        /// Whether a paired server's Library Research has a row: not in the demo, whose stand-in has none to open.
+        package var offersResearch: Bool
 
-        package init(lead: Lead? = nil, libraries: [LibrarySection] = [], showsLiveTV: Bool = false, server: Server? = nil, activeDownloads: Int = 0, newOnWatchlist: Int = 0, hasShortcuts: Bool = true) {
+        package init(lead: Lead? = nil, libraries: [LibrarySection] = [], showsLiveTV: Bool = false, server: Server? = nil, activeDownloads: Int = 0, newOnWatchlist: Int = 0, hasShortcuts: Bool = true,
+                     offersResearch: Bool = true) {
             self.lead = lead
             self.libraries = libraries
             self.showsLiveTV = showsLiveTV
@@ -126,6 +129,7 @@ package struct SidebarOutline: Equatable, Sendable {
             self.activeDownloads = activeDownloads
             self.newOnWatchlist = newOnWatchlist
             self.hasShortcuts = hasShortcuts
+            self.offersResearch = offersResearch
         }
     }
 
@@ -172,10 +176,9 @@ package struct SidebarOutline: Equatable, Sendable {
                 Row(destination: .serverSetup, title: ServerCardCopy.setUp, symbol: "server.rack"),
             ]))
         case .paired(let card):
-            sections.append(Section(kind: .server, title: CompanionCopy.title, rows: [
-                Row(destination: .server, title: card.name.isEmpty ? CompanionCopy.title : card.name, symbol: "server.rack"),
-                Row(destination: .research, title: SportsCopy.title, symbol: "sportscourt"),
-            ]))
+            let overview = Row(destination: .server, title: card.name.isEmpty ? CompanionCopy.title : card.name, symbol: "server.rack")
+            let research = Row(destination: .research, title: SportsCopy.title, symbol: "sportscourt")
+            sections.append(Section(kind: .server, title: CompanionCopy.title, rows: state.offersResearch ? [overview, research] : [overview]))
         case nil:
             break
         }

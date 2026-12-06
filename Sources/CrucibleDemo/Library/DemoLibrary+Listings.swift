@@ -13,7 +13,7 @@ extension DemoLibrary {
 
     func sectionsResponse() -> DemoResponse {
         let directories = sections.map { section -> DemoJSON in
-            ["key": section.id, "type": section.type, "title": section.title, "agent": "tv.plex.agents.\(section.type)",
+            ["key": section.id, "type": section.type, "title": section.title, "agent": section.agent ?? "tv.plex.agents.\(section.type)",
              "language": "en-US", "refreshing": false, "uuid": "0000\(section.id)-aaaa-4bbb-8ccc-000000000\(section.id)", "hidden": 0]
         }
         return .container(["size": directories.count, "allowLibraryOrder": true, "title1": "Plex Library", "Directory": directories])

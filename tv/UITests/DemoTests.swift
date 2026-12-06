@@ -9,7 +9,7 @@ import XCTest
 @MainActor
 final class DemoTests: TVTestCase {
     private static let searchQuery = "the"
-    private static let stepIDs = ["play", "browse", "search", "whatToWatch", "statistics"]
+    private static let stepIDs = ["play", "browse", "search", "fightCard", "whatToWatch", "statistics"]
 
     override func setUp() {
         continueAfterFailure = false
@@ -90,7 +90,7 @@ final class DemoTests: TVTestCase {
         TVTest.settle()
     }
 
-    private static let tourOrder = ["demo.step.play", "demo.step.browse", "demo.step.search", "demo.step.whatToWatch", "demo.step.statistics", "demo.connect", "demo.pro", "demo.leave"]
+    private static let tourOrder = ["demo.step.play", "demo.step.browse", "demo.step.search", "demo.step.fightCard", "demo.step.whatToWatch", "demo.step.statistics", "demo.connect", "demo.pro", "demo.leave"]
 
     /// Walks Up or Down the tour list to `identifier`, from wherever focus came back to.
     private func focusTourRow(_ app: XCUIApplication, _ identifier: String) {
@@ -235,6 +235,7 @@ final class DemoTests: TVTestCase {
         }
         XCTAssertFalse(element(app, "demo.step.poster").exists, "the poster step is an iPhone feature")
         XCTAssertFalse(element(app, "demo.step.download").exists, "downloads are an iPhone feature")
+        XCTAssertFalse(element(app, "demo.step.sidebar").exists, "the sidebar that slides over the tabs is the iPhone's")
         XCTAssertTrue(element(app, "demo.connect").exists)
         XCTAssertTrue(element(app, "demo.pro").exists)
         XCTAssertTrue(element(app, "demo.leave").exists)
@@ -268,6 +269,31 @@ final class DemoTests: TVTestCase {
         let app = launchIntoHome()
         AppNavigation.selectTab("Movies", in: app)
         LibraryHeaderWalk.walk(app, capture: "20-demo-library-header", in: self)
+    }
+
+    func testTheFightNightShowsItsCardAndTicksItsStep() {
+        let app = launchIntoHome()
+        openTour(app)
+        focusTourRow(app, "demo.step.fightCard")
+        XCTAssertFalse(isDone(app, "fightCard"), "the fight card cannot be done before its page was opened")
+        TVTest.remote.press(.select)
+        let headline = element(app, "detail.fightCard.bout.Main card.0")
+        XCTAssertTrue(headline.waitForExistence(timeout: 30), "the fight night's page never showed its card")
+        XCTAssertTrue(headline.label.contains("Varga") && headline.label.contains("Okoro"), "the headline bout does not name its fighters: \(headline.label)")
+        TVTest.settle(2)
+        TVTest.capture("fight-night", in: self)
+        XCTAssertTrue(reach("detail.fightCard.bout.Main card.0", in: app, pressing: .down), "Down never reached the card")
+        TVTest.settle(1.5)
+        TVTest.capture("fight-card", in: self)
+        TVTest.remote.press(.select)
+        XCTAssertTrue(element(app, "detail.fightCard.tape").waitForExistence(timeout: 10), "Select on a bout did not open its tale of the tape")
+        TVTest.settle(1.5)
+        TVTest.capture("fight-tape", in: self)
+        TVTest.remote.press(.menu)
+        TVTest.settle(1)
+        TVTest.remote.press(.menu)
+        XCTAssertTrue(element(app, "demo.step.fightCard").waitForExistence(timeout: 15), "Menu never came back to the tour")
+        waitForDone(app, "fightCard")
     }
 
     func testSearchResultsTickTheSearchStep() {

@@ -69,6 +69,8 @@ struct DemoSection {
     let id: String
     let title: String
     let type: String
+    /// The agent that matches the library's titles; nil for the one Plex gives a library of its type.
+    var agent: String?
 }
 
 struct DemoHistoryRow {

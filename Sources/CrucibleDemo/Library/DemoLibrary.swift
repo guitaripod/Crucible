@@ -57,7 +57,7 @@ actor DemoLibrary {
         clipMilliseconds = (root.int("clipSeconds") ?? 30) * 1000
         persisted = store.load()
         sections = (root["sections"] as? [DemoJSON] ?? []).map {
-            DemoSection(id: $0.string("id") ?? "", title: $0.string("title") ?? "", type: $0.string("type") ?? "")
+            DemoSection(id: $0.string("id") ?? "", title: $0.string("title") ?? "", type: $0.string("type") ?? "", agent: $0.string("agent"))
         }
         for genre in root["genres"] as? [DemoJSON] ?? [] {
             guard let title = genre.string("title"), let id = Int(genre.string("id") ?? "") else { continue }

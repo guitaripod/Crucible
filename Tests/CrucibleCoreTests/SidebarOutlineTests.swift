@@ -31,6 +31,12 @@ struct SidebarOutlineTests {
         #expect(SidebarOutline(.init(libraries: libraries)).sections.last?.kind == .you)
     }
 
+    @Test func aServerWithNoResearchToOpenListsOnlyItself() {
+        let outline = SidebarOutline(.init(libraries: libraries, server: .paired(ServerCard(name: "Crucible Demo")), offersResearch: false))
+        #expect(outline.sections.last?.rows.map(\.destination) == [.server])
+        #expect(outline.server == .paired(ServerCard(name: "Crucible Demo")))
+    }
+
     @Test func badgesWhatWaits() {
         let quiet = SidebarOutline(.init(libraries: libraries))
         #expect(quiet.row("downloads")?.badge == nil)

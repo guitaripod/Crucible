@@ -1,15 +1,62 @@
 @testable import CrucibleCore
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 import Testing
 @testable import CrucibleDemo
 
 struct DemoLibraryTests {
-    @Test func sectionsListTheThreeLibraries() async throws {
+    @Test func sectionsListTheFourLibraries() async throws {
         try await withDemo { demo in
             let container = try await demo.api.requestContainer(.sections)
             let titles = (container.Directory ?? []).compactMap(\.title)
-            #expect(titles == ["Movies", "TV Shows", "Documentaries"])
-            #expect((container.Directory ?? []).compactMap(\.type) == ["movie", "show", "movie"])
+            #expect(titles == ["Movies", "TV Shows", "Documentaries", "Sports"])
+            #expect((container.Directory ?? []).compactMap(\.type) == ["movie", "show", "movie", "movie"])
+            #expect((container.Directory ?? []).map(\.matchesTitles) == [true, true, true, false])
+        }
+    }
+
+    @Test func theSportsLibraryHoldsTheFightNightWithItsCard() async throws {
+        try await withDemo { demo in
+            let key = try #require(demo.endpoint.fightNight)
+            let sports = try await demo.api.requestContainer(.sectionItems(sectionId: "4", start: 0, size: 10)).Metadata ?? []
+            #expect(sports.map(\.id) == [key])
+            let night = try await demo.metadata(key)
+            #expect(night.title == "Apex 41: Varga vs. Okoro")
+            #expect(night.guid?.hasPrefix("local://") == true)
+            let recent = try #require(try await demo.api.requestContainer(.hubs()).Hub?.first { $0.hubIdentifier == "home.recentlyadded" }?.Metadata)
+            #expect(recent.prefix(4).contains { $0.id == key })
+            for art in [night.thumb, night.art] {
+                let (image, response) = try await demo.get(try #require(art))
+                #expect(response.statusCode == 200 && image.count > 4000)
+            }
+
+            let (data, response) = try await demo.get("/crucible/v1/sports/items/\(key)/card")
+            #expect(response.statusCode == 200)
+            let answer = try JSONDecoder().decode(SportsCardAnswer.self, from: data)
+            #expect(answer.card.event == night.title)
+            #expect(answer.card.segments.map(\.bouts.count) == [4, 3])
+            let fighters = answer.card.segments.flatMap(\.bouts).flatMap { [$0.red, $0.blue] }
+            #expect(fighters.count == 14)
+            for fighter in fighters {
+                let picture = try #require(fighter.imageUrl.flatMap(URL.init(string:)))
+                #expect(picture.absoluteString.hasPrefix(demo.base.absoluteString))
+                let (bytes, pictureResponse) = try await URLSession.shared.data(from: picture)
+                #expect((pictureResponse as? HTTPURLResponse)?.statusCode == 200 && bytes.count > 4000)
+                #expect((pictureResponse as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Type") == "image/webp")
+            }
+        }
+    }
+
+    @Test func theStandInCrucibleServerAnswersNothingElse() async throws {
+        try await withDemo { demo in
+            for path in ["/crucible/v1/sports/items/1001/card", "/crucible/v1/overview", "/crucible/fighters/..%2Flibrary.json", "/crucible/fighters/nobody.webp"] {
+                let (_, response) = try await demo.get(path)
+                #expect(response.statusCode == 404)
+            }
+            let (_, refused) = try await demo.get("/crucible/v1/sports/items/9100/card", method: "DELETE")
+            #expect(refused.statusCode == 404)
         }
     }
 

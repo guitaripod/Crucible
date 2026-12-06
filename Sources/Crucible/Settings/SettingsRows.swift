@@ -232,7 +232,7 @@ final class SettingsNavigator {
         case .destination(.incompatibleTitles):
             return IncompatibleTitles.count == 0 ? nil : IncompatibleCopy.count(IncompatibleTitles.count)
         case .destination(.crucibleServer):
-            return CompanionStore.current()?.name ?? CompanionCopy.notSetUp
+            return CompanionStore.current()?.name ?? DemoCrucibleServer.shownName ?? CompanionCopy.notSetUp
         case .destination(.trakt):
             return TraktAccount.shared.rowStatus
         case .destination(.seerr):

@@ -325,14 +325,15 @@ package enum SportsCards {
     package static var stagedSource: URL?
     #endif
 
-    /// Whether `item` can have a card: a video in an Other Videos library, while a Crucible Server is paired.
+    /// Whether `item` can have a card: a video in an Other Videos library, while a Crucible Server is paired or the demo
+    /// stands in for one.
     package static func mayHaveCard(_ item: PlexMetadata) -> Bool {
         guard item.mediaType == "movie", let guid = item.guid else { return false }
         let personal = guid.hasPrefix("tv.plex.agents.none://") || guid.hasPrefix("com.plexapp.agents.none://") || guid.hasPrefix("local://")
         #if DEBUG
         if stagedSource != nil { return personal }
         #endif
-        return personal && CompanionStore.current() != nil
+        return personal && (CompanionStore.current() != nil || DemoCrucibleServer.isShown)
     }
 
     /// The card already fetched for `ratingKey`, if any.
@@ -350,6 +351,7 @@ package enum SportsCards {
             return answer
         }
         #endif
+        if DemoCrucibleServer.isShown { return await demoCard(ratingKey: ratingKey) }
         guard !missing.contains(ratingKey), let client = PreviouslyOnRequest.client() else { return nil }
         do {
             let answer = try await client.sportsCard(ratingKey: ratingKey)
@@ -361,6 +363,14 @@ package enum SportsCards {
         } catch {
             return nil
         }
+    }
+
+    /// The demo's card for `ratingKey`; reading one is the tour's fight card step.
+    private static func demoCard(ratingKey: String) async -> SportsCardAnswer? {
+        guard let answer = await DemoCrucibleServer.card(ratingKey: ratingKey) else { return nil }
+        kept[ratingKey] = answer
+        DemoTour.shared.record(.fightCard)
+        return answer
     }
 
     /// Forgets every card, after research changed a file.

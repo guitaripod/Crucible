@@ -15,7 +15,7 @@ package struct ServerCard: Hashable, Sendable {
     package var health: Health
     /// "Ready · gemma4-26b", "Not answering", or "Checking…".
     package var status: String
-    /// At most two tallies that are not zero: "14 Recaps Written".
+    /// At most two tallies of more than one, which their plural names read right for: "14 Recaps Written".
     package var tallies: [String]
 
     package init(name: String, health: Health = .asking, status: String = CompanionCopy.checking, tallies: [String] = []) {
@@ -33,7 +33,7 @@ package struct ServerCard: Hashable, Sendable {
     /// The card from what the server last said about itself.
     package init(_ overview: CrucibleServerOverview) {
         let name = overview.hello?.name ?? overview.server.name
-        let tallies = overview.stats.filter { $0.value > 0 }.prefix(2).map { "\($0.formattedValue) \($0.label)" }
+        let tallies = overview.stats.filter { $0.value > 1 }.prefix(2).map { "\($0.formattedValue) \($0.label)" }
         guard overview.answers else {
             self.init(name: name, health: .trouble, status: ServerCardCopy.notAnswering, tallies: Array(tallies))
             return

@@ -12,8 +12,11 @@ struct DemoTourTests {
         #expect(DemoTourStep.listed(isTV: false).contains(.download))
         #expect(!DemoTourStep.listed(isTV: true).contains(.download))
         #expect(!DemoTourStep.listed(isTV: true).contains(.poster))
-        #expect(DemoTourStep.listed(isTV: true) == [.play, .browse, .search, .statistics])
-        #expect(DemoTourStep.listed(isTV: true, includingHosted: true) == [.play, .browse, .search, .whatToWatch, .statistics])
+        #expect(DemoTourStep.listed(isTV: true) == [.play, .browse, .search, .fightCard, .statistics])
+        #expect(DemoTourStep.listed(isTV: true, includingHosted: true) == [.play, .browse, .search, .fightCard, .whatToWatch, .statistics])
+        #expect(!DemoTourStep.listed(isTV: false).contains(.sidebar))
+        #expect(DemoTourStep.listed(isTV: false, hasSidebar: true).contains(.sidebar))
+        #expect(!DemoTourStep.listed(isTV: true, hasSidebar: true).contains(.sidebar))
         #expect(DemoTourStep.listed(isTV: false, includingHosted: true).contains(.whatToWatch))
         #expect(!DemoTourStep.listed(isTV: false, includingHosted: false).contains(.whatToWatch))
     }
@@ -40,7 +43,18 @@ struct DemoTourTests {
         #expect(tour.completedCount == 0)
     }
 
-    @Test func theTelevisionFinaleFiresWhenItsFourStepsAreDone() {
+    @Test func aTourOnlyCountsTheSidebarWhereThereIsOne() {
+        let phone = DemoTour(defaults: UserDefaults(suiteName: "demo-tour-\(UUID().uuidString)")!, isTV: false, hasSidebar: true)
+        phone.record(.sidebar, demoActive: true)
+        #expect(phone.completed == [.sidebar])
+        let pad = tour()
+        pad.record(.sidebar, demoActive: true)
+        #expect(pad.completedCount == 0)
+        pad.hasSidebar = true
+        #expect(pad.steps.contains(.sidebar))
+    }
+
+    @Test func theTelevisionFinaleFiresOnceWhenItsStepsAreDone() {
         let tour = tour(isTV: true)
         var fired = 0
         tour.onFinale = { fired += 1 }
@@ -57,6 +71,7 @@ struct DemoTourTests {
         #expect(fired == 0)
         tour.record(.statistics, demoActive: true)
         #expect(fired == 1)
+        tour.record(.fightCard, demoActive: true)
         tour.record(.poster, demoActive: true)
         tour.record(.download, demoActive: true)
         #expect(fired == 1)
