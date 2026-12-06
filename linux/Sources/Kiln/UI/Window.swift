@@ -879,6 +879,7 @@ public final class Window {
         var scroll = event
         scroll.modifiers = modifiers.union(event.modifiers)
         if scroll.modifiers.contains(.control), delegate?.window(self, zoomScrolled: scroll) == true { return }
+        hideTooltip()
         if scroll.modifiers.contains(.shift), scroll.isDiscrete, scroll.dx == 0 {
             scroll.dx = scroll.dy
             scroll.notchesX = scroll.notchesY
