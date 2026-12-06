@@ -2,9 +2,10 @@ import CrucibleCore
 import CrucibleDesign
 import UIKit
 
-/// The panel of the phone's sidebar: who is watching and on which server, then the outline as a list whose Library, You
-/// and Crucible Server headings fold, with Crucible's own mark and version as its last row. Which headings are folded
-/// is kept across launches.
+/// The panel of the phone's sidebar: who is watching and on which server, then the outline as a list. It leads with a
+/// card of the title Home leads with, its Library, You and Crucible Server headings fold, Crucible Server is a card of
+/// its own, a shortcut that needs Pro shows a lock, and Crucible's own mark and version are its last row. Which headings
+/// are folded is kept across launches.
 final class HomeSidebarPanel: UIView {
     enum Part: Hashable {
         case outline(SidebarOutline.Section.Kind)
@@ -18,6 +19,8 @@ final class HomeSidebarPanel: UIView {
     }
 
     var onSelect: ((SidebarOutline.Destination) -> Void)?
+    /// A tap on a shortcut that needs Pro.
+    var onLocked: ((SidebarOutline.Destination) -> Void)?
     var onProfile: (() -> Void)?
     var onAbout: (() -> Void)?
 
@@ -29,7 +32,7 @@ final class HomeSidebarPanel: UIView {
     /// A row's highlight as the system's sidebar draws it, kept off the panel's trailing edge. From iOS 26 the system
     /// runs the highlight to the list's own trailing edge, counting on a margin outside the list that this panel
     /// does not have; before that it insets both sides itself.
-    private static func rowBackground() -> UIBackgroundConfiguration {
+    static func rowBackground() -> UIBackgroundConfiguration {
         var background = UIBackgroundConfiguration.listSidebarCell()
         if #available(iOS 26.0, *) {
             background.backgroundInsets.trailing = 12
@@ -73,6 +76,7 @@ final class HomeSidebarPanel: UIView {
         list.delegate = self
         list.alwaysBounceVertical = true
         list.showsVerticalScrollIndicator = false
+        list.isPrefetchingEnabled = false
         list.contentInset.top = Theme.Space.xxs
         list.accessibilityIdentifier = "sidebar.list"
 
@@ -107,15 +111,15 @@ final class HomeSidebarPanel: UIView {
         layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: Self.fallbackRadius).cgPath
     }
 
-    /// Every section is a list of the system's sidebar kind on the panel's own glass; the places at the top and
-    /// Crucible's mark at the end have no heading.
+    /// Every section is a list of the system's sidebar kind on the panel's own glass; the lead and the places at the top
+    /// and Crucible's mark at the end have no heading.
     private func makeLayout() -> UICollectionViewLayout {
         UICollectionViewCompositionalLayout { [weak self] index, environment in
             var configuration = UICollectionLayoutListConfiguration(appearance: .sidebar)
             configuration.backgroundColor = .clear
             configuration.showsSeparators = false
             switch self?.dataSource?.sectionIdentifier(for: index) {
-            case .outline(.places), .about, nil: configuration.headerMode = .none
+            case .outline(.resume), .outline(.places), .about, nil: configuration.headerMode = .none
             case .outline: configuration.headerMode = .firstItemInSection
             }
             return NSCollectionLayoutSection.list(using: configuration, layoutEnvironment: environment)
@@ -131,14 +135,16 @@ final class HomeSidebarPanel: UIView {
             cell.accessibilityIdentifier = "sidebar.section.\(kind.rawValue)"
         }
         let row = UICollectionView.CellRegistration<UICollectionViewListCell, SidebarOutline.Destination> { [weak self] cell, _, destination in
-            guard let row = self?.rows[destination] else { return }
-            var content = UIListContentConfiguration.sidebarCell()
-            content.text = row.title
-            content.image = UIImage(systemName: row.symbol)
-            cell.contentConfiguration = content
-            cell.backgroundConfiguration = Self.rowBackground()
-            cell.accessories = row.badge.map { [.label(text: $0)] } ?? []
-            cell.accessibilityIdentifier = "sidebar.\(destination.identifier)"
+            self?.draw(cell, destination)
+        }
+        let lead = UICollectionView.CellRegistration<SidebarLeadCell, SidebarOutline.Destination> { [weak self] cell, _, destination in
+            self?.draw(cell, destination)
+        }
+        let invitation = UICollectionView.CellRegistration<SidebarServerInvitationCell, SidebarOutline.Destination> { [weak self] cell, _, destination in
+            self?.draw(cell, destination)
+        }
+        let server = UICollectionView.CellRegistration<SidebarServerCell, SidebarOutline.Destination> { [weak self] cell, _, destination in
+            self?.draw(cell, destination)
         }
         let about = UICollectionView.CellRegistration<UICollectionViewListCell, Item> { cell, _, _ in
             var content = UIListContentConfiguration.sidebarCell()
@@ -155,7 +161,13 @@ final class HomeSidebarPanel: UIView {
         dataSource = UICollectionViewDiffableDataSource(collectionView: list) { collectionView, indexPath, item in
             switch item {
             case .heading(let kind): collectionView.dequeueConfiguredReusableCell(using: heading, for: indexPath, item: kind)
-            case .row(let destination): collectionView.dequeueConfiguredReusableCell(using: row, for: indexPath, item: destination)
+            case .row(let destination):
+                switch destination {
+                case .resume: collectionView.dequeueConfiguredReusableCell(using: lead, for: indexPath, item: destination)
+                case .serverSetup: collectionView.dequeueConfiguredReusableCell(using: invitation, for: indexPath, item: destination)
+                case .server: collectionView.dequeueConfiguredReusableCell(using: server, for: indexPath, item: destination)
+                default: collectionView.dequeueConfiguredReusableCell(using: row, for: indexPath, item: destination)
+                }
             case .about: collectionView.dequeueConfiguredReusableCell(using: about, for: indexPath, item: item)
             }
         }
@@ -163,15 +175,63 @@ final class HomeSidebarPanel: UIView {
         dataSource.sectionSnapshotHandlers.willExpandItem = { [weak self] item in self?.keep(item, folded: false) }
     }
 
+    #if DEBUG
+    func debugScrollToEnd() {
+        list.layoutIfNeeded()
+        let end = max(-list.adjustedContentInset.top, list.contentSize.height + list.adjustedContentInset.bottom - list.bounds.height)
+        list.setContentOffset(CGPoint(x: 0, y: end), animated: true)
+    }
+    #endif
+
+    /// Draws the cell of `destination` from the outline as it is now: a card for the lead and for Crucible Server, a row
+    /// of the system's sidebar for everything else, with a lock where the row needs Pro.
+    private func draw(_ cell: UICollectionViewCell, _ destination: SidebarOutline.Destination) {
+        cell.accessibilityIdentifier = "sidebar.\(destination.identifier)"
+        switch cell {
+        case let cell as SidebarLeadCell:
+            outline.lead.map(cell.show)
+        case let cell as SidebarServerInvitationCell:
+            cell.show()
+        case let cell as SidebarServerCell:
+            guard case .paired(let card) = outline.server else { return }
+            cell.show(card)
+        case let cell as UICollectionViewListCell:
+            guard let row = rows[destination] else { return }
+            var content = UIListContentConfiguration.sidebarCell()
+            content.text = row.title
+            content.image = UIImage(systemName: row.symbol)
+            cell.contentConfiguration = content
+            cell.backgroundConfiguration = Self.rowBackground()
+            cell.accessories = (row.badge.map { [.label(text: $0)] } ?? []) + (row.isLocked ? [Self.lock()] : [])
+            cell.accessibilityLabel = row.isLocked ? HomeSidebarCopy.locked(row.title) : nil
+        default:
+            break
+        }
+    }
+
+    /// The small lock at the end of a shortcut that comes with Pro.
+    private static func lock() -> UICellAccessory {
+        let image = UIImageView(image: UIImage(systemName: "lock.fill", withConfiguration: UIImage.SymbolConfiguration(font: Theme.Font.caption1)))
+        image.tintColor = Theme.Color.labelTertiary
+        image.isAccessibilityElement = false
+        return .customView(configuration: .init(customView: image, placement: .trailing(displayed: .always)))
+    }
+
     /// Shows `outline` under who is watching, with Home marked as where the viewer is. An outline already showing is
-    /// left as it is, folds and scroll position with it.
+    /// left as it is, folds and scroll position with it; a row that stays but shows something else is drawn again.
     func show(_ outline: SidebarOutline, name: String, server: String) {
         profile.show(name: name, server: server)
         defer { list.selectItem(at: dataSource.indexPath(for: .row(.home)), animated: false, scrollPosition: []) }
         guard outline != self.outline else { return }
+        let redrawn = outline.redrawn(since: self.outline)
+        let sameRows = outline.sections.map { [$0.title ?? ""] + $0.rows.map(\.destination.identifier) } == self.outline.sections.map { [$0.title ?? ""] + $0.rows.map(\.destination.identifier) }
         self.outline = outline
-        rows = Dictionary(outline.sections.flatMap(\.rows).map { ($0.destination, $0) }, uniquingKeysWith: { first, _ in first })
+        rows = outline.rows
+        if !sameRows { applySnapshots() }
+        redraw(redrawn)
+    }
 
+    private func applySnapshots() {
         var sections = NSDiffableDataSourceSnapshot<Part, Item>()
         sections.appendSections(outline.sections.map { .outline($0.kind) } + [.about])
         sections.appendItems([.about], toSection: .about)
@@ -189,6 +249,15 @@ final class HomeSidebarPanel: UIView {
                 if !folded.contains(section.kind.rawValue) { snapshot.expand([heading]) }
             }
             dataSource.apply(snapshot, to: .outline(section.kind), animatingDifferences: false)
+        }
+    }
+
+    /// Draws again the cells on screen of rows that kept their place and changed what they show. The list makes no cell
+    /// ahead of showing it, so a row out of sight is drawn from the new outline when it comes in.
+    private func redraw(_ destinations: [SidebarOutline.Destination]) {
+        for destination in destinations {
+            guard let indexPath = dataSource.indexPath(for: .row(destination)), let cell = list.cellForItem(at: indexPath) else { continue }
+            draw(cell, destination)
         }
     }
 
@@ -211,7 +280,11 @@ extension HomeSidebarPanel: UICollectionViewDelegate {
         switch dataSource.itemIdentifier(for: indexPath) {
         case .row(let destination):
             Haptics.selection()
-            onSelect?(destination)
+            if rows[destination]?.isLocked == true {
+                onLocked?(destination)
+            } else {
+                onSelect?(destination)
+            }
         case .about:
             Haptics.selection()
             onAbout?()

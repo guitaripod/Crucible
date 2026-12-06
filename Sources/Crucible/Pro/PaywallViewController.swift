@@ -274,9 +274,13 @@ final class PaywallViewController: UIViewController, UISheetPresentationControll
         return String(localized: "\(feature.title) is part of Crucible Pro")
     }
 
+    /// What Crucible Pro unlocks, led by the feature the viewer reached for, so the reason the sheet came up is never
+    /// under the fold.
     private func makeFeatures() -> UIView {
         let details = ProPersonalDetails.make(facts)
-        let stack = UIStackView(arrangedSubviews: ProFeature.listed(isTV: false, includingRequests: SeerrAccount.shared.managesRequests || model.request.feature == .manageRequests).map {
+        let listed = ProFeature.listedHere(includingRequests: SeerrAccount.shared.managesRequests || model.request.feature == .manageRequests)
+        let reached = listed.filter { $0 == model.request.feature }
+        let stack = UIStackView(arrangedSubviews: (reached + listed.filter { !reached.contains($0) }).map {
             PaywallFeatureRowView(feature: $0, summary: $0.summary(in: details), isHighlighted: $0 == model.request.feature)
         })
         stack.axis = .vertical

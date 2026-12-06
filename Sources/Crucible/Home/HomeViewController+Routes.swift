@@ -80,6 +80,22 @@ extension HomeViewController {
         play(id: media.id)
     }
 
+    /// What Home leads with, as the sidebar offers it: nil until Home has loaded something to play.
+    var sidebarLead: SidebarOutline.Lead? {
+        guard !isShowingSkeleton, let item = feed.arrangement.hero ?? feed.arrangement.continueRail.first else { return nil }
+        return SidebarOutline.Lead(item: item, hero: feed.heroModel(for: item))
+    }
+
+    /// Plays the title the sidebar offered as Home's lead, or what Home leads with now when that one has since left it.
+    func playLead(_ id: String) {
+        feed.item(id: id) == nil ? playHighlightedTitle() : play(id: id)
+    }
+
+    /// Tells the sidebar that what Home leads with may have changed.
+    func leadChanged() {
+        (tabBarController as? TabBarController)?.homeSidebar.homeChanged()
+    }
+
     /// Names from the library on screen, show names first, for a search the demo tour can type.
     var sampleTitles: [String] {
         let arrangement = feed.arrangement

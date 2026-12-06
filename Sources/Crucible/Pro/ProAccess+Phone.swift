@@ -8,6 +8,15 @@ extension ProAccess {
     var showsLocks: Bool { isStoreBacked && !hasFullAccess }
 }
 
+extension ProFeature {
+    /// What Crucible Pro lists on this device. Sidebar Shortcuts belong to the sidebar Crucible draws over Home, which a
+    /// phone has; an iPad has the system's sidebar with the same places free.
+    @MainActor
+    static func listedHere(includingRequests: Bool = false) -> [ProFeature] {
+        listed(isTV: false, includingRequests: includingRequests, includingShortcuts: UIDevice.current.userInterfaceIdiom == .phone) // duo-audit:ignore which devices have Crucible's own sidebar, not layout
+    }
+}
+
 /// The lock glyph drawn on locked controls, and the one image recipe that puts it next to another symbol.
 @MainActor
 enum ProLock {

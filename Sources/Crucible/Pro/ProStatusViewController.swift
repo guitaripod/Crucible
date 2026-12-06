@@ -60,7 +60,7 @@ final class ProStatusViewController: UICollectionViewController {
         snapshot.appendSections([.plan])
         snapshot.appendItems([.plan], toSection: .plan)
         snapshot.appendSections([.included])
-        snapshot.appendItems(ProFeature.listed(isTV: false, includingRequests: SeerrAccount.shared.managesRequests).map(Item.feature), toSection: .included)
+        snapshot.appendItems(ProFeature.listedHere(includingRequests: SeerrAccount.shared.managesRequests).map(Item.feature), toSection: .included)
         snapshot.appendSections([.manage])
         var manage: [Item] = []
         if entitlement?.kind == .subscription { manage.append(.manageSubscription) }

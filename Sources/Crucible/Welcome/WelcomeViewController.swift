@@ -118,7 +118,7 @@ final class WelcomeViewController: DemoSheetViewController {
         features.arrangedSubviews.forEach { $0.removeFromSuperview() }
         let rows: [UIView]
         if plan.listsProFeatures {
-            rows = ProFeature.listed(isTV: false).map { PaywallFeatureRowView(feature: $0, summary: $0.summary, isHighlighted: false) }
+            rows = ProFeature.listedHere().map { PaywallFeatureRowView(feature: $0, summary: $0.summary, isHighlighted: false) }
         } else {
             rows = plan.freeHighlights(includingDownloads: true).map { PaywallFeatureRowView(symbol: $0.symbol, title: $0.title, summary: $0.detail) }
         }

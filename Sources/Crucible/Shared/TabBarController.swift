@@ -290,9 +290,18 @@ final class TabBarController: UITabBarController {
         LiveTVPreferences.showsDestination && showsTabSidebar
     }
 
-    /// Whether the window is wide enough for the system's sidebar, which is what decides the sixth tab and the sidebar mode.
+    /// Whether the window has the system's sidebar, which is what decides the sixth tab and the sidebar mode.
     private var showsTabSidebar: Bool {
-        traitCollection.horizontalSizeClass == .regular
+        hasSystemSidebar
+    }
+
+    /// Whether the system gives this window a sidebar: a wide one on an iPad, and from iOS 27 a wide one on an iPhone
+    /// too, as a large phone on its side and the iPhone Duo's inner display are. Before iOS 27 a wide iPhone window
+    /// keeps the tab bar, so it keeps Crucible's own sidebar over Home as well.
+    var hasSystemSidebar: Bool {
+        guard traitCollection.horizontalSizeClass == .regular else { return false }
+        if #available(iOS 27.0, *) { return true }
+        return traitCollection.userInterfaceIdiom == .pad // duo-audit:ignore which windows the system gives a sidebar, not layout
     }
 
     /// A fold or a split changes the width mid-session, so the tab bar takes the sidebar and gives Live TV its tab only while
@@ -479,6 +488,7 @@ final class TabBarController: UITabBarController {
     private func go(to destination: SidebarOutline.Destination) {
         switch destination {
         case .home: break
+        case .resume(let id): homeScreen?.playLead(id)
         case .search: activateSearch()
         case .downloads: select(.downloads)
         case .liveTV: _ = openLiveTV()
@@ -486,10 +496,21 @@ final class TabBarController: UITabBarController {
         case .library(let id): showLibrary(id)
         case .you(let shortcut): homeNavigation.pushViewController(shortcut.makeScreen(api: api), animated: true)
         case .settings: homeNavigation.pushViewController(SettingsViewController(api: api), animated: true)
-        case .server: homeNavigation.pushViewController(CompanionViewController(), animated: true)
+        case .server, .serverSetup: homeNavigation.pushViewController(CompanionViewController.entry(), animated: true)
         case .research:
             let research = PreviouslyOnRequest.client().map { SportsResearchViewController(source: $0) }
             homeNavigation.pushViewController(research ?? CompanionViewController(), animated: true)
+        }
+    }
+
+    /// A shortcut that needs Pro: the sidebar shuts, Pro is offered for the shortcuts, and whoever takes it lands where
+    /// the row goes.
+    func followOnceUnlocked(_ destination: SidebarOutline.Destination) {
+        leaveSidebar { [self] in
+            ProAccess.shared.requestUnlock(.shortcuts) { [weak self] unlocked in
+                guard unlocked else { return }
+                self?.go(to: destination)
+            }
         }
     }
 

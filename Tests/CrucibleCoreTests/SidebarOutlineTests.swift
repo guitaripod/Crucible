@@ -21,13 +21,14 @@ struct SidebarOutlineTests {
     }
 
     @Test func showsLiveTVAndThePairedServerOnlyWhenThereAreAny() {
-        let outline = SidebarOutline(.init(libraries: libraries, showsLiveTV: true, serverName: "arch"))
+        let outline = SidebarOutline(.init(libraries: libraries, showsLiveTV: true, server: .paired(ServerCard(name: "arch"))))
         #expect(outline.sections[0].rows.last?.destination == .liveTV)
         #expect(outline.sections[0].rows.last?.badge == LiveTVCopy.beta)
         #expect(outline.sections.last?.kind == .server)
         #expect(outline.sections.last?.rows.map(\.destination) == [.server, .research])
         #expect(outline.sections.last?.rows.first?.title == "arch")
-        #expect(SidebarOutline(.init(serverName: "")).sections.last?.rows.first?.title == CompanionCopy.title)
+        #expect(SidebarOutline(.init(server: .paired(ServerCard(name: "")))).sections.last?.rows.first?.title == CompanionCopy.title)
+        #expect(SidebarOutline(.init(libraries: libraries)).sections.last?.kind == .you)
     }
 
     @Test func badgesWhatWaits() {
@@ -39,12 +40,89 @@ struct SidebarOutlineTests {
         #expect(busy.row("you.watchlist")?.badge == WatchlistReleaseCopy.newCount(2))
     }
 
+    @Test func leadsWithWhatHomeLeadsWith() {
+        let lead = SidebarOutline.Lead(id: "5", action: "Resume", title: "The Show", detail: "S2 · E4 · 33 min left", progress: 0.25)
+        let outline = SidebarOutline(.init(lead: lead, libraries: libraries))
+        #expect(outline.sections.map(\.kind) == [.resume, .places, .library, .you])
+        #expect(outline.sections[0].title == nil)
+        #expect(outline.sections[0].rows.map(\.destination) == [.resume("5")])
+        #expect(outline.row("resume")?.title == "The Show")
+        #expect(outline.lead == lead)
+        #expect(lead.spokenLabel == "Resume The Show")
+        #expect(SidebarOutline(.init(libraries: libraries)).row("resume") == nil)
+        #expect(outline != SidebarOutline(.init(lead: SidebarOutline.Lead(id: "5", action: "Resume", title: "The Show", detail: "S2 · E4 · 31 min left", progress: 0.3), libraries: libraries)))
+    }
+
+    @Test func aLeadSaysWhereAnEpisodeOrAFilmIsAndWhatIsLeft() {
+        let episode = HomeFixtures.item("5", type: "episode", title: "Low Tide", fields: [
+            "grandparentTitle": "The Show", "parentIndex": 2, "index": 4,
+            "duration": 2_640_000, "viewOffset": 660_000, "art": "/ep/art", "grandparentArt": "/show/art",
+        ])
+        let resumed = SidebarOutline.Lead(item: episode, hero: HomeHeroModel(item: episode, eyebrow: "Continue Watching"))
+        #expect(resumed.id == "5")
+        #expect(resumed.action == "Resume")
+        #expect(resumed.title == "The Show")
+        #expect(resumed.detail == "S2 · E4 · 33 min left")
+        #expect(resumed.progress == 0.25)
+        #expect(resumed.artPath == "/show/art")
+        #expect(resumed.spokenLabel.hasPrefix("Resume The Show"))
+
+        let film = HomeFixtures.item("9", title: "The Film", fields: ["year": 2021, "duration": 7_200_000, "art": "/film/art"])
+        let fresh = SidebarOutline.Lead(item: film, hero: HomeHeroModel(item: film, eyebrow: "Recently Added"))
+        #expect(fresh.action == "Play")
+        #expect(fresh.detail == "2021 · 2 h 00 m")
+        #expect(fresh.progress == nil)
+    }
+
+    @Test func invitesToSetCrucibleServerUpUntilOneIsPaired() {
+        let invited = SidebarOutline(.init(libraries: libraries, server: .invitation))
+        #expect(invited.sections.last?.kind == .server)
+        #expect(invited.sections.last?.title == CompanionCopy.title)
+        #expect(invited.sections.last?.rows.map(\.destination) == [.serverSetup])
+        #expect(invited.row("crucibleServer.setup")?.isLocked == false)
+        #expect(invited.server == .invitation)
+    }
+
+    @Test func locksTheShortcutsWithoutPro() {
+        let free = SidebarOutline(.init(lead: .init(id: "5", action: "Resume", title: "The Show"), libraries: libraries, showsLiveTV: true,
+                                        server: .paired(ServerCard(name: "arch")), hasShortcuts: false))
+        let locked = free.sections.flatMap(\.rows).filter(\.isLocked).map(\.destination)
+        #expect(locked == [.library("1"), .library("2")] + YouShortcut.allCases.map { .you($0) })
+        let open = SidebarOutline(.init(libraries: libraries, showsLiveTV: true, server: .invitation))
+        #expect(open.sections.flatMap(\.rows).allSatisfy { !$0.isLocked })
+        #expect(SidebarOutline(.init(hasShortcuts: false)).row("library")?.isLocked == false)
+    }
+
+    @Test func namesTheRowsThatShowSomethingElse() {
+        let lead = SidebarOutline.Lead(id: "5", action: "Resume", title: "The Show", detail: "33 min left", progress: 0.25)
+        let before = SidebarOutline(.init(lead: lead, libraries: libraries, server: .paired(ServerCard(name: "arch")), hasShortcuts: false))
+        #expect(before.redrawn(since: before).isEmpty)
+
+        var further = lead
+        further.progress = 0.5
+        let after = SidebarOutline(.init(lead: further, libraries: libraries, server: .paired(ServerCard(name: "arch", health: .ready, status: "Ready")),
+                                         activeDownloads: 2))
+        let redrawn = after.redrawn(since: before)
+        #expect(redrawn.contains(.resume("5")) && redrawn.contains(.server) && redrawn.contains(.downloads))
+        #expect(redrawn.contains(.library("1")) && redrawn.contains(.you(.watchlist)))
+        #expect(!redrawn.contains(.home) && !redrawn.contains(.settings) && !redrawn.contains(.research))
+
+        let other = SidebarOutline(.init(lead: .init(id: "6", action: "Play", title: "Another"), libraries: libraries))
+        #expect(!other.redrawn(since: before).contains(.resume("6")))
+    }
+
     @Test func namesEachDestinationOnce() {
-        let outline = SidebarOutline(.init(libraries: libraries, showsLiveTV: true, serverName: "arch"))
+        let outline = SidebarOutline(.init(lead: .init(id: "5", action: "Play", title: "The Show"), libraries: libraries, showsLiveTV: true, server: .paired(ServerCard(name: "arch"))))
         let identifiers = outline.sections.flatMap(\.rows).map(\.destination.identifier)
         #expect(Set(identifiers).count == identifiers.count)
         #expect(outline.row("library.2")?.title == "Series")
         #expect(outline.row("crucibleServer.sports")?.destination == .research)
         #expect(outline.row("nowhere") == nil)
+    }
+
+    @Test func theShortcutsAreListedOnlyWhereTheAppHasItsOwnSidebar() {
+        #expect(!ProFeature.listed(isTV: false).contains(.shortcuts))
+        #expect(ProFeature.listed(isTV: false, includingShortcuts: true).contains(.shortcuts))
+        #expect(!ProFeature.listed(isTV: true, includingShortcuts: true).contains(.shortcuts))
     }
 }

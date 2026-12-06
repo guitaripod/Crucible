@@ -1,15 +1,21 @@
 import XCTest
 
 /// The phone's sidebar over Home, with real swipes, against the built-in demo: which swipes open it and which stay with
-/// what is under the finger, how it shuts, where its rows go and that a folded heading stays folded.
+/// what is under the finger, how it shuts, where its rows go and that a folded heading stays folded; the card that
+/// resumes what Home leads with, the first look, the shortcuts a free install finds locked, Crucible Server's card and
+/// the guided setup behind it, and a phone on its side.
 @MainActor
 final class SidebarTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
     }
 
-    private func enterDemo() -> XCUIApplication {
-        let app = IOSTest.launch()
+    override func tearDown() {
+        XCUIDevice.shared.orientation = .portrait
+    }
+
+    private func enterDemo(_ extraEnvironment: [String: String] = [:], settles: Bool = true) -> XCUIApplication {
+        let app = IOSTest.launch(extraEnvironment: extraEnvironment)
         let demo = IOSTest.element(app, "onboarding.demo")
         XCTAssertTrue(demo.waitForExistence(timeout: 60), "Welcome never showed Try the demo")
         demo.tap()
@@ -19,7 +25,7 @@ final class SidebarTests: XCTestCase {
         XCTAssertTrue(app.tabBars.buttons["Search"].waitForExistence(timeout: 30), "the tab bar never appeared")
         XCTAssertTrue(IOSTest.wait(for: start, "exists == false", timeout: 20), "the intro never closed")
         XCTAssertTrue(card(app, "hero").waitForExistence(timeout: 30), "Home never showed what it leads with")
-        IOSTest.settle(2)
+        if settles { IOSTest.settle(2) }
         return app
     }
 
@@ -138,6 +144,147 @@ final class SidebarTests: XCTestCase {
 
         IOSTest.element(app, "sidebar.downloads").tap()
         XCTAssertTrue(app.navigationBars["Downloads"].waitForExistence(timeout: 10), "the Downloads row shows the Downloads tab")
+        XCTAssertTrue(isShut(app))
+    }
+
+    func testTheCardOnTopResumesWhatHomeLeadsWith() {
+        let app = enterDemo()
+        IOSTest.element(app, "home.sidebar").tap()
+        XCTAssertTrue(isOpen(app))
+        let resume = IOSTest.element(app, "sidebar.resume")
+        XCTAssertTrue(resume.waitForExistence(timeout: 5), "the sidebar leads with what Home leads with")
+        XCTAssertFalse(resume.label.isEmpty, "the card says what it plays")
+        IOSTest.settle(1.5)
+        IOSTest.capture("03-resume", in: self)
+        resume.tap()
+        XCTAssertTrue(isShut(app), "following the card shuts the sidebar")
+        XCTAssertTrue(card(app, "hero").waitForNonExistence(timeout: 20), "and plays the title over Home")
+    }
+
+    func testTheFirstLookShowsTheSidebarOnceAndLeavesHomeInReach() {
+        let app = enterDemo(["CRUCIBLE_SIDEBAR_PEEK": "5"], settles: false)
+        XCTAssertTrue(head(app).waitForExistence(timeout: 12), "Home's first rest shows the sidebar's edge")
+        IOSTest.capture("04-peek", in: self)
+        XCTAssertTrue(head(app).waitForNonExistence(timeout: 12), "and takes it away again by itself")
+        XCTAssertTrue(card(app, "hero").isHittable, "Home is in reach after the look")
+        IOSTest.tab(app, "Search").tap()
+        IOSTest.tab(app, "Home").tap()
+        IOSTest.settle(4)
+        XCTAssertFalse(head(app).exists, "the look comes once")
+    }
+
+    func testAFreeInstallFindsTheShortcutsLockedAndProBehindThem() {
+        let app = enterDemo()
+        IOSTest.tab(app, "You").tap()
+        let preview = IOSTest.element(app, "you.demoFreePreview")
+        XCTAssertTrue(preview.waitForExistence(timeout: 20), "the demo offers Preview Free Version")
+        preview.tap()
+        IOSTest.tab(app, "Home").tap()
+        let button = IOSTest.element(app, "home.sidebar")
+        XCTAssertTrue(button.waitForExistence(timeout: 10))
+        button.tap()
+        XCTAssertTrue(isOpen(app))
+        let watchlist = IOSTest.element(app, "sidebar.you.watchlist")
+        XCTAssertTrue(watchlist.waitForExistence(timeout: 5))
+        XCTAssertTrue(watchlist.label.contains("Crucible Pro"), "a locked shortcut says what unlocks it, and read \(watchlist.label)")
+        IOSTest.settle(1)
+        IOSTest.capture("05-locked", in: self)
+
+        IOSTest.element(app, "sidebar.downloads").tap()
+        XCTAssertTrue(app.navigationBars["Downloads"].waitForExistence(timeout: 10), "the places a tab already reaches stay free")
+        IOSTest.tab(app, "Home").tap()
+        button.tap()
+        XCTAssertTrue(isOpen(app))
+        watchlist.tap()
+        XCTAssertTrue(IOSTest.element(app, "paywall.offer.annual").waitForExistence(timeout: 30), "a locked shortcut offers Crucible Pro")
+        IOSTest.settle(1.5)
+        IOSTest.capture("06-paywall", in: self)
+        let named = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Sidebar Shortcuts'")).firstMatch
+        XCTAssertTrue(named.waitForExistence(timeout: 5), "and the paywall names what was reached for")
+        XCTAssertFalse(app.navigationBars["Watchlist"].exists, "without going where the row leads")
+    }
+
+    func testCrucibleServersCardInvitesAndOpensTheGuidedSetup() {
+        let app = enterDemo(["CRUCIBLE_SIDEBAR_SERVER": "invite"])
+        IOSTest.element(app, "home.sidebar").tap()
+        XCTAssertTrue(isOpen(app))
+        let invitation = IOSTest.element(app, "sidebar.crucibleServer.setup")
+        for _ in 0..<4 where !(invitation.exists && invitation.isHittable) {
+            IOSTest.element(app, "sidebar.list").swipeUp(velocity: .slow)
+            IOSTest.settle(0.5)
+        }
+        IOSTest.element(app, "sidebar.list").swipeUp(velocity: .slow)
+        XCTAssertTrue(invitation.isHittable, "the sidebar invites the Plex server's owner to set Crucible Server up")
+        IOSTest.settle(1)
+        IOSTest.capture("07-invitation", in: self)
+        invitation.tap()
+        XCTAssertTrue(isShut(app))
+
+        let copy = IOSTest.element(app, "companionSetup.copy")
+        XCTAssertTrue(copy.waitForExistence(timeout: 10), "the invitation opens the guided setup")
+        IOSTest.settle(1)
+        IOSTest.capture("08-setup", in: self)
+        copy.tap()
+        XCTAssertTrue(IOSTest.wait(for: copy, "label == 'Copied'", timeout: 3), "Copy says it copied")
+
+        let code = IOSTest.element(app, "companionSetup.code")
+        for _ in 0..<4 where !(code.exists && code.isHittable) {
+            app.swipeUp(velocity: .slow)
+            IOSTest.settle(0.5)
+        }
+        code.tap()
+        code.typeText("kq7m2xrd1")
+        XCTAssertEqual(code.value as? String, "KQ7M-2XRD-I", "the code reads as the terminal prints it, with a 1 taken for the I it is")
+        code.typeText("abcdefghijklmnopq")
+        let status = IOSTest.element(app, "companionSetup.pairStatus")
+        XCTAssertTrue(status.waitForExistence(timeout: 15), "a whole code pairs by itself and says how it went")
+        IOSTest.settle(6)
+        XCTAssertTrue(status.isHittable, "the line that says so comes into view")
+        XCTAssertFalse(status.label.isEmpty)
+        IOSTest.capture("09-refused", in: self)
+        XCTAssertTrue(IOSTest.element(app, "companionSetup.stuck").exists, "there is a way to say where it stopped")
+    }
+
+    func testSetupEndsByAskingHowItWent() {
+        let app = enterDemo(["CRUCIBLE_WALK": "8:companionsetup=paired"])
+        let hard = IOSTest.element(app, "companionSetup.feedback.hard")
+        XCTAssertTrue(hard.waitForExistence(timeout: 30), "a paired setup asks how it went")
+        XCTAssertFalse(IOSTest.element(app, "companionSetup.copy").exists, "the steps behind keep only their ticks")
+        IOSTest.settle(1.5)
+        IOSTest.capture("10-done", in: self)
+        hard.tap()
+        XCTAssertTrue(IOSTest.element(app, "companionSetup.feedback.more").waitForExistence(timeout: 5), "Hard offers a way to say what went wrong")
+        XCTAssertFalse(hard.isHittable, "the answer takes the buttons' place")
+        IOSTest.settle(1)
+        IOSTest.capture("11-answered", in: self)
+        XCTAssertTrue(IOSTest.element(app, "companionSetup.done").isHittable)
+    }
+
+    func testAPhoneOnItsSideKeepsTheSidebarAndTheServersCard() {
+        let app = enterDemo(["CRUCIBLE_SIDEBAR_SERVER": "ready"])
+        XCUIDevice.shared.orientation = .landscapeLeft
+        IOSTest.settle(2)
+        let button = IOSTest.element(app, "home.sidebar")
+        guard button.waitForExistence(timeout: 5) else {
+            IOSTest.capture("12-landscape-system", in: self)
+            return
+        }
+        XCTAssertFalse(app.tabBars.buttons["More"].exists, "a wide phone has no sixth tab to fold into More")
+        button.tap()
+        XCTAssertTrue(isOpen(app), "a phone on its side opens the same sidebar")
+        XCTAssertTrue(IOSTest.element(app, "sidebar.resume").waitForExistence(timeout: 5))
+        IOSTest.settle(1)
+        IOSTest.capture("12-landscape", in: self)
+        let server = IOSTest.element(app, "sidebar.crucibleServer")
+        for _ in 0..<6 where !(server.exists && server.isHittable) {
+            IOSTest.element(app, "sidebar.list").swipeUp(velocity: .slow)
+            IOSTest.settle(0.5)
+        }
+        XCTAssertTrue(server.isHittable, "the paired server's card closes the list")
+        IOSTest.element(app, "sidebar.list").swipeUp(velocity: .slow)
+        IOSTest.settle(1)
+        IOSTest.capture("13-landscape-server", in: self)
+        drag(app, from: 0.4, to: 0.02, height: 0.5)
         XCTAssertTrue(isShut(app))
     }
 }

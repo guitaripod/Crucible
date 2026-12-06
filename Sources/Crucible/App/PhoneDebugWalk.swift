@@ -26,8 +26,11 @@ import UIKit
 /// - `tonight=<budget>` chooses Tonight I have on Home (`any`, `halfHour`, `hour`, `twoHours`), as a tap on its chip does; end a
 ///   walk on a device in real use with `tonight=any`, since the choice otherwise holds until five in the morning.
 /// - `destination=<identifier>` selects any tab or sidebar entry by its identifier (`crucibleServer`, `you.watchlist`), and
-///   `crucibleserver` opens Crucible Server's page on top of You, as Settings does.
-/// - `sidebar` opens the phone's sidebar over Home as its button does and `sidebar=close` shuts it; `sidebar=drag` pulls it
+///   `crucibleserver` opens Crucible Server's page on top of You, as Settings does: the guided setup until this device is
+///   paired. `companionsetup` opens the guided setup whatever is paired, `companionsetup=found` as it stands once the server
+///   answered beside Plex and `companionsetup=paired` as it ends, with the question how it went.
+/// - `sidebar` opens the phone's sidebar over Home as its button does and `sidebar=close` shuts it; `sidebar=peek` plays the
+///   first-time peek whether or not it was seen and `sidebar=end` scrolls the open panel to its end; `sidebar=drag` pulls it
 ///   open and `sidebar=push` pushes it shut the way a finger would, for the frame watch to time; `sidebar=<identifier>`
 ///   follows one of its rows (`you.watchlist`, `library.2`, `crucibleServer`).
 /// - `dismiss` closes whatever is presented, and `snapshot=<name>` writes the window.
@@ -97,7 +100,12 @@ enum PhoneDebugWalk {
             return tabBar.selectDestination(identifier)
         case "crucibleserver":
             guard tabBar.open(.you) != nil else { return false }
-            tabBar.currentNavigation?.pushViewController(CompanionViewController(), animated: true)
+            tabBar.currentNavigation?.pushViewController(CompanionViewController.entry(), animated: true)
+        case "companionsetup":
+            guard tabBar.open(.you) != nil else { return false }
+            let setup = CompanionSetupViewController()
+            tabBar.currentNavigation?.pushViewController(setup, animated: false)
+            if let state = step.argument { setup.debugShow(found: "arch", paired: state == "paired") }
         case "settings":
             guard tabBar.open(.you) != nil else { return false }
             tabBar.currentNavigation?.pushViewController(SettingsViewController(api: tabBar.api), animated: true)
@@ -298,6 +306,11 @@ enum PhoneDebugWalk {
             return sidebar.debugDrag(open: true, over: 0.3)
         case "push":
             return sidebar.debugDrag(open: false, over: 0.25)
+        case "peek":
+            guard tabBar.open(.home) != nil else { return false }
+            return sidebar.debugPeek()
+        case "end":
+            return sidebar.debugScrollToEnd()
         case let identifier?:
             return sidebar.debugFollow(identifier)
         }

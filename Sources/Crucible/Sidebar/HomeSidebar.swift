@@ -1,5 +1,6 @@
 import CrucibleCore
 import CrucibleDesign
+import MidgarCore
 import UIKit
 import UIKit.UIGestureRecognizerSubclass
 
@@ -9,7 +10,10 @@ import UIKit.UIGestureRecognizerSubclass
 /// The panel follows the finger point for point, gives way with growing resistance past open, and leaves the finger at
 /// the finger's own speed on a spring, so a flick throws it and a slow drag sets it down; a touch catches it in flight.
 /// It lands with a thud as hard as it was thrown. A swipe back, a tap beside it, a row or VoiceOver's escape shuts it.
-/// Only a window too narrow for the system's sidebar has it.
+/// A window the system gives a sidebar of its own, on an iPad or a wide iPhone from iOS 27, has that one instead.
+///
+/// The first time Home rests in front of a viewer who has never opened it, the panel comes a little way out and goes
+/// back by itself, once, so the swipe is found without being taught.
 @MainActor
 final class HomeSidebar: NSObject {
     private unowned let host: TabBarController
@@ -20,6 +24,13 @@ final class HomeSidebar: NSObject {
     private var overlay: SidebarOverlayView?
     private var animator: UIViewPropertyAnimator?
     private var landing: Task<Void, Never>?
+    private var peekWait: Task<Void, Never>?
+    private var peekReturn: Task<Void, Never>?
+    private var serverCard: ServerCard?
+    private var serverAsked = Date.distantPast
+    private var asking: Task<Void, Never>?
+    private var proObserver: ProObservation?
+    nonisolated(unsafe) private var companionObserver: (any NSObjectProtocol)?
     private var place: CGFloat = 0
     private var takenAt: CGFloat = 0
     private var isDragging = false
@@ -37,7 +48,12 @@ final class HomeSidebar: NSObject {
         super.init()
     }
 
-    /// Starts listening for the swipe that opens the sidebar.
+    deinit {
+        if let companionObserver { NotificationCenter.default.removeObserver(companionObserver) }
+    }
+
+    /// Starts listening for the swipe that opens the sidebar, and for what changes its rows while it is shut: Pro
+    /// coming or going, and Crucible Server being paired or unpaired.
     func install() {
         edgePan.edges = .left
         for recognizer in [edgePan, pan] {
@@ -46,11 +62,19 @@ final class HomeSidebar: NSObject {
             recognizer.maximumNumberOfTouches = 1
             host.view.addGestureRecognizer(recognizer)
         }
+        proObserver = ProObservation { [weak self] in self?.homeChanged() }
+        companionObserver = NotificationCenter.default.addObserver(forName: .companionChanged, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.serverCard = nil
+                self?.serverAsked = .distantPast
+                self?.homeChanged()
+            }
+        }
     }
 
-    /// Whether this window has the sidebar at all: one wide enough has the system's instead.
+    /// Whether this window has the sidebar at all: one the system gives a sidebar of its own has that instead.
     var isAvailable: Bool {
-        host.traitCollection.horizontalSizeClass == .compact
+        !host.hasSystemSidebar
     }
 
     /// Builds the panel ahead of the first swipe, so that swipe has nothing to wait for.
@@ -65,6 +89,7 @@ final class HomeSidebar: NSObject {
 
     func open() {
         guard isShown || canOpen else { return }
+        SidebarPeek.found()
         _ = bringUp()
         Haptics.readyThud()
         settle(open: true, velocity: 0)
@@ -89,6 +114,13 @@ final class HomeSidebar: NSObject {
     func widthChanged() {
         guard !isAvailable, isShown else { return }
         shutNow()
+    }
+
+    /// Home leads with something else, or with the same title further in: a panel at rest shows it now, and one in a
+    /// hand or in flight shows it when it lands.
+    func homeChanged() {
+        guard let overlay, !isDragging, animator == nil else { return }
+        refresh(overlay.panel)
     }
 
     // MARK: - Where it can open
@@ -137,6 +169,7 @@ final class HomeSidebar: NSObject {
 
     /// A finger takes the panel where it is, at rest or in flight.
     private func take() {
+        SidebarPeek.found()
         _ = bringUp()
         halt()
         takenAt = place
@@ -164,6 +197,8 @@ final class HomeSidebar: NSObject {
     private func halt() {
         landing?.cancel()
         landing = nil
+        peekReturn?.cancel()
+        peekReturn = nil
         guard let animator, let overlay else { return }
         self.animator = nil
         guard animator.state == .active else { return }
@@ -212,6 +247,7 @@ final class HomeSidebar: NSObject {
         let changed = headsOpen != open
         headsOpen = open
         overlay.isUserInteractionEnabled = open
+        overlay.takesTapsBeside = open
         overlay.accessibilityViewIsModal = open
         overlay.accessibilityElementsHidden = !open
         guard changed, !open else { return }
@@ -223,8 +259,10 @@ final class HomeSidebar: NSObject {
         guard let overlay else { return }
         if open {
             UIAccessibility.post(notification: .screenChanged, argument: overlay.panel.firstElement)
+            askTheServer()
         } else {
             isShown = false
+            overlay.isUserInteractionEnabled = false
         }
         refresh(overlay.panel)
     }
@@ -262,27 +300,123 @@ final class HomeSidebar: NSObject {
         overlay.touchWatch.onDown = { [weak self] in self?.caught() }
         overlay.touchWatch.onUp = { [weak self] in self?.letGo() }
         overlay.panel.onSelect = { [weak self] destination in self?.host.follow(destination) }
+        overlay.panel.onLocked = { [weak self] destination in self?.host.followOnceUnlocked(destination) }
         overlay.panel.onProfile = { [weak self] in self?.host.followToYou() }
         overlay.panel.onAbout = { [weak self] in self?.host.followToAbout() }
         host.view.addSubview(overlay)
         self.overlay = overlay
         refresh(overlay.panel)
         overlay.layoutIfNeeded()
+        askTheServer()
         return overlay
     }
 
     private func refresh(_ panel: HomeSidebarPanel) {
         let state = SidebarOutline.State(
+            lead: host.homeScreen?.sidebarLead,
             libraries: libraries,
             showsLiveTV: LiveTVPreferences.showsDestination,
-            serverName: CompanionStore.current()?.name,
+            server: server,
             activeDownloads: DownloadManager.shared.items.filter { $0.state != .completed && $0.state != .failed }.count,
-            newOnWatchlist: WatchlistReleases.shared.releases().count
+            newOnWatchlist: WatchlistReleases.shared.releases().count,
+            hasShortcuts: !ProAccess.shared.showsLocks
         )
         let connection = ServerBootstrap.connection()
         let server = [connection?.serverName ?? String(localized: "Plex Server"), connection.map { HomeServerRoute.classify($0.serverURI).title }]
             .compactMap { $0 }.joined(separator: " · ")
         panel.show(SidebarOutline(state), name: PlexAccountName.stored, server: server)
+    }
+
+    /// What Crucible Server's card shows: the paired server as it last answered, an invitation to set one up for the
+    /// person who owns the Plex server and so has the computer to put it on, and nothing in the demo or for a guest.
+    private var server: SidebarOutline.Server? {
+        #if DEBUG
+        if let staged = Self.stagedServer { return staged }
+        #endif
+        guard !DemoMode.shared.isActive else { return nil }
+        guard let paired = CompanionStore.current() else { return ServerOwnership.isOwner() ? .invitation : nil }
+        return .paired(serverCard ?? ServerCard(server: paired))
+    }
+
+    #if DEBUG
+    /// Crucible Server's card as `CRUCIBLE_SIDEBAR_SERVER` stages it for a screenshot or a UI test, whatever is paired:
+    /// `invite` for the invitation, `ready` for a server that answers with its model and `trouble` for one that does not.
+    private static var stagedServer: SidebarOutline.Server? {
+        switch ProcessInfo.processInfo.environment["CRUCIBLE_SIDEBAR_SERVER"] {
+        case "invite": .invitation
+        case "ready": .paired(ServerCard(name: "arch", health: .ready, status: CompanionCopy.ready(model: "Pennyroyal"), tallies: ["1,284 episodes matched", "37 recaps written"]))
+        case "trouble": .paired(ServerCard(name: "arch", health: .trouble, status: ServerCardCopy.notAnswering))
+        default: nil
+        }
+    }
+    #endif
+
+    /// Asks the paired server how it is, at most once a minute, and shows the answer on its card.
+    private func askTheServer() {
+        guard asking == nil, Date().timeIntervalSince(serverAsked) > 60, !DemoMode.shared.isActive, let client = PreviouslyOnRequest.client() else { return }
+        serverAsked = Date()
+        asking = Task { [weak self] in
+            let overview = await CrucibleServerOverview.load(client)
+            guard let self else { return }
+            asking = nil
+            guard CompanionStore.current()?.fingerprint == overview.server.fingerprint else { return }
+            serverCard = ServerCard(overview)
+            homeChanged()
+        }
+    }
+
+    // MARK: - The first look
+
+    /// Shows a viewer who has never opened the sidebar that Home has one: once Home has rested in front for a moment,
+    /// the panel comes a little way out, waits and goes back. It waits its turn behind anything over Home, a finger on
+    /// it or a Home still loading, and gives up for this visit after half a minute.
+    func peekWhenDue() {
+        guard SidebarPeek.isOwed, peekWait == nil, isAvailable else { return }
+        peekWait = Task { [weak self] in
+            for _ in 0..<SidebarPeek.tries {
+                try? await Task.sleep(for: .seconds(SidebarPeek.pause))
+                guard !Task.isCancelled, let self, SidebarPeek.isOwed else { break }
+                guard canPeek else { continue }
+                peek(remembering: true)
+                break
+            }
+            self?.peekWait = nil
+        }
+    }
+
+    /// Home is at rest in front, loaded, with no finger on it, and the viewer sees motion and the screen.
+    private var canPeek: Bool {
+        guard canOpen, !isShown, !UIAccessibility.isReduceMotionEnabled, !UIAccessibility.isVoiceOverRunning,
+              host.view.window?.windowScene?.activationState == .foregroundActive,
+              let home = host.homeScreen, !home.isShowingSkeleton, let list = home.collectionView else { return false }
+        return !list.isTracking && !list.isDragging && !list.isDecelerating
+    }
+
+    /// Brings the panel out as far as shows it is there and sends it back after a moment. Touches beside it still reach
+    /// Home, and a finger on it takes it like any other time; while it is out, what shows of it can be reached by
+    /// Switch Control and Voice Control too, without Home being closed off to them.
+    private func peek(remembering: Bool) {
+        let overlay = bringUp()
+        halt()
+        overlay.accessibilityElementsHidden = false
+        if remembering { SidebarPeek.found() }
+        MidgarLog.notice("Sidebar: the first look, a peek of the panel over Home", category: .lifecycle)
+        let target = overlay.place(showing: SidebarPeek.share)
+        let spring = UISpringTimingParameters(duration: SidebarPeek.out, bounce: 0.28)
+        let animator = UIViewPropertyAnimator(duration: SidebarPeek.out, timingParameters: spring)
+        animator.addAnimations { overlay.place = target }
+        animator.addCompletion { [weak self, weak animator] position in
+            guard position == .end, let self, self.animator === animator else { return }
+            self.animator = nil
+        }
+        place = target
+        self.animator = animator
+        animator.startAnimation()
+        peekReturn = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(SidebarPeek.out + SidebarPeek.stay))
+            guard !Task.isCancelled, let self, !isDragging, !headsOpen else { return }
+            settle(open: false, velocity: 0)
+        }
     }
 
     /// A touch on a panel in flight holds it there.
@@ -345,10 +479,24 @@ extension HomeSidebar {
         return true
     }
 
-    /// Follows the row a destination's identifier names, as a tap on it does.
+    /// Follows the row a destination's identifier names, as a tap on it does: a locked one offers Pro.
     func debugFollow(_ identifier: String) -> Bool {
         guard headsOpen, let panel = overlay?.panel, let row = panel.outline.row(identifier) else { return false }
-        host.follow(row.destination)
+        row.isLocked ? host.followOnceUnlocked(row.destination) : host.follow(row.destination)
+        return true
+    }
+
+    /// Scrolls the open panel's list to its end, where Crucible Server's card is, as a debug walk asks.
+    func debugScrollToEnd() -> Bool {
+        guard headsOpen, let panel = overlay?.panel else { return false }
+        panel.debugScrollToEnd()
+        return true
+    }
+
+    /// Shows the first look now, whether or not it is still owed, and leaves what is owed as it was.
+    func debugPeek() -> Bool {
+        guard canOpen, !isShown else { return false }
+        peek(remembering: false)
         return true
     }
 
@@ -383,6 +531,12 @@ final class SidebarOverlayView: UIView {
 
     private let shade = UIControl()
 
+    /// Whether a tap beside the panel shuts it. While the panel only peeks, or is on its way out, a touch beside it goes
+    /// to what is under it instead.
+    var takesTapsBeside = false {
+        didSet { shade.isUserInteractionEnabled = takesTapsBeside }
+    }
+
     /// The gap between the panel and the edges of the screen it floats inside.
     private static let gap: CGFloat = 8
     private static let widest: CGFloat = 340
@@ -404,6 +558,7 @@ final class SidebarOverlayView: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         shade.backgroundColor = .black
+        shade.isUserInteractionEnabled = false
         shade.addAction(UIAction { [weak self] _ in self?.onDismiss?() }, for: .touchUpInside)
         shade.isAccessibilityElement = true
         shade.accessibilityTraits = .button
@@ -421,10 +576,23 @@ final class SidebarOverlayView: UIView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
+    /// The place at which `share` of the panel's width shows.
+    func place(showing share: CGFloat) -> CGFloat {
+        (panel.bounds.width * share + Self.hidingRoom) / max(travel, 1)
+    }
+
+    /// Only the panel and, while it takes taps, the shade take a touch: anywhere else it falls through to the window.
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        let hit = super.hitTest(point, with: event)
+        return hit === self ? nil : hit
+    }
+
+    /// The panel is as wide as it is on an upright phone plus whatever the screen's own edge takes from it on its side,
+    /// so its rows have the same room beside a camera housing.
     override func layoutSubviews() {
         super.layoutSubviews()
         shade.frame = bounds
-        let width = min(Self.widest, bounds.width - Self.beside)
+        let width = min(Self.widest + safeAreaInsets.left, bounds.width - Self.beside)
         let height = bounds.height - Self.gap * 2
         panel.bounds = CGRect(x: 0, y: 0, width: width, height: height)
         panel.center = CGPoint(x: Self.gap + width / 2, y: bounds.midY)
@@ -477,5 +645,53 @@ private extension UIScrollView {
 
     var isAtLeftEnd: Bool {
         contentOffset.x <= -adjustedContentInset.left + 1
+    }
+}
+
+/// Whether the sidebar still owes a viewer its first look, and how that look moves. It is owed once per install, until
+/// the panel has peeked or the viewer has opened the sidebar themselves.
+enum SidebarPeek {
+    private static let key = "phone.sidebarFound"
+    /// How long Home rests before the panel peeks, and between tries while something is in the way.
+    static let pause: TimeInterval = 1.4
+    static let tries = 20
+    /// How much of the panel's width comes into view.
+    static let share: CGFloat = 0.36
+    static let out: TimeInterval = 0.55
+
+    /// How long the panel stays out. A UI test that watches the first look asks for longer with
+    /// `CRUCIBLE_SIDEBAR_PEEK=<seconds>`, since it cannot look as fast as a person.
+    static var stay: TimeInterval {
+        #if DEBUG
+        if let asked = ProcessInfo.processInfo.environment["CRUCIBLE_SIDEBAR_PEEK"].flatMap(TimeInterval.init), asked > 1 { return asked }
+        #endif
+        return 0.7
+    }
+
+    static var isOwed: Bool {
+        !UserDefaults.standard.bool(forKey: key) && !isStaged
+    }
+
+    /// The viewer has seen or opened the sidebar. A staged launch remembers nothing, so a device used for a debug walk
+    /// keeps its own first look.
+    static func found() {
+        guard !isStaged, !UserDefaults.standard.bool(forKey: key) else { return }
+        UserDefaults.standard.set(true, forKey: key)
+    }
+
+    static func forget() {
+        UserDefaults.standard.removeObject(forKey: key)
+    }
+
+    /// A debug walk drives the sidebar itself, and a UI test sees the first look only when it asks for it with
+    /// `CRUCIBLE_SIDEBAR_PEEK`, so no other test has a panel moving over Home.
+    private static var isStaged: Bool {
+        #if DEBUG
+        let environment = ProcessInfo.processInfo.environment
+        if environment["CRUCIBLE_WALK"] != nil { return true }
+        return environment["CRUCIBLE_UITEST"] == "1" && environment["CRUCIBLE_SIDEBAR_PEEK"] == nil
+        #else
+        false
+        #endif
     }
 }

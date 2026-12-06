@@ -218,6 +218,7 @@ final class HomeViewController: UICollectionViewController {
         super.viewDidAppear(animated)
         MidgarSignals.noteScreen("home")
         warmLead()
+        (tabBarController as? TabBarController)?.homeSidebar.peekWhenDue()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -282,6 +283,7 @@ final class HomeViewController: UICollectionViewController {
         rebuildSnapshot(animated: true)
         contentUnavailableConfiguration = feed.isEmpty ? Self.emptyHomeConfiguration() : nil
         sectionGrid.map { $0.update(items: feed.arrangement.items(for: $0.bucket)) }
+        leadChanged()
         loadWeek()
         loadTopTen(force: false)
     }
@@ -297,6 +299,7 @@ final class HomeViewController: UICollectionViewController {
         sectionGrid.map { $0.update(items: feed.arrangement.items(for: $0.bucket)) }
         hasWarmedLead = false
         warmLead()
+        leadChanged()
     }
 
     // MARK: - Content
@@ -438,6 +441,7 @@ final class HomeViewController: UICollectionViewController {
         rebuildSnapshot(animated: animated)
         endRefreshing()
         warmLead()
+        leadChanged()
 
         contentUnavailableConfiguration = feed.isEmpty ? Self.emptyHomeConfiguration() : nil
     }
