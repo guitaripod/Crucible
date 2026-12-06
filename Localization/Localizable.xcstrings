@@ -271952,6 +271952,1526 @@
           }
         }
       }
+    },
+    "Adult studios keep their pages behind age gates, so the web alone identifies few adult files. ThePornDB knows most scenes and movies, many by the file itself." : {
+      "comment" : "Library Research: why to give research a ThePornDB API key",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voksenstudier holder deres sider bag aldersgrænser, så nettet alene identificerer få voksenfiler. ThePornDB kender de fleste scener og film, mange ud fra selve filen."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adult-Studios sperren ihre Seiten hinter Altersprüfungen, daher identifiziert das Web allein nur wenige Adult-Dateien. ThePornDB kennt die meisten Szenen und Filme, viele davon anhand der Datei selbst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los estudios adultos guardan sus páginas tras verificaciones de edad, así que la web sola identifica pocos archivos para adultos. ThePornDB conoce la mayoría de escenas y películas, muchas por el propio archivo."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aikuisstudiot pitävät sivunsa ikärajojen takana, joten pelkkä verkko tunnistaa vain harvat aikuistiedostot. ThePornDB tuntee useimmat kohtaukset ja elokuvat, monet tiedoston itsensä perusteella."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les studios adultes gardent leurs pages derrière des vérifications d'âge, donc le web seul identifie peu de fichiers adultes. ThePornDB connaît la plupart des scènes et des films, souvent grâce au fichier lui-même."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fullorðinsstúdíó halda síðum sínum á bak við aldurshlið, svo vefurinn einn greinir fáar skrár fyrir fullorðna. ThePornDB þekkir flest atriði og myndir, mörg út frá skránni sjálfri."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gli studi per adulti tengono le pagine dietro verifiche dell'età, quindi il solo web identifica pochi file per adulti. ThePornDB conosce la maggior parte di scene e film, molti dal file stesso."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アダルトスタジオは作品ページを年齢確認の裏に置いているため、ウェブだけで判別できるアダルトファイルはわずかです。ThePornDB はほとんどのシーンや作品を把握しており、多くはファイルそのもので判別できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "성인 스튜디오는 페이지를 연령 확인 뒤에 두기 때문에 웹만으로는 성인 파일을 거의 식별하지 못합니다. ThePornDB는 대부분의 장면과 영화를 알고 있으며, 많은 경우 파일 자체로 식별합니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voksenstudioer holder sidene sine bak aldersgrenser, så nettet alene identifiserer få voksenfiler. ThePornDB kjenner de fleste scener og filmer, mange ut fra selve filen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Studia dla dorosłych chowają swoje strony za weryfikacją wieku, więc sama sieć rozpoznaje niewiele plików dla dorosłych. ThePornDB zna większość scen i filmów, wiele z nich po samym pliku."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estúdios adultos mantêm as páginas atrás de verificações de idade, então só a web identifica poucos arquivos adultos. O ThePornDB conhece a maioria das cenas e filmes, muitos pelo próprio arquivo."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vuxenstudior håller sina sidor bakom åldersspärrar, så webben ensam identifierar få vuxenfiler. ThePornDB känner till de flesta scener och filmer, många genom filen själv."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "成人片厂把页面藏在年龄验证之后，所以仅靠网络很难识别成人文件。ThePornDB 收录了大多数场景和影片，许多可以直接通过文件本身识别。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "成人片商把頁面藏在年齡驗證之後，所以只靠網路很難辨識成人檔案。ThePornDB 收錄了大多數場景和影片，許多可以直接從檔案本身辨識。"
+          }
+        }
+      }
+    },
+    "Make a free account there, copy an API key from its API Tokens page and paste it here: every adult file that needs a look is looked at again at once." : {
+      "comment" : "Library Research: how to give research a ThePornDB API key",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opret en gratis konto der, kopiér en API-nøgle fra siden API Tokens og indsæt den her: Hver voksenfil med status „Skal kigges på“ bliver gennemgået igen med det samme."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erstelle dort ein kostenloses Konto, kopiere einen API-Schlüssel von der Seite API Tokens und füge ihn hier ein: Jede Adult-Datei mit Status „Prüfen nötig“ wird sofort erneut geprüft."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea una cuenta gratuita allí, copia una clave de API de su página API Tokens y pégala aquí: cada archivo para adultos con estado «Revisar» se vuelve a revisar al instante."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Luo siellä ilmainen tili, kopioi API-avain sivulta API Tokens ja liitä se tähän: jokainen ”Tarkistettavana”-tilassa oleva aikuistiedosto tarkistetaan heti uudelleen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créez-y un compte gratuit, copiez une clé d'API depuis sa page API Tokens et collez-la ici : chaque fichier adulte « À vérifier » est aussitôt vérifié à nouveau."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Búðu til ókeypis aðgang þar, afritaðu API-lykil af síðunni API Tokens og límdu hann hér: hver skrá fyrir fullorðna sem er í stöðunni „Þarfnast skoðunar“ verður skoðuð aftur strax."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea lì un account gratuito, copia una chiave API dalla pagina API Tokens e incollala qui: ogni file per adulti «Da verificare» viene verificato di nuovo subito."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "そちらで無料アカウントを作成し、API Tokens ページから API キーをコピーして、ここに貼り付けてください。「要確認」のアダルトファイルはすべて、すぐに再確認されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "그곳에서 무료 계정을 만들고 API Tokens 페이지에서 API 키를 복사해 여기에 붙여넣으세요. “확인 필요” 상태인 성인 파일은 모두 즉시 다시 확인됩니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lag en gratis konto der, kopier en API-nøkkel fra siden API Tokens og lim den inn her: hver voksenfil med status «Må sjekkes» blir sjekket på nytt med en gang."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Załóż tam bezpłatne konto, skopiuj klucz API ze strony API Tokens i wklej go tutaj: każdy plik dla dorosłych ze statusem „Do sprawdzenia” zostanie sprawdzony ponownie od razu."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crie uma conta gratuita lá, copie uma chave de API da página API Tokens e cole aqui: cada arquivo adulto com status «Revisar» é verificado de novo imediatamente."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skapa ett gratis konto där, kopiera en API-nyckel från sidan API Tokens och klistra in den här: varje vuxenfil med status ”Behöver granskas” granskas om direkt."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在那里注册免费账户，从 API Tokens 页面复制一个 API 密钥，然后粘贴到这里：每个“需要查看”的成人文件都会立即重新检查。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在那裡註冊免費帳號，從 API Tokens 頁面複製一組 API 金鑰，然後貼到這裡：每個「需要查看」的成人檔案都會立即重新檢查。"
+          }
+        }
+      }
+    },
+    "Optional: matches adult files by fingerprint and name" : {
+      "comment" : "Library Research: the ThePornDB row before a key is given",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valgfri: matcher voksenfiler efter fingeraftryk og navn"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optional: gleicht Adult-Dateien anhand von Fingerabdruck und Name ab"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opcional: relaciona archivos para adultos por huella digital y nombre"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valinnainen: tunnistaa aikuistiedostot sormenjäljen ja nimen perusteella"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Facultatif : associe les fichiers adultes par empreinte et par nom"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valfrjálst: samsvarar skrám fyrir fullorðna eftir fingrafari og nafni"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Facoltativo: abbina i file per adulti tramite impronta e nome"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "任意: ファイルのフィンガープリントと名前でアダルトファイルを照合します"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택 사항: 파일 지문과 이름으로 성인 파일을 매칭합니다"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valgfritt: matcher voksenfiler etter fingeravtrykk og navn"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opcjonalnie: dopasowuje pliki dla dorosłych po odcisku i nazwie"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opcional: associa arquivos adultos por impressão digital e nome"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valfritt: matchar vuxenfiler efter fingeravtryck och namn"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可选：通过文件指纹和名称匹配成人文件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選用：依檔案指紋和名稱比對成人檔案"
+          }
+        }
+      }
+    },
+    "Looks adult files up first, as %@" : {
+      "comment" : "Library Research: the ThePornDB row once its key works; the argument is the ThePornDB account name",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slår voksenfiler op først, som %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sucht Adult-Dateien zuerst nach, als %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busca primero archivos para adultos como %@"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hakee ensin aikuistiedostot tilillä %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cherche d'abord les fichiers adultes, en tant que %@"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flettir fyrst upp skrám fyrir fullorðna sem %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerca prima i file per adulti come %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まずアダルトファイルを %@ として検索します"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "먼저 %@ 계정으로 성인 파일을 조회합니다"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slår opp voksenfiler først, som %@"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Najpierw wyszukuje pliki dla dorosłych jako %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Procura primeiro arquivos adultos como %@"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slår först upp vuxenfiler som %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先以 %@ 的身份查询成人文件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先以 %@ 的身分查詢成人檔案"
+          }
+        }
+      }
+    },
+    "Looks adult files up first" : {
+      "comment" : "Library Research: the ThePornDB row once a key is kept",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slår voksenfiler op først"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sucht Adult-Dateien zuerst nach"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busca primero archivos para adultos"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hakee aikuistiedostot ensin"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cherche d'abord les fichiers adultes"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flettir fyrst upp skrám fyrir fullorðna"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerca prima i file per adulti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まずアダルトファイルを検索します"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "먼저 성인 파일을 조회합니다"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slår opp voksenfiler først"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Najpierw wyszukuje pliki dla dorosłych"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Procura primeiro arquivos adultos"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slår först upp vuxenfiler"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先查询成人文件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先查詢成人檔案"
+          }
+        }
+      }
+    },
+    "Not set" : {
+      "comment" : "Library Research: no ThePornDB key yet",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ikke angivet"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht gesetzt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin definir"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ei asetettu"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non défini"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ekki stillt"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non impostata"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未設定"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "설정 안 됨"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ikke satt"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie ustawiono"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não definida"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inte angiven"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未设置"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未設定"
+          }
+        }
+      }
+    },
+    "New key needed" : {
+      "comment" : "Library Research: ThePornDB turned the key away",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ny nøgle påkrævet"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuer Schlüssel nötig"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se necesita una clave nueva"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uusi avain tarvitaan"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouvelle clé requise"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nýr lykill nauðsynlegur"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serve una nuova chiave"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しいキーが必要"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새 키 필요"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ny nøkkel må legges inn"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Potrzebny nowy klucz"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nova chave necessária"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ny nyckel behövs"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要新密钥"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要新金鑰"
+          }
+        }
+      }
+    },
+    "Paste your API key" : {
+      "comment" : "Library Research: title of the field for the ThePornDB API key",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indsæt din API-nøgle"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API-Schlüssel einfügen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pega tu clave de API"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liitä API-avaimesi"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collez votre clé d'API"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Límdu API-lykilinn þinn"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incolla la tua chiave API"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API キーを貼り付け"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API 키를 붙여넣으세요"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lim inn API-nøkkelen din"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wklej klucz API"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cole sua chave de API"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klistra in din API-nyckel"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "粘贴你的 API 密钥"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "貼上你的 API 金鑰"
+          }
+        }
+      }
+    },
+    "API key" : {
+      "comment" : "Library Research: placeholder of the ThePornDB API key field",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API-nøgle"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API-Schlüssel"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clave de API"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API-avain"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clé d'API"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API-lykill"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chiave API"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API キー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API 키"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API-nøkkel"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klucz API"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chave de API"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API-nyckel"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API 密钥"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API 金鑰"
+          }
+        }
+      }
+    },
+    "Save Key" : {
+      "comment" : "Library Research: keep the pasted ThePornDB API key",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gem nøgle"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlüssel sichern"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar clave"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tallenna avain"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer la clé"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vista lykil"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salva chiave"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーを保存"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "키 저장"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lagre nøkkel"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zapisz klucz"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvar chave"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spara nyckel"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存密钥"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "儲存金鑰"
+          }
+        }
+      }
+    },
+    "Get a Free Key" : {
+      "comment" : "Library Research: open ThePornDB's API Tokens page in the browser",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hent en gratis nøgle"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kostenlosen Schlüssel holen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obtener una clave gratis"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hae ilmainen avain"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obtenir une clé gratuite"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sækja ókeypis lykil"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ottieni una chiave gratuita"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無料のキーを取得"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "무료 키 받기"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hent en gratis nøkkel"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pobierz bezpłatny klucz"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obter chave gratuita"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hämta en gratis nyckel"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "获取免费密钥"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取得免費金鑰"
+          }
+        }
+      }
+    },
+    "Replace Key" : {
+      "comment" : "Library Research: give research another ThePornDB API key",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erstat nøgle"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlüssel ersetzen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reemplazar clave"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Korvaa avain"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplacer la clé"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skipta út lykli"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sostituisci chiave"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーを置き換え"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "키 바꾸기"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erstatt nøkkel"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zastąp klucz"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Substituir chave"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ersätt nyckel"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "替换密钥"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取代金鑰"
+          }
+        }
+      }
+    },
+    "Stop Using ThePornDB" : {
+      "comment" : "Library Research: forget the ThePornDB API key",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop med at bruge ThePornDB"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ThePornDB nicht mehr verwenden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dejar de usar ThePornDB"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lopeta ThePornDB:n käyttö"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrêter d'utiliser ThePornDB"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hætta að nota ThePornDB"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Smetti di usare ThePornDB"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ThePornDB の利用を停止"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ThePornDB 사용 중지"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slutt å bruke ThePornDB"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przestań używać ThePornDB"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parar de usar o ThePornDB"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sluta använda ThePornDB"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止使用 ThePornDB"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止使用 ThePornDB"
+          }
+        }
+      }
+    },
+    "The key is forgotten. What research already wrote stays; new adult files are researched on the web alone." : {
+      "comment" : "Library Research: what forgetting the ThePornDB key does",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nøglen er glemt. Det undersøgelsen allerede har skrevet, bliver; nye voksenfiler undersøges kun på nettet."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Schlüssel ist vergessen. Was die Recherche bereits geschrieben hat, bleibt; neue Adult-Dateien werden nur im Web recherchiert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La clave se ha olvidado. Lo que la investigación ya escribió se conserva; los archivos para adultos nuevos solo se investigan en la web."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avain on unohdettu. Tutkimuksen jo kirjoittamat tiedot säilyvät; uudet aikuistiedostot tutkitaan vain verkosta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La clé est oubliée. Ce que la recherche a déjà écrit est conservé ; les nouveaux fichiers adultes sont recherchés sur le web seulement."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lyklinum hefur verið gleymt. Það sem rannsóknin hefur þegar skrifað helst; nýjar skrár fyrir fullorðna eru aðeins rannsakaðar á vefnum."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La chiave è stata dimenticata. Ciò che la ricerca ha già scritto resta; i nuovi file per adulti vengono cercati solo sul web."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーは削除されました。調査で既に書き込まれた情報はそのまま残ります。新しいアダルトファイルはウェブだけで調査されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "키를 삭제했습니다. 조사가 이미 기록한 내용은 그대로 남으며, 새 성인 파일은 웹에서만 조사합니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nøkkelen er glemt. Det undersøkelsen allerede har skrevet, blir værende; nye voksenfiler undersøkes bare på nettet."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klucz został usunięty. To, co analiza już zapisała, pozostaje; nowe pliki dla dorosłych są analizowane tylko w sieci."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A chave foi esquecida. O que a pesquisa já gravou permanece; novos arquivos adultos são pesquisados só na web."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nyckeln är glömd. Det som undersökningen redan skrivit finns kvar; nya vuxenfiler undersöks bara på webben."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "密钥已忘记。研究已写入的内容保留不变；新的成人文件仅通过网络进行研究。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "金鑰已忘記。研究已寫入的內容會保留；新的成人檔案只透過網路研究。"
+          }
+        }
+      }
+    },
+    "Research looks adult files up in ThePornDB first." : {
+      "comment" : "Library Research: a ThePornDB key was kept",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undersøgelsen slår voksenfiler op i ThePornDB først."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Recherche sucht Adult-Dateien zuerst in ThePornDB."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La investigación busca primero los archivos para adultos en ThePornDB."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tutkimus hakee aikuistiedostot ensin ThePornDB:stä."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La recherche cherche d'abord les fichiers adultes dans ThePornDB."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rannsóknin flettir fyrst upp skrám fyrir fullorðna í ThePornDB."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ricerca cerca prima i file per adulti su ThePornDB."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "調査は、アダルトファイルを先に ThePornDB で検索します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "조사는 성인 파일을 먼저 ThePornDB에서 조회합니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undersøkelsen slår opp voksenfiler i ThePornDB først."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analiza najpierw wyszukuje pliki dla dorosłych w ThePornDB."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A pesquisa procura primeiro os arquivos adultos no ThePornDB."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undersökningen slår först upp vuxenfiler i ThePornDB."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "研究会先在 ThePornDB 中查询成人文件。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "研究會先在 ThePornDB 中查詢成人檔案。"
+          }
+        }
+      }
+    },
+    "ThePornDB accepted the key of %@. Every adult file that needs a look is looked at again now." : {
+      "comment" : "Library Research: a ThePornDB key was kept; the argument is the account name",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ThePornDB accepterede nøglen fra %@. Hver voksenfil med status „Skal kigges på“ bliver gennemgået igen nu."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ThePornDB hat den Schlüssel von %@ akzeptiert. Jede Adult-Datei mit Status „Prüfen nötig“ wird jetzt erneut geprüft."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ThePornDB aceptó la clave de %@. Cada archivo para adultos con estado «Revisar» se vuelve a revisar ahora."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ThePornDB hyväksyi tilin %@ avaimen. Jokainen ”Tarkistettavana”-tilassa oleva aikuistiedosto tarkistetaan nyt uudelleen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ThePornDB a accepté la clé de %@. Chaque fichier adulte « À vérifier » est maintenant vérifié à nouveau."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ThePornDB samþykkti lykil fyrir %@. Hver skrá fyrir fullorðna sem er í stöðunni „Þarfnast skoðunar“ verður skoðuð aftur núna."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ThePornDB ha accettato la chiave di %@. Ogni file per adulti «Da verificare» viene verificato di nuovo ora."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ThePornDB が %@ のキーを受け入れました。「要確認」のアダルトファイルはすべて、今すぐ再確認されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ThePornDB가 %@ 계정의 키를 승인했습니다. “확인 필요” 상태인 성인 파일은 모두 지금 다시 확인합니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ThePornDB godtok nøkkelen til %@. Hver voksenfil med status «Må sjekkes» blir sjekket på nytt nå."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ThePornDB zaakceptował klucz %@. Każdy plik dla dorosłych ze statusem „Do sprawdzenia” zostanie teraz sprawdzony ponownie."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O ThePornDB aceitou a chave de %@. Cada arquivo adulto com status «Revisar» é verificado de novo agora."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ThePornDB godkände nyckeln för %@. Varje vuxenfil med status ”Behöver granskas” granskas om nu."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ThePornDB 已接受 %@ 的密钥。每个“需要查看”的成人文件现在都会重新检查。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ThePornDB 已接受 %@ 的金鑰。每個「需要查看」的成人檔案現在都會重新檢查。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
