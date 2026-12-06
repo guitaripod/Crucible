@@ -216,7 +216,7 @@ fn catalog_line(paths: &Paths, config: &Config, sports: &Sports) -> String {
         (true, None, Some(problem)) => format!("✗ {name:<11} {problem}\n  {:<11} crucible-server research --theporndb-key-file <file>", ""),
         (true, None, None) => format!("✓ {name:<11} A key is kept in {}.", paths.catalog_key().display()),
         (false, _, _) if adult => format!(
-            "– {name:<11} Optional: adult files are found far more often with a free key from {}\n  {:<11} crucible-server research --theporndb-key-file <file>",
+            "– {name:<11} Optional: adult files are matched by fingerprint and name with a free key from {}\n  {:<11} crucible-server research --theporndb-key-file <file>",
             super::catalog::KEYS_PAGE,
             ""
         ),
