@@ -113,6 +113,21 @@ final class IPadTests: XCTestCase {
         XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 20), "the navigation title never showed \(title)")
     }
 
+    func testTheDemoShowsItsCrucibleServerInTheSidebar() {
+        let app = enterDemo()
+        rotate(to: .landscapeLeft)
+        revealSidebar(app)
+        let server = libraryEntry(app, ["Crucible Demo"])
+        XCTAssertNotNil(server, "the sidebar has no Crucible Server in the demo")
+        guard let server else { return }
+        server.tap()
+        IOSTest.settle(3)
+        assertRunning(app, "choosing the demo's Crucible Server")
+        IOSTest.capture("01-demo-server", in: self)
+        XCTAssertTrue(app.staticTexts["Fight Cards"].firstMatch.waitForExistence(timeout: 20) || app.navigationBars["Crucible Server"].exists,
+                      "the demo's server page never showed")
+    }
+
     func testCommandHoldOverlayDoesNotCrash() {
         let app = enterDemo()
         rotate(to: .landscapeLeft)
