@@ -5,7 +5,8 @@ import Kiln
 import MidgarCore
 
 /// The server owner's tools (`TVManageMenus`): a title's Manage menu (refresh, analyze, Fix Match, Unmatch, Show Settings,
-/// Edit Details, the poster and background pickers, delete) and a library's (scan, refresh, analyze, empty the trash).
+/// Edit Details, the poster and background pickers, research again or take it back, split or trim a title kept in several
+/// files, delete) and a library's (Clean Up, scan, refresh, analyze, empty the trash).
 /// Nobody else sees them: the server would refuse them anyway.
 @MainActor
 enum ManageTools {
@@ -15,8 +16,9 @@ enum ManageTools {
     }
 
     /// A title's tools as menu items and what choosing one does. `leavesScreenWhenDeleted` is for a title's own page, which
-    /// has nothing left to show once the title is gone; a list just reloads.
-    static func itemMenu(for item: PlexMetadata, api: APIClient, host: View, leavesScreenWhenDeleted: Bool = false,
+    /// has nothing left to show once the title is gone; a list just reloads. `researched` adds Library Research's own tools
+    /// for a file research has seen.
+    static func itemMenu(for item: PlexMetadata, api: APIClient, host: View, leavesScreenWhenDeleted: Bool = false, researched: Bool = false,
                          reload: @escaping () -> Void) -> (items: [MenuView.Item], choose: (MenuView.Item) -> Void) {
         let key = item.id
         var items = [
@@ -36,6 +38,14 @@ enum ManageTools {
         }
         items.append(MenuView.Item(id: "poster", title: CrucibleCore.ArtworkKind.poster.chooseTitle, symbol: "photo.on.rectangle"))
         items.append(MenuView.Item(id: "background", title: CrucibleCore.ArtworkKind.background.chooseTitle, symbol: "photo"))
+        if researched {
+            items.append(MenuView.Item(id: "research", title: LibraryBatchAction.researchAgain.title, symbol: Symbol(LibraryBatchAction.researchAgain.symbol)))
+            items.append(MenuView.Item(id: "takeBack", title: LibraryBatchAction.takeBack.title, symbol: Symbol(LibraryBatchAction.takeBack.symbol)))
+        }
+        if (item.Media?.count ?? 0) > 1 {
+            items.append(MenuView.Item(id: "split", title: CleanupCopy.split, symbol: "square.split.2x1"))
+            items.append(MenuView.Item(id: "keepBest", title: CleanupCopy.keepBest, symbol: "square.stack.3d.down.right", isDestructive: true))
+        }
         items.append(MenuView.Item(id: "delete", title: ManageCopy.delete, symbol: "trash", isDestructive: true))
         let choose: (MenuView.Item) -> Void = { [weak host] chosen in
             guard let host else { return }
@@ -56,6 +66,24 @@ enum ManageTools {
                 host.rootView?.push(artworkPicker(ratingKey: key, kind: .poster, api: api, onChosen: reload))
             case "background":
                 host.rootView?.push(artworkPicker(ratingKey: key, kind: .background, api: api, onChosen: reload))
+            case "research":
+                run(in: host, reloadAfter: .seconds(2), reload: reload) { try await research { try await $0.redoSports(ratingKey: key) } }
+            case "takeBack":
+                guard let window = host.window else { return }
+                AlertView.confirm(title: LibraryBatchAction.takeBack.title, message: SportsCopy.takeBackQuestion, confirm: LibraryBatchAction.takeBack.title,
+                                  role: .normal, in: window) { [weak host] in
+                    guard let host else { return }
+                    run(in: host, reloadAfter: .seconds(2), reload: reload) { try await research { try await $0.undoSports(ratingKey: key) } }
+                }
+            case "split":
+                run(in: host, reloadAfter: .seconds(1), reload: reload) { try await LibraryManagement.split(ratingKey: key, api: api) }
+            case "keepBest":
+                guard let window = host.window else { return }
+                AlertView.confirm(title: CleanupCopy.keepBest, message: CleanupCopy.keepBestMessage(item),
+                                  confirm: String(localized: "Delete", comment: "Button that confirms deleting a title from the server"), in: window) { [weak host] in
+                    guard let host else { return }
+                    run(in: host, reloadAfter: .seconds(1), reload: reload) { try await LibraryCleanup.keepBestVersion(of: item, api: api) }
+                }
             case "delete":
                 confirmDelete(item, api: api, host: host, leavesScreen: leavesScreenWhenDeleted, reload: reload)
             default:
@@ -65,11 +93,17 @@ enum ManageTools {
         return (items, choose)
     }
 
+    /// Sends `work` to the paired Crucible Server, or fails as unpaired when there is none.
+    private static func research(_ work: (CompanionClient) async throws -> Void) async throws {
+        guard let client = CompanionClient.paired() else { throw CompanionError.notPaired }
+        try await work(client)
+    }
+
     /// Opens a title's Manage menu at `anchor`.
     static func presentItemMenu(for item: PlexMetadata, api: APIClient, host: View, anchor: Rect, leavesScreenWhenDeleted: Bool = false,
-                                reload: @escaping () -> Void) {
+                                researched: Bool = false, reload: @escaping () -> Void) {
         guard let window = host.window else { return }
-        let tools = itemMenu(for: item, api: api, host: host, leavesScreenWhenDeleted: leavesScreenWhenDeleted, reload: reload)
+        let tools = itemMenu(for: item, api: api, host: host, leavesScreenWhenDeleted: leavesScreenWhenDeleted, researched: researched, reload: reload)
         let menu = MenuView(title: ManageCopy.menuTitle, items: tools.items, anchor: anchor)
         menu.onSelect = tools.choose
         menu.present(in: window)
@@ -96,10 +130,10 @@ enum ManageTools {
         }
     }
 
-    /// Scan, refresh (confirmed), analyze and empty the trash (confirmed) of a library.
-    static func presentLibraryMenu(sectionId: String, api: APIClient, host: View, anchor: Rect) {
+    /// Clean Up (when the screen offers it), scan, refresh (confirmed), analyze and empty the trash (confirmed) of a library.
+    static func presentLibraryMenu(sectionId: String, api: APIClient, host: View, anchor: Rect, cleanUp: (() -> Void)? = nil) {
         guard ServerOwnership.isOwner(), let window = host.window else { return }
-        let menu = MenuView(title: ManageCopy.menuTitle, items: [
+        let menu = MenuView(title: ManageCopy.menuTitle, items: (cleanUp == nil ? [] : [MenuView.Item(id: "cleanUp", title: CleanupCopy.title, symbol: "sparkles")]) + [
             MenuView.Item(id: "scan", title: ManageCopy.scanLibrary, symbol: "arrow.triangle.2.circlepath"),
             MenuView.Item(id: "refresh", title: ManageCopy.refreshLibrary, symbol: "arrow.clockwise"),
             MenuView.Item(id: "analyze", title: ManageCopy.analyzeLibrary, symbol: "waveform.badge.magnifyingglass"),
@@ -108,6 +142,8 @@ enum ManageTools {
         menu.onSelect = { [weak host] chosen in
             guard let host, let window = host.window else { return }
             switch chosen.id {
+            case "cleanUp":
+                cleanUp?()
             case "scan":
                 run(in: host) { try await LibraryManagement.scan(sectionId: sectionId, force: false, api: api) }
             case "refresh":

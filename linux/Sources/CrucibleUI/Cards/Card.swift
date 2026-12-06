@@ -31,6 +31,8 @@ public struct CardItem: Hashable, Sendable {
     /// The hover button in the middle of the artwork, and its name: Play by default, Request for a title the server lacks.
     public var primarySymbol: Symbol = "play.fill"
     public var primaryName: String?
+    /// While titles are being picked, whether this one is (a check in its corner and an accent rim); nil otherwise.
+    public var selection: Bool?
 
     public struct Monogram: Hashable, Sendable {
         public var initials: String
@@ -220,6 +222,7 @@ public final class CardView: View {
     public override var canBecomeFocused: Bool { true }
     public override var accessibilityLabel: String? { item.spokenLabel }
     public override var accessibilityValue: String? { item.spokenValue }
+    public override var accessibilityIsSelected: Bool? { item.selection }
     public override var accessibilityHint: String? {
         item.accessibilityHint ?? (onContextMenu == nil ? nil : Strings.lookup("Press the Menu key for more options"))
     }
@@ -288,7 +291,7 @@ public final class CardView: View {
 
     /// The actions shown on hover: on a desk, for a rounded card, what its shelf or grid offers.
     private var offered: CardHoverActions {
-        guard Theme.current.density == .desk, style.shape == .rounded else { return [] }
+        guard Theme.current.density == .desk, style.shape == .rounded, item.selection == nil else { return [] }
         var actions = hoverActions()
         if !item.canToggleWatched { actions.remove(.watched) }
         return actions
@@ -486,6 +489,9 @@ public final class CardView: View {
             if hoverChrome.value > 0.01, !offered.isEmpty {
                 inner.fill(art, radius: radius, color: Color.shade(0.28 * hoverChrome.value))
             }
+            if let selected = item.selection {
+                drawSelection(selected, in: art, radius: radius, context: &inner)
+            }
             if lift.value > 0.001 {
                 let light = Point(x: art.midX - tiltX.value * art.width * 0.45, y: art.minY + art.height * (0.15 - tiltY.value * 0.3))
                 inner.glow(in: art, radius: radius, center: light, glowRadius: art.width * 0.9, color: Color.white.withAlpha(0.16 * lift.value))
@@ -495,6 +501,27 @@ public final class CardView: View {
         let captionTop = art.maxY + (scale - 1) * art.height / 2 + metrics.captionSpacing + max(0, parallax.y)
         drawCaption(top: captionTop, type: type, palette: palette, metrics: metrics, context: &context)
         drawHoverActions(context: &context)
+    }
+
+    /// A picked title's accent rim and filled check; one not picked gets an empty ring over a faint veil, so the whole grid
+    /// reads as choosable.
+    private func drawSelection(_ selected: Bool, in art: Rect, radius: Float, context: inout DrawContext) {
+        let palette = Theme.current.palette
+        let metrics = Theme.current.metrics
+        let side = metrics.tv(46)
+        let inset = metrics.badgeInset
+        let circle = Rect(x: art.maxX - inset - side, y: art.minY + inset, width: side, height: side)
+        if selected {
+            let rim = metrics.tv(5)
+            context.stroke(art.insetBy(rim / 2, rim / 2), radius: max(radius - rim / 2, 0), width: rim, color: palette.accent)
+            context.fill(circle.insetBy(-2, -2), radius: side, color: Color.shade(0.35))
+            context.fill(circle, radius: side / 2, color: palette.accent)
+            context.symbol("checkmark", in: circle.insetBy(side * 0.26, side * 0.26), color: palette.onAccent)
+        } else {
+            context.fill(art, radius: radius, color: Color.shade(0.18))
+            context.fill(circle, radius: side / 2, color: Color.shade(0.4))
+            context.stroke(circle, radius: side / 2, width: metrics.tv(3), color: Color.white.withAlpha(0.9))
+        }
     }
 
     /// The hover buttons, faded in with the pointer: dark circles that light under it.
@@ -571,7 +598,7 @@ public final class CardView: View {
             context.text(layout, at: Point(x: art.x + inset, y: footerBottom - layout.size.height), color: palette.onArt)
         }
         let hoverCoversCorners = hoverChrome.value > 0.5 && !offered.isEmpty
-        if item.isUnwatched && !showsProgress && !item.isWatched && !hoverCoversCorners {
+        if item.isUnwatched && !showsProgress && !item.isWatched && !hoverCoversCorners && item.selection == nil {
             let d = metrics.dotDiameter
             let dot = Rect(x: art.maxX - inset - d, y: art.y + inset, width: d, height: d)
             context.fill(dot.insetBy(-1.5, -1.5), radius: d, color: Color.shade(0.5))

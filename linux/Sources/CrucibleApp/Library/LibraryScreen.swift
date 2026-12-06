@@ -5,9 +5,10 @@ import Kiln
 import MidgarCore
 
 /// A movie or show library (`TVLibraryViewController`): its title and count; the watch filter chips with the Genre, Sort and
-/// Filters menus and the Collections and Folders buttons; a Recently Watched shelf; and the poster grid, paged from the server
-/// as focus or scrolling nears the end of what is loaded, with an A-Z rail on the trailing edge. Everything that is not drawing
-/// lives in `LibraryGridModel`.
+/// Filters menus, Select, the owner's Manage menu and Clean Up, and the Collections and Folders buttons; a Recently Watched
+/// shelf; and the poster grid, paged from the server as focus or scrolling nears the end of what is loaded, with an A-Z rail
+/// on the trailing edge. Picking titles to act on together is `GridSelection`; everything else that is not drawing lives in
+/// `LibraryGridModel`.
 @MainActor
 final class LibraryScreen: ScreenView {
     /// How long the grid waits for Recently Watched before it is shown without the shelf.
@@ -20,6 +21,8 @@ final class LibraryScreen: ScreenView {
         static let collections = "collections"
         static let folders = "folders"
         static let manage = "manage"
+        static let select = "select"
+        static let cleanUp = "cleanUp"
     }
 
     private let api: APIClient
@@ -41,6 +44,11 @@ final class LibraryScreen: ScreenView {
     private lazy var actions = LibraryActions(api: api, kind: kind, host: self) { [weak self] item, watched in
         self?.model.setWatched(ratingKey: item.id, watched: watched)
     }
+    private lazy var selection = GridSelection(api: api, host: self)
+    /// What Library Research made of each file, by rating key, once the paired Crucible Server said; empty for a library it
+    /// does not research.
+    private var research: [String: ResearchState] = [:]
+    private var researchTask: Task<Void, Never>?
     private lazy var artworkShape = ArtworkShapeTracker { [weak self] in
         self?.artworkSamples() ?? []
     } onChange: { [weak self] in
@@ -66,6 +74,7 @@ final class LibraryScreen: ScreenView {
         controls.onSelect = { [weak self] chip in self?.controlSelected(chip.id) }
         installGrid()
         installRecents()
+        installSelection()
         model.onUpdate = { [weak self] update in self?.updated(update) }
         updateControls()
         model.loadGenres()
@@ -81,6 +90,25 @@ final class LibraryScreen: ScreenView {
     override func screenDidAppear() {
         startRevealDeadline()
         model.appear(visibleGridIndex: firstVisibleGridIndex)
+        loadResearch()
+        warmCleanup()
+    }
+
+    /// Reads the owner's Clean Up report ahead, so Clean Up opens on it at once.
+    private func warmCleanup() {
+        guard ServerOwnership.isOwner() else { return }
+        CleanupReports.shared.warm(sectionId: model.sectionId, matchesTitles: directory.matchesTitles, api: api,
+                                   research: CompanionClient.paired())
+    }
+
+    override func handleBack() -> Bool {
+        guard selection.isActive else { return false }
+        selection.end()
+        return true
+    }
+
+    override func keyPressed(_ event: KeyEvent) -> Bool {
+        selection.keyPressed(event) || super.keyPressed(event)
     }
 
     override func screenWillDisappear() {
@@ -89,11 +117,11 @@ final class LibraryScreen: ScreenView {
 
     private func installGrid() {
         grid.onActivate = { [weak self] card in
-            guard let self, let item = self.model.item(withId: card.id) else { return }
+            guard let self, !self.selection.activate(card.id), let item = self.model.item(withId: card.id) else { return }
             self.actions.select(item, isRecent: false)
         }
         grid.onPlay = { [weak self] card in
-            guard let self, let item = self.model.item(withId: card.id) else { return false }
+            guard let self, !self.selection.isActive, let item = self.model.item(withId: card.id) else { return false }
             return self.actions.play(item, isRecent: false)
         }
         grid.onToggleWatched = { [weak self] card in
@@ -108,6 +136,64 @@ final class LibraryScreen: ScreenView {
         grid.onContextMenu = { [weak self] card, point in
             guard let self, let item = self.model.item(withId: card.id) else { return }
             self.actions.presentMenu(for: item, isRecent: false, at: point)
+        }
+    }
+
+    /// Picking titles: the grid's ids and items, the whole library brought in for Select All, research for its tools, and the
+    /// grid reloaded once an action went to the server. The card menu's Select starts it too.
+    private func installSelection() {
+        addSubview(selection.bar)
+        selection.ids = { [weak self] in self?.model.gridIds ?? [] }
+        selection.item = { [weak self] id in self?.model.item(withId: id) }
+        selection.hasResearch = { [weak self] in !(self?.research.isEmpty ?? true) }
+        selection.loadEverything = { [weak self] done in
+            guard let self else { return }
+            let pager = self.model.pager
+            guard pager.serverOffset < pager.totalSize else { return done() }
+            self.model.fetchPage(offset: pager.serverOffset, size: pager.totalSize - pager.serverOffset) { done() }
+        }
+        selection.onChange = { [weak self] in self?.selectionChanged() }
+        selection.onFinished = { [weak self] action, items in
+            guard let self else { return }
+            CleanupReports.shared.changed(sectionId: self.model.sectionId, api: self.api, by: action.cleanupChange(for: items))
+            self.model.reloadLoadedPages(anchor: self.firstVisibleGridIndex)
+            self.loadResearch(again: true)
+        }
+        actions.onSelect = { [weak self] item in self?.selection.begin(with: item.id) }
+        actions.isResearched = { [weak self] item in self?.research[item.id] != nil }
+        actions.reload = { [weak self] in
+            guard let self else { return }
+            CleanupReports.shared.changed(sectionId: self.model.sectionId, api: self.api)
+            self.model.reloadLoadedPages(anchor: self.firstVisibleGridIndex)
+        }
+    }
+
+    /// The picks changed. Entering or leaving picking also takes the Recently Watched shelf away or brings it back: picking
+    /// covers the library's grid, which Select All and the count speak of, and a shelf card would open or play instead.
+    private func selectionChanged() {
+        if recents.isHidden != shelfHidden {
+            applyContent()
+        } else {
+            grid.setItems(grid.items.map(selection.card))
+        }
+        updateControls()
+        setNeedsLayout()
+    }
+
+    private var shelfHidden: Bool {
+        !shelfInserted || selection.isActive || model.visibleRecents.isEmpty
+    }
+
+    /// Asks the paired Crucible Server what research made of this library, for the owner only, once per visit unless
+    /// `again`; a server that does not research it, or predates the question, leaves research's tools out.
+    private func loadResearch(again: Bool = false) {
+        guard ServerOwnership.isOwner(), researchTask == nil, again || research.isEmpty, let client = CompanionClient.paired() else { return }
+        let section = model.sectionId
+        researchTask = Task { [weak self] in
+            let states = (try? await client.researchStates(library: section)) ?? []
+            guard let self else { return }
+            self.research = Dictionary(states.map { ($0.ratingKey, $0) }) { first, _ in first }
+            self.researchTask = nil
         }
     }
 
@@ -201,8 +287,8 @@ final class LibraryScreen: ScreenView {
         artworkShape.update()
         let aspect = Float(artworkShape.aspect)
         grid.aspect = aspect
-        grid.setItems(model.gridIds.compactMap { id in model.item(withId: id).map { LibraryCards.grid($0, kind: kind) } })
-        let shownRecents = shelfInserted ? model.visibleRecents : []
+        grid.setItems(model.gridIds.compactMap { id in model.item(withId: id).map { selection.card(LibraryCards.grid($0, kind: kind)) } })
+        let shownRecents = shelfHidden ? [] : model.visibleRecents
         recents.setItems(shownRecents.map { LibraryCards.recent($0, kind: kind) })
         recents.isHidden = shownRecents.isEmpty
         page.setSections(recents.isHidden ? [heading, controls, grid] : [heading, controls, recents, grid])
@@ -307,12 +393,14 @@ final class LibraryScreen: ScreenView {
             chips.append(.init(id: Control.filters, title: String(localized: "Filters", comment: "Button that opens the menu of extra library filters"),
                                symbol: "line.3.horizontal.decrease", isSelected: !options.facets.isEmpty, opensMenu: true))
         }
-        if ServerOwnership.isOwner() {
-            chips.append(.init(id: Control.manage, title: ManageCopy.menuTitle, symbol: "wrench.and.screwdriver", opensMenu: true))
-        }
         chips.append(.init(id: Control.collections, title: String(localized: "Collections"), symbol: "rectangle.stack"))
         chips.append(.init(id: Control.folders, title: String(localized: "Folders", comment: "Short name of the button that browses a library by its folders"),
                            symbol: "folder"))
+        chips.append(.init(id: Control.select, title: SelectionCopy.select, symbol: Symbol(SelectionCopy.symbol), isSelected: selection.isActive))
+        if ServerOwnership.isOwner() {
+            chips.append(.init(id: Control.cleanUp, title: CleanupCopy.title, symbol: "sparkles"))
+            chips.append(.init(id: Control.manage, title: ManageCopy.menuTitle, symbol: "wrench.and.screwdriver", opensMenu: true))
+        }
         controls.setChips(chips)
         heading.summary = countText()
     }
@@ -328,9 +416,15 @@ final class LibraryScreen: ScreenView {
         case Control.filters: presentFacets()
         case Control.collections: openCollections()
         case Control.folders: browseFolders()
+        case Control.select:
+            if selection.isActive { selection.end() } else { selection.begin() }
+        case Control.cleanUp:
+            openCleanUp()
         case Control.manage:
             ManageTools.presentLibraryMenu(sectionId: model.sectionId, api: api, host: self,
-                                           anchor: controls.frameInWindow(of: Control.manage) ?? controls.frameInWindow)
+                                           anchor: controls.frameInWindow(of: Control.manage) ?? controls.frameInWindow) { [weak self] in
+                self?.openCleanUp()
+            }
         default: break
         }
     }
@@ -382,6 +476,14 @@ final class LibraryScreen: ScreenView {
         present(facet.title, items: items, from: Control.filters) { [weak self] item in
             self?.model.setFacet(facet, item.id.isEmpty ? nil : String(item.id.dropFirst("choice:".count)))
         }
+    }
+
+    private func openCleanUp() {
+        rootView?.push(CleanupScreen(api: api, directory: directory, kind: kind) { [weak self] in
+            guard let self else { return }
+            self.model.reloadLoadedPages(anchor: self.firstVisibleGridIndex)
+            self.loadResearch(again: true)
+        })
     }
 
     private func openCollections() {
@@ -447,12 +549,27 @@ final class LibraryScreen: ScreenView {
         let metrics = Theme.current.metrics
         page.topInset = metrics.tabBarClearance
         page.frame = bounds
+        layoutSelectionBar()
         state.frame = bounds
         let gridWidth = frame.width - metrics.sideMargin * 2
         recents.style = CardStyle.grid(aspect: grid.aspect, width: gridWidth)
         rail.frame = Rect(x: frame.width - AlphabetRailView.width, y: metrics.tabBarClearance, width: AlphabetRailView.width,
                           height: frame.height - metrics.tabBarClearance)
         page.setNeedsLayout()
+    }
+
+    /// The bar floats over the grid's foot while titles are picked, and the page leaves room under its last row for it.
+    private func layoutSelectionBar() {
+        let metrics = Theme.current.metrics
+        guard selection.isActive else {
+            page.bottomInset = 0
+            return
+        }
+        let room = Size(width: frame.width - metrics.sideMargin * 2, height: frame.height)
+        let size = selection.bar.sizeThatFits(room)
+        let margin = metrics.tv(28)
+        selection.bar.frame = Rect(x: ((frame.width - size.width) / 2).rounded(), y: frame.height - size.height - margin, width: size.width, height: size.height)
+        page.bottomInset = size.height + margin * 2
     }
 
     override func draw(_ context: inout DrawContext) {
