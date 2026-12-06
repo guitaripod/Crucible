@@ -3,16 +3,17 @@ import CrucibleDesign
 import UIKit
 
 /// The server owner's tools on Apple TV, the same ones the iPhone offers: a title's Manage menu (refresh, analyze, Fix Match,
-/// Edit Details, the poster and background pickers, delete) and a library's (scan, refresh, analyze, empty the trash). Nobody
-/// else sees them: the server would refuse them anyway.
+/// Edit Details, the poster and background pickers, research again or take it back, split or trim its versions, delete) and a
+/// library's (Clean Up, scan, refresh, analyze, empty the trash). Nobody else sees them: the server would refuse them anyway.
 @MainActor
 enum TVManageMenus {
-    /// `leavesScreenWhenDeleted` is for a title's own screen, which has nothing left to show once the title is gone; a list
-    /// just reloads.
+    /// `researched` is for a file Library Research has seen, which can be researched again or given back. `leavesScreenWhenDeleted`
+    /// is for a title's own screen, which has nothing left to show once the title is gone; a list just reloads.
     static func itemMenu(
         for item: PlexMetadata,
         env: TVAppEnvironment,
         host: UIViewController,
+        researched: Bool = false,
         leavesScreenWhenDeleted: Bool = false,
         reload: @escaping @MainActor () -> Void
     ) -> UIMenu? {
@@ -50,6 +51,24 @@ enum TVManageMenus {
                 TVNavigation.push(artworkPicker(ratingKey: key, kind: kind, api: api, onChosen: reload), from: host)
             }
         })
+        if researched {
+            actions.append(contentsOf: researchActions(ratingKey: key, host: host, reload: reload))
+        }
+        var removals: [UIMenuElement] = []
+        if (item.Media?.count ?? 0) > 1 {
+            actions.append(UIAction(title: CleanupCopy.split, image: UIImage(systemName: "square.split.2x1")) { _ in
+                run(host: host, reloadAfter: .seconds(1), reload: reload) { try await LibraryManagement.split(ratingKey: key, api: api) }
+            })
+            removals.append(UIAction(title: CleanupCopy.keepBest, image: UIImage(systemName: "square.stack.3d.down.right"), attributes: .destructive) { _ in
+                host.presentConfirmation(
+                    title: CleanupCopy.keepBest,
+                    message: CleanupCopy.keepBestMessage(item),
+                    confirmTitle: String(localized: "Delete", comment: "Button that confirms deleting a title from the server")
+                ) {
+                    run(host: host, reloadAfter: .seconds(1), reload: reload) { try await LibraryCleanup.keepBestVersion(of: item, api: api) }
+                }
+            })
+        }
         let delete = UIAction(title: ManageCopy.delete, image: UIImage(systemName: "trash"), attributes: .destructive) { _ in
             host.presentConfirmation(
                 title: ManageCopy.delete,
@@ -72,15 +91,36 @@ enum TVManageMenus {
         }
         return UIMenu(title: ManageCopy.menuTitle, image: UIImage(systemName: "wrench.and.screwdriver"), children: [
             UIMenu(options: .displayInline, children: actions),
-            UIMenu(options: .displayInline, children: [delete]),
+            UIMenu(options: .displayInline, children: removals + [delete]),
         ])
     }
 
-    /// Scan, refresh, analyze and empty the trash of a library.
-    static func libraryMenu(sectionId: String, env: TVAppEnvironment, host: UIViewController) -> UIMenu? {
+    /// Research Again and Take Back Research for a file Library Research has seen, sent to the paired Crucible Server.
+    private static func researchActions(ratingKey: String, host: UIViewController, reload: @escaping @MainActor () -> Void) -> [UIMenuElement] {
+        [
+            UIAction(title: LibraryBatchAction.researchAgain.title, image: UIImage(systemName: LibraryBatchAction.researchAgain.symbol)) { _ in
+                run(host: host, reloadAfter: .seconds(2), reload: reload) { try await research { try await $0.redoSports(ratingKey: ratingKey) } }
+            },
+            UIAction(title: LibraryBatchAction.takeBack.title, image: UIImage(systemName: LibraryBatchAction.takeBack.symbol)) { _ in
+                host.presentConfirmation(title: LibraryBatchAction.takeBack.title, message: SportsCopy.takeBackQuestion, confirmTitle: LibraryBatchAction.takeBack.title) {
+                    run(host: host, reloadAfter: .seconds(2), reload: reload) { try await research { try await $0.undoSports(ratingKey: ratingKey) } }
+                }
+            },
+        ]
+    }
+
+    /// Sends `work` to the paired Crucible Server, or fails as unpaired when there is none.
+    private static func research(_ work: (CompanionClient) async throws -> Void) async throws {
+        guard let client = CompanionClient.paired() else { throw CompanionError.notPaired }
+        try await work(client)
+    }
+
+    /// Clean Up (`cleanUp`, the kinds of trouble the library has, each opening its titles), then scan, refresh, analyze and
+    /// empty the trash of a library.
+    static func libraryMenu(sectionId: String, env: TVAppEnvironment, host: UIViewController, cleanUp: UIMenuElement? = nil) -> UIMenu? {
         guard ServerOwnership.isOwner() else { return nil }
         let api = env.api
-        return UIMenu(title: ManageCopy.menuTitle, image: UIImage(systemName: "wrench.and.screwdriver"), children: [
+        return UIMenu(title: ManageCopy.menuTitle, image: UIImage(systemName: "wrench.and.screwdriver"), children: (cleanUp.map { [$0] } ?? []) + [
             UIAction(title: ManageCopy.scanLibrary, image: UIImage(systemName: "arrow.triangle.2.circlepath")) { _ in
                 run(host: host) { try await LibraryManagement.scan(sectionId: sectionId, force: false, api: api) }
             },

@@ -81,6 +81,9 @@ final class TVLibraryViewController: TVScreenViewController {
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         MidgarSignals.noteScreen("library", feature: true)
+        if ServerOwnership.isOwner() {
+            CleanupReports.shared.warm(sectionId: section.id, matchesTitles: section.matchesTitles, api: env.api, research: CompanionClient.paired())
+        }
     }
 
     override func viewIsAppearing(_ animated: Bool) {
@@ -256,7 +259,7 @@ final class TVLibraryViewController: TVScreenViewController {
             onCollections: { [weak self] in self?.openCollections() },
             manageMenu: { [weak self] in
                 guard let self else { return nil }
-                return TVManageMenus.libraryMenu(sectionId: section.id, env: env, host: self)
+                return TVManageMenus.libraryMenu(sectionId: section.id, env: env, host: self, cleanUp: TVCleanup.menu(section: section, env: env, host: self))
             }
         )
         content.showsManage = ServerOwnership.isOwner()

@@ -178,6 +178,37 @@ final class OwnerToolsTests: TVTestCase {
         XCTAssertEqual(activities?.count, 1, "the mock never saw the scan")
     }
 
+    /// Manage ▸ Clean Up lists the kinds of trouble with how many, and the first opens its grid; start the mock with
+    /// `MOCK_DUPLICATES=1` for a duplicate to open, else it says the library is clean.
+    func testALibrarysManageMenuOpensCleanUp() {
+        let app = AppNavigation.launchHome(extraEnvironment: ["CRUCIBLE_PLEXTV": mockURL])
+        AppNavigation.selectTab("Movies", in: app)
+        XCTAssertTrue(AppNavigation.element(app, "tv.library.manage").waitForExistence(timeout: 30), "the library header has no Manage button for the owner")
+        TVTest.settle(1.5)
+        TVTest.remote.press(.down)
+        TVTest.settle(0.8)
+        XCTAssertTrue(AppNavigation.move(app, .up, untilFocusHasPrefix: "tv.chip.all", limit: 4))
+        XCTAssertTrue(AppNavigation.move(app, .right, untilFocusHasPrefix: "tv.library.manage", limit: 12), "focus never reached Manage")
+        TVTest.remote.press(.select)
+        TVTest.settle(1)
+        XCTAssertTrue(focusMenuItem(app, "Clean Up"), "Manage offers no Clean Up")
+        TVTest.remote.press(.select)
+        let kinds = ["Duplicates", "Several Versions", "Not Matched", "Needs a Look", "Left Alone", "Under a Minute", "Nothing to Clean Up"]
+        var shown: String?
+        for _ in 0..<40 where shown == nil {
+            shown = kinds.first { app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", $0, "\($0),")).count > 0 }
+            if shown == nil { TVTest.settle(0.5) }
+        }
+        XCTAssertNotNil(shown, "Clean Up listed no kind of trouble and did not say the library is clean")
+        TVTest.capture("14-clean-up-kinds", in: self)
+        guard let kind = shown, kind != "Nothing to Clean Up" else { return }
+        TVTest.remote.press(.select)
+        let screenTitle = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "\(kind). ")).firstMatch
+        XCTAssertTrue(screenTitle.waitForExistence(timeout: 20), "\(kind) never opened its grid")
+        TVTest.settle(2)
+        TVTest.capture("15-clean-up-grid", in: self)
+    }
+
     func testEveryControlOfAnOwnersLibraryHeaderTakesTheFocusOnScreen() {
         walkMoviesHeader(arguments: [], capture: "12-library-header")
     }
