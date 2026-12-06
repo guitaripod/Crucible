@@ -89175,6 +89175,101 @@
         }
       }
     },
+    "Fight night with every bout and its tale of the tape, from the free Crucible Server." : {
+      "comment" : "Demo tour step detail for the fight night's fight card",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kampaften med hver kamp og dens Tale of the Tape, fra den gratis Crucible Server."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Kampfnacht mit jedem Kampf und seinem Tale of the Tape, vom kostenlosen Crucible Server."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La velada con cada combate y su Tale of the Tape, gracias a Crucible Server, que es gratis."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otteluilta: jokainen ottelu ja sen Tale of the Tape ilmaisesta Crucible Serveristä."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La soirée de combats avec chaque combat et son Tale of the Tape, grâce à Crucible Server, qui est gratuit."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bardagakvöld með hverjum bardaga og Tale of the Tape hans, frá ókeypis Crucible Server."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La serata di combattimenti con ogni incontro e il suo Tale of the Tape, dal Crucible Server gratuito."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイトナイトの全試合とテール・オブ・ザ・テープ。無料の Crucible Server が用意します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "파이트 나이트의 모든 경기와 테일 오브 더 테이프를 무료 Crucible Server가 준비해요."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kampkveld med hver kamp og dens Tale of the Tape, fra gratis Crucible Server."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gala z każdą walką i jej Tale of the Tape, z darmowego Crucible Server."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A noite de lutas com cada luta e seu Tale of the Tape, do Crucible Server, que é grátis."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kampkväll med varje match och dess Tale of the Tape, från kostnadsfria Crucible Server."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "格斗之夜的每场对决及其数据对比，由免费的 Crucible Server 提供。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "格鬥之夜的每場對戰及其數據對比，由免費的 Crucible Server 提供。"
+          }
+        }
+      }
+    },
     "Fights Out Of" : {
       "comment" : "Where a fighter trains and is billed from",
       "localizations" : {
@@ -147798,6 +147893,101 @@
         }
       }
     },
+    "Open the sidebar" : {
+      "comment" : "Demo tour step: open the iPhone's sidebar",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Åbn sidebjælken"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seitenleiste öffnen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre la barra lateral"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avaa sivupalkki"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir la barre latérale"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opnaðu hliðarstikuna"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri la barra laterale"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サイドバーを開く"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사이드바 열기"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Åpne sidepanelet"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otwórz pasek boczny"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra a barra lateral"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öppna sidofältet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开边栏"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟側邊欄"
+          }
+        }
+      }
+    },
     "Opens Statistics" : {
       "localizations" : {
         "da" : {
@@ -189228,6 +189418,101 @@
         }
       }
     },
+    "See a fight card" : {
+      "comment" : "Demo tour step: open the fight night and look at its fight card",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se et kampkort"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Kampfkarte ansehen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mira un cartel de combate"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Katso ottelukortti"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voir une carte de combat"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skoðaðu bardagaspjald"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guarda una card dell’incontro"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイトカードを見る"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "파이트 카드 보기"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se et kampkort"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zobacz kartę walk"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veja um card de lutas"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ett kampkort"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看赛事卡"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看賽事卡"
+          }
+        }
+      }
+    },
     "See all %@" : {
       "localizations" : {
         "da" : {
@@ -213836,6 +214121,101 @@
         }
       }
     },
+    "Swipe in from the left edge on any tab: every library, your shortcuts and Crucible Server." : {
+      "comment" : "Demo tour step detail for opening the iPhone's sidebar",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stryg ind fra venstre kant på en hvilken som helst fane: alle biblioteker, dine genveje og Crucible Server."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wische in jedem Tab vom linken Rand herein: alle Mediatheken, deine Links und Crucible Server."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desliza desde el borde izquierdo en cualquier pestaña: todas las bibliotecas, tus accesos y Crucible Server."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pyyhkäise vasemmasta reunasta millä tahansa välilehdellä: kaikki kirjastot, pikalinkkisi ja Crucible Server."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Balayez depuis le bord gauche dans n’importe quel onglet : toutes les bibliothèques, vos raccourcis et Crucible Server."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strjúktu inn frá vinstri brún á hvaða flipa sem er: öll söfn, flýtileiðirnar þínar og Crucible Server."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scorri dal bordo sinistro in qualsiasi scheda: tutte le librerie, le tue scorciatoie e Crucible Server."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "どのタブでも左端からスワイプ。すべてのライブラリ、ショートカット、Crucible Server が並びます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "어느 탭에서든 왼쪽 가장자리에서 밀어 보세요. 모든 보관함, 바로가기, Crucible Server가 있어요."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sveip inn fra venstre kant i en hvilken som helst fane: alle biblioteker, snarveiene dine og Crucible Server."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przesuń palcem od lewej krawędzi na dowolnej karcie: wszystkie biblioteki, Twoje skróty i Crucible Server."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deslize a partir da borda esquerda em qualquer aba: todas as bibliotecas, seus atalhos e o Crucible Server."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Svep in från vänsterkanten på valfri flik: alla bibliotek, dina genvägar och Crucible Server."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在任意标签页从左边缘向右滑动：所有资料库、你的快捷项和 Crucible Server 都在这里。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在任一分頁從左邊緣向右滑動：所有媒體庫、您的捷徑和 Crucible Server 都在這裡。"
+          }
+        }
+      }
+    },
     "Swipe left or right to choose, press to rate" : {
       "comment" : "Hint under the star rating control on Apple TV",
       "localizations" : {
@@ -228526,6 +228906,101 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這是你的前情提要的開頭。Crucible Pro 可解鎖其餘內容，並為你觀看的每部影集撰寫前情提要。"
+          }
+        }
+      }
+    },
+    "This is the demo’s Crucible Server. With your own Plex server it is free, and one scan sets it up." : {
+      "comment" : "Shown in the demo under the made-up Crucible Server's details",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dette er demoens Crucible Server. Med din egen Plex-server er den gratis, og én scanning sætter den op."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das ist der Crucible Server der Demo. Mit deinem eigenen Plex-Server ist er kostenlos, und ein Scan richtet ihn ein."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este es el Crucible Server de la demo. Con tu propio servidor de Plex es gratis y se configura con un solo escaneo."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tämä on demon Crucible Server. Oman Plex-palvelimesi kanssa se on ilmainen, ja käyttöönottoon riittää yksi skannaus."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voici le Crucible Server de la démo. Avec votre propre serveur Plex, il est gratuit et un seul scan suffit à le configurer."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Þetta er Crucible Server kynningarinnar. Með þínum eigin Plex-þjóni er hann ókeypis og ein skönnun setur hann upp."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo è il Crucible Server della demo. Con il tuo server Plex è gratuito e basta una scansione per configurarlo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これはデモ用の Crucible Server です。ご自身の Plex サーバーでは無料で、1 回スキャンするだけで設定できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "데모용 Crucible Server예요. 내 Plex 서버에서는 무료이고, 한 번 스캔하면 설정이 끝나요."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dette er demoens Crucible Server. Med din egen Plex-server er den gratis, og én skanning setter den opp."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To Crucible Server wersji demonstracyjnej. Z własnym serwerem Plex jest darmowy, a do konfiguracji wystarczy jedno zeskanowanie."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este é o Crucible Server da demonstração. Com o seu próprio servidor Plex ele é grátis, e basta escanear uma vez para configurar."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det här är demons Crucible Server. Med din egen Plex-server är den gratis, och en skanning räcker för att ställa in den."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这是演示中的 Crucible Server。搭配你自己的 Plex 服务器使用时，它是免费的，扫描一次即可完成设置。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這是示範中的 Crucible Server。搭配您自己的 Plex 伺服器使用時完全免費，掃描一次即可完成設定。"
           }
         }
       }
