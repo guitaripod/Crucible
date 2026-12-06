@@ -190,7 +190,7 @@ public final class FightCardView: View {
             y += segmentTitle(segment, scale: scale).size.height + headerGap
             for _ in segment.bouts {
                 let row = rows[index]
-                let height = row.preferredHeight
+                let height = row.preferredHeight(in: column, scale: scale)
                 frames.append(Rect(x: metrics.sideMargin, y: y, width: column, height: height))
                 y += height + rowGap
                 index += 1
@@ -276,7 +276,16 @@ final class FightBoutView: View {
     }
 
     private var metrics: Metrics { Theme.current.metrics }
-    var preferredHeight: Float { isHeadline ? metrics.tv(400) : metrics.tv(214) }
+    private var inset: Float { metrics.tv(isHeadline ? 40 : 28) }
+
+    /// How tall the bout is in a panel `width` wide. The bout that tops the night is as much lower as a narrow window made
+    /// its photos narrower, so they still fill it.
+    func preferredHeight(in width: Float, scale: Float) -> Float {
+        guard isHeadline else { return metrics.tv(214) }
+        guard let bout, hasPhotos else { return metrics.tv(400) }
+        let photo = columns(in: width, bout: bout, scale: scale).photo
+        return max(metrics.tv(400) * photo / photoWidth, metrics.tv(280))
+    }
     private var hasPhotos: Bool { bout?.red.photo != nil || bout?.blue.photo != nil }
     private var photoWidth: Float { hasPhotos ? (isHeadline ? metrics.tv(330) : metrics.tv(210)) : 0 }
     private var flagHeight: Float { metrics.tv(isHeadline ? 26 : 22) }
@@ -382,15 +391,16 @@ final class FightBoutView: View {
                          stops: [(0, CornerColors.blue.withSRGBAlpha(0)), (1, CornerColors.blue.withSRGBAlpha(wash))], radius: radius)
         context.fill(Rect(x: panel.x, y: panel.y + radius, width: metrics.tv(6), height: panel.height - radius * 2), color: CornerColors.red)
         context.fill(Rect(x: panel.maxX - metrics.tv(6), y: panel.y + radius, width: metrics.tv(6), height: panel.height - radius * 2), color: CornerColors.blue)
-        let inset = metrics.tv(isHeadline ? 40 : 28)
+        let columns = columns(in: panel.width, bout: bout, scale: scale)
+        let photoWidth = columns.photo
         if hasPhotos {
             drawPhoto(redPhoto, in: Rect(x: panel.x + inset * 0.6, y: panel.y, width: photoWidth, height: panel.height), base: base, in: &context)
             drawPhoto(bluePhoto, in: Rect(x: panel.maxX - inset * 0.6 - photoWidth, y: panel.y, width: photoWidth, height: panel.height), base: base,
                       in: &context)
         }
-        let centerWidth = metrics.tv(isHeadline ? 460 : 380)
-        let textInset = hasPhotos ? inset * 0.6 + photoWidth + metrics.tv(20) : inset
-        let sideWidth = max((panel.width - centerWidth - textInset * 2) / 2 - metrics.tv(16), metrics.tv(120))
+        let centerWidth = columns.center
+        let textInset = textInset(photo: photoWidth)
+        let sideWidth = max(sideWidth(in: panel.width, photo: photoWidth, center: centerWidth), metrics.tv(120))
         drawCorner(bout.red, flag: redFlag, leading: true, x: panel.x + textInset, width: sideWidth, palette: palette, scale: scale, in: &context)
         drawCorner(bout.blue, flag: blueFlag, leading: false, x: panel.maxX - textInset - sideWidth, width: sideWidth, palette: palette, scale: scale,
                    in: &context)
@@ -398,6 +408,32 @@ final class FightBoutView: View {
         if isFocused {
             context.stroke(panel, radius: radius, width: max(metrics.tv(4), 1.5), color: palette.accent.withSRGBAlpha(focus.value))
         }
+    }
+
+    /// Where a corner's words start from the panel's edge, past its photo when the bout has photos.
+    private func textInset(photo: Float) -> Float {
+        hasPhotos ? inset * 0.6 + photo + metrics.tv(20) : inset
+    }
+
+    /// The room a corner's words have in a panel `width` wide, beside photos and a middle column of these widths.
+    private func sideWidth(in width: Float, photo: Float, center: Float) -> Float {
+        (width - center - textInset(photo: photo) * 2) / 2 - metrics.tv(16)
+    }
+
+    /// How wide the photos and the middle column are in a panel `width` wide. The bout that tops the night gives up its
+    /// photos first, down to an ordinary bout's, and then its middle, before a narrow window cuts a surname short.
+    private func columns(in width: Float, bout: FightCardModel.Bout, scale: Float) -> (photo: Float, center: Float) {
+        let full = (photo: photoWidth, center: metrics.tv(isHeadline ? 460 : 380))
+        guard isHeadline else { return full }
+        let font = Theme.current.type.title1
+        let surname = max(TextLayout(bout.red.lastName.uppercased(), font: font, scale: scale).size.width,
+                          TextLayout(bout.blue.lastName.uppercased(), font: font, scale: scale).size.width)
+        let short = surname - sideWidth(in: width, photo: full.photo, center: full.center)
+        guard short > 0 else { return full }
+        let photo = hasPhotos ? max(full.photo - short, metrics.tv(210)) : 0
+        let stillShort = surname - sideWidth(in: width, photo: photo, center: full.center)
+        let center = max(full.center - max(stillShort, 0) * 2, metrics.tv(300))
+        return (photo, center)
     }
 
     /// The top of a standing photo, as wide as `rect`, faded into the panel at its foot so the body never ends on a line.
