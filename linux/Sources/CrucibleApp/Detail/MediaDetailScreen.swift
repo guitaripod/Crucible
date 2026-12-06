@@ -26,6 +26,9 @@ final class MediaDetailScreen: DetailScreen {
     private let extras = ShelfView(header: SectionHeader(title: String(localized: "Extras")), style: .episode)
     private let cast = ShelfView(header: SectionHeader(title: String(localized: "Cast & Crew")), style: .person)
     private let related = ShelfView(header: SectionHeader(title: String(localized: "More Like This")), style: .poster)
+    private let fightCard = FightCardView()
+    private var card: SportsCardAnswer?
+    private var cardTask: Task<Void, Never>?
     private lazy var rating = RatingSaver(
         api: api,
         ratingKey: ratingKey,
@@ -69,6 +72,8 @@ final class MediaDetailScreen: DetailScreen {
             return ItemActions.playPause(item, api: self.api, from: self)
         }
         community.onReshape = { [weak self] in self?.rebuild() }
+        fightCard.onOpen = { [weak self] bout in self?.presentTape(bout) }
+        card = SportsCards.cached(ratingKey: ratingKey)
     }
 
     override func playFromKey() {
@@ -106,6 +111,7 @@ final class MediaDetailScreen: DetailScreen {
         selectDownloadedSubtitle(in: loaded)
         loadWatchlistState(for: loaded.item)
         loadCopies(of: loaded.item)
+        loadCard(for: loaded.item)
         community.titleName = loaded.item.title
         rebuild()
         community.load(ratingKey: ratingKey)
@@ -124,13 +130,39 @@ final class MediaDetailScreen: DetailScreen {
         related.setItems(DetailMapping.related(model.related))
         information.facts = DetailMapping.facts(model.facts, genres: item.genres)
         var sections: [View] = []
+        if let card {
+            fightCard.setModel(FightCardMapping.model(card))
+            sections.append(fightCard)
+        }
         if !model.extras.isEmpty { sections.append(extras) }
         if !model.castAndCrew.isEmpty { sections.append(cast) }
         sections += community.views
         if !model.related.isEmpty { sections.append(related) }
         if !information.facts.isEmpty { sections.append(information) }
         present(hero: DetailMapping.hero(model.heroInfo(trakt: scores), progress: model.hasProgress ? model.progress.fraction : nil), artwork: model.heroArtwork,
-                synopsis: model.hasSummary ? item.summary : nil, synopsisTitle: item.title, actions: actions(for: model), sections: sections)
+                synopsis: model.hasSummary ? synopsisText(item.summary) : nil, synopsisTitle: item.title, actions: actions(for: model), sections: sections)
+    }
+
+    /// The summary, without the bouts research lists after it once the fight card shows them.
+    private func synopsisText(_ summary: String?) -> String? {
+        guard let summary, card != nil else { return summary }
+        return SportsCardFormat.synopsis(summary)
+    }
+
+    /// Asks the paired Crucible Server once for the fight card of a researched sports video.
+    private func loadCard(for item: PlexMetadata) {
+        guard card == nil, cardTask == nil, SportsCards.mayHaveCard(item) else { return }
+        let ratingKey = ratingKey
+        cardTask = Task { [weak self] in
+            guard let answer = await SportsCards.card(ratingKey: ratingKey), !Task.isCancelled, let self else { return }
+            self.card = answer
+            self.rebuild()
+        }
+    }
+
+    private func presentTape(_ bout: FightCardModel.Bout) {
+        guard let window else { return }
+        TaleOfTheTapeView(bout: bout, title: SportsCardFormat.taleOfTheTape).present(in: window)
     }
 
     private func actions(for model: MovieDetailModel) -> [DetailAction] {

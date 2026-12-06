@@ -640,6 +640,13 @@ package struct CompanionClient: Sendable {
         }
     }
 
+    /// The fight card of a researched sports file, with the part of it the file holds.
+    package func sportsCard(ratingKey: String) async throws(CompanionError) -> SportsCardAnswer {
+        try await onFirstHost(timeout: 20) { connection throws(CompanionError) in
+            try await connection.send("GET", "sports/items/\(ratingKey)/card", body: Nothing?.none, headers: headers)
+        }
+    }
+
     private struct SportsChange: Encodable {
         let on: Bool?
         let libraries: [String]?
