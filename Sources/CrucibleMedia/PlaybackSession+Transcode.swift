@@ -318,12 +318,14 @@ extension PlaybackSession {
         let previous = stream.sessionId
         let sessionId = freshSession ? UUID().uuidString : previous
         let subtitleDelivery = stream.subtitleDelivery
+        let mediaIndex = stream.mediaIndex
         Task { [weak self] in
             guard let self else { return }
             await selectionUpdateTask?.value
             let url = await StreamResolver.transcodeRestartURL(
                 api: api,
                 ratingKey: request.ratingKey,
+                mediaIndex: mediaIndex,
                 offsetSecs: start,
                 sessionId: sessionId,
                 subtitleDelivery: subtitleDelivery

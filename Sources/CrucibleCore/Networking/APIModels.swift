@@ -811,14 +811,7 @@ extension PlexMetadata {
     }
 
     package var mediaContainer: String? {
-        if let container = Media?.first?.container, !container.isEmpty {
-            return container.lowercased()
-        }
-        if let file = Media?.first?.Part?.first?.file,
-           let ext = file.split(separator: ".").last {
-            return String(ext).lowercased()
-        }
-        return nil
+        Media?.first?.containerName
     }
 
     package var genres: [String] {
@@ -852,6 +845,18 @@ package struct PlexMedia: Decodable, Sendable {
         case id, videoCodec, audioCodec, videoResolution
         case width, height, audioChannels, bitrate, videoProfile, container
         case Part
+    }
+
+    /// The file's container, lowercased: the server's word for it, else the file's extension.
+    package var containerName: String? {
+        if let container, !container.isEmpty { return container.lowercased() }
+        guard let file = Part?.first?.file, let ext = file.split(separator: ".").last else { return nil }
+        return String(ext).lowercased()
+    }
+
+    /// The bytes of every part of the version.
+    package var size: Int64 {
+        (Part ?? []).reduce(0) { $0 + ($1.size ?? 0) }
     }
 }
 

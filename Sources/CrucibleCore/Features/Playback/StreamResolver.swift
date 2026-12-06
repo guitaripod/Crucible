@@ -44,6 +44,8 @@ package struct ResolvedStream: Sendable {
     package let chosenAudioStreamId: Int?
     /// How the chosen subtitle reaches the screen.
     package let subtitleDelivery: SubtitleDelivery
+    /// Which of the title's versions plays, for a title the server keeps in more than one file.
+    package let mediaIndex: Int
 
     package init(
         url: URL,
@@ -58,8 +60,10 @@ package struct ResolvedStream: Sendable {
         chosenSubtitleId: Int? = nil,
         chosenAudioStreamId: Int? = nil,
         segments: [SkipMarker]? = nil,
-        subtitleDelivery: SubtitleDelivery = .none
+        subtitleDelivery: SubtitleDelivery = .none,
+        mediaIndex: Int = 0
     ) {
+        self.mediaIndex = mediaIndex
         self.segments = segments ?? markers.compactMap(SkipMarker.init)
         self.subtitleDelivery = subtitleDelivery
         self.chosenSubtitleId = chosenSubtitleId
@@ -81,8 +85,33 @@ package struct ResolvedStream: Sendable {
             url: url, isDirectPlay: isDirectPlay, sessionId: sessionId, subtitles: subtitles, audioTracks: audioTracks, markers: markers,
             media: media, decision: decision, chapters: chapters, chosenSubtitleId: chosenSubtitleId, chosenAudioStreamId: chosenAudioStreamId,
             segments: segments,
-            subtitleDelivery: subtitleDelivery
+            subtitleDelivery: subtitleDelivery,
+            mediaIndex: mediaIndex
         )
+    }
+}
+
+/// Which of a title's versions to play when the server keeps it in more than one file, as it does once copies are merged: one
+/// this device plays as it is first, then the larger picture, then the higher bitrate, the server's first on a tie. A player
+/// that takes every file picks by picture and bitrate alone.
+package enum MediaVersions {
+    package static func preferredIndex(_ media: [PlexMedia], capabilities: PlaybackCapabilities = .current) -> Int? {
+        media.indices
+            .filter { media[$0].Part?.first != nil }
+            .max { rank(media[$0], capabilities) < rank(media[$1], capabilities) }
+    }
+
+    /// The version `preferredIndex` picks, or the first when none has a file.
+    package static func preferred(_ media: [PlexMedia]?, capabilities: PlaybackCapabilities = .current) -> PlexMedia? {
+        guard let media else { return nil }
+        return preferredIndex(media, capabilities: capabilities).map { media[$0] } ?? media.first
+    }
+
+    private static func rank(_ media: PlexMedia, _ capabilities: PlaybackCapabilities) -> (Int, Int, Int) {
+        let plays = capabilities.playsEveryFile
+            || StreamResolver.isDirectPlayable(container: media.containerName, videoCodec: media.videoCodec, audioCodec: media.audioCodec,
+                                               capabilities: capabilities)
+        return (plays ? 1 : 0, media.height ?? 0, media.bitrate ?? 0)
     }
 }
 
@@ -128,11 +157,14 @@ package enum StreamResolver {
         forceTranscode: Bool = false
     ) async throws -> ResolvedStream {
         let container = try await api.requestContainer(.metadata(ratingKey: ratingKey))
+        let capabilities = PlaybackCapabilities.current
         guard let metadata = container.Metadata?.first,
-              let media = metadata.Media?.first,
-              let part = media.Part?.first else {
+              let versions = metadata.Media,
+              let mediaIndex = MediaVersions.preferredIndex(versions, capabilities: capabilities),
+              let part = versions[mediaIndex].Part?.first else {
             throw StreamResolverError.noMediaFound
         }
+        let media = versions[mediaIndex]
 
         let sessionId = UUID().uuidString
         let baseURL = await api.baseURL
@@ -168,13 +200,12 @@ package enum StreamResolver {
             subtitleStreamId: selectedSubtitleId
         )
 
-        let capabilities = PlaybackCapabilities.current
         let source = DynamicRange(file: part.Stream)
         let playsAsItIs = capabilities.playsEveryFile || (
             subtitleIsInFile
                 && !wantsNonDefaultAudio
                 && !source.isDualLayerDolbyVision
-                && isDirectPlayable(container: metadata.mediaContainer, videoCodec: media.videoCodec, audioCodec: media.audioCodec,
+                && isDirectPlayable(container: media.containerName, videoCodec: media.videoCodec, audioCodec: media.audioCodec,
                                     capabilities: capabilities)
         )
         if !forceTranscode,
@@ -194,7 +225,8 @@ package enum StreamResolver {
                 chosenSubtitleId: selectedSubtitleId,
                 chosenAudioStreamId: selectedAudioStreamId,
                 segments: segments,
-                subtitleDelivery: subtitle == nil ? .none : .track
+                subtitleDelivery: subtitle == nil ? .none : .track,
+                mediaIndex: mediaIndex
             )
         }
 
@@ -203,6 +235,7 @@ package enum StreamResolver {
             baseURL: baseURL,
             token: token,
             ratingKey: ratingKey,
+            mediaIndex: mediaIndex,
             session: sessionId,
             startSecs: startSecs,
             subtitlesMode: delivery.transcodeParameter,
@@ -234,7 +267,8 @@ package enum StreamResolver {
             chosenSubtitleId: selectedSubtitleId,
             chosenAudioStreamId: selectedAudioStreamId,
             segments: segments,
-            subtitleDelivery: delivery
+            subtitleDelivery: delivery,
+            mediaIndex: mediaIndex
         )
     }
 
@@ -305,6 +339,7 @@ package enum StreamResolver {
     package static func transcodeRestartURL(
         api: APIClient,
         ratingKey: String,
+        mediaIndex: Int = 0,
         offsetSecs: Double,
         sessionId: String,
         subtitleDelivery: SubtitleDelivery
@@ -313,6 +348,7 @@ package enum StreamResolver {
             baseURL: await api.baseURL,
             token: api.token,
             ratingKey: ratingKey,
+            mediaIndex: mediaIndex,
             session: sessionId,
             startSecs: offsetSecs,
             subtitlesMode: subtitleDelivery.transcodeParameter
@@ -373,13 +409,14 @@ package enum StreamResolver {
         baseURL: URL,
         token: String,
         ratingKey: String,
+        mediaIndex: Int = 0,
         session: String,
         startSecs: Double?,
         subtitlesMode: String,
         capabilities: PlaybackCapabilities = .current
     ) -> URL? {
         var query = "path=/library/metadata/\(ratingKey)"
-            + "&mediaIndex=0&partIndex=0&protocol=hls"
+            + "&mediaIndex=\(mediaIndex)&partIndex=0&protocol=hls"
             + "&fastSeek=1&directPlay=0&directStream=1&directStreamAudio=1"
             + "&session=\(session)"
             + "&subtitleSize=\(Preferences.subtitleSize.rawValue)&audioBoost=100&subtitles=\(subtitlesMode)"

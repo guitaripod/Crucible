@@ -46,8 +46,9 @@ enum DownloadResolver {
     static func plan(api: APIClient, ratingKey: String, quality: DownloadQuality) async throws -> Plan {
         let container = try await api.requestContainer(.metadata(ratingKey: ratingKey))
         guard let metadata = container.Metadata?.first,
-              let media = metadata.Media?.first,
-              let part = media.Part?.first else {
+              let versions = metadata.Media,
+              let mediaIndex = MediaVersions.preferredIndex(versions),
+              let part = versions[mediaIndex].Part?.first else {
             throw DownloadResolverError.noMediaFound
         }
 
@@ -72,7 +73,7 @@ enum DownloadResolver {
         }
 
         let sessionID = UUID().uuidString
-        guard let url = hlsURL(baseURL: baseURL, ratingKey: ratingKey, token: token, sessionID: sessionID, maxVideoBitrate: bitrate) else {
+        guard let url = hlsURL(baseURL: baseURL, ratingKey: ratingKey, mediaIndex: mediaIndex, token: token, sessionID: sessionID, maxVideoBitrate: bitrate) else {
             throw DownloadResolverError.noURL
         }
 
@@ -131,9 +132,9 @@ enum DownloadResolver {
 
     /// Builds the universal-transcoder HLS master-playlist URL. Mirrors the proven streaming format,
     /// minus the playback offset. `maxVideoBitrate == nil` (Original) direct-streams at source quality.
-    private static func hlsURL(baseURL: URL, ratingKey: String, token: String, sessionID: String, maxVideoBitrate: Int?) -> URL? {
+    private static func hlsURL(baseURL: URL, ratingKey: String, mediaIndex: Int, token: String, sessionID: String, maxVideoBitrate: Int?) -> URL? {
         var query = "path=/library/metadata/\(ratingKey)"
-            + "&mediaIndex=0&partIndex=0&protocol=hls"
+            + "&mediaIndex=\(mediaIndex)&partIndex=0&protocol=hls"
             + "&fastSeek=1&directPlay=0&directStream=1&directStreamAudio=1"
             + "&session=\(sessionID)"
             + "&X-Plex-Session-Identifier=\(sessionID)"
