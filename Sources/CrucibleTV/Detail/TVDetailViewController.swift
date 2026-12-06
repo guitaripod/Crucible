@@ -17,12 +17,15 @@ import UIKit
 @MainActor
 class TVDetailViewController: TVScreenViewController {
     private var hasPlayed = false
-    enum Section: Int, Hashable, Sendable {
+    enum Section: Hashable, Sendable {
         case header
         case synopsis
         case actions
         case seasons
         case episodes
+        /// One part of a fight night's card, by its place among the parts.
+        case fightCard(Int)
+        case serverInvite
         case extras
         case cast
         case communityPulse
@@ -51,6 +54,8 @@ class TVDetailViewController: TVScreenViewController {
         case communityComment(Int)
         case communityAction(String)
         case traktInvite
+        case bout(String)
+        case serverInvite
     }
 
     static let heroHeight: CGFloat = 400
@@ -74,8 +79,8 @@ class TVDetailViewController: TVScreenViewController {
     nonisolated(unsafe) private var traktAccountObserver: UUID?
     /// The Trakt status the page last laid itself out for, so only a real change reads it again.
     var shownTraktStatus: TraktAccount.Status?
-    /// Where the focus goes once, after the Trakt invitation it was on is put away.
-    var focusAfterTraktInvite: Item?
+    /// Where the focus goes once, after the invitation it was on is put away.
+    var focusAfterInvite: Item?
     /// Removed in deinit, which runs off the main actor; NotificationCenter takes removals from any thread.
     nonisolated(unsafe) private var aspectTranslationObserver: (any NSObjectProtocol)?
 
@@ -154,6 +159,12 @@ class TVDetailViewController: TVScreenViewController {
     var followedSectionID: String? { nil }
 
     func didSelect(_ item: Item) {}
+
+    /// The fight card of the event the page is about, for a page that has one.
+    var fightCard: FightCardSheet? { nil }
+
+    /// Where on its kind of page the invitation to Crucible Server would go, for a page with something a server would add.
+    var serverInvitePlace: ServerInvite.Place? { nil }
 
     func contextMenu(for item: Item) -> UIMenu? { nil }
 
@@ -286,8 +297,8 @@ class TVDetailViewController: TVScreenViewController {
     }
 
     override func initialFocusIndexPath() -> IndexPath? {
-        if let item = focusAfterTraktInvite {
-            focusAfterTraktInvite = nil
+        if let item = focusAfterInvite {
+            focusAfterInvite = nil
             if let path = dataSource.indexPath(for: item) { return path }
         }
         let snapshot = dataSource.snapshot()
@@ -316,6 +327,14 @@ class TVDetailViewController: TVScreenViewController {
         if content.showsEpisodes {
             snapshot.appendSections([.episodes])
             snapshot.appendItems(Self.episodeItems(for: content), toSection: .episodes)
+        }
+        for (section, items) in fightCardSections() {
+            snapshot.appendSections([section])
+            snapshot.appendItems(items, toSection: section)
+        }
+        if serverInvite != nil {
+            snapshot.appendSections([.serverInvite])
+            snapshot.appendItems([.serverInvite], toSection: .serverInvite)
         }
         if !content.extras.isEmpty {
             snapshot.appendSections([.extras])
@@ -355,7 +374,7 @@ class TVDetailViewController: TVScreenViewController {
     }
 
     /// A diffable snapshot traps on a repeated identifier, so a server that lists an item twice shows it once.
-    private static func unique(_ items: [Item]) -> [Item] {
+    static func unique(_ items: [Item]) -> [Item] {
         var seen = Set<Item>()
         return items.filter { seen.insert($0).inserted }
     }
@@ -382,7 +401,8 @@ class TVDetailViewController: TVScreenViewController {
             case .communityPulse: return Self.communityPulseSection(header: self?.communityHeadedSection == .communityPulse)
             case .communityAspects: return TVShelf.chips(header: self?.communityHeadedSection == .communityAspects)
             case .communityComments: return Self.communityCommentsSection(header: self?.communityHeadedSection == .communityComments)
-            case .traktInvite: return Self.traktInviteSection()
+            case .traktInvite, .serverInvite: return Self.traktInviteSection(header: section == .traktInvite)
+            case .fightCard: return Self.fightCardSection()
             case .related: return TVShelf.poster()
             case .information: return Self.informationSection()
             }
@@ -455,8 +475,11 @@ class TVDetailViewController: TVScreenViewController {
             self?.configureCommunity(cell, item: item)
         }
         let aspect = TVChipCell.registration { [weak self] chip in self?.selectAspect(chip.id) }
-        let invite = UICollectionView.CellRegistration<TVHostCell, Item> { [weak self] cell, _, _ in
-            self?.configureTraktInvite(cell)
+        let invite = UICollectionView.CellRegistration<TVHostCell, Item> { [weak self] cell, _, item in
+            if item == .serverInvite { self?.configureServerInvite(cell) } else { self?.configureTraktInvite(cell) }
+        }
+        let bout = UICollectionView.CellRegistration<TVHostCell, String> { [weak self] cell, _, id in
+            self?.configureBout(cell, id: id)
         }
         let empty = UICollectionView.CellRegistration<UICollectionViewListCell, Int> { cell, _, _ in
             var configuration = UIListContentConfiguration.cell()
@@ -503,8 +526,10 @@ class TVDetailViewController: TVScreenViewController {
                 return collectionView.dequeueConfiguredReusableCell(using: communityHost, for: indexPath, item: item)
             case .communityAspect(let id):
                 return collectionView.dequeueConfiguredReusableCell(using: aspect, for: indexPath, item: self?.aspectChip(id) ?? TVChipItem(id: id, title: ""))
-            case .traktInvite:
+            case .traktInvite, .serverInvite:
                 return collectionView.dequeueConfiguredReusableCell(using: invite, for: indexPath, item: item)
+            case .bout(let id):
+                return collectionView.dequeueConfiguredReusableCell(using: bout, for: indexPath, item: id)
             }
         }
 
@@ -533,6 +558,8 @@ class TVDetailViewController: TVScreenViewController {
             return section == communityHeadedSection ? TVSectionHeader(title: TraktCommunityCopy.title) : nil
         case .traktInvite:
             return TVSectionHeader(title: TraktCommunityCopy.title)
+        case .fightCard(let part):
+            return fightCardHeader(part)
         default: return nil
         }
     }
@@ -671,7 +698,7 @@ class TVDetailViewController: TVScreenViewController {
         return section
     }
 
-    private static func communityHeader() -> NSCollectionLayoutBoundarySupplementaryItem {
+    static func communityHeader() -> NSCollectionLayoutBoundarySupplementaryItem {
         NSCollectionLayoutBoundarySupplementaryItem(
             layoutSize: NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .absolute(TVMetrics.shelfHeaderHeight)),
             elementKind: TVShelf.headerKind,

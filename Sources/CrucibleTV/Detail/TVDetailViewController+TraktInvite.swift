@@ -5,40 +5,44 @@ import UIKit
 
 extension TVDetailViewController {
     /// The invitation to connect Trakt shown where this title's community would be, while Trakt is not connected and the viewer has
-    /// not put it away. Only a page that has a community has one.
+    /// not put it away. Only a page that has a community has one, and a page asks one thing at a time, so it waits while the page
+    /// invites the viewer to Crucible Server.
     var traktInvite: TraktInvite? {
-        guard communityKey != nil else { return nil }
+        guard communityKey != nil, serverInvite == nil else { return nil }
         return TraktInvite.current(titleName: content?.header.title ?? "")
     }
 
-    static func traktInviteSection() -> NSCollectionLayoutSection {
+    /// A full-width invitation, under the Community heading when it stands where the community would be.
+    static func traktInviteSection(header: Bool) -> NSCollectionLayoutSection {
         let size = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .estimated(320))
         let group = NSCollectionLayoutGroup.horizontal(layoutSize: size, subitems: [NSCollectionLayoutItem(layoutSize: size)])
         let section = NSCollectionLayoutSection(group: group)
         section.contentInsets = NSDirectionalEdgeInsets(top: TVMetrics.shelfTopInset, leading: 0, bottom: TVMetrics.shelfBottomInset, trailing: 0)
-        section.boundarySupplementaryItems = [
-            NSCollectionLayoutBoundarySupplementaryItem(
-                layoutSize: NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .absolute(TVMetrics.shelfHeaderHeight)),
-                elementKind: TVShelf.headerKind,
-                alignment: .top
-            ),
-        ]
+        if header { section.boundarySupplementaryItems = [communityHeader()] }
         return section
     }
 
     /// Fills the invitation's cell, updating the panel it already hosts so a refresh keeps the focus on its button.
     func configureTraktInvite(_ cell: TVHostCell) {
         guard let invite = traktInvite else { return }
-        if let existing = cell.hosted as? TVTraktInviteView {
-            existing.apply(invite)
-            return
+        let panel: TVInvitePanel
+        if let existing = cell.hosted as? TVInvitePanel {
+            panel = existing
+        } else {
+            let mark = UIImageView(image: BrandMark.trakt.image)
+            mark.contentMode = .scaleAspectFit
+            panel = TVInvitePanel(
+                look: .plain,
+                art: mark,
+                identifier: "detail.traktInvite",
+                primaryID: "connect",
+                symbol: "link",
+                onPrimary: { [weak self] in self?.openTraktFromInvite() },
+                onNotNow: { [weak self] in self?.putTraktInviteAway() }
+            )
+            cell.host(panel)
         }
-        let panel = TVTraktInviteView(
-            onConnect: { [weak self] in self?.openTraktFromInvite() },
-            onNotNow: { [weak self] in self?.putTraktInviteAway() }
-        )
-        panel.apply(invite)
-        cell.host(panel)
+        panel.apply(title: invite.title, message: invite.message, action: invite.action)
     }
 
     /// Trakt's account changed while the page exists. A page on screen lays the invitation out again on every change, since the
@@ -62,7 +66,7 @@ extension TVDetailViewController {
     private func putTraktInviteAway() {
         WelcomeLedger.shared.dismissTraktInvite()
         MidgarLog.notice("Trakt invitation put away", category: .trakt)
-        focusAfterTraktInvite = itemAfterTraktInvite
+        focusAfterInvite = itemAfterTraktInvite
         refreshCommunity()
     }
 

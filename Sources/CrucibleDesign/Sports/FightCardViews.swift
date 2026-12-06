@@ -16,6 +16,14 @@ package enum FightCardStyle {
     static func photoHeight(headline: Bool) -> CGFloat { (headline ? 148 : 92) * scale }
     static let photoShape: CGFloat = 0.8
     static let flagSize = CGSize(width: 20 * scale, height: 13 * scale)
+
+    #if os(tvOS)
+    static let tapeRowPad: CGFloat = 14
+    static let tapePhotoSize = CGSize(width: 368, height: 460)
+    static let tapeMeasuresWidth: CGFloat = 640
+    #else
+    static let tapeRowPad = Theme.Space.s
+    #endif
 }
 
 /// A fighter's standing shot, cut to the head and shoulders: the picture fills the width and hangs from the top, so a
@@ -235,6 +243,7 @@ package final class FightBoutView: UIView {
         let pad = Theme.Space.s
         let gap = 8 * FightCardStyle.scale
         photoHeights = [redPhoto.heightAnchor.constraint(equalToConstant: 0), bluePhoto.heightAnchor.constraint(equalToConstant: 0)]
+        for height in photoHeights { height.priority = .defaultLow - 1 }
         NSLayoutConstraint.activate(photoHeights + [
             caption.topAnchor.constraint(equalTo: topAnchor, constant: pad),
             caption.leadingAnchor.constraint(equalTo: leadingAnchor, constant: pad),
@@ -373,15 +382,77 @@ package final class FightSegmentHeaderView: UIView {
     }
 }
 
-/// A bout's tale of the tape: both fighters facing each other at the top over their names, then each measure with the
-/// red corner's value on the leading side, its name in the middle and the blue corner's value on the trailing side.
+/// A bout's tale of the tape. On a phone or tablet both fighters face each other at the top over their names, then each
+/// measure with the red corner's value on the leading side, its name in the middle and the blue corner's value on the
+/// trailing side. On a TV it is laid out the way a broadcast shows it: a fighter at each side, the measures between them.
 package final class TaleOfTheTapeView: UIView {
-    private let scroll = UIScrollView()
-    private let stack = UIStackView()
-
     package init(bout: FightCardSheet.Bout, note: String?) {
         super.init(frame: .zero)
         backgroundColor = Theme.Color.canvas
+        #if os(tvOS)
+        buildBroadcast(bout, note: note)
+        #else
+        buildColumn(bout, note: note)
+        #endif
+    }
+
+    #if os(tvOS)
+    /// Red corner, measures, blue corner, side by side and as large as the three need.
+    private func buildBroadcast(_ bout: FightCardSheet.Bout, note: String?) {
+        let measures = UIStackView()
+        measures.axis = .vertical
+        let caption = Self.caption(bout)
+        measures.addArrangedSubview(caption)
+        measures.setCustomSpacing(Theme.Space.s, after: caption)
+        Self.addMeasures(of: bout, note: note, to: measures)
+        let row = UIStackView(arrangedSubviews: [
+            Self.corner(bout.red, tint: FightCardStyle.red, trailing: false), measures, Self.corner(bout.blue, tint: FightCardStyle.blue, trailing: true),
+        ])
+        row.axis = .horizontal
+        row.alignment = .center
+        row.spacing = Theme.Space.l
+        row.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(row)
+        NSLayoutConstraint.activate([
+            measures.widthAnchor.constraint(equalToConstant: FightCardStyle.tapeMeasuresWidth),
+            row.topAnchor.constraint(equalTo: topAnchor),
+            row.bottomAnchor.constraint(equalTo: bottomAnchor),
+            row.leadingAnchor.constraint(equalTo: leadingAnchor),
+            row.trailingAnchor.constraint(equalTo: trailingAnchor),
+        ])
+    }
+
+    /// One fighter over a wash of their corner's colour, named underneath, read aloud as one line.
+    private static func corner(_ corner: FightCardSheet.Corner, tint: UIColor, trailing: Bool) -> UIView {
+        let well = TapeCornerWell(tint: tint, trailing: trailing)
+        let photo = FighterPhotoView()
+        photo.show(corner.photo, tint: tint, mirrored: false)
+        photo.translatesAutoresizingMaskIntoConstraints = false
+        well.addSubview(photo)
+        let column = FightCornerColumn(trailing: trailing)
+        column.show(corner, headline: true)
+        let side = UIStackView(arrangedSubviews: [well, column])
+        side.axis = .vertical
+        side.alignment = trailing ? .trailing : .leading
+        side.spacing = Theme.Space.s
+        side.isAccessibilityElement = true
+        side.accessibilityLabel = corner.spoken
+        NSLayoutConstraint.activate([
+            well.widthAnchor.constraint(equalToConstant: FightCardStyle.tapePhotoSize.width),
+            well.heightAnchor.constraint(equalToConstant: FightCardStyle.tapePhotoSize.height),
+            photo.topAnchor.constraint(equalTo: well.topAnchor, constant: Theme.Space.xs),
+            photo.bottomAnchor.constraint(equalTo: well.bottomAnchor),
+            photo.leadingAnchor.constraint(equalTo: well.leadingAnchor),
+            photo.trailingAnchor.constraint(equalTo: well.trailingAnchor),
+            side.widthAnchor.constraint(equalTo: well.widthAnchor),
+        ])
+        return side
+    }
+    #else
+    /// The face-off, the bout's billing and the measures in one scrolling column, no wider than reads well.
+    private func buildColumn(_ bout: FightCardSheet.Bout, note: String?) {
+        let scroll = UIScrollView()
+        let stack = UIStackView()
         scroll.alwaysBounceVertical = true
         scroll.translatesAutoresizingMaskIntoConstraints = false
         addSubview(scroll)
@@ -399,7 +470,7 @@ package final class TaleOfTheTapeView: UIView {
             stack.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -Theme.Space.l),
             stack.centerXAnchor.constraint(equalTo: scroll.frameLayoutGuide.centerXAnchor),
             stack.widthAnchor.constraint(lessThanOrEqualTo: scroll.frameLayoutGuide.widthAnchor, constant: -side * 2),
-            stack.widthAnchor.constraint(lessThanOrEqualToConstant: 620 * FightCardStyle.scale),
+            stack.widthAnchor.constraint(lessThanOrEqualToConstant: 620),
         ])
         let fill = stack.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -side * 2)
         fill.priority = .defaultHigh
@@ -411,25 +482,8 @@ package final class TaleOfTheTapeView: UIView {
         let caption = Self.caption(bout)
         stack.addArrangedSubview(caption)
         stack.setCustomSpacing(Theme.Space.m, after: caption)
-        for (index, row) in bout.tape.enumerated() {
-            if index > 0 { stack.addArrangedSubview(Self.hairline()) }
-            stack.addArrangedSubview(Self.measure(row))
-        }
-        if let note {
-            let label = UILabel()
-            label.font = Theme.Font.caption1Regular
-            label.textColor = Theme.Color.labelTertiary
-            label.textAlignment = .center
-            label.numberOfLines = 0
-            label.text = note
-            label.adjustsFontForContentSizeCategory = true
-            if let last = stack.arrangedSubviews.last { stack.setCustomSpacing(Theme.Space.m, after: last) }
-            stack.addArrangedSubview(label)
-        }
+        Self.addMeasures(of: bout, note: note, to: stack)
     }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
     /// Both fighters over a wash of their corners' colours, each named under their picture.
     private static func faceOff(_ bout: FightCardSheet.Bout) -> UIView {
@@ -437,6 +491,28 @@ package final class TaleOfTheTapeView: UIView {
         well.show(bout)
         return well
     }
+    #endif
+
+    /// The bout's measures under each other with a hairline between them, then the note about records.
+    private static func addMeasures(of bout: FightCardSheet.Bout, note: String?, to stack: UIStackView) {
+        for (index, row) in bout.tape.enumerated() {
+            if index > 0 { stack.addArrangedSubview(hairline()) }
+            stack.addArrangedSubview(measure(row))
+        }
+        guard let note else { return }
+        let label = UILabel()
+        label.font = Theme.Font.caption1Regular
+        label.textColor = Theme.Color.labelTertiary
+        label.textAlignment = .center
+        label.numberOfLines = 0
+        label.text = note
+        label.adjustsFontForContentSizeCategory = true
+        if let last = stack.arrangedSubviews.last { stack.setCustomSpacing(Theme.Space.m, after: last) }
+        stack.addArrangedSubview(label)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
     private static func caption(_ bout: FightCardSheet.Bout) -> UIView {
         let label = UILabel()
@@ -479,7 +555,7 @@ package final class TaleOfTheTapeView: UIView {
         line.alignment = .center
         line.spacing = Theme.Space.xs
         line.isLayoutMarginsRelativeArrangement = true
-        line.directionalLayoutMargins = NSDirectionalEdgeInsets(top: Theme.Space.s, leading: 0, bottom: Theme.Space.s, trailing: 0)
+        line.directionalLayoutMargins = NSDirectionalEdgeInsets(top: FightCardStyle.tapeRowPad, leading: 0, bottom: FightCardStyle.tapeRowPad, trailing: 0)
         red.widthAnchor.constraint(equalTo: blue.widthAnchor).isActive = true
         line.isAccessibilityElement = true
         line.accessibilityLabel = "\(row.label): \(row.red), \(row.blue)"
@@ -487,6 +563,27 @@ package final class TaleOfTheTapeView: UIView {
     }
 }
 
+#if os(tvOS)
+/// What a fighter stands in on a TV's tale of the tape: their corner's colour, strongest at the outer top corner.
+final class TapeCornerWell: UIView {
+    override class var layerClass: AnyClass { CAGradientLayer.self }
+
+    init(tint: UIColor, trailing: Bool) {
+        super.init(frame: .zero)
+        backgroundColor = Theme.Color.surface
+        layer.cornerRadius = Theme.Radius.l
+        layer.cornerCurve = .continuous
+        clipsToBounds = true
+        guard let wash = layer as? CAGradientLayer else { return }
+        wash.colors = [tint.withAlphaComponent(0.5).cgColor, tint.withAlphaComponent(0.06).cgColor]
+        wash.startPoint = CGPoint(x: trailing ? 1 : 0, y: 0)
+        wash.endPoint = CGPoint(x: trailing ? 0 : 1, y: 1)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+}
+#else
 /// The top of a tale of the tape: the two fighters facing each other over their corners' colours, a name under each.
 final class TapeFaceOffView: UIView {
     private let glow = CAGradientLayer()
@@ -558,3 +655,4 @@ final class TapeFaceOffView: UIView {
         accessibilityLabel = bout.spoken
     }
 }
+#endif

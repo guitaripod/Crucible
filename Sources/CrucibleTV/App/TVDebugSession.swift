@@ -51,7 +51,8 @@ enum TVDebugSession {
     /// With `CRUCIBLE_FRESH=1` first forgets the account, server, remembered address and Top Shelf
     /// snapshot, so every launch starts as a new install; it owes the welcome of a first library only with `CRUCIBLE_WELCOME=1`.
     /// UI tests (`CRUCIBLE_UITEST=1`) see the Trakt invitation on title pages only with `CRUCIBLE_TRAKT_INVITE=1`, so the tests
-    /// that walk a title page are not changed by it. With `CRUCIBLE_MOCK=<url>` replaces the
+    /// that walk a title page are not changed by it. `CRUCIBLE_FIGHT_CARD` and `CRUCIBLE_SERVER_INVITE` stage a fight card and the
+    /// invitations to Crucible Server (`CompanionStaging`). With `CRUCIBLE_MOCK=<url>` replaces the
     /// stored connection with the mock Plex server, signed in as Marcus, exactly like the
     /// marketing capture harness, and forgets the languages remembered per show and whether the
     /// account owns the server, so no test inherits another's; the launch learns ownership again
@@ -70,6 +71,7 @@ enum TVDebugSession {
             WelcomeLedger.shared.dismissTraktInvite()
         }
         applyTonight(environment)
+        CompanionStaging.apply(environment)
         guard let value = environment["CRUCIBLE_MOCK"], let base = URL(string: value) else { return }
         forgetDemo()
         ServerBootstrap.clear()

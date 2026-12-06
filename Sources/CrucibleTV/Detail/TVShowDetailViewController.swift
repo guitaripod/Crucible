@@ -37,6 +37,12 @@ final class TVShowDetailViewController: TVDetailViewController {
 
     override var communityKey: String? { showKey }
 
+    /// A show whose page offers a Previously On has room for the invitation to the server that writes a better one.
+    override var serverInvitePlace: ServerInvite.Place? {
+        guard let model, PreviouslyOnRequest.offer(model) != .none else { return nil }
+        return .show
+    }
+
     override var followedRatingKeys: [String] {
         guard let model else { return [showKey] }
         return [showKey, model.show.id] + model.seasons.map(\.id) + model.allEpisodes.map(\.id) + model.episodes.map(\.id)

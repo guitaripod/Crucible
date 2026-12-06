@@ -24,6 +24,8 @@ final class TVMediaDetailViewController: TVDetailViewController {
     private var watchlistPending = false
     private var copies: [PlexMetadata] = []
     private var copiesLoadedFor: String?
+    private lazy var card: FightCardSheet? = SportsCards.cached(ratingKey: ratingKey).map { FightCardSheet($0) }
+    private var cardTask: Task<Void, Never>?
     private lazy var watchlistSlot = makeTaskSlot()
     private lazy var subtitleSearchSlot = makeTaskSlot()
     private lazy var nextEpisodeSlot = makeTaskSlot()
@@ -49,6 +51,17 @@ final class TVMediaDetailViewController: TVDetailViewController {
     }
 
     override var communityKey: String? { ratingKey }
+
+    override var fightCard: FightCardSheet? {
+        guard let card, !card.bouts.isEmpty else { return nil }
+        return card
+    }
+
+    /// An unnamed video with no fight card has room for the invitation to the server that would name it.
+    override var serverInvitePlace: ServerInvite.Place? {
+        guard fightCard == nil, let item = model?.item, ServerInvite.suits(item) else { return nil }
+        return .video
+    }
 
     override var followedRatingKeys: [String] {
         [ratingKey, model?.item.parentRatingKey, model?.item.grandparentRatingKey].compactMap { $0 }
@@ -281,7 +294,19 @@ final class TVMediaDetailViewController: TVDetailViewController {
         selectDownloadedSubtitle(in: loaded)
         loadWatchlistState(for: loaded.item)
         loadCopies(of: loaded.item)
+        loadFightCard(for: loaded.item)
         rebuild()
+    }
+
+    /// Asks the paired Crucible Server, once, for the fight card of a video that can have one.
+    private func loadFightCard(for item: PlexMetadata) {
+        guard card == nil, cardTask == nil, SportsCards.mayHaveCard(item) else { return }
+        let ratingKey = ratingKey
+        cardTask = Task { [weak self] in
+            guard let answer = await SportsCards.card(ratingKey: ratingKey), !Task.isCancelled, let self else { return }
+            card = FightCardSheet(answer)
+            rebuild()
+        }
     }
 
     /// Looks up, once, the other copies of the title the server lists, for the Other Copies menu.
@@ -324,7 +349,7 @@ final class TVMediaDetailViewController: TVDetailViewController {
         return TVDetailContent(
             artwork: model.heroArtwork,
             header: TVDetailMapping.heroInfo(model.heroInfo(trakt: scores), progress: model.hasProgress ? model.progress.fraction : nil),
-            synopsis: model.hasSummary ? item.summary : nil,
+            synopsis: model.hasSummary ? item.summary.map { fightCard == nil ? $0 : SportsCardFormat.synopsis($0) } : nil,
             synopsisTitle: item.title,
             actions: actions(for: model),
             extras: model.extras.map { TVCardItem(id: "extra.\($0.id)", artworkPath: $0.thumb, title: $0.title, subtitle: DetailExtras.subtitle($0), placeholderSymbol: "film") },

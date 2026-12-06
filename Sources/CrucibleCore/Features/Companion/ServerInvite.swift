@@ -126,3 +126,21 @@ package final class ServerInviteLedger: @unchecked Sendable {
         defaults.set(now, forKey: Self.firstChanceKey)
     }
 }
+
+#if DEBUG
+/// What a staged session shows of Crucible Server with none paired, read from the launch environment:
+/// `CRUCIBLE_FIGHT_CARD=<url>` reads every sports video's fight card from that address (the mock's `/crucible/card`), and
+/// `CRUCIBLE_SERVER_INVITE=1` shows every invitation to Crucible Server as if none was ever put away, `0` shows none.
+@MainActor
+package enum CompanionStaging {
+    package static func apply(_ environment: [String: String]) {
+        if let source = environment["CRUCIBLE_FIGHT_CARD"].flatMap(URL.init(string:)) {
+            SportsCards.stagedSource = source
+        }
+        if let invite = environment["CRUCIBLE_SERVER_INVITE"] {
+            ServerInvite.staged = invite == "1"
+            if invite == "1" { ServerInviteLedger.shared.forget() }
+        }
+    }
+}
+#endif
