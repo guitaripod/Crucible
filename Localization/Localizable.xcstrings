@@ -2103,6 +2103,101 @@
         }
       }
     },
+    "%@ against %@" : {
+      "comment" : "A bout read aloud: the red corner's fighter against the blue corner's",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ mod %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ gegen %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ contra %@"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ vastaan %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ contre %@"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ gegn %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ contro %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 対 %@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 대 %@"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ mot %@"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kontra %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ contra %@"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ mot %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 对 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 對 %@"
+          }
+        }
+      }
+    },
     "%@ and %lld more reacted" : {
       "comment" : "Who reacted to a Trakt comment: two names and how many others",
       "localizations" : {
@@ -270252,6 +270347,107 @@
         }
       }
     },
+    "sports.card.record" : {
+      "comment" : "Fighter's tally of wins, losses and draws, as in 20-3-0; a noun, not the verb",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rekordliste"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilanz"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Récord"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ottelutilasto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Palmarès"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Árangur"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "戦績"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "전적"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kampstatistikk"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rekord"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cartel"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Facit"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "战绩"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "戰績"
+          }
+        }
+      }
+    },
     "sports.detail.card" : {
       "comment" : "Sports Research detail: heading above the bouts or matches on this part of the event, as in a fight card",
       "localizations" : {
@@ -277198,6 +277394,196 @@
         }
       }
     },
+    "A moment later that window shows a square code. Scan it and you're done. Nothing to type, nothing to choose." : {
+      "comment" : "Crucible Server setup, step 2: the computer shows a QR code, and scanning it finishes setup",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Et øjeblik senere viser vinduet en firkantet kode. Scan den, så er du færdig. Intet at skrive, intet at vælge."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurz darauf zeigt das Fenster einen quadratischen Code. Scanne ihn, dann bist du fertig. Nichts eintippen, nichts auswählen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un momento después, esa ventana muestra un código cuadrado. Escanéalo y ya está. Nada que escribir, nada que elegir."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hetken kuluttua ikkunassa näkyy neliönmuotoinen koodi. Skannaa se, ja olet valmis. Ei tarvitse kirjoittaa eikä valita mitään."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quelques instants plus tard, cette fenêtre affiche un code carré. Scannez-le et c’est terminé. Rien à saisir, rien à choisir."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Augnabliki síðar birtist ferkantaður kóði í glugganum. Skannaðu hann og þá er allt klárt. Ekkert að slá inn, ekkert að velja."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poco dopo quella finestra mostra un codice quadrato. Scansionalo e hai finito. Niente da digitare, niente da scegliere."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "しばらくすると、ウインドウに四角いコードが表示されます。スキャンすれば完了です。入力も選択も必要ありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "잠시 후 창에 네모난 코드가 나타납니다. 스캔하면 끝입니다. 입력할 것도, 고를 것도 없습니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Et øyeblikk senere viser vinduet en firkantet kode. Skann den, så er du ferdig. Ingenting å skrive, ingenting å velge."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Za chwilę w tym oknie pojawi się kwadratowy kod. Zeskanuj go i gotowe. Nic nie trzeba wpisywać ani wybierać."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logo depois, essa janela mostra um código quadrado. Escaneie-o e pronto. Não precisa digitar nem escolher nada."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strax efter visar fönstret en kvadratisk kod. Skanna den så är du klar. Inget att skriva, inget att välja."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "稍后窗口会显示一个方形代码。扫描它即可完成，无需输入，也无需选择。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "稍後視窗會顯示一個方形代碼。掃描即可完成，不用輸入，也不用選擇。"
+          }
+        }
+      }
+    },
+    "A Previously On, written for you" : {
+      "comment" : "Headline of the card on a show's page that invites setting up Crucible Server",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Et Resumé, skrevet til dig"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein „Was bisher geschah“, geschrieben für dich"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un Anteriormente, escrito para ti"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sinulle kirjoitettu Aiemmin-yhteenveto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un Précédemment, rédigé pour vous"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Það sem gerðist áður, skrifað fyrir þig"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nelle puntate precedenti, scritto per te"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あなたのための「前回までのあらすじ」"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "맞춤 지난 이야기"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En Tidligere i serien, laget for deg"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„W poprzednich odcinkach” napisane dla Ciebie"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um Anteriormente, escrito para você"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ett Tidigare i, skrivet för dig"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为你准备的「前情提要」"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "為你準備的「前情提要」"
+          }
+        }
+      }
+    },
     "Actions" : {
       "comment" : "Button that opens what can be done to the titles picked in a grid",
       "localizations" : {
@@ -277479,6 +277865,291 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "整理"
+          }
+        }
+      }
+    },
+    "Crucible Server catches you up before you press play and lands every skip on the exact frame. It is free and runs on the computer with Plex." : {
+      "comment" : "Body of the card on a show's page that invites setting up Crucible Server",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible Server giver dig et resumé, før du trykker afspil, og sætter hvert spring præcist på det rigtige billede. Det er gratis og kører på computeren med Plex."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible Server fasst vor dem Abspielen zusammen, was bisher geschah, und setzt jeden Sprung genau auf das richtige Bild. Kostenlos, läuft auf dem Computer mit Plex."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible Server te pone al día antes de pulsar Reproducir y hace que cada salto caiga exactamente en el fotograma correcto. Es gratis y funciona en el ordenador con Plex."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible Server kertoo, mitä on aiemmin tapahtunut, ennen kuin painat toistoa, ja hypyt osuvat tarkalleen oikeaan kuvaan. Se on ilmainen ja toimii Plex-tietokoneella."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible Server vous met au courant avant de lancer la lecture et fait tomber chaque saut exactement sur la bonne image. C’est gratuit et ça tourne sur l’ordinateur avec Plex."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible Server rifjar upp fyrir þig áður en þú ýtir á spilun og lætur hverja sleppingu lenda nákvæmlega á réttum ramma. Það er ókeypis og keyrir á tölvunni með Plex."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible Server ti aggiorna prima che premi Riproduci e fa atterrare ogni salto esattamente sul fotogramma giusto. È gratuito e funziona sul computer con Plex."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible Server は、再生の前に前回までのあらすじを用意し、すべてのスキップを正確なフレームで止まるようにします。無料で、Plex のあるコンピューターで動作します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible Server는 재생 전에 지난 이야기를 정리해 주고, 모든 건너뛰기를 정확한 프레임에 맞춥니다. 무료이며 Plex가 있는 컴퓨터에서 실행됩니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible Server oppdaterer deg før du trykker avspill, og får hvert hopp til å lande nøyaktig på riktig bilderute. Det er gratis og kjører på datamaskinen med Plex."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible Server przypomina, co się działo, zanim naciśniesz play, i trafia każdym przeskokiem dokładnie w klatkę. Jest za darmo i działa na komputerze z Plex."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Crucible Server te atualiza sobre o que aconteceu antes de você apertar play e faz cada pulo cair exatamente no quadro certo. É grátis e roda no computador com o Plex."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible Server påminner dig om vad som har hänt innan du trycker på play, och varje hopp landar exakt på rätt bildruta. Det är gratis och körs på datorn med Plex."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible Server 会在你播放前为你回顾剧情，并让每次跳过都精确落在对应画面上。它免费，在装有 Plex 的电脑上运行。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible Server 會在你播放前幫你回顧劇情，並讓每次跳過都精準停在對應畫面。免費，在執行 Plex 的電腦上運作。"
+          }
+        }
+      }
+    },
+    "Crucible Server looks up the videos in this library and gives them real titles, dates, people and posters. A fight night gets its whole fight card. It is free and runs on the computer with Plex." : {
+      "comment" : "Body of the card on an unnamed video's page that invites setting up Crucible Server",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible Server slår videoerne i dette bibliotek op og giver dem rigtige titler, datoer, medvirkende og plakater. En kampaften får hele sit kampkort. Det er gratis og kører på computeren med Plex."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible Server sucht die Videos in dieser Mediathek und gibt ihnen echte Titel, Daten, Personen und Poster. Ein Kampfabend bekommt seine ganze Kampfkarte. Kostenlos, läuft auf dem Computer mit Plex."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible Server busca los vídeos de esta biblioteca y les pone títulos, fechas, reparto y pósteres reales. Una noche de combates recibe su cartel de combate completo. Es gratis y funciona en el ordenador con Plex."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible Server tunnistaa tämän kirjaston videot ja antaa niille oikeat nimet, päivämäärät, henkilöt ja julisteet. Otteluilta saa koko ottelukorttinsa. Se on ilmainen ja toimii Plex-tietokoneella."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible Server recherche les vidéos de cette bibliothèque et leur donne de vrais titres, dates, personnes et affiches. Une soirée de combats reçoit toute sa carte de combat. C’est gratuit et ça tourne sur l’ordinateur avec Plex."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible Server flettir upp myndböndunum í þessu safni og gefur þeim raunverulega titla, dagsetningar, fólk og veggspjöld. Bardagakvöld fær allt bardagaspjaldið sitt. Það er ókeypis og keyrir á tölvunni með Plex."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible Server cerca i video di questa libreria e assegna loro titoli, date, persone e locandine reali. Una serata di incontri ottiene l'intera card degli incontri. È gratuito e funziona sul computer con Plex."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible Server はこのライブラリの動画を検索し、実際のタイトル、日付、出演者、ポスターを付けます。格闘技の大会は全カードが揃います。無料で、Plex のあるコンピューターで動作します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible Server는 이 보관함의 동영상을 찾아 실제 제목, 날짜, 출연진, 포스터를 붙여 줍니다. 격투 대회는 파이트 카드 전체를 받게 됩니다. 무료이며 Plex가 있는 컴퓨터에서 실행됩니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible Server finner videoene i dette biblioteket og gir dem ekte titler, datoer, personer og plakater. En kampkveld får hele kampkortet sitt. Det er gratis og kjører på datamaskinen med Plex."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible Server wyszukuje filmy z tej biblioteki i nadaje im prawdziwe tytuły, daty, obsadę i plakaty. Wieczór walki dostaje pełną kartę walk. Jest za darmo i działa na komputerze z Plex."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Crucible Server busca os vídeos desta biblioteca e dá a eles títulos, datas, elenco e pôsteres reais. Uma noite de lutas ganha o card completo. É grátis e roda no computador com o Plex."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible Server söker upp videorna i det här biblioteket och ger dem riktiga titlar, datum, medverkande och affischer. En kvällsmatch får hela sitt kampkort. Det är gratis och körs på datorn med Plex."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible Server 会查找此资料库中的视频，并为其提供真实的标题、日期、演职人员和海报。一场格斗之夜会获得完整的赛事卡。它免费，在装有 Plex 的电脑上运行。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible Server 會查詢此媒體庫中的影片，並為它們加上真實的標題、日期、演職員與海報。一場格鬥之夜會取得完整的賽事卡。免費，在執行 Plex 的電腦上運作。"
+          }
+        }
+      }
+    },
+    "Crucible Server on that computer isn't signed in to Plex yet. Scan its code with the iPhone or iPad of the Plex server's owner, or use the browser code it shows." : {
+      "comment" : "Crucible Server error when a device that is not the Plex server owner's scans the code of a server nobody has signed in yet",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible Server på den computer er ikke logget ind i Plex endnu. Scan koden med iPhonen eller iPaden tilhørende ejeren af Plex-serveren, eller brug browserkoden, som den viser."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible Server auf diesem Computer ist noch nicht bei Plex angemeldet. Scanne seinen Code mit dem iPhone oder iPad des Plex-Server-Besitzers oder benutze den Browser-Code, den er zeigt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible Server en ese ordenador todavía no ha iniciado sesión en Plex. Escanea su código con el iPhone o el iPad del propietario del servidor de Plex, o usa el código del navegador que muestra."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible Server ei ole vielä kirjautunut Plexiin tuolla tietokoneella. Skannaa sen koodi Plex-palvelimen omistajan iPhonella tai iPadilla tai käytä näytössä näkyvää selaimen koodia."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible Server sur cet ordinateur n’est pas encore connecté à Plex. Scannez son code avec l’iPhone ou l’iPad du propriétaire du serveur Plex, ou utilisez le code du navigateur affiché."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible Server á þessari tölvu er ekki enn skráður inn í Plex. Skannaðu kóðann með iPhone eða iPad eiganda Plex-þjónsins, eða notaðu vafrakóðann sem birtist."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible Server su quel computer non ha ancora effettuato l'accesso a Plex. Scansiona il codice con l'iPhone o l'iPad del proprietario del server Plex, oppure usa il codice del browser che mostra."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "そのコンピューターの Crucible Server はまだ Plex にサインインしていません。Plex サーバーの所有者の iPhone または iPad でコードをスキャンするか、表示されたブラウザー用のコードを使ってください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "그 컴퓨터의 Crucible Server는 아직 Plex에 로그인되어 있지 않습니다. Plex 서버 소유자의 iPhone이나 iPad로 코드를 스캔하거나, 표시된 브라우저 코드를 사용하세요."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible Server på den datamaskinen er ikke logget inn i Plex ennå. Skann koden med iPhone eller iPad til eieren av Plex-serveren, eller bruk nettleserkoden som vises."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible Server na tym komputerze nie jest jeszcze zalogowany do Plex. Zeskanuj jego kod iPhonem lub iPadem właściciela serwera Plex albo użyj kodu z przeglądarki, który pokazuje."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Crucible Server nesse computador ainda não está conectado ao Plex. Escaneie o código dele com o iPhone ou iPad do dono do servidor Plex, ou use o código de navegador que ele mostra."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible Server på den datorn är inte inloggad i Plex än. Skanna dess kod med iPhone eller iPad som tillhör ägaren av Plex-servern, eller använd webbläsarkoden som visas."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "该电脑上的 Crucible Server 尚未登录 Plex。请用 Plex 服务器所有者的 iPhone 或 iPad 扫描其代码，或使用它显示的浏览器代码。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "那台電腦上的 Crucible Server 尚未登入 Plex。請用 Plex 伺服器擁有者的 iPhone 或 iPad 掃描它的代碼，或使用它顯示的瀏覽器代碼。"
           }
         }
       }
@@ -278489,6 +279160,291 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Exact skips" : {
+      "comment" : "What Crucible Server adds, as a chip: skips that land on the exact frame",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Præcise spring"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exakte Sprünge"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saltos exactos"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tarkat ohitukset"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sauts exacts"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nákvæmar sleppingar"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salti esatti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正確なスキップ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "정확한 건너뛰기"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nøyaktige hopp"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dokładne przeskoki"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulos exatos"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exakta hopp"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "精确跳过"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "精確跳過"
+          }
+        }
+      }
+    },
+    "Fight cards" : {
+      "comment" : "What Crucible Server adds, as a chip: the fight card of a sports event",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kampkort"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kampfkarten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carteles de combate"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ottelukortit"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cartes de combat"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bardagaspjöld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Card degli incontri"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイトカード"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "파이트 카드"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kampkort"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Karty walk"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cards de lutas"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kampkort"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "赛事卡"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "賽事卡"
+          }
+        }
+      }
+    },
+    "Give this video its real title" : {
+      "comment" : "Headline of the card on an unnamed video's page that invites setting up Crucible Server",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giv denne video dens rigtige titel"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gib diesem Video seinen echten Titel"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pon a este vídeo su título real"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anna tälle videolle oikea nimi"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Donnez son vrai titre à cette vidéo"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gefðu þessu myndbandi raunverulegan titil"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dai a questo video il suo titolo reale"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この動画に実際のタイトルを付ける"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 동영상에 실제 제목 붙이기"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gi denne videoen ekte tittel"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nadaj temu filmowi prawdziwy tytuł"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dê a este vídeo o título real"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ge den här videon dess riktiga titel"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为此视频设置真实标题"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "為這部影片設定真實標題"
           }
         }
       }
@@ -279823,6 +280779,101 @@
         }
       }
     },
+    "One line does it, and it asks you nothing." : {
+      "comment" : "Crucible Server setup, step 1: the install command shown below is all the computer needs",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Én linje klarer det, og den stiller dig ingen spørgsmål."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Zeile genügt, und sie fragt dich nichts."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Basta con una línea, y no te pide nada."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yksi rivi riittää, eikä se kysy sinulta mitään."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une seule ligne suffit, et elle ne vous demande rien."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein lína dugar, og hún spyr þig einskis."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Basta una riga, e non ti chiede nulla."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1行入力するだけで完了し、何も質問されません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "한 줄이면 됩니다. 아무것도 묻지 않습니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Én linje er nok, og den spør deg om ingenting."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wystarczy jedna linijka, a komputer o nic nie zapyta."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Basta uma linha, e ela não pede nada a você."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En rad räcker, och den frågar dig ingenting."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只需一行，无需回答任何问题。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只要一行指令，而且不會問你任何問題。"
+          }
+        }
+      }
+    },
     "One title kept in more than one file. The best version plays; Keep Best deletes the rest, Split makes each file a title again." : {
       "comment" : "Clean Up explanation of the Several Versions section",
       "localizations" : {
@@ -279914,6 +280965,291 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "同一標題儲存在多個檔案中。播放最佳版本；保留最佳版本會刪除其餘檔案，拆分版本則讓每個檔案重新成為獨立標題。"
+          }
+        }
+      }
+    },
+    "Open Terminal there. On a Mac, press ⌘ and Space, type Terminal and press Return." : {
+      "comment" : "Crucible Server setup, step 1, second thing to do: how to open the Terminal app on the computer",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Åbn Terminal dér. På en Mac trykker du ⌘ og Mellemrum, skriver Terminal og trykker Retur."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne dort das Terminal. Auf dem Mac drückst du ⌘ und Leertaste, tippst Terminal und drückst Zeilenschaltung."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Terminal allí. En un Mac, pulsa ⌘ y el espacio, escribe Terminal y pulsa Intro."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avaa siellä Pääte. Paina Macissa ⌘ ja välilyönti, kirjoita Pääte ja paina rivinvaihtonäppäintä."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrez Terminal là-bas. Sur un Mac, appuyez sur ⌘ et Espace, tapez Terminal et appuyez sur Retour."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opnaðu Terminal þar. Á Mac ýtirðu á ⌘ og Bil, skrifar Terminal og ýtir á Return."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri Terminale su quel computer. Su Mac premi ⌘ e Spazio, digita Terminale e premi Invio."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "そのコンピューターでターミナルを開きます。Mac では ⌘ とスペースを押し、「ターミナル」と入力してリターンを押してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "그 컴퓨터에서 터미널을 여세요. Mac에서는 ⌘ 키와 스페이스바를 누르고, 터미널을 입력한 뒤 리턴을 누르세요."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Åpne Terminal der. På Mac trykker du ⌘ og mellomrom, skriver Terminal og trykker Retur."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otwórz tam Terminal. Na Macu naciśnij ⌘ i spację, wpisz Terminal i naciśnij Return."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra o Terminal lá. No Mac, aperte ⌘ e Espaço, digite Terminal e aperte Return."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öppna Terminal där. På Mac trycker du på ⌘ och Blanksteg, skriver Terminal och trycker på Retur."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在该电脑上打开“终端”。在 Mac 上按 ⌘ 和空格键，输入“终端”，然后按回车键。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在該電腦上打開「終端機」。在 Mac 上按 ⌘ 和空白鍵，輸入「終端機」，然後按返回鍵。"
+          }
+        }
+      }
+    },
+    "Or type the letters under the code." : {
+      "comment" : "Crucible Server setup, step 2, above the field for typing the pairing code instead of scanning it",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eller skriv bogstaverne under koden."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oder tippe die Buchstaben unter dem Code ein."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O escribe las letras que hay debajo del código."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tai kirjoita koodin alla olevat kirjaimet."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ou saisissez les lettres sous le code."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eða skrifaðu stafina undir kóðanum."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oppure digita le lettere sotto il codice."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "または、コードの下の文字を入力してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "또는 코드 아래의 문자를 입력하세요."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eller skriv inn bokstavene under koden."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lub wpisz litery pod kodem."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ou digite as letras abaixo do código."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eller skriv bokstäverna under koden."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "或输入代码下方的字母。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "或輸入代碼下方的字母。"
+          }
+        }
+      }
+    },
+    "Paste this line and press Return." : {
+      "comment" : "Crucible Server setup, step 1, third thing to do, above the install command",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indsæt denne linje, og tryk på Retur."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Füge diese Zeile ein und drücke Zeilenschaltung."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pega esta línea y pulsa Intro."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liitä tämä rivi ja paina rivinvaihtonäppäintä."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collez cette ligne et appuyez sur Retour."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Límdu þessa línu inn og ýttu á Return."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incolla questa riga e premi Invio."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この行を貼り付けて、リターンを押してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 줄을 붙여 넣고 리턴을 누르세요."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lim inn denne linjen og trykk Retur."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wklej tę linijkę i naciśnij Return."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cole esta linha e aperte Return."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klistra in den här raden och tryck på Retur."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "粘贴这一行，然后按回车键。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "貼上這一行，然後按返回鍵。"
           }
         }
       }
@@ -280013,6 +281349,101 @@
         }
       }
     },
+    "Real titles" : {
+      "comment" : "What Crucible Server adds, as a chip: real titles and posters for unnamed videos",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rigtige titler"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Echte Titel"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Títulos reales"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oikeat nimet"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vrais titres"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raunverulegir titlar"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Titoli reali"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実際のタイトル"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "실제 제목"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ekte titler"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prawdziwe tytuły"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Títulos reais"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riktiga titlar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "真实标题"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "真實標題"
+          }
+        }
+      }
+    },
     "Research Again" : {
       "comment" : "Selection action: have Library Research look at the selected files again from scratch",
       "localizations" : {
@@ -280108,6 +281539,101 @@
         }
       }
     },
+    "Scan the code on its screen" : {
+      "comment" : "Crucible Server setup, step 2 title",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan koden på skærmen"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scanne den Code auf dem Bildschirm"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escanea el código de su pantalla"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skannaa koodi sen näytöltä"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scannez le code à l’écran"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skannaðu kóðann á skjánum"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scansiona il codice sullo schermo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画面のコードをスキャン"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "화면의 코드를 스캔하세요"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skann koden på skjermen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeskanuj kod na jego ekranie"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escaneie o código na tela dele"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skanna koden på skärmen"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "扫描其屏幕上的代码"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "掃描畫面上的代碼"
+          }
+        }
+      }
+    },
     "Select None" : {
       "comment" : "Button that clears the titles picked in a grid",
       "localizations" : {
@@ -280199,6 +281725,101 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "取消全選"
+          }
+        }
+      }
+    },
+    "Send the instructions to that computer." : {
+      "comment" : "Crucible Server setup, step 1, first thing to do, above the button Send to My Computer",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send vejledningen til den computer."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sende die Anleitung an diesen Computer."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envía las instrucciones a ese ordenador."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lähetä ohjeet tuolle tietokoneelle."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyez les instructions à cet ordinateur."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sendu leiðbeiningarnar í þá tölvu."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invia le istruzioni a quel computer."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "そのコンピューターに手順を送ってください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "그 컴퓨터로 안내를 보내세요."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send instruksjonene til den datamaskinen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyślij instrukcje na ten komputer."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envie as instruções para esse computador."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skicka instruktionerna till datorn."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将说明发送到该电脑。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把說明傳送到那台電腦。"
           }
         }
       }
@@ -280484,6 +282105,101 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "拆分版本"
+          }
+        }
+      }
+    },
+    "Start it on the computer with Plex" : {
+      "comment" : "Crucible Server setup, step 1 title",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start den på computeren med Plex"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starte ihn auf dem Computer mit Plex"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ponlo en marcha en el ordenador con Plex"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Käynnistä se Plex-tietokoneella"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lancez-le sur l’ordinateur avec Plex"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ræstu það á tölvunni með Plex"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avvialo sul computer con Plex"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plex のあるコンピューターで起動"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plex가 있는 컴퓨터에서 시작하세요"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start den på datamaskinen med Plex"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uruchom go na komputerze z Plex"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicie no computador com o Plex"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starta den på datorn med Plex"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在装有 Plex 的电脑上启动"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在執行 Plex 的電腦上啟動"
           }
         }
       }
@@ -282274,6 +283990,101 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "時長不到一分鐘的影片：通常是樣本、預告片或損毀的檔案。"
+          }
+        }
+      }
+    },
+    "VS" : {
+      "comment" : "Between the two fighters of a bout: versus, in two or three capital letters",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VS"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VS"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VS"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VS"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VS"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VS"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VS"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VS"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VS"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VS"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VS"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VS"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VS"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VS"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VS"
           }
         }
       }
