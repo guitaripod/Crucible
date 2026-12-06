@@ -2,6 +2,7 @@ import Foundation
 #if DEBUG
 import CrucibleCore
 import MidgarCore
+import MidgarUI
 import UIKit
 #endif
 
@@ -25,10 +26,13 @@ enum PhoneDebugSession {
     /// the welcome is owed only with `CRUCIBLE_WELCOME=1`, which also stages it on its own over a saved session.
     /// `CRUCIBLE_FIGHT_CARD` and `CRUCIBLE_SERVER_INVITE` stage a fight card and the invitations to Crucible Server (`CompanionStaging`).
     /// With `CRUCIBLE_PHONE_MOCK=<url>` then signs in to the mock Plex server as Marcus, the way the Apple TV tests do, for what the
-    /// built-in demo cannot show (a Plex Home); `CRUCIBLE_PLEXTV` points plex.tv at the same mock.
+    /// built-in demo cannot show (a Plex Home); `CRUCIBLE_PLEXTV` points plex.tv at the same mock. A launch with
+    /// `MIDGAR_FILM_SLOW=<times>` runs everything Core Animation times that many times slower, for a recording that is played
+    /// back at life speed (`MidgarFilmPace`).
     @MainActor
     static func bootstrapIfRequested() {
         let environment = ProcessInfo.processInfo.environment
+        MidgarFilmPace.slowWindows()
         if environment["CRUCIBLE_FRESH"] == "1" {
             AccountSessionReset.signOut(.phone)
             forgetDemo()

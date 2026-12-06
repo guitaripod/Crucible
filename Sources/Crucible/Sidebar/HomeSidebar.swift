@@ -477,12 +477,14 @@ extension HomeSidebar: UIGestureRecognizerDelegate {
 
 #if DEBUG
 extension HomeSidebar {
-    /// Pulls the panel open or pushes it shut the way a finger would, over `seconds`, and lets go at a flick's speed, so
-    /// a debug walk can time the frames of a drag and of the spring after it with no hand on the device.
+    /// Pulls the panel open or pushes it shut the way a finger would, over `seconds` of the app's time (`MidgarFilmPace`),
+    /// and lets go at a flick's speed, so a debug walk can time the frames of a drag and of the spring after it with no
+    /// hand on the device.
     func debugDrag(open: Bool, over seconds: TimeInterval) -> Bool {
         guard open ? (canOpen && !headsOpen) : headsOpen else { return false }
         take()
         let reach = (open ? 0.62 : -0.5) * (overlay?.travel ?? 0)
+        let seconds = MidgarFilmPace.stretched(seconds)
         let began = CACurrentMediaTime()
         let link = DebugLink { [weak self] link in
             guard let self else { return link.invalidate() }

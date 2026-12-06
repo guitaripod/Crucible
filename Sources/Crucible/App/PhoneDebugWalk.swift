@@ -32,8 +32,9 @@ import UIKit
 ///   answered beside Plex and `companionsetup=paired` as it ends, with the question how it went.
 /// - `sidebar` opens the phone's sidebar over Home as its button does and `sidebar=close` shuts it; `sidebar=peek` plays the
 ///   first-time peek whether or not it was seen and `sidebar=end` scrolls the open panel to its end; `sidebar=drag` pulls it
-///   open and `sidebar=push` pushes it shut the way a finger would, for the frame watch to time; `sidebar=<identifier>`
-///   follows one of its rows (`you.watchlist`, `library.2`, `crucibleServer`).
+///   open over the tab in front (over Home where that tab's screen keeps the swipe) and `sidebar=push` pushes it shut the way
+///   a finger would, for the frame watch to time; `sidebar=<identifier>` follows one of its rows (`you.watchlist`,
+///   `library.2`, `crucibleServer`).
 /// - `dismiss` closes whatever is presented, and `snapshot=<name>` writes the window.
 /// - `settings` opens Settings on You (optionally `settings=playback`, `notifications` and so on to open that category),
 ///   and `serverDetail`, `about` and `profiles` open those pages.
@@ -46,6 +47,10 @@ import UIKit
 ///   `point=<place>` rests a pointer on it there.
 ///
 /// A step that cannot run where the walk stands says so in the log instead of doing something else.
+///
+/// A launch slowed for a recording (`MIDGAR_FILM_SLOW`, `MidgarFilmPace`) keeps the walk in the film's time: each step
+/// waits that many times longer and the sidebar's drags take that many times longer, so the take played back at life speed
+/// runs the walk as written.
 @MainActor
 enum PhoneDebugWalk {
     private struct Step {
@@ -73,7 +78,7 @@ enum PhoneDebugWalk {
         hasStarted = true
         PhoneFrameWatch.shared.start()
         for step in script.split(separator: ",").compactMap(Step.init) {
-            DispatchQueue.main.asyncAfter(deadline: .now() + step.delay) { [weak tabBar] in
+            DispatchQueue.main.asyncAfter(deadline: .now() + MidgarFilmPace.stretched(step.delay)) { [weak tabBar] in
                 guard let tabBar else { return }
                 let ran = run(step, on: tabBar)
                 let name = step.argument.map { "\(step.action)=\($0)" } ?? step.action
@@ -309,8 +314,7 @@ enum PhoneDebugWalk {
             sidebar.close()
             return true
         case "drag":
-            guard tabBar.open(.home) != nil else { return false }
-            return sidebar.debugDrag(open: true, over: 0.3)
+            return sidebar.debugDrag(open: true, over: 0.3) || (tabBar.open(.home) != nil && sidebar.debugDrag(open: true, over: 0.3))
         case "push":
             return sidebar.debugDrag(open: false, over: 0.25)
         case "peek":

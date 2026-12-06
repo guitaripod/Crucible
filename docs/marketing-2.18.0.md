@@ -55,6 +55,18 @@ server is 0.8.0, the fight card endpoint arrived in 0.9.0 and the one-scan setup
 - iPad 13-inch and iPhone Duo: carried unchanged. The fight card works on both; neither set gained a panel.
 - README: a "Fight night" entry in What it does, and Crucible Server's paragraph names the card.
 
+## Video
+
+- "The sidebar, from every tab": 19 seconds, 1800 by 3200 at 60 frames a second, the iPhone in Apple's bezel over the
+  store panels' backdrop. The demo's own library, so nothing in it is anyone's: the sidebar is swiped open over Home,
+  goes to Movies, then to the Watchlist, opens again from the Search tab, scrolls to Crucible Server's card and ends
+  on the server's page. `marketing/video/sidebar.sh take` records it and
+  `sidebar.sh cut <out.mp4> 1.5:11.1 13.05:7.85` made this cut; the app runs twelve times slower than life while it
+  is recorded (`MIDGAR_FILM_SLOW`), so the result repeats no frame, and both of preview-kit's gates (no frame the
+  take cannot fill, no stall) pass. At eight times, one take in two failed the stall gate by a single frame.
+- Filming it found a fault: with the Search tab in front the sidebar marked no row. It marks Search now.
+- It is a film for a post or the site, not an App Preview: an App Preview is the bare screen at Apple's sizes.
+
 ## Waiting
 
 - A Crucible Server release (0.12.0 is what master builds): without it no listing claim above reaches a user.

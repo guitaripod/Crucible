@@ -1,5 +1,6 @@
 import CrucibleCore
 import CrucibleDesign
+import MidgarCore
 import UIKit
 
 /// The panel of the phone's sidebar: who is watching and on which server, then the outline as a list. It leads with a
@@ -176,10 +177,13 @@ final class HomeSidebarPanel: UIView {
     }
 
     #if DEBUG
+    /// Scrolls the list to its end. A launch slowed for a recording (`MidgarFilmPace`) animates the way there itself,
+    /// because a scroll view's own animation keeps life speed inside a slowed window, and eases out as a flick does.
     func debugScrollToEnd() {
         list.layoutIfNeeded()
-        let end = max(-list.adjustedContentInset.top, list.contentSize.height + list.adjustedContentInset.bottom - list.bounds.height)
-        list.setContentOffset(CGPoint(x: 0, y: end), animated: true)
+        let end = CGPoint(x: 0, y: max(-list.adjustedContentInset.top, list.contentSize.height + list.adjustedContentInset.bottom - list.bounds.height))
+        guard MidgarFilmPace.isSlowed else { return list.setContentOffset(end, animated: true) }
+        UIView.animate(withDuration: 0.6, delay: 0, options: .curveEaseOut) { self.list.contentOffset = end }
     }
     #endif
 
