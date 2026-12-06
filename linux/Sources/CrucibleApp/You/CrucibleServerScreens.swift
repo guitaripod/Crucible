@@ -23,8 +23,8 @@ enum CrucibleServerCopy {
 }
 
 /// Settings › Crucible Server on Linux (`TVCompanionViewController`): what it is and how to set it up, pairing by the code
-/// `crucible-server setup` prints or by a QR code a paired iPhone scans, or once paired, the computer it is paired with,
-/// how its model is doing, and Unpair.
+/// `crucible-server setup` prints or by a QR code a paired iPhone scans, or once paired, the server's overview (whether
+/// it answers, what it keeps, what it does, its details), Library Research, the devices paired with it, and Unpair.
 @MainActor
 final class CrucibleServerScreen: SettingsScaffold {
     private enum RowID {
@@ -33,12 +33,19 @@ final class CrucibleServerScreen: SettingsScaffold {
         static let install = "server.install"
         static let copyCommand = "server.copyCommand"
         static let sports = "server.sports"
+        static let devices = "server.devices"
+        static let device = "server.device."
+        static let copyAddress = "server.copyAddress"
         static let unpair = "server.unpair"
     }
 
+    private static let refreshEvery: Duration = .seconds(20)
+
     private let panel = ContextPanel(content: .init(symbol: "server.rack", title: CompanionCopy.title))
+    private lazy var overviewPanel = ServerOverviewPanel(content: .init(name: CompanionCopy.title, status: CompanionCopy.checking, health: .checking))
     private var statusTask: Task<Void, Never>?
     private var status: String?
+    private var overview: CrucibleServerOverview?
 
     init() {
         super.init(title: CompanionCopy.title)
@@ -55,15 +62,15 @@ final class CrucibleServerScreen: SettingsScaffold {
     }
 
     private func render() {
-        let server = CompanionStore.current()
-        if let server {
-            panel.content = .init(symbol: "server.rack", title: CompanionCopy.paired(server.name), status: status ?? CompanionCopy.checking,
-                                  statusColor: Theme.current.palette.labelSecondary, body: CompanionCopy.pitch)
-            setRows([
-                RowItem(id: RowID.sports, title: SportsCopy.title, symbol: "sportscourt", accessory: .chevron),
-                RowItem(id: RowID.unpair, title: CompanionCopy.unpair, symbol: "xmark.circle", isDestructive: true),
-            ])
+        if let server = CompanionStore.current() {
+            if overviewPanel.superview == nil { installContext(overviewPanel) }
+            let shown = overview?.server.fingerprint == server.fingerprint ? overview : nil
+            var content = ServerOverviewPanel.Content(shown, server: server)
+            if let status, shown == nil { content.status = status }
+            overviewPanel.content = content
+            setRows(pairedRows(shown))
         } else {
+            if panel.superview == nil { installContext(panel) }
             panel.content = .init(symbol: "server.rack", title: CompanionCopy.title, status: status,
                                   statusColor: Theme.current.palette.labelSecondary,
                                   body: "\(CompanionCopy.pitch)\n\n\(CompanionCopy.stepsTV)")
@@ -76,7 +83,28 @@ final class CrucibleServerScreen: SettingsScaffold {
         }
     }
 
-    /// Draws the screen for the pairing as it stands and, when paired, asks the server how its model is doing.
+    /// Library Research, the paired devices under a heading (this one first), the address to copy, and Unpair.
+    private func pairedRows(_ overview: CrucibleServerOverview?) -> [RowItem] {
+        var rows = [RowItem(id: RowID.sports, title: SportsCopy.title, subtitle: overview?.sportsSummary, symbol: "sportscourt", accessory: .chevron)]
+        if let overview, !overview.devices.isEmpty {
+            rows.append(RowItem(id: RowID.devices, title: ServerOverviewCopy.devices, value: overview.devices.count.formatted(),
+                                symbol: "rectangle.connected.to.line.below", isStatic: true))
+            for device in overview.sortedDevices {
+                let removable = device.id != overview.thisDevice && overview.canRemove(device)
+                rows.append(RowItem(id: RowID.device + device.id, title: device.name, subtitle: overview.deviceDetail(device),
+                                    value: removable ? ServerOverviewCopy.unpairDevice : nil, symbol: Symbol(device.symbol),
+                                    isStatic: !removable))
+            }
+        }
+        if let address = overview?.hello?.addresses?.first {
+            rows.append(RowItem(id: RowID.copyAddress, title: ServerOverviewCopy.copyAddress, subtitle: address, symbol: "doc.on.doc"))
+        }
+        rows.append(RowItem(id: RowID.unpair, title: CompanionCopy.unpair, symbol: "xmark.circle", isDestructive: true))
+        return rows
+    }
+
+    /// Draws the screen for the pairing as it stands and, when paired, asks the server for its overview now and every
+    /// little while the screen shows, so Library Research's progress and the devices stay current.
     private func refresh() {
         status = nil
         render()
@@ -84,15 +112,32 @@ final class CrucibleServerScreen: SettingsScaffold {
         guard let server = CompanionStore.current() else { return }
         statusTask = Task { [weak self] in
             let token = ServerBootstrap.connection()?.authToken ?? ""
-            let text: String
-            do throws(CompanionError) {
-                text = CompanionCopy.status(try await CompanionClient(server: server, plexToken: token).brain())
-            } catch {
-                text = error.message
+            let client = CompanionClient(server: server, plexToken: token)
+            while !Task.isCancelled {
+                let overview = await CrucibleServerOverview.load(client)
+                guard !Task.isCancelled, let self else { return }
+                self.overview = overview
+                self.render()
+                try? await Task.sleep(for: Self.refreshEvery)
             }
-            guard !Task.isCancelled, let self else { return }
-            self.status = text
-            self.render()
+        }
+    }
+
+    private func confirmRemove(_ device: CompanionDevice) {
+        guard let window, let server = CompanionStore.current() else { return }
+        AlertView.confirm(title: ServerOverviewCopy.unpairQuestion(device.name), message: ServerOverviewCopy.unpairOtherMessage(device.name),
+                          confirm: ServerOverviewCopy.unpairDevice, in: window) { [weak self] in
+            Task { [weak self] in
+                let client = CompanionClient(server: server, plexToken: ServerBootstrap.connection()?.authToken ?? "")
+                do throws(CompanionError) {
+                    try await client.removeDevice(id: device.id)
+                    self?.overview?.devices.removeAll { $0.id == device.id }
+                    self?.render()
+                } catch {
+                    guard let window = self?.window else { return }
+                    AlertView.notice(title: error.message, message: nil, in: window)
+                }
+            }
         }
     }
 
@@ -117,6 +162,17 @@ final class CrucibleServerScreen: SettingsScaffold {
         case RowID.sports:
             guard let client = PreviouslyOnRequest.client() else { return }
             navigation?.push(SportsResearchScreen(source: client))
+        case RowID.copyAddress:
+            guard let address = overview?.hello?.addresses?.first else { return }
+            window.copy(address)
+        case _ where id.hasPrefix(RowID.device):
+            let deviceID = String(id.dropFirst(RowID.device.count))
+            guard let overview, let device = overview.devices.first(where: { $0.id == deviceID }), device.id != overview.thisDevice else { return }
+            if overview.canRemove(device) {
+                confirmRemove(device)
+            } else {
+                AlertView.notice(title: ServerOverviewCopy.ownerOnly, message: nil, in: window)
+            }
         case RowID.unpair:
             AlertView.confirm(title: CompanionCopy.unpair, message: CompanionCopy.unpairMessage, confirm: CompanionCopy.unpair, in: window) { [weak self] in
                 CompanionStore.forget()
