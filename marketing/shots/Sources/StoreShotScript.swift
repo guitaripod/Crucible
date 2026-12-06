@@ -28,6 +28,7 @@ enum StoreShotScript {
         await ShotHarness.capture("03-detail")
         await community(on: detail)
         home?.popToRootViewController(animated: false)
+        await fightCard(api: api, home: home)
         await essentialsOffer(api: api, home: home)
 
         tabBar.select(.search)
@@ -98,30 +99,57 @@ enum StoreShotScript {
         await ShotHarness.capture("done")
     }
 
+    /// Only the fight card, for adding its screen to a set in every language without the whole store run
+    /// (SHOT_SCRIPT=fightcard).
+    static func runFightCard() async {
+        guard let tabBar = await ShotHarness.waitForTabBar() else { return }
+        let api = APIClient(baseURL: ServerBootstrap.connection()!.serverURI, token: "mock-token")
+        await ShotHarness.settle(3)
+        await fightCard(api: api, home: ShotScript.navigation(tabBar))
+        await ShotHarness.capture("done")
+    }
+
+    /// The mock's invented fight night with its card read from the mock in place of a paired Crucible Server: the main
+    /// event with both fighters in their corners under the page's heading, the rest of the main card below it.
+    private static func fightCard(api: APIClient, home: UINavigationController?) async {
+        SportsCards.stagedSource = await api.baseURL.appendingPathComponent("crucible/card")
+        let detail = MediaDetailViewController(api: api, ratingKey: "9100", mediaType: "movie")
+        home?.pushViewController(detail, animated: false)
+        await ShotHarness.settle(5)
+        await bring(headerTitled: SportsCardFormat.cardTitle, toTheTopOf: detail, gap: 0)
+        await ShotHarness.settle(4)
+        await ShotHarness.capture("19-fight-card")
+        home?.popToRootViewController(animated: false)
+    }
+
     /// The title's Trakt community with its header just under the navigation bar: Trakt's score and how the votes spread,
-    /// who is watching, what people say and the first comments. The page is walked down until the header is laid out,
-    /// because the sections below the fold have no views until then.
+    /// who is watching, what people say and the first comments.
     private static func community(on detail: MediaDetailViewController) async {
-        guard let collection = detail.collectionView else { return }
-        var header = communityHeader(in: collection)
-        for _ in 0..<40 where header == nil {
-            let next = min(collection.contentOffset.y + collection.bounds.height * 0.5, lowestOffset(of: collection))
-            collection.setContentOffset(CGPoint(x: 0, y: next), animated: false)
-            collection.layoutIfNeeded()
-            await ShotHarness.settle(0.4)
-            header = communityHeader(in: collection)
-        }
-        if let header {
-            let top = header.frame.maxY - collection.adjustedContentInset.top - 12
-            collection.setContentOffset(CGPoint(x: 0, y: min(top, lowestOffset(of: collection))), animated: false)
-        }
+        await bring(headerTitled: TraktCommunityCopy.title, toTheTopOf: detail)
         await ShotHarness.settle(3)
         await ShotHarness.capture("17-community")
     }
 
-    private static func communityHeader(in collection: UICollectionView) -> UIView? {
+    /// Scrolls `detail` until the section headed `title` sits `gap` points under the navigation bar. The page is walked
+    /// down until the header is laid out, because the sections below the fold have no views until then.
+    private static func bring(headerTitled title: String, toTheTopOf detail: MediaDetailViewController, gap: CGFloat = 12) async {
+        guard let collection = detail.collectionView else { return }
+        var found = header(titled: title, in: collection)
+        for _ in 0..<40 where found == nil {
+            let next = min(collection.contentOffset.y + collection.bounds.height * 0.5, lowestOffset(of: collection))
+            collection.setContentOffset(CGPoint(x: 0, y: next), animated: false)
+            collection.layoutIfNeeded()
+            await ShotHarness.settle(0.4)
+            found = header(titled: title, in: collection)
+        }
+        guard let found else { return }
+        let top = found.frame.minY - collection.adjustedContentInset.top - gap
+        collection.setContentOffset(CGPoint(x: 0, y: min(top, lowestOffset(of: collection))), animated: false)
+    }
+
+    private static func header(titled title: String, in collection: UICollectionView) -> UIView? {
         collection.visibleSupplementaryViews(ofKind: UICollectionView.elementKindSectionHeader)
-            .filter { (($0 as? UICollectionViewCell)?.contentConfiguration as? SectionHeaderConfiguration)?.title == TraktCommunityCopy.title }
+            .filter { (($0 as? UICollectionViewCell)?.contentConfiguration as? SectionHeaderConfiguration)?.title == title }
             .min { $0.frame.minY < $1.frame.minY }
     }
 

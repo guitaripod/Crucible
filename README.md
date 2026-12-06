@@ -25,6 +25,9 @@ hosted model.
   playlists you add (M3U with their XMLTV guides, duplicates merged), with search, favourites and channel up and down;
   a bare MPEG transport stream plays through an on-device relay on Apple and straight through mpv on Linux, where
   resting the pointer on an airing also asks your own model what the programme is. Crucible ships no channels.
+- **Fight night**: with Crucible Server paired, a sports event's page carries its whole fight card: the main card and
+  prelims, both fighters of every bout in their corners with photo, record, rank and flag, the main event billed on
+  top, and a tale of the tape behind each bout, on iPhone, iPad, Apple TV and Linux.
 - **Remember**: half-star ratings saved to Plex, Rate What You Watched, Watch History, Statistics, a Year in Review and
   share cards.
 - **Integrations**: Trakt (scrobbling, ratings, scores, and each title's community: reviews, replies, reactions, What
@@ -41,7 +44,8 @@ hosted model.
 An optional companion for the computer that runs Plex ([server/README.md](server/README.md)). Pair it once and Crucible
 gets skips from the files themselves, a Previously On recap, answers about what you're watching, and **Library
 Research**: your own model looks up the videos in your Other Videos libraries (sports, adult films or anything else)
-and gives them real titles, dates, people and posters in Plex, without touching the files, and can take it all back. It uses a model you run (llama-swap, Ollama or LM Studio) or a hosted one
+and gives them real titles, dates, people and posters in Plex, without touching the files, and can take it all back;
+a fight night also gets its whole **fight card**, bout by bout, with a tale of the tape for each. It uses a model you run (llama-swap, Ollama or LM Studio) or a hosted one
 with your own key.
 
 ```sh

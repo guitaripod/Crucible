@@ -78,6 +78,8 @@ enum ShotHarness {
                         await StoreShotScript.runLiveTV()
                     } else if environment["CRUCIBLE_SHOT_SCRIPT"] == "community" {
                         await StoreShotScript.runCommunity()
+                    } else if environment["CRUCIBLE_SHOT_SCRIPT"] == "fightcard" {
+                        await StoreShotScript.runFightCard()
                     } else if environment["CRUCIBLE_SHOT_SCRIPT"] == "fresh" {
                         await StoreShotScript.runFresh()
                     } else {

@@ -18,11 +18,11 @@ from PIL import Image
 
 PANELS = [
     ("DemoTests.testEnteringShowsTheIntroThenAPopulatedHome", "04-home"),
+    ("FightCardTests.testTheCardSitsUnderTheButtonsAndABoutOpensItsTaleOfTheTape", "01-main-event"),
     ("DemoTests.testLiveTVShowsTheDemoGuide", "11-live-tv"),
     ("DemoTests.testWhatToWatchAnswersItsExamplesFromPreparedPicks", "watch-picks"),
     ("DemoTests.testAShowStartedInTheDemoWritesItsPreparedRecap", "recap"),
     ("DemoTests.testPaperLanternsOffersEssentialsOnceAndSkipsItsAnimeOnlyEpisodes", "17-essentials-offer"),
-    ("DetailTests.testMovieDetailDark", "01-movie-primary-focused"),
     ("TraktTests.testTheCommunityShowsItsPulseWhatPeopleSayAndCommentsTogether", "14-community-overview"),
     ("LibraryTests.testMovieLibraryLoadedFiltersAndMenus", "01-loaded-first-recent-focused"),
     ("PlayerTests.testUpNextProposalAtTheCreditsAndAcceptingStartsTheNextEpisode", "02-up-next-proposal"),
