@@ -217,11 +217,11 @@ final class HomeSidebarPanel: UIView {
         return .customView(configuration: .init(customView: image, placement: .trailing(displayed: .always)))
     }
 
-    /// Shows `outline` under who is watching, with Home marked as where the viewer is. An outline already showing is
+    /// Shows `outline` under who is watching, with the tab in front marked as where the viewer is. An outline already showing is
     /// left as it is, folds and scroll position with it; a row that stays but shows something else is drawn again.
-    func show(_ outline: SidebarOutline, name: String, server: String) {
+    func show(_ outline: SidebarOutline, standingOn place: String?, name: String, server: String) {
         profile.show(name: name, server: server)
-        defer { list.selectItem(at: dataSource.indexPath(for: .row(.home)), animated: false, scrollPosition: []) }
+        defer { stand(on: place) }
         guard outline != self.outline else { return }
         let redrawn = outline.redrawn(since: self.outline)
         let sameRows = outline.sections.map { [$0.title ?? ""] + $0.rows.map(\.destination.identifier) } == self.outline.sections.map { [$0.title ?? ""] + $0.rows.map(\.destination.identifier) }
@@ -229,6 +229,15 @@ final class HomeSidebarPanel: UIView {
         rows = outline.rows
         if !sameRows { applySnapshots() }
         redraw(redrawn)
+    }
+
+    /// Marks the row of the tab the viewer is on, by the tab's name, and no row when the sidebar has none for it.
+    func stand(on place: String?) {
+        let standing = place.flatMap { outline.row($0) }.flatMap { dataSource.indexPath(for: .row($0.destination)) }
+        for selected in list.indexPathsForSelectedItems ?? [] where selected != standing {
+            list.deselectItem(at: selected, animated: false)
+        }
+        if let standing { list.selectItem(at: standing, animated: false, scrollPosition: []) }
     }
 
     private func applySnapshots() {

@@ -4,8 +4,9 @@ import MidgarCore
 import UIKit
 import UIKit.UIGestureRecognizerSubclass
 
-/// The sidebar of a phone: a panel of glass a swipe to the right pulls over Home, from the screen's left edge or from
-/// anywhere on Home that has nothing of its own to scroll that way, and that Home's sidebar button opens too.
+/// The sidebar of a phone: a panel of glass a swipe to the right pulls over the first screen of any tab, from the
+/// screen's left edge or from anywhere there that has nothing of its own to scroll that way, and that Home's sidebar
+/// button opens too. A screen further into a tab keeps the swipe for going back.
 ///
 /// The panel follows the finger point for point, gives way with growing resistance past open, and leaves the finger at
 /// the finger's own speed on a spring, so a flick throws it and a slow drag sets it down; a touch catches it in flight.
@@ -125,17 +126,29 @@ final class HomeSidebar: NSObject {
 
     // MARK: - Where it can open
 
-    /// Home itself is in front, at the root of its tab, with nothing over it.
+    /// The tab in front, when it is at its first screen and at rest: the only place the swipe is the sidebar's, since
+    /// any screen after it gives the same swipe to going back.
+    private var front: UINavigationController? {
+        guard let navigation = host.currentNavigation, navigation.viewControllers.count == 1, navigation.transitionCoordinator == nil else { return nil }
+        return navigation
+    }
+
+    /// A tab's first screen is in front with nothing over it.
     private var canOpen: Bool {
-        isAvailable && host.presentedViewController == nil && host.selectedViewController === home
-            && home.viewControllers.count == 1 && home.topViewController is HomeViewController && home.transitionCoordinator == nil
+        isAvailable && host.presentedViewController == nil && front != nil
+    }
+
+    /// Home itself is in front, which is where the first look happens.
+    private var homeIsInFront: Bool {
+        front === home && home.topViewController is HomeViewController
     }
 
     /// Whether something under the finger scrolls back toward the left, or follows a finger sideways itself, and so
     /// keeps the swipe.
     private func keepsTheSwipe(_ view: UIView?) -> Bool {
         var current = view
-        while let candidate = current, candidate !== home.view {
+        let root = front?.view
+        while let candidate = current, candidate !== root {
             if let scroller = candidate as? UIScrollView, scroller.scrollsSideways, !scroller.isAtLeftEnd { return true }
             if candidate is UISlider || candidate is UISwitch { return true }
             current = candidate.superview
@@ -287,6 +300,7 @@ final class HomeSidebar: NSObject {
             host.view.window?.endEditing(true)
         }
         overlay.isUserInteractionEnabled = true
+        overlay.panel.stand(on: host.placeInFront)
         host.view.bringSubviewToFront(overlay)
         return overlay
     }
@@ -324,7 +338,7 @@ final class HomeSidebar: NSObject {
         let connection = ServerBootstrap.connection()
         let server = [connection?.serverName ?? String(localized: "Plex Server"), connection.map { HomeServerRoute.classify($0.serverURI).title }]
             .compactMap { $0 }.joined(separator: " · ")
-        panel.show(SidebarOutline(state), name: PlexAccountName.stored, server: server)
+        panel.show(SidebarOutline(state), standingOn: host.placeInFront, name: PlexAccountName.stored, server: server)
     }
 
     /// What Crucible Server's card shows: the paired server as it last answered, an invitation to set one up for the
@@ -386,7 +400,7 @@ final class HomeSidebar: NSObject {
 
     /// Home is at rest in front, loaded, with no finger on it, and the viewer sees motion and the screen.
     private var canPeek: Bool {
-        guard canOpen, !isShown, !UIAccessibility.isReduceMotionEnabled, !UIAccessibility.isVoiceOverRunning,
+        guard canOpen, homeIsInFront, !isShown, !UIAccessibility.isReduceMotionEnabled, !UIAccessibility.isVoiceOverRunning,
               host.view.window?.windowScene?.activationState == .foregroundActive,
               let home = host.homeScreen, !home.isShowingSkeleton, let list = home.collectionView else { return false }
         return !list.isTracking && !list.isDragging && !list.isDecelerating
@@ -435,7 +449,7 @@ final class HomeSidebar: NSObject {
 extension HomeSidebar: UIGestureRecognizerDelegate {
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         if isShown { return true }
-        guard canOpen, let view = touch.view, view.isDescendant(of: home.view) else { return false }
+        guard canOpen, let root = front?.view, let view = touch.view, view.isDescendant(of: root) else { return false }
         touched = view
         return true
     }
@@ -453,7 +467,7 @@ extension HomeSidebar: UIGestureRecognizerDelegate {
     /// is the sidebar's; a swipe the other way fails here at once and the rail scrolls as it always has.
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldBeRequiredToFailBy otherGestureRecognizer: UIGestureRecognizer) -> Bool {
         guard gestureRecognizer === pan, !isShown, canOpen, let rail = otherGestureRecognizer.view as? UIScrollView,
-              otherGestureRecognizer === rail.panGestureRecognizer, rail.isDescendant(of: home.view) else { return false }
+              otherGestureRecognizer === rail.panGestureRecognizer, let root = front?.view, rail.isDescendant(of: root) else { return false }
         return rail.scrollsSideways && rail.isAtLeftEnd
     }
 }

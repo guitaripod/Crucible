@@ -125,7 +125,7 @@ final class SidebarTests: XCTestCase {
 
         drag(app, from: 0.3, to: 0.9, height: 0.6)
         IOSTest.settle(1)
-        XCTAssertTrue(isShut(app), "only Home itself has the sidebar")
+        XCTAssertTrue(isShut(app), "a page behind the first has no sidebar")
         app.navigationBars["Watchlist"].buttons.firstMatch.tap()
         XCTAssertTrue(button.waitForExistence(timeout: 10), "going back lands on Home")
 
@@ -144,6 +144,40 @@ final class SidebarTests: XCTestCase {
 
         IOSTest.element(app, "sidebar.downloads").tap()
         XCTAssertTrue(app.navigationBars["Downloads"].waitForExistence(timeout: 10), "the Downloads row shows the Downloads tab")
+        XCTAssertTrue(isShut(app))
+    }
+
+    func testItOpensOverTheFirstScreenOfAnyTabAndMarksWhereTheViewerIs() {
+        let app = enterDemo()
+        app.tabBars.buttons["Library"].tap()
+        IOSTest.settle(2)
+        drag(app, from: 0.005, to: 0.7, height: 0.5)
+        XCTAssertTrue(isOpen(app), "a swipe from the left edge opens the sidebar over Library")
+        XCTAssertFalse(IOSTest.element(app, "sidebar.home").isSelected, "Home is not where the viewer is")
+        IOSTest.settle(1)
+        IOSTest.capture("12-over-library", in: self)
+        drag(app, from: 0.6, to: 0.05, height: 0.5)
+        XCTAssertTrue(isShut(app), "a swipe back shuts it")
+
+        app.tabBars.buttons["Downloads"].tap()
+        XCTAssertTrue(app.navigationBars["Downloads"].waitForExistence(timeout: 10))
+        drag(app, from: 0.005, to: 0.7, height: 0.5)
+        XCTAssertTrue(isOpen(app), "and over Downloads")
+        XCTAssertTrue(IOSTest.element(app, "sidebar.downloads").isSelected, "Downloads is marked as where the viewer is")
+        IOSTest.capture("13-over-downloads", in: self)
+        IOSTest.element(app, "sidebar.you.watchlist").tap()
+        XCTAssertTrue(app.navigationBars["Watchlist"].waitForExistence(timeout: 10), "a row opens its page on the tab in front")
+        XCTAssertTrue(isShut(app))
+        drag(app, from: 0.3, to: 0.9, height: 0.6)
+        IOSTest.settle(1)
+        XCTAssertTrue(isShut(app), "a page behind the first has no sidebar")
+        app.navigationBars["Watchlist"].buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Downloads"].waitForExistence(timeout: 10), "going back lands on Downloads")
+
+        drag(app, from: 0.005, to: 0.7, height: 0.5)
+        XCTAssertTrue(isOpen(app))
+        IOSTest.element(app, "sidebar.home").tap()
+        XCTAssertTrue(card(app, "hero").waitForExistence(timeout: 10), "its Home row goes Home")
         XCTAssertTrue(isShut(app))
     }
 

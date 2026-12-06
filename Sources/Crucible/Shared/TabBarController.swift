@@ -42,7 +42,7 @@ final class TabBarController: UITabBarController {
     private lazy var liveNavigation = ContentNavigationController(rootViewController: LiveTVViewController(context: LiveTVGuide.Context(payload: payload), api: api))
     /// The window's player and the bar above the tab bar it shrinks into.
     private(set) lazy var miniPlayer = MiniPlayerDock(tabBar: self)
-    /// The sidebar a swipe pulls over Home where the window is too narrow for the system's.
+    /// The sidebar a swipe pulls over any tab's first screen where the window is too narrow for the system's.
     private(set) lazy var homeSidebar = HomeSidebar(host: self, home: homeNavigation, libraries: libraries)
     private lazy var libraryTabMenu = LibraryTabMenu(title: String(localized: "Library")) { [weak self] in self?.libraryTabMenuContents() }
 
@@ -297,7 +297,7 @@ final class TabBarController: UITabBarController {
 
     /// Whether the system gives this window a sidebar: a wide one on an iPad, and from iOS 27 a wide one on an iPhone
     /// too, as a large phone on its side and the iPhone Duo's inner display are. Before iOS 27 a wide iPhone window
-    /// keeps the tab bar, so it keeps Crucible's own sidebar over Home as well.
+    /// keeps the tab bar, so it keeps Crucible's own sidebar as well.
     var hasSystemSidebar: Bool {
         guard traitCollection.horizontalSizeClass == .regular else { return false }
         if #available(iOS 27.0, *) { return true }
@@ -376,6 +376,15 @@ final class TabBarController: UITabBarController {
 
     var homeScreen: HomeViewController? {
         homeNavigation.viewControllers.first as? HomeViewController
+    }
+
+    /// The name of the tab in front, as the sidebar names its rows: `home`, `search`, `library.3`.
+    var placeInFront: String? {
+        if #available(iOS 18.0, *), !tabs.isEmpty {
+            guard let tab = selectedTab else { return nil }
+            return ((tab as? UITabGroup)?.selectedChild ?? tab).identifier
+        }
+        return Tab(rawValue: selectedIndex)?.identifier
     }
 
     var currentNavigation: UINavigationController? {
@@ -486,20 +495,21 @@ final class TabBarController: UITabBarController {
     }
 
     private func go(to destination: SidebarOutline.Destination) {
+        let front = currentNavigation ?? homeNavigation
         switch destination {
-        case .home: break
+        case .home: select(.home)
         case .resume(let id): homeScreen?.playLead(id)
         case .search: activateSearch()
         case .downloads: select(.downloads)
         case .liveTV: _ = openLiveTV()
         case .allLibraries: select(.library)
         case .library(let id): showLibrary(id)
-        case .you(let shortcut): homeNavigation.pushViewController(shortcut.makeScreen(api: api), animated: true)
-        case .settings: homeNavigation.pushViewController(SettingsViewController(api: api), animated: true)
-        case .server, .serverSetup: homeNavigation.pushViewController(CompanionViewController.entry(), animated: true)
+        case .you(let shortcut): front.pushViewController(shortcut.makeScreen(api: api), animated: true)
+        case .settings: front.pushViewController(SettingsViewController(api: api), animated: true)
+        case .server, .serverSetup: front.pushViewController(CompanionViewController.entry(), animated: true)
         case .research:
             let research = PreviouslyOnRequest.client().map { SportsResearchViewController(source: $0) }
-            homeNavigation.pushViewController(research ?? CompanionViewController(), animated: true)
+            front.pushViewController(research ?? CompanionViewController(), animated: true)
         }
     }
 
@@ -519,9 +529,9 @@ final class TabBarController: UITabBarController {
         leaveSidebar { [self] in open(.you) }
     }
 
-    /// The foot of the sidebar opens About Crucible on top of Home.
+    /// The foot of the sidebar opens About Crucible on top of the tab in front.
     func followToAbout() {
-        leaveSidebar { [self] in homeNavigation.pushViewController(AboutViewController(), animated: true) }
+        leaveSidebar { [self] in (currentNavigation ?? homeNavigation).pushViewController(AboutViewController(), animated: true) }
     }
 
     private func showLibrary(_ sectionID: String) {
