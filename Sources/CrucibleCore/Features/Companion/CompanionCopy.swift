@@ -12,10 +12,6 @@ package enum CompanionCopy {
         localized: "Plex's intro marks often start during the last scene and end on the title card. Crucible Server, free on the computer with Plex, finds each intro's real cuts so a skip lands exactly. Setup takes a couple of minutes.",
         comment: "Why to set up Crucible Server, shown beside the skip settings"
     )
-    package static let steps = String(
-        localized: "On the computer with Plex, install Crucible Server and run crucible-server setup. Then scan the code it shows with the Camera, or enter the code here.",
-        comment: "How to set up Crucible Server"
-    )
     package static let stepsTV = String(localized: "On the computer with Plex, install Crucible Server and run crucible-server setup, then enter the code it shows here.", comment: "How to set up Crucible Server, on Apple TV")
     package static let notSetUp = String(localized: "Not Set Up", comment: "Crucible Server status before pairing")
     package static let enterCode = String(localized: "Enter Pairing Code", comment: "Button that pairs with Crucible Server from a typed code")
@@ -190,6 +186,14 @@ package enum PreviouslyOnRequest {
         let server = try await CompanionPairing.waitForHandOff(invite, deviceName: deviceName, platform: platform, machineIdentifier: connection?.machineIdentifier, plexToken: connection?.authToken, until: deadline)
         CompanionStore.save(server)
         return server
+    }
+
+    /// The Crucible Server that answers beside the Plex server Crucible uses, when one does and it is on the home network
+    /// or tailnet: how the guided setup notices that the install on the computer worked.
+    package static func lookBesidePlex() async -> CompanionHello? {
+        let connection = ServerBootstrap.connection()
+        guard let host = CompanionPairing.hostBesidePlex(connection?.serverURI), CompanionInvite.isNearby(host, tailnetNames: true) else { return nil }
+        return await CompanionPairing.look(at: host, machineIdentifier: connection?.machineIdentifier)
     }
 
     /// An invite from a typed code, tried where Crucible Server runs beside the Plex server Crucible uses.

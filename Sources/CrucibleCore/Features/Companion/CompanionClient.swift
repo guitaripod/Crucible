@@ -428,6 +428,22 @@ package enum CompanionPairing {
         throw lastFailure
     }
 
+    /// Whether a Crucible Server answers at `host` yet, and beside the Plex server with `machineIdentifier` when one is
+    /// given. Nothing secret is sent: it reads the hello the server gives anyone, and trusts nothing it says until a
+    /// pairing proves the server.
+    package static func look(at host: String, machineIdentifier: String?) async -> CompanionHello? {
+        guard let connection = Connection(host: host, expected: nil, timeout: 4) else { return nil }
+        defer { connection.session.invalidateAndCancel() }
+        let hello: CompanionHello
+        do throws(CompanionError) {
+            hello = try await connection.send("GET", "hello", body: Nothing?.none)
+        } catch {
+            return nil
+        }
+        if let machineIdentifier, hello.plexMachineIdentifier != machineIdentifier { return nil }
+        return hello
+    }
+
     /// Where Crucible Server listens when it runs beside Plex: the Plex server's own host (a plex.direct name resolves
     /// to the same address) at the companion's port. The certificate is pinned, so the name it is reached by never matters.
     package static func hostBesidePlex(_ plexURL: URL?) -> String? {

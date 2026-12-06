@@ -130,7 +130,7 @@ final class SettingsNavigator {
         case .serverConnection:
             host.navigationController?.pushViewController(ServerDetailViewController(api: api), animated: true)
         case .crucibleServer, .exactSkips:
-            host.navigationController?.pushViewController(CompanionViewController(), animated: true)
+            host.navigationController?.pushViewController(CompanionViewController.entry(), animated: true)
         case .trakt:
             host.navigationController?.pushViewController(TraktSettingsViewController(api: api), animated: true)
         case .seerr:

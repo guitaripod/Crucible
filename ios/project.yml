@@ -23,7 +23,7 @@ packages:
     from: 7.0.0
   MidgarKit:
     url: https://github.com/guitaripod/MidgarKit.git
-    exactVersion: 4.10.3
+    exactVersion: 4.11.0
 targets:
   CrucibleApp:
     type: application
@@ -85,6 +85,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
         LSRequiresIPhoneOS: true
+        NSCameraUsageDescription: Crucible uses the camera to scan the pairing code Crucible Server shows on your computer.
         NSLocalNetworkUsageDescription: Crucible connects to your Plex Media Server on your home network to browse and play your library.
         NSPhotoLibraryAddUsageDescription: Crucible saves the cards you make of what you watched to your photo library.
         NSApplicationServices:

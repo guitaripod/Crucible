@@ -3,9 +3,10 @@ import CrucibleDesign
 import CrucibleStatsUI
 @preconcurrency import UIKit
 
-/// Settings › Crucible Server: what it is and how to set it up, or once paired, the server at a glance: whether it
-/// answers and with which model, its tallies as tiles, what it does for this device, Library Research, the devices paired
-/// with it (the owner unpairs any of them), its details, and the way to unpair this device.
+/// Settings › Crucible Server once paired, the server at a glance: whether it answers and with which model, its tallies
+/// as tiles, what it does for this device, Library Research, the devices paired with it (the owner unpairs any of them),
+/// its details, and the way to unpair this device. Unpaired, it is one row into the guided setup, which `entry()` opens
+/// in its place.
 final class CompanionViewController: UICollectionViewController {
     private enum Section: Hashable {
         case setup, status, stats, features, devices, details, manage
@@ -18,9 +19,7 @@ final class CompanionViewController: UICollectionViewController {
         case device(String)
         case detail(String)
         case copyAddress
-        case enterCode
-        case copyCommand
-        case howToInstall
+        case setUp
         case unpair
     }
 
@@ -32,6 +31,11 @@ final class CompanionViewController: UICollectionViewController {
 
     init() {
         super.init(collectionViewLayout: UICollectionViewLayout())
+    }
+
+    /// The screen a way into Crucible Server opens: the guided setup until this device is paired, the server's page after.
+    static func entry() -> UIViewController {
+        CompanionStore.current() == nil ? CompanionSetupViewController() : CompanionViewController()
     }
 
     @available(*, unavailable)
@@ -116,7 +120,6 @@ final class CompanionViewController: UICollectionViewController {
 
     private static func footer(for section: Section, paired: Bool) -> String? {
         switch section {
-        case .setup: CompanionCopy.steps
         case .manage: CompanionCopy.addAppleTV
         default: nil
         }
@@ -219,12 +222,8 @@ final class CompanionViewController: UICollectionViewController {
             return IconRowContentConfiguration(symbol: detail.symbol, title: detail.label, subtitle: detail.value)
         case .copyAddress:
             return IconRowContentConfiguration(symbol: "doc.on.doc", title: ServerOverviewCopy.copyAddress, subtitle: overview?.hello?.addresses?.first, isActionable: true)
-        case .enterCode:
-            return IconRowContentConfiguration(symbol: "keyboard", title: CompanionCopy.enterCode, isActionable: true)
-        case .copyCommand:
-            return IconRowContentConfiguration(symbol: "terminal", title: CompanionCopy.copyInstallCommand, subtitle: CompanionCopy.installCommand, isActionable: true)
-        case .howToInstall:
-            return IconRowContentConfiguration(symbol: "safari", title: CompanionCopy.howToInstall, isActionable: true)
+        case .setUp:
+            return IconRowContentConfiguration(symbol: "server.rack", title: ServerCardCopy.setUp, subtitle: ServerCardCopy.invitationBody, isActionable: true)
         case .unpair:
             var content = IconRowContentConfiguration(symbol: "xmark.circle", title: CompanionCopy.unpair, isActionable: true)
             content.symbolColor = Theme.Color.destructive
@@ -236,8 +235,8 @@ final class CompanionViewController: UICollectionViewController {
 
     private func accessories(for row: Row) -> [UICellAccessory] {
         switch row {
-        case .enterCode, .howToInstall, .feature(Self.researchFeature): [.disclosureIndicator()]
-        case .copyCommand, .copyAddress: [.customView(configuration: .init(customView: UIImageView(image: UIImage(systemName: "doc.on.doc")), placement: .trailing()))]
+        case .setUp, .feature(Self.researchFeature): [.disclosureIndicator()]
+        case .copyAddress: [.customView(configuration: .init(customView: UIImageView(image: UIImage(systemName: "doc.on.doc")), placement: .trailing()))]
         default: []
         }
     }
@@ -263,7 +262,7 @@ final class CompanionViewController: UICollectionViewController {
         var snapshot = NSDiffableDataSourceSnapshot<Section, Row>()
         if !isPaired {
             snapshot.appendSections([.setup])
-            snapshot.appendItems([.enterCode, .copyCommand, .howToInstall], toSection: .setup)
+            snapshot.appendItems([.setUp], toSection: .setup)
         } else {
             snapshot.appendSections([.status])
             snapshot.appendItems([.status], toSection: .status)
@@ -337,9 +336,7 @@ final class CompanionViewController: UICollectionViewController {
     override func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         collectionView.deselectItem(at: indexPath, animated: true)
         switch dataSource.itemIdentifier(for: indexPath) {
-        case .enterCode: askForCode()
-        case .copyCommand: copyInstallCommand()
-        case .howToInstall: UIApplication.shared.open(CompanionCopy.installURL)
+        case .setUp: navigationController?.pushViewController(CompanionSetupViewController(), animated: true)
         case .unpair: confirmUnpair()
         case .feature(Self.researchFeature): openSports()
         case .copyAddress: copyAddress()
@@ -407,38 +404,9 @@ final class CompanionViewController: UICollectionViewController {
         Haptics.light()
     }
 
-    /// Puts the install command on the clipboard, which Universal Clipboard carries to a Mac nearby.
-    private func copyInstallCommand() {
-        UIPasteboard.general.string = CompanionCopy.installCommand
-        Haptics.light()
-        let alert = UIAlertController(title: nil, message: CompanionCopy.installCommandCopied, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .default))
-        present(alert, animated: true)
-    }
-
     private func openSports() {
         guard let client = PreviouslyOnRequest.client() else { return }
         navigationController?.pushViewController(SportsResearchViewController(source: client), animated: true)
-    }
-
-    private func askForCode() {
-        let alert = UIAlertController(title: CompanionCopy.enterCode, message: CompanionCopy.steps, preferredStyle: .alert)
-        alert.addTextField { field in
-            field.placeholder = CompanionCopy.codePlaceholder
-            field.autocapitalizationType = .allCharacters
-            field.autocorrectionType = .no
-            field.accessibilityIdentifier = "settings.crucibleServer.code"
-        }
-        alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
-        alert.addAction(UIAlertAction(title: CompanionCopy.pair, style: .default) { [weak self, weak alert] _ in
-            guard let self, let code = alert?.textFields?.first?.text else { return }
-            guard let invite = PreviouslyOnRequest.invite(code: code) else {
-                CompanionPairingFlow.show(CompanionError.codeRefused.message, from: self)
-                return
-            }
-            CompanionPairingFlow.pair(invite, from: self) { [weak self] in self?.reload(force: true) }
-        })
-        present(alert, animated: true)
     }
 
     private func confirmUnpair() {
