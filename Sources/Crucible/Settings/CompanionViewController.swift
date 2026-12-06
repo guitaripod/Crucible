@@ -129,7 +129,7 @@ final class CompanionViewController: UICollectionViewController {
             guard let self else { return }
             cell.contentConfiguration = content(for: row)
             cell.accessories = accessories(for: row)
-            cell.applyThemedBackground()
+            cell.applyThemedBackground(cornerRadius: Theme.Radius.s)
             cell.accessibilityIdentifier = "settings.crucibleServer.\(Self.name(of: row))"
         }
         let tile = UICollectionView.CellRegistration<UICollectionViewCell, String> { [weak self] cell, _, id in

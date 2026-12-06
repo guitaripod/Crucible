@@ -215,7 +215,7 @@ final class SportsResearchViewController: UICollectionViewController {
             guard let self else { return }
             cell.contentConfiguration = listConfiguration(row)
             cell.accessories = accessories(row)
-            cell.applyThemedBackground()
+            cell.applyThemedBackground(cornerRadius: Theme.Radius.s)
             cell.accessibilityIdentifier = "settings.sports.\(identifier(row))"
         }
         dataSource = UICollectionViewDiffableDataSource(collectionView: collectionView) { collectionView, indexPath, row in

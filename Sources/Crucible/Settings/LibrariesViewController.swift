@@ -37,7 +37,7 @@ final class LibrariesViewController: UICollectionViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        navigationItem.largeTitleDisplayMode = .always
+        navigationItem.largeTitleDisplayMode = .never
         collectionView.backgroundColor = Theme.Color.canvas
         collectionView.allowsKeyboardFocus()
         collectionView.showsVerticalScrollIndicator = false
@@ -97,7 +97,7 @@ final class LibrariesViewController: UICollectionViewController {
 
     private func configureDataSource() {
         let registration = UICollectionView.CellRegistration<UICollectionViewListCell, Item> { [weak self] cell, _, item in
-            cell.applyThemedBackground()
+            cell.applyThemedBackground(cornerRadius: Theme.Radius.s)
             cell.accessories = []
             switch item {
             case .library(let id):

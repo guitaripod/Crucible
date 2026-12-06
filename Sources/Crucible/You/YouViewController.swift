@@ -164,12 +164,14 @@ final class YouViewController: UICollectionViewController {
                 cell.accessories = [.disclosureIndicator()]
                 cell.accessibilityIdentifier = "you.demo"
             case .freePreview:
-                cell.contentConfiguration = IconRowContentConfiguration(
+                var content = IconRowContentConfiguration(
                     symbol: "lock",
                     title: DemoCopy.freePreviewTitle,
                     subtitle: DemoCopy.freePreviewDetail,
                     toggle: .init(isOn: DemoMode.shared.previewsFreeVersion) { DemoMode.shared.setPreviewsFreeVersion($0) }
                 )
+                content.subtitleLines = 3
+                cell.contentConfiguration = content
                 cell.accessories = []
                 cell.accessibilityIdentifier = "you.demoFreePreview"
             case .profile:
@@ -231,7 +233,7 @@ final class YouViewController: UICollectionViewController {
             case .year:
                 break
             }
-            cell.applyThemedBackground()
+            cell.applyThemedBackground(cornerRadius: Theme.Radius.s)
         }
 
         let yearRegistration = UICollectionView.CellRegistration<UICollectionViewCell, Item> { [weak self] cell, _, _ in

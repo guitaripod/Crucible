@@ -34,7 +34,7 @@ final class SettingsSearchResultsViewController: UICollectionViewController, UIS
         }
         let registration = UICollectionView.CellRegistration<UICollectionViewListCell, String> { [weak self] cell, _, id in
             guard let self, let entry = results.first(where: { $0.id == id }) else { return }
-            SettingsRows.configure(cell, entry: entry, subtitle: SettingsRows.breadcrumb(for: entry), status: nil) { [weak self] in
+            SettingsRows.configure(cell, entry: entry, subtitle: SettingsRows.breadcrumb(for: entry), subtitleLines: 1, status: nil) { [weak self] in
                 self?.reconfigure(id)
             }
         }

@@ -13,43 +13,61 @@ enum SettingsRows {
         _ cell: UICollectionViewListCell,
         entry: SettingsEntry,
         subtitle: String?,
+        subtitleLines: Int = 2,
         status: String?,
         changed: @escaping @MainActor () -> Void
     ) {
         cell.accessories = []
-        cell.applyThemedBackground()
+        cell.applyThemedBackground(cornerRadius: Theme.Radius.s)
         cell.accessibilityIdentifier = "settings.\(entry.id)"
+        let tint = SettingsIconStyle.tint(for: entry)
         switch entry.item {
         case .preference(let setting):
             switch setting.control {
             case .toggle(let isOn):
                 var content = IconRowContentConfiguration(symbol: setting.symbol, title: setting.title, subtitle: subtitle)
+                content.iconTint = tint
+                content.subtitleLines = subtitleLines
+                content.hint = entry.explanation
                 content.toggle = .init(isOn: isOn) { isOn in
-                    Haptics.selection()
                     setting.setOn(isOn)
                     changed()
                 }
                 cell.contentConfiguration = content
             case .choice:
-                cell.contentConfiguration = IconRowContentConfiguration(
+                var content = IconRowContentConfiguration(
                     symbol: setting.symbol,
                     title: setting.title,
                     subtitle: subtitle,
                     value: setting.valueLabel,
                     menu: menu(for: setting, changed: changed)
                 )
+                content.iconTint = tint
+                content.subtitleLines = max(subtitleLines, 3)
+                content.hint = entry.explanation
+                cell.contentConfiguration = content
             }
         case .destination(let destination):
             var content = IconRowContentConfiguration(symbol: entry.symbol, brand: brand(of: destination), title: entry.title, subtitle: subtitle, value: status)
+            content.iconTint = tint
+            content.subtitleLines = subtitleLines
+            content.hint = entry.explanation
             content.isActionable = true
             cell.contentConfiguration = content
             cell.accessories = [.disclosureIndicator()]
         case .action:
             var content = IconRowContentConfiguration(symbol: entry.symbol, title: entry.title, subtitle: subtitle, value: status)
+            content.iconTint = tint
+            content.subtitleLines = subtitleLines
+            content.hint = entry.explanation
             content.isActionable = true
             cell.contentConfiguration = content
         case .privacyStatement:
-            cell.contentConfiguration = IconRowContentConfiguration(symbol: entry.symbol, title: entry.title, subtitle: entry.explanation)
+            var content = IconRowContentConfiguration(symbol: entry.symbol, title: entry.title, subtitle: subtitle)
+            content.iconTint = tint
+            content.subtitleLines = subtitleLines
+            content.hint = entry.explanation
+            cell.contentConfiguration = content
         }
     }
 

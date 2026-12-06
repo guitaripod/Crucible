@@ -15,10 +15,16 @@ struct IconRowContentConfiguration: UIContentConfiguration {
     var symbol: String
     /// The symbol's colour, when it carries meaning such as a step that is done.
     var symbolColor: UIColor?
+    /// The colour of the icon tile, Apple Settings style. Left nil, the row picks a colour for the
+    /// symbol from ``SettingsIconStyle``; a semantic `symbolColor` keeps the tile neutral.
+    var iconTint: UIColor?
     /// A service's official mark in place of the symbol, filling the icon well.
     var brand: BrandMark?
     var title: String
     var subtitle: String?
+    var subtitleLines = 0
+    /// The full explanation read after the row for VoiceOver when the visible subtitle is a short version.
+    var hint: String?
     var badge: String?
     var value: String?
     var menu: UIMenu?
@@ -44,6 +50,8 @@ final class IconRowContentView: UIView, UIContentView {
     private let wellView = UIView()
     private let brandView = UIImageView()
     private let wellImage = UIImageView()
+    private var wellWidth: NSLayoutConstraint!
+    private var wellHeight: NSLayoutConstraint!
     private let titleLabel = UILabel()
     private let badgeLabel = UILabel()
     private let badgeContainer = UIView()
@@ -75,20 +83,22 @@ final class IconRowContentView: UIView, UIContentView {
         directionalLayoutMargins = NSDirectionalEdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16)
 
         wellView.backgroundColor = Theme.Color.surfaceRaised
-        wellView.layer.cornerRadius = 9
+        wellView.layer.cornerRadius = 7
         wellView.layer.cornerCurve = .continuous
         wellImage.tintColor = Theme.Color.labelSecondary
         wellImage.contentMode = .center
-        wellImage.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 16, weight: .medium)
+        wellImage.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 17, weight: .semibold)
         wellImage.translatesAutoresizingMaskIntoConstraints = false
         wellView.addSubview(wellImage)
         brandView.contentMode = .scaleAspectFit
         brandView.translatesAutoresizingMaskIntoConstraints = false
         wellView.addSubview(brandView)
         wellView.translatesAutoresizingMaskIntoConstraints = false
+        wellWidth = wellView.widthAnchor.constraint(equalToConstant: 29)
+        wellHeight = wellView.heightAnchor.constraint(equalToConstant: 29)
         NSLayoutConstraint.activate([
-            wellView.widthAnchor.constraint(equalToConstant: 32),
-            wellView.heightAnchor.constraint(equalToConstant: 32),
+            wellWidth,
+            wellHeight,
             wellImage.centerXAnchor.constraint(equalTo: wellView.centerXAnchor),
             wellImage.centerYAnchor.constraint(equalTo: wellView.centerYAnchor),
             brandView.topAnchor.constraint(equalTo: wellView.topAnchor),
@@ -97,7 +107,7 @@ final class IconRowContentView: UIView, UIContentView {
             brandView.trailingAnchor.constraint(equalTo: wellView.trailingAnchor),
         ])
 
-        titleLabel.font = Theme.Font.callout
+        titleLabel.font = Theme.Font.body
         titleLabel.textColor = Theme.Color.label
         titleLabel.numberOfLines = 0
         titleLabel.adjustsFontForContentSizeCategory = true
@@ -128,7 +138,7 @@ final class IconRowContentView: UIView, UIContentView {
         titleRow.spacing = 8
         titleRow.alignment = .center
 
-        subtitleLabel.font = Theme.Font.caption1Regular
+        subtitleLabel.font = Theme.Font.footnote
         subtitleLabel.textColor = Theme.Color.labelSecondary
         subtitleLabel.numberOfLines = 0
         subtitleLabel.adjustsFontForContentSizeCategory = true
@@ -140,7 +150,7 @@ final class IconRowContentView: UIView, UIContentView {
         textStack.setContentHuggingPriority(.defaultLow, for: .horizontal)
         textStack.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
-        valueLabel.font = Theme.Font.subheadline
+        valueLabel.font = Theme.Font.callout
         valueLabel.textColor = Theme.Color.labelSecondary
         valueLabel.textAlignment = .right
         valueLabel.numberOfLines = 1
@@ -156,7 +166,7 @@ final class IconRowContentView: UIView, UIContentView {
         menuChevron.contentMode = .center
         menuChevron.widthAnchor.constraint(equalToConstant: menuChevron.image?.size.width ?? 12).isActive = true
 
-        toggleSwitch.onTintColor = Theme.Color.accent
+        toggleSwitch.onTintColor = Theme.Color.statusOK
         toggleSwitch.setContentHuggingPriority(.required, for: .horizontal)
         toggleSwitch.setContentCompressionResistancePriority(.required, for: .horizontal)
         toggleSwitch.addAction(UIAction { [weak self] _ in
@@ -189,6 +199,7 @@ final class IconRowContentView: UIView, UIContentView {
 
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: IconRowContentView, _: UITraitCollection) in
             view.placeValue()
+            view.updateSubtitleLines()
         }
         menuButton.showsMenuAsPrimaryAction = true
         menuButton.isPointerInteractionEnabled = true
@@ -209,13 +220,15 @@ final class IconRowContentView: UIView, UIContentView {
 
     private func apply() {
         guard let config = configuration as? IconRowContentConfiguration else { return }
+        let tint = config.iconTint ?? (config.brand == nil && config.symbolColor == nil ? SettingsIconStyle.tint(for: config.symbol) : nil)
         wellImage.image = config.brand == nil ? UIImage(systemName: config.symbol) : nil
-        wellImage.tintColor = config.symbolColor ?? Theme.Color.labelSecondary
+        wellImage.tintColor = config.symbolColor ?? (tint == nil ? Theme.Color.labelSecondary : .white)
         brandView.image = config.brand?.image
         brandView.isHidden = config.brand == nil
-        wellView.backgroundColor = config.brand == nil ? Theme.Color.surfaceRaised : .clear
+        wellView.backgroundColor = config.brand == nil ? (tint ?? Theme.Color.surfaceRaised) : .clear
         titleLabel.text = config.title
         subtitleLabel.text = config.subtitle
+        updateSubtitleLines()
         subtitleLabel.isHidden = config.subtitle == nil
         badgeContainer.isHidden = config.badge == nil
         badgeLabel.attributedText = config.badge.map {
@@ -238,12 +251,13 @@ final class IconRowContentView: UIView, UIContentView {
         menuButton.isHidden = config.menu == nil
         menuButton.isAccessibilityElement = config.menu != nil && config.exposesToAccessibility
         menuButton.accessibilityLabel = spoken
-        menuButton.accessibilityHint = String(localized: "Opens a menu")
+        menuButton.accessibilityHint = config.hint ?? String(localized: "Opens a menu")
         toggleSwitch.accessibilityLabel = config.title
-        toggleSwitch.accessibilityHint = config.subtitle
+        toggleSwitch.accessibilityHint = config.hint ?? config.subtitle
         isAccessibilityElement = config.menu == nil && config.toggle == nil && config.exposesToAccessibility
         accessibilityElements = config.toggle == nil ? nil : [toggleSwitch]
         accessibilityLabel = spoken
+        accessibilityHint = config.hint
         accessibilityTraits = config.isActionable && config.menu == nil && config.toggle == nil ? .button : []
     }
 
@@ -252,9 +266,14 @@ final class IconRowContentView: UIView, UIContentView {
         placeValue()
     }
 
+    /// At accessibility sizes a clipped description is worse than a taller row, so the subtitle wraps fully.
+    private func updateSubtitleLines() {
+        guard let config = configuration as? IconRowContentConfiguration else { return }
+        subtitleLabel.numberOfLines = traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? 0 : config.subtitleLines
+    }
+
     /// Puts the value beside the text or under it (`trailingShare`), and has the cell size itself again when that changes.
-    private func placeValue() {
-        let stacked = valueStacks()
+    private func placeValue() {        let stacked = valueStacks()
         guard stacked != valueStacked else { return }
         valueStacked = stacked
         valueLabel.removeFromSuperview()
@@ -284,7 +303,7 @@ final class IconRowContentView: UIView, UIContentView {
         if traitCollection.preferredContentSizeCategory.isAccessibilityCategory { return true }
         let width = bounds.width > 0 ? bounds.width : window?.bounds.width ?? 0
         guard width > 0 else { return false }
-        var room = width - directionalLayoutMargins.leading - directionalLayoutMargins.trailing - 32 - rootStack.spacing
+        var room = width - directionalLayoutMargins.leading - directionalLayoutMargins.trailing - 29 - rootStack.spacing
         if !menuChevron.isHidden { room -= menuChevron.intrinsicContentSize.width + trailingStack.spacing }
         if !toggleSwitch.isHidden { room -= toggleSwitch.intrinsicContentSize.width + trailingStack.spacing }
         let valueWidth = (value as NSString).size(withAttributes: [.font: valueLabel.font as Any]).width.rounded(.up)
@@ -297,9 +316,9 @@ final class IconRowContentView: UIView, UIContentView {
 
 extension UICollectionViewListCell {
     /// Surface-coloured card background that darkens while pressed, shared by every grouped list.
-    func applyThemedBackground() {
+    func applyThemedBackground(cornerRadius: CGFloat = Theme.Radius.m) {
         configurationUpdateHandler = { cell, state in
-            var background = Theme.groupedCellBackground()
+            var background = Theme.groupedCellBackground(cornerRadius: cornerRadius)
             if state.isHighlighted || state.isSelected {
                 background.backgroundColor = Theme.Color.surfaceRaised
             }
@@ -316,7 +335,7 @@ extension UICollectionLayoutListConfiguration {
         config.footerMode = .none
         config.itemSeparatorHandler = { _, separator in
             var separator = separator
-            separator.bottomSeparatorInsets.leading = 60
+            separator.bottomSeparatorInsets.leading = 57
             separator.color = Theme.Color.separator
             return separator
         }

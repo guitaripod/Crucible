@@ -40,13 +40,12 @@ final class HomeRowsViewController: UICollectionViewController {
         let registration = UICollectionView.CellRegistration<UICollectionViewListCell, HomeRow> { [weak self] cell, _, row in
             var content = IconRowContentConfiguration(symbol: row.symbol, title: row.title, subtitle: row.explanation)
             content.toggle = .init(isOn: HomeLayout.isOn(row)) { isOn in
-                Haptics.selection()
                 HomeLayout.setOn(row, isOn)
                 self?.reconfigure(row)
             }
             cell.contentConfiguration = content
             cell.accessories = [.reorder(displayed: .always)]
-            cell.applyThemedBackground()
+            cell.applyThemedBackground(cornerRadius: Theme.Radius.s)
             cell.accessibilityIdentifier = "settings.homeRows.\(row.rawValue)"
         }
         dataSource = UICollectionViewDiffableDataSource(collectionView: collectionView) { collectionView, indexPath, row in

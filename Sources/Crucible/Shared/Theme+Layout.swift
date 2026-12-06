@@ -242,10 +242,10 @@ extension Theme {
     }
 
     /// Standard flat-card surface for grouped list cells so every inset-grouped screen shares one look.
-    @MainActor static func groupedCellBackground() -> UIBackgroundConfiguration {
+    @MainActor static func groupedCellBackground(cornerRadius: CGFloat = Radius.m) -> UIBackgroundConfiguration {
         var background = UIBackgroundConfiguration.listGroupedCell()
         background.backgroundColor = Color.surface
-        background.cornerRadius = Radius.m
+        background.cornerRadius = cornerRadius
         return background
     }
 

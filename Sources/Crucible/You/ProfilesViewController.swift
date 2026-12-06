@@ -57,19 +57,19 @@ final class ProfilesViewController: UICollectionViewController {
     private func configureDataSource() {
         let registration = UICollectionView.CellRegistration<UICollectionViewListCell, String> { [weak self] cell, _, id in
             guard let self, let profile = profiles.first(where: { $0.id == id }) else { return }
-            var content = UIListContentConfiguration.subtitleCell().textSized()
-            content.text = profile.title
-            content.secondaryText = profile.detail
-            content.image = UIImage(systemName: profile.isRestricted ? "figure.and.child.holdinghands" : "person.crop.circle.fill")
-            content.imageProperties.tintColor = Theme.Color.accent
-            content.textProperties.font = Theme.Font.body
-            content.secondaryTextProperties.color = Theme.Color.labelSecondary
+            var content = IconRowContentConfiguration(
+                symbol: profile.isRestricted ? "figure.and.child.holdinghands" : "person.crop.circle.fill",
+                title: profile.title,
+                subtitle: profile.detail
+            )
+            content.iconTint = profile.isRestricted ? .systemGreen : .systemBlue
+            content.isActionable = true
             cell.contentConfiguration = content
             cell.accessories = accessories(for: profile)
             cell.accessibilityIdentifier = "profiles.\(profile.title)"
             cell.accessibilityTraits = id == currentID ? [.button, .selected] : .button
             cell.accessibilityHint = profile.isProtected && id != currentID ? String(localized: "Asks for the profile’s PIN", comment: "VoiceOver hint of a PIN-protected Plex Home profile") : nil
-            cell.applyThemedBackground()
+            cell.applyThemedBackground(cornerRadius: Theme.Radius.s)
         }
         dataSource = UICollectionViewDiffableDataSource(collectionView: collectionView) { collectionView, indexPath, id in
             collectionView.dequeueConfiguredReusableCell(using: registration, for: indexPath, item: id)

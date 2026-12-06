@@ -71,6 +71,7 @@ final class SettingsViewController: UICollectionViewController {
         searchController.searchBar.searchTextField.accessibilityIdentifier = "settings.search"
         navigationItem.searchController = searchController
         navigationItem.hidesSearchBarWhenScrolling = false
+        navigationItem.preferredSearchBarPlacement = .stacked
         definesPresentationContext = true
         results.openEntry = { [weak self] entry, source in self?.open(entry, source: source) }
     }
@@ -95,7 +96,7 @@ final class SettingsViewController: UICollectionViewController {
             var config = UICollectionLayoutListConfiguration.wellRows()
             let section = self?.dataSource?.sectionIdentifier(for: index)
             config.headerMode = .none
-            config.footerMode = section == .account ? .supplementary : .none
+            config.footerMode = .none
             if section == .account { config.itemSeparatorHandler = nil }
             let listSection = NSCollectionLayoutSection.list(using: config, layoutEnvironment: environment)
             Theme.centerReadable(listSection, environment)
@@ -121,42 +122,34 @@ final class SettingsViewController: UICollectionViewController {
     private func configureDataSource() {
         let cellRegistration = UICollectionView.CellRegistration<UICollectionViewListCell, Item> { cell, _, item in
             cell.accessories = []
-            cell.applyThemedBackground()
+            cell.applyThemedBackground(cornerRadius: Theme.Radius.s)
             switch item {
             case .pro:
-                cell.contentConfiguration = IconRowContentConfiguration(symbol: "sparkles", title: Self.proTitle(), subtitle: Self.proSubtitle())
+                var content = IconRowContentConfiguration(symbol: "sparkles", title: Self.proTitle(), subtitle: Self.proSubtitle())
+                content.iconTint = .systemOrange
+                cell.contentConfiguration = content
                 cell.accessories = [.disclosureIndicator()]
             case .category(let category):
-                cell.contentConfiguration = IconRowContentConfiguration(
+                var content = IconRowContentConfiguration(
                     symbol: category.symbol,
-                    title: category.title(on: .phone),
-                    subtitle: SettingsCatalog.summary(of: category, on: .phone)
+                    title: category.title(on: .phone)
                 )
+                content.iconTint = SettingsIconStyle.tint(for: category)
+                cell.contentConfiguration = content
                 cell.accessories = [.disclosureIndicator()]
                 cell.accessibilityIdentifier = "settings.category.\(category.rawValue)"
             case .signOut, .leaveDemo:
                 var content = UIListContentConfiguration.cell().textSized()
                 content.text = item == .leaveDemo ? DemoPhoneCopy.leaveTitle : String(localized: "Sign Out")
                 content.textProperties.color = Theme.Color.destructive
-                content.textProperties.font = Theme.Font.headline
+                content.textProperties.font = Theme.Font.body
                 content.textProperties.alignment = .center
-                content.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 14, leading: 16, bottom: 14, trailing: 16)
+                content.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16)
                 cell.contentConfiguration = content
             }
         }
         dataSource = UICollectionViewDiffableDataSource(collectionView: collectionView) { collectionView, indexPath, item in
             collectionView.dequeueConfiguredReusableCell(using: cellRegistration, for: indexPath, item: item)
-        }
-        let footerRegistration = UICollectionView.SupplementaryRegistration<UICollectionViewListCell>(elementKind: UICollectionView.elementKindSectionFooter) { cell, _, _ in
-            var content = UIListContentConfiguration.groupedFooter().textSized()
-            content.text = String(localized: "Crucible \(AppInfo.versionSummary)")
-            content.textProperties.font = Theme.Font.caption1Regular
-            content.textProperties.alignment = .center
-            content.textProperties.color = Theme.Color.labelTertiary
-            cell.contentConfiguration = content
-        }
-        dataSource.supplementaryViewProvider = { collectionView, _, indexPath in
-            collectionView.dequeueConfiguredReusableSupplementary(using: footerRegistration, for: indexPath)
         }
     }
 

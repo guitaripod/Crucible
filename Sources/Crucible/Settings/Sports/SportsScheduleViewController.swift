@@ -74,14 +74,14 @@ final class SportsScheduleViewController: UICollectionViewController {
             }, onCommit: { [weak self] _ in
                 self?.saveSoon()
             })
-            cell.applyThemedBackground()
+            cell.applyThemedBackground(cornerRadius: Theme.Radius.s)
             cell.accessibilityIdentifier = "settings.sports.schedule.grid"
         }
         let rowCell = UICollectionView.CellRegistration<UICollectionViewListCell, Row> { [weak self] cell, _, row in
             guard let self else { return }
             cell.contentConfiguration = rowConfiguration(row)
             cell.accessories = isChosen(row) ? [.checkmark(options: .init(tintColor: Theme.Color.accent))] : []
-            cell.applyThemedBackground()
+            cell.applyThemedBackground(cornerRadius: Theme.Radius.s)
             cell.accessibilityIdentifier = "settings.sports.schedule.\(identifier(row))"
         }
         dataSource = UICollectionViewDiffableDataSource(collectionView: collectionView) { collectionView, indexPath, row in

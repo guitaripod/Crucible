@@ -31,6 +31,8 @@ import UIKit
 ///   open and `sidebar=push` pushes it shut the way a finger would, for the frame watch to time; `sidebar=<identifier>`
 ///   follows one of its rows (`you.watchlist`, `library.2`, `crucibleServer`).
 /// - `dismiss` closes whatever is presented, and `snapshot=<name>` writes the window.
+/// - `settings` opens Settings on You (optionally `settings=playback`, `notifications` and so on to open that category),
+///   and `serverDetail`, `about` and `profiles` open those pages.
 /// - `statistics` opens Statistics (optionally `statistics=homeWeek`, `yearInReview`, `weeklyRecap`, `yearRecap` or
 ///   `tour` to arrive from that place), `journey` opens the guided path over it and `oneview` the shared One View sheet.
 /// - `playlead` plays the title Home leads with, `title=<rating key>` opens a film's or (`title=<rating key>:episode`) an
@@ -99,9 +101,21 @@ enum PhoneDebugWalk {
         case "settings":
             guard tabBar.open(.you) != nil else { return false }
             tabBar.currentNavigation?.pushViewController(SettingsViewController(api: tabBar.api), animated: true)
+            if let raw = step.argument, let category = SettingsCategory(rawValue: raw) {
+                tabBar.currentNavigation?.pushViewController(SettingsCategoryViewController(api: tabBar.api, category: category), animated: false)
+            }
         case "history":
             guard tabBar.open(.you) != nil else { return false }
             tabBar.currentNavigation?.pushViewController(ActivityHistoryViewController(api: tabBar.api), animated: true)
+        case "serverDetail":
+            guard tabBar.open(.you) != nil else { return false }
+            tabBar.currentNavigation?.pushViewController(ServerDetailViewController(api: tabBar.api), animated: true)
+        case "about":
+            guard tabBar.open(.you) != nil else { return false }
+            tabBar.currentNavigation?.pushViewController(AboutViewController(), animated: true)
+        case "profiles":
+            guard tabBar.open(.you) != nil else { return false }
+            tabBar.currentNavigation?.pushViewController(ProfilesViewController(machineIdentifier: ServerBootstrap.savedMachineIdentifier ?? ""), animated: true)
         case "statistics":
             guard tabBar.open(.you) != nil else { return false }
             let entry = step.argument.flatMap(StatsEntryPoint.init(rawValue:)) ?? .statistics

@@ -152,7 +152,7 @@ final class SeerrSettingsViewController: UICollectionViewController {
 
     private func configure(_ cell: UICollectionViewListCell, row: Row) {
         cell.accessories = []
-        cell.applyThemedBackground()
+        cell.applyThemedBackground(cornerRadius: Theme.Radius.s)
         cell.accessibilityIdentifier = "seerr.\(Self.identifier(row))"
         cell.accessibilityTraits = []
         switch row {

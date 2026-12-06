@@ -75,6 +75,10 @@ final class SeerrTests: XCTestCase {
         XCTAssertTrue(seerr.waitForExistence(timeout: 20), "Integrations has no Seerr row")
         seerr.tap()
         let guideRow = IOSTest.element(app, "seerr.guide")
+        for _ in 0..<4 where !guideRow.exists {
+            app.collectionViews["settings.seerr"].swipeUp()
+            IOSTest.settle(0.5)
+        }
         XCTAssertTrue(guideRow.waitForExistence(timeout: 30), "Seerr settings offer no setup guide")
         XCTAssertFalse(IOSTest.element(app, "seerr.connect").exists, "an unfinished Seerr offers Connect")
         IOSTest.settle(1)

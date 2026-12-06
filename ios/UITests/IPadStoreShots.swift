@@ -58,7 +58,7 @@ final class IPadStoreShots: XCTestCase {
         you.tap()
         IOSTest.settle(2)
         let settingsRow = IOSTest.element(app, "you.settings")
-        for _ in 0..<6 where !settingsRow.isHittable {
+        for _ in 0..<10 where !settingsRow.isHittable {
             scrollContent(app)
         }
         XCTAssertTrue(settingsRow.waitForExistence(timeout: 20), "You has no Settings row")
@@ -66,7 +66,7 @@ final class IPadStoreShots: XCTestCase {
         let settings = app.collectionViews["settings.root"]
         XCTAssertTrue(settings.waitForExistence(timeout: 30), "Settings did not open")
         let category = IOSTest.element(app, "settings.category.integrations")
-        for _ in 0..<4 where !category.isHittable {
+        for _ in 0..<6 where !category.isHittable {
             settings.swipeUp()
         }
         XCTAssertTrue(category.waitForExistence(timeout: 20), "Settings has no Integrations")

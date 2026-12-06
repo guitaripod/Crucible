@@ -75,7 +75,7 @@ final class ProStatusViewController: UICollectionViewController {
     private func configureDataSource() {
         let registration = UICollectionView.CellRegistration<UICollectionViewListCell, Item> { [weak self] cell, _, item in
             cell.accessories = []
-            cell.applyThemedBackground()
+            cell.applyThemedBackground(cornerRadius: Theme.Radius.s)
             switch item {
             case .plan:
                 let productName = "Crucible Pro"

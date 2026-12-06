@@ -36,7 +36,7 @@ final class ServerDetailViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         title = String(localized: "Server")
-        navigationItem.largeTitleDisplayMode = .always
+        navigationItem.largeTitleDisplayMode = .never
         view.backgroundColor = Theme.Color.canvas
 
         model = ServerConnectionModel()
@@ -98,35 +98,24 @@ final class ServerDetailViewController: UIViewController {
         let serverCell = UICollectionView.CellRegistration<UICollectionViewListCell, Item> { [weak self] cell, _, _ in
             guard let self else { return }
             cell.contentConfiguration = serverCardConfiguration()
-            cell.backgroundConfiguration = Theme.groupedCellBackground()
+            cell.backgroundConfiguration = Theme.groupedCellBackground(cornerRadius: Theme.Radius.s)
         }
 
         let routeCell = UICollectionView.CellRegistration<UICollectionViewListCell, URL> { [weak self] cell, _, url in
             guard let self else { return }
             cell.contentConfiguration = routeConfiguration(for: url)
-            cell.backgroundConfiguration = Theme.groupedCellBackground()
+            cell.backgroundConfiguration = Theme.groupedCellBackground(cornerRadius: Theme.Radius.s)
         }
 
         let toggleCell = UICollectionView.CellRegistration<UICollectionViewListCell, Item> { cell, _, item in
             let setting: PreferenceSetting = item == .preferLocal ? .preferLocalConnection : .allowRelayConnection
-            var content = UIListContentConfiguration.cell().textSized()
-            content.text = setting.title
-            content.textProperties.font = Theme.Font.scaled(.body, 16, .regular)
-            content.textProperties.color = Theme.Color.label
-
-            let toggle = UISwitch()
-            toggle.isOn = setting.isOn
-            toggle.onTintColor = Theme.Color.accent
-            toggle.accessibilityLabel = content.text
-            toggle.addAction(UIAction { action in
-                guard let toggle = action.sender as? UISwitch else { return }
-                setting.setOn(toggle.isOn)
-                Haptics.selection()
-            }, for: .valueChanged)
-
+            var content = IconRowContentConfiguration(symbol: setting.symbol, title: setting.title)
+            content.iconTint = SettingsIconStyle.tint(for: setting)
+            content.toggle = .init(isOn: setting.isOn) { isOn in
+                setting.setOn(isOn)
+            }
             cell.contentConfiguration = content
-            cell.accessories = [.customView(configuration: .init(customView: toggle, placement: .trailing(displayed: .always)))]
-            cell.backgroundConfiguration = Theme.groupedCellBackground()
+            cell.applyThemedBackground(cornerRadius: Theme.Radius.s)
         }
 
         let testCell = UICollectionView.CellRegistration<UICollectionViewListCell, Item> { [weak self] cell, _, _ in
@@ -136,15 +125,22 @@ final class ServerDetailViewController: UIViewController {
         }
 
         let actionCell = UICollectionView.CellRegistration<UICollectionViewListCell, Item> { cell, _, item in
+            var content: IconRowContentConfiguration
             switch item {
             case .addServer:
-                cell.contentConfiguration = ActionRowConfiguration(symbol: "plus", title: String(localized: "Add Server by Address…"), isAccent: true)
+                content = IconRowContentConfiguration(symbol: "plus", title: String(localized: "Add Server by Address…"))
+                content.iconTint = .systemBlue
             case .tailnetAccess:
-                cell.contentConfiguration = ActionRowConfiguration(symbol: "network", title: String(localized: "Tailscale Search"), value: Self.tailnetAccessValue, showsChevron: true)
+                content = IconRowContentConfiguration(symbol: "network", title: String(localized: "Tailscale Search"), value: Self.tailnetAccessValue)
+                content.iconTint = .systemBlue
             default:
-                cell.contentConfiguration = ActionRowConfiguration(symbol: "arrow.left.arrow.right", title: String(localized: "Switch Server"), showsChevron: true)
+                content = IconRowContentConfiguration(symbol: "arrow.left.arrow.right", title: String(localized: "Switch Server"))
+                content.iconTint = .systemGreen
             }
-            cell.backgroundConfiguration = Theme.groupedCellBackground()
+            content.isActionable = true
+            cell.contentConfiguration = content
+            cell.accessories = item == .addServer ? [] : [.disclosureIndicator()]
+            cell.applyThemedBackground(cornerRadius: Theme.Radius.s)
         }
 
         dataSource = UICollectionViewDiffableDataSource(collectionView: collectionView) { collectionView, indexPath, item in

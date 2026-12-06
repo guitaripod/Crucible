@@ -139,7 +139,7 @@ final class TraktSettingsViewController: UICollectionViewController {
 
     private func configure(_ cell: UICollectionViewListCell, row: Row) {
         cell.accessories = []
-        cell.applyThemedBackground()
+        cell.applyThemedBackground(cornerRadius: Theme.Radius.s)
         cell.accessibilityIdentifier = "trakt.\(row)"
         let choices = account.choices
         switch row {
@@ -204,7 +204,6 @@ final class TraktSettingsViewController: UICollectionViewController {
     private func toggle(_ symbol: String, _ title: String, _ detail: String, _ isOn: Bool, _ set: @escaping (inout TraktChoices, Bool) -> Void) -> IconRowContentConfiguration {
         var content = IconRowContentConfiguration(symbol: symbol, title: title, subtitle: detail)
         content.toggle = .init(isOn: isOn, isEnabled: account.isConnected) { isOn in
-            Haptics.selection()
             TraktAccount.shared.update { set(&$0, isOn) }
         }
         return content
@@ -284,7 +283,7 @@ final class TraktUnmatchedViewController: UICollectionViewController {
             return section
         }
         let registration = UICollectionView.CellRegistration<UICollectionViewListCell, String> { cell, _, title in
-            cell.applyThemedBackground()
+            cell.applyThemedBackground(cornerRadius: Theme.Radius.s)
             var content = UIListContentConfiguration.cell().textSized()
             content.text = title
             cell.contentConfiguration = content

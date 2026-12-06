@@ -86,11 +86,11 @@ private final class IntegrationHeroContentView: UIView, UIContentView {
 }
 
 extension IconRowContentConfiguration {
-    /// One benefit of an integration's pitch: its symbol in the accent colour, its title and detail, and a Pro badge when it
+    /// One benefit of an integration's pitch: its symbol on an orange tile, its title and detail, and a Pro badge when it
     /// needs Crucible Pro.
     init(benefit: IntegrationPitch.Benefit) {
         self.init(symbol: benefit.symbol, title: benefit.title, subtitle: benefit.detail)
-        symbolColor = Theme.Color.accent
+        iconTint = .systemOrange
         badge = benefit.needsPro ? IntegrationPitch.proBadge : nil
     }
 }

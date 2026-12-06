@@ -82,18 +82,19 @@ final class SettingsCategoryViewController: UICollectionViewController {
     private func configureDataSource() {
         let entryRegistration = UICollectionView.CellRegistration<UICollectionViewListCell, String> { [weak self] cell, _, id in
             guard let self, let entry = entry(withID: id) else { return }
-            SettingsRows.configure(cell, entry: entry, subtitle: entry.explanation, status: statuses[id]) { [weak self] in
+            SettingsRows.configure(cell, entry: entry, subtitle: Self.summary(entry.explanation), status: statuses[id]) { [weak self] in
                 self?.settingChanged(entry)
             }
         }
         let restoreRegistration = UICollectionView.CellRegistration<UICollectionViewListCell, Item> { cell, _, _ in
             var content = UIListContentConfiguration.cell().textSized()
             content.text = String(localized: "Restore Defaults", comment: "Button at the end of a settings category that resets its settings")
-            content.textProperties.color = Theme.Color.accent
-            content.textProperties.font = Theme.Font.headline
+            content.textProperties.color = Theme.Color.accentText
+            content.textProperties.font = Theme.Font.body
             content.textProperties.alignment = .center
+            content.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16)
             cell.contentConfiguration = content
-            cell.applyThemedBackground()
+            cell.applyThemedBackground(cornerRadius: Theme.Radius.s)
             cell.accessibilityIdentifier = "settings.restoreDefaults"
         }
         dataSource = UICollectionViewDiffableDataSource(collectionView: collectionView) { collectionView, indexPath, item in
@@ -157,6 +158,27 @@ final class SettingsCategoryViewController: UICollectionViewController {
 
     private func entry(withID id: String) -> SettingsEntry? {
         sections.lazy.flatMap(\.entries).first { $0.id == id }
+    }
+
+    /// The gist of an explanation, short enough for a native two-line subtitle: the first sentence,
+    /// or its last natural clause when the sentence itself is long. The full text follows the row for
+    /// VoiceOver and remains the searchable explanation.
+    private static func summary(_ explanation: String?) -> String? {
+        guard let explanation, !explanation.isEmpty else { return nil }
+        let first = explanation.components(separatedBy: ". ").first?.trimmingCharacters(in: .whitespacesAndNewlines) ?? explanation
+        var text = first
+        if text.count > 60 {
+            let breaks = [", ", "; ", " so ", " when ", " while ", " because ", " where ", " if ", " before ", " after ", " instead of ", " rather than ", " until "]
+            let candidates = breaks.compactMap { text.range(of: $0) }.filter { text.distance(from: text.startIndex, to: $0.lowerBound) < 60 }
+            if let last = candidates.max(by: { $0.lowerBound < $1.lowerBound }) {
+                let clause = String(text[..<last.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
+                if clause.count >= 24 { text = clause }
+            }
+        }
+        text = text.trimmingCharacters(in: CharacterSet(charactersIn: " ,;:"))
+        guard !text.isEmpty else { return explanation }
+        if !text.hasSuffix(".") && !text.hasSuffix("!") && !text.hasSuffix("?") { text += "." }
+        return text
     }
 
     /// A search result opens its category with the row it found briefly highlighted.

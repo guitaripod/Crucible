@@ -37,7 +37,7 @@ final class IncompatibleTitlesViewController: UICollectionViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        navigationItem.largeTitleDisplayMode = .always
+        navigationItem.largeTitleDisplayMode = .never
         collectionView.backgroundColor = Theme.Color.canvas
         collectionView.allowsKeyboardFocus()
         collectionView.showsVerticalScrollIndicator = false
@@ -112,7 +112,7 @@ final class IncompatibleTitlesViewController: UICollectionViewController {
 
     private func configureDataSource() {
         let registration = UICollectionView.CellRegistration<UICollectionViewListCell, Item> { [weak self] cell, _, item in
-            cell.applyThemedBackground()
+            cell.applyThemedBackground(cornerRadius: Theme.Radius.s)
             cell.accessories = []
             guard case .title(let ratingKey) = item, let mark = IncompatibleTitles.marks.first(where: { $0.ratingKey == ratingKey }) else { return }
             var subtitle = mark.subtitle

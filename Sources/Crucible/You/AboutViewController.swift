@@ -55,7 +55,7 @@ final class AboutViewController: UICollectionViewController {
             }
             cell.contentConfiguration = content
             cell.accessories = []
-            cell.applyThemedBackground()
+            cell.applyThemedBackground(cornerRadius: Theme.Radius.s)
         }
         dataSource = UICollectionViewDiffableDataSource(collectionView: collectionView) { collectionView, indexPath, item in
             collectionView.dequeueConfiguredReusableCell(using: registration, for: indexPath, item: item)

@@ -21,9 +21,9 @@ extension UIStackView {
 final class SymbolWellView: UIView {
     private let imageView = UIImageView()
 
-    init(symbol: String, tint: UIColor = Theme.Color.labelSecondary, size: CGFloat = 32, cornerRadius: CGFloat = 9, pointSize: CGFloat = 16) {
+    init(symbol: String, tint: UIColor = Theme.Color.labelSecondary, size: CGFloat = 32, cornerRadius: CGFloat = 9, pointSize: CGFloat = 16, background: UIColor? = nil) {
         super.init(frame: .zero)
-        backgroundColor = Theme.Color.surfaceRaised
+        backgroundColor = background ?? Theme.Color.surfaceRaised
         layer.cornerRadius = cornerRadius
         layer.cornerCurve = .continuous
         imageView.image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: pointSize, weight: .medium))
@@ -68,7 +68,7 @@ final class ServerCardContentView: UIView, UIContentView {
         super.init(frame: .zero)
         preferContentHeight()
 
-        let well = SymbolWellView(symbol: "server.rack", size: 48, cornerRadius: 14, pointSize: 24)
+        let well = SymbolWellView(symbol: "server.rack", tint: .white, size: 48, cornerRadius: 14, pointSize: 24, background: .systemBlue)
 
         nameLabel.font = Theme.Font.title3
         nameLabel.textColor = Theme.Color.label
@@ -225,73 +225,6 @@ final class RouteRowContentView: UIView, UIContentView {
         accessibilityLabel = parts.joined(separator: ", ")
         accessibilityTraits = config.isInUse ? [.button, .selected] : .button
         accessibilityHint = String(localized: "Uses this connection until the network changes", comment: "VoiceOver hint of a server connection row")
-    }
-}
-
-struct ActionRowConfiguration: UIContentConfiguration {
-    var symbol: String
-    var title: String
-    var isAccent: Bool = false
-    var value: String?
-    var showsChevron: Bool = false
-
-    func makeContentView() -> UIView & UIContentView { ActionRowContentView(configuration: self) }
-    func updated(for state: UIConfigurationState) -> ActionRowConfiguration { self }
-}
-
-final class ActionRowContentView: UIView, UIContentView {
-    var configuration: UIContentConfiguration { didSet { apply() } }
-
-    private let wellHolder = UIStackView()
-    private let titleLabel = UILabel()
-    private let valueLabel = UILabel()
-    private let chevron = UIImageView()
-    private var well = SymbolWellView(symbol: "plus")
-
-    init(configuration: ActionRowConfiguration) {
-        self.configuration = configuration
-        super.init(frame: .zero)
-        preferContentHeight()
-
-        titleLabel.numberOfLines = 0
-        titleLabel.adjustsFontForContentSizeCategory = true
-        valueLabel.font = Theme.Font.subheadline
-        valueLabel.textColor = Theme.Color.labelSecondary
-        valueLabel.adjustsFontForContentSizeCategory = true
-        valueLabel.setContentHuggingPriority(.required, for: .horizontal)
-        chevron.image = UIImage(systemName: "chevron.right", withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold))
-        chevron.tintColor = Theme.Color.labelTertiary
-        chevron.setContentHuggingPriority(.required, for: .horizontal)
-        wellHolder.alignment = .center
-
-        let root = UIStackView(arrangedSubviews: [wellHolder, titleLabel, valueLabel, chevron])
-        root.spacing = 12
-        root.alignment = .center
-        root.pin(to: self, insets: NSDirectionalEdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
-        heightAnchor.constraint(greaterThanOrEqualToConstant: Theme.Size.minTarget + 8).isActive = true
-
-        isAccessibilityElement = true
-        accessibilityTraits = .button
-        apply()
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError() }
-
-    private func apply() {
-        guard let config = configuration as? ActionRowConfiguration else { return }
-        well.removeFromSuperview()
-        well = SymbolWellView(symbol: config.symbol, tint: config.isAccent ? Theme.Color.accentText : Theme.Color.labelSecondary)
-        wellHolder.addArrangedSubview(well)
-
-        titleLabel.text = config.title
-        titleLabel.font = config.isAccent ? Theme.Font.scaled(.body, 16, .semibold) : Theme.Font.scaled(.body, 16, .regular)
-        titleLabel.textColor = config.isAccent ? Theme.Color.accentText : Theme.Color.label
-        valueLabel.text = config.value
-        valueLabel.isHidden = config.value == nil
-        chevron.isHidden = !config.showsChevron
-        accessibilityLabel = config.title
-        accessibilityValue = config.value
     }
 }
 
