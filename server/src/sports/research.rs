@@ -185,8 +185,8 @@ pub struct Seen {
     pub page_images: Vec<(String, Vec<String>)>,
     /// The address and text of every page read, for checks that look at what the pages said.
     pub texts: Vec<(String, String)>,
-    /// The page and words of every catalog entry research saw.
-    pub catalog: Vec<(String, String)>,
+    /// Every catalog entry research saw.
+    pub catalog: Vec<Entry>,
 }
 
 impl Seen {
@@ -197,8 +197,8 @@ impl Seen {
             self.known.extend(entry.studio_page.iter().cloned());
             self.images.extend(entry.images());
             self.page_images.push((entry.page.clone(), entry.images()));
-            if !self.catalog.iter().any(|(page, _)| *page == entry.page) {
-                self.catalog.push((entry.page.clone(), entry.words()));
+            if !self.catalog.iter().any(|known| known.page == entry.page) {
+                self.catalog.push(entry.clone());
             }
         }
     }
@@ -219,8 +219,8 @@ pub struct Took {
     pub reads: usize,
     pub seconds: u64,
     pub texts: Vec<(String, String)>,
-    /// The page and words of every catalog entry research saw.
-    pub catalog: Vec<(String, String)>,
+    /// Every catalog entry research saw.
+    pub catalog: Vec<Entry>,
     pub catalog_searches: usize,
 }
 
@@ -299,9 +299,9 @@ pub async fn investigate<T>(
                         catalog_searches += 1;
                         step(Step::Searching(format!("{} · {shown}", catalog::NAME)));
                         match catalog.search(&query).await {
-                            Ok(entries) => {
-                                seen.add_entries(&entries);
-                                catalog::entries_for_model(&entries)
+                            Ok(searched) => {
+                                seen.add_entries(&searched.entries);
+                                catalog::entries_for_model(&searched)
                             }
                             Err(catalog::CatalogError::Busy) => {
                                 return Err(ResearchError::SearchBusy {

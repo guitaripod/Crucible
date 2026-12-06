@@ -108,9 +108,12 @@ the event's artwork, and does it again on its own whenever a new file arrives. Y
 - **Sports**: each file is researched as an event, with its card, and every part of an event is titled alike.
 - **Adult**: each film or scene is researched for its title, studio, performers, release date and cover, through your
   own model and the search engine you chose. Give research a free [ThePornDB](https://theporndb.net) API key and it
-  looks each file up there first: by its fingerprint (the oshash Stash uses, read from the file's first and last 64 KB),
-  then by the model's catalog searches (the release name, the site with the date, a performer with the title), with the
-  web only for what the catalog lacks. Adult studios' own pages sit behind age gates and scripts a plain page reader
+  looks each file up there first: a file it knows by its fingerprint (the oshash Stash uses, read from the file's first
+  and last 64 KB) is written straight from that entry in a second, and the rest are found by the model's catalog
+  searches (the release name, the site with the date, a performer with the title), with the web only for what the
+  catalog lacks. A catalog entry that only shares a date never identifies a file: its site, title or a performer must
+  appear in the file's name or folders, and a site the catalog does not have is never searched by date alone. A
+  performer the catalog's birthdays put under 18 on the release date keeps the file untouched. Adult studios' own pages sit behind age gates and scripts a plain page reader
   cannot pass, so without the catalog many files stay unidentified; with it, every one research could not identify is
   looked at again at once. The summary is a neutral, non-graphic listing. A file whose name
   suggests someone under 18 is not researched; after research, every sentence of the record and of the pages read that
