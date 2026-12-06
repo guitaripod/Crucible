@@ -12,6 +12,7 @@ use tokio::sync::Notify;
 
 use super::apply::{apply, artwork_of, edited_by_owner, undo_pairs, Original};
 use super::card::{self, Card, UfcCards};
+use super::catalog::{self as adult_catalog, Catalog};
 use super::checks::{self, Check, Inputs};
 use super::record::{days_from_civil, Desired, Record};
 use super::release::Release;
@@ -239,6 +240,28 @@ pub struct Sports {
     cards: UfcCards,
     /// When each card the UFC would not give was last asked for, so a page opened again does not wait on it each time.
     card_misses: Mutex<HashMap<String, i64>>,
+    /// ThePornDB, when the owner gave research its key.
+    catalog: RwLock<Option<Catalog>>,
+    catalog_state: Mutex<CatalogState>,
+}
+
+/// Where the owner's ThePornDB key stands, as last seen.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogState {
+    /// The account the key belongs to, once the catalog said.
+    pub account: Option<String>,
+    /// What is wrong with the key, when the catalog turned it away or could not be asked.
+    pub problem: Option<String>,
+    /// When the key was last checked.
+    #[serde(skip)]
+    pub checked: i64,
+}
+
+/// The catalog the owner's kept key opens, when there is one.
+fn catalog_for(paths: &Paths) -> Option<Catalog> {
+    let key = std::fs::read_to_string(paths.catalog_key()).ok()?;
+    Some(key.trim()).filter(|key| !key.is_empty()).map(Catalog::new)
 }
 
 /// How long a card the UFC would not give is not asked for again.
@@ -339,8 +362,73 @@ impl Sports {
             item_locks: Mutex::new(HashMap::new()),
             cards: UfcCards::new(),
             card_misses: Mutex::new(HashMap::new()),
+            catalog: RwLock::new(catalog_for(&paths)),
+            catalog_state: Mutex::new(CatalogState::default()),
             paths,
         }
+    }
+
+    fn catalog(&self) -> Option<Catalog> {
+        self.catalog.read().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    /// Whether research has a ThePornDB key, and where it stands.
+    pub fn catalog_state(&self) -> (bool, CatalogState) {
+        (self.catalog().is_some(), self.catalog_state.lock().unwrap_or_else(PoisonError::into_inner).clone())
+    }
+
+    /// Asks the catalog whose key it is, at most once in the time checks are trusted unless `again`.
+    async fn check_catalog(&self, again: bool) {
+        let Some(catalog) = self.catalog() else { return };
+        let checked = self.catalog_state.lock().unwrap_or_else(PoisonError::into_inner).checked;
+        if !again && now() - checked < CHECKS_KEPT {
+            return;
+        }
+        let state = match catalog.account().await {
+            Ok(account) => CatalogState { account: Some(account), problem: None, checked: now() },
+            Err(error) => CatalogState { account: None, problem: Some(error.to_string()), checked: now() },
+        };
+        *self.catalog_state.lock().unwrap_or_else(PoisonError::into_inner) = state;
+    }
+
+    /// Keeps the owner's ThePornDB key once the catalog accepts it, or forgets it for `None`. A new key makes every
+    /// adult file research could not identify due at once, and wakes research. Returns the account the key belongs to.
+    pub async fn set_catalog_key(&self, key: Option<&str>) -> Result<Option<String>, String> {
+        let Some(key) = key.map(str::trim).filter(|key| !key.is_empty()) else {
+            match std::fs::remove_file(self.paths.catalog_key()) {
+                Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(error.to_string()),
+                _ => {}
+            }
+            *self.catalog.write().unwrap_or_else(PoisonError::into_inner) = None;
+            *self.catalog_state.lock().unwrap_or_else(PoisonError::into_inner) = CatalogState::default();
+            return Ok(None);
+        };
+        let catalog = Catalog::new(key);
+        let account = catalog.account().await.map_err(|error| error.to_string())?;
+        crate::paths::write_private(&self.paths.catalog_key(), key.as_bytes()).map_err(|error| error.to_string())?;
+        *self.catalog.write().unwrap_or_else(PoisonError::into_inner) = Some(catalog);
+        *self.catalog_state.lock().unwrap_or_else(PoisonError::into_inner) = CatalogState { account: Some(account.clone()), problem: None, checked: now() };
+        let requeued = self.requeue_for_catalog();
+        tracing::info!(requeued, "the owner gave research a ThePornDB key");
+        self.wake();
+        Ok(Some(account))
+    }
+
+    /// Makes every adult file research could not identify due now, for a catalog that may know it; returns how many.
+    pub fn requeue_for_catalog(&self) -> usize {
+        let settings = self.settings();
+        let adult: Vec<String> = settings.libraries.iter().filter(|section| settings.kind_of(section) == Kind::Adult).cloned().collect();
+        self.store.requeue_unidentified(&adult, super::work::REFUSED).unwrap_or(0)
+    }
+
+    /// Notes a key the catalog turned away during research, so the owner sees it.
+    fn note_catalog_refusal(&self, catalog: &Catalog) {
+        if !catalog.refused() {
+            return;
+        }
+        let problem = adult_catalog::CatalogError::Refused.to_string();
+        *self.catalog_state.lock().unwrap_or_else(PoisonError::into_inner) = CatalogState { account: None, problem: Some(problem.clone()), checked: now() };
+        self.set_status(|status| status.last_error = Some(problem));
     }
 
     /// The model researching, by name and host, when one is set.
@@ -462,6 +550,7 @@ impl Sports {
                 }
             }
         }
+        self.check_catalog(again).await;
         let settings = self.settings();
         let web = self.web();
         let libraries = self.libraries().await;
@@ -556,6 +645,7 @@ impl Sports {
         let mut due: Vec<&(String, Item)> = items.iter().filter(|(_, item)| self.is_due(item)).collect();
         due.sort_by_key(|(_, item)| std::cmp::Reverse(item.added_at.unwrap_or(0)));
         let kinds = self.settings();
+        let catalog = self.catalog();
         self.set_status(|status| {
             status.phase = if due.is_empty() { "idle" } else { "researching" }.into();
             status.queued = due.len();
@@ -564,8 +654,8 @@ impl Sports {
         let started = AtomicUsize::new(0);
         stream::iter(grouped(&due, |section| kinds.kind_of(section)))
             .for_each_concurrent(research_at_once(&brain.model), |group| {
-                let (brain, web, token, parts_per_event, paused, started, total, titles) =
-                    (&brain, &web, &token, &parts_per_event, &paused, &started, due.len(), &titles);
+                let (brain, web, catalog, token, parts_per_event, paused, started, total, titles) =
+                    (&brain, &web, catalog.as_ref(), &token, &parts_per_event, &paused, &started, due.len(), &titles);
                 async move {
                     for (section, item) in group {
                         let settings = self.settings();
@@ -578,7 +668,8 @@ impl Sports {
                         let begun = started.fetch_add(1, Ordering::Relaxed) + 1;
                         self.set_status(|status| status.queued = total.saturating_sub(begun));
                         let library = titles.get(section).map(String::as_str).unwrap_or("");
-                        let handled = self.handle(brain, web, token, section, library, item, parts_per_event).await;
+                        let catalog = catalog.filter(|catalog| !catalog.refused());
+                        let handled = self.handle(brain, web, catalog, token, section, library, item, parts_per_event).await;
                         self.set_status(|status| status.finish(&item.rating_key));
                         if handled == Handled::SearchBusy {
                             paused.store(true, Ordering::Relaxed);
@@ -603,6 +694,9 @@ impl Sports {
                 status.last_error = None;
             }
         });
+        if let Some(catalog) = &catalog {
+            self.note_catalog_refusal(catalog);
+        }
         if !paused {
             self.warm_cards().await;
         }
@@ -710,6 +804,7 @@ impl Sports {
         &self,
         brain: &Brain,
         web: &Web,
+        catalog: Option<&Catalog>,
         token: &str,
         section: &str,
         library: &str,
@@ -774,9 +869,10 @@ impl Sports {
                 let research = async {
                     match kind {
                         Kind::Sports => self.record_for(brain, web, item, &release).await.map(|(record, effort)| (Found::Event(record), Some(effort))),
-                        Kind::Adult | Kind::General => {
-                            self.work_for(brain, web, kind, item, &work, library).await.map(|(record, effort)| (Found::Work(record), Some(effort)))
-                        }
+                        Kind::Adult | Kind::General => self
+                            .work_for(brain, web, catalog, kind, item, &work, &file, library)
+                            .await
+                            .map(|(record, effort)| (Found::Work(record), Some(effort))),
                     }
                 };
                 tokio::select! {
@@ -865,13 +961,16 @@ impl Sports {
 
     /// The record for a file that is not sports: from an earlier research of the same work (another copy, or another
     /// scene of the same movie), or a new one. On failure, the state, note and seconds to wait before trying again.
+    #[allow(clippy::too_many_arguments)]
     async fn work_for(
         &self,
         brain: &Brain,
         web: &Web,
+        catalog: Option<&Catalog>,
         kind: Kind,
         item: &Item,
         work: &Work,
+        file: &str,
         library: &str,
     ) -> Result<(WorkRecord, Effort), (&'static str, String, i64)> {
         let key = format!("work:{}:{}", kind.name(), work.key);
@@ -886,7 +985,7 @@ impl Sports {
             status.start(Current { started, ..Current::named(&item.rating_key, &work.cleaned, &work.file_name, kind) });
         });
         let on_step = |step: Step| self.show_step(&item.rating_key, step);
-        match research_work(brain, web, kind, work, library, &added, newest + 1, &on_step).await {
+        match research_work(brain, web, catalog, kind, work, file, library, &added, newest + 1, &on_step).await {
             Ok((record, took)) if record.identified => {
                 tracing::info!(file = %work.file_name, seconds = took.seconds, searches = took.searches, reads = took.reads, "researched a file");
                 let mut shared = record.clone();

@@ -83,6 +83,11 @@ impl Paths {
         self.root.join("search-key")
     }
 
+    /// The ThePornDB API key, when the owner gave research one for adult libraries.
+    pub fn catalog_key(&self) -> PathBuf {
+        self.root.join("theporndb-key")
+    }
+
     pub fn log(&self) -> PathBuf {
         self.root.join("crucible-server.log")
     }

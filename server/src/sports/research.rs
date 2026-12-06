@@ -6,6 +6,7 @@ use std::time::Instant;
 
 use serde_json::{json, Value};
 
+use super::catalog::{self, Catalog, Entry, Query};
 use super::record::Record;
 use super::release::Release;
 use super::web::{results_for_model, Web};
@@ -16,6 +17,8 @@ use crate::converse::{tool, tool_result, ToolCall};
 pub const SEARCHES: usize = 6;
 /// Pages one file's research may read.
 pub const READS: usize = 6;
+/// Catalog searches one file's research may make.
+pub const CATALOG_SEARCHES: usize = 6;
 /// Model turns before the research must hand in what it has.
 pub const TURNS: usize = 18;
 /// Tokens a turn may answer with, beside what it thinks.
@@ -102,32 +105,39 @@ fn sports_submit() -> Value {
     )
 }
 
-/// The tools a research may call: searching, reading and handing in, or only handing in once it must finish.
-pub fn tools(submit: &Value, only_submit: bool) -> Vec<Value> {
+/// The tools a research may call: searching (the catalog too, when it has one), reading and handing in, or only handing
+/// in once it must finish.
+pub fn tools(submit: &Value, only_submit: bool, with_catalog: bool) -> Vec<Value> {
     let submit = submit.clone();
     if only_submit {
         return vec![submit];
     }
-    vec![
-        tool(
-            "web_search",
-            "Search the web. Returns up to eight results with title, url and snippet.",
-            json!({"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}),
-        ),
-        tool(
-            "read_page",
-            "Read a public web page: its title, its text cut to 9000 characters, and the images it offers as artwork.",
-            json!({"type": "object", "properties": {"url": {"type": "string"}}, "required": ["url"]}),
-        ),
-        submit,
-    ]
+    let catalog = with_catalog.then(catalog::search_tool);
+    catalog
+        .into_iter()
+        .chain([
+            tool(
+                "web_search",
+                "Search the web. Returns up to eight results with title, url and snippet.",
+                json!({"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}),
+            ),
+            tool(
+                "read_page",
+                "Read a public web page: its title, its text cut to 9000 characters, and the images it offers as artwork.",
+                json!({"type": "object", "properties": {"url": {"type": "string"}}, "required": ["url"]}),
+            ),
+            submit,
+        ])
+        .collect()
 }
 
-/// Characters of each page the model reads, so six pages, six searches and the instructions fit its window with room to
-/// think and answer: the full 9000 from a 48K window up, less below.
-pub fn page_room(context: u32) -> usize {
+/// Characters of each page the model reads, so six pages, six searches (and six catalog searches, `with_catalog`) and
+/// the instructions fit its window with room to think and answer: the full 9000 from a 48K window up (56K with the
+/// catalog), less below.
+pub fn page_room(context: u32, with_catalog: bool) -> usize {
     let characters = context as usize * 3;
-    (characters.saturating_sub(50_000) / (READS + 1)).clamp(2_500, super::web::PAGE_TEXT)
+    let catalog = if with_catalog { CATALOG_SEARCHES * catalog::ROOM } else { 0 };
+    (characters.saturating_sub(50_000 + catalog) / (READS + 1)).clamp(2_500, super::web::PAGE_TEXT)
 }
 
 /// What the model is told about the file before it starts.
@@ -175,6 +185,30 @@ pub struct Seen {
     pub page_images: Vec<(String, Vec<String>)>,
     /// The address and text of every page read, for checks that look at what the pages said.
     pub texts: Vec<(String, String)>,
+    /// The page and words of every catalog entry research saw.
+    pub catalog: Vec<(String, String)>,
+}
+
+impl Seen {
+    /// Counts catalog entries as seen: their pages and the studio's pages as sources, their images as artwork.
+    fn add_entries(&mut self, entries: &[Entry]) {
+        for entry in entries {
+            self.known.insert(entry.page.clone());
+            self.known.extend(entry.studio_page.iter().cloned());
+            self.images.extend(entry.images());
+            self.page_images.push((entry.page.clone(), entry.images()));
+            if !self.catalog.iter().any(|(page, _)| *page == entry.page) {
+                self.catalog.push((entry.page.clone(), entry.words()));
+            }
+        }
+    }
+}
+
+/// The catalog a research may search, with the entries already known for its file (a fingerprint match), which count
+/// as seen from the start.
+pub struct CatalogUse<'a> {
+    pub catalog: &'a Catalog,
+    pub known: Vec<Entry>,
 }
 
 /// What a research took, and the pages it read by address and text.
@@ -185,13 +219,19 @@ pub struct Took {
     pub reads: usize,
     pub seconds: u64,
     pub texts: Vec<(String, String)>,
+    /// The page and words of every catalog entry research saw.
+    pub catalog: Vec<(String, String)>,
+    pub catalog_searches: usize,
 }
 
-/// The research loop every kind of file shares: the model thinks, searches and reads within the budget until it calls
-/// submit; `check` turns that call into a checked record, or the problems the model is sent back once to fix.
+/// The research loop every kind of file shares: the model thinks, searches (the catalog too, when one is given) and
+/// reads within the budget until it calls submit; `check` turns that call into a checked record, or the problems the
+/// model is sent back once to fix.
+#[allow(clippy::too_many_arguments)]
 pub async fn investigate<T>(
     brain: &Brain,
     web: &Web,
+    catalog: Option<CatalogUse<'_>>,
     system: &str,
     brief: String,
     submit: &Value,
@@ -201,20 +241,24 @@ pub async fn investigate<T>(
     let started = Instant::now();
     let mut messages = vec![json!({"role": "system", "content": system}), json!({"role": "user", "content": brief})];
     let mut seen = Seen::default();
+    if let Some(catalog) = &catalog {
+        seen.add_entries(&catalog.known);
+    }
+    let catalog = catalog.map(|catalog| catalog.catalog);
     let mut asked: BTreeSet<String> = BTreeSet::new();
-    let (mut searches, mut reads, mut sent_back) = (0, 0, false);
+    let (mut searches, mut reads, mut catalog_searches, mut sent_back) = (0, 0, 0, false);
     for turn in 0..TURNS {
-        let force = turn + 2 >= TURNS || (searches >= SEARCHES && reads >= READS);
+        let force = turn + 2 >= TURNS || (searches >= SEARCHES && reads >= READS && (catalog.is_none() || catalog_searches >= CATALOG_SEARCHES));
         step(Step::Thinking);
-        let said = brain.converse(&messages, &tools(submit, force), force, ANSWER_TOKENS).await?;
+        let said = brain.converse(&messages, &tools(submit, force, catalog.is_some()), force, ANSWER_TOKENS).await?;
         messages.push(said.as_message());
         if said.calls.is_empty() {
             messages.push(json!({"role": "user", "content": "Use the tools, and finish by calling submit with the record."}));
             continue;
         }
         for call in &said.calls {
-            let answer = match call.name.as_str() {
-                "web_search" => {
+            let answer = match (call.name.as_str(), catalog) {
+                ("web_search", _) => {
                     let query = call.arguments["query"].as_str().unwrap_or("").trim().to_string();
                     if searches >= SEARCHES {
                         json!({"error": "The search budget is spent: read a page you found, or submit."})
@@ -244,14 +288,39 @@ pub async fn investigate<T>(
                         }
                     }
                 }
-                "read_page" => {
+                ("catalog_search", Some(catalog)) => {
+                    let query = Query::from_call(&call.arguments);
+                    let shown = query.shown();
+                    if catalog_searches >= CATALOG_SEARCHES {
+                        json!({"error": "The catalog search budget is spent: search the web, read a page, or submit."})
+                    } else if query.is_empty() || !asked.insert(format!("catalog: {}", folded(&shown))) {
+                        json!({"error": "That catalog search was already made or is empty: try other fields, search the web, or submit."})
+                    } else {
+                        catalog_searches += 1;
+                        step(Step::Searching(format!("{} · {shown}", catalog::NAME)));
+                        match catalog.search(&query).await {
+                            Ok(entries) => {
+                                seen.add_entries(&entries);
+                                catalog::entries_for_model(&entries)
+                            }
+                            Err(catalog::CatalogError::Busy) => {
+                                return Err(ResearchError::SearchBusy {
+                                    reason: catalog::CatalogError::Busy.to_string(),
+                                    engines: vec![catalog::NAME.to_string()],
+                                });
+                            }
+                            Err(error) => json!({"error": format!("{error}. Search the web instead.")}),
+                        }
+                    }
+                }
+                ("read_page", _) => {
                     let url = call.arguments["url"].as_str().unwrap_or("").trim().to_string();
                     if reads >= READS {
                         json!({"error": "The reading budget is spent: submit with what you have."})
                     } else {
                         reads += 1;
                         step(Step::Reading(url.clone()));
-                        match web.read(&url, page_room(brain.model.context)).await {
+                        match web.read(&url, page_room(brain.model.context, catalog.is_some())).await {
                             Ok(page) => {
                                 seen.known.insert(url.clone());
                                 seen.known.insert(page.url.clone());
@@ -264,12 +333,14 @@ pub async fn investigate<T>(
                         }
                     }
                 }
-                "submit" => {
+                ("submit", _) => {
                     step(Step::Checking);
                     match check(call, &seen, sent_back) {
                         Ok(record) => {
                             let texts = std::mem::take(&mut seen.texts);
-                            return Ok((record, Took { turns: turn + 1, searches, reads, seconds: started.elapsed().as_secs(), texts }));
+                            let catalog = std::mem::take(&mut seen.catalog);
+                            let seconds = started.elapsed().as_secs();
+                            return Ok((record, Took { turns: turn + 1, searches, reads, seconds, texts, catalog, catalog_searches }));
                         }
                         Err(problems) if !sent_back => {
                             sent_back = true;
@@ -278,7 +349,7 @@ pub async fn investigate<T>(
                         Err(problems) => return Err(ResearchError::NoRecord(problems.join(" "))),
                     }
                 }
-                other => json!({"error": format!("There is no tool called {other}.")}),
+                (other, _) => json!({"error": format!("There is no tool called {other}.")}),
             };
             messages.push(tool_result(call, &answer));
         }
@@ -296,7 +367,7 @@ pub async fn research(
     newest: i64,
     step: &(dyn Fn(Step) + Send + Sync),
 ) -> Result<Research, ResearchError> {
-    let (record, took) = investigate(brain, web, SYSTEM, brief(release, added), &sports_submit(), step, |call, seen, sent_back| {
+    let (record, took) = investigate(brain, web, None, SYSTEM, brief(release, added), &sports_submit(), step, |call, seen, sent_back| {
         let mut record = settle(call, release, &seen.known, &seen.images, newest, sent_back)?;
         if record.poster_url.is_none() {
             record.poster_url = official_artwork(&record, &seen.page_images);

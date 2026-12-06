@@ -24,6 +24,8 @@ use crate::{service, setup, terminal};
 pub struct Options {
     pub searxng: Option<String>,
     pub brave_key_file: Option<PathBuf>,
+    pub theporndb_key_file: Option<PathBuf>,
+    pub no_theporndb: bool,
     pub libraries: Vec<String>,
     pub on: bool,
     pub off: bool,
@@ -65,7 +67,11 @@ pub async fn run(paths: &Paths, options: Options) -> Result<(), String> {
         }
         return try_one(paths, &config, name).await;
     }
-    if options.changes_anything() {
+    let catalog_changed = options.theporndb_key_file.is_some() || options.no_theporndb;
+    if catalog_changed {
+        change_catalog(paths, &config, &options).await?;
+    }
+    if options.changes_anything() || catalog_changed {
         change(paths, &mut config, &plex, owner_token.as_deref(), &options).await?;
         config.save(&paths.config()).map_err(|error| error.to_string())?;
         match service::restart() {
@@ -86,6 +92,10 @@ pub async fn run(paths: &Paths, options: Options) -> Result<(), String> {
         if let Some(fix) = check.fix {
             println!("  {:<11} {fix}", "");
         }
+    }
+    let catalog = catalog_line(paths, &config, &sports);
+    if !catalog.is_empty() {
+        println!("{catalog}");
     }
     println!("{}", hours_line(&config));
     let (items, counts) = sports.items(10);
@@ -166,6 +176,54 @@ async fn change(paths: &Paths, config: &mut Config, plex: &Plex, owner_token: Op
     Ok(())
 }
 
+/// Keeps the owner's ThePornDB key once the catalog accepts it, or forgets it, and makes every adult file research could
+/// not identify due at once.
+async fn change_catalog(paths: &Paths, config: &Config, options: &Options) -> Result<(), String> {
+    if options.no_theporndb {
+        match std::fs::remove_file(paths.catalog_key()) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(error.to_string()),
+            _ => println!("Research no longer asks {}.\n", super::catalog::NAME),
+        }
+        return Ok(());
+    }
+    let Some(file) = &options.theporndb_key_file else { return Ok(()) };
+    let key = std::fs::read_to_string(file).map_err(|error| format!("{}: {error}", file.display()))?;
+    let key = key.trim();
+    if key.is_empty() {
+        return Err(format!("{} is empty; put the API key from {} in it.", file.display(), super::catalog::KEYS_PAGE));
+    }
+    let account = super::catalog::Catalog::new(key).account().await.map_err(|error| error.to_string())?;
+    write_private(&paths.catalog_key(), key.as_bytes()).map_err(|error| error.to_string())?;
+    let adult: Vec<String> = config.sports.libraries.iter().filter(|section| config.sports.kind_of(section) == crate::config::Kind::Adult).cloned().collect();
+    let store = Store::open(&paths.database()).map_err(|error| error.to_string())?;
+    let requeued = store.requeue_unidentified(&adult, super::work::REFUSED).map_err(|error| error.to_string())?;
+    println!("{} accepts the key of {account}. Research looks up adult files there first", super::catalog::NAME);
+    if requeued > 0 {
+        println!("and looks at the {requeued} it could not identify again on its next pass.\n");
+    } else {
+        println!("from now on.\n");
+    }
+    Ok(())
+}
+
+/// Where research's ThePornDB key stands, in a line, for a server with an adult library or a key.
+fn catalog_line(paths: &Paths, config: &Config, sports: &Sports) -> String {
+    let (set, state) = sports.catalog_state();
+    let adult = config.sports.libraries.iter().any(|section| config.sports.kind_of(section) == crate::config::Kind::Adult);
+    let name = super::catalog::NAME.to_lowercase();
+    match (set, state.account, state.problem) {
+        (true, Some(account), _) => format!("✓ {name:<11} Adult files are looked up there first, as {account}."),
+        (true, None, Some(problem)) => format!("✗ {name:<11} {problem}\n  {:<11} crucible-server research --theporndb-key-file <file>", ""),
+        (true, None, None) => format!("✓ {name:<11} A key is kept in {}.", paths.catalog_key().display()),
+        (false, _, _) if adult => format!(
+            "– {name:<11} Optional: adult files are found far more often with a free key from {}\n  {:<11} crucible-server research --theporndb-key-file <file>",
+            super::catalog::KEYS_PAGE,
+            ""
+        ),
+        (false, _, _) => String::new(),
+    }
+}
+
 /// The owner's undo and research-again asks from the command line.
 async fn take_back(options: &Options, config: &Config, plex: Plex, store: Arc<Store>, owner_token: Option<String>, paths: &Paths) -> Result<(), String> {
     let sections = match &owner_token {
@@ -207,6 +265,7 @@ async fn try_work(paths: &Paths, config: &Config, name: &str, kind: crate::confi
     let key = matches!(engine, Engine::Brave).then(|| std::fs::read_to_string(paths.search_key()).ok()).flatten();
     let web = Web::new(engine, key);
     let brain = Brain::with_stored_key(model.clone(), paths);
+    let catalog = std::fs::read_to_string(paths.catalog_key()).ok().map(|key| super::catalog::Catalog::new(&key));
     let work = super::work::Work::read(name);
     let started = Instant::now();
     println!("Researching {} as {} with {}...", work.cleaned, kind.name(), model.name);
@@ -217,22 +276,30 @@ async fn try_work(paths: &Paths, config: &Config, name: &str, kind: crate::confi
         Step::Thinking => {}
     };
     let today = crate::store::now().div_euclid(86_400);
-    let (record, took) = super::work::research_work(&brain, &web, kind, &work, "", "", today.max(days_from_civil(1970, 1, 2)), &printing)
-        .await
-        .map_err(|error| error.to_string())?;
+    let newest = today.max(days_from_civil(1970, 1, 2));
+    let (record, took) =
+        super::work::research_work(&brain, &web, catalog.as_ref(), kind, &work, name, "", "", newest, &printing).await.map_err(|error| error.to_string())?;
     println!("\n{}", serde_json::to_string_pretty(&record).unwrap_or_default());
     let desired = record.render();
     println!(
-        "\nPlex would show:\n  Title:   {}\n  Studio:  {}\n  Date:    {}\n  Sort:    {}\n  Cast:    {}\n  Poster:  {}\n\n{}",
+        "\nPlex would show:\n  Title:   {}\n  Studio:  {}\n  Date:    {}\n  Sort:    {}\n  Cast:    {}\n  Poster:  {}\n  Art:     {}\n\n{}",
         desired.title,
         desired.studio,
         desired.date,
         desired.title_sort,
         desired.cast.join(", "),
         desired.poster.as_deref().unwrap_or("none"),
+        desired.background.as_deref().unwrap_or("none"),
         desired.summary
     );
-    println!("\n{:.0} s, {} searches, {} pages, {} turns.", started.elapsed().as_secs_f64(), took.searches, took.reads, took.turns);
+    println!(
+        "\n{:.0} s, {} catalog searches, {} searches, {} pages, {} turns.",
+        started.elapsed().as_secs_f64(),
+        took.catalog_searches,
+        took.searches,
+        took.reads,
+        took.turns
+    );
     Ok(())
 }
 

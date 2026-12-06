@@ -304,6 +304,21 @@ impl Store {
         statement.query_row(params![name, format!("%/{escaped}")], sports_item_from).optional()
     }
 
+    /// Makes every file of `sections` that research could not identify due now, except those whose note begins with
+    /// `kept` (files refused for what they suggest), so a new source of facts looks at them at once; returns how many.
+    pub fn requeue_unidentified(&self, sections: &[String], kept: &str) -> rusqlite::Result<usize> {
+        if sections.is_empty() {
+            return Ok(0);
+        }
+        let marks = (0..sections.len()).map(|index| format!("?{}", index + 2)).collect::<Vec<_>>().join(", ");
+        let escaped = kept.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_");
+        let values: Vec<String> = std::iter::once(format!("{escaped}%")).chain(sections.iter().cloned()).collect();
+        self.lock().execute(
+            &format!("UPDATE sports_items SET next_try = 0 WHERE state = 'attention' AND note NOT LIKE ?1 ESCAPE '\\' AND section IN ({marks})"),
+            rusqlite::params_from_iter(values.iter()),
+        )
+    }
+
     /// Forgets every item of a library section.
     pub fn forget_sports_section(&self, section: &str) -> rusqlite::Result<usize> {
         self.lock().execute("DELETE FROM sports_items WHERE section = ?1", params![section])
@@ -422,6 +437,41 @@ fn sports_item_from(row: &rusqlite::Row<'_>) -> rusqlite::Result<SportsItem> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn requeues_unidentified_files_of_the_given_sections_but_not_refused_ones() {
+        let store = Store::in_memory().unwrap();
+        let row = |key: &str, section: &str, state: &str, note: &str| SportsItem {
+            rating_key: key.into(),
+            section: section.into(),
+            file: format!("/m/{key}.mp4"),
+            state: state.into(),
+            title: String::new(),
+            record: None,
+            applied: None,
+            note: note.into(),
+            tries: 2,
+            next_try: 9_999_999_999,
+            updated: 1,
+            seconds: 0,
+            searches: 0,
+            reads: 0,
+            original: None,
+        };
+        for item in [
+            row("1", "3", "attention", "The model could not identify it: only a date"),
+            row("2", "3", "attention", "Not researched, since something suggests someone in it is under 18: its name says x"),
+            row("3", "3", "matched", ""),
+            row("4", "5", "attention", "The model could not identify it"),
+        ] {
+            store.save_sports_item(&item).unwrap();
+        }
+        let refused = "Not researched, since something suggests someone in it is under 18";
+        assert_eq!(store.requeue_unidentified(&["3".to_string()], refused).unwrap(), 1);
+        let due = |key: &str| store.sports_item(key).unwrap().unwrap().next_try == 0;
+        assert!(due("1") && !due("2") && !due("3") && !due("4"));
+        assert_eq!(store.requeue_unidentified(&[], refused).unwrap(), 0);
+    }
 
     #[test]
     fn finds_an_item_by_its_file_name_or_key() {

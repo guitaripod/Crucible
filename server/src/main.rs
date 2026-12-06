@@ -98,6 +98,13 @@ enum Command {
         /// Search with Brave Search, using the key in this file. It is kept beside the config, readable only by this user.
         #[arg(long)]
         brave_key_file: Option<PathBuf>,
+        /// Look adult files up in ThePornDB first, by their fingerprint and name, with the API key in this file (a free
+        /// account's, from https://theporndb.net/user/api-tokens). It is kept beside the config, readable only by this user.
+        #[arg(long, value_name = "FILE")]
+        theporndb_key_file: Option<PathBuf>,
+        /// Stop asking ThePornDB and forget its key.
+        #[arg(long, conflicts_with = "theporndb_key_file")]
+        no_theporndb: bool,
         /// An Other Videos library to research, by name; repeat for more. Replaces the libraries chosen before.
         #[arg(long = "library")]
         libraries: Vec<String>,
@@ -196,9 +203,40 @@ async fn run(command: Command, paths: Paths) -> Result<(), String> {
             setup::model(&paths, setup::ModelOptions { url, name, key_file, context, assume_yes: yes }, off).await
         }
         Command::Serve => serve::run(&paths).await,
-        Command::Sports { searxng, brave_key_file, libraries, on, off, agree, schedule, kinds, try_name, try_kind, undo, undo_library, again } => {
-            let options =
-                sports::cli::Options { searxng, brave_key_file, libraries, on, off, agree, schedule, kinds, try_name, try_kind, undo, undo_library, again };
+        Command::Sports {
+            searxng,
+            brave_key_file,
+            theporndb_key_file,
+            no_theporndb,
+            libraries,
+            on,
+            off,
+            agree,
+            schedule,
+            kinds,
+            try_name,
+            try_kind,
+            undo,
+            undo_library,
+            again,
+        } => {
+            let options = sports::cli::Options {
+                searxng,
+                brave_key_file,
+                theporndb_key_file,
+                no_theporndb,
+                libraries,
+                on,
+                off,
+                agree,
+                schedule,
+                kinds,
+                try_name,
+                try_kind,
+                undo,
+                undo_library,
+                again,
+            };
             sports::cli::run(&paths, options).await
         }
         Command::Pair => {

@@ -10,7 +10,7 @@ use axum::extract::{ConnectInfo, DefaultBodyLimit, Path, Query, Request, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{delete, get, post};
+use axum::routing::{delete, get, post, put};
 use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -123,6 +123,7 @@ pub fn router(state: Shared) -> Router {
         .route("/sports", get(sports_status).put(sports_settings))
         .route("/sports/run", post(sports_run))
         .route("/sports/checks", post(sports_checks))
+        .route("/sports/catalog", put(sports_catalog_key).delete(sports_catalog_forget))
         .route("/sports/items/{rating_key}/card", get(sports_card))
         .route("/sports/items/{rating_key}/redo", post(sports_redo))
         .route("/sports/items/{rating_key}/undo", post(sports_undo))
@@ -518,6 +519,7 @@ async fn sports_status(State(state): State<Shared>, headers: HeaderMap) -> Resul
             "hour": clock.hour(),
         },
         "libraries": libraries,
+        "catalog": is_owner.then(|| catalog_view(&sports)),
         "model": sports.model().filter(|_| is_owner).map(|(name, host)| json!({"name": name, "host": host})),
         "status": status,
         "counts": counts,
@@ -589,6 +591,43 @@ async fn sports_settings(State(state): State<Shared>, headers: HeaderMap, Json(c
         "the owner changed sports research"
     );
     Ok(Json(json!({"on": updated.on, "libraries": updated.libraries, "agreed": updated.agreed_to_engine()})))
+}
+
+/// Where the owner's ThePornDB key stands, for the owner's screens.
+fn catalog_view(sports: &Sports) -> Value {
+    let (set, state) = sports.catalog_state();
+    json!({
+        "name": crate::sports::catalog::NAME,
+        "set": set,
+        "account": state.account,
+        "problem": state.problem,
+        "keysPage": crate::sports::catalog::KEYS_PAGE,
+    })
+}
+
+#[derive(Deserialize)]
+struct CatalogKey {
+    key: String,
+}
+
+/// The owner gives research their ThePornDB API key; it is kept once the catalog accepts it, and every adult file
+/// research could not identify is looked at again.
+async fn sports_catalog_key(State(state): State<Shared>, headers: HeaderMap, Json(body): Json<CatalogKey>) -> Result<Json<Value>, ApiError> {
+    owner(&state, &headers).await?;
+    let sports = sports(&state)?;
+    if body.key.trim().is_empty() {
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "catalog_key", "The key is empty."));
+    }
+    sports.set_catalog_key(Some(&body.key)).await.map_err(|error| ApiError::new(StatusCode::BAD_REQUEST, "catalog_refused", error))?;
+    Ok(Json(catalog_view(&sports)))
+}
+
+/// The owner stops research asking ThePornDB; its key is forgotten.
+async fn sports_catalog_forget(State(state): State<Shared>, headers: HeaderMap) -> Result<Json<Value>, ApiError> {
+    owner(&state, &headers).await?;
+    let sports = sports(&state)?;
+    sports.set_catalog_key(None).await.map_err(|error| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "config", error))?;
+    Ok(Json(catalog_view(&sports)))
 }
 
 /// The owner asks the server to look at the libraries now.

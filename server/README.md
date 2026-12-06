@@ -107,7 +107,12 @@ the event's artwork, and does it again on its own whenever a new file arrives. Y
 
 - **Sports**: each file is researched as an event, with its card, and every part of an event is titled alike.
 - **Adult**: each film or scene is researched for its title, studio, performers, release date and cover, through your
-  own model and the search engine you chose. The summary is a neutral, non-graphic listing. A file whose name
+  own model and the search engine you chose. Give research a free [ThePornDB](https://theporndb.net) API key and it
+  looks each file up there first: by its fingerprint (the oshash Stash uses, read from the file's first and last 64 KB),
+  then by the model's catalog searches (the release name, the site with the date, a performer with the title), with the
+  web only for what the catalog lacks. Adult studios' own pages sit behind age gates and scripts a plain page reader
+  cannot pass, so without the catalog many files stay unidentified; with it, every one research could not identify is
+  looked at again at once. The summary is a neutral, non-graphic listing. A file whose name
   suggests someone under 18 is not researched; after research, every sentence of the record and of the pages read that
   mentions a young age, minors, school or a birth date is judged by your model against the work's cast and date (a
   site's age gate is not counted), and a work any sentence counts against is not written. The same check covers a file
@@ -138,6 +143,8 @@ crucible-server research                                                     # e
 crucible-server research --searxng http://127.0.0.1:8888 --library Sports --kind Sports=sports --agree --on
 crucible-server research --try "UFC 334 Prelims 1080p WEB-DL H264-FBB.mp4"       # research one name, write nothing
 crucible-server research --try "01 - Wings of Liberty - The Deal.mkv" --as general
+crucible-server research --theporndb-key-file ~/theporndb-key                    # adult files: ThePornDB first
+crucible-server research --try "/media/Adult/Site.24.05.17.Jane.Doe.mp4" --as adult # a path is fingerprinted too
 crucible-server research --undo "UFC 334 Prelims 1080p WEB-DL H264-FBB.mp4"      # take one file back
 crucible-server research --undo-library Sports                                    # take a whole library back
 crucible-server research --again "UFC 334 Prelims 1080p WEB-DL H264-FBB.mp4"     # research it again

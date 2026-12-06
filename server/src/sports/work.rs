@@ -10,8 +10,9 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+use super::catalog::{self, Catalog, Entry};
 use super::record::{parse_date, Desired};
-use super::research::{investigate, Step, Took};
+use super::research::{investigate, CatalogUse, Step, Took};
 use super::web::Web;
 use crate::brain::Brain;
 use crate::config::Kind;
@@ -45,8 +46,10 @@ static SPACES: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s+").expect("spa
 pub const REFUSED: &str = "Not researched, since something suggests someone in it is under 18";
 /// Names and sources that mark a file in a general library as adult, so it is held to the same check.
 static ADULT_MARK: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)\bxxx\b|iafd\.com|data18\.com|adultempire\.com|aebn\.(?:com|net)|adultfilmdatabase\.com|freeones\.com|pornhub\.com|brazzers\.com")
-        .expect("adult mark pattern")
+    Regex::new(
+        r"(?i)\bxxx\b|iafd\.com|data18\.com|adultempire\.com|aebn\.(?:com|net)|adultfilmdatabase\.com|freeones\.com|pornhub\.com|brazzers\.com|theporndb\.net",
+    )
+    .expect("adult mark pattern")
 });
 
 /// This year, by the clock.
@@ -184,6 +187,7 @@ pub struct WorkRecord {
     pub genres: Vec<String>,
     pub summary: String,
     pub poster_url: Option<String>,
+    pub background_url: Option<String>,
     pub sources: Vec<String>,
     pub confidence: String,
     pub notes: String,
@@ -226,6 +230,27 @@ Rules:
 - date is the release date as YYYY-MM-DD when a page gives it; otherwise leave it empty and give year.
 - Keep tool calls purposeful: at most six searches and six page reads. Never repeat a search.";
 
+const ADULT_WITH_CATALOG: &str = "You identify adult films and scenes in a private Plex library that belongs to an adult, and research them, so the library can show proper titles, studios, performers, release dates, descriptions and artwork. This is ordinary catalog work, like a film database's.
+
+You get one file name with the library and folder it is in, and what ThePornDB, an adult film catalog, knows of the file's fingerprint. Work like a careful researcher:
+1. Read the name and folder. Release names carry the studio or site, the release date (often as YY.MM.DD, or M-DD-YY on old site rips), performers' names, the scene's or movie's title, a scene number and technical words you ignore. A folder often names the site, a performer or the movie. A site is often written as its initials or run together: btaw is Big Tits At Work, BigTitsInSports is Big Tits In Sports. Spell it out.
+2. When the fingerprint matched, that entry is the file unless its name plainly says otherwise: write the record from it.
+3. Otherwise ask ThePornDB with catalog_search: first give parse the file name (with the folder's site or performer when the name alone says little), then the site spelled out with the date the name carries, or a performer with words of the title, and kind movie for a file that holds a whole movie or one of its scenes. An entry whose site, date, performers or title agree with the name and folder identifies the file.
+4. Only when the catalog has nothing that fits, search the web, preferring the studio's own site and IAFD, Data18, Adult Empire, AEBN, Adult Film Database and FreeOnes, and read a page that confirms the title, the studio, the performers and the release date.
+5. Artwork: take the poster and background of the catalog entry, or the cover or still from a page you read. Give an image address only if an entry or a page lists it.
+6. Call submit once with the record.
+
+Rules:
+- State only what the catalog, search results or pages showed. If you cannot identify the file, submit with identified false and say why in notes.
+- A catalog entry counts as a page you read: put its page address in sources.
+- Everyone in it must be an adult. If anything you read says anyone in it was under 18, stop and submit with identified false, saying so in notes.
+- title is the scene's or movie's own title. series is the movie a scene belongs to, or the site's series for a scene released on its own; leave it empty for a movie that stands alone.
+- part is the scene number, such as \"Scene 2\", when the file holds one scene of a movie.
+- studio is the site or studio that released it. people are the performers, by their stage names. genres are one to three broad categories.
+- summary is one or two sentences describing the scene or movie in neutral, non-graphic words, as a catalog listing would; never copy a description that is explicit, no em dashes.
+- date is the release date as YYYY-MM-DD when the catalog or a page gives it; otherwise leave it empty and give year.
+- Keep tool calls purposeful: at most six catalog searches, six web searches and six page reads. Never repeat a search.";
+
 fn submit() -> Value {
     tool(
         "submit",
@@ -242,6 +267,7 @@ fn submit() -> Value {
             "genres": {"type": "array", "items": {"type": "string"}},
             "summary": {"type": "string"},
             "poster_url": {"type": ["string", "null"]},
+            "background_url": {"type": ["string", "null"], "description": "A wide still, when a catalog entry or page offers one"},
             "sources": {"type": "array", "items": {"type": "string"}, "description": "Addresses of the pages that confirm the facts"},
             "confidence": {"type": "string", "enum": ["high", "medium", "low"]},
             "notes": {"type": "string"}},
@@ -364,19 +390,53 @@ impl WorkRecord {
             collections: if self.series.is_empty() { Vec::new() } else { vec![self.series.clone()] },
             cast: self.people.clone(),
             poster: self.poster_url.clone(),
-            background: None,
+            background: self.background_url.clone(),
         }
     }
 }
 
-/// Researches the file `work` names in a library of `kind`. `newest` is the last day (days since 1970) the work can have
-/// come out, from when Plex added the file, and `added` the same day written out for the model.
+/// What the catalog knows of the file at `path` by its fingerprint: nothing when the file cannot be read from here (a
+/// server in a container that does not see Plex's folders) or the catalog does not know it.
+async fn fingerprinted(catalog: &Catalog, path: &str, step: &(dyn Fn(Step) + Send + Sync)) -> Result<Vec<Entry>, super::research::ResearchError> {
+    let file = std::path::PathBuf::from(path);
+    let Ok(Ok(oshash)) = tokio::task::spawn_blocking(move || catalog::oshash(&file)).await else { return Ok(Vec::new()) };
+    step(Step::Searching(format!("{} · fingerprint {oshash}", catalog::NAME)));
+    match catalog.by_fingerprint(&oshash).await {
+        Ok(found) => Ok(found),
+        Err(catalog::CatalogError::Busy) => {
+            Err(super::research::ResearchError::SearchBusy { reason: catalog::CatalogError::Busy.to_string(), engines: vec![catalog::NAME.to_string()] })
+        }
+        Err(error) => {
+            tracing::warn!(%error, "could not ask the catalog for a fingerprint");
+            Ok(Vec::new())
+        }
+    }
+}
+
+/// What the model is told of the catalog's fingerprint match, after the file's own brief.
+fn fingerprint_brief(found: &[Entry]) -> String {
+    match found {
+        [] => format!("{} does not know this file's fingerprint, so find it by its name.", catalog::NAME),
+        _ => format!(
+            "{} knows this exact file by its fingerprint:\n{}",
+            catalog::NAME,
+            serde_json::to_string_pretty(&catalog::entries_for_model(found)["entries"]).unwrap_or_default()
+        ),
+    }
+}
+
+/// Researches the file `work` names in a library of `kind`, at `path` on this machine. `newest` is the last day (days
+/// since 1970) the work can have come out, from when Plex added the file, and `added` the same day written out for the
+/// model. An adult file is looked up in the catalog first when the owner gave it a key: by its fingerprint, then by
+/// the model's catalog searches, with the web for what the catalog lacks.
 #[allow(clippy::too_many_arguments)]
 pub async fn research_work(
     brain: &Brain,
     web: &Web,
+    catalog: Option<&Catalog>,
     kind: Kind,
     work: &Work,
+    path: &str,
     library: &str,
     added: &str,
     newest: i64,
@@ -389,13 +449,29 @@ pub async fn research_work(
             return Ok((WorkRecord::refused(&format!("its name says \"{hint}\"")), Took::default()));
         }
     }
-    let system = if adult { ADULT } else { GENERAL };
-    let (mut record, took) = investigate(brain, web, system, work.brief(library, added), &submit(), step, |call: &ToolCall, seen, sent_back| {
+    let catalog = catalog.filter(|_| adult);
+    let mut brief = work.brief(library, added);
+    let catalog_use = match catalog {
+        Some(catalog) => {
+            let known = fingerprinted(catalog, path, step).await?;
+            brief = format!("{brief}\n{}", fingerprint_brief(&known));
+            Some(CatalogUse { catalog, known })
+        }
+        None => None,
+    };
+    let system = match (adult, catalog_use.is_some()) {
+        (true, true) => ADULT_WITH_CATALOG,
+        (true, false) => ADULT,
+        (false, _) => GENERAL,
+    };
+    let (mut record, took) = investigate(brain, web, catalog_use, system, brief, &submit(), step, |call: &ToolCall, seen, sent_back| {
         let mut record: WorkRecord =
             serde_json::from_value(call.arguments.clone()).map_err(|error| vec![format!("The record does not match the schema: {error}.")])?;
         record.settle(work);
-        if record.poster_url.as_ref().is_some_and(|url| !seen.images.contains(url)) {
-            record.poster_url = None;
+        for artwork in [&mut record.poster_url, &mut record.background_url] {
+            if artwork.as_ref().is_some_and(|url| !seen.images.contains(url)) {
+                *artwork = None;
+            }
         }
         let problems = record.problems(&seen.known, newest);
         if problems.is_empty() {
@@ -413,7 +489,14 @@ pub async fn research_work(
     .await?;
     if record.identified && (adult || record.looks_adult()) {
         step(Step::Checking);
-        let mentions = super::ages::mentions(&record, &took.texts);
+        let cited: Vec<(String, String)> = took
+            .catalog
+            .iter()
+            .filter(|(page, _)| record.sources.iter().any(|source| super::research::seen_source(&[page.clone()].into(), source)))
+            .cloned()
+            .collect();
+        let read: Vec<(String, String)> = took.texts.iter().cloned().chain(cited).collect();
+        let mentions = super::ages::mentions(&record, &read);
         tracing::info!(file = %work.file_name, sentences = mentions.len(), "checking what the pages say of ages");
         if let Some(hint) = super::ages::judged(brain, &record, &mentions).await.map_err(super::research::ResearchError::Model)? {
             record = WorkRecord::refused(&hint);
@@ -501,6 +584,94 @@ mod tests {
         alone.settle(&Work::read("!!Young Harlots In London - sc1 400p.mkv"));
         assert_eq!(alone.render().title, "Young Harlots In London · Scene 1");
         assert!(alone.render().title_sort.starts_with("Young Harlots In London 2009-06-01 001"));
+    }
+
+    fn call(name: &str, arguments: Value) -> Value {
+        json!({"choices": [{"message": {"content": "", "reasoning_content": "thinking", "tool_calls": [{"id": format!("c-{name}"), "type": "function", "function": {"name": name, "arguments": arguments.to_string()}}]}}]})
+    }
+
+    fn catalog_record() -> Value {
+        json!({"identified": true, "title": "Office Hours", "studio": "Big Tits At Work", "date": "2024-05-17", "people": ["Jane Doe", "John Smith"],
+            "genres": ["Office"], "summary": "Jane Doe stays late at the office.", "poster_url": "https://cdn.theporndb.net/poster.jpg",
+            "background_url": "https://cdn.theporndb.net/bg.jpg", "sources": ["https://theporndb.net/scenes/brazzers-office-hours"], "confidence": "high"})
+    }
+
+    async fn model(answer: impl Fn(usize, &Value) -> Value + Send + Sync + 'static) -> (Brain, crate::brain::testing::Service) {
+        use std::sync::Arc;
+        let service = crate::brain::testing::start(
+            &["bolt"],
+            Arc::new(move |received: &[crate::brain::testing::Received]| (200, Vec::new(), answer(received.len(), &received.last().unwrap().body))),
+        )
+        .await;
+        let brain = Brain::new(crate::config::Model { url: service.url.clone(), name: "bolt".into(), context: 65_536 });
+        (brain, service)
+    }
+
+    fn web() -> Web {
+        Web::new(super::super::web::Engine::Searxng { url: "http://127.0.0.1:9".into() }, None)
+    }
+
+    #[tokio::test]
+    async fn a_fingerprinted_file_is_written_from_its_catalog_entry() {
+        let (url, asked) = super::super::catalog::tests::catalog("good").await;
+        let catalog = Catalog::at(&url, "good");
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("6-07-01c.mp4");
+        std::fs::write(&file, (0..300_000u32).map(|i| ((i * 31 + 7) % 251) as u8).collect::<Vec<_>>()).unwrap();
+        let path = file.to_string_lossy().to_string();
+        let (brain, service) = model(|_, _| call("submit", catalog_record())).await;
+        let work = Work::read(&path);
+        let (record, took) = research_work(&brain, &web(), Some(&catalog), Kind::Adult, &work, &path, "Holy Grail", "", i64::MAX, &|_| {}).await.unwrap();
+        assert!(record.identified);
+        assert_eq!(record.poster_url.as_deref(), Some("https://cdn.theporndb.net/poster.jpg"));
+        assert_eq!(record.render().background.as_deref(), Some("https://cdn.theporndb.net/bg.jpg"));
+        assert_eq!((took.turns, took.searches, took.catalog_searches), (1, 0, 0));
+        assert!(asked.lock().unwrap().contains(&"hash scenes 6be055c538b1ae32".to_string()));
+        let sent = service.received.lock().unwrap().clone();
+        let first = sent[0].body["messages"].to_string();
+        assert!(first.contains("knows this exact file by its fingerprint") && first.contains("brazzers-office-hours"));
+        let tools: Vec<String> = sent[0].body["tools"].as_array().unwrap().iter().map(|tool| tool["function"]["name"].as_str().unwrap().to_string()).collect();
+        assert_eq!(tools, vec!["catalog_search", "web_search", "read_page", "submit"]);
+    }
+
+    #[tokio::test]
+    async fn a_file_the_catalog_does_not_fingerprint_is_found_by_a_catalog_search() {
+        let (url, asked) = super::super::catalog::tests::catalog("good").await;
+        let catalog = Catalog::at(&url, "good");
+        let (brain, service) = model(|turn, _| match turn {
+            1 => call("catalog_search", json!({"site": "Big Tits At Work", "date": "2024-05-17"})),
+            _ => call("submit", catalog_record()),
+        })
+        .await;
+        let path = "/nowhere/btaw.24.05.17.jane.doe.mp4";
+        let mut steps = Vec::new();
+        let seen = std::sync::Mutex::new(&mut steps);
+        let (record, took) = research_work(&brain, &web(), Some(&catalog), Kind::Adult, &Work::read(path), path, "Holy Grail", "", i64::MAX, &|step| {
+            seen.lock().unwrap().push(step)
+        })
+        .await
+        .unwrap();
+        assert!(record.identified && record.sources == vec!["https://theporndb.net/scenes/brazzers-office-hours"]);
+        assert_eq!((took.turns, took.catalog_searches), (2, 1));
+        assert!(asked.lock().unwrap().iter().any(|line| line == "search site=Big Tits At Work&date=2024-05-17&per_page=8"));
+        assert!(!asked.lock().unwrap().iter().any(|line| line.starts_with("hash")));
+        assert!(steps.contains(&Step::Searching("ThePornDB · Big Tits At Work 2024-05-17".into())));
+        let first = service.received.lock().unwrap()[0].body["messages"].to_string();
+        assert!(first.contains("does not know this file's fingerprint"));
+    }
+
+    #[tokio::test]
+    async fn a_general_file_never_asks_the_catalog() {
+        let (url, asked) = super::super::catalog::tests::catalog("good").await;
+        let catalog = Catalog::at(&url, "good");
+        let (brain, service) =
+            model(|_, _| call("submit", json!({"identified": false, "title": "", "summary": "", "sources": [], "confidence": "low", "notes": "unknown"})))
+                .await;
+        let path = "/media/Game Cinematics/StarCraft II/The Deal.mkv";
+        research_work(&brain, &web(), Some(&catalog), Kind::General, &Work::read(path), path, "Game Cinematics", "", i64::MAX, &|_| {}).await.unwrap();
+        assert!(asked.lock().unwrap().is_empty());
+        let tools = service.received.lock().unwrap()[0].body["tools"].to_string();
+        assert!(!tools.contains("catalog_search"));
     }
 
     #[test]
