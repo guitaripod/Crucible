@@ -279,7 +279,7 @@ struct CompanionSegments: Decodable, Sendable {
 }
 
 /// What `/hello` says about the server.
-package struct CompanionHello: Decodable, Sendable {
+package struct CompanionHello: Decodable, Equatable, Sendable {
     package let protocolVersion: Int
     package let name: String
     package let version: String
@@ -637,6 +637,28 @@ package struct CompanionClient: Sendable {
     package func sports() async throws(CompanionError) -> SportsReport {
         try await onFirstHost(timeout: 30) { connection throws(CompanionError) in
             try await connection.send("GET", "sports", body: Nothing?.none, headers: headers)
+        }
+    }
+
+    /// What the server has been doing and keeps; a server from before 0.9.0 answers 404.
+    package func overview() async throws(CompanionError) -> CompanionOverview {
+        try await onFirstHost(timeout: 10) { connection throws(CompanionError) in
+            try await connection.send("GET", "overview", body: Nothing?.none, headers: headers)
+        }
+    }
+
+    /// The devices paired with the server, oldest first.
+    package func devices() async throws(CompanionError) -> [CompanionDevice] {
+        let answer: CompanionDevices = try await onFirstHost(timeout: 10) { connection throws(CompanionError) in
+            try await connection.send("GET", "devices", body: Nothing?.none, headers: headers)
+        }
+        return answer.devices
+    }
+
+    /// Unpairs a device: this one, or another when the person owns the server.
+    package func removeDevice(id: String) async throws(CompanionError) {
+        try await onFirstHost(timeout: 10) { connection throws(CompanionError) in
+            try await connection.sendExpectingNothing("DELETE", "devices/\(id)", headers: headers)
         }
     }
 
