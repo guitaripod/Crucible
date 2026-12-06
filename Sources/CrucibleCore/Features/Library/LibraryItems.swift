@@ -41,7 +41,7 @@ package struct LibraryPoster: Equatable, Sendable {
             self.init(
                 posterPath: item.thumb ?? item.grandparentThumb,
                 of: item,
-                title: item.title,
+                title: item.shownTitle,
                 subtitle: year,
                 placeholderIcon: kind.placeholderIcon,
                 progress: progress > 0 ? progress : nil,
@@ -52,7 +52,7 @@ package struct LibraryPoster: Equatable, Sendable {
             self.init(
                 posterPath: item.thumb ?? item.grandparentThumb,
                 of: item,
-                title: item.title,
+                title: item.shownTitle,
                 subtitle: year,
                 placeholderIcon: kind.placeholderIcon,
                 unwatchedCount: unwatched > 0 ? unwatched : nil

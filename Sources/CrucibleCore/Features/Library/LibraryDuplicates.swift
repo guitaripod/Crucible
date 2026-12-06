@@ -62,7 +62,11 @@ package enum LibraryDuplicates {
 
     /// What tells a copy apart in a menu: its format, picture size and folder ("MP4 · 1080p · 2001").
     package static func label(of item: PlexMetadata) -> String {
-        let media = item.Media?.first
+        label(of: item.Media?.first) ?? item.title
+    }
+
+    /// What tells one version of a title apart: its format, picture size and folder, or nil when the server says none of them.
+    package static func label(of media: PlexMedia?) -> String? {
         var parts: [String] = []
         if let container = media?.container, !container.isEmpty { parts.append(container == "mpeg" ? "MPG" : container.uppercased()) }
         if let height = media?.height, height > 0 { parts.append(height >= 2000 ? "4K" : "\(height)p") }
@@ -70,23 +74,29 @@ package enum LibraryDuplicates {
             let folder = URL(fileURLWithPath: file).deletingLastPathComponent().lastPathComponent
             if !folder.isEmpty, folder != "/" { parts.append(folder) }
         }
-        return parts.isEmpty ? item.title : parts.joined(separator: " · ")
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
-    private static func isMatched(_ guid: String) -> Bool {
-        !(guid.hasPrefix("local://") || guid.contains("agents.none") || guid.hasPrefix("com.plexapp.agents.none"))
-    }
-
-    private static func rank(_ item: PlexMetadata) -> (Int, Int, Int, Int) {
-        let media = item.Media?.first
-        let height = media?.height ?? 0
-        let container = switch media?.container?.lowercased() {
+    /// How well a version plays anywhere: the larger picture, then a container every client plays directly, then the higher
+    /// bitrate.
+    package static func quality(of media: PlexMedia?) -> (Int, Int, Int) {
+        let container = switch media?.containerName {
         case "mp4", "m4v", "mov": 3
         case "mkv": 2
         case "ts", "webm": 1
         default: 0
         }
+        return (media?.height ?? 0, container, media?.bitrate ?? 0)
+    }
+
+    /// Whether `guid` names a match an agent made, not a file the server only knows by itself.
+    package static func isMatched(_ guid: String) -> Bool {
+        !(guid.hasPrefix("local://") || guid.contains("agents.none") || guid.hasPrefix("com.plexapp.agents.none"))
+    }
+
+    private static func rank(_ item: PlexMetadata) -> (Int, Int, Int, Int) {
+        let (height, container, bitrate) = quality(of: item.Media?.first)
         let watched = (item.viewOffset ?? 0) > 0 || (item.viewCount ?? 0) > 0 ? 1 : 0
-        return (height, container, media?.bitrate ?? 0, watched)
+        return (height, container, bitrate, watched)
     }
 }

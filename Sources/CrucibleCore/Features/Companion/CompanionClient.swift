@@ -732,6 +732,24 @@ package struct CompanionClient: Sendable {
         }
     }
 
+    /// The paired Crucible Server's client, as the person signed in to Plex on this device, or nil when none is paired.
+    package static func paired() -> CompanionClient? {
+        guard let server = CompanionStore.current(), let token = ServerBootstrap.connection()?.authToken else { return nil }
+        return CompanionClient(server: server, plexToken: token)
+    }
+
+    private struct ResearchStates: Decodable {
+        let items: [ResearchState]
+    }
+
+    /// What research made of every file of one library, for the owner's clean-up; a server from before 0.11.0 answers 404.
+    package func researchStates(library: String) async throws(CompanionError) -> [ResearchState] {
+        let answer: ResearchStates = try await onFirstHost(timeout: 30) { connection throws(CompanionError) in
+            try await connection.send("GET", "sports/libraries/\(library)/items", body: Nothing?.none, headers: headers)
+        }
+        return answer.items
+    }
+
     /// The owner takes research back from every file of a library; the server goes on after answering.
     package func undoSports(library: String) async throws(CompanionError) {
         try await onFirstHost(timeout: 15) { connection throws(CompanionError) in

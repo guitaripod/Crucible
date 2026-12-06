@@ -72,6 +72,12 @@ package enum PlexEndpoint: Sendable {
     case artwork(ratingKey: String, kind: ArtworkKind)
     case selectArtwork(ratingKey: String, kind: ArtworkKind, url: String)
     case deleteItem(ratingKey: String)
+    /// Folds `others` into `ratingKey` as further versions of one title.
+    case mergeItems(ratingKey: String, others: [String])
+    /// Parts a title's versions into a title each.
+    case splitItem(ratingKey: String)
+    /// Deletes one version's files of a title that has more than one.
+    case deleteMedia(ratingKey: String, mediaId: Int)
     case terminateSession(sessionId: String, reason: String)
     case activities
     case cancelActivity(uuid: String)
@@ -145,9 +151,9 @@ package enum PlexEndpoint: Sendable {
     var method: String {
         switch self {
         case .analyzeSection, .emptyTrash, .refreshItem, .analyzeItem, .match, .unmatch, .editFields, .selectArtwork,
-             .updaterCheck, .updaterApply, .setItemPreferences, .setLabels:
+             .updaterCheck, .updaterApply, .setItemPreferences, .setLabels, .mergeItems, .splitItem:
             return "PUT"
-        case .deleteItem, .cancelActivity, .deleteHistoryEntry, .deleteRecordingRule, .cancelRecording:
+        case .deleteItem, .deleteMedia, .cancelActivity, .deleteHistoryEntry, .deleteRecordingRule, .cancelRecording:
             return "DELETE"
         case .requestPin, .switchHomeUser:
             return "POST"
@@ -274,6 +280,12 @@ package enum PlexEndpoint: Sendable {
             return "/library/metadata/\(ratingKey)/\(kind.selectPath)"
         case .deleteItem(let ratingKey):
             return "/library/metadata/\(ratingKey)"
+        case .mergeItems(let ratingKey, _):
+            return "/library/metadata/\(ratingKey)/merge"
+        case .splitItem(let ratingKey):
+            return "/library/metadata/\(ratingKey)/split"
+        case .deleteMedia(let ratingKey, let mediaId):
+            return "/library/metadata/\(ratingKey)/media/\(mediaId)"
         case .terminateSession:
             return "/status/sessions/terminate"
         case .activities:
@@ -475,6 +487,8 @@ package enum PlexEndpoint: Sendable {
                 }
         case .selectArtwork(_, _, let url):
             return [URLQueryItem(name: "url", value: url)]
+        case .mergeItems(_, let others):
+            return [URLQueryItem(name: "ids", value: others.joined(separator: ","))]
         case .setLabels(_, let ratingKey, let type, let labels):
             return [URLQueryItem(name: "type", value: "\(type)"), URLQueryItem(name: "id", value: ratingKey)]
                 + labels.enumerated().flatMap { index, label in

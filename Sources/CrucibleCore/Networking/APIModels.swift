@@ -783,6 +783,13 @@ extension PlexMetadata {
     /// Whether a playlist can hold it: a film, an episode, or a season or show standing for its episodes.
     package var isPlaylistable: Bool { ["movie", "episode", "season", "show"].contains(mediaType) }
 
+    /// The title, or for a file the server lists with an empty one, its file's name without the extension.
+    package var shownTitle: String {
+        guard title.allSatisfy(\.isWhitespace), let file = Media?.first?.Part?.first?.file else { return title }
+        let name = file.split(whereSeparator: { $0 == "/" || $0 == "\\" }).last.map(String.init) ?? file
+        return (name as NSString).deletingPathExtension
+    }
+
     package var posterPath: String? { thumb ?? composite }
     var backdropPath: String? { art }
     package var showName: String? { grandparentTitle }
@@ -915,9 +922,17 @@ package struct PlexDirectory: Decodable, Sendable {
     package let type: String?
     package let title: String?
     package let hidden: Int?
+    /// The agent that matches the library's titles, such as `tv.plex.agents.movie`, or `tv.plex.agents.none` for none.
+    package let agent: String?
 
     /// Plex marks a library 1 to leave it off Home and 2 to leave it off Home and global search.
     var isHiddenFromHome: Bool { (hidden ?? 0) > 0 }
+
+    /// Whether an agent matches the library's titles, so a title it could not match stands out.
+    package var matchesTitles: Bool {
+        guard let agent, !agent.isEmpty else { return false }
+        return !agent.hasSuffix(".none") && !agent.hasSuffix("agents.none")
+    }
 }
 
 package struct PlexResource: Decodable, Sendable {

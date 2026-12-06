@@ -166,8 +166,7 @@ package enum PreviouslyOnRequest {
 
     /// The paired server's client, as the person signed in to Plex on this device.
     package static func client() -> CompanionClient? {
-        guard let server = CompanionStore.current(), let token = ServerBootstrap.connection()?.authToken else { return nil }
-        return CompanionClient(server: server, plexToken: token)
+        CompanionClient.paired()
     }
 
     /// Where an Apple TV looks for Crucible Server before it knows one: beside the Plex server it uses, when that is on

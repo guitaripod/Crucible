@@ -7,6 +7,9 @@ package enum ConnectionError {
         if let apiError = error as? APIError, let description = apiError.errorDescription {
             return description
         }
+        if let companionError = error as? CompanionError {
+            return companionError.message
+        }
         guard let urlError = error as? URLError else {
             return error.localizedDescription
         }

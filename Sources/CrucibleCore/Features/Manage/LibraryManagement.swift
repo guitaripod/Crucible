@@ -198,6 +198,24 @@ package enum LibraryManagement {
         await api.invalidateCache()
     }
 
+    /// Folds `others` into `ratingKey`, which keeps its watch state, as further versions of one title.
+    package static func merge(_ others: [String], into ratingKey: String, api: APIClient) async throws {
+        guard !others.isEmpty else { return }
+        try await perform(.mergeItems(ratingKey: ratingKey, others: others), api: api)
+        await api.invalidateCache()
+    }
+
+    package static func split(ratingKey: String, api: APIClient) async throws {
+        try await perform(.splitItem(ratingKey: ratingKey), api: api)
+        await api.invalidateCache()
+    }
+
+    /// Deletes one version's files of a title that keeps others.
+    package static func deleteVersion(_ mediaId: Int, of ratingKey: String, api: APIClient) async throws {
+        try await perform(.deleteMedia(ratingKey: ratingKey, mediaId: mediaId), api: api)
+        await api.invalidateCache()
+    }
+
     package static func stopStream(sessionId: String, reason: String, api: APIClient) async throws {
         try await perform(.terminateSession(sessionId: sessionId, reason: reason), api: api)
     }
