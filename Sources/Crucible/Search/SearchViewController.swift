@@ -12,6 +12,7 @@ final class SearchViewController: UICollectionViewController, UISearchResultsUpd
     private let api: APIClient
     private var dataSource: DataSource!
     private let searchController = UISearchController(searchResultsController: nil)
+    private var activatesFieldOnAppear = false
     private lazy var searchItem = VerticalBar.item(title: String(localized: "Search"), symbol: "magnifyingglass") { [weak self] in
         self?.activateSearchField()
     }
@@ -77,6 +78,10 @@ final class SearchViewController: UICollectionViewController, UISearchResultsUpd
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        if activatesFieldOnAppear {
+            activatesFieldOnAppear = false
+            activateSearchField()
+        }
         MidgarSignals.noteScreen("search", feature: true)
     }
 
@@ -389,9 +394,11 @@ final class SearchViewController: UICollectionViewController, UISearchResultsUpd
         updateSearchResults(for: searchController)
     }
 
-    /// Puts the cursor in the search field, for Command-F.
+    /// Puts the cursor in the search field, for Command-F. A screen still on its way into the window cannot take the
+    /// keyboard, so one asked before it has appeared takes it when it does.
     func activateSearchField() {
         loadViewIfNeeded()
+        guard view.window != nil else { return activatesFieldOnAppear = true }
         searchController.isActive = true
         DispatchQueue.main.async { [searchController] in
             searchController.searchBar.becomeFirstResponder()
