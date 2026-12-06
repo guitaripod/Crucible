@@ -24,10 +24,14 @@ extension HomeViewController {
         updateBarChrome()
         updateServerMenu()
         VerticalBar.observe(self) { (controller: HomeViewController) in controller.updateBarChrome() }
+        registerForTraitChanges([UITraitHorizontalSizeClass.self]) { (controller: HomeViewController, _: UITraitCollection) in
+            controller.updateBarChrome()
+        }
     }
 
     /// Where Home keeps its one-press actions: at the foot of a vertical bar, beside the server and Surprise Me menus at
-    /// the top, and in the navigation bar where the bars run across the screen.
+    /// the top, and in the navigation bar where the bars run across the screen. A window too narrow for the system's
+    /// sidebar has the button for its own on the leading side.
     func updateBarChrome() {
         let vertical = VerticalBar.isPresent(in: traitCollection)
         let clips = DemoMode.shared.isActive ? [] : [clipsItem]
@@ -35,6 +39,8 @@ extension HomeViewController {
         if HostedBrain.isAvailable, !vertical { top.append(whatToWatchItem) }
         top.append(surpriseMenuItem)
         navigationItem.rightBarButtonItems = top
+        let hasSidebar = (tabBarController as? TabBarController)?.homeSidebar.isAvailable == true
+        navigationItem.leftBarButtonItem = hasSidebar ? sidebarItem : nil
         let foot = (HostedBrain.isAvailable ? [whatToWatchItem] : []) + clips + [resumeItem]
         VerticalBar.show(vertical ? foot : nil, on: self)
     }

@@ -27,6 +27,9 @@ import UIKit
 ///   walk on a device in real use with `tonight=any`, since the choice otherwise holds until five in the morning.
 /// - `destination=<identifier>` selects any tab or sidebar entry by its identifier (`crucibleServer`, `you.watchlist`), and
 ///   `crucibleserver` opens Crucible Server's page on top of You, as Settings does.
+/// - `sidebar` opens the phone's sidebar over Home as its button does and `sidebar=close` shuts it; `sidebar=drag` pulls it
+///   open and `sidebar=push` pushes it shut the way a finger would, for the frame watch to time; `sidebar=<identifier>`
+///   follows one of its rows (`you.watchlist`, `library.2`, `crucibleServer`).
 /// - `dismiss` closes whatever is presented, and `snapshot=<name>` writes the window.
 /// - `statistics` opens Statistics (optionally `statistics=homeWeek`, `yearInReview`, `weeklyRecap`, `yearRecap` or
 ///   `tour` to arrive from that place), `journey` opens the guided path over it and `oneview` the shared One View sheet.
@@ -190,6 +193,8 @@ enum PhoneDebugWalk {
         case "tonight":
             guard let budget = step.argument.flatMap(TonightBudget.init(rawValue:)) else { return false }
             TonightBudgetStore.set(budget)
+        case "sidebar":
+            return sidebar(step.argument, on: tabBar)
         case "dismiss":
             return dismissTheTop(over: tabBar)
         case "snapshot":
@@ -260,6 +265,27 @@ enum PhoneDebugWalk {
                     self?.next()
                 }
             }
+        }
+    }
+
+    private static func sidebar(_ argument: String?, on tabBar: TabBarController) -> Bool {
+        let sidebar = tabBar.homeSidebar
+        switch argument {
+        case nil:
+            guard tabBar.open(.home) != nil else { return false }
+            sidebar.open()
+            return sidebar.headsOpen
+        case "close":
+            guard sidebar.headsOpen else { return false }
+            sidebar.close()
+            return true
+        case "drag":
+            guard tabBar.open(.home) != nil else { return false }
+            return sidebar.debugDrag(open: true, over: 0.3)
+        case "push":
+            return sidebar.debugDrag(open: false, over: 0.25)
+        case let identifier?:
+            return sidebar.debugFollow(identifier)
         }
     }
 

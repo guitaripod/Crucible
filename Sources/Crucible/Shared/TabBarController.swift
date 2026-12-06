@@ -42,6 +42,8 @@ final class TabBarController: UITabBarController {
     private lazy var liveNavigation = ContentNavigationController(rootViewController: LiveTVViewController(context: LiveTVGuide.Context(payload: payload), api: api))
     /// The window's player and the bar above the tab bar it shrinks into.
     private(set) lazy var miniPlayer = MiniPlayerDock(tabBar: self)
+    /// The sidebar a swipe pulls over Home where the window is too narrow for the system's.
+    private(set) lazy var homeSidebar = HomeSidebar(host: self, home: homeNavigation, libraries: libraries)
     private lazy var libraryTabMenu = LibraryTabMenu(title: String(localized: "Library")) { [weak self] in self?.libraryTabMenuContents() }
 
     /// `preloadsHome` hands Home the shelves the launch fetched; a window opened later passes false so Home loads its own.
@@ -90,10 +92,17 @@ final class TabBarController: UITabBarController {
             MainActor.assumeIsolated { self?.updateServerGroup() }
         }
         registerForTraitChanges([UITraitHorizontalSizeClass.self]) { (controller: TabBarController, _: UITraitCollection) in
+            controller.homeSidebar.widthChanged()
             guard #available(iOS 18.0, *) else { return }
             controller.updateTabsForWidth()
         }
         updateDownloadBadge()
+        homeSidebar.install()
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.homeSidebar.warm() }
     }
 
     override func viewIsAppearing(_ animated: Bool) {
@@ -390,6 +399,7 @@ final class TabBarController: UITabBarController {
 
     /// Leaving a tab from the keyboard also ends any typing there, so the keyboard does not stay up over the new tab.
     private func select(identifier: String) {
+        homeSidebar.leave()
         view.window?.endEditing(true)
         if #available(iOS 18.0, *), !tabs.isEmpty {
             guard let tab = uiTab(for: identifier) else { return }
@@ -447,6 +457,59 @@ final class TabBarController: UITabBarController {
         UIView.transition(with: view, duration: duration, options: .transitionCrossDissolve) {
             self.select(group, child: tab)
         }
+        updateWindowTitle()
+    }
+
+    // MARK: - Sidebar
+
+    /// Goes where a row of the phone's sidebar points while the sidebar slides away. A place with a tab of its own is
+    /// shown in that tab; a page of You or of Crucible Server opens on top of Home, so going back lands where the
+    /// sidebar was pulled out.
+    func follow(_ destination: SidebarOutline.Destination) {
+        leaveSidebar { [self] in go(to: destination) }
+    }
+
+    /// Starts the sidebar on its way out and does `go` on the next turn of the run loop, so the panel is already moving
+    /// while the screen it leaves for is built.
+    private func leaveSidebar(_ go: @escaping @MainActor () -> Void) {
+        homeSidebar.close()
+        DispatchQueue.main.async(execute: go)
+    }
+
+    private func go(to destination: SidebarOutline.Destination) {
+        switch destination {
+        case .home: break
+        case .search: activateSearch()
+        case .downloads: select(.downloads)
+        case .liveTV: _ = openLiveTV()
+        case .allLibraries: select(.library)
+        case .library(let id): showLibrary(id)
+        case .you(let shortcut): homeNavigation.pushViewController(shortcut.makeScreen(api: api), animated: true)
+        case .settings: homeNavigation.pushViewController(SettingsViewController(api: api), animated: true)
+        case .server: homeNavigation.pushViewController(CompanionViewController(), animated: true)
+        case .research:
+            let research = PreviouslyOnRequest.client().map { SportsResearchViewController(source: $0) }
+            homeNavigation.pushViewController(research ?? CompanionViewController(), animated: true)
+        }
+    }
+
+    /// The head of the sidebar opens You.
+    func followToYou() {
+        leaveSidebar { [self] in open(.you) }
+    }
+
+    /// The foot of the sidebar opens About Crucible on top of Home.
+    func followToAbout() {
+        leaveSidebar { [self] in homeNavigation.pushViewController(AboutViewController(), animated: true) }
+    }
+
+    private func showLibrary(_ sectionID: String) {
+        guard #available(iOS 18.0, *), let tab = tab(forIdentifier: Self.libraryIdentifier(sectionID)), let group = tab.parent else {
+            select(.library)
+            return
+        }
+        view.window?.endEditing(true)
+        select(group, child: tab)
         updateWindowTitle()
     }
 

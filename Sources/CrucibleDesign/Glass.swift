@@ -31,9 +31,11 @@ package enum Glass {
         return UIVisualEffectView(effect: UIBlurEffect(style: fallback))
     }
 
-    package static func concentricCorners(_ view: UIView, fallbackRadius: CGFloat) {
+    /// Rounds `view` to follow the corners of what holds it. A corner far from any of the container's is rounded by
+    /// `minimum`, when one is given.
+    package static func concentricCorners(_ view: UIView, fallbackRadius: CGFloat, minimum: CGFloat? = nil) {
         if isAvailable, #available(iOS 26.0, tvOS 26.0, *) {
-            view.cornerConfiguration = .corners(radius: .containerConcentric())
+            view.cornerConfiguration = .corners(radius: .containerConcentric(minimum: minimum))
         } else {
             view.layer.cornerRadius = fallbackRadius
             view.layer.cornerCurve = .continuous
