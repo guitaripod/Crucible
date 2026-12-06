@@ -1141,6 +1141,12 @@ impl Sports {
         (items, counts)
     }
 
+    /// What research made of every file of one library, for the owner's clean-up: a state per rating key, with the reason
+    /// for each file that needs a look, failed or was refused.
+    pub fn states_of(&self, section: &str) -> Vec<(String, String, String)> {
+        self.store.sports_states_in(section, super::work::REFUSED).unwrap_or_default()
+    }
+
     /// How many files research has written to or looked at, by library, so a library the owner took out can still be
     /// taken back.
     pub fn researched_per_library(&self) -> BTreeMap<String, i64> {

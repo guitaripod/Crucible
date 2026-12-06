@@ -298,6 +298,24 @@ impl Store {
         rows.collect()
     }
 
+    /// Every item of one section as its rating key, state and, for an item that needs a look, failed or was refused, the note
+    /// saying why; `refused` stands for an attention item whose note starts with `refused_prefix`.
+    pub fn sports_states_in(&self, section: &str, refused_prefix: &str) -> rusqlite::Result<Vec<(String, String, String)>> {
+        let connection = self.lock();
+        let mut statement = connection.prepare("SELECT rating_key, state, note FROM sports_items WHERE section = ?1 ORDER BY CAST(rating_key AS INTEGER)")?;
+        let rows = statement.query_map([section], |row| {
+            let key: String = row.get(0)?;
+            let mut state: String = row.get(1)?;
+            let note: String = row.get(2)?;
+            if state == "attention" && note.starts_with(refused_prefix) {
+                state = "refused".into();
+            }
+            let note = if matches!(state.as_str(), "attention" | "failed" | "refused") { note } else { String::new() };
+            Ok((key, state, note))
+        })?;
+        rows.collect()
+    }
+
     /// How many items of the chosen sections are in each state.
     pub fn sports_counts_among(&self, sections: &[String]) -> rusqlite::Result<Vec<(String, i64)>> {
         if sections.is_empty() {
@@ -485,6 +503,9 @@ mod tests {
             store.save_sports_item(&item).unwrap();
         }
         let refused = "Not researched, since something suggests someone in it is under 18";
+        let states = store.sports_states_in("3", refused).unwrap();
+        let shown: Vec<(&str, &str, bool)> = states.iter().map(|(key, state, note)| (key.as_str(), state.as_str(), note.is_empty())).collect();
+        assert_eq!(shown, vec![("1", "attention", false), ("2", "refused", false), ("3", "matched", true)]);
         assert_eq!(store.requeue_unidentified(&["3".to_string()], refused).unwrap(), 1);
         let due = |key: &str| store.sports_item(key).unwrap().unwrap().next_try == 0;
         assert!(due("1") && !due("2") && !due("3") && !due("4"));

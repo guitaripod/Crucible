@@ -141,6 +141,9 @@ added go, and its poster gives way to the one Plex showed before. Whatever you c
 you made it, and research leaves the file alone until you ask for it again. Take a library out of research and the
 research running in it stops at once (a write already under way finishes, so Plex is never left half written); what it
 wrote stays until you take it back. Change what a library holds and its files are researched again as the new kind.
+The owner's Clean Up screen in Crucible reads what research made of every file of a library, so the titles that need a
+look or were refused sit beside the library's duplicate copies and stray clips, each one a click from being researched
+again or taken back.
 
 ```sh
 crucible-server research                                                     # every requirement, checked live

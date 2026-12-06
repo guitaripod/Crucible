@@ -129,7 +129,8 @@ pub fn router(state: Shared) -> Router {
         .route("/sports/items/{rating_key}/card", get(sports_card))
         .route("/sports/items/{rating_key}/redo", post(sports_redo))
         .route("/sports/items/{rating_key}/undo", post(sports_undo))
-        .route("/sports/libraries/{key}/undo", post(sports_undo_library));
+        .route("/sports/libraries/{key}/undo", post(sports_undo_library))
+        .route("/sports/libraries/{key}/items", get(sports_library_items));
     Router::new()
         .nest("/crucible/v1", v1)
         .layer(DefaultBodyLimit::max(1 << 20))
@@ -685,7 +686,19 @@ async fn sports_undo_library(State(state): State<Shared>, headers: HeaderMap, Pa
     Ok(StatusCode::ACCEPTED)
 }
 
-/// The owner asks for one item to be researched again from scratch.
+/// What research made of every file of one library, for the owner's clean-up of it: `matched`, `edited`, `attention`,
+/// `refused`, `failed` or `undone` per rating key, with the reason beside those that need a look.
+async fn sports_library_items(State(state): State<Shared>, headers: HeaderMap, Path(key): Path<String>) -> Result<Json<Value>, ApiError> {
+    owner(&state, &headers).await?;
+    let section = sanitize_key(&key).ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "not_found", "No such library."))?;
+    let items: Vec<Value> = sports(&state)?
+        .states_of(section)
+        .into_iter()
+        .map(|(rating_key, state, note)| if note.is_empty() { json!({"ratingKey": rating_key, "state": state}) } else { json!({"ratingKey": rating_key, "state": state, "note": note}) })
+        .collect();
+    Ok(Json(json!({"section": section, "items": items})))
+}
+
 /// The fight card of a researched sports file, for anyone the server admits: who fights whom, in which part, with
 /// photos, flags, ranks and records going into the event, and never a result.
 async fn sports_card(State(state): State<Shared>, headers: HeaderMap, Path(rating_key): Path<String>) -> Result<Json<Value>, ApiError> {
@@ -695,6 +708,7 @@ async fn sports_card(State(state): State<Shared>, headers: HeaderMap, Path(ratin
     Ok(Json(json!({"ratingKey": key, "part": part, "card": card})))
 }
 
+/// The owner asks for one item to be researched again from scratch.
 async fn sports_redo(State(state): State<Shared>, headers: HeaderMap, Path(rating_key): Path<String>) -> Result<StatusCode, ApiError> {
     owner(&state, &headers).await?;
     let key = sanitize_key(&rating_key).ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "not_found", "No such item."))?;
