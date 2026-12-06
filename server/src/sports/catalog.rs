@@ -321,6 +321,8 @@ pub struct Catalog {
     refused: std::sync::Arc<std::sync::atomic::AtomicBool>,
     /// Sites already looked up, by their folded name.
     sites: std::sync::Arc<std::sync::Mutex<std::collections::HashMap<String, SiteAnswer>>>,
+    /// What each fingerprint already asked matched, so a file looked up before its research is not asked twice.
+    fingerprints: std::sync::Arc<std::sync::Mutex<std::collections::HashMap<String, Vec<Entry>>>>,
 }
 
 impl Catalog {
@@ -343,6 +345,7 @@ impl Catalog {
             last: Default::default(),
             refused: Default::default(),
             sites: Default::default(),
+            fingerprints: Default::default(),
         }
     }
 
@@ -406,6 +409,23 @@ impl Catalog {
 
     /// The scenes whose files have this fingerprint, or the movies when no scene has it.
     pub async fn by_fingerprint(&self, oshash: &str) -> Result<Vec<Entry>, CatalogError> {
+        if let Some(known) = self.fingerprints.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(oshash) {
+            return Ok(known.clone());
+        }
+        let found = self.ask_fingerprint(oshash).await?;
+        self.fingerprints.lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(oshash.to_string(), found.clone());
+        Ok(found)
+    }
+
+    /// Whether the catalog knows the file at `path` by its fingerprint. A file this machine cannot read (a server in a
+    /// container that does not see Plex's folders), or a catalog that cannot answer now, counts as unknown.
+    pub async fn knows_file(&self, path: &str) -> bool {
+        let file = std::path::PathBuf::from(path);
+        let Ok(Ok(oshash)) = tokio::task::spawn_blocking(move || oshash(&file)).await else { return false };
+        self.by_fingerprint(&oshash).await.is_ok_and(|found| !found.is_empty())
+    }
+
+    async fn ask_fingerprint(&self, oshash: &str) -> Result<Vec<Entry>, CatalogError> {
         for shelf in [Shelf::Scenes, Shelf::Movies] {
             let answer = self.get(&format!("{}/hash/{oshash}", shelf.path()), &[("type", "OSHASH".to_string())]).await?;
             let Some(answer) = answer else { continue };
@@ -704,6 +724,13 @@ pub(crate) mod tests {
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].title, "Office Hours");
         assert!(!asked.lock().unwrap().iter().any(|line| line == "hash movies 6be055c538b1ae32"));
+        assert_eq!(good.by_fingerprint("6be055c538b1ae32").await.unwrap(), found);
+        assert_eq!(asked.lock().unwrap().iter().filter(|line| line.starts_with("hash ")).count(), 1);
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("known.mp4");
+        std::fs::write(&file, (0..300_000u32).map(|i| ((i * 31 + 7) % 251) as u8).collect::<Vec<_>>()).unwrap();
+        assert!(good.knows_file(&file.to_string_lossy()).await);
+        assert!(!good.knows_file("/nowhere/unreadable.mp4").await);
         assert!(good.by_fingerprint("0000000000000000").await.unwrap().is_empty());
         assert!(asked.lock().unwrap().iter().any(|line| line == "hash movies 0000000000000000"));
         let query = Query { site: "Big Tits At Work".into(), date: "2024-05-17".into(), ..Query::default() };

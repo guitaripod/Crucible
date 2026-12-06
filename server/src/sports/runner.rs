@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex, PoisonError, RwLock};
 use std::time::Duration;
 
 use futures_util::stream::{self, StreamExt};
+use futures_util::FutureExt;
 use serde::Serialize;
 use tokio::sync::Notify;
 
@@ -302,6 +303,21 @@ fn research_at_once(model: &Model) -> usize {
 
 /// A library item due for research, with the section it is in.
 type Due<'a> = &'a (String, Item);
+
+/// What the lanes of one pass share: the files the catalog knows by their fingerprint go first, a second each, beside
+/// the researches of the rest, so a library the owner just gave a catalog key for fills in at once.
+struct Pass<'a> {
+    brain: &'a Brain,
+    web: &'a Web,
+    token: &'a str,
+    titles: &'a HashMap<String, String>,
+    parts_per_event: &'a HashMap<String, usize>,
+    paused: &'a AtomicBool,
+    started: &'a AtomicUsize,
+    /// The items a lane has taken, so no item is researched twice in one pass.
+    claimed: &'a Mutex<std::collections::HashSet<String>>,
+    total: usize,
+}
 
 /// The due items in groups that run one after another, so a group's first research is there for the rest: the parts
 /// of one sports event together, the copies and scenes of one work together, in the order they came; every other file
@@ -652,33 +668,39 @@ impl Sports {
         });
         let paused = AtomicBool::new(false);
         let started = AtomicUsize::new(0);
-        stream::iter(grouped(&due, |section| kinds.kind_of(section)))
-            .for_each_concurrent(research_at_once(&brain.model), |group| {
-                let (brain, web, catalog, token, parts_per_event, paused, started, total, titles) =
-                    (&brain, &web, catalog.as_ref(), &token, &parts_per_event, &paused, &started, due.len(), &titles);
+        let claimed: Mutex<std::collections::HashSet<String>> = Mutex::new(std::collections::HashSet::new());
+        let pass = Pass { brain: &brain, web: &web, token: &token, titles: &titles, parts_per_event: &parts_per_event, paused: &paused, started: &started, claimed: &claimed, total: due.len() };
+        let fingerprinted = async {
+            let Some(catalog) = catalog.as_ref() else { return };
+            for (section, item) in due.iter().copied() {
+                if paused.load(Ordering::Relaxed) || catalog.refused() || !self.settings().on || !self.in_hours() {
+                    return;
+                }
+                let Some(file) = item.part().and_then(|part| part.file.as_deref()) else { continue };
+                if kinds.kind_of(section) != Kind::Adult || claimed.lock().unwrap_or_else(PoisonError::into_inner).contains(&item.rating_key) || !self.needs_research(item) {
+                    continue;
+                }
+                if catalog.knows_file(file).await && !self.research_one(&pass, Some(catalog), section, item).await {
+                    return;
+                }
+            }
+        };
+        let researches: Vec<futures_util::future::BoxFuture<'_, ()>> = grouped(&due, |section| kinds.kind_of(section))
+            .into_iter()
+            .map(|group| {
+                let (pass, catalog) = (&pass, catalog.as_ref());
                 async move {
                     for (section, item) in group {
-                        let settings = self.settings();
-                        if paused.load(Ordering::Relaxed) || !settings.on || !settings.agreed_to_engine() || !self.in_hours() {
-                            return;
-                        }
-                        if !settings.libraries.contains(section) {
-                            continue;
-                        }
-                        let begun = started.fetch_add(1, Ordering::Relaxed) + 1;
-                        self.set_status(|status| status.queued = total.saturating_sub(begun));
-                        let library = titles.get(section).map(String::as_str).unwrap_or("");
-                        let catalog = catalog.filter(|catalog| !catalog.refused());
-                        let handled = self.handle(brain, web, catalog, token, section, library, item, parts_per_event).await;
-                        self.set_status(|status| status.finish(&item.rating_key));
-                        if handled == Handled::SearchBusy {
-                            paused.store(true, Ordering::Relaxed);
+                        if !self.research_one(pass, catalog, section, item).await {
                             return;
                         }
                     }
                 }
+                .boxed()
             })
-            .await;
+            .collect();
+        let researched = stream::iter(researches).buffer_unordered(research_at_once(&brain.model)).collect::<Vec<()>>();
+        futures_util::join!(fingerprinted, researched);
         let paused = paused.load(Ordering::Relaxed);
         self.set_status(|status| {
             status.running.clear();
@@ -700,6 +722,29 @@ impl Sports {
         if !paused {
             self.warm_cards().await;
         }
+    }
+
+    /// Researches one due item of a pass unless another lane of the pass already took it. Returns whether the pass may
+    /// go on: not once research is switched off, out of its hours or paused by a busy search engine or catalog.
+    async fn research_one(&self, pass: &Pass<'_>, catalog: Option<&Catalog>, section: &str, item: &Item) -> bool {
+        let settings = self.settings();
+        if pass.paused.load(Ordering::Relaxed) || !settings.on || !settings.agreed_to_engine() || !self.in_hours() {
+            return false;
+        }
+        if !settings.libraries.iter().any(|library| library == section) || !pass.claimed.lock().unwrap_or_else(PoisonError::into_inner).insert(item.rating_key.clone()) {
+            return true;
+        }
+        let begun = pass.started.fetch_add(1, Ordering::Relaxed) + 1;
+        self.set_status(|status| status.queued = pass.total.saturating_sub(begun));
+        let library = pass.titles.get(section).map(String::as_str).unwrap_or("");
+        let catalog = catalog.filter(|catalog| !catalog.refused());
+        let handled = self.handle(pass.brain, pass.web, catalog, pass.token, section, library, item, pass.parts_per_event).await;
+        self.set_status(|status| status.finish(&item.rating_key));
+        if handled == Handled::SearchBusy {
+            pass.paused.store(true, Ordering::Relaxed);
+            return false;
+        }
+        true
     }
 
     /// The fight card of a researched sports file and the part of it the file holds. A UFC event's card comes from the
@@ -778,6 +823,11 @@ impl Sports {
                 _ => false,
             },
         }
+    }
+
+    /// Whether an item has no record research can stand by yet: new, or one research could not identify or failed on.
+    fn needs_research(&self, item: &Item) -> bool {
+        self.store.sports_item(&item.rating_key).ok().flatten().is_none_or(|known| matches!(known.state.as_str(), "failed" | "attention"))
     }
 
     /// Resolves once the owner takes `section` out of research, switches research off or the schedule's hours end.
