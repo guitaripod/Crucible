@@ -87,6 +87,11 @@ extension DemoLibrary {
     }
 
     func metadataResponse(_ key: String, sub: String?) -> DemoResponse {
+        if sub == nil, key.contains(",") {
+            let keys = key.split(separator: ",").map(String.init)
+            let metadata = keys.compactMap { render($0, full: true) }
+            return .container(["size": metadata.count, "totalSize": metadata.count, "Metadata": metadata])
+        }
         guard let item = items[key] else { return .notFound() }
         switch sub {
         case nil:

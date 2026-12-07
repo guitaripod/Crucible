@@ -53,6 +53,13 @@ struct HistoryItemTests {
         #expect(item.duration == 2_700_000)
         #expect(item.uniqueId == "5-3")
     }
+
+    @Test func currentMetadataFillsADurationHistoryLeftOut() {
+        let item = HistoryFixtures.item(key: "5", duration: nil)
+        let fresh = HistoryFixtures.metadata(HistoryFixtures.json(key: "5", title: "Title", duration: 2_700_000))
+        let played = CurrentMetadata.played(item, now: CurrentMetadata.byKey([fresh]))
+        #expect(played.duration == 2_700_000)
+    }
 }
 
 struct HistoryRowTests {

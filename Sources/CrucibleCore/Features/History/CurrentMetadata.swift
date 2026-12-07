@@ -50,7 +50,7 @@ package enum CurrentMetadata {
             parentRatingKey: item.parentRatingKey,
             parentIndex: item.parentIndex,
             index: item.index,
-            duration: item.duration,
+            duration: fresh.duration ?? item.duration,
             uniqueId: item.uniqueId,
             historyKey: item.historyKey
         )
