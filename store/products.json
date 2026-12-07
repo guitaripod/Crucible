@@ -59,7 +59,7 @@
           "familySharable": true,
           "price": {
             "territory": "USA",
-            "amount": "7.99"
+            "amount": "14.99"
           },
           "introductoryOffers": [],
           "localizations": {
@@ -137,7 +137,7 @@
       "referenceName": "Crucible Pro Lifetime",
       "price": {
         "territory": "USA",
-        "amount": "17.99"
+        "amount": "39.99"
       },
       "localizations": {
         "da": {
