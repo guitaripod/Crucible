@@ -1,0 +1,28 @@
+WHAT'S NEW IN 2.18.0 (iPhone and iPad; follows 2.17.0)
+- Fight card: a sports event researched by Crucible Server shows its main card and prelims under the description, each fighter with photo, record, rank and flag; tapping a bout opens its tale of the tape.
+- Crucible Server sets up with one scan: the server shows a code, Crucible on the Plex owner's iPhone or iPad scans it and pairs, with nothing to type.
+- Cards on Home, on a show's page and on an unnamed video point the Plex server's owner to Crucible Server while none is paired; Not Now puts each away for good.
+- On iPhone the sidebar opens from every tab, by a swipe from the left edge or the sidebar button at the top left of each tab's first screen.
+- Command-F on iPad puts the cursor in the search field.
+
+Crucible is a client for the user's own Plex Media Server and has no content of its own. Plex needs a Plex Pass or Remote Watch Pass to stream away from home, so I cannot give App Review a working account and server. The demo runs a fictional Plex server inside the app (Guideline 2.1(a)): no account, server or network needed.
+
+START THE DEMO
+Welcome screen > "Try the demo" > "Start exploring". Account types and settings are under You.
+
+ACCOUNT TYPES
+1. Server owner ("Demo"): everything unlocked plus owner tools (Manage in a title's long-press menu and a library's header, Stop Stream in Server Activity, Server Dashboard under You).
+2. Plex Home member with a PIN: You > Switch Profile > Sam, PIN 1234.
+3. Managed profile: Kids, no PIN. Switch Profile > Demo returns.
+4. Free install: You > Preview Free Version locks What to Watch, Write a Recap, every Trakt comment, What People Say, member pages, Statistics past Week, the library filter, the Year in Review poster and Top Shelf; the locks open the paywall.
+
+WHERE THE NEW THINGS ARE
+- Fight card: Library > Sports > "Apex 41" (an invented event, no real fighters or promotion), then scroll below the description; tap a bout for its tale of the tape. The demo tour's "See a fight card" step opens it too.
+- Crucible Server: the demo has a paired Crucible Server; on iPhone open the sidebar (swipe from the left edge or its button at the top left) and scroll to Crucible Server, on iPad it is in the sidebar. Scanning a real server's code needs a computer running Crucible Server (free, open source: github.com/guitaripod/Crucible/tree/master/server).
+- Sidebar on iPhone: Library, Downloads, You or Search, then the sidebar button at the top left.
+
+CRUCIBLE PRO
+com.guitaripod.crucible.pro.lifetime, non-consumable, $39.99 (since December 7, 2026; it was $17.99); com.guitaripod.crucible.pro.yearly, auto-renewable, $14.99 a year (since December 7, 2026; earlier subscribers keep $7.99), no free trial. Both approved; universal purchase covers Apple TV. Playback is never gated.
+
+OTHER NOTES
+Local network access reaches servers on the home network; App Transport Security allows arbitrary loads because Plex servers on private addresses use HTTP or self-signed HTTPS. No third-party SDK. Data: an anonymous Midgar ID for purchases; anonymous usage counts (which screens are opened), crash reports and performance figures sent to my own server only from App Store installs, with no identifier, never shared, and off with Settings > Usage Counts; and, only when the person asks Crucible's AI, what the privacy policy and App Privacy answers describe; what they write in Trakt Community goes to their own Trakt account. Crucible uses Trakt but is not endorsed or certified by Trakt.

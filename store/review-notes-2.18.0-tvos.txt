@@ -1,0 +1,23 @@
+WHAT'S NEW IN 2.18.0 (Apple TV; follows 2.17.0)
+- Fight card: a sports event researched by Crucible Server shows its main card and prelims on its page, each fighter in their corner with record, rank and flag; Select on a bout opens its tale of the tape.
+- A show's page and an unnamed video tell the Plex server's owner what Crucible Server would add and how to set it up, while none is paired.
+
+Crucible is a client for the user's own Plex Media Server and has no content of its own. Plex needs a Plex Pass or Remote Watch Pass to stream away from home, so I cannot give App Review a working account and server. The demo runs a fictional Plex server inside the app (Guideline 2.1(a)): no account, server or network needed.
+
+START THE DEMO
+Welcome screen > "Try the demo" > "Start exploring". Account types and settings are under You.
+
+ACCOUNT TYPES
+1. Server owner ("Demo"): everything unlocked plus owner tools (Manage in a title's long-press menu and a library's header, Stop Stream in Server Activity, Server Dashboard under You).
+2. Plex Home member with a PIN: You > Switch Profile > Sam, PIN 1234.
+3. Managed profile: Kids, no PIN. Switch Profile > Demo returns.
+4. Free install: You > Preview Free Version locks What to Watch, Write a Recap, every Trakt comment, What People Say, member pages, Statistics past Week, the library filter, the Year in Review poster and Top Shelf; the locks open the paywall.
+
+WHERE THE NEW THINGS ARE
+- Fight card: Library > Sports > "Apex 41" (an invented event, no real fighters or promotion), then move down past the buttons; Select on a bout opens its tale of the tape. The demo tour's "See a fight card" step opens it too.
+
+CRUCIBLE PRO
+com.guitaripod.crucible.pro.lifetime, non-consumable, $39.99 (since December 7, 2026; it was $17.99); com.guitaripod.crucible.pro.yearly, auto-renewable, $14.99 a year (since December 7, 2026; earlier subscribers keep $7.99), no free trial. Both approved; universal purchase covers iPhone and iPad. Playback is never gated.
+
+OTHER NOTES
+Local network access reaches servers on the home network; App Transport Security allows arbitrary loads because Plex servers on private addresses use HTTP or self-signed HTTPS. No third-party SDK. Data: an anonymous Midgar ID for purchases; anonymous usage counts (which screens are opened), crash reports and performance figures sent to my own server only from App Store installs, with no identifier, never shared, and off with Settings > Usage Counts; and, only when the person asks Crucible's AI, what the privacy policy and App Privacy answers describe; what they write in Trakt Community goes to their own Trakt account. Crucible uses Trakt but is not endorsed or certified by Trakt.
