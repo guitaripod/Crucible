@@ -189,8 +189,13 @@ public final class VideoPlayer {
         command([forward ? "frame-step" : "frame-back-step"])
     }
 
-    public func seek(by seconds: Double) {
-        command(["seek", String(format: "%.3f", seconds), "relative+exact"])
+    /// Seeks `seconds` forward from where playback is, or back when they are negative, which for a broadcast mpv holds
+    /// inside its rewind window and at the live edge ahead. The seek goes without waiting for mpv and never waits on one
+    /// already on its way, so repeated skips on a live stream each move the picture where the last one left it.
+    public func seek(by seconds: Double, mode: SeekMode = .exact) {
+        guard seconds.isFinite, abs(seconds) >= 0.001 else { return }
+        writeFiltersIfAhead()
+        commandLater(["seek", String(format: "%.3f", seconds), mode == .exact ? "relative+exact" : "relative+keyframes"])
     }
 
     /// The loudest the volume goes, in percent: 100 plays the file as it is, more amplifies it. mpv applies its own volume

@@ -1,5 +1,6 @@
 import CrucibleCore
 import CrucibleUI
+import CrucibleWeb
 import Foundation
 import Kiln
 import MidgarCore
@@ -52,19 +53,22 @@ extension PlayerScreen {
     /// Goes back to what airs now: a broadcast seeks to its live edge and plays on, and a channel opens its stream again.
     func goLive() {
         if web?.video?.isLive == true, let web, let player {
-            web.behindLive = 0
-            web.pausedAt = nil
+            let behind = web.liveRewind.shownBehind(at: Date())
+            web.liveRewind.returnedLive()
             transport.behindLive = 0
-            player.commandLater(["seek", "100", "absolute-percent"])
+            if liveCanSeek, behind > 0.5 { player.seek(by: 3600) }
             player.setPaused(false)
+            transport.setNeedsDisplay()
+            MidgarLog.notice("A live web video goes back to its live edge, \(String(format: "%.1f", behind)) s behind",
+                             category: .playback)
             return
         }
         guard let live, let plan = live.plan else { return }
         open(plan, for: live.channel)
     }
 
-    /// Keeps the live transport current on each player tick: for a broadcast, how far behind the live edge pauses have
-    /// left playback; otherwise, what airs on the channel now and how far behind it pauses have left playback.
+    /// Keeps the live transport current on each player tick: for a broadcast, how far behind the live edge pauses and seeks
+    /// have left playback; otherwise, what airs on the channel now and how far behind it pauses have left playback.
     func liveTick(paused: Bool) {
         if web?.video?.isLive == true {
             tickWebLive(paused: paused)
@@ -86,18 +90,33 @@ extension PlayerScreen {
         }
     }
 
-    /// Counts how far a broadcast's playback trails its live edge: a pause adds the time it lasts, while playing adds
-    /// nothing, so the count only grows while the viewer holds the picture.
+    /// Whether a live broadcast can seek back: mpv reports its rewind window as a duration, or the chosen picture or sound
+    /// carries the DVR manifest parts YouTube's live streams put in their addresses. A plain live stream keeps neither,
+    /// and only plays on.
+    var liveCanSeek: Bool {
+        guard web?.video?.isLive == true else { return false }
+        if let reported = player?.state.duration, reported.isFinite, reported > 1 { return true }
+        let addresses = [web?.selection?.video?.url, web?.selection?.audio?.url].compactMap { $0 }
+        for address in addresses {
+            if address.contains("playlist_type/DVR") || address.contains("playlist_duration/") || address.contains("manifest_duration/") {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// Counts how far a broadcast's playback trails its live edge: a pause adds the time it lasts, a seek moves the count,
+    /// and a stream that keeps no rewind window never trails.
     private func tickWebLive(paused: Bool) {
         guard let web else { return }
         let now = Date()
-        if paused {
-            if web.pausedAt == nil { web.pausedAt = now }
-        } else if let pausedAt = web.pausedAt {
-            web.behindLive += now.timeIntervalSince(pausedAt)
-            web.pausedAt = nil
+        guard liveCanSeek else {
+            web.liveRewind = WebLiveRewind()
+            transport.behindLive = 0
+            return
         }
-        transport.behindLive = web.behindLive + (web.pausedAt.map { now.timeIntervalSince($0) } ?? 0)
+        web.liveRewind.tick(paused: paused, at: now)
+        transport.behindLive = web.liveRewind.shownBehind(at: now)
     }
 
     /// Info for a live channel: what airs, on which channel and when, the listing's description, and what follows.

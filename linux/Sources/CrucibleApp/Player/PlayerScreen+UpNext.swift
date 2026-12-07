@@ -115,8 +115,24 @@ extension PlayerScreen {
 
     /// Seeks to `absolute` on the title's timeline; a long exact jump shows the preview still there until the picture lands.
     /// A converted stream starts where the server began it, so a place before that asks the server for the stream again
-    /// from there (a drag waits for its release).
+    /// from there (a drag waits for its release). A live broadcast has no timeline to land on: its seeks are relative to
+    /// where playback is, within the stream's rewind window.
     func seek(to absolute: Double, mode: VideoPlayer.SeekMode = .exact) {
+        if web?.video?.isLive == true {
+            guard let web, let player, liveCanSeek else { return }
+            let origin = playhead
+            let delta = absolute - origin
+            guard abs(delta) >= 0.05 else { return }
+            seekTarget = (max(0, origin + delta), .now)
+            player.seek(by: delta)
+            web.liveRewind.seek(by: delta)
+            transport.behindLive = web.liveRewind.shownBehind(at: Date())
+            transport.setNeedsDisplay()
+            showChrome(autoHide: true)
+            MidgarLog.notice("A live web video seeks \(String(format: "%+.1f", delta)) s, \(String(format: "%.1f", transport.behindLive)) s behind",
+                             category: .playback)
+            return
+        }
         let target = min(max(absolute, 0), max(duration - 1, 0))
         if let stream, !stream.isDirectPlay, target < streamOffset - 0.5 {
             guard mode == .exact else { return }

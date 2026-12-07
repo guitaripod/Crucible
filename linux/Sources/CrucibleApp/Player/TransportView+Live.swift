@@ -5,8 +5,8 @@ import Kiln
 
 /// The transport of a live channel: in place of the title's timeline, the airing's own, from when it began to when it ends
 /// on the wall clock, filled up to now and moving with it, so it never jumps as the stream's buffer grows; above it a LIVE
-/// mark, the channel, what airs, the episode and what airs next. After a pause the mark shows how far behind live playback
-/// is, the part not yet seen is drawn faint, and Go Live returns to now.
+/// mark, the channel, what airs, the episode and what airs next. After a pause or a seek back the mark shows how far behind
+/// live playback is, the part not yet seen is drawn faint, and Go Live returns to now.
 extension TransportView {
     private static let timeFormatter: DateFormatter = {
         let formatter = DateFormatter()
@@ -55,8 +55,8 @@ extension TransportView {
         context.text(detail, at: origin, color: GlassStyle.secondaryLabel(tone: labelTone(.detail, over: Rect(origin: origin, size: detail.size), context)))
     }
 
-    /// LIVE on red with a white on-air dot, at the live edge and after a pause, when the text is how far behind playback
-    /// is. Returns the mark's size.
+    /// LIVE on red with a white on-air dot, at the live edge and after a pause or a seek back, when the text is how far
+    /// behind playback is. Returns the mark's size.
     @discardableResult
     private func drawLiveMark(at origin: Point, scale: Float, context: inout DrawContext) -> Size {
         let theme = Theme.current
@@ -91,7 +91,7 @@ extension TransportView {
         guard rect.width > 0 else { return }
         context.fill(rect, radius: rect.height / 2, color: theme.palette.accent)
         let side = metrics.tv(30)
-        let text = TextLayout(String(localized: "Go Live", comment: "Player button: jump back to what airs now on a live channel after a pause"),
+        let text = TextLayout(String(localized: "Go Live", comment: "Player button: jump back to what airs now on a live channel after a pause or a seek back"),
                               font: theme.type.control, maxLines: 1, scale: scale)
         let total = side + metrics.tv(12) + text.size.width
         let left = rect.midX - total / 2

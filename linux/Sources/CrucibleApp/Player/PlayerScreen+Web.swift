@@ -51,9 +51,8 @@ final class WebSession {
     var poster: ArtworkView?
     var sponsorTask: Task<Void, Never>?
     var subtitleTask: Task<Void, Never>?
-    /// How far playback trails a broadcast's live edge from pauses since it last went live, and when the pause going on began.
-    var behindLive: Double = 0
-    var pausedAt: Date?
+    /// How far playback trails a broadcast's live edge, across the pauses and the seeks since it last went live.
+    var liveRewind = WebLiveRewind()
     /// Whether a broadcast whose stream stopped has already been asked of again, so a failing one cannot ask forever.
     var liveEndedRefresh = false
     /// The broadcast's live chat beside the picture, while the video has one (`PlayerScreen+LiveChat`).
@@ -163,8 +162,7 @@ extension PlayerScreen {
                 showWebLive(video)
             } else {
                 transport.isChannelLive = false
-                web.behindLive = 0
-                web.pausedAt = nil
+                web.liveRewind = WebLiveRewind()
                 transport.behindLive = 0
             }
             setUpLiveChat(for: video)
@@ -256,8 +254,7 @@ extension PlayerScreen {
     /// trails the live edge from here.
     private func showWebLive(_ video: WebVideo) {
         guard let web else { return }
-        web.behindLive = 0
-        web.pausedAt = nil
+        web.liveRewind = WebLiveRewind()
         web.liveEndedRefresh = false
         speed = 1
         transport.behindLive = 0
@@ -268,8 +265,7 @@ extension PlayerScreen {
     /// Takes a broadcast off the transport and its behind-live count with it, so the next video opens ordinary.
     private func hideWebLive() {
         guard let web else { return }
-        web.behindLive = 0
-        web.pausedAt = nil
+        web.liveRewind = WebLiveRewind()
         web.liveEndedRefresh = false
         transport.behindLive = 0
         transport.isChannelLive = false
@@ -555,8 +551,10 @@ extension PlayerScreen {
     }
 
     /// Adds what the playhead moved on by since the last look to the time played, unless it jumped (a seek) or stood still.
+    /// A broadcast plays on at the live edge, where the playhead is no measure of what was watched.
     func trackWebPlayed() {
-        guard let web, let state = player?.state, !state.isPaused, !state.isSeeking, !web.isReplacing, state.duration > 0 else { return }
+        guard let web, let state = player?.state, !state.isPaused, !state.isSeeking, !web.isReplacing, web.video?.isLive != true,
+              state.duration > 0 else { return }
         let now = position
         if let last = web.lastPlayedPosition, now > last, now - last <= 3 { web.played += now - last }
         web.lastPlayedPosition = now
@@ -634,8 +632,7 @@ extension PlayerScreen {
         }
         web.liveEndedRefresh = true
         web.failed = []
-        web.behindLive = 0
-        web.pausedAt = nil
+        web.liveRewind = WebLiveRewind()
         transport.behindLive = 0
         MidgarLog.notice("A live web stream \(reason); asking yt-dlp again at the live edge", category: .playback)
         resolveWeb(fresh: true, at: 0)

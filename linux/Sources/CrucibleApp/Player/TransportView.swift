@@ -80,10 +80,10 @@ final class TransportView: View {
         }
     }
 
-    /// How far playback trails the live edge, in seconds, after a pause.
+    /// How far playback trails the live edge, in seconds, after a pause or a seek back.
     var behindLive: Double = 0 { didSet { if (behindLive > Self.liveSlack) != (oldValue > Self.liveSlack) { setNeedsDisplay() } } }
-    /// Behind the live edge by less than this counts as live.
-    static let liveSlack: Double = 15
+    /// Behind the live edge by less than this counts as live; a pause or a seek back beyond it shows the Go Live pill.
+    static let liveSlack: Double = 2
     var onGoLive: (() -> Void)?
     /// Channel up (1) or down (-1), from the buttons a live channel puts where the skip buttons are.
     var onZap: ((Int) -> Void)?
@@ -350,7 +350,7 @@ final class TransportView: View {
         return Rect(x: frame.width - deskInset - width, y: midY - height / 2, width: width, height: height)
     }
 
-    private static let goLiveText = String(localized: "Go Live", comment: "Player button: jump back to what airs now on a live channel after a pause")
+    private static let goLiveText = String(localized: "Go Live", comment: "Player button: jump back to what airs now on a live channel after a pause or a seek back")
 
     /// Where a button at the end of the desk's one row sits.
     private func deskEndFrame(of button: Button) -> Rect {
@@ -434,7 +434,7 @@ final class TransportView: View {
         case .ahead where isChannelLive: KeyName.pageUp
         case .back: KeyName.left
         case .ahead: KeyName.right
-        case .goLive: "L"
+        case .goLive: "G"
         case .mute: "M"
         case .fullscreen: "F"
         case .mini: "P"

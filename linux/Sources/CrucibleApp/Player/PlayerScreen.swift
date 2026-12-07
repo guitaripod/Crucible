@@ -704,6 +704,10 @@ final class PlayerScreen: View {
             present(.sleep, anchor: transport.transformToWindow.apply(transport.frame(of: .sleep)))
         case Key.character("f"), .f11:
             if let window { window.setFullscreen(!window.isFullscreen) }
+        case Key.character("g"):
+            guard web?.video?.isLive == true || live != nil else { return false }
+            viewerActed()
+            goLive()
         case .escape, .back:
             if let card {
                 if card.offer.playbackEnded { close() } else { dismissCard() }
@@ -747,8 +751,16 @@ final class PlayerScreen: View {
     }
 
     /// Left or Right: a press skips the distance Settings give that side; held, the side does what Settings say for a hold
-    /// (scan, a jump from where the press began, start over or the next episode).
+    /// (scan, a jump from where the press began, start over or the next episode). A broadcast that keeps no rewind window
+    /// has nothing to skip through, so Skip Back says so and neither side moves the picture.
     private func press(forward: Bool, isRepeat: Bool) {
+        if web?.video?.isLive == true, !liveCanSeek {
+            if !forward, !isRepeat {
+                say(String(localized: "This broadcast doesn’t keep a rewind window.",
+                           comment: "Player message: a live broadcast that cannot be seeked back"), symbol: "clock.arrow.circlepath")
+            }
+            return
+        }
         let step = Double(forward ? Preferences.skipForwardSeconds : -Preferences.skipBackSeconds)
         guard isRepeat else {
             if scan != nil { endScan() }
@@ -953,6 +965,12 @@ final class PlayerScreen: View {
         guard let notch = wheel.seconds ?? (isMini ? 5 : nil) else { return true }
         let step: Double = event.isDiscrete ? Double(-event.notchesY + event.notchesX) * notch : Double(-event.dy + event.dx) * 0.02 * notch
         guard step != 0 else { return true }
+        if web?.video?.isLive == true {
+            guard liveCanSeek, event.isDiscrete else { return true }
+            seek(to: playhead - step)
+            showChrome(autoHide: true)
+            return true
+        }
         if isMini {
             viewerActed()
             seek(to: playhead - step)
