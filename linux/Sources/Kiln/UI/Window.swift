@@ -67,18 +67,18 @@ public final class Window {
     /// Device pixels per point (fractional scaling included).
     public private(set) var scale: Float
 
-    public private(set) var isFullscreen = false
+    public internal(set) var isFullscreen = false
     /// Whether the window asked to leave full screen and the compositor has not let it yet, or will not (a rule that keeps
     /// the window full screen).
-    public private(set) var isLeavingFullscreen = false
-    public private(set) var hasKeyboardFocus = true
+    public internal(set) var isLeavingFullscreen = false
+    public internal(set) var hasKeyboardFocus = true
 
     var needsDisplay = true
     private var changedSinceFrame = true
     private var rendering = false
-    private var waitingForFrame = false
+    var waitingForFrame = false
     private var lastPresent: Double = 0
-    private var refreshInterval: Double = 1.0 / 60
+    var refreshInterval: Double = 1.0 / 60
     private var retryAfter: Double = 0
     private var wakeArmed: Double?
     private var animating: [ObjectIdentifier: View] = [:]
@@ -94,10 +94,10 @@ public final class Window {
     public private(set) var clickCount = 1
     /// The view holding the window's one text selection.
     public private(set) weak var selectionOwner: (any TextSelecting)?
-    public private(set) var modifiers: Modifiers = []
-    private var repeatRate: Int32 = 25
-    private var repeatDelay: Int32 = 600
-    private var repeatTask: Task<Void, Never>?
+    public internal(set) var modifiers: Modifiers = []
+    var repeatRate: Int32 = 25
+    var repeatDelay: Int32 = 600
+    var repeatTask: Task<Void, Never>?
     private var closed = false
     private var pumpDepth = 0
     private var surfaceCloseDeferred = false
@@ -380,7 +380,7 @@ public final class Window {
     }
 
     /// The link to screen readers; offscreen windows have none.
-    private var accessibility: AccessibilityBridge?
+    var accessibility: AccessibilityBridge?
 
     /// Whether a screen reader such as Orca is listening, when read-only panels become focus stops so it reaches them.
     public var isScreenReaderActive: Bool { simulatesScreenReader || (accessibility?.isActive ?? false) }
@@ -694,7 +694,7 @@ public final class Window {
     // MARK: Resizing
 
     /// The window's size in the compositor's points and the output's scale, before any canvas.
-    private var surfaceSize = Size.zero
+    var surfaceSize = Size.zero
     private var outputScale: Float = 1
 
     /// When set, the content is laid out at this size in points and drawn scaled to fit the window, wider or taller where
@@ -940,95 +940,6 @@ public final class Window {
                 guard let self else { return }
                 self.handleKey(KeyEvent(key: event.key, text: event.text, modifiers: event.modifiers, isRepeat: true))
                 try? await Task.sleep(nanoseconds: interval)
-            }
-        }
-    }
-
-    // MARK: Wayland
-
-    /// Receives the toplevel's events on the main actor.
-    @MainActor
-    final class SurfaceListener: PlatformWindowDelegate {
-        weak var window: Window?
-
-        func windowConfigured(_ surface: PlatformWindow, width: Int, height: Int, fullscreen: Bool) {
-            guard let window else { return }
-            window.isFullscreen = fullscreen
-            if !fullscreen { window.isLeavingFullscreen = false }
-            window.resize(width: width, height: height, scale: Float(surface.scale))
-            window.applyLaunchSize()
-        }
-
-        func windowClosed(_ surface: PlatformWindow) {
-            guard let window else { return }
-            window.delegate?.windowShouldClose(window)
-        }
-
-        func windowScaleChanged(_ surface: PlatformWindow, scale: Double) {
-            guard let window else { return }
-            window.resize(width: Int(window.surfaceSize.width), height: Int(window.surfaceSize.height), scale: Float(scale))
-            window.applyLaunchSize()
-        }
-
-        func windowPresented(_ surface: PlatformWindow, nanoseconds: UInt64, refreshNanoseconds: UInt32, sequence: UInt64) {
-            guard let window else { return }
-            if nanoseconds > 0 { window.trace.presented(at: Double(nanoseconds) / 1e9) }
-            guard refreshNanoseconds > 1_000_000 else { return }
-            window.refreshInterval = Double(refreshNanoseconds) / 1e9
-        }
-
-        func windowFrameDone(_ surface: PlatformWindow) {
-            guard let window else { return }
-            window.waitingForFrame = false
-            window.trace.frameCallbackArrived()
-        }
-
-        func windowPointerMoved(_ surface: PlatformWindow, x: Double, y: Double) {
-            guard let window else { return }
-            window.handlePointerMoved(to: Point(x: Float(x) / window.canvasZoom, y: Float(y) / window.canvasZoom))
-        }
-
-        func windowPointerLeft(_ surface: PlatformWindow) {
-            window?.handlePointerLeft()
-        }
-
-        func windowPointerButton(_ surface: PlatformWindow, button: UInt32, pressed: Bool) {
-            window?.handlePointerButton(MouseButton(code: button), pressed: pressed)
-        }
-
-        func windowScrolled(_ surface: PlatformWindow, event: ScrollEvent) {
-            window?.handleScroll(event)
-        }
-
-        func windowKey(_ surface: PlatformWindow, event: KeyEvent, pressed: Bool, repeats: Bool) {
-            window?.keyFromSurface(event, pressed: pressed, repeats: repeats)
-        }
-
-        func windowModifiersChanged(_ surface: PlatformWindow, modifiers: Modifiers) {
-            window?.modifiers = modifiers
-        }
-
-        func windowRepeatInfo(_ surface: PlatformWindow, rate: Int32, delay: Int32) {
-            window?.repeatRate = rate
-            window?.repeatDelay = delay
-        }
-
-        func windowTextInput(_ surface: PlatformWindow, event: TextInputEvent) {
-            window?.textInputClient?.applyTextInput(event)
-        }
-
-        func windowKeyboardFocusChanged(_ surface: PlatformWindow, focused: Bool) {
-            guard let window else { return }
-            let changed = window.hasKeyboardFocus != focused
-            window.hasKeyboardFocus = focused
-            window.accessibility?.windowFocusChanged(focused)
-            if changed {
-                window.delegate?.window(window, keyboardFocusChanged: focused)
-                if focused && window.isAnimating { window.setNeedsDisplay() }
-            }
-            if !focused {
-                window.repeatTask?.cancel()
-                window.repeatTask = nil
             }
         }
     }

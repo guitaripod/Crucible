@@ -30,20 +30,20 @@ final class MediaDetailViewController: UICollectionViewController {
         case serverInvite(ServerInvite)
     }
 
-    private let api: APIClient
-    private let ratingKey: String
-    private let mediaType: String
+    let api: APIClient
+    let ratingKey: String
+    let mediaType: String
     private let showRatingKey: String?
     private let seasonRatingKey: String?
     private var loadTask: Task<Void, Never>?
-    private var model: MovieDetailModel?
+    var model: MovieDetailModel?
     /// What Trakt and the sources it collects score this title, once Trakt is connected and the title matched; the hero's
     /// meta line shows them beside Plex's own rating.
     private lazy var scores: [TraktScore] = TraktScores.shared.cached(ratingKey: ratingKey)
-    private var selectedSubtitleId: Int?
-    private var selectedAudioTrackId: Int?
+    var selectedSubtitleId: Int?
+    var selectedAudioTrackId: Int?
     /// Whether the viewer picked audio or subtitles here; until then the screen shows the tracks playback would start with.
-    private var tracksPicked = false
+    var tracksPicked = false
     private var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
     private var playerCoordinator: PlayerCoordinator?
     private lazy var mediaDrag = MediaDragSource { [weak self] indexPath in self?.related(at: indexPath) }
@@ -51,12 +51,12 @@ final class MediaDetailViewController: UICollectionViewController {
     private var serverState: ServerStateFollower?
     private var isOverviewExpanded = false
     private var lastLayoutWidth: CGFloat = 0
-    private var loadedFromServer = false
+    var loadedFromServer = false
     /// The fight card Crucible Server has for this video, when it is a researched sports event.
     private lazy var fightCard: FightCardSheet? = SportsCards.cached(ratingKey: ratingKey).map { FightCardSheet($0) }
     private var fightCardTask: Task<Void, Never>?
     private var companionWatch: CompanionWatch?
-    private var subtitlesBeforeSearch: Set<Int>?
+    var subtitlesBeforeSearch: Set<Int>?
     private lazy var moreItem: UIBarButtonItem = {
         let item = UIBarButtonItem(image: UIImage(systemName: "ellipsis.circle"), menu: moreMenu())
         item.accessibilityLabel = String(localized: "More")
@@ -197,7 +197,7 @@ final class MediaDetailViewController: UICollectionViewController {
         }
     }
 
-    private func reconfigure(_ items: [Item], animated: Bool = false) {
+    func reconfigure(_ items: [Item], animated: Bool = false) {
         guard dataSource != nil, !items.isEmpty else { return }
         var snapshot = dataSource.snapshot()
         let present = items.filter { snapshot.indexOfItem($0) != nil }
@@ -424,67 +424,7 @@ final class MediaDetailViewController: UICollectionViewController {
         return DetailPillsConfiguration(pills: pills)
     }
 
-    private func tracksConfiguration(_ model: MovieDetailModel) -> DetailTracksConfiguration {
-        var config = DetailTracksConfiguration()
-        if let value = model.audioButtonValue(selectedId: selectedAudioTrackId) {
-            config.audioValue = value
-            config.audioMenu = audioMenu(model.audioOptions(selectedId: selectedAudioTrackId))
-        }
-        if let value = model.subtitleButtonValue(selectedId: selectedSubtitleId) {
-            config.subtitleValue = value
-            config.subtitleMenu = subtitleMenu(model.subtitleOptions(selectedId: selectedSubtitleId))
-        }
-        return config
-    }
-
-    private func audioMenu(_ options: [TrackOption]) -> UIMenu {
-        let actions = options.map { option in
-            let action = UIAction(title: option.title, state: option.isSelected ? .on : .off) { [weak self] _ in
-                Haptics.selection()
-                self?.selectedAudioTrackId = option.id
-                self?.tracksPicked = true
-                self?.reconfigure([.tracks])
-                self?.warmPlay()
-            }
-            action.subtitle = option.detail
-            return action
-        }
-        return UIMenu(title: String(localized: "Audio"), options: .singleSelection, children: actions)
-    }
-
-    private func subtitleMenu(_ options: [TrackOption]) -> UIMenu {
-        let off = UIAction(title: String(localized: "Off"), state: selectedSubtitleId == nil ? .on : .off) { [weak self] _ in
-            Haptics.selection()
-            self?.selectedSubtitleId = nil
-            self?.tracksPicked = true
-            self?.reconfigure([.tracks])
-            self?.warmPlay()
-        }
-        let actions = options.map { option in
-            let action = UIAction(
-                title: option.title,
-                attributes: option.isEnabled ? [] : .disabled,
-                state: option.isSelected ? .on : .off
-            ) { [weak self] _ in
-                guard option.isEnabled else { return }
-                Haptics.selection()
-                self?.selectedSubtitleId = option.id
-                self?.tracksPicked = true
-                self?.reconfigure([.tracks])
-                self?.warmPlay()
-            }
-            action.subtitle = option.detail
-            return action
-        }
-        let search = UIAction(title: SubtitleSearch.title, image: UIImage(systemName: "magnifyingglass")) { [weak self] _ in
-            self?.searchSubtitles()
-        }
-        let choices = UIMenu(title: "", options: [.singleSelection, .displayInline], children: [off] + actions)
-        guard loadedFromServer else { return UIMenu(title: String(localized: "Subtitles"), children: [choices]) }
-        return UIMenu(title: String(localized: "Subtitles"), children: [choices, UIMenu(options: .displayInline, children: [search])])
-    }
-
-    private func loadData() {
+    func loadData() {
         loadTask?.cancel()
         if model == nil {
             showDetailSkeleton(.title, heroRatio: heroRatio)
@@ -798,26 +738,6 @@ final class MediaDetailViewController: UICollectionViewController {
         reconfigure([.overview], animated: !UIAccessibility.isReduceMotionEnabled)
     }
 
-    private func searchSubtitles() {
-        guard let model, loadedFromServer else { return }
-        subtitlesBeforeSearch = Set(model.item.subtitleStreams.compactMap(\.id))
-        let search = SubtitleSearchViewController(api: api, ratingKey: ratingKey) { [weak self] in self?.loadData() }
-        let navigation = UINavigationController(rootViewController: search)
-        navigation.modalPresentationStyle = .pageSheet
-        navigation.sheetPresentationController?.detents = [.medium(), .large()]
-        navigation.sheetPresentationController?.prefersGrabberVisible = true
-        present(navigation, animated: true)
-    }
-
-    /// Once a downloaded subtitle shows up in the title's tracks it is the one selected, so the viewer's choice takes effect at once.
-    private func selectDownloadedSubtitle(in model: MovieDetailModel) {
-        guard let before = subtitlesBeforeSearch else { return }
-        guard let added = model.item.subtitleStreams.compactMap(\.id).first(where: { !before.contains($0) }) else { return }
-        subtitlesBeforeSearch = nil
-        selectedSubtitleId = added
-        tracksPicked = true
-    }
-
     private func playExtra(_ extra: PlexMetadata) {
         guard let title = model?.item else { return }
         Haptics.light()
@@ -857,7 +777,7 @@ final class MediaDetailViewController: UICollectionViewController {
     /// Instant Start: with the page open and Play on it, the title is made ready in the tracks chosen here, the way `play()`
     /// will ask for it. Not for a downloaded title, a page shown from a download, or once the viewer has already played from
     /// this page and come back.
-    private func warmPlay() {
+    func warmPlay() {
         guard loadedFromServer, playerCoordinator == nil, viewIfLoaded?.window != nil, let model,
               DownloadManager.shared.offlineAsset(for: ratingKey) == nil else { return }
         PlaybackWarmUp.shared.warm(api: api, request: PlaybackRequest(
@@ -904,7 +824,7 @@ final class MediaDetailViewController: UICollectionViewController {
         coordinator.present(from: self)
     }
 
-    private func toggleWatched() {
+    func toggleWatched() {
         guard let model else { return }
         let wasWatched = model.item.isWatched
         Task { [weak self] in
@@ -962,7 +882,7 @@ final class MediaDetailViewController: UICollectionViewController {
         CollectionScreens.open(named: name, sectionId: model?.item.librarySectionID.map(String.init), api: api, from: self)
     }
 
-    private func rate(from source: UIView? = nil) {
+    func rate(from source: UIView? = nil) {
         guard let model, loadedFromServer else { return }
         rating.present(
             from: self,
@@ -989,41 +909,5 @@ final class MediaDetailViewController: UICollectionViewController {
     private func navigateToShow() {
         guard let route = model?.showRoute else { return }
         navigationController?.pushViewController(DetailRouter.viewController(for: route, api: api), animated: true)
-    }
-}
-
-extension MediaDetailViewController: CommandHandling, MediaScreen {
-    var mediaRoute: (ratingKey: String, mediaType: String) { (ratingKey, mediaType) }
-
-    func canPerform(_ command: AppCommand) -> Bool {
-        switch command {
-        case .play, .toggleWatched: return model != nil
-        case .rate: return model != nil && loadedFromServer
-        case .download: return model.map { HomeMediaRules.isDownloadable($0.item) } ?? false
-        case .refresh: return true
-        default: return false
-        }
-    }
-
-    func perform(_ command: AppCommand) {
-        switch command {
-        case .play: play()
-        case .toggleWatched: toggleWatched()
-        case .rate: rate()
-        case .download:
-            guard let model else { return }
-            DetailDownload.performTap(for: model.item, from: self, sourceView: nil)
-        case .refresh: loadData()
-        default: break
-        }
-    }
-
-    func title(for command: AppCommand) -> String? {
-        switch command {
-        case .play: return model?.playTitle
-        case .toggleWatched: return model?.item.isWatched == true ? String(localized: "Mark as Unwatched") : String(localized: "Mark as Watched")
-        case .download: return DetailDownload.commandTitle(for: ratingKey)
-        default: return nil
-        }
     }
 }
