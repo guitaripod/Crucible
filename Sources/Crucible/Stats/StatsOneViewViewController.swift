@@ -239,7 +239,7 @@ final class StatsOneViewViewController: UIViewController {
         switches = [:]
         for module in StatsOneViewModule.allCases {
             let available = module.isAvailable(in: page)
-            let row = UIView()
+            let row = ModuleRow(module: module)
 
             let symbol = UIImageView(image: UIImage(systemName: module.systemImage))
             symbol.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold)
@@ -279,6 +279,9 @@ final class StatsOneViewViewController: UIViewController {
             rowStack.alignment = .center
             rowStack.translatesAutoresizingMaskIntoConstraints = false
             row.addSubview(rowStack)
+            let rowTap = UITapGestureRecognizer(target: self, action: #selector(rowTapped(_:)))
+            rowTap.delegate = self
+            row.addGestureRecognizer(rowTap)
             NSLayoutConstraint.activate([
                 rowStack.topAnchor.constraint(equalTo: row.topAnchor, constant: 10),
                 rowStack.bottomAnchor.constraint(equalTo: row.bottomAnchor, constant: -10),
@@ -347,6 +350,14 @@ final class StatsOneViewViewController: UIViewController {
         StatsOneViewChoice.remember(modules, format: format)
         Haptics.selection()
         renderPreview(animated: true)
+    }
+
+    /// A tap anywhere on a block's row flips it, the way a settings row does, so the words and the
+    /// switch both answer; a tap that lands on the switch itself is left to the switch.
+    @objc private func rowTapped(_ tap: UITapGestureRecognizer) {
+        guard let row = tap.view as? ModuleRow, let toggle = switches[row.module], toggle.isEnabled else { return }
+        toggle.setOn(!toggle.isOn, animated: true)
+        toggle.sendActions(for: .valueChanged)
     }
 
     @objc private func pickEssentials() {
@@ -420,5 +431,29 @@ final class StatsOneViewViewController: UIViewController {
         }
         Haptics.success()
         present(activity, animated: true)
+    }
+}
+
+/// A block's row: the symbol, the words and their switch, and a tap of its own anywhere along it.
+private final class ModuleRow: UIView {
+    let module: StatsOneViewModule
+
+    init(module: StatsOneViewModule) {
+        self.module = module
+        super.init(frame: .zero)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+}
+
+extension StatsOneViewViewController: UIGestureRecognizerDelegate {
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        var view = touch.view
+        while let current = view {
+            if current is UISwitch { return false }
+            view = current.superview
+        }
+        return true
     }
 }

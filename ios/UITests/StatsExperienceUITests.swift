@@ -81,10 +81,34 @@ final class StatsExperienceUITests: XCTestCase {
         segmented.buttons["Square"].tap()
         IOSTest.settle(2)
         IOSTest.capture("06-one-view-square", in: self)
+        assertARowFlipsItsBlock(app)
         XCTAssertTrue(app.state == .runningForeground, "the app left the foreground in One View")
         IOSTest.element(app, "oneView.close").tap()
         IOSTest.settle(1)
         XCTAssertTrue(app.navigationBars["Statistics"].waitForExistence(timeout: 10), "One View never closed back to Statistics")
+    }
+
+    /// A block's words and its switch both answer, and a tap on the switch itself flips it once.
+    private func assertARowFlipsItsBlock(_ app: XCUIApplication) {
+        let vitals = IOSTest.element(app, "oneView.module.vitals")
+        let share = IOSTest.element(app, "oneView.share")
+        for _ in 0..<8 where !(vitals.exists && vitals.isHittable && vitals.frame.maxY < share.frame.minY - 8) {
+            app.swipeUp(velocity: .slow)
+            IOSTest.settle(0.5)
+        }
+        XCTAssertTrue(vitals.isHittable, "the Vitals switch never came into reach")
+        let title = app.staticTexts["Vitals"].firstMatch
+        XCTAssertTrue(title.exists, "the Vitals row lost its title")
+
+        let beforeRow = vitals.value as? String
+        title.tap()
+        IOSTest.settle(1)
+        XCTAssertNotEqual(vitals.value as? String, beforeRow, "a tap on the Vitals row did not flip its switch")
+
+        let beforeSwitch = vitals.value as? String
+        vitals.tap()
+        IOSTest.settle(1)
+        XCTAssertNotEqual(vitals.value as? String, beforeSwitch, "a tap on the Vitals switch did not flip it")
     }
 
     func testComingFromTheYearCardOpensTheYear() {
