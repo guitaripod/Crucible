@@ -10,6 +10,21 @@ public final class PageView: ScrollView {
     public var topInset: Float = 0 { didSet { setNeedsLayout() } }
     public var bottomInset: Float = 0 { didSet { setNeedsLayout() } }
 
+    /// Whether a layout pass measures only the sections near the viewport, reusing every other section's height from the
+    /// last pass. Turn it on for a live resize (dragging a chat's divider): the rows on screen reflow while the hundreds
+    /// below keep the heights they had. Turned off, the next layout measures every visible section, so a release corrects
+    /// every off-screen height at once. Off by default; normal browsing is unchanged.
+    public var measuresVisibleSectionsOnly = false {
+        didSet {
+            if !measuresVisibleSectionsOnly { measuredHeights.removeAll() }
+            setNeedsLayout()
+        }
+    }
+
+    /// The height each section took when it was last measured, keyed by its identity, so a live resize can place the
+    /// sections it skips without asking them to size themselves.
+    private var measuredHeights: [ObjectIdentifier: Float] = [:]
+
     private var appearance = Animated(1)
 
     public init() {
@@ -38,6 +53,8 @@ public final class PageView: ScrollView {
         for section in sections where !views.contains(where: { $0 === section }) { section.removeFromSuperview() }
         sections = views
         for view in views where view.superview !== self { addSubview(view) }
+        let identifiers = Set(views.map { ObjectIdentifier($0) })
+        measuredHeights = measuredHeights.filter { identifiers.contains($0.key) }
         setNeedsLayout()
     }
 
@@ -45,14 +62,38 @@ public final class PageView: ScrollView {
         let metrics = Theme.current.metrics
         revealInsets = EdgeInsets(top: metrics.tabBarClearance, bottom: metrics.tv(60))
         wheelStep = metrics.tv(200)
+        let band: (top: Float, bottom: Float)? = measuresVisibleSectionsOnly ? measurementBand : nil
         var y = topInset
         for section in sections where !section.isHidden {
-            let size = section.sizeThatFits(Size(width: frame.width, height: frame.height))
-            section.frame = Rect(x: 0, y: y, width: frame.width, height: size.height)
-            y += size.height
+            let sectionHeight = measuredHeight(of: section, at: y, in: band)
+            section.frame = Rect(x: 0, y: y, width: frame.width, height: sectionHeight)
+            y += sectionHeight
         }
         contentLength = y + bottomInset
         super.layoutSubviews()
+    }
+
+    /// The stretch of the page a live resize keeps measured: half a viewport above the screen and half a viewport below
+    /// it, so a row that is about to scroll in already has its height.
+    private var measurementBand: (top: Float, bottom: Float) {
+        (offset - frame.height * 0.5, offset + frame.height * 1.5)
+    }
+
+    /// How tall `section` is at `y` at the page's width: measured now when the whole page is measured, when the section
+    /// has no height yet, or when its extent overlaps `band`; otherwise the height it took last time, so a live resize
+    /// leaves the sections outside the band alone.
+    private func measuredHeight(of section: View, at y: Float, in band: (top: Float, bottom: Float)?) -> Float {
+        let identifier = ObjectIdentifier(section)
+        guard let band, let cached = measuredHeights[identifier] else { return measure(section) }
+        let extent = Rect(x: 0, y: y, width: frame.width, height: cached)
+        return extent.maxY > band.top && extent.minY < band.bottom ? measure(section) : cached
+    }
+
+    /// Sizes `section` at the page's width and keeps the height for the passes that skip it.
+    private func measure(_ section: View) -> Float {
+        let height = section.sizeThatFits(Size(width: frame.width, height: frame.height)).height
+        measuredHeights[ObjectIdentifier(section)] = height
+        return height
     }
 }
 

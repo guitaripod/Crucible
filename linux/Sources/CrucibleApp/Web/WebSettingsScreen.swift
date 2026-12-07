@@ -17,6 +17,7 @@ final class WebSettingsScreen: SettingsScaffold {
         static let shorts = "web.shorts"
         static let destination = "web.destination"
         static let panels = "web.panels"
+        static let liveChat = "web.liveChat"
         static let importFile = "web.import"
         static let export = "web.export"
         static let clearHistory = "web.clearHistory"
@@ -62,6 +63,8 @@ final class WebSettingsScreen: SettingsScaffold {
             RowItem.onOff(id: RowID.destination, title: WebSettingsCopy.showDestination, subtitle: WebSettingsCopy.showDestinationHint,
                           isOn: WebSettings.showsDestination, symbol: "play.rectangle"),
             RowItem(id: RowID.panels, title: WebWatchCopy.customize, subtitle: WebWatchCopy.customizeHint, symbol: "sidebar.left", accessory: .chevron),
+            RowItem(id: RowID.liveChat, title: WebSettingsCopy.liveChat, subtitle: WebSettingsCopy.liveChatHint,
+                    value: LiveChatSettingsScreen.summary(WebSettings.liveChatSettings), symbol: "bubble.left", accessory: .chevron),
             RowItem(id: RowID.importFile, title: WebSettingsCopy.importFile, subtitle: WebSettingsCopy.importFileHint, symbol: "tray.and.arrow.down", accessory: .chevron),
         ]
         if !library.subscriptions.isEmpty {
@@ -90,6 +93,10 @@ final class WebSettingsScreen: SettingsScaffold {
     override func rowSelected(_ id: String) {
         if id == RowID.panels {
             presentPanels()
+            return
+        }
+        if id == RowID.liveChat {
+            navigation?.push(LiveChatSettingsScreen())
             return
         }
         guard let window else { return }
@@ -292,6 +299,9 @@ enum WebSettingsCopy {
     static let sponsor = String(localized: "Sponsor Segments", comment: "Web video setting: what to do at stretches SponsorBlock marks")
     static let sponsorHint = String(localized: "Sponsor reads, self-promotion, reminders, intros and outros, marked by SponsorBlock’s volunteers.",
                                     comment: "Web video setting: what counts as a sponsor segment")
+    static let liveChat = String(localized: "Live Chat Layout", comment: "Web video setting: where a live broadcast's chat docks, which side it takes and how large it starts")
+    static let liveChatHint = String(localized: "Where the chat docks, which side it takes on each screen, and how large it starts.",
+                                     comment: "Web video setting: what the Live Chat Layout screen arranges")
     static let hideShorts = String(localized: "Hide Shorts", comment: "Web video setting: leave the shelf of short vertical clips off the YouTube page")
     static let showDestination = String(localized: "Show YouTube in the Sidebar", comment: "Web video setting: whether the YouTube destination is listed")
     static let showDestinationHint = String(localized: "Takes effect the next time Crucible opens.", comment: "Web video setting: when the sidebar change applies")

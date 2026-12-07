@@ -232,12 +232,22 @@ public final class Window {
     public private(set) var displayColor: DisplayColor?
     /// Called when `displayColor` changed.
     public var onDisplayColorChange: ((DisplayColor?) -> Void)?
+    /// Called when the screen the window is on changed, named by the output it moved to: a window moved between two
+    /// screens that report one colour hears of it here.
+    public var onOutputChange: ((String?) -> Void)?
     private var displayColorSerial: UInt32 = .max
+    /// The screen the window was last seen on, so a move to another is told once.
+    private var seenOutputName: String?
 
     /// Reads the description again when the compositor announced a change, and again should another arrive during the
     /// read's own roundtrips.
     private func checkDisplayColor() {
         guard let surface else { return }
+        let output = surface.outputName
+        if output != seenOutputName {
+            seenOutputName = output
+            onOutputChange?(output)
+        }
         var color = displayColor
         for _ in 0..<3 {
             let serial = surface.displayColorSerial

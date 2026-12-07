@@ -209,6 +209,8 @@ public struct Palette: Sendable {
     public let accentText: Color
     public let onAccent = Color(hex: 0x1B1204)
     public let destructive: Color
+    /// The on-air red of every LIVE badge, white text and a white dot on top, the same in both appearances.
+    public let live = Color(hex: 0xE50914)
     public let statusOK: Color
     public let onArt = Color.white
     public let onArtSecondary = Color.white.withSRGBAlpha(0.78)

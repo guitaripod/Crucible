@@ -7,6 +7,7 @@ import Kiln
 /// What the live chat panel and its rows say, so the header, the status line and a screen reader agree.
 private enum WebLiveChatCopy {
     static let title = String(localized: "Live chat", comment: "Panel beside a live broadcast: what viewers are saying now")
+    static let live = String(localized: "LIVE", comment: "Live chat header: the badge that says the broadcast is on air now")
     static let connecting = String(localized: "Connecting to live chat…", comment: "Live chat panel while the broadcast's chat is opened")
     static let off = String(localized: "Live chat is off for this stream.", comment: "Live chat panel of a broadcast whose publisher turned chat off")
     static let ended = String(localized: "This live chat has ended.", comment: "Live chat panel of a broadcast whose chat is over")
@@ -32,19 +33,47 @@ private enum WebLiveChatCopy {
 /// changed, so the player can lay the picture and the chat out again.
 @MainActor
 final class WebLiveChatPanel: View {
+    /// A side of the panel the grip can take, following where the chat is docked.
+    enum Edge {
+        case left, right, top, bottom
+    }
+
     /// The broadcast whose chat this panel reads, so the player can keep one panel per video.
     let videoID: String
     var onClose: (() -> Void)?
     var onUpdate: (() -> Void)?
+    /// The side of the panel that carries the resize grip: nil takes the grip away, any other side shows it there.
+    var edge: Edge? {
+        didSet {
+            guard edge != oldValue else { return }
+            grip.edge = edge
+            grip.isHidden = edge == nil
+            setNeedsLayout()
+        }
+    }
+    /// A drag on the grip, given the pointer's point in window points, so the player can resize the chat's dock.
+    var onResize: ((Point) -> Void)?
+    /// The grip was let go, so the player can settle the chat's dock after a resize.
+    var onResizeEnd: (() -> Void)?
+    /// Whether a drag is resizing the chat: while it is, the chat's page measures only the rows near the viewport, and
+    /// letting go measures every row again.
+    var isResizing = false {
+        didSet {
+            page.measuresVisibleSectionsOnly = isResizing
+            if !isResizing { page.setNeedsLayout() }
+        }
+    }
     private(set) var isAvailable: Bool
 
     private let stream: WebLiveChatStream
+    private let liveBadge = LiveChatBadge()
     private let titleLabel = Label("", font: Theme.current.type.headline, color: Theme.current.palette.label, maxLines: 1)
     private let viewerLabel = Label("", font: Theme.current.type.footnote, color: Theme.current.palette.labelSecondary, maxLines: 1)
     private let closeButton = ButtonView(style: .plain, title: nil, symbol: "xmark")
     private let status = StatusLineView()
     private let page = PageView()
     private let latestButton = WebWatchLinkButton(title: WebLiveChatCopy.latest, symbol: "arrow.down")
+    private let grip = WebLiveChatGrip()
     private var rows: [WebLiveChatRow] = []
     private var shown: [WebLiveChatMessage] = []
     private var followsBottom = true
@@ -69,7 +98,10 @@ final class WebLiveChatPanel: View {
         page.showsIndicator = true
         page.onScroll = { [weak self] offset in self?.scrollChanged(offset) }
         stream.onChange = { [weak self] in self?.refresh() }
-        [titleLabel, viewerLabel, closeButton, status, page, latestButton].forEach(addSubview)
+        grip.onDrag = { [weak self] point in self?.onResize?(point) }
+        grip.onRelease = { [weak self] in self?.onResizeEnd?() }
+        grip.isHidden = true
+        [liveBadge, titleLabel, viewerLabel, closeButton, status, page, latestButton, grip].forEach(addSubview)
         refresh()
     }
 
@@ -161,9 +193,11 @@ final class WebLiveChatPanel: View {
 
     private var inset: Float { Theme.current.metrics.tv(24) }
     private var closeSide: Float { Theme.current.metrics.plainControlHeight }
+    private var badgeGap: Float { Theme.current.metrics.tv(12) }
+    private var headerTextX: Float { inset + liveBadge.pillSize.width + badgeGap }
 
     private func headerTextWidth(_ width: Float) -> Float {
-        max(width - inset * 2 - closeSide - Theme.current.metrics.tv(8), 1)
+        max(width - inset * 2 - closeSide - Theme.current.metrics.tv(8) - liveBadge.pillSize.width - badgeGap, 1)
     }
 
     private func headerHeight(_ width: Float) -> Float {
@@ -178,14 +212,18 @@ final class WebLiveChatPanel: View {
     override func layoutSubviews() {
         let metrics = Theme.current.metrics
         let header = headerHeight(bounds.width)
+        let textX = headerTextX
         let textWidth = headerTextWidth(bounds.width)
         let titleHeight = titleLabel.sizeThatFits(Size(width: textWidth, height: 0)).height
         let viewerHeight = viewerLabel.text.isEmpty ? 0 : viewerLabel.sizeThatFits(Size(width: textWidth, height: 0)).height
         let lines = titleHeight + (viewerHeight > 0 ? metrics.tv(2) + viewerHeight : 0)
         let top = ((header - lines) / 2).rounded()
-        titleLabel.frame = Rect(x: inset, y: top, width: textWidth, height: titleHeight)
+        let badge = liveBadge.pillSize
+        liveBadge.frame = Rect(x: inset, y: (top + (titleHeight - badge.height) / 2).rounded(), width: badge.width,
+                               height: badge.height)
+        titleLabel.frame = Rect(x: textX, y: top, width: textWidth, height: titleHeight)
         viewerLabel.isHidden = viewerHeight == 0
-        viewerLabel.frame = Rect(x: inset, y: top + titleHeight + metrics.tv(2), width: textWidth, height: viewerHeight)
+        viewerLabel.frame = Rect(x: textX, y: top + titleHeight + metrics.tv(2), width: textWidth, height: viewerHeight)
         closeButton.frame = Rect(x: bounds.width - inset - closeSide + metrics.tv(10), y: (header - closeSide) / 2,
                                  width: closeSide, height: closeSide)
         let statusWidth = max(bounds.width - inset * 2, 1)
@@ -197,11 +235,31 @@ final class WebLiveChatPanel: View {
         latestButton.frame = Rect(x: max(bounds.width - inset - latestSize.width + metrics.tv(10), 0),
                                   y: max(bounds.height - metrics.tv(6) - latestSize.height, 0),
                                   width: min(latestSize.width, bounds.width), height: latestSize.height)
+        layoutGrip()
         if followsBottom {
             page.layoutIfNeeded()
             if page.offset != page.maximumOffset {
                 page.setOffset(page.maximumOffset, animated: false)
             }
+        }
+    }
+
+    /// Places the grip along the panel's edge it was given, or out of the way when it has none.
+    private func layoutGrip() {
+        guard let edge else {
+            grip.frame = .zero
+            return
+        }
+        let side: Float = 10
+        switch edge {
+        case .left:
+            grip.frame = Rect(x: 0, y: 0, width: side, height: bounds.height)
+        case .right:
+            grip.frame = Rect(x: max(bounds.width - side, 0), y: 0, width: side, height: bounds.height)
+        case .top:
+            grip.frame = Rect(x: 0, y: 0, width: bounds.width, height: side)
+        case .bottom:
+            grip.frame = Rect(x: 0, y: max(bounds.height - side, 0), width: bounds.width, height: side)
         }
     }
 
@@ -213,6 +271,127 @@ final class WebLiveChatPanel: View {
         let header = headerHeight(bounds.width)
         context.fill(Rect(x: inset, y: header - 1 / scale, width: max(bounds.width - inset * 2, 0), height: 1 / scale),
                      color: theme.palette.separator)
+    }
+}
+
+/// The LIVE mark in a live chat's header: a red pill with white bold letters that only says the broadcast is on air.
+/// It is decorative, so a screen reader passes it by and reads the panel's own name instead.
+@MainActor
+private final class LiveChatBadge: View {
+    /// The pill for the theme's badge type and the window's scale: as wide as the word needs with its insets, held
+    /// between 44 and 50 points and 18 points tall at the desk density, and scaled up with the rest of the type.
+    var pillSize: Size {
+        let metrics = Theme.current.metrics
+        let text = layout(scale: window?.scale ?? 1)
+        let width = min(max(text.size.width + metrics.tv(16), metrics.tv(74)), metrics.tv(84))
+        return Size(width: width, height: max(text.size.height, metrics.tv(30)))
+    }
+
+    override var isPointerInteractive: Bool { false }
+    override var accessibilityRole: AccessibilityRole { .none }
+
+    private func layout(scale: Float) -> TextLayout {
+        TextLayout(WebLiveChatCopy.live, font: Font(size: Theme.current.type.badge.size, weight: .bold), maxLines: 1,
+                   scale: scale)
+    }
+
+    override func draw(_ context: inout DrawContext) {
+        guard let scale = window?.scale else { return }
+        let text = layout(scale: scale)
+        context.fill(bounds, radius: bounds.height / 2, color: Theme.current.palette.live)
+        context.text(text, at: Point(x: ((bounds.width - text.size.width) / 2).rounded(),
+                                     y: ((bounds.height - text.size.height) / 2).rounded()), color: .white)
+    }
+}
+
+/// The grip on a live chat panel's edge: a thin line along the edge and a short handle that fades in under the pointer.
+/// A press starts the drag, and every move hands the player the pointer's point in window points so the chat's dock can
+/// follow it.
+@MainActor
+private final class WebLiveChatGrip: View {
+    /// The side of the panel the grip sits on, which turns the handle along that edge.
+    var edge: WebLiveChatPanel.Edge? {
+        didSet {
+            guard edge != oldValue else { return }
+            setNeedsDisplay()
+        }
+    }
+    var onDrag: ((Point) -> Void)?
+    var onRelease: (() -> Void)?
+    private var dragging = false
+    private var hover = Animated(0)
+
+    override var isPointerInteractive: Bool { true }
+    override var cursor: Cursor { .default }
+    override var accessibilityRole: AccessibilityRole { .none }
+
+    override func pointerEntered() {
+        hover.set(1, animation: .fade)
+        startAnimating()
+    }
+
+    override func pointerExited() {
+        guard !dragging else { return }
+        hover.set(0, animation: .fade)
+        startAnimating()
+    }
+
+    override func pointerPressed(_ button: MouseButton, at point: Point) -> Bool {
+        guard button == .primary else { return false }
+        dragging = true
+        return true
+    }
+
+    override func pointerDragged(to point: Point) {
+        guard dragging else { return }
+        onDrag?(transformToWindow.apply(point))
+    }
+
+    override func pointerReleased(_ button: MouseButton, at point: Point, inside: Bool) {
+        guard dragging else { return }
+        dragging = false
+        if !inside {
+            hover.set(0, animation: .fade)
+            startAnimating()
+        }
+        onRelease?()
+    }
+
+    override func advanceAnimations(_ dt: Float) -> Bool {
+        let moving = hover.advance(dt)
+        setNeedsDisplay()
+        return moving
+    }
+
+    override func draw(_ context: inout DrawContext) {
+        guard let edge, let scale = window?.scale else { return }
+        let theme = Theme.current
+        let hairline = 1 / scale
+        let thickness: Float = 3
+        let length: Float = 48
+        let vertical = Rect(x: (bounds.width - thickness) / 2, y: (bounds.height - length) / 2, width: thickness,
+                            height: length)
+        let horizontal = Rect(x: (bounds.width - length) / 2, y: (bounds.height - thickness) / 2, width: length,
+                              height: thickness)
+        let separator: Rect
+        let handle: Rect
+        switch edge {
+        case .left:
+            separator = Rect(x: 0, y: 0, width: hairline, height: bounds.height)
+            handle = vertical
+        case .right:
+            separator = Rect(x: bounds.width - hairline, y: 0, width: hairline, height: bounds.height)
+            handle = vertical
+        case .top:
+            separator = Rect(x: 0, y: 0, width: bounds.width, height: hairline)
+            handle = horizontal
+        case .bottom:
+            separator = Rect(x: 0, y: bounds.height - hairline, width: bounds.width, height: hairline)
+            handle = horizontal
+        }
+        context.fill(separator, color: theme.palette.label.withAlpha(0.16))
+        guard hover.value > 0.01 else { return }
+        context.fill(handle, radius: thickness / 2, color: theme.palette.label.withAlpha(0.5 * hover.value))
     }
 }
 

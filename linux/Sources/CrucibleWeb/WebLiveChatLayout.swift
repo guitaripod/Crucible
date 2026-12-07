@@ -18,29 +18,13 @@ package struct WebLiveChatBox: Equatable, Sendable {
     }
 }
 
-/// Where a live broadcast's chat stands against its picture and the room each takes in the window: the chat beside the
-/// picture on the right of a wide window, above it in a tall one, or nowhere at all.
+/// Where a live broadcast's chat stands against its picture and the room each takes in the window: down one side of a
+/// wide window, across the top or the bottom of a tall one, or nowhere at all.
 package struct WebLiveChatLayout: Equatable, Sendable {
     /// Where the chat stands in the window.
     package enum Place: String, Sendable, Equatable {
-        case right, above, hidden
+        case left, right, above, below, hidden
     }
-
-    /// The narrowest and widest the chat docks beside the picture, and the share of the window's width it asks for
-    /// before being held to them.
-    private static let rightWidthRange: ClosedRange<Float> = 320...460
-    private static let rightShare: Float = 0.30
-
-    /// The shortest and tallest the chat docks above the picture, and the share of the window's height it asks for
-    /// before being held to them.
-    private static let aboveHeightRange: ClosedRange<Float> = 240...480
-    private static let aboveShare: Float = 0.36
-
-    /// The least window each dock fits in, and the least room each leaves the picture.
-    private static let rightLeastWindowWidth: Float = 800
-    private static let rightLeastVideoWidth: Float = 880
-    private static let aboveLeastWindowHeight: Float = 600
-    private static let aboveLeastVideoHeight: Float = 220
 
     package let place: Place
     /// The room the picture and its chrome keep.
@@ -54,43 +38,69 @@ package struct WebLiveChatLayout: Equatable, Sendable {
         self.chat = chat
     }
 
-    /// Lays a live broadcast's chat out in `window`: docked on the right when the window is wide enough for the picture
-    /// to keep its room there, above it when the window is tall enough, or hidden and leaving the picture the whole
-    /// window. Of the two docks that fit, the one whose picture is closer to `videoAspect` wins, the right one on a tie.
-    package static func arrange(in window: WebLiveChatBox, videoAspect: Float = 16.0 / 9.0,
-                                shown: Bool = true) -> WebLiveChatLayout {
+    /// Lays a live broadcast's chat out in `window`: docked down the side `settings` prefers for `display`, across the
+    /// top or the bottom, or hidden and leaving the picture the whole window. A dock takes the share of the window it
+    /// asks for in whole points, held so the chat and the picture keep at least their least room whatever share the
+    /// settings carry, and a share that is not a number falls back to the standard one.
+    package static func arrange(in window: WebLiveChatBox, videoAspect: Float = 16.0 / 9.0, shown: Bool = true,
+                                settings: WebLiveChatSettings = .standard, display: String? = nil) -> WebLiveChatLayout {
         let hidden = WebLiveChatLayout(place: .hidden, video: window, chat: .zero)
         guard shown, isUsable(window) else { return hidden }
         let wanted = videoAspect.isFinite && videoAspect > 0 ? videoAspect : 16.0 / 9.0
-        let beside = besidePicture(in: window)
-        let over = overPicture(in: window)
-        if let beside, let over {
-            return distance(of: over.video, from: wanted) < distance(of: beside.video, from: wanted) ? over : beside
+        let side = settings.side(for: display)
+        let sideShare = settings.sideShare.isFinite ? settings.sideShare : WebLiveChatSettings.defaultSideShare
+        let stackShare = settings.stackShare.isFinite ? settings.stackShare : WebLiveChatSettings.defaultStackShare
+        let beside = besidePicture(in: window, side: side, share: sideShare)
+        let above = stackedPicture(in: window, chatAtTop: true, share: stackShare)
+        let below = stackedPicture(in: window, chatAtTop: false, share: stackShare)
+        switch settings.placement {
+        case .automatic:
+            let startingBeside = besidePicture(in: window, side: side, share: WebLiveChatSettings.defaultSideShare)
+            let startingAbove = stackedPicture(in: window, chatAtTop: true, share: WebLiveChatSettings.defaultStackShare)
+            guard let startingBeside else { return above ?? hidden }
+            guard let startingAbove else { return beside ?? hidden }
+            let chosen = distance(of: startingAbove.video, from: wanted) < distance(of: startingBeside.video, from: wanted)
+                ? (above ?? beside) : (beside ?? above)
+            return chosen ?? hidden
+        case .beside:
+            return beside ?? above ?? below ?? hidden
+        case .above:
+            return above ?? beside ?? below ?? hidden
+        case .below:
+            return below ?? above ?? beside ?? hidden
         }
-        return beside ?? over ?? hidden
     }
 
-    /// The window's chat docked beside the picture, when the window is wide enough for the chat and the room the
-    /// picture keeps.
-    private static func besidePicture(in window: WebLiveChatBox) -> WebLiveChatLayout? {
-        guard window.width >= rightLeastWindowWidth else { return nil }
-        let chatWidth = clamp(window.width * rightShare, to: rightWidthRange)
-        let video = WebLiveChatBox(x: window.x, y: window.y, width: window.width - chatWidth, height: window.height)
-        guard video.width >= rightLeastVideoWidth else { return nil }
-        let chat = WebLiveChatBox(x: video.x + video.width, y: window.y, width: chatWidth, height: window.height)
-        return WebLiveChatLayout(place: .right, video: video, chat: chat)
+    /// The window's chat down `side` with the picture beside it, when the window is wide enough for the chat and the room
+    /// the picture keeps.
+    private static func besidePicture(in window: WebLiveChatBox, side: WebLiveChatSettings.Side,
+                                      share: Float) -> WebLiveChatLayout? {
+        guard window.width >= WebLiveChatSettings.leastWindowWidth else { return nil }
+        let widest = window.width - WebLiveChatSettings.leastVideoWidth
+        guard widest >= WebLiveChatSettings.leastChatWidth else { return nil }
+        let chatWidth = clamp((window.width * share).rounded(), to: WebLiveChatSettings.leastChatWidth...widest)
+        let videoWidth = window.width - chatWidth
+        let video = WebLiveChatBox(x: side == .left ? window.x + chatWidth : window.x, y: window.y,
+                                   width: videoWidth, height: window.height)
+        let chat = WebLiveChatBox(x: side == .left ? window.x : window.x + videoWidth, y: window.y,
+                                  width: chatWidth, height: window.height)
+        return WebLiveChatLayout(place: side == .left ? .left : .right, video: video, chat: chat)
     }
 
-    /// The window's chat docked above the picture, when the window is tall enough for the chat and the room the
-    /// picture keeps.
-    private static func overPicture(in window: WebLiveChatBox) -> WebLiveChatLayout? {
-        guard window.height >= aboveLeastWindowHeight else { return nil }
-        let chatHeight = clamp(window.height * aboveShare, to: aboveHeightRange)
-        let chat = WebLiveChatBox(x: window.x, y: window.y, width: window.width, height: chatHeight)
-        let video = WebLiveChatBox(x: window.x, y: window.y + chatHeight, width: window.width,
-                                   height: window.height - chatHeight)
-        guard video.height >= aboveLeastVideoHeight else { return nil }
-        return WebLiveChatLayout(place: .above, video: video, chat: chat)
+    /// The window's chat stacked across its full width at the top or the bottom, with the picture below or above it, when
+    /// the window is tall enough for the chat and the room the picture keeps.
+    private static func stackedPicture(in window: WebLiveChatBox, chatAtTop: Bool,
+                                       share: Float) -> WebLiveChatLayout? {
+        guard window.height >= WebLiveChatSettings.leastWindowHeight else { return nil }
+        let tallest = window.height - WebLiveChatSettings.leastVideoHeight
+        guard tallest >= WebLiveChatSettings.leastChatHeight else { return nil }
+        let chatHeight = clamp((window.height * share).rounded(), to: WebLiveChatSettings.leastChatHeight...tallest)
+        let videoHeight = window.height - chatHeight
+        let video = WebLiveChatBox(x: window.x, y: chatAtTop ? window.y + chatHeight : window.y,
+                                   width: window.width, height: videoHeight)
+        let chat = WebLiveChatBox(x: window.x, y: chatAtTop ? window.y : window.y + videoHeight,
+                                  width: window.width, height: chatHeight)
+        return WebLiveChatLayout(place: chatAtTop ? .above : .below, video: video, chat: chat)
     }
 
     /// Whether the window has a size and an origin a layout can be measured from.

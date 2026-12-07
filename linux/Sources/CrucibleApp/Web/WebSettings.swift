@@ -87,6 +87,22 @@ enum WebSettings {
         set { defaults.set(newValue, forKey: "web.liveChatShown") }
     }
 
+    /// A live broadcast's chat as the viewer arranged it: where it docks, the side it takes on each screen, and the share
+    /// of the window it starts with each way.
+    static var liveChatSettings: WebLiveChatSettings {
+        get {
+            guard let data = defaults.data(forKey: "web.liveChatSettings"),
+                  let settings = try? JSONDecoder().decode(WebLiveChatSettings.self, from: data) else {
+                return .standard
+            }
+            return settings.sanitized()
+        }
+        set {
+            guard let data = try? JSONEncoder().encode(newValue.sanitized()) else { return }
+            defaults.set(data, forKey: "web.liveChatSettings")
+        }
+    }
+
     /// Whether the YouTube page leaves out its shelf of Shorts. Shorts never mix into the rows of videos either way.
     static var hidesShorts: Bool {
         get { defaults.object(forKey: "web.hidesShorts") as? Bool ?? false }

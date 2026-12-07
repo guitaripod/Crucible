@@ -60,6 +60,12 @@ final class WebSession {
     var liveChat: WebLiveChatPanel?
     /// Whether the live chat is the player's to show, as the viewer last left it.
     var liveChatShown = true
+    /// The chat's saved arrangement, read when the panel is set up and kept as the viewer drags its divider.
+    var liveChatSettings = WebSettings.liveChatSettings
+    /// Where the chat stood in the last layout, so a drag knows which dock it moves.
+    var liveChatPlace: WebLiveChatLayout.Place?
+    /// Whether a drag of the divider is under way, holding the dock it began on until it ends.
+    var liveChatResizing = false
 
     init(playback: WebPlayback) {
         self.playback = playback

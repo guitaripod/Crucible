@@ -305,6 +305,7 @@ final class PlayerScreen: View {
             player.onEvent = { [weak self] event in self?.handle(event) }
             pacePlayheadReports()
             window.onDisplayColorChange = { [weak self] _ in self?.applyDisplay() }
+            window.onOutputChange = { [weak self] _ in self?.displayChanged() }
             controls = MediaControls(loop: loop)
             controls?.onCommand = { [weak self] command in self?.perform(command) }
             sessionWatch = SessionWatch(loop: loop)

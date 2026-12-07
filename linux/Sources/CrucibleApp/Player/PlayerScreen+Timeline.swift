@@ -130,6 +130,7 @@ extension PlayerScreen {
         ScreenAwake.hold(false, in: window)
         window?.setCursor(.default)
         window?.onDisplayColorChange = nil
+        window?.onOutputChange = nil
         restoreWindow()
         onClose?()
     }
