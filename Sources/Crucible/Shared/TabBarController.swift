@@ -2,6 +2,7 @@ import AVKit
 import CrucibleCore
 import CrucibleDesign
 import CrucibleStats
+import MidgarUI
 import UIKit
 
 final class TabBarController: UITabBarController {
@@ -43,7 +44,12 @@ final class TabBarController: UITabBarController {
     /// The window's player and the bar above the tab bar it shrinks into.
     private(set) lazy var miniPlayer = MiniPlayerDock(tabBar: self)
     /// The sidebar a swipe pulls over any tab's first screen where the window is too narrow for the system's.
-    private(set) lazy var homeSidebar = HomeSidebar(host: self, home: homeNavigation, libraries: libraries)
+    private(set) lazy var homeSidebar: MidgarSidebar = {
+        let sidebar = MidgarSidebar(host: self, configuration: CrucibleSidebar.configuration)
+        sidebarContent.fill(sidebar)
+        return sidebar
+    }()
+    private lazy var sidebarContent = CrucibleSidebar(host: self, home: homeNavigation, libraries: libraries)
     private lazy var libraryTabMenu = LibraryTabMenu(title: String(localized: "Library")) { [weak self] in self?.libraryTabMenuContents() }
 
     /// `preloadsHome` hands Home the shelves the launch fetched; a window opened later passes false so Home loads its own.
@@ -393,7 +399,7 @@ final class TabBarController: UITabBarController {
     /// Gives every tab's first screen the sidebar's button, or takes it away, after the window changed width.
     private func offerSidebarButtons() {
         for case let navigation as UINavigationController in viewControllers ?? [] {
-            navigation.viewControllers.first.map(SidebarButton.offer(on:))
+            navigation.viewControllers.first.map(homeSidebar.offerButton(on:))
         }
     }
 
@@ -490,21 +496,10 @@ final class TabBarController: UITabBarController {
 
     // MARK: - Sidebar
 
-    /// Goes where a row of the phone's sidebar points while the sidebar slides away. A place with a tab of its own is
-    /// shown in that tab; a page of You or of Crucible Server opens on top of Home, so going back lands where the
-    /// sidebar was pulled out.
-    func follow(_ destination: SidebarOutline.Destination) {
-        leaveSidebar { [self] in go(to: destination) }
-    }
-
-    /// Starts the sidebar on its way out and does `go` on the next turn of the run loop, so the panel is already moving
-    /// while the screen it leaves for is built.
-    private func leaveSidebar(_ go: @escaping @MainActor () -> Void) {
-        homeSidebar.close()
-        DispatchQueue.main.async(execute: go)
-    }
-
-    private func go(to destination: SidebarOutline.Destination) {
+    /// Goes where a row of the phone's sidebar points, once the sidebar is on its way out. A place with a tab of its own
+    /// is shown in that tab; a page of You or of Crucible Server opens on top of the tab in front, so going back lands
+    /// where the sidebar was pulled out.
+    func go(to destination: SidebarOutline.Destination) {
         let front = currentNavigation ?? homeNavigation
         switch destination {
         case .home: select(.home)
@@ -524,25 +519,17 @@ final class TabBarController: UITabBarController {
         }
     }
 
-    /// A shortcut that needs Pro: the sidebar shuts, Pro is offered for the shortcuts, and whoever takes it lands where
-    /// the row goes.
-    func followOnceUnlocked(_ destination: SidebarOutline.Destination) {
-        leaveSidebar { [self] in
-            ProAccess.shared.requestUnlock(.shortcuts) { [weak self] unlocked in
-                guard unlocked else { return }
-                self?.go(to: destination)
-            }
+    /// A shortcut that needs Pro: Pro is offered for the shortcuts, and whoever takes it lands where the row goes.
+    func goOnceUnlocked(_ destination: SidebarOutline.Destination) {
+        ProAccess.shared.requestUnlock(.shortcuts) { [weak self] unlocked in
+            guard unlocked else { return }
+            self?.go(to: destination)
         }
     }
 
-    /// The head of the sidebar opens You.
-    func followToYou() {
-        leaveSidebar { [self] in open(.you) }
-    }
-
-    /// The foot of the sidebar opens About Crucible on top of the tab in front.
-    func followToAbout() {
-        leaveSidebar { [self] in (currentNavigation ?? homeNavigation).pushViewController(AboutViewController(), animated: true) }
+    /// About Crucible on top of the tab in front, as the foot of the sidebar opens it.
+    func openAbout() {
+        (currentNavigation ?? homeNavigation).pushViewController(AboutViewController(), animated: true)
     }
 
     private func showLibrary(_ sectionID: String) {
@@ -791,11 +778,15 @@ final class ContentNavigationController: UINavigationController, UINavigationCon
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        viewControllers.first.map(SidebarButton.offer(on:))
+        viewControllers.first.map { sidebar?.offerButton(on: $0) }
     }
 
     func navigationController(_ navigationController: UINavigationController, willShow viewController: UIViewController, animated: Bool) {
-        SidebarButton.offer(on: viewController)
+        sidebar?.offerButton(on: viewController)
+    }
+
+    private var sidebar: MidgarSidebar? {
+        (tabBarController as? TabBarController)?.homeSidebar
     }
 
     func navigationController(_ navigationController: UINavigationController, didShow viewController: UIViewController, animated: Bool) {

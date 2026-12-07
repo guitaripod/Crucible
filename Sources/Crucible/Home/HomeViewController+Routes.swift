@@ -93,7 +93,7 @@ extension HomeViewController {
 
     /// Tells the sidebar that what Home leads with may have changed.
     func leadChanged() {
-        (tabBarController as? TabBarController)?.homeSidebar.homeChanged()
+        (tabBarController as? TabBarController)?.homeSidebar.reload()
     }
 
     /// Names from the library on screen, show names first, for a search the demo tour can type.

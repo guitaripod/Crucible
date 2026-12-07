@@ -45,7 +45,7 @@ final class HomeViewController: UICollectionViewController {
         item.accessibilityIdentifier = "home.whatToWatch"
         return item
     }()
-    lazy var sidebarItem = SidebarButton.make(identifier: "home.sidebar", in: self)
+    lazy var sidebarItem: UIBarButtonItem? = (tabBarController as? TabBarController)?.homeSidebar.barButtonItem(identifier: "home.sidebar")
     lazy var clipsItem: UIBarButtonItem = {
         let item = VerticalBar.item(title: ClipsCopy.title, symbol: "play.rectangle.on.rectangle") { [weak self] in
             self?.openClips()

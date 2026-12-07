@@ -335,7 +335,7 @@ final class DownloadsViewController: UICollectionViewController {
     private func updateNavItems(hasItems: Bool) {
         defer {
             updateBarChrome()
-            SidebarButton.offer(on: self)
+            (tabBarController as? TabBarController)?.homeSidebar.offerButton(on: self)
         }
         let packsInNavigation = !VerticalBar.isPresent(in: traitCollection)
         guard hasItems else {

@@ -36,7 +36,7 @@ enum PhoneDebugSession {
         if environment["CRUCIBLE_FRESH"] == "1" {
             AccountSessionReset.signOut(.phone)
             forgetDemo()
-            SidebarPeek.forget()
+            CrucibleSidebar.forgetFirstLook()
             MidgarLog.notice("Debug session: fresh install state", category: .lifecycle)
         }
         CompanionStaging.apply(environment)

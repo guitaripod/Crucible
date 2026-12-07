@@ -218,12 +218,3 @@ package struct SidebarOutline: Equatable, Sendable {
         }
     }
 }
-
-package enum HomeSidebarCopy {
-    package static var title: String { String(localized: "Sidebar", comment: "Name of the button on Home that opens the phone's sidebar, and of the sidebar itself to VoiceOver") }
-
-    /// What VoiceOver says of a row Pro would open: "Movies, with Crucible Pro".
-    package static func locked(_ title: String) -> String {
-        String(localized: "\(title), with Crucible Pro", comment: "VoiceOver label of a sidebar row that needs Crucible Pro, e.g. Movies, with Crucible Pro")
-    }
-}

@@ -3,6 +3,7 @@ import CrucibleCore
 import CrucibleIntelligence
 import MidgarCore
 import MidgarStage
+import MidgarUI
 import UIKit
 import UserNotifications
 
@@ -13,6 +14,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     ) -> Bool {
         CrucibleLog.configure()
         CrucibleLog.logUncaughtExceptions()
+        MidgarTheme.install(.crucible)
         MidgarLog.notice("App launched (log: \(MidgarLog.logFileURLs.first?.path ?? "none"))", category: .lifecycle)
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
         application.beginReceivingRemoteControlEvents()
