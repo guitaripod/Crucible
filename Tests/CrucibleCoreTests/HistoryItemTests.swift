@@ -62,14 +62,16 @@ struct HistoryItemTests {
     }
 
     @Test func theViewersRatingComesFromTheRowsAndFromCurrentMetadata() {
-        let row = HistoryFixtures.json(key: "5", title: "Title", extra: #""userRating": 8"#)
+        let row = HistoryFixtures.json(key: "5", title: "Title", extra: #""userRating": 8, "guid": "plex://movie/abc""#)
         let mapped = HistoryItem(metadata: HistoryFixtures.metadata(row), position: 0)
         #expect(mapped.userRating == UserRating(halfStars: 8))
+        #expect(mapped.guid == "plex://movie/abc")
 
         let item = HistoryFixtures.item(key: "5")
-        let fresh = HistoryFixtures.metadata(HistoryFixtures.json(key: "5", title: "Title", extra: #""userRating": 7"#))
+        let fresh = HistoryFixtures.metadata(HistoryFixtures.json(key: "5", title: "Title", extra: #""userRating": 7, "guid": "plex://movie/def""#))
         let played = CurrentMetadata.played(item, now: CurrentMetadata.byKey([fresh]))
         #expect(played.userRating == UserRating(halfStars: 7))
+        #expect(played.guid == "plex://movie/def")
     }
 }
 

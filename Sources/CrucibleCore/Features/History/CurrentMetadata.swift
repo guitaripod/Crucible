@@ -53,7 +53,8 @@ package enum CurrentMetadata {
             duration: fresh.duration ?? item.duration,
             uniqueId: item.uniqueId,
             historyKey: item.historyKey,
-            userRating: UserRating(plexValue: fresh.userRating)
+            userRating: UserRating(plexValue: fresh.userRating),
+            guid: fresh.guid ?? item.guid
         )
     }
 }

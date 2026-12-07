@@ -18,6 +18,8 @@ package struct HistoryItem: Hashable, Sendable {
     package let historyKey: String?
     /// The viewer's own rating of the item as the server has it now, for the row's star.
     package let userRating: UserRating?
+    /// The Plex guid the watchlist knows the title by, when the title is one it can hold.
+    package let guid: String?
 
     package init(
         ratingKey: String,
@@ -34,7 +36,8 @@ package struct HistoryItem: Hashable, Sendable {
         duration: Int?,
         uniqueId: String,
         historyKey: String? = nil,
-        userRating: UserRating? = nil
+        userRating: UserRating? = nil,
+        guid: String? = nil
     ) {
         self.historyKey = historyKey
         self.ratingKey = ratingKey
@@ -51,6 +54,7 @@ package struct HistoryItem: Hashable, Sendable {
         self.duration = duration
         self.uniqueId = uniqueId
         self.userRating = userRating
+        self.guid = guid
     }
 }
 
@@ -73,7 +77,8 @@ extension HistoryItem {
             duration: m.duration,
             uniqueId: "\(m.id)-\(position)",
             historyKey: m.historyKey,
-            userRating: UserRating(plexValue: m.userRating)
+            userRating: UserRating(plexValue: m.userRating),
+            guid: m.guid
         )
     }
 
@@ -83,7 +88,7 @@ extension HistoryItem {
         HistoryItem(ratingKey: ratingKey, title: title, type: type, viewedAt: viewedAt, thumb: thumb, grandparentThumb: grandparentThumb,
                     grandparentTitle: grandparentTitle, grandparentRatingKey: grandparentRatingKey, parentRatingKey: parentRatingKey,
                     parentIndex: parentIndex, index: index, duration: duration, uniqueId: "\(ratingKey)@\(viewedAt ?? 0)", historyKey: historyKey,
-                    userRating: userRating)
+                    userRating: userRating, guid: guid)
     }
 
     /// Maps one page of the history endpoint, which started at `offset`, into items in server order.
