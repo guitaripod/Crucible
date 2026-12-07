@@ -428,7 +428,8 @@ final class PlayerScreen: View {
 
     var duration: Double {
         if case .plex(_, let item, _) = source, item.durationSecs > 0 { return item.durationSecs }
-        if let known = web?.video?.duration, known > 0, web?.video?.isLive == false { return known }
+        if web?.video?.isLive == true { return 0 }
+        if let known = web?.video?.duration, known > 0 { return known }
         return (player?.state.duration ?? 0) + streamOffset
     }
 
@@ -478,6 +479,11 @@ final class PlayerScreen: View {
             stills?.titleSeeks(false)
         case .ended:
             if web?.isReplacing == true { return }
+            if web?.video?.isLive == true {
+                recoverLiveWeb(stopped: "ended", message: String(localized: "The broadcast has ended.",
+                                                                  comment: "Player error: a live web stream ended and did not start again"))
+                return
+            }
             if endedShort() { return }
             if sleepTimer?.stopsAtEndOfItem == true {
                 closeForSleep()
@@ -612,6 +618,10 @@ final class PlayerScreen: View {
         if !onPicture, [Key.left, .right, .up, .down, .return, .keypadEnter, .space].contains(event.key) { return false }
         viewerActed()
         if watchKey(event) { return true }
+        if liveChatKey(event) {
+            showChrome(autoHide: true)
+            return true
+        }
         if event.modifiers.contains(.shift), handleShifted(event) {
             showChrome(autoHide: true)
             return true
@@ -953,6 +963,8 @@ final class PlayerScreen: View {
 
     /// The size the player was last laid out at, to tell a resize from other layouts.
     var laidOutSize: Size?
+    /// The room the picture and its chrome keep in the window, less a live broadcast's docked chat (`liveStage()`).
+    var pictureStage: Rect = .zero
 
     override func layoutSubviews() {
         layoutPlayer()

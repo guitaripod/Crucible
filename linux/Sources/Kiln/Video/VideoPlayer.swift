@@ -76,13 +76,15 @@ public final class VideoPlayer {
 
     /// Plays what mpv finds at `location`: a path, an address, or one of mpv's own schemes (`edl://`, which joins a
     /// picture and a sound into one title). A comma in a header's value is escaped, since mpv splits the list on commas.
+    /// A negative `start` leaves mpv's own opening place alone, which is the live edge of a broadcast.
     public func load(location: String, start: Double = 0, headers: [String: String] = [:], options: KeyValuePairs<String, String> = [:], caches: Bool = true) {
         let fields = headers.map { "\($0.key): \($0.value)".replacingOccurrences(of: ",", with: "\\,") }.joined(separator: ",")
         set("http-header-fields", fields)
         typicalSeekTime = nil
         seekSent = nil
         pendingSeek = nil
-        var perFile = ["start=\(String(format: "%.3f", max(start, 0)))"]
+        var perFile: [String] = []
+        if start >= 0 { perFile.append("start=\(String(format: "%.3f", start))") }
         if !caches { perFile.append("cache=no") }
         perFile += options.map { "\($0.key)=\($0.value)" }
         command(["loadfile", location, "replace", "-1", perFile.joined(separator: ",")])

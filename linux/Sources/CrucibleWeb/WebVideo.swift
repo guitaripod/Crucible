@@ -23,6 +23,10 @@ package struct WebVideo: Sendable, Decodable {
     package let published: Date?
     package let thumbnail: String?
     package let liveStatus: WebLiveStatus
+    /// The live chat page the site named for a broadcast, when it did.
+    package let liveChatURL: String?
+    /// How many people are watching a broadcast now.
+    package let concurrentViewCount: Int?
     package let ageLimit: Int
     /// The language the video is spoken in, when the site says.
     package let language: String?
@@ -56,6 +60,8 @@ package struct WebVideo: Sendable, Decodable {
         case uploadDate = "upload_date"
         case liveStatus = "live_status"
         case isLive = "is_live"
+        case liveChatURL = "live_chat"
+        case concurrentViewCount = "concurrent_view_count"
         case ageLimit = "age_limit"
         case automaticCaptions = "automatic_captions"
     }
@@ -83,6 +89,8 @@ package struct WebVideo: Sendable, Decodable {
         thumbnail = container.text(.thumbnail)
         let live = (try? container.decodeIfPresent(Bool.self, forKey: .isLive)) ?? false
         liveStatus = WebLiveStatus(container.text(.liveStatus), isLive: live)
+        liveChatURL = container.text(.liveChatURL)
+        concurrentViewCount = container.number(.concurrentViewCount).map { Int($0) }
         ageLimit = container.number(.ageLimit).map { Int($0) } ?? 0
         extracted = container.number(.epoch).map { Date(timeIntervalSince1970: $0) }
         language = container.text(.language)
@@ -101,6 +109,13 @@ package struct WebVideo: Sendable, Decodable {
 
     /// Whether the video is being broadcast now, so it has no end and no stills.
     package var isLive: Bool { liveStatus == .live }
+
+    /// Where the broadcast's chat can be read: the page the site named, else YouTube's own chat for the video.
+    package var chatURL: String? {
+        if let liveChatURL { return liveChatURL }
+        guard site == "Youtube", isLive else { return nil }
+        return "https://www.youtube.com/live_chat?v=\(id)&embed_domain=www.youtube.com&is_popout=1"
+    }
 }
 
 package enum WebLiveStatus: String, Sendable {

@@ -81,6 +81,7 @@ extension PlayerScreen {
         }
         entries.append(.separator)
         if let quality = webQualitySubmenu() { entries.append(quality) }
+        if let liveChat = liveChatMenuEntry() { entries.append(liveChat) }
         entries.append(audioSubmenu())
         entries.append(subtitleSubmenu())
         entries.append(.submenu(String(localized: "Speed", comment: "Player menu"), detail: Self.speedTitle(speed), symbol: "gauge.with.dots.needle.67percent") {

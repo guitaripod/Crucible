@@ -51,6 +51,15 @@ final class WebSession {
     var poster: ArtworkView?
     var sponsorTask: Task<Void, Never>?
     var subtitleTask: Task<Void, Never>?
+    /// How far playback trails a broadcast's live edge from pauses since it last went live, and when the pause going on began.
+    var behindLive: Double = 0
+    var pausedAt: Date?
+    /// Whether a broadcast whose stream stopped has already been asked of again, so a failing one cannot ask forever.
+    var liveEndedRefresh = false
+    /// The broadcast's live chat beside the picture, while the video has one (`PlayerScreen+LiveChat`).
+    var liveChat: WebLiveChatPanel?
+    /// Whether the live chat is the player's to show, as the viewer last left it.
+    var liveChatShown = true
 
     init(playback: WebPlayback) {
         self.playback = playback
@@ -64,6 +73,11 @@ extension PlayerScreen {
     func startWeb() {
         guard let web else { return }
         setUpWatchRoom()
+        transport.isChannelLive = false
+        transport.onGoLive = { [weak self] in
+            self?.viewerActed()
+            self?.goLive()
+        }
         if let path = web.playback.localPath, FileManager.default.fileExists(atPath: path) {
             openDownload(at: path)
         } else {
@@ -114,23 +128,44 @@ extension PlayerScreen {
         }
     }
 
-    /// Chooses the video's streams and hands them to mpv. The first time, the storyboard, the subtitles on offer and
-    /// SponsorBlock's stretches are set up too; later calls (another quality or language, a retry) keep those.
+    /// Chooses the video's streams and hands them to mpv. The first time, and when the video or its broadcast state
+    /// changes, the storyboard, the subtitles on offer and SponsorBlock's stretches are set up too; later calls (another
+    /// quality or language, a retry) keep those.
     func openWeb(_ video: WebVideo, at requested: Double?, paused: Bool) {
         guard let web else { return }
-        if web.video == nil {
+        let changed = web.video?.id != video.id || web.video?.liveStatus != video.liveStatus
+        if changed {
             web.subtitles = video.subtitles.filter { !$0.isAutomatic || $0.isOriginal }
+            web.sponsorTask?.cancel()
+            web.sponsor = []
+            segments = []
+            web.stills = nil
+            transport.still = nil
             if !video.isLive, let loader = WebStoryboardLoader(video: video, window: window) {
                 loader.onChange = { [weak self] in self?.transport.setNeedsDisplay() }
                 web.stills = loader
                 transport.still = { [weak loader] time in loader?.still(at: time) }
             }
-            loadSponsorSegments(for: video)
+            if !video.isLive { loadSponsorSegments(for: video) }
             let entry = WebEntry(video)
             preroll?.update(title: entry.title, subtitle: entry.channel, posterPath: WebArtwork.url(entry.thumbnailCandidates)?.absoluteString)
             loadWebArtworkForMediaControls(entry)
         }
         web.video = video
+        if video.isLive {
+            if changed {
+                showWebLive(video)
+            } else {
+                transport.isChannelLive = false
+                web.behindLive = 0
+                web.pausedAt = nil
+                transport.behindLive = 0
+            }
+            setUpLiveChat(for: video)
+        } else {
+            hideWebLive()
+            tearDownLiveChat()
+        }
         updateWatchRoom()
         var preferences = WebService.shared.preferences(in: window, surround: !spdifCodecs.isEmpty, audioLanguage: web.audioLanguage, excluded: web.failed)
         preferences.soundOnly = web.soundOnly
@@ -164,26 +199,42 @@ extension PlayerScreen {
         }
     }
 
-    /// Hands the chosen streams to mpv.
+    /// Hands the chosen streams to mpv. A broadcast keeps twenty seconds read ahead and reconnects when its stream drops,
+    /// as live streams do now and then, instead of ending.
     private func load(_ plan: WebPlaybackPlan, of video: WebVideo, from start: Double, paused: Bool) {
         web?.isReplacing = true
         player?.set("user-agent", plan.userAgent ?? WebArtwork.userAgent)
-        player?.load(location: plan.location, start: start, headers: plan.headers)
+        if video.isLive {
+            setSpeed(1)
+            player?.load(location: plan.location, start: -1, headers: plan.headers, options: Self.liveWebOptions)
+        } else {
+            player?.load(location: plan.location, start: start, headers: plan.headers)
+        }
         player?.setPaused(paused)
         if let stream { engageMatchContent(stream) }
         matchedFullscreen = window?.isFullscreen ?? false
         ScreenAwake.hold(true, in: window)
         let transport = plan.selection.video?.isProgressive == false ? "segments" : "one file"
         let quality = plan.selection.quality?.label ?? (plan.selection.video == nil ? "sound only" : "its one quality")
-        MidgarLog.notice("Playing a web video from \(video.site) at \(quality) (\(transport)) from \(Int(start)) s",
+        let kind = video.isLive ? "a live web video" : "a web video"
+        MidgarLog.notice("Playing \(kind) from \(video.site) at \(quality) (\(transport)) from \(Int(start)) s",
                          category: .playback)
     }
 
+    private static let liveWebOptions: KeyValuePairs<String, String> = [
+        "cache": "yes",
+        "cache-pause": "yes",
+        "demuxer-readahead-secs": "20",
+        "stream-lavf-o": "reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=4",
+    ]
+
     /// Once mpv has the file open: the chosen subtitle is added again (a reload drops what was added beside the last
-    /// one), and the frame rate mpv read from the file replaces the site's rounded one for Match Content.
+    /// one), and the frame rate mpv read from the file replaces the site's rounded one for Match Content. A broadcast
+    /// that opened has not failed, so a later end may ask yt-dlp again.
     func settleWebTracks() {
         web?.isReplacing = false
         guard let web, let video = web.video, let selection = web.selection else { return }
+        if video.isLive { web.liveEndedRefresh = false }
         if selection.video == nil { revealPicture() }
         showWebSubtitle()
         guard let measured = player?.get("container-fps").flatMap(Double.init), measured > 0, let declared = selection.video?.frameRate,
@@ -191,6 +242,43 @@ extension PlayerScreen {
         let corrected = webStream(of: video, selection: selection, frameRate: measured)
         stream = corrected
         if let window, window.isFullscreen, !isMini { engageMatchContent(corrected) }
+    }
+
+    // MARK: Live
+
+    /// Puts a broadcast on the transport as LIVE, with how many people are watching now, and counts how far playback
+    /// trails the live edge from here.
+    private func showWebLive(_ video: WebVideo) {
+        guard let web else { return }
+        web.behindLive = 0
+        web.pausedAt = nil
+        web.liveEndedRefresh = false
+        speed = 1
+        transport.behindLive = 0
+        transport.isChannelLive = false
+        transport.live = Self.liveAiring(of: video)
+    }
+
+    /// Takes a broadcast off the transport and its behind-live count with it, so the next video opens ordinary.
+    private func hideWebLive() {
+        guard let web else { return }
+        web.behindLive = 0
+        web.pausedAt = nil
+        web.liveEndedRefresh = false
+        transport.behindLive = 0
+        transport.isChannelLive = false
+        transport.live = nil
+    }
+
+    /// A broadcast as the transport's LIVE header shows it: its channel, its title, and how many people are watching now.
+    private static func liveAiring(of video: WebVideo) -> TransportView.LiveAiring {
+        TransportView.LiveAiring(channel: video.channel ?? WebFormatting.siteName(video.site), tags: [], title: video.title,
+                                 detail: video.concurrentViewCount.map(Self.webViewers))
+    }
+
+    /// "3.4K watching" for a broadcast's viewer count.
+    static func webViewers(_ count: Int) -> String {
+        String(localized: "\(Formatters.compactCount(count)) watching", comment: "How many people are watching a live broadcast now, as in \"3.4K watching\"")
     }
 
     // MARK: The stream as the player reads it
@@ -489,6 +577,8 @@ extension PlayerScreen {
         saveWebProgress(force: true)
         web.report?.finish(position: position, duration: duration)
         web.report = nil
+        hideWebLive()
+        tearDownLiveChat()
     }
 
     /// A stream that fails soon after yt-dlp read the video is one the site refuses: the next best stream plays in its
@@ -497,6 +587,10 @@ extension PlayerScreen {
     /// after that says so, with Retry.
     func recoverWeb(from message: String) {
         guard let web else { return }
+        if web.video?.isLive == true {
+            recoverLiveWeb(stopped: "failed (\(message))", message: message)
+            return
+        }
         let at = stream == nil || position < 1 ? nil : position
         if let video = web.video, let refused = web.selection, web.failed.count < 4, let read = video.extracted, Date().timeIntervalSince(read) < 15 * 60 {
             web.failed.formUnion(refused.formats)
@@ -518,6 +612,27 @@ extension PlayerScreen {
             self?.web?.refreshedAt = .now
             self?.resolveWeb(fresh: true, at: at)
         })
+    }
+
+    /// A broadcast whose stream `stopped` (for the log) is asked of again at the live edge rather than at the position
+    /// that failed: a fresh answer that is still live plays live, and one whose broadcast is over plays as an ordinary
+    /// video from the start. One that stops again before it has opened says so with Retry instead of asking forever.
+    func recoverLiveWeb(stopped reason: String, message: String) {
+        guard let web else { return }
+        guard !web.liveEndedRefresh else {
+            presentFailure(message, retry: { [weak self] in
+                self?.web?.liveEndedRefresh = false
+                self?.resolveWeb(fresh: true, at: 0)
+            })
+            return
+        }
+        web.liveEndedRefresh = true
+        web.failed = []
+        web.behindLive = 0
+        web.pausedAt = nil
+        transport.behindLive = 0
+        MidgarLog.notice("A live web stream \(reason); asking yt-dlp again at the live edge", category: .playback)
+        resolveWeb(fresh: true, at: 0)
     }
 
     /// Plays the next video in this player's place: the queue's first, else, with Autoplay on, the first video Up Next
@@ -545,13 +660,22 @@ extension PlayerScreen {
             lines.append(StreamInfoLine(label: String(localized: "Source", comment: "Stream Info label: the site a web video comes from"),
                                         value: String(localized: "\(WebFormatting.siteName(video.site)), through yt-dlp",
                                                       comment: "Stream Info: the site and the open-source tool that reads it, as in \"YouTube, through yt-dlp\"")))
+            if video.isLive {
+                lines.append(StreamInfoLine(label: String(localized: "Live", comment: "Stream Info label: a broadcast playing now"),
+                                            value: video.concurrentViewCount.map(Self.webViewers)
+                                                ?? String(localized: "On air", comment: "Stream Info: a broadcast the site gives no viewer count for")))
+            }
         }
         if let stream {
             lines += StreamInfo.lines(stream: stream, route: HomeServerRoute.classify(stream.url), quality: QualityPolicy.current(for: stream.url),
                                       audioId: stream.chosenAudioStreamId, subtitleId: stream.chosenSubtitleId).dropFirst(2)
         }
+        var facts = entry.flatMap(WebFormatting.facts)
+        if let video = web?.video, video.isLive, let viewers = video.concurrentViewCount {
+            facts = [facts, Self.webViewers(viewers)].compactMap { $0 }.joined(separator: " · ")
+        }
         return PlayerInfoPanel.Content(title: entry?.title ?? transport.title, subtitle: entry?.channel, summary: web?.video?.summary,
-                                       facts: entry.flatMap(WebFormatting.facts), posterPath: entry.flatMap { WebArtwork.url($0.thumbnailCandidates)?.absoluteString },
+                                       facts: facts, posterPath: entry.flatMap { WebArtwork.url($0.thumbnailCandidates)?.absoluteString },
                                        posterIsLandscape: true, chapters: ChapterList.playable(stream?.chapters ?? []), streamLines: lines,
                                        liveLines: livePlaybackLines, deliveryLines: liveDeliveryLines, bitrates: bitrateHistory)
     }

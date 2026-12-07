@@ -87,6 +87,9 @@ final class TransportView: View {
     var onGoLive: (() -> Void)?
     /// Channel up (1) or down (-1), from the buttons a live channel puts where the skip buttons are.
     var onZap: ((Int) -> Void)?
+    /// Whether the live stream is one of a list of channels, which turns the skip buttons into channel up and down; a
+    /// broadcast keeps Skip Back and Skip Ahead.
+    var isChannelLive = false
     /// Chapter starts in seconds on the title's timeline, ticked on the scrubber.
     var chapterMarks: [Double] = [] { didSet { setNeedsDisplay() } }
     /// The name of the chapter a time falls in, for the scrubber's hover preview.
@@ -412,8 +415,8 @@ final class TransportView: View {
     private func name(of button: Button) -> String {
         switch button {
         case .play: paused ? String(localized: "Play") : String(localized: "Pause")
-        case .back where live != nil: LiveTVCopy.channelDown
-        case .ahead where live != nil: LiveTVCopy.channelUp
+        case .back where isChannelLive: LiveTVCopy.channelDown
+        case .ahead where isChannelLive: LiveTVCopy.channelUp
         case .back: String(localized: "Skip Back \(skipSeconds.back) s", comment: "Player menu, with the skip distance")
         case .ahead: String(localized: "Skip Ahead \(skipSeconds.ahead) s", comment: "Player menu, with the skip distance")
         case .goLive: Self.goLiveText
@@ -427,8 +430,8 @@ final class TransportView: View {
     private func shortcut(of button: Button) -> String {
         switch button {
         case .play: KeyName.space
-        case .back where live != nil: KeyName.pageDown
-        case .ahead where live != nil: KeyName.pageUp
+        case .back where isChannelLive: KeyName.pageDown
+        case .ahead where isChannelLive: KeyName.pageUp
         case .back: KeyName.left
         case .ahead: KeyName.right
         case .goLive: "L"
@@ -442,8 +445,8 @@ final class TransportView: View {
     private func symbol(of button: Button) -> Symbol {
         switch button {
         case .play: paused ? "play.fill" : "pause.fill"
-        case .back where live != nil: "chevron.down"
-        case .ahead where live != nil: "chevron.up"
+        case .back where isChannelLive: "chevron.down"
+        case .ahead where isChannelLive: "chevron.up"
         case .back: "gobackward.10"
         case .ahead: "goforward.10"
         case .goLive: "forward.end.fill"
@@ -615,8 +618,8 @@ final class TransportView: View {
     private func run(_ button: Button) {
         switch button {
         case .play: onTogglePause?()
-        case .back where live != nil: onZap?(-1)
-        case .ahead where live != nil: onZap?(1)
+        case .back where isChannelLive: onZap?(-1)
+        case .ahead where isChannelLive: onZap?(1)
         case .back: onSkip?(false)
         case .ahead: onSkip?(true)
         case .goLive: onGoLive?()

@@ -5,7 +5,7 @@ import Foundation
 import Kiln
 
 /// Where the player's picture, chrome and — for a web video — its watch bar and panel sheet stand in the window. The
-/// picture keeps the window in every state; only the chrome gives way to the bar and the sheet.
+/// picture keeps the window unless a live broadcast's chat is docked; the chrome gives way to the bar and the sheet.
 extension PlayerScreen {
     func layoutPlayer() {
         let metrics = Theme.current.metrics
@@ -13,6 +13,8 @@ extension PlayerScreen {
         transport.alpha = isMini ? 0 : chrome.value
         if isMini {
             laidOutSize = nil
+            pictureStage = bounds
+            web?.liveChat?.isHidden = true
             followFullscreen()
             for layer in [videoView, web?.poster, seekVeil, calibration, preroll, postPlay] as [View?] { layer?.frame = bounds }
             closeWatchPanelIfCovered()
@@ -22,7 +24,9 @@ extension PlayerScreen {
         laidOutSize = bounds.size
         followFullscreen()
         closeWatchPanelIfCovered()
-        for layer in [videoView, web?.poster, seekVeil, calibration, preroll, postPlay] as [View?] { layer?.frame = bounds }
+        let picture = liveStage()
+        pictureStage = picture
+        for layer in [videoView, web?.poster, seekVeil, calibration, preroll, postPlay] as [View?] { layer?.frame = picture }
         layoutWatchOverlays()
         let stage = watchChromeStage()
         let desk = Theme.current.density == .desk
@@ -55,31 +59,34 @@ extension PlayerScreen {
         return watchRoom.layout.isShown
     }
 
-    /// The bar at the top of the window and the sheet it opens, if any. Both float over the picture; neither changes it.
+    /// The bar at the top of the picture and the sheet it opens, if any. Both stand over the picture, inside its stage, and
+    /// neither changes it.
     func layoutWatchOverlays() {
         guard let watchRoom else { return }
         let metrics = Theme.current.metrics
+        let stage = pictureStage
         watchRoom.toolbar.isHidden = !showsWatchBar
         watchRoom.toolbar.alpha = isMini ? 0 : max(chrome.value, watchRoom.hasOpenPanels ? 1 : 0)
         guard showsWatchBar else { return }
         let inset = metrics.tv(40)
-        watchRoom.toolbar.frame = Rect(x: inset, y: inset, width: max(bounds.width - inset * 2, 1),
-                                       height: watchRoom.toolbar.sizeThatFits(Size(width: bounds.width, height: 0)).height)
-        watchRoom.modal.frame = bounds
+        watchRoom.toolbar.frame = Rect(x: stage.minX + inset, y: stage.minY + inset, width: max(stage.width - inset * 2, 1),
+                                       height: watchRoom.toolbar.sizeThatFits(Size(width: stage.width, height: 0)).height)
+        watchRoom.modal.frame = stage
         watchRoom.modal.side = watchRoom.layout.side
         watchRoom.modal.width = watchRoom.layout.width
-        watchRoom.modal.topInset = watchRoom.toolbar.frame.maxY + metrics.tv(24)
+        watchRoom.modal.topInset = watchRoom.toolbar.frame.maxY - stage.minY + metrics.tv(24)
     }
 
-    /// The room the transport and the menus keep: the window, less a sheet the viewer has open, so the controls never sit
-    /// under it. The picture is not part of this.
+    /// The room the transport and the menus keep: the picture's stage, less a sheet the viewer has open, so the controls
+    /// never sit under it. The picture is not part of this.
     func watchChromeStage() -> Rect {
-        guard let watchRoom, watchRoom.hasOpenPanels else { return bounds }
-        let sheet = watchRoom.modal.sheet
+        let stage = pictureStage
+        guard let watchRoom, watchRoom.hasOpenPanels else { return stage }
+        let sheet = watchRoom.modal.sheet.offsetBy(stage.minX, stage.minY)
         let gap = Theme.current.metrics.tv(40)
         return watchRoom.layout.side == .right
-            ? Rect(x: 0, y: 0, width: max(sheet.minX - gap, 1), height: bounds.height)
-            : Rect(x: sheet.maxX + gap, y: 0, width: max(bounds.width - sheet.maxX - gap, 1), height: bounds.height)
+            ? Rect(x: stage.minX, y: stage.minY, width: max(sheet.minX - gap - stage.minX, 1), height: stage.height)
+            : Rect(x: sheet.maxX + gap, y: stage.minY, width: max(stage.maxX - sheet.maxX - gap, 1), height: stage.height)
     }
 
     /// Takes the sheet away when the player goes somewhere it does not belong (full screen, the mini player, the bar

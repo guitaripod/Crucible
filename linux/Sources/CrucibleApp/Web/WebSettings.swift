@@ -81,6 +81,12 @@ enum WebSettings {
         set { defaults.set(newValue, forKey: "web.autoplay") }
     }
 
+    /// Whether a live broadcast opens with its chat beside or above the picture, as it was last left.
+    static var liveChatShown: Bool {
+        get { defaults.object(forKey: "web.liveChatShown") as? Bool ?? true }
+        set { defaults.set(newValue, forKey: "web.liveChatShown") }
+    }
+
     /// Whether the YouTube page leaves out its shelf of Shorts. Shorts never mix into the rows of videos either way.
     static var hidesShorts: Bool {
         get { defaults.object(forKey: "web.hidesShorts") as? Bool ?? false }

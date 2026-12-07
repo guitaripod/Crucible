@@ -23,7 +23,8 @@ reach CrucibleCore's package-level API. Design and plan: `../docs/LINUX.md`.
   its artwork, and `linux/scripts/steamdeck-bench.py` measures it in Game Mode (`../docs/LINUX.md` §9.1).
 - `CrucibleWeb`: web video through yt-dlp, Linux only (`../docs/LINUX.md` §14): the runner, the stream picker, a
   channel's feed, the subscriptions inbox, SponsorBlock, the viewer's own library, the watch bar's arrangement and
-  what the Shorts player decides. Its screens are in `Sources/CrucibleApp/Web` (the watch room in `Web/Watch`, the
+  what the Shorts player decides. Live broadcasts play in the same player, with their read-only live chat beside or
+  above the picture. Its screens are in `Sources/CrucibleApp/Web` (the watch room in `Web/Watch`, the
   Shorts player in `Web/Shorts`), and `CRUCIBLE_PLAY_LINK=<address>` plays one link in a bare player.
 - `crucible-gallery`: every component with fixture content, in a window (keys 1 to 5 switch pages) or captured to PNG.
 - `kiln-spike`: the P0 spike, an FP16 scRGB window with a glass tab bar over a moving HDR scene, printing timings.

@@ -37,6 +37,7 @@ final class LiveSession {
 extension PlayerScreen {
     func startLive() {
         guard let live else { return }
+        transport.isChannelLive = true
         transport.onZap = { [weak self] offset in
             self?.viewerActed()
             self?.zap(by: offset)
@@ -48,15 +49,27 @@ extension PlayerScreen {
         tune(live.channel)
     }
 
-    /// Opens the channel's stream again at what airs now, after a pause left playback behind it.
+    /// Goes back to what airs now: a broadcast seeks to its live edge and plays on, and a channel opens its stream again.
     func goLive() {
+        if web?.video?.isLive == true, let web, let player {
+            web.behindLive = 0
+            web.pausedAt = nil
+            transport.behindLive = 0
+            player.commandLater(["seek", "100", "absolute-percent"])
+            player.setPaused(false)
+            return
+        }
         guard let live, let plan = live.plan else { return }
         open(plan, for: live.channel)
     }
 
-    /// Keeps the live transport current on each player tick: what airs on the channel now, and how far behind the live
-    /// edge pauses have left playback.
+    /// Keeps the live transport current on each player tick: for a broadcast, how far behind the live edge pauses have
+    /// left playback; otherwise, what airs on the channel now and how far behind it pauses have left playback.
     func liveTick(paused: Bool) {
+        if web?.video?.isLive == true {
+            tickWebLive(paused: paused)
+            return
+        }
         guard let live else { return }
         let now = Date()
         if paused {
@@ -71,6 +84,20 @@ extension PlayerScreen {
             transport.live = airing
             transport.title = [airing.channel, airing.start == nil ? nil : airing.title].compactMap { $0 }.joined(separator: " · ")
         }
+    }
+
+    /// Counts how far a broadcast's playback trails its live edge: a pause adds the time it lasts, while playing adds
+    /// nothing, so the count only grows while the viewer holds the picture.
+    private func tickWebLive(paused: Bool) {
+        guard let web else { return }
+        let now = Date()
+        if paused {
+            if web.pausedAt == nil { web.pausedAt = now }
+        } else if let pausedAt = web.pausedAt {
+            web.behindLive += now.timeIntervalSince(pausedAt)
+            web.pausedAt = nil
+        }
+        transport.behindLive = web.behindLive + (web.pausedAt.map { now.timeIntervalSince($0) } ?? 0)
     }
 
     /// Info for a live channel: what airs, on which channel and when, the listing's description, and what follows.

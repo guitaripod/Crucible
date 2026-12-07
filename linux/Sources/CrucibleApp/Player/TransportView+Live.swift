@@ -95,8 +95,10 @@ extension TransportView {
         context.text(text, at: Point(x: (left + side + metrics.tv(12)).rounded(), y: (rect.midY - text.size.height / 2).rounded()), color: theme.palette.onAccent)
     }
 
-    /// The airing's bar: start and end times at either side, filled to now, the knob where playback is.
+    /// The airing's bar: start and end times at either side, filled to now, the knob where playback is. A web broadcast
+    /// has no airing to show, so its transport keeps the LIVE header alone.
     func drawLiveBar(_ live: LiveAiring, label: Color, scale: Float, context: inout DrawContext) {
+        guard live.start != nil, live.end != nil else { return }
         let theme = Theme.current
         let metrics = theme.metrics
         let track = bar

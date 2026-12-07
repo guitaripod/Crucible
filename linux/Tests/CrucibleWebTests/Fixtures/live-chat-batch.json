@@ -1,0 +1,239 @@
+{
+  "continuationContents": {
+    "liveChatContinuation": {
+      "actions": [
+        {
+          "clickTrackingParams": "EXAMPLE_TRACKING",
+          "addChatItemAction": {
+            "item": {
+              "liveChatTextMessageRenderer": {
+                "message": {
+                  "runs": [
+                    {
+                      "text": "Hello "
+                    },
+                    {
+                      "emoji": {
+                        "emojiId": "EXAMPLE_EMOJI",
+                        "shortcuts": [
+                          "😀"
+                        ]
+                      }
+                    },
+                    {
+                      "text": " world"
+                    }
+                  ]
+                },
+                "authorName": {
+                  "simpleText": "@example_viewer"
+                },
+                "authorPhoto": {
+                  "thumbnails": [
+                    {
+                      "url": "https://example.com/avatar/example-32.jpg",
+                      "width": 32,
+                      "height": 32
+                    },
+                    {
+                      "url": "https://example.com/avatar/example-88.jpg",
+                      "width": 88,
+                      "height": 88
+                    }
+                  ]
+                },
+                "id": "TEXT_MESSAGE_EXAMPLE",
+                "timestampUsec": "1700000000000000",
+                "authorExternalChannelId": "UCexampleViewerChannel00001",
+                "authorBadges": [
+                  {
+                    "liveChatAuthorBadgeRenderer": {
+                      "icon": {
+                        "iconType": "OWNER"
+                      },
+                      "accessibility": {
+                        "accessibilityData": {
+                          "label": "Owner"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "liveChatAuthorBadgeRenderer": {
+                      "icon": {
+                        "iconType": "VERIFIED"
+                      },
+                      "accessibility": {
+                        "accessibilityData": {
+                          "label": "Verified"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "clickTrackingParams": "EXAMPLE_TRACKING",
+          "addChatItemAction": {
+            "item": {
+              "liveChatPaidMessageRenderer": {
+                "message": {
+                  "runs": [
+                    {
+                      "text": "Super chat thanks!"
+                    }
+                  ]
+                },
+                "authorName": {
+                  "simpleText": "@paid_viewer"
+                },
+                "authorPhoto": {
+                  "thumbnails": [
+                    {
+                      "url": "https://example.com/avatar/example-32.jpg",
+                      "width": 32,
+                      "height": 32
+                    }
+                  ]
+                },
+                "purchaseAmountText": {
+                  "simpleText": "$5.00"
+                },
+                "bodyBackgroundColor": 4294901760,
+                "id": "PAID_MESSAGE_EXAMPLE",
+                "timestampUsec": "1700000001000000",
+                "authorExternalChannelId": "UCexamplePaidChannel0000002",
+                "authorBadges": [
+                  {
+                    "liveChatAuthorBadgeRenderer": {
+                      "icon": {
+                        "iconType": "MODERATOR"
+                      },
+                      "accessibility": {
+                        "accessibilityData": {
+                          "label": "Moderator"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "clickTrackingParams": "EXAMPLE_TRACKING",
+          "addChatItemAction": {
+            "item": {
+              "liveChatMembershipItemRenderer": {
+                "message": {
+                  "runs": [
+                    {
+                      "text": "Welcome to the members"
+                    }
+                  ]
+                },
+                "authorName": {
+                  "simpleText": "@member_viewer"
+                },
+                "authorPhoto": {
+                  "thumbnails": [
+                    {
+                      "url": "https://example.com/avatar/example-48.jpg",
+                      "width": 48,
+                      "height": 48
+                    }
+                  ]
+                },
+                "id": "MEMBERSHIP_MESSAGE_EXAMPLE",
+                "timestampUsec": "1700000002000000",
+                "authorExternalChannelId": "UCexampleMemberChannel00003",
+                "authorBadges": [
+                  {
+                    "liveChatAuthorBadgeRenderer": {
+                      "icon": {
+                        "iconType": "MEMBERS_ONLY"
+                      },
+                      "accessibility": {
+                        "accessibilityData": {
+                          "label": "Member (1 year)"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "clickTrackingParams": "EXAMPLE_TRACKING",
+          "addChatItemAction": {
+            "item": {
+              "liveChatViewerEngagementMessageRenderer": {
+                "message": {
+                  "runs": [
+                    {
+                      "text": "Subscribers-only chat is on."
+                    }
+                  ]
+                },
+                "id": "SYSTEM_MESSAGE_EXAMPLE",
+                "timestampUsec": "1700000003000000"
+              }
+            }
+          }
+        },
+        {
+          "clickTrackingParams": "EXAMPLE_TRACKING",
+          "removeChatItemAction": {
+            "targetItemId": "REMOVED_MESSAGE_EXAMPLE"
+          }
+        },
+        {
+          "clickTrackingParams": "EXAMPLE_TRACKING",
+          "replaceChatItemAction": {
+            "targetItemId": "REPLACED_MESSAGE_EXAMPLE",
+            "replacementItem": {
+              "liveChatTextMessageRenderer": {
+                "message": {
+                  "runs": [
+                    {
+                      "text": "edited message"
+                    }
+                  ]
+                },
+                "authorName": {
+                  "simpleText": "@edited_viewer"
+                },
+                "authorPhoto": {
+                  "thumbnails": [
+                    {
+                      "url": "https://example.com/avatar/example-32.jpg",
+                      "width": 32,
+                      "height": 32
+                    }
+                  ]
+                },
+                "id": "REPLACEMENT_MESSAGE_EXAMPLE",
+                "timestampUsec": "1700000004000000",
+                "authorExternalChannelId": "UCexampleEditedChannel00004"
+              }
+            }
+          }
+        }
+      ],
+      "continuations": [
+        {
+          "timedContinuationData": {
+            "timeoutMs": 7500,
+            "continuation": "BATCH_CONTINUATION_EXAMPLE"
+          }
+        }
+      ]
+    }
+  }
+}

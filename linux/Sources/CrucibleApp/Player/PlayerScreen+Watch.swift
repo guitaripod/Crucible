@@ -6,8 +6,8 @@ import Kiln
 import MidgarCore
 
 /// The watch room of one web player: the bar over the picture with the panels as tabs, the sheet holding the panels open
-/// together, what every panel reads, and the account's rating of the video. The picture keeps the whole window; only the
-/// chrome moves aside.
+/// together, what every panel reads, and the account's rating of the video. The picture keeps the window unless a live
+/// chat is docked; the bar and the sheet keep the picture's stage.
 @MainActor
 final class WebWatchRoom {
     var layout: WebWatchLayout
@@ -229,11 +229,11 @@ extension PlayerScreen {
         WebSettings.watchLayout = room.layout
     }
 
-    /// Widens or narrows a panel's sheet to where the pointer dragged its grip.
+    /// Widens or narrows a panel's sheet to where the pointer dragged its grip, within the picture's stage.
     func resizeWatchPanel(to x: Float) {
         guard let room = watchRoom, room.hasOpenPanels else { return }
         let margin = Theme.current.metrics.tv(40)
-        let width = room.layout.side == .right ? bounds.maxX - margin - x : x - margin
+        let width = room.layout.side == .right ? pictureStage.maxX - margin - x : x - pictureStage.minX - margin
         room.layout.setWidth(width)
         room.modal.width = room.layout.width
         setNeedsLayout()
@@ -430,6 +430,7 @@ extension PlayerScreen {
         entries.append(.action(ContextMenuView.Action(String(localized: "View Details", comment: "Web video menu"), symbol: "info.circle") { [weak self] in
             self?.openWatchDetails()
         }))
+        if let liveChat = liveChatMenuEntry() { entries.append(liveChat) }
         entries.append(.separator)
         entries.append(.action(ContextMenuView.Action(String(localized: "Copy Link", comment: "Web video menu"), symbol: "link") {
             window.copy(entry.url)

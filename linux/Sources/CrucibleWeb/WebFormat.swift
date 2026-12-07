@@ -33,7 +33,9 @@ package struct WebFormat: Sendable, Decodable, Equatable {
     /// Whether the stream carries a picture: yt-dlp says "none" for the codec of what a stream lacks; where it knows no
     /// codec at all, a stream with a size is a picture and one with only a sound's facts is not.
     package let hasVideo: Bool
-    /// Whether the stream carries sound; one whose sound codec yt-dlp does not know may.
+    /// Whether the stream carries sound. yt-dlp writes "none" for the codec a stream lacks, and leaves the key out of
+    /// some live answers: a stream with a known picture codec has no sound, while one it calls a pictureless stream, or
+    /// one whose codec it does not know at all, may.
     package let hasAudio: Bool
     let isProtected: Bool
     let fragments: [Fragment]
@@ -82,7 +84,7 @@ package struct WebFormat: Sendable, Decodable, Equatable {
         let soundsLikeAudio = audioChannels != nil || sampleRate != nil || audioBitrate != nil
             || ["m4a", "mp3", "opus", "ogg", "oga", "aac", "flac", "wav", "weba"].contains(self.container ?? "")
         hasVideo = video.map { $0 != "none" } ?? (height != nil || width != nil || !soundsLikeAudio)
-        hasAudio = audio.map { $0 != "none" } ?? true
+        hasAudio = audio.map { $0 != "none" } ?? (video == nil || video == "none")
         language = container.text(.language)
         languagePreference = container.number(.languagePreference).map { Int($0) } ?? -1
         note = container.text(.note)

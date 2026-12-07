@@ -179,10 +179,12 @@ final class WebWatchToolbar: View {
             tab.frame = Rect(x: tabX, y: (bounds.height - tabHeight) / 2, width: width, height: tabHeight)
             tabX += width + tabGap
         }
-        let column = max(tabsStart - gap - inset, Theme.current.metrics.tv(240))
-        titleLabel.frame = Rect(x: inset, y: Theme.current.metrics.tv(20), width: column, height: Theme.current.metrics.tv(56))
-        bylineLabel.isHidden = bylineLabel.text.isEmpty
-        bylineLabel.frame = Rect(x: inset, y: Theme.current.metrics.tv(80), width: column, height: Theme.current.metrics.tv(34))
+        let column = max(tabsStart - gap - inset, 0)
+        let showsTitle = column >= Theme.current.metrics.tv(120)
+        titleLabel.isHidden = !showsTitle
+        titleLabel.frame = Rect(x: inset, y: Theme.current.metrics.tv(20), width: max(column, 1), height: Theme.current.metrics.tv(56))
+        bylineLabel.isHidden = bylineLabel.text.isEmpty || !showsTitle
+        bylineLabel.frame = Rect(x: inset, y: Theme.current.metrics.tv(80), width: max(column, 1), height: Theme.current.metrics.tv(34))
     }
 
     override func draw(_ context: inout DrawContext) {

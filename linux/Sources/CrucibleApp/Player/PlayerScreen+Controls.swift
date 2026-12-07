@@ -21,7 +21,7 @@ extension PlayerScreen {
         let veil = seekVeil ?? {
             let view = StillVeil()
             insertSubview(view, at: 1)
-            view.frame = bounds
+            view.frame = pictureStage
             seekVeil = view
             return view
         }()
@@ -548,12 +548,14 @@ extension PlayerScreen {
     }
 
     /// Where the subtitles sit: where the viewer put them, lifted clear of the transport while it shows, as the Apple TV
-    /// and streaming apps lift them over their controls.
+    /// and streaming apps lift them over their controls. The picture may keep less than the whole window while a
+    /// broadcast's chat is docked, so the lift is measured against the picture's own height.
     func placeSubtitles() {
-        guard let player, bounds.height > 0 else { return }
+        guard let player, pictureStage.height > 0 else { return }
         var position = tweaks.taste.subtitlePosition
         if chromeShown {
-            let clear = (bounds.height - transport.frame.minY + Theme.current.metrics.tv(24)) / bounds.height * 100
+            let lift = pictureStage.height - (transport.frame.minY - pictureStage.minY) + Theme.current.metrics.tv(24)
+            let clear = lift / pictureStage.height * 100
             position = min(position, 100 - Int(clear.rounded(.up)))
         }
         guard position != placedSubtitlePosition else { return }
@@ -590,11 +592,12 @@ extension PlayerScreen {
         guard let toast, let scale = window?.scale else { return }
         let metrics = Theme.current.metrics
         let size = toast.preferredSize(scale: scale)
+        let stage = pictureStage.isEmpty ? bounds : pictureStage
         if !isMini, let near = toastNear, let anchor = transport.toastAnchor(near) {
-            let x = min(max(transport.frame.x + anchor.midX - size.width / 2, metrics.tv(24)), bounds.width - size.width - metrics.tv(24))
+            let x = min(max(transport.frame.x + anchor.midX - size.width / 2, stage.minX + metrics.tv(24)), stage.maxX - size.width - metrics.tv(24))
             toast.frame = Rect(x: x.rounded(), y: transport.frame.y + anchor.y - size.height - metrics.tv(16), width: size.width, height: size.height)
         } else {
-            toast.frame = Rect(x: 0, y: metrics.tv(48), width: bounds.width, height: size.height)
+            toast.frame = Rect(x: stage.minX, y: stage.minY + metrics.tv(48), width: stage.width, height: size.height)
         }
         toast.setNeedsDisplay()
     }

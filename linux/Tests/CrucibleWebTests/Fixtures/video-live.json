@@ -1,0 +1,232 @@
+{
+ "id": "53SxFKpbKDE",
+ "title": "Watch Sky News live",
+ "description": "Watch Sky News live for the latest news from around the world.",
+ "webpage_url": "https://www.youtube.com/watch?v=53SxFKpbKDE",
+ "original_url": "https://www.youtube.com/@SkyNews/live",
+ "extractor": "youtube",
+ "extractor_key": "Youtube",
+ "channel": "Sky News",
+ "channel_id": "UCoMdktPbSTixAyNGwb-UYkQ",
+ "channel_url": "https://www.youtube.com/channel/UCoMdktPbSTixAyNGwb-UYkQ",
+ "uploader": "Sky News",
+ "uploader_id": "@SkyNews",
+ "uploader_url": "https://www.youtube.com/@SkyNews",
+ "channel_follower_count": 9410000,
+ "channel_is_verified": true,
+ "view_count": 4154307,
+ "like_count": 2816,
+ "concurrent_view_count": 3377,
+ "timestamp": 1793174954,
+ "release_timestamp": 1793175052,
+ "upload_date": "20261028",
+ "live_status": "is_live",
+ "is_live": true,
+ "was_live": false,
+ "age_limit": 0,
+ "availability": "public",
+ "media_type": "livestream",
+ "thumbnail": "https://img.example/vi/53SxFKpbKDE/maxresdefault.jpg",
+ "thumbnails": [
+  {
+   "url": "https://img.example/vi/53SxFKpbKDE/hqdefault_live.jpg",
+   "preference": -37,
+   "id": "0"
+  },
+  {
+   "url": "https://img.example/vi/53SxFKpbKDE/mqdefault_live.jpg",
+   "preference": -36,
+   "id": "1"
+  },
+  {
+   "url": "https://img.example/vi/53SxFKpbKDE/sddefault_live.jpg",
+   "preference": -35,
+   "id": "2"
+  },
+  {
+   "url": "https://img.example/vi/53SxFKpbKDE/maxresdefault_live.jpg",
+   "preference": -34,
+   "id": "3"
+  },
+  {
+   "url": "https://img.example/vi/53SxFKpbKDE/hq720_live.jpg",
+   "preference": -33,
+   "id": "4"
+  }
+ ],
+ "subtitles": {},
+ "automatic_captions": {},
+ "formats": [
+  {
+   "format_id": "233",
+   "format_note": "Default, low",
+   "url": "https://media.example/hls/itag-233/index.m3u8",
+   "manifest_url": "https://media.example/hls/itag-233/variant.m3u8",
+   "ext": "mp4",
+   "protocol": "m3u8_native",
+   "vcodec": "none",
+   "vbr": 0,
+   "quality": -1,
+   "has_drm": false,
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+   }
+  },
+  {
+   "format_id": "234",
+   "format_note": "Default, high",
+   "url": "https://media.example/hls/itag-234/index.m3u8",
+   "manifest_url": "https://media.example/hls/itag-234/variant.m3u8",
+   "ext": "mp4",
+   "protocol": "m3u8_native",
+   "vcodec": "none",
+   "vbr": 0,
+   "quality": -1,
+   "has_drm": false,
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+   }
+  },
+  {
+   "format_id": "269",
+   "format_note": null,
+   "url": "https://media.example/hls/itag-269/index.m3u8",
+   "manifest_url": "https://media.example/hls/itag-269/variant.m3u8",
+   "ext": "mp4",
+   "protocol": "m3u8_native",
+   "vcodec": "avc1.42C00B",
+   "acodec": "none",
+   "width": 256,
+   "height": 144,
+   "fps": 15.0,
+   "tbr": 269.034,
+   "vbr": 269.034,
+   "abr": 0,
+   "quality": -1,
+   "dynamic_range": "SDR",
+   "has_drm": false,
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+   }
+  },
+  {
+   "format_id": "229",
+   "format_note": null,
+   "url": "https://media.example/hls/itag-229/index.m3u8",
+   "manifest_url": "https://media.example/hls/itag-229/variant.m3u8",
+   "ext": "mp4",
+   "protocol": "m3u8_native",
+   "vcodec": "avc1.4D4015",
+   "acodec": "none",
+   "width": 426,
+   "height": 240,
+   "fps": 30.0,
+   "tbr": 507.418,
+   "vbr": 507.418,
+   "abr": 0,
+   "quality": -1,
+   "dynamic_range": "SDR",
+   "has_drm": false,
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+   }
+  },
+  {
+   "format_id": "230",
+   "format_note": null,
+   "url": "https://media.example/hls/itag-230/index.m3u8",
+   "manifest_url": "https://media.example/hls/itag-230/variant.m3u8",
+   "ext": "mp4",
+   "protocol": "m3u8_native",
+   "vcodec": "avc1.4D401E",
+   "acodec": "none",
+   "width": 640,
+   "height": 360,
+   "fps": 30.0,
+   "tbr": 962.461,
+   "vbr": 962.461,
+   "abr": 0,
+   "quality": -1,
+   "dynamic_range": "SDR",
+   "has_drm": false,
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+   }
+  },
+  {
+   "format_id": "231",
+   "format_note": null,
+   "url": "https://media.example/hls/itag-231/index.m3u8",
+   "manifest_url": "https://media.example/hls/itag-231/variant.m3u8",
+   "ext": "mp4",
+   "protocol": "m3u8_native",
+   "vcodec": "avc1.4D401F",
+   "acodec": "none",
+   "width": 854,
+   "height": 480,
+   "fps": 30.0,
+   "tbr": 1282.517,
+   "vbr": 1282.517,
+   "abr": 0,
+   "quality": -1,
+   "dynamic_range": "SDR",
+   "has_drm": false,
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+   }
+  },
+  {
+   "format_id": "311",
+   "format_note": null,
+   "url": "https://media.example/hls/itag-311/index.m3u8",
+   "manifest_url": "https://media.example/hls/itag-311/variant.m3u8",
+   "ext": "mp4",
+   "protocol": "m3u8_native",
+   "vcodec": "avc1.4D4020",
+   "acodec": "none",
+   "width": 1280,
+   "height": 720,
+   "fps": 60.0,
+   "tbr": 2922.155,
+   "vbr": 2922.155,
+   "abr": 0,
+   "quality": -1,
+   "dynamic_range": "SDR",
+   "has_drm": false,
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+   }
+  },
+  {
+   "format_id": "312",
+   "format_note": null,
+   "url": "https://media.example/hls/itag-312/index.m3u8",
+   "manifest_url": "https://media.example/hls/itag-312/variant.m3u8",
+   "ext": "mp4",
+   "protocol": "m3u8_native",
+   "vcodec": "avc1.64002A",
+   "acodec": "none",
+   "width": 1920,
+   "height": 1080,
+   "fps": 60.0,
+   "tbr": 5552.61,
+   "vbr": 5552.61,
+   "abr": 0,
+   "quality": -1,
+   "dynamic_range": "SDR",
+   "has_drm": false,
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+   }
+  }
+ ],
+ "epoch": 1796618495
+}

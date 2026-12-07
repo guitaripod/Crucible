@@ -47,7 +47,7 @@ final class WebWatchRating {
     /// Follows the video playing: a new one reads its rating and counts afresh, the same one only takes the likes yt-dlp
     /// read, which are exact where the archive's are not.
     func show(_ entry: WebEntry, likes: Int?) {
-        let id = entry.isLive ? nil : WebLink.youTubeVideoID(in: entry.url)
+        let id = WebLink.youTubeVideoID(in: entry.url)
         if id == videoID {
             if let likes, likes != reportedLikes {
                 reportedLikes = likes

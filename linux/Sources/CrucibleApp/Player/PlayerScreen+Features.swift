@@ -345,6 +345,10 @@ extension PlayerScreen {
         trackWebPlayed()
         saveWebProgress()
         reportWebWatch()
+        if web?.video?.isLive == true {
+            liveTick(paused: player?.state.isPaused ?? true)
+            transport.setNeedsDisplay()
+        }
         checkSleepTimer()
     }
 

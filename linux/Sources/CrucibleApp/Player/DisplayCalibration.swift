@@ -78,7 +78,7 @@ extension PlayerScreen {
         }
         calibration = view
         addSubview(view)
-        view.frame = bounds
+        view.frame = pictureStage.isEmpty ? bounds : pictureStage
         window.focus.focus(view, animated: false)
         showChrome(autoHide: true)
     }

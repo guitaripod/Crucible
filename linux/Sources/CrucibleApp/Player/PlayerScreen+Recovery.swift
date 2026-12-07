@@ -42,7 +42,8 @@ extension PlayerScreen {
     func retryFromPlayhead() {
         failurePolicy = PlaybackFailurePolicy()
         if web != nil {
-            resolveWeb(fresh: true, at: stream == nil ? nil : position)
+            let at = web?.video?.isLive == true ? 0 : (stream == nil ? nil : position)
+            resolveWeb(fresh: true, at: at)
             return
         }
         guard stream != nil else {

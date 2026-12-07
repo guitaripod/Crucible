@@ -20,8 +20,10 @@ final class WebService {
     private var videoTasks: [String: Task<WebVideo, any Error>] = [:]
     private var listings: [String: (listing: WebListing, at: Date)] = [:]
 
-    /// A video's stream addresses stop working some hours after yt-dlp read them; what it said is trusted this long.
+    /// A video's stream addresses stop working some hours after yt-dlp read them; what it said is trusted this long. A
+    /// broadcast's addresses last minutes, so its answer is kept only briefly.
     private static let videoLife: TimeInterval = 90 * 60
+    private static let liveVideoLife: TimeInterval = 5 * 60
     private static let listingLife: TimeInterval = 10 * 60
 
     private init() {
@@ -56,7 +58,8 @@ final class WebService {
     /// Everything about the video at `address`. Two askers of one video share one run, and an answer is kept while its
     /// stream addresses last; `fresh` asks again regardless, as after those addresses failed.
     func video(_ address: String, fresh: Bool = false) async throws -> WebVideo {
-        if !fresh, let kept = videos[address], Date().timeIntervalSince(kept.at) < Self.videoLife { return kept.video }
+        if !fresh, let kept = videos[address],
+           Date().timeIntervalSince(kept.at) < (kept.video.isLive ? Self.liveVideoLife : Self.videoLife) { return kept.video }
         if let running = videoTasks[address] { return try await running.value }
         let tool = try tool()
         let task = Task { try await tool.video(address) }
