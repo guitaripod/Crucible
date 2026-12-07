@@ -26,6 +26,9 @@
 - At the end of each task, use the `/deploy` skill to compile-check and install to the connected iPhone
 - Bundle ID: com.guitaripod.crucible
 
+## Phone sidebar
+- The iPhone's sidebar is MidgarKit's `MidgarSidebar`; the tab bar controller holds it and `Sources/Crucible/Sidebar/CrucibleSidebar.swift`, its delegate, adapts `SidebarOutline` to it (rows: what Home leads with, Home, Search, Downloads, Live TV, each library, You's pages and Settings, Crucible Server's card; libraries and You's pages lock without Pro). Its look is changed in MidgarKit, never here. `MIDGAR_SIDEBAR=open|peek|end|drag|<row id>` drives it in a Debug build; details in `docs/ARCHITECTURE.md` (Navigation).
+
 ## Backend
 - Plex Media Server API (https://developer.plex.tv)
 - Auth: OAuth PIN flow via plex.tv, token stored in Keychain
