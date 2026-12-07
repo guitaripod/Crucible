@@ -150,4 +150,18 @@ final class OwnerToolsTests: XCTestCase {
         XCTAssertTrue(IOSTest.wait(for: row, "exists == false", timeout: 20), "the removed play stayed in Watch History")
         IOSTest.capture("02-removed", in: self)
     }
+
+    func testARatingFromWatchHistoryOpensTheSameSheetAndFillsTheStar() {
+        let app = enterDemo()
+        openYouRow(app, "you.history")
+        let star = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'history.rate.'")).firstMatch
+        XCTAssertTrue(star.waitForExistence(timeout: 30), "Watch History has no inline rating button")
+        star.tap()
+        let stars = IOSTest.element(app, "rating.stars")
+        XCTAssertTrue(stars.waitForExistence(timeout: 10), "the row's star did not open the rating sheet")
+        IOSTest.capture("01-history-rating", in: self)
+        stars.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        XCTAssertTrue(IOSTest.wait(for: stars, "exists == false", timeout: 15), "rating the title did not close the sheet")
+        XCTAssertTrue(IOSTest.wait(for: star, "label BEGINSWITH 'Your rating'", timeout: 20), "the row's star did not fill with the rating")
+    }
 }

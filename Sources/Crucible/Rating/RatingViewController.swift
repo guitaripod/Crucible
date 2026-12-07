@@ -61,14 +61,17 @@ final class RatingViewController: UIViewController {
         header.numberOfLines = 2
         header.adjustsFontForContentSizeCategory = true
         header.accessibilityTraits = .header
+        header.accessibilityIdentifier = "rating.title"
 
         valueLabel.font = Theme.Font.title2
         valueLabel.textColor = Theme.Color.label
         valueLabel.textAlignment = .center
         valueLabel.adjustsFontForContentSizeCategory = true
         valueLabel.isAccessibilityElement = false
+        valueLabel.accessibilityIdentifier = "rating.value"
 
         control.setRating(initial)
+        control.accessibilityIdentifier = "rating.stars"
         control.addAction(UIAction { [weak self] _ in self?.updateValue() }, for: .valueChanged)
         control.addAction(UIAction { [weak self] _ in self?.commit() }, for: .primaryActionTriggered)
 
@@ -82,6 +85,7 @@ final class RatingViewController: UIViewController {
         }
         clearButton.configuration = clear
         clearButton.isPointerInteractionEnabled = true
+        clearButton.accessibilityIdentifier = "rating.clear"
         clearButton.addAction(UIAction { [weak self] _ in self?.clearRating() }, for: .primaryActionTriggered)
 
         let stack = UIStackView(arrangedSubviews: [header, control, valueLabel, clearButton])

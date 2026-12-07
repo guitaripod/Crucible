@@ -38,7 +38,7 @@ final class WatchPickContentView: UIView, UIContentView {
     private var shownPosterPath: String? = "__unset__"
     /// The text stops at the margin beside the disclosure arrow of a pick that opens, and keeps the same distance from
     /// the edge in a sealed pick, which has no arrow to stand off from.
-    private var trailingBesideArrow: NSLayoutConstraint?
+    private var trailingBesideAccessory: NSLayoutConstraint?
     private var trailingAtEdge: NSLayoutConstraint?
 
     init(configuration: WatchPickConfiguration) {
@@ -99,11 +99,11 @@ final class WatchPickContentView: UIView, UIContentView {
 
         let bottom = row.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Theme.Space.s)
         bottom.priority = .defaultHigh
-        trailingBesideArrow = row.trailingAnchor.constraint(equalTo: layoutMarginsGuide.trailingAnchor)
-        trailingAtEdge = row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Theme.Space.l)
+        trailingBesideAccessory = row.trailingAnchor.constraint(equalTo: layoutMarginsGuide.trailingAnchor)
+        trailingAtEdge = row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Theme.Space.m)
         NSLayoutConstraint.activate([
             row.topAnchor.constraint(equalTo: topAnchor, constant: Theme.Space.s),
-            row.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Theme.Space.l),
+            row.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Theme.Space.m),
             bottom,
             posterView.widthAnchor.constraint(equalToConstant: Self.posterWidth),
             posterView.heightAnchor.constraint(equalTo: posterView.widthAnchor, multiplier: Theme.Size.posterAspect),
@@ -116,7 +116,7 @@ final class WatchPickContentView: UIView, UIContentView {
 
     private func apply() {
         guard let configuration = configuration as? WatchPickConfiguration else { return }
-        trailingBesideArrow?.isActive = !configuration.isSealed
+        trailingBesideAccessory?.isActive = !configuration.isSealed
         trailingAtEdge?.isActive = configuration.isSealed
         titleLabel.text = configuration.title
         titleLabel.font = configuration.isSealed ? Theme.Font.subheadlineSemibold : Theme.Font.headline
@@ -206,8 +206,8 @@ final class WatchSealContentView: UIView, UIContentView {
         bottom.priority = .defaultHigh
         NSLayoutConstraint.activate([
             column.topAnchor.constraint(equalTo: topAnchor, constant: Theme.Space.s),
-            column.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Theme.Space.l),
-            column.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Theme.Space.l),
+            column.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Theme.Space.m),
+            column.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Theme.Space.m),
             bottom,
         ])
     }

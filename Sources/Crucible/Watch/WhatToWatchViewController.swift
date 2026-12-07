@@ -69,6 +69,9 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
     private var watchlistLoaded = false
     private var isFindingMore = false
     private var scrollsToAnswerTop = false
+    private var pickRatingOverrides: [String: UserRating] = [:]
+    private var clearedPickRatings: Set<String> = []
+    private var pickRatingTasks: [String: Task<Void, Never>] = [:]
     private lazy var proObservation = ProObservation { [weak self] in self?.unsealIfProArrived() }
     private var phase: Phase = .asking {
         didSet { render() }
@@ -272,7 +275,11 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
                 cell.isUserInteractionEnabled = true
                 let isSealed = self.seals(pick, of: answer)
                 cell.contentConfiguration = isSealed ? Self.sealedContent(for: pick) : Self.content(for: pick, posterPath: answer.item(for: pick)?.thumb)
-                cell.accessories = isSealed ? [] : [.disclosureIndicator()]
+                if !isSealed, let item = answer.item(for: pick) {
+                    cell.accessories = [self.ratingAccessory(for: pick, item: item)]
+                } else {
+                    cell.accessories = []
+                }
                 cell.accessibilityIdentifier = isSealed ? "watch.sealed.\(id)" : "watch.pick.\(id)"
             case .seal:
                 cell.contentConfiguration = WatchSealConfiguration(note: WatchCopy.sealedNote, action: WatchCopy.seeEveryPick) { [weak self] in
@@ -587,6 +594,82 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
     private func play(_ item: PlexMetadata) {
         Haptics.light()
         playerCoordinator = Theme.quickPlay(api: api, item: item, from: self)
+    }
+
+    private func rating(for item: PlexMetadata) -> UserRating? {
+        if clearedPickRatings.contains(item.id) { return nil }
+        return pickRatingOverrides[item.id] ?? UserRating(plexValue: item.userRating)
+    }
+
+    /// The star at the end of a pick, filled when the viewer has rated it, opening the same rating control as the
+    /// title's page.
+    private func ratingAccessory(for pick: WatchPick, item: PlexMetadata) -> UICellAccessory {
+        let rating = rating(for: item)
+        let symbol = rating == nil ? "star" : "star.fill"
+        let button = ThemeButton.icon(
+            symbol: symbol,
+            label: "\(UserRatingCopy.accessibilityLabel(for: rating)), \(pick.title.title)",
+            size: 36
+        )
+        var configuration = button.configuration ?? ThemeButton.glassConfiguration()
+        var image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .medium))
+        if rating != nil {
+            image = image?.withTintColor(Theme.Color.accent, renderingMode: .alwaysOriginal)
+        }
+        configuration.image = image
+        button.configuration = configuration
+        button.translatesAutoresizingMaskIntoConstraints = true
+        button.frame = CGRect(x: 0, y: 0, width: 36, height: 36)
+        button.accessibilityIdentifier = "watch.rate.\(pick.id)"
+        button.addAction(UIAction { [weak self, weak button] _ in
+            guard let self, let button else { return }
+            Haptics.light()
+            self.rate(pick, item: item, from: button)
+        }, for: .primaryActionTriggered)
+        return .customView(configuration: .init(customView: button, placement: .trailing()))
+    }
+
+    private func rate(_ pick: WatchPick, item: PlexMetadata, from source: UIView) {
+        RatingViewController.present(from: self, source: source, title: pick.title.title, rating: rating(for: item)) { [weak self] rating in
+            self?.storeRating(rating, for: item)
+        }
+    }
+
+    /// Shows the new rating on the pick at once, then sends it; a refused save puts the star back and says so.
+    private func storeRating(_ rating: UserRating?, for item: PlexMetadata) {
+        let previous = self.rating(for: item)
+        applyRating(rating, for: item.id)
+        let key = item.id
+        let api = api
+        let previousTask = pickRatingTasks[key]
+        pickRatingTasks[key] = Task { @MainActor [weak self] in
+            await previousTask?.value
+            guard !Task.isCancelled, let self else { return }
+            self.applyRating(rating, for: key)
+            do {
+                try await RatingService.setRating(rating, ratingKey: key, api: api)
+            } catch {
+                self.applyRating(previous, for: key)
+                Haptics.error()
+                presentSimpleAlert(title: String(localized: "Couldn’t Save Rating"), message: error.localizedDescription)
+            }
+        }
+    }
+
+    private func applyRating(_ rating: UserRating?, for id: String) {
+        if let rating {
+            pickRatingOverrides[id] = rating
+            clearedPickRatings.remove(id)
+        } else {
+            pickRatingOverrides.removeValue(forKey: id)
+            clearedPickRatings.insert(id)
+        }
+        guard let dataSource else { return }
+        let row = Row.pick(id)
+        var snapshot = dataSource.snapshot()
+        guard snapshot.indexOfItem(row) != nil else { return }
+        snapshot.reconfigureItems([row])
+        dataSource.apply(snapshot, animatingDifferences: false)
     }
 
     /// Asks the same request again, leaving out every pick already on screen, so the answer is one the person has not

@@ -1,4 +1,6 @@
+import CrucibleCore
 import CrucibleDesign
+import MidgarCore
 import UIKit
 
 /// A 36pt glass button whose touch area extends to the 44pt minimum.
@@ -14,7 +16,10 @@ struct HistoryRowConfiguration: UIContentConfiguration {
     var subtitle: String
     var meta: String?
     var isBusy: Bool
+    var userRating: UserRating?
+    var rateIdentifier: String?
     var onPlay: () -> Void
+    var onRate: (UIView) -> Void
 
     func makeContentView() -> UIView & UIContentView { HistoryRowContentView(configuration: self) }
     func updated(for state: UIConfigurationState) -> HistoryRowConfiguration { self }
@@ -29,8 +34,10 @@ final class HistoryRowContentView: UIView, UIContentView {
     private let titleLabel = UILabel()
     private let subtitleLabel = UILabel()
     private let metaLabel = UILabel()
+    private let rateButton = ExpandedHitButton()
     private let playButton = ExpandedHitButton()
     private var onPlay: () -> Void = {}
+    private var onRate: ((UIView) -> Void)?
     private var imageTask: Task<Void, Never>?
     private var loadedPath: String?
 
@@ -75,17 +82,34 @@ final class HistoryRowContentView: UIView, UIContentView {
         playButton.accessibilityLabel = String(localized: "Play again")
         playButton.addAction(UIAction { [weak self] _ in self?.onPlay() }, for: .primaryActionTriggered)
         playButton.translatesAutoresizingMaskIntoConstraints = false
+
+        var star = ThemeButton.glassConfiguration(symbol: "star")
+        star.contentInsets = .zero
+        star.image = UIImage(systemName: "star", withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .medium))
+        rateButton.configuration = star
+        rateButton.addAction(UIAction { [weak self] _ in
+            guard let self else { return }
+            self.onRate?(self.rateButton)
+        }, for: .primaryActionTriggered)
+        rateButton.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
+            rateButton.widthAnchor.constraint(equalToConstant: 36),
+            rateButton.heightAnchor.constraint(equalToConstant: 36),
             playButton.widthAnchor.constraint(equalToConstant: 36),
             playButton.heightAnchor.constraint(equalToConstant: 36),
         ])
 
-        let root = UIStackView(arrangedSubviews: [posterView, texts, playButton])
+        let buttons = UIStackView(arrangedSubviews: [rateButton, playButton])
+        buttons.axis = .horizontal
+        buttons.spacing = Theme.Space.xs
+        buttons.alignment = .center
+
+        let root = UIStackView(arrangedSubviews: [posterView, texts, buttons])
         root.spacing = 14
         root.alignment = .center
         root.pin(to: self, insets: NSDirectionalEdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
 
-        accessibilityElements = [titleLabel, subtitleLabel, metaLabel, playButton]
+        accessibilityElements = [titleLabel, subtitleLabel, metaLabel, rateButton, playButton]
         apply()
     }
 
@@ -102,6 +126,7 @@ final class HistoryRowContentView: UIView, UIContentView {
         metaLabel.text = config.meta
         metaLabel.isHidden = config.meta == nil
         onPlay = config.onPlay
+        onRate = config.onRate
         var button = ThemeButton.glassConfiguration(symbol: config.isBusy ? nil : "play.fill")
         button.contentInsets = .zero
         button.showsActivityIndicator = config.isBusy
@@ -109,6 +134,18 @@ final class HistoryRowContentView: UIView, UIContentView {
         playButton.configuration = button
         playButton.isEnabled = !config.isBusy
         playButton.accessibilityLabel = String(localized: "Play \(config.title) again")
+
+        let symbol = config.userRating == nil ? "star" : "star.fill"
+        var star = ThemeButton.glassConfiguration(symbol: symbol)
+        star.contentInsets = .zero
+        var image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .medium))
+        if config.userRating != nil {
+            image = image?.withTintColor(Theme.Color.accent, renderingMode: .alwaysOriginal)
+        }
+        star.image = image
+        rateButton.configuration = star
+        rateButton.accessibilityIdentifier = config.rateIdentifier
+        rateButton.accessibilityLabel = "\(UserRatingCopy.accessibilityLabel(for: config.userRating)), \(config.title)"
         loadPoster(path: config.posterPath)
     }
 
@@ -126,8 +163,70 @@ final class HistoryRowContentView: UIView, UIContentView {
     }
 }
 
-struct HistoryControlsConfiguration: UIContentConfiguration {
-    var chips: [FilterChipsView.Chip]
+/// A day's header: the day on the left and its plays and runtime on the right, so the two ends of the line read as one
+/// measure instead of a sentence that trails off.
+struct HistoryDayHeaderConfiguration: UIContentConfiguration {
+    var title: String
+    var detail: String?
+
+    func makeContentView() -> UIView & UIContentView {
+        HistoryDayHeaderContentView(configuration: self)
+    }
+
+    func updated(for state: UIConfigurationState) -> HistoryDayHeaderConfiguration {
+        self
+    }
+}
+
+final class HistoryDayHeaderContentView: UIView, UIContentView {
+    var configuration: UIContentConfiguration {
+        didSet { apply() }
+    }
+
+    private let titleLabel = UILabel()
+    private let detailLabel = UILabel()
+
+    init(configuration: HistoryDayHeaderConfiguration) {
+        self.configuration = configuration
+        super.init(frame: .zero)
+        preferContentHeight()
+
+        titleLabel.font = Theme.Font.footnoteSemibold
+        titleLabel.textColor = Theme.Color.labelSecondary
+        titleLabel.adjustsFontForContentSizeCategory = true
+        titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+
+        detailLabel.font = Theme.Font.caption1Regular
+        detailLabel.textColor = Theme.Color.labelTertiary
+        detailLabel.adjustsFontForContentSizeCategory = true
+        detailLabel.textAlignment = .right
+        detailLabel.setContentHuggingPriority(.required, for: .horizontal)
+
+        let row = UIStackView(arrangedSubviews: [titleLabel, detailLabel])
+        row.axis = .horizontal
+        row.alignment = .firstBaseline
+        row.spacing = Theme.Space.s
+        row.pin(to: self, insets: NSDirectionalEdgeInsets(top: 6, leading: Theme.Space.m, bottom: 6, trailing: Theme.Space.m))
+
+        isAccessibilityElement = true
+        accessibilityTraits = .header
+        apply()
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    private func apply() {
+        guard let configuration = configuration as? HistoryDayHeaderConfiguration else { return }
+        let title = configuration.title.uppercased(with: Formatters.displayLocale)
+        titleLabel.text = title
+        detailLabel.text = configuration.detail
+        detailLabel.isHidden = configuration.detail?.isEmpty ?? true
+        accessibilityLabel = [configuration.title, configuration.detail].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+}
+
+struct HistoryControlsConfiguration: UIContentConfiguration {    var chips: [FilterChipsView.Chip]
     var summary: String?
     var onSelect: (String) -> Void
 

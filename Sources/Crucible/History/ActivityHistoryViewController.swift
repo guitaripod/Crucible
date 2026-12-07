@@ -33,6 +33,9 @@ final class ActivityHistoryViewController: UICollectionViewController, UISearchR
     private var week: HistoryWeek?
     private var daySummaries: [Date: String] = [:]
     private var footerRetrying = false
+    private var ratingOverrides: [String: UserRating] = [:]
+    private var clearedRatings: Set<String> = []
+    private var ratingTasks: [String: Task<Void, Never>] = [:]
 
     init(api: APIClient) {
         self.api = api
@@ -257,7 +260,10 @@ final class ActivityHistoryViewController: UICollectionViewController, UISearchR
             subtitle: row.subtitle,
             meta: row.timeText,
             isBusy: busyIDs.contains(entry.uniqueId),
-            onPlay: { [weak self] in self?.playAgain(entry) }
+            userRating: rating(for: entry),
+            rateIdentifier: "history.rate.\(entry.uniqueId)",
+            onPlay: { [weak self] in self?.playAgain(entry) },
+            onRate: { [weak self] source in self?.rate(entry, from: source) }
         )
     }
 
@@ -429,10 +435,65 @@ final class ActivityHistoryViewController: UICollectionViewController, UISearchR
         }
     }
 
+    private func rating(for item: HistoryItem) -> UserRating? {
+        if clearedRatings.contains(item.ratingKey) { return nil }
+        return ratingOverrides[item.ratingKey] ?? item.userRating
+    }
+
+    private func rate(_ item: HistoryItem, from source: UIView) {
+        Haptics.light()
+        RatingViewController.present(from: self, source: source, title: item.title, rating: rating(for: item)) { [weak self] rating in
+            self?.storeRating(rating, for: item)
+        }
+    }
+
+    /// Shows the new rating on every row of the title at once, then sends it. A refused save puts the row back and says
+    /// so, so the stars never claim a rating the server does not have.
+    private func storeRating(_ rating: UserRating?, for item: HistoryItem) {
+        let previous = self.rating(for: item)
+        applyRating(rating, for: item.ratingKey)
+        let key = item.ratingKey
+        let api = api
+        let previousTask = ratingTasks[key]
+        ratingTasks[key] = Task { @MainActor [weak self] in
+            await previousTask?.value
+            guard !Task.isCancelled, let self else { return }
+            self.applyRating(rating, for: key)
+            do {
+                try await RatingService.setRating(rating, ratingKey: key, api: api)
+            } catch {
+                self.applyRating(previous, for: key)
+                Haptics.error()
+                presentSimpleAlert(title: String(localized: "Couldn’t Save Rating"), message: error.localizedDescription)
+            }
+        }
+    }
+
+    private func applyRating(_ rating: UserRating?, for ratingKey: String) {
+        if let rating {
+            ratingOverrides[ratingKey] = rating
+            clearedRatings.remove(ratingKey)
+        } else {
+            ratingOverrides.removeValue(forKey: ratingKey)
+            clearedRatings.insert(ratingKey)
+        }
+        reconfigureRating(ratingKey)
+    }
+
+    private func reconfigureRating(_ ratingKey: String) {
+        var snapshot = dataSource.snapshot()
+        let rows = snapshot.itemIdentifiers.filter { entry in
+            if case .item(let item) = entry { return item.ratingKey == ratingKey }
+            return false
+        }
+        guard !rows.isEmpty else { return }
+        snapshot.reconfigureItems(rows)
+        dataSource.apply(snapshot, animatingDifferences: false)
+    }
+
     /// The owner's swipe that deletes a play from the server's watch history, which also takes it out of every app's
     /// history and the server's own statistics.
-    private func removeAction(at indexPath: IndexPath) -> UISwipeActionsConfiguration? {
-        guard ServerOwnership.isOwner(), case .item(let entry) = dataSource.itemIdentifier(for: indexPath),
+    private func removeAction(at indexPath: IndexPath) -> UISwipeActionsConfiguration? {        guard ServerOwnership.isOwner(), case .item(let entry) = dataSource.itemIdentifier(for: indexPath),
               entry.historyKey != nil else { return nil }
         let remove = UIContextualAction(style: .destructive, title: String(localized: "Remove", comment: "Swipe action that deletes a play from the server's watch history")) { [weak self] _, _, done in
             done(true)
@@ -556,28 +617,11 @@ extension ActivityHistoryViewController {
         return date
     }
 
-    private func dayHeaderConfiguration(for date: Date) -> UIListContentConfiguration {
-        var content = UIListContentConfiguration.groupedHeader()
-        let title = HistoryDay.title(for: date, now: Date(), calendar: .current)
-        let text = NSMutableAttributedString(
-            string: title.uppercased(with: Formatters.displayLocale),
-            attributes: [
-                .font: Theme.Font.footnoteSemibold,
-                .foregroundColor: Theme.Color.labelSecondary,
-            ]
+    private func dayHeaderConfiguration(for date: Date) -> HistoryDayHeaderConfiguration {
+        HistoryDayHeaderConfiguration(
+            title: HistoryDay.title(for: date, now: Date(), calendar: .current),
+            detail: daySummaries[date]
         )
-        if let detail = daySummaries[date], !detail.isEmpty {
-            text.append(NSAttributedString(
-                string: "  " + detail,
-                attributes: [
-                    .font: Theme.Font.caption1Regular,
-                    .foregroundColor: Theme.Color.labelTertiary,
-                ]
-            ))
-        }
-        content.attributedText = text
-        content.textProperties.transform = .none
-        return content
     }
 
     private func refreshVisibleDayHeaders() {
