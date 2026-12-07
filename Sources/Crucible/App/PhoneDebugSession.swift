@@ -74,8 +74,16 @@ enum PhoneDebugSession {
             setup.startTheDemo()
         }
         guard environment["CRUCIBLE_OPEN"] == "sports", let path = environment["CRUCIBLE_SPORTS_FIXTURE"] else { return }
-        let screen = SportsResearchViewController(source: SportsFixture(url: URL(fileURLWithPath: path)))
+        let screen = SportsResearchViewController(source: SportsFixture(url: fixtureFile(path)))
         root.present(UINavigationController(rootViewController: screen), animated: false)
+    }
+
+    /// The report at `path`, or one of the same name in the app's Documents when the launch came from outside the app's
+    /// container, as a device launch does.
+    private static func fixtureFile(_ path: String) -> URL {
+        let file = URL(fileURLWithPath: path)
+        guard !FileManager.default.isReadableFile(atPath: file.path) else { return file }
+        return URL.documentsDirectory.appendingPathComponent((path as NSString).lastPathComponent)
     }
 
     /// With `CRUCIBLE_DEMO_DONE="play,browse,statistics"` marks those tour steps done. Called once the demo session has begun, because
