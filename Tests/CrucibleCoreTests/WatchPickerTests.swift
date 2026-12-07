@@ -244,6 +244,29 @@ struct WatchSessionTests {
         #expect(calls.loadCount == 2)
     }
 
+    @Test func askingAgainLeavesOutThePicksAlreadyShown() async throws {
+        let calls = Calls()
+        let session = Self.session(calls) { alias, _ throws(HostedBrainError) in
+            alias == WatchPicker.planAlias ? Self.anyPlan : #"{"picks":[{"id":1,"why":"Good."}],"note":""}"#
+        }
+        let first = try await session.answer("something light") { _ in }.get()
+        #expect(first.picks.map(\.title.title) == ["Heat"])
+        let more = try await session.answer("something light", excluding: ["10"]) { _ in }.get()
+        #expect(calls.aliases == [WatchPicker.planAlias, WatchPicker.pickAlias, WatchPicker.planAlias, WatchPicker.pickAlias])
+        #expect(!calls.inputs[3].contains("Heat"))
+        #expect(more.picks.map(\.title.title) == ["Moon"])
+    }
+
+    @Test func leavingOutEveryCandidateSaysNothingFitsWithoutChoosingAgain() async {
+        let calls = Calls()
+        let session = Self.session(calls) { alias, _ throws(HostedBrainError) in
+            alias == WatchPicker.planAlias ? Self.anyPlan : #"{"picks":[{"id":1,"why":"Good."}],"note":""}"#
+        }
+        let result = await session.answer("anything", excluding: ["10", "11", "12"]) { _ in }
+        #expect(result.failure == .nothingFits(note: ""))
+        #expect(calls.aliases == [WatchPicker.planAlias])
+    }
+
     @Test func theLibraryIsReadAgainOnceALibraryIsHiddenOrShown() async {
         let calls = Calls()
         let choices = Calls()

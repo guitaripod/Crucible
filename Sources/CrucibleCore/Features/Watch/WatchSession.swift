@@ -74,8 +74,9 @@ package actor WatchSession {
         ))
     }
 
-    /// Picks for `request`. `progress` is called as each step begins.
-    package func answer(_ request: String, progress: @Sendable (WatchStep) -> Void) async -> Result<WatchAnswer, WatchFailure> {
+    /// Picks for `request`. `excluding` leaves out titles already offered, so asking for something else brings a set the
+    /// person has not seen. `progress` is called as each step begins.
+    package func answer(_ request: String, excluding: Set<String> = [], progress: @Sendable (WatchStep) -> Void) async -> Result<WatchAnswer, WatchFailure> {
         let asked = ContinuousClock.now
         progress(.readingLibrary)
         let items: [PlexMetadata]
@@ -98,7 +99,8 @@ package actor WatchSession {
         } catch {
             return .failure(.brain(error))
         }
-        let candidates = WatchPicker.offered(request, plan: plan, candidates: WatchPicker.candidates(for: plan, in: titles))
+        let available = excluding.isEmpty ? titles : titles.filter { !excluding.contains($0.id) }
+        let candidates = WatchPicker.offered(request, plan: plan, candidates: WatchPicker.candidates(for: plan, in: available))
         guard !candidates.isEmpty else { return .failure(.nothingFits(note: "")) }
 
         let understood = ContinuousClock.now
