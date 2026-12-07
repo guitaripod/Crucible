@@ -184,6 +184,21 @@ final class DemoTests: XCTestCase {
         assertRunning(app, "opening a pick")
     }
 
+    func testWhatToWatchCanSurpriseWithoutARequest() {
+        let app = enterDemo()
+        let entry = element(app, "home.whatToWatch")
+        XCTAssertTrue(entry.waitForExistence(timeout: 30), "Home has no What to Watch button in the demo")
+        entry.tap()
+        let shuffle = element(app, "watch.shuffle")
+        XCTAssertTrue(shuffle.waitForExistence(timeout: 10), "What to Watch offers no surprise")
+        shuffle.tap()
+        let picks = app.cells.matching(NSPredicate(format: "identifier BEGINSWITH 'watch.pick.'"))
+        XCTAssertTrue(picks.firstMatch.waitForExistence(timeout: 30), "the surprise asked nothing: \(element(app, "watch.failure").label)")
+        IOSTest.settle(1.5)
+        IOSTest.capture("watch-surprise", in: self)
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'watch.example.' AND selected == true")).firstMatch.exists, "the surprise left no example marked")
+    }
+
     /// The tour on the You tab, which may still be showing it from an earlier visit.
     private func openTour(_ app: XCUIApplication) {
         app.tabBars.buttons["You"].tap()

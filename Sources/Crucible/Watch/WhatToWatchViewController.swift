@@ -21,11 +21,15 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
         case picks
     }
 
-    /// A row of the answer: a pick, or the line and button between the first pick of a taste and the sealed ones. A
-    /// sealed pick is the same row as the pick it becomes (`seals`), so Crucible Pro opens it where it stands.
+    /// A row of the answer: the request it answers, a pick, the line and button between the first pick of a taste and
+    /// the sealed ones, the button for a fresh set, or a placeholder while the answer is made. A sealed pick is the
+    /// same row as the pick it becomes (`seals`), so Crucible Pro opens it where it stands.
     private enum Row: Hashable {
+        case request
         case pick(String)
         case seal
+        case more
+        case skeleton(Int)
     }
 
     private let api: APIClient
@@ -34,20 +38,37 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
     private var exampleButtons: [UIButton] = []
     private let field = UITextField()
     private let examples = UIStackView()
+    private let privacyCard = UIView()
     private let explanationLabel = UILabel()
     private let statusRow = UIStackView()
     private let spinner = UIActivityIndicatorView(style: .medium)
     private let statusLabel = UILabel()
     private let failureLabel = UILabel()
-    private let noteLabel = UILabel()
     private let header = UIStackView()
     private lazy var suggestButton = Self.button(WatchCopy.suggest, filled: true) { [weak self] in self?.suggest() }
+    private lazy var shuffleButton: UIButton = {
+        let button = Self.button(String(localized: "Surprise Me"), filled: false, symbol: "shuffle") { [weak self] in self?.surprise() }
+        button.accessibilityIdentifier = "watch.shuffle"
+        button.configuration?.baseForegroundColor = Theme.Color.accentText
+        return button
+    }()
     private lazy var retryButton = Self.button(WatchCopy.tryAgain, filled: false) { [weak self] in self?.suggest() }
     private lazy var collectionView = UICollectionView(frame: .zero, collectionViewLayout: Self.layout())
     private var dataSource: UICollectionViewDiffableDataSource<Section, Row>?
     private var work: Task<Void, Never>?
+    private var moreTask: Task<Void, Never>?
+    private var watchlistTask: Task<Void, Never>?
+    private var playerCoordinator: PlayerCoordinator?
     /// The answer on screen was given as a taste, so all but its first pick stay sealed until Crucible Pro is on.
     private var answerIsTaste = false
+    /// Every pick shown for the current request, so asking for something else leaves them out.
+    private var shownIDs: Set<String> = []
+    /// What the account's watchlist holds, read when the screen opens; `watchlistLoaded` says whether that read
+    /// answered, so the pick menus do not offer a change before they know which way it goes.
+    private var listedGuids: Set<String> = []
+    private var watchlistLoaded = false
+    private var isFindingMore = false
+    private var scrollsToAnswerTop = false
     private lazy var proObservation = ProObservation { [weak self] in self?.unsealIfProArrived() }
     private var phase: Phase = .asking {
         didSet { render() }
@@ -62,6 +83,12 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
+    deinit {
+        work?.cancel()
+        moreTask?.cancel()
+        watchlistTask?.cancel()
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         title = WatchCopy.title
@@ -69,6 +96,7 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
         navigationItem.largeTitleDisplayMode = .never
         buildHeader()
         buildList()
+        loadWatchlist()
         _ = proObservation
         render()
     }
@@ -76,12 +104,15 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         MidgarSignals.noteScreen("what_to_watch", feature: true)
-        if case .asking = phase, request.isEmpty, !answersExamplesOnly { field.becomeFirstResponder() }
     }
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
-        if isMovingFromParent { work?.cancel() }
+        if isMovingFromParent {
+            work?.cancel()
+            moreTask?.cancel()
+            watchlistTask?.cancel()
+        }
     }
 
     private var request: String {
@@ -96,7 +127,8 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
         field.backgroundColor = Theme.Color.surface
         field.layer.cornerRadius = Theme.Radius.s
         field.layer.cornerCurve = .continuous
-        field.leftView = UIView(frame: CGRect(x: 0, y: 0, width: 12, height: 1))
+        field.layer.borderWidth = 1
+        field.leftView = Self.fieldIcon()
         field.leftViewMode = .always
         field.clearButtonMode = .whileEditing
         field.returnKeyType = .go
@@ -106,6 +138,10 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
         field.accessibilityLabel = WatchCopy.title
         field.heightAnchor.constraint(greaterThanOrEqualToConstant: Theme.Size.minTarget).isActive = true
         field.addAction(UIAction { [weak self] _ in self?.updateSuggestButton() }, for: .editingChanged)
+        field.addAction(UIAction { [weak self] _ in self?.applyFieldBorder() }, for: .editingDidBegin)
+        field.addAction(UIAction { [weak self] _ in self?.applyFieldBorder() }, for: .editingDidEnd)
+        applyFieldBorder()
+
         suggestButton.accessibilityIdentifier = "watch.suggest"
         suggestButton.setContentHuggingPriority(.required, for: .horizontal)
         suggestButton.setContentCompressionResistancePriority(.required, for: .horizontal)
@@ -119,21 +155,44 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
         examples.spacing = Theme.Space.xs
         examples.alignment = .leading
         exampleButtons = WatchCopy.examples.enumerated().map { place, example in
-            let button = Self.button(example, filled: false) { [weak self] in
+            let symbol = Self.exampleSymbols[place % Self.exampleSymbols.count]
+            let button = Self.button(example, filled: false, symbol: symbol) { [weak self] in
                 self?.field.text = example
                 self?.updateSuggestButton()
                 self?.suggest()
             }
             button.accessibilityIdentifier = "watch.example.\(place)"
             button.configurationUpdateHandler = { button in
-                button.configuration = Self.capsule(example, filled: button.isSelected)
+                button.configuration = Self.capsule(example, filled: button.isSelected, symbol: symbol)
             }
             return button
         }
         exampleButtons.forEach(examples.addArrangedSubview)
+        examples.addArrangedSubview(shuffleButton)
+        examples.setCustomSpacing(Theme.Space.s, after: exampleButtons.last ?? shuffleButton)
 
         Self.style(explanationLabel, font: Theme.Font.footnote, color: Theme.Color.labelSecondary)
         explanationLabel.text = WatchCopy.explanation
+        let lockView = UIImageView(image: UIImage(systemName: "lock.shield", withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .regular)))
+        lockView.tintColor = Theme.Color.labelTertiary
+        lockView.contentMode = .scaleAspectFit
+        lockView.setContentHuggingPriority(.required, for: .horizontal)
+        lockView.translatesAutoresizingMaskIntoConstraints = false
+        let privacyRow = UIStackView(arrangedSubviews: [lockView, explanationLabel])
+        privacyRow.axis = .horizontal
+        privacyRow.alignment = .top
+        privacyRow.spacing = Theme.Space.s
+        privacyCard.backgroundColor = Theme.Color.surface
+        privacyCard.layer.cornerRadius = Theme.Radius.m
+        privacyCard.layer.cornerCurve = .continuous
+        privacyCard.layer.borderWidth = 1
+        privacyRow.pin(to: privacyCard, insets: NSDirectionalEdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14))
+        NSLayoutConstraint.activate([
+            lockView.widthAnchor.constraint(equalToConstant: 22),
+            lockView.heightAnchor.constraint(equalToConstant: 22),
+        ])
+        applyPrivacyBorder()
+
         Self.style(statusLabel, font: Theme.Font.subheadline, color: Theme.Color.labelSecondary)
         statusLabel.accessibilityIdentifier = "watch.status"
         spinner.startAnimating()
@@ -144,22 +203,28 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
         statusRow.addArrangedSubview(statusLabel)
         Self.style(failureLabel, font: Theme.Font.callout, color: Theme.Color.label)
         failureLabel.accessibilityIdentifier = "watch.failure"
-        Self.style(noteLabel, font: Theme.Font.footnote, color: Theme.Color.labelSecondary)
 
         let retryRow = UIStackView(arrangedSubviews: [retryButton, UIView()])
         retryRow.axis = .horizontal
-        [ask, statusRow, failureLabel, retryRow, examples, explanationLabel, noteLabel].forEach(header.addArrangedSubview)
+        [ask, statusRow, failureLabel, retryRow, examples, privacyCard].forEach(header.addArrangedSubview)
         header.axis = .vertical
         header.spacing = Theme.Space.m
         header.isLayoutMarginsRelativeArrangement = true
         header.directionalLayoutMargins = NSDirectionalEdgeInsets(top: Theme.Space.s, leading: Theme.Space.l, bottom: Theme.Space.s, trailing: Theme.Space.l)
         header.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(header)
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (controller: WhatToWatchViewController, _: UITraitCollection) in
+            controller.applyFieldBorder()
+            controller.applyPrivacyBorder()
+        }
         NSLayoutConstraint.activate([
             header.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            header.leadingAnchor.constraint(equalTo: view.readableContentGuide.leadingAnchor, constant: -Theme.Space.l),
-            header.trailingAnchor.constraint(equalTo: view.readableContentGuide.trailingAnchor, constant: Theme.Space.l),
+            header.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            header.widthAnchor.constraint(lessThanOrEqualToConstant: Theme.readableWidth + 2 * Theme.Space.l),
         ])
+        let headerWidth = header.widthAnchor.constraint(equalTo: view.readableContentGuide.widthAnchor, constant: 2 * Theme.Space.l)
+        headerWidth.priority = .defaultHigh
+        headerWidth.isActive = true
     }
 
     private func buildList() {
@@ -170,18 +235,41 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
         view.addSubview(collectionView)
         NSLayoutConstraint.activate([
             collectionView.topAnchor.constraint(equalTo: header.bottomAnchor),
-            collectionView.leadingAnchor.constraint(equalTo: view.readableContentGuide.leadingAnchor, constant: -Theme.Space.l),
-            collectionView.trailingAnchor.constraint(equalTo: view.readableContentGuide.trailingAnchor, constant: Theme.Space.l),
+            collectionView.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            collectionView.widthAnchor.constraint(lessThanOrEqualToConstant: Theme.readableWidth + 2 * Theme.Space.l),
             collectionView.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
         ])
+        let listWidth = collectionView.widthAnchor.constraint(equalTo: view.readableContentGuide.widthAnchor, constant: 2 * Theme.Space.l)
+        listWidth.priority = .defaultHigh
+        listWidth.isActive = true
         let registration = UICollectionView.CellRegistration<UICollectionViewListCell, Row> { [weak self] cell, _, row in
-            guard let self, case .answered(let answer) = self.phase else { return }
+            guard let self else { return }
             var background = UIBackgroundConfiguration.listPlainCell()
             background.backgroundColor = .clear
             cell.backgroundConfiguration = background
+            cell.accessibilityElementsHidden = false
+            cell.isUserInteractionEnabled = true
             switch row {
+            case .request:
+                guard case .answered(let answer) = self.phase else { return }
+                cell.contentConfiguration = WatchRequestConfiguration(request: answer.request, note: answer.note)
+                cell.accessories = []
+                cell.accessibilityIdentifier = "watch.request"
+            case .more:
+                cell.contentConfiguration = WatchMoreConfiguration(isLoading: self.isFindingMore) { [weak self] in
+                    self?.findMore()
+                }
+                cell.accessories = []
+                cell.accessibilityIdentifier = "watch.moreRow"
+            case .skeleton:
+                cell.contentConfiguration = WatchSkeletonConfiguration()
+                cell.accessories = []
+                cell.accessibilityElementsHidden = true
+                cell.isUserInteractionEnabled = false
+                cell.accessibilityIdentifier = "watch.loading"
             case .pick(let id):
-                guard let pick = answer.picks.first(where: { $0.id == id }) else { return }
+                guard case .answered(let answer) = self.phase, let pick = answer.picks.first(where: { $0.id == id }) else { return }
+                cell.isUserInteractionEnabled = true
                 let isSealed = self.seals(pick, of: answer)
                 cell.contentConfiguration = isSealed ? Self.sealedContent(for: pick) : Self.content(for: pick, posterPath: answer.item(for: pick)?.thumb)
                 cell.accessories = isSealed ? [] : [.disclosureIndicator()]
@@ -219,15 +307,26 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
         return content
     }
 
-    /// The rows of an answer: every pick, and for a taste the line that says what the sealed ones are, after the first.
-    /// An answer of one pick has nothing to seal.
+    /// The rows of an answer: the request it answers, then every pick, the line and button that seal a taste's later
+    /// picks, and the button that asks for a fresh set when there is one to ask for.
     private func rows(for answer: WatchAnswer) -> [Row] {
         let picks = answer.picks.map { Row.pick($0.id) }
-        guard sealsAnswer, picks.count > 1 else { return picks }
-        return [picks[0], .seal] + picks.dropFirst()
+        guard let first = picks.first else { return [] }
+        if sealsAnswer, picks.count > 1 {
+            return [.request, first, .seal] + picks.dropFirst()
+        }
+        var rows: [Row] = [.request] + picks
+        if canAskForMore {
+            rows.append(.more)
+        }
+        return rows
     }
 
     private var sealsAnswer: Bool { answerIsTaste && !ProAccess.shared.hasFullAccess }
+
+    /// Whether the screen can ask for a set the person has not seen: a taste has only the one answer, and the demo has
+    /// one prepared answer per example.
+    private var canAskForMore: Bool { !answerIsTaste && !answersExamplesOnly }
 
     /// Whether `pick` waits for Crucible Pro: every pick of a taste but its first.
     private func seals(_ pick: WatchPick, of answer: WatchAnswer) -> Bool {
@@ -257,6 +356,9 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
         var snapshot = dataSource.snapshot()
         snapshot.deleteItems([.seal].filter { snapshot.indexOfItem($0) != nil })
         snapshot.reconfigureItems(answer.picks.dropFirst().map { Row.pick($0.id) }.filter { snapshot.indexOfItem($0) != nil })
+        if canAskForMore, snapshot.indexOfItem(.more) == nil, let last = snapshot.itemIdentifiers.last {
+            snapshot.insertItems([.more], afterItem: last)
+        }
         dataSource.apply(snapshot, animatingDifferences: true)
         UIAccessibility.post(notification: .screenChanged, argument: collectionView)
     }
@@ -264,6 +366,7 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
     private static func layout() -> UICollectionViewLayout {
         var list = UICollectionLayoutListConfiguration(appearance: .plain)
         list.backgroundColor = .clear
+        list.showsSeparators = false
         return UICollectionViewCompositionalLayout.list(using: list)
     }
 
@@ -288,16 +391,26 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
         for (button, example) in zip(exampleButtons, WatchCopy.examples) {
             button.isSelected = answersExamplesOnly && !isAsking && WatchPicker.cleaned(example) == request
         }
-        explanationLabel.isHidden = answer != nil || step != nil
-        noteLabel.isHidden = answer?.note.isEmpty ?? true
-        noteLabel.text = answer?.note
+        privacyCard.isHidden = answer != nil || step != nil
         field.isEnabled = step == nil
         updateSuggestButton()
 
+        var rows = [Row]()
+        if step != nil {
+            rows = (0..<3).map { .skeleton($0) }
+        } else if let answer {
+            rows = self.rows(for: answer)
+        }
         var snapshot = NSDiffableDataSourceSnapshot<Section, Row>()
         snapshot.appendSections([.picks])
-        snapshot.appendItems(answer.map(rows) ?? [])
+        snapshot.appendItems(rows)
         dataSource?.applySnapshotUsingReloadData(snapshot)
+        if scrollsToAnswerTop, answer != nil {
+            scrollsToAnswerTop = false
+            DispatchQueue.main.async { [weak self] in
+                self?.collectionView.setContentOffset(.zero, animated: false)
+            }
+        }
         if let failure {
             UIAccessibility.post(notification: .layoutChanged, argument: failureLabel)
             MidgarLog.notice("What to Watch showed a failure: \(failure)", category: .lifecycle)
@@ -310,6 +423,7 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
         var isWorking = false
         if case .working = phase { isWorking = true }
         suggestButton.isEnabled = !isWorking && !request.isEmpty
+        shuffleButton.isEnabled = !isWorking
     }
 
     /// Asks for picks. What to Watch is part of Crucible Pro and of a Pro Week; a viewer without either is answered
@@ -332,8 +446,20 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
         }
     }
 
+    private func surprise() {
+        let alternatives = WatchCopy.examples.filter { WatchPicker.cleaned($0) != request }
+        guard let example = alternatives.randomElement() ?? WatchCopy.examples.first else { return }
+        field.text = example
+        updateSuggestButton()
+        suggest()
+    }
+
     private func run(_ request: String, asTaste: Bool) {
         Haptics.selection()
+        moreTask?.cancel()
+        isFindingMore = false
+        shownIDs = []
+        scrollsToAnswerTop = false
         work?.cancel()
         phase = .working(.readingLibrary)
         let progress: @Sendable (WatchStep) -> Void = { [weak self] step in
@@ -350,7 +476,10 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
                 Haptics.success()
                 if asTaste { ProAccess.shared.noteTasteGiven(.whatToWatch) }
                 self.answerIsTaste = asTaste
+                self.shownIDs.formUnion(answer.picks.map(\.id))
+                self.scrollsToAnswerTop = true
                 self.phase = .answered(answer)
+                self.loadWatchlist()
                 DemoTour.shared.record(.whatToWatch)
             case .failure(let failure):
                 Haptics.error()
@@ -364,9 +493,11 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
         return true
     }
 
-    /// The row between the first pick and the sealed ones is words and a button of its own, not a row to press.
+    /// Only a pick, sealed or not, is something to press. The request, the line between sealed picks and the fresh-set
+    /// button are not rows to select.
     func collectionView(_ collectionView: UICollectionView, shouldHighlightItemAt indexPath: IndexPath) -> Bool {
-        dataSource?.itemIdentifier(for: indexPath) != .seal
+        if case .pick = dataSource?.itemIdentifier(for: indexPath) { return true }
+        return false
     }
 
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
@@ -377,14 +508,212 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
             unseal()
             return
         }
+        open(pick)
+    }
+
+    func collectionView(
+        _ collectionView: UICollectionView,
+        contextMenuConfigurationForItemsAt indexPaths: [IndexPath],
+        point: CGPoint
+    ) -> UIContextMenuConfiguration? {
+        guard let indexPath = indexPaths.first,
+              case .answered(let answer) = phase,
+              case .pick(let id) = dataSource?.itemIdentifier(for: indexPath),
+              let pick = answer.picks.first(where: { $0.id == id }),
+              !seals(pick, of: answer),
+              let item = answer.item(for: pick) else { return nil }
+        return UIContextMenuConfiguration(identifier: pick.id as NSString, previewProvider: nil) { [weak self] _ in
+            guard let self else { return nil }
+            var actions = [UIMenuElement]()
+            if item.mediaType == "movie" {
+                actions.append(UIAction(title: String(localized: "Play"), image: UIImage(systemName: "play.fill")) { [weak self] _ in
+                    self?.play(item)
+                })
+            }
+            if let watchlist = watchlistAction(for: item) {
+                actions.append(watchlist)
+            }
+            if let share = WatchCardScreens.action(WatchCardOrigin(item: item), api: api, host: self) {
+                actions.append(share)
+            }
+            actions.append(UIAction(title: String(localized: "Go to Details"), image: UIImage(systemName: "info.circle")) { [weak self] _ in
+                self?.open(pick)
+            })
+            return UIMenu(children: actions)
+        }
+    }
+
+    func collectionView(
+        _ collectionView: UICollectionView,
+        leadingSwipeActionsConfigurationForItemAt indexPath: IndexPath
+    ) -> UISwipeActionsConfiguration? {
+        guard case .answered(let answer) = phase,
+              case .pick(let id) = dataSource?.itemIdentifier(for: indexPath),
+              let pick = answer.picks.first(where: { $0.id == id }),
+              !seals(pick, of: answer),
+              let item = answer.item(for: pick),
+              item.mediaType == "movie" else { return nil }
+        let play = UIContextualAction(style: .normal, title: String(localized: "Play")) { [weak self] _, _, done in
+            done(true)
+            self?.play(item)
+        }
+        play.image = UIImage(systemName: "play.fill")
+        play.backgroundColor = Theme.Color.accent
+        let configuration = UISwipeActionsConfiguration(actions: [play])
+        configuration.performsFirstActionWithFullSwipe = true
+        return configuration
+    }
+
+    func collectionView(
+        _ collectionView: UICollectionView,
+        trailingSwipeActionsConfigurationForItemAt indexPath: IndexPath
+    ) -> UISwipeActionsConfiguration? {
+        guard case .answered(let answer) = phase,
+              case .pick(let id) = dataSource?.itemIdentifier(for: indexPath),
+              let pick = answer.picks.first(where: { $0.id == id }),
+              !seals(pick, of: answer),
+              let item = answer.item(for: pick),
+              let action = watchlistSwipeAction(for: item) else { return nil }
+        return UISwipeActionsConfiguration(actions: [action])
+    }
+
+    private func open(_ pick: WatchPick) {
         switch pick.title.kind {
         case .movie: navigationController?.pushViewController(MediaDetailViewController(api: api, ratingKey: pick.id, mediaType: "movie"), animated: true)
         case .show: navigationController?.pushViewController(ShowDetailViewController(api: api, showRatingKey: pick.id), animated: true)
         }
     }
 
+    private func play(_ item: PlexMetadata) {
+        Haptics.light()
+        playerCoordinator = Theme.quickPlay(api: api, item: item, from: self)
+    }
+
+    /// Asks the same request again, leaving out every pick already on screen, so the answer is one the person has not
+    /// seen. The answer on screen stays while the new one is made.
+    private func findMore() {
+        guard case .answered(let answer) = phase, canAskForMore, !isFindingMore else { return }
+        field.resignFirstResponder()
+        Haptics.selection()
+        isFindingMore = true
+        reconfigureMoreRow()
+        moreTask?.cancel()
+        let excluding = shownIDs
+        moreTask = Task { [weak self, session] in
+            let result = await session.answer(answer.request, excluding: excluding) { _ in }
+            guard !Task.isCancelled, let self else { return }
+            switch result {
+            case .success(let more):
+                self.isFindingMore = false
+                self.shownIDs.formUnion(more.picks.map(\.id))
+                self.scrollsToAnswerTop = true
+                self.phase = .answered(more)
+            case .failure(let failure):
+                self.isFindingMore = false
+                self.reconfigureMoreRow()
+                self.presentSimpleAlert(title: String(localized: "Couldn't Pick Something"), message: WatchCopy.failure(failure))
+            }
+        }
+    }
+
+    private func reconfigureMoreRow() {
+        guard let dataSource else { return }
+        var snapshot = dataSource.snapshot()
+        guard snapshot.indexOfItem(.more) != nil else { return }
+        snapshot.reconfigureItems([.more])
+        dataSource.apply(snapshot, animatingDifferences: false)
+    }
+
+    /// Reads which picks the account already saved, so a pick's menu offers Add or Remove before it is opened.
+    private func loadWatchlist() {
+        watchlistTask?.cancel()
+        let token = api.token
+        watchlistTask = Task { [weak self] in
+            let items = try? await WatchlistService.items(token: token)
+            guard !Task.isCancelled, let self else { return }
+            self.listedGuids = Set((items ?? []).compactMap(\.guid))
+            self.watchlistLoaded = items != nil
+        }
+    }
+
+    private func watchlistAction(for item: PlexMetadata) -> UIAction? {
+        guard watchlistLoaded, let guid = item.guid, ["movie", "show"].contains(item.mediaType) else { return nil }
+        let isListed = listedGuids.contains(guid)
+        return UIAction(
+            title: isListed ? WatchlistService.remove : WatchlistService.add,
+            image: UIImage(systemName: isListed ? "bookmark.slash" : "bookmark")
+        ) { [weak self] _ in
+            self?.toggleWatchlist(item)
+        }
+    }
+
+    private func watchlistSwipeAction(for item: PlexMetadata) -> UIContextualAction? {
+        guard watchlistLoaded, let guid = item.guid, ["movie", "show"].contains(item.mediaType) else { return nil }
+        let isListed = listedGuids.contains(guid)
+        let action = UIContextualAction(style: .normal, title: isListed ? WatchlistService.remove : WatchlistService.add) { [weak self] _, _, done in
+            done(true)
+            self?.toggleWatchlist(item)
+        }
+        action.image = UIImage(systemName: isListed ? "bookmark.slash" : "bookmark")
+        action.backgroundColor = isListed ? .systemGray : Theme.Color.accent
+        return action
+    }
+
+    private func toggleWatchlist(_ item: PlexMetadata) {
+        guard let guid = item.guid else { return }
+        let adding = !listedGuids.contains(guid)
+        if adding {
+            listedGuids.insert(guid)
+        } else {
+            listedGuids.remove(guid)
+        }
+        Haptics.light()
+        let token = api.token
+        Task { @MainActor [weak self] in
+            do {
+                if adding {
+                    try await WatchlistService.add(guid: guid, token: token)
+                } else {
+                    try await WatchlistService.remove(guid: guid, token: token)
+                }
+                Haptics.success()
+            } catch {
+                guard let self else { return }
+                if adding {
+                    listedGuids.remove(guid)
+                } else {
+                    listedGuids.insert(guid)
+                }
+                Haptics.error()
+                presentSimpleAlert(title: String(localized: "Couldn’t Update"), message: error.localizedDescription)
+            }
+        }
+    }
+
+    private func applyFieldBorder() {
+        traitCollection.performAsCurrent {
+            field.layer.borderColor = (field.isFirstResponder ? Theme.Color.accentText : Theme.Color.separator).cgColor
+        }
+    }
+
+    private func applyPrivacyBorder() {
+        traitCollection.performAsCurrent {
+            privacyCard.layer.borderColor = Theme.Color.separator.cgColor
+        }
+    }
+
+    private static func fieldIcon() -> UIView {
+        let icon = UIImageView(image: UIImage(systemName: "sparkles", withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold)))
+        icon.tintColor = Theme.Color.accentText
+        icon.contentMode = .center
+        icon.frame = CGRect(x: 0, y: 0, width: 38, height: 44)
+        return icon
+    }
+
+    private static let exampleSymbols = ["film", "moon.stars", "tv", "person.3"]
+
     /// The look of this screen's buttons: the accent colour for the one that acts or is chosen, grey for the rest.
-    private static func capsule(_ title: String, filled: Bool) -> UIButton.Configuration {
+    private static func capsule(_ title: String, filled: Bool, symbol: String? = nil) -> UIButton.Configuration {
         var configuration = filled ? UIButton.Configuration.filled() : UIButton.Configuration.gray()
         configuration.cornerStyle = .capsule
         configuration.title = title
@@ -394,11 +723,15 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
         } else {
             configuration.baseForegroundColor = Theme.Color.label
         }
+        if let symbol {
+            configuration.image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .medium))
+            configuration.imagePadding = 8
+        }
         return configuration
     }
 
-    private static func button(_ title: String, filled: Bool, action: @escaping () -> Void) -> UIButton {
-        let button = UIButton(configuration: capsule(title, filled: filled), primaryAction: UIAction { _ in action() })
+    private static func button(_ title: String, filled: Bool, symbol: String? = nil, action: @escaping () -> Void) -> UIButton {
+        let button = UIButton(configuration: capsule(title, filled: filled, symbol: symbol), primaryAction: UIAction { _ in action() })
         button.titleLabel?.adjustsFontForContentSizeCategory = true
         return button
     }
