@@ -16,6 +16,8 @@ package struct HistoryItem: Hashable, Sendable {
     package let uniqueId: String
     /// The path the server deletes this play by; only the server's owner may.
     package let historyKey: String?
+    /// The viewer's own rating of the item as the server has it now, for the row's star.
+    package let userRating: UserRating?
 
     package init(
         ratingKey: String,
@@ -31,7 +33,8 @@ package struct HistoryItem: Hashable, Sendable {
         index: Int?,
         duration: Int?,
         uniqueId: String,
-        historyKey: String? = nil
+        historyKey: String? = nil,
+        userRating: UserRating? = nil
     ) {
         self.historyKey = historyKey
         self.ratingKey = ratingKey
@@ -47,6 +50,7 @@ package struct HistoryItem: Hashable, Sendable {
         self.index = index
         self.duration = duration
         self.uniqueId = uniqueId
+        self.userRating = userRating
     }
 }
 
@@ -68,7 +72,8 @@ extension HistoryItem {
             index: m.index,
             duration: m.duration,
             uniqueId: "\(m.id)-\(position)",
-            historyKey: m.historyKey
+            historyKey: m.historyKey,
+            userRating: UserRating(plexValue: m.userRating)
         )
     }
 
@@ -77,7 +82,8 @@ extension HistoryItem {
     package var placedOnTop: HistoryItem {
         HistoryItem(ratingKey: ratingKey, title: title, type: type, viewedAt: viewedAt, thumb: thumb, grandparentThumb: grandparentThumb,
                     grandparentTitle: grandparentTitle, grandparentRatingKey: grandparentRatingKey, parentRatingKey: parentRatingKey,
-                    parentIndex: parentIndex, index: index, duration: duration, uniqueId: "\(ratingKey)@\(viewedAt ?? 0)", historyKey: historyKey)
+                    parentIndex: parentIndex, index: index, duration: duration, uniqueId: "\(ratingKey)@\(viewedAt ?? 0)", historyKey: historyKey,
+                    userRating: userRating)
     }
 
     /// Maps one page of the history endpoint, which started at `offset`, into items in server order.

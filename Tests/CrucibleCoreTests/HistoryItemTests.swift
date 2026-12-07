@@ -60,6 +60,17 @@ struct HistoryItemTests {
         let played = CurrentMetadata.played(item, now: CurrentMetadata.byKey([fresh]))
         #expect(played.duration == 2_700_000)
     }
+
+    @Test func theViewersRatingComesFromTheRowsAndFromCurrentMetadata() {
+        let row = HistoryFixtures.json(key: "5", title: "Title", extra: #""userRating": 8"#)
+        let mapped = HistoryItem(metadata: HistoryFixtures.metadata(row), position: 0)
+        #expect(mapped.userRating == UserRating(halfStars: 8))
+
+        let item = HistoryFixtures.item(key: "5")
+        let fresh = HistoryFixtures.metadata(HistoryFixtures.json(key: "5", title: "Title", extra: #""userRating": 7"#))
+        let played = CurrentMetadata.played(item, now: CurrentMetadata.byKey([fresh]))
+        #expect(played.userRating == UserRating(halfStars: 7))
+    }
 }
 
 struct HistoryRowTests {

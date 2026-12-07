@@ -52,7 +52,8 @@ package enum CurrentMetadata {
             index: item.index,
             duration: fresh.duration ?? item.duration,
             uniqueId: item.uniqueId,
-            historyKey: item.historyKey
+            historyKey: item.historyKey,
+            userRating: UserRating(plexValue: fresh.userRating)
         )
     }
 }
