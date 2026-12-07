@@ -518,6 +518,43 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
         open(pick)
     }
 
+    private func menu(for pick: WatchPick, item: PlexMetadata, at indexPath: IndexPath) -> UIMenu {
+        let current = rating(for: item)
+        var primary = [UIMenuElement]()
+        if item.mediaType == "movie" {
+            primary.append(UIAction(title: String(localized: "Play"), image: UIImage(systemName: "play.fill")) { [weak self] _ in
+                self?.play(item)
+            })
+        }
+        primary.append(UIAction(title: UserRatingCopy.actionTitle(for: current), image: UIImage(systemName: current == nil ? "star" : "star.fill")) { [weak self] _ in
+            guard let self, let cell = collectionView.cellForItem(at: indexPath) else { return }
+            Haptics.light()
+            rate(pick, item: item, from: cell)
+        })
+        var save = [UIMenuElement]()
+        if let watchlist = watchlistAction(for: item) {
+            save.append(watchlist)
+        }
+        if item.mediaType == "movie" {
+            save.append(DetailDownload.menu(for: item, onPlayOffline: nil))
+        }
+        save.append(PlaylistMenu.addMenu(for: [item], api: api, host: self))
+        let navigate: [UIMenuElement] = [
+            UIAction(title: String(localized: "Go to Details"), image: UIImage(systemName: "info.circle")) { [weak self] _ in
+                self?.open(pick)
+            },
+        ]
+        var groups: [UIMenuElement] = [UIMenu(options: .displayInline, children: primary)]
+        if !save.isEmpty {
+            groups.append(UIMenu(options: .displayInline, children: save))
+        }
+        groups.append(UIMenu(options: .displayInline, children: navigate))
+        if let share = WatchCardScreens.action(WatchCardOrigin(item: item), api: api, host: self) {
+            groups.append(UIMenu(options: .displayInline, children: [share]))
+        }
+        return UIMenu(children: groups)
+    }
+
     func collectionView(
         _ collectionView: UICollectionView,
         contextMenuConfigurationForItemsAt indexPaths: [IndexPath],
@@ -530,23 +567,7 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
               !seals(pick, of: answer),
               let item = answer.item(for: pick) else { return nil }
         return UIContextMenuConfiguration(identifier: pick.id as NSString, previewProvider: nil) { [weak self] _ in
-            guard let self else { return nil }
-            var actions = [UIMenuElement]()
-            if item.mediaType == "movie" {
-                actions.append(UIAction(title: String(localized: "Play"), image: UIImage(systemName: "play.fill")) { [weak self] _ in
-                    self?.play(item)
-                })
-            }
-            if let watchlist = watchlistAction(for: item) {
-                actions.append(watchlist)
-            }
-            if let share = WatchCardScreens.action(WatchCardOrigin(item: item), api: api, host: self) {
-                actions.append(share)
-            }
-            actions.append(UIAction(title: String(localized: "Go to Details"), image: UIImage(systemName: "info.circle")) { [weak self] _ in
-                self?.open(pick)
-            })
-            return UIMenu(children: actions)
+            self?.menu(for: pick, item: item, at: indexPath)
         }
     }
 

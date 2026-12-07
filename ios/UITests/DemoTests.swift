@@ -194,6 +194,27 @@ final class DemoTests: XCTestCase {
         assertRunning(app, "opening a pick")
     }
 
+    func testAWhatToWatchPickMenuCarriesTheTitleActions() {
+        let app = enterDemo()
+        let entry = element(app, "home.whatToWatch")
+        XCTAssertTrue(entry.waitForExistence(timeout: 30), "Home has no What to Watch button in the demo")
+        entry.tap()
+        let light = element(app, "watch.example.1")
+        XCTAssertTrue(light.waitForExistence(timeout: 10), "What to Watch never opened")
+        light.tap()
+        let pick = app.cells.matching(NSPredicate(format: "identifier BEGINSWITH 'watch.pick.'")).firstMatch
+        XCTAssertTrue(pick.waitForExistence(timeout: 30), "the demo gave no pick: \(element(app, "watch.failure").label)")
+        pick.press(forDuration: 1.2)
+        let rate = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Rate' OR label BEGINSWITH 'Your Rating'")).firstMatch
+        XCTAssertTrue(rate.waitForExistence(timeout: 10), "the pick menu has no rating action")
+        for title in ["Go to Details", "Share Card", "Add to Playlist"] {
+            XCTAssertTrue(app.buttons[title].waitForExistence(timeout: 10), "the pick menu has no \(title)")
+        }
+        let watchlist = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Add to Watchlist' OR label BEGINSWITH 'Remove from Watchlist'")).firstMatch
+        XCTAssertTrue(watchlist.waitForExistence(timeout: 10), "the pick menu has no watchlist action")
+        IOSTest.capture("watch-menu", in: self)
+    }
+
     func testWhatToWatchCanSurpriseWithoutARequest() {
         let app = enterDemo()
         let entry = element(app, "home.whatToWatch")

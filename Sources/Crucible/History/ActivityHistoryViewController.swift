@@ -36,6 +36,9 @@ final class ActivityHistoryViewController: UICollectionViewController, UISearchR
     private var ratingOverrides: [String: UserRating] = [:]
     private var clearedRatings: Set<String> = []
     private var ratingTasks: [String: Task<Void, Never>] = [:]
+    private var listedGuids: Set<String> = []
+    private var watchlistLoaded = false
+    private var watchlistTask: Task<Void, Never>?
 
     init(api: APIClient) {
         self.api = api
@@ -48,6 +51,7 @@ final class ActivityHistoryViewController: UICollectionViewController, UISearchR
 
     deinit {
         playTask?.cancel()
+        watchlistTask?.cancel()
     }
 
     override func viewDidLoad() {
@@ -67,6 +71,7 @@ final class ActivityHistoryViewController: UICollectionViewController, UISearchR
         refresh.addAction(UIAction { [weak self] _ in self?.feed.refresh() }, for: .valueChanged)
         collectionView.refreshControl = refresh
         collectionView.prefetchDataSource = self
+        loadWatchlist()
         contentUnavailableConfiguration = UIContentUnavailableConfiguration.loading()
         feed.onEvent = { [weak self] event in self?.handle(event) }
         serverState = ServerStateFollower(matching: { $0.everything || $0.movesWatchState }, isOnScreen: { [weak self] in
@@ -91,6 +96,7 @@ final class ActivityHistoryViewController: UICollectionViewController, UISearchR
         super.viewWillDisappear(animated)
         if isMovingFromParent {
             feed.cancel()
+            watchlistTask?.cancel()
         }
     }
 
@@ -491,9 +497,166 @@ final class ActivityHistoryViewController: UICollectionViewController, UISearchR
         dataSource.apply(snapshot, animatingDifferences: false)
     }
 
+    private func loadWatchlist() {
+        watchlistTask?.cancel()
+        let token = api.token
+        watchlistTask = Task { [weak self] in
+            let items = try? await WatchlistService.items(token: token)
+            guard !Task.isCancelled, let self else { return }
+            self.listedGuids = Set((items ?? []).compactMap(\.guid))
+            self.watchlistLoaded = items != nil
+        }
+    }
+
+    private func watchlistAction(for item: HistoryItem) -> UIAction? {
+        guard watchlistLoaded, ["movie", "show"].contains(item.type), let guid = item.guid else { return nil }
+        let isListed = listedGuids.contains(guid)
+        return UIAction(
+            title: isListed ? WatchlistService.remove : WatchlistService.add,
+            image: UIImage(systemName: isListed ? "bookmark.slash" : "bookmark")
+        ) { [weak self] _ in
+            self?.toggleWatchlist(guid: guid)
+        }
+    }
+
+    private func toggleWatchlist(guid: String) {
+        let adding = !listedGuids.contains(guid)
+        if adding {
+            listedGuids.insert(guid)
+        } else {
+            listedGuids.remove(guid)
+        }
+        Haptics.light()
+        let token = api.token
+        Task { @MainActor [weak self] in
+            do {
+                if adding {
+                    try await WatchlistService.add(guid: guid, token: token)
+                } else {
+                    try await WatchlistService.remove(guid: guid, token: token)
+                }
+                Haptics.success()
+            } catch {
+                guard let self else { return }
+                if adding {
+                    listedGuids.remove(guid)
+                } else {
+                    listedGuids.insert(guid)
+                }
+                Haptics.error()
+                presentSimpleAlert(title: String(localized: "Couldn’t Update"), message: error.localizedDescription)
+            }
+        }
+    }
+
+    private func openShow(_ ratingKey: String) {
+        navigationController?.pushViewController(ShowDetailViewController(api: api, showRatingKey: ratingKey), animated: true)
+    }
+
+    private func play(_ item: PlexMetadata) {
+        Haptics.light()
+        playerCoordinator = Theme.quickPlay(api: api, item: item, from: self)
+    }
+
+    /// The download control as the title's own page builds it, loaded when the menu item is opened: the item's metadata
+    /// is not in the history row.
+    private func downloadElement(for entry: HistoryItem) -> UIDeferredMenuElement {
+        UIDeferredMenuElement.uncached { [weak self] completion in
+            guard let self else { completion([]); return }
+            Task { @MainActor in
+                guard let metadata = try? await feed.metadata(for: entry) else { completion([]); return }
+                completion([DetailDownload.menu(for: metadata, onPlayOffline: nil)])
+            }
+        }
+    }
+
+    /// The playlist picker as the title's own menu builds it, loaded with the item's metadata when the menu opens.
+    private func playlistElement(for entry: HistoryItem) -> UIDeferredMenuElement {
+        UIDeferredMenuElement.uncached { [weak self] completion in
+            guard let self else { completion([]); return }
+            Task { @MainActor in
+                guard let metadata = try? await feed.metadata(for: entry) else { completion([]); return }
+                completion([PlaylistMenu.addMenu(for: [metadata], api: api, host: self)])
+            }
+        }
+    }
+
+    /// Next Episode is offered only when the server has one, so the row never promises a step that is not there.
+    private func nextEpisodeElement(for entry: HistoryItem) -> UIDeferredMenuElement? {
+        guard entry.type == "episode", let seasonKey = entry.parentRatingKey else { return nil }
+        return UIDeferredMenuElement.uncached { [weak self] completion in
+            guard let self else { completion([]); return }
+            Task { @MainActor in
+                do {
+                    guard let next = try await MovieDetailLoader.nextEpisode(after: entry.ratingKey, inSeason: seasonKey, api: api) else {
+                        completion([])
+                        return
+                    }
+                    completion([UIAction(title: String(localized: "Play Next Episode"), image: UIImage(systemName: "forward.end.fill")) { [weak self] _ in
+                        self?.play(next)
+                    }])
+                } catch {
+                    completion([])
+                }
+            }
+        }
+    }
+
+    private func menu(for entry: HistoryItem, at indexPath: IndexPath) -> UIMenu {
+        let current = rating(for: entry)
+        let primary: [UIMenuElement] = [
+            UIAction(title: String(localized: "Play Again"), image: UIImage(systemName: "play.fill")) { [weak self] _ in
+                self?.playAgain(entry)
+            },
+            UIAction(title: UserRatingCopy.actionTitle(for: current), image: UIImage(systemName: current == nil ? "star" : "star.fill")) { [weak self] _ in
+                guard let self, let cell = collectionView.cellForItem(at: indexPath) else { return }
+                Haptics.light()
+                rate(entry, from: cell)
+            },
+        ]
+        var save = [UIMenuElement]()
+        if let watchlist = watchlistAction(for: entry) {
+            save.append(watchlist)
+        }
+        if entry.type == "movie" || entry.type == "episode" {
+            save.append(downloadElement(for: entry))
+        }
+        save.append(playlistElement(for: entry))
+        var navigate: [UIMenuElement] = [
+            UIAction(title: String(localized: "Go to Details"), image: UIImage(systemName: "info.circle")) { [weak self] _ in
+                self?.open(entry)
+            },
+        ]
+        if case .episode(_, let showKey, _) = entry.destination, let showKey {
+            navigate.append(UIAction(title: String(localized: "Go to Show"), image: UIImage(systemName: "tv")) { [weak self] _ in
+                self?.openShow(showKey)
+            })
+        }
+        if let next = nextEpisodeElement(for: entry) {
+            navigate.append(next)
+        }
+        var groups: [UIMenuElement] = [UIMenu(options: .displayInline, children: primary)]
+        if !save.isEmpty {
+            groups.append(UIMenu(options: .displayInline, children: save))
+        }
+        groups.append(UIMenu(options: .displayInline, children: navigate))
+        if let share = WatchCardScreens.action(WatchCardOrigin(history: entry.destination), api: api, host: self) {
+            groups.append(UIMenu(options: .displayInline, children: [share]))
+        }
+        if ServerOwnership.isOwner(), entry.historyKey != nil {
+            groups.append(UIMenu(options: .displayInline, children: [
+                UIAction(title: String(localized: "Remove from History"), image: UIImage(systemName: "trash"), attributes: .destructive) { [weak self] _ in
+                    self?.remove(entry)
+                },
+            ]))
+        }
+        return UIMenu(children: groups)
+    }
+
     /// The owner's swipe that deletes a play from the server's watch history, which also takes it out of every app's
     /// history and the server's own statistics.
-    private func removeAction(at indexPath: IndexPath) -> UISwipeActionsConfiguration? {        guard ServerOwnership.isOwner(), case .item(let entry) = dataSource.itemIdentifier(for: indexPath),
+    private func removeAction(at indexPath: IndexPath) -> UISwipeActionsConfiguration? {
+        guard ServerOwnership.isOwner(), case .item(let entry) = dataSource.itemIdentifier(for: indexPath),
               entry.historyKey != nil else { return nil }
         let remove = UIContextualAction(style: .destructive, title: String(localized: "Remove", comment: "Swipe action that deletes a play from the server's watch history")) { [weak self] _, _, done in
             done(true)
@@ -579,24 +742,7 @@ final class ActivityHistoryViewController: UICollectionViewController, UISearchR
     ) -> UIContextMenuConfiguration? {
         guard let indexPath = indexPaths.first, case .item(let entry) = dataSource.itemIdentifier(for: indexPath) else { return nil }
         return UIContextMenuConfiguration(identifier: entry.uniqueId as NSString, previewProvider: nil) { [weak self] _ in
-            guard let self else { return nil }
-            var actions = [
-                UIAction(title: String(localized: "Play"), image: UIImage(systemName: "play.fill")) { [weak self] _ in
-                    self?.playAgain(entry)
-                },
-                UIAction(title: String(localized: "Go to Details"), image: UIImage(systemName: "info.circle")) { [weak self] _ in
-                    self?.open(entry)
-                },
-            ]
-            if let share = WatchCardScreens.action(WatchCardOrigin(history: entry.destination), api: api, host: self) {
-                actions.append(share)
-            }
-            if ServerOwnership.isOwner(), entry.historyKey != nil {
-                actions.append(UIAction(title: String(localized: "Remove from History"), image: UIImage(systemName: "trash"), attributes: .destructive) { [weak self] _ in
-                    self?.remove(entry)
-                })
-            }
-            return UIMenu(children: actions)
+            self?.menu(for: entry, at: indexPath)
         }
     }
 

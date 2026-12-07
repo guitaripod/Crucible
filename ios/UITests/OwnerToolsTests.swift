@@ -151,6 +151,21 @@ final class OwnerToolsTests: XCTestCase {
         IOSTest.capture("02-removed", in: self)
     }
 
+    func testTheHistoryContextMenuCarriesTheTitleActions() {
+        let app = enterDemo()
+        openYouRow(app, "you.history")
+        let first = app.cells.matching(NSPredicate(format: "identifier BEGINSWITH 'history.row.'")).firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 30), "Watch History listed nothing")
+        first.press(forDuration: 1.2)
+        let rate = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Rate' OR label BEGINSWITH 'Your Rating'")).firstMatch
+        XCTAssertTrue(rate.waitForExistence(timeout: 10), "the history menu has no rating action")
+        for title in ["Play Again", "Download Quality", "Go to Details", "Share Card", "Remove from History"] {
+            XCTAssertTrue(app.buttons[title].waitForExistence(timeout: 10), "the history menu has no \(title)")
+        }
+        XCTAssertTrue(app.buttons["Add to Playlist"].waitForExistence(timeout: 20), "the history menu has no Add to Playlist")
+        IOSTest.capture("01-history-menu", in: self)
+    }
+
     func testARatingFromWatchHistoryOpensTheSameSheetAndFillsTheStar() {
         let app = enterDemo()
         openYouRow(app, "you.history")
