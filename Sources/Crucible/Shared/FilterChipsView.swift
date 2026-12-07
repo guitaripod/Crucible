@@ -16,6 +16,11 @@ final class FilterChipsView: UIView {
 
     var onSelect: ((String) -> Void)?
 
+    /// How far the first and last chip sit from the view's edges; a header that already has its own margin sets none.
+    var sideInset: CGFloat = Theme.Space.m {
+        didSet { setNeedsLayout() }
+    }
+
     private let scrollView = UIScrollView()
     private let stack = UIStackView()
 
@@ -23,7 +28,7 @@ final class FilterChipsView: UIView {
         super.init(frame: frame)
         scrollView.showsHorizontalScrollIndicator = false
         scrollView.alwaysBounceHorizontal = true
-        scrollView.contentInset = UIEdgeInsets(top: 0, left: Theme.Space.m, bottom: 0, right: Theme.Space.m)
+        scrollView.contentInset = UIEdgeInsets(top: 0, left: sideInset, bottom: 0, right: sideInset)
         scrollView.translatesAutoresizingMaskIntoConstraints = false
         addSubview(scrollView)
 
@@ -56,9 +61,9 @@ final class FilterChipsView: UIView {
         let bar = Theme.barInsets(of: self)
         scrollView.contentInset = UIEdgeInsets(
             top: 0,
-            left: Theme.Space.m + bar.leading,
+            left: sideInset + bar.leading,
             bottom: 0,
-            right: Theme.Space.m + bar.trailing
+            right: sideInset + bar.trailing
         )
     }
 

@@ -166,18 +166,21 @@ final class SportsResearchViewController: UICollectionViewController {
     }
 
     private func resultsSection(_ environment: NSCollectionLayoutEnvironment) -> NSCollectionLayoutSection {
-        let width = environment.container.effectiveContentSize.width
-        let large = environment.traitCollection.preferredContentSizeCategory.isAccessibilityCategory
-        let columns = large ? 1 : max(2, Int((width - 2 * Theme.Space.m) / 170))
-        let item = NSCollectionLayoutItem(layoutSize: NSCollectionLayoutSize(widthDimension: .fractionalWidth(1 / CGFloat(columns)), heightDimension: .estimated(320)))
-        item.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: Theme.Space.xs, bottom: 0, trailing: Theme.Space.xs)
-        let group = NSCollectionLayoutGroup.horizontal(layoutSize: NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .estimated(320)), subitems: [item])
-        let section = NSCollectionLayoutSection(group: group)
-        section.interGroupSpacing = Theme.Space.m
-        section.contentInsets = NSDirectionalEdgeInsets(top: Theme.Space.s, leading: Theme.Space.s, bottom: Theme.Space.l, trailing: Theme.Space.s)
-        let header = NSCollectionLayoutBoundarySupplementaryItem(layoutSize: NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .estimated(80)), elementKind: UICollectionView.elementKindSectionHeader, alignment: .top)
-        header.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: Theme.Space.xs, bottom: 0, trailing: Theme.Space.xs)
-        section.boundarySupplementaryItems = [header]
+        var config = UICollectionLayoutListConfiguration(appearance: .plain)
+        config.backgroundColor = Theme.Color.canvas
+        config.headerMode = .supplementary
+        config.showsSeparators = true
+        config.separatorConfiguration.color = Theme.Color.separator
+        config.itemSeparatorHandler = { _, separator in
+            var separator = separator
+            separator.topSeparatorVisibility = .hidden
+            separator.bottomSeparatorInsets = NSDirectionalEdgeInsets(top: 0, leading: 72, bottom: 0, trailing: Theme.Space.m)
+            return separator
+        }
+        let section = NSCollectionLayoutSection.list(using: config, layoutEnvironment: environment)
+        section.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 0, bottom: Theme.Space.l, trailing: 0)
+        section.boundarySupplementaryItems.first { $0.elementKind == UICollectionView.elementKindSectionHeader }?.pinToVisibleBounds = true
+        Theme.centerReadable(section, environment)
         return section
     }
 
@@ -206,9 +209,15 @@ final class SportsResearchViewController: UICollectionViewController {
             cell.contentConfiguration = cardConfiguration(row)
             cell.accessibilityIdentifier = "settings.sports.\(identifier(row))"
         }
-        let result = UICollectionView.CellRegistration<UICollectionViewCell, Row> { [weak self] cell, _, row in
+        let result = UICollectionView.CellRegistration<UICollectionViewListCell, Row> { [weak self] cell, _, row in
             guard let self, case .result(let key) = row, let item = board?.report.items.first(where: { $0.ratingKey == key }) else { return }
             cell.contentConfiguration = SportsResultConfiguration(item: item)
+            cell.backgroundConfiguration = .clear()
+            cell.configurationUpdateHandler = { cell, state in
+                var background = UIBackgroundConfiguration.clear()
+                if state.isHighlighted || state.isSelected { background.backgroundColor = Theme.Color.surfaceRaised }
+                cell.backgroundConfiguration = background
+            }
             cell.accessibilityIdentifier = "settings.sports.item.\(key)"
         }
         let list = UICollectionView.CellRegistration<UICollectionViewListCell, Row> { [weak self] cell, _, row in
@@ -255,7 +264,7 @@ final class SportsResearchViewController: UICollectionViewController {
 
     private func configure(_ header: SportsResultsHeader) {
         guard let board else { return }
-        header.configure(title: SportsCopy.resultsHeader, counts: SportsCopy.counts(board), needing: board.needingALookCount, filter: filter.rawValue) { [weak self] value in
+        header.configure(counts: SportsCopy.counts(board), shown: board.items.count, needing: board.needingALook.count, filter: filter.rawValue) { [weak self] value in
             self?.filter = Filter(rawValue: value) ?? .all
             self?.applySnapshot(animated: true)
         }
@@ -289,6 +298,7 @@ final class SportsResearchViewController: UICollectionViewController {
             showUnavailable()
         }
         guard let board, let mode else { return }
+        if filter == .needsALook, board.needingALook.isEmpty { filter = .all }
         if failure != nil {
             snapshot.appendSections([.banner])
             snapshot.appendItems([.banner], toSection: .banner)
@@ -376,7 +386,7 @@ extension SportsResearchViewController {
             return SportsPillConfiguration(symbol: "wifi.exclamationmark", tint: .systemOrange, title: SportsCopy.unreachableTitle, detail: failure ?? SportsCopy.unreachableBody, progress: nil, working: false, action: String(localized: "Try Again"))
         case .hero:
             if let hero = board.hero {
-                return SportsHeroConfiguration(label: SportsCopy.latest, file: hero.fileName, title: SportsItemLabel.title(hero), meta: SportsCopy.meta(hero), posterPath: hero.posterPath, posterWords: hero.posterWords, kind: hero.kind, isExample: false, playsChange: true)
+                return SportsHeroConfiguration(label: SportsCopy.latest, file: hero.fileName, title: SportsItemLabel.title(hero), meta: SportsCopy.meta(hero), posterPath: hero.posterPath, posterWords: hero.posterWords, kind: hero.kind, isExample: false, playsChange: true, isTappable: true)
             }
             let words = SportsPosterWords(event: SportsCopy.exampleTitle, part: nil, headline: "")
             return SportsHeroConfiguration(label: SportsCopy.example, file: SportsCopy.exampleFile, title: SportsCopy.exampleTitle, meta: SportsCopy.transformationLine, posterPath: nil, posterWords: words, isExample: true, playsChange: true)
@@ -416,26 +426,26 @@ extension SportsResearchViewController {
         case .viewer:
             return SportsPillConfiguration(symbol: status.isWorking ? "waveform" : "eye", tint: Theme.Color.accent, title: SportsCopy.phase(status), detail: SportsCopy.ownerOnly, progress: nil, working: status.isWorking, action: nil)
         case .setup:
-            return SportsPillConfiguration(symbol: "list.number", tint: Theme.Color.accent, title: SportsCopy.setUpInFour, detail: SportsCopy.progress(done: board.doneCount, of: board.total), progress: progress, working: false, action: showsSetup ? SportsCopy.hideSetup : SportsCopy.showSetup)
+            return SportsPillConfiguration(symbol: "list.number", tint: Theme.Color.accent, title: SportsCopy.setUpInFour, detail: SportsCopy.progress(done: board.doneCount, of: board.total), progress: progress, working: false, action: showsSetup ? SportsCopy.hideSetup : SportsCopy.showSetup, expanded: showsSetup)
         case .onlySwitch:
-            return SportsPillConfiguration(symbol: "power", tint: Theme.Color.accent, title: SportsCopy.oneSwitch, detail: SportsCopy.progress(done: board.doneCount, of: board.total), progress: progress, working: false, action: showsSetup ? SportsCopy.hideSetup : SportsCopy.showSetup)
+            return SportsPillConfiguration(symbol: "power", tint: Theme.Color.accent, title: SportsCopy.oneSwitch, detail: SportsCopy.progress(done: board.doneCount, of: board.total), progress: progress, working: false, action: showsSetup ? SportsCopy.hideSetup : SportsCopy.showSetup, expanded: showsSetup)
         case .ready:
             if status.undoing > 0 {
                 return SportsPillConfiguration(symbol: "arrow.uturn.backward.circle", tint: Theme.Color.accent, title: SportsCopy.undoing(status.undoing), detail: "", progress: nil, working: true, action: nil)
             }
             if status.isPausedForSearch {
-                return SportsPillConfiguration(symbol: "pause.circle.fill", tint: .systemOrange, title: SportsCopy.phase(status), detail: SportsCopy.searchPaused(status), progress: nil, working: false, action: showsSetup ? SportsCopy.hideSetup : SportsCopy.showSetup)
+                return SportsPillConfiguration(symbol: "pause.circle.fill", tint: .systemOrange, title: SportsCopy.phase(status), detail: SportsCopy.searchPaused(status), progress: nil, working: false, action: showsSetup ? SportsCopy.hideSetup : SportsCopy.showSetup, expanded: showsSetup)
             }
             if status.isWaitingForHours {
                 let detail = [status.opensAt.map { SportsCopy.startsAgain($0) }, lastLooked].compactMap { $0 }.joined(separator: "\n")
-                return SportsPillConfiguration(symbol: "moon.zzz.fill", tint: Theme.Color.accent, title: SportsCopy.waitingForHours, detail: detail, progress: nil, working: false, action: showsSetup ? SportsCopy.hideSetup : SportsCopy.showSetup)
+                return SportsPillConfiguration(symbol: "moon.zzz.fill", tint: Theme.Color.accent, title: SportsCopy.waitingForHours, detail: detail, progress: nil, working: false, action: showsSetup ? SportsCopy.hideSetup : SportsCopy.showSetup, expanded: showsSetup)
             }
             if let error = status.lastError, !error.isEmpty, !status.isWorking {
-                return SportsPillConfiguration(symbol: "exclamationmark.triangle.fill", tint: .systemOrange, title: SportsCopy.phase(status), detail: error, progress: nil, working: false, action: showsSetup ? SportsCopy.hideSetup : SportsCopy.showSetup)
+                return SportsPillConfiguration(symbol: "exclamationmark.triangle.fill", tint: .systemOrange, title: SportsCopy.phase(status), detail: error, progress: nil, working: false, action: showsSetup ? SportsCopy.hideSetup : SportsCopy.showSetup, expanded: showsSetup)
             }
             let hours = status.byHand ? SportsCopy.lookingOutsideHours : status.closesAt.map { SportsCopy.runsUntil($0) }
-            let detail = [status.isWorking ? nil : SportsCopy.phase(status), hours, lastLooked].compactMap { $0 }.joined(separator: " · ")
-            return SportsPillConfiguration(symbol: "checkmark.seal.fill", tint: Theme.Color.statusOK, title: SportsCopy.allReady, detail: detail, progress: nil, working: false, action: showsSetup ? SportsCopy.hideSetup : SportsCopy.showSetup)
+            let detail = [hours, lastLooked].compactMap { $0 }.joined(separator: " · ")
+            return SportsPillConfiguration(symbol: "checkmark.seal.fill", tint: Theme.Color.statusOK, title: SportsCopy.allReady, detail: detail, progress: nil, working: false, action: showsSetup ? SportsCopy.hideSetup : SportsCopy.showSetup, expanded: showsSetup)
         }
     }
 
@@ -472,21 +482,21 @@ extension SportsResearchViewController {
         case .empty:
             return IconRowContentConfiguration(symbol: filter == .needsALook ? "checkmark.circle" : "tray", title: filter == .needsALook ? SportsCopy.nothingNeedsALook : SportsCopy.nothingYet)
         case .choice(.on):
-            return IconRowContentConfiguration(symbol: "power", title: SportsCopy.researchNewFiles, toggle: .init(isOn: report.settings.on, isEnabled: !busy) { [weak self] wanted in self?.setOn(wanted) })
+            return IconRowContentConfiguration(symbol: "power", symbolColor: Theme.Color.accentText, iconTint: Theme.Color.accentTint, title: SportsCopy.researchNewFiles, toggle: .init(isOn: report.settings.on, isEnabled: !busy) { [weak self] wanted in self?.setOn(wanted) })
         case .choice(.schedule):
-            return IconRowContentConfiguration(symbol: "clock", title: SportsCopy.schedule, subtitle: SportsCopy.summary(report.settings.schedule), value: SportsCopy.scheduleValue(report.settings.schedule), isActionable: true)
+            return IconRowContentConfiguration(symbol: "clock", symbolColor: Theme.Color.accentText, iconTint: Theme.Color.accentTint, title: SportsCopy.schedule, subtitle: SportsCopy.summary(report.settings.schedule), value: SportsCopy.scheduleValue(report.settings.schedule), isActionable: true)
         case .choice(.library(let key)):
             let library = report.libraries.first { $0.key == key }
-            return IconRowContentConfiguration(symbol: "film.stack", title: library?.title ?? key, subtitle: library.flatMap { $0.chosen ? SportsCopy.kind($0.kind) : nil }, isActionable: true)
+            return IconRowContentConfiguration(symbol: "film.stack", symbolColor: Theme.Color.accentText, iconTint: Theme.Color.accentTint, title: library?.title ?? key, subtitle: library.flatMap { $0.chosen ? SportsCopy.kind($0.kind) : nil }, isActionable: true)
         case .choice(.takeBack(let key)):
             let library = report.libraries.first { $0.key == key }
             return IconRowContentConfiguration(symbol: "arrow.uturn.backward", symbolColor: .systemRed, title: SportsCopy.takeBackLibrary(library?.title ?? key, files: library?.researched ?? 0), isActionable: true)
         case .choice(.agreement):
             return IconRowContentConfiguration(symbol: report.settings.agreed ? "hand.raised.slash" : "hand.raised", symbolColor: report.settings.agreed ? Theme.Color.labelSecondary : .systemOrange, title: report.settings.agreed ? SportsCopy.withdraw : SportsCopy.agree, isActionable: true)
         case .choice(.checkAgain):
-            return IconRowContentConfiguration(symbol: "arrow.triangle.2.circlepath", title: SportsCopy.checkAgain, subtitle: busy ? CompanionCopy.checking : nil, isActionable: true)
+            return IconRowContentConfiguration(symbol: "arrow.triangle.2.circlepath", symbolColor: Theme.Color.accentText, iconTint: Theme.Color.accentTint, title: SportsCopy.checkAgain, subtitle: busy ? CompanionCopy.checking : nil, isActionable: true)
         case .choice(.lookNow):
-            return IconRowContentConfiguration(symbol: "magnifyingglass", title: SportsCopy.lookNow, subtitle: report.status.isWaitingForHours ? SportsCopy.lookNowOutsideHours : nil, isActionable: true)
+            return IconRowContentConfiguration(symbol: "magnifyingglass", symbolColor: Theme.Color.accentText, iconTint: Theme.Color.accentTint, title: SportsCopy.lookNow, subtitle: report.status.isWaitingForHours ? SportsCopy.lookNowOutsideHours : nil, isActionable: true)
         case .need(let index):
             let need = SportsCopy.needs[index]
             return IconRowContentConfiguration(symbol: need.symbol, symbolColor: Theme.Color.accent, title: need.title, subtitle: need.detail)
@@ -507,6 +517,7 @@ extension SportsResearchViewController {
     override func collectionView(_ collectionView: UICollectionView, shouldHighlightItemAt indexPath: IndexPath) -> Bool {
         switch dataSource.itemIdentifier(for: indexPath) {
         case .result, .banner: true
+        case .hero: board?.hero != nil
         case .pill: mode != .viewer
         case .choice(.schedule), .choice(.library), .choice(.takeBack), .choice(.agreement), .choice(.checkAgain), .choice(.lookNow): !busy
         default: false
@@ -517,6 +528,8 @@ extension SportsResearchViewController {
         collectionView.deselectItem(at: indexPath, animated: true)
         guard let board else { return }
         switch dataSource.itemIdentifier(for: indexPath) {
+        case .hero:
+            if let hero = board.hero { open(hero) }
         case .result(let key):
             if let item = board.report.items.first(where: { $0.ratingKey == key }) { open(item) }
         case .pill:
@@ -675,15 +688,18 @@ extension SportsResearchViewController {
     }
 }
 
-/// The results heading: the title with the counts, and the choice between every result and the ones that need a look.
+/// The results heading: the title and counts, and the choice between every result and the ones that need a look as chips
+/// that stay on screen while the list scrolls.
 final class SportsResultsHeader: UICollectionReusableView {
     private let titleLabel = UILabel()
     private let countsLabel = UILabel()
-    private let segments = UISegmentedControl()
+    private let chips = FilterChipsView()
     private var onChange: ((Int) -> Void)?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
+        backgroundColor = Theme.Color.canvas
+        titleLabel.text = SportsCopy.resultsHeader
         titleLabel.font = Theme.Font.title3
         titleLabel.adjustsFontForContentSizeCategory = true
         titleLabel.textColor = Theme.Color.label
@@ -692,42 +708,35 @@ final class SportsResultsHeader: UICollectionReusableView {
         countsLabel.adjustsFontForContentSizeCategory = true
         countsLabel.textColor = Theme.Color.labelSecondary
         countsLabel.numberOfLines = 0
-        segments.addAction(UIAction { [weak self] _ in
-            guard let self else { return }
-            onChange?(segments.selectedSegmentIndex)
-        }, for: .valueChanged)
-        let stack = UIStackView(arrangedSubviews: [titleLabel, countsLabel, segments])
+        chips.sideInset = 0
+        chips.accessibilityIdentifier = "settings.sports.filter"
+        chips.onSelect = { [weak self] id in self?.onChange?(id == "needs" ? 1 : 0) }
+        let stack = UIStackView(arrangedSubviews: [titleLabel, countsLabel, chips])
         stack.axis = .vertical
-        stack.alignment = .leading
-        stack.spacing = Theme.Space.xxs
-        stack.setCustomSpacing(Theme.Space.s, after: countsLabel)
+        stack.alignment = .fill
+        stack.spacing = 2
+        stack.setCustomSpacing(Theme.Space.xs, after: countsLabel)
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
         NSLayoutConstraint.activate([
             stack.topAnchor.constraint(equalTo: topAnchor, constant: Theme.Space.m),
             stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Theme.Space.xs),
-            stack.leadingAnchor.constraint(equalTo: leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: trailingAnchor),
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Theme.Space.m),
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Theme.Space.m),
         ])
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    func configure(title: String, counts: String, needing: Int, filter: Int, onChange: @escaping (Int) -> Void) {
-        titleLabel.text = title
+    func configure(counts: String, shown: Int, needing: Int, filter: Int, onChange: @escaping (Int) -> Void) {
         countsLabel.text = counts
         self.onChange = onChange
-        let needs = needing > 0 ? "\(SportsCopy.needsALook) · \(needing)" : SportsCopy.needsALook
-        if segments.numberOfSegments == 2 {
-            segments.setTitle(needs, forSegmentAt: 1)
-        } else {
-            segments.removeAllSegments()
-            segments.insertSegment(withTitle: SportsCopy.all, at: 0, animated: false)
-            segments.insertSegment(withTitle: needs, at: 1, animated: false)
+        var items = [FilterChipsView.Chip(id: "all", title: "\(SportsCopy.all) · \(shown)", isSelected: filter == 0)]
+        if needing > 0 {
+            items.append(FilterChipsView.Chip(id: "needs", title: "\(SportsCopy.needsALook) · \(needing)", isSelected: filter == 1))
         }
-        segments.selectedSegmentIndex = filter
-        segments.isHidden = needing == 0 && filter == 0
-        segments.accessibilityIdentifier = "settings.sports.filter"
+        chips.setChips(items)
+        chips.isHidden = needing == 0
     }
 }

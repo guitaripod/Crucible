@@ -83,7 +83,7 @@ package final class SportsPosterView: UIView {
         eyebrowLabel.text = words?.eyebrow.uppercased(with: .current)
         captionLabel.text = words?.caption
         eyebrowLabel.isHidden = words == nil || width < 70
-        captionLabel.isHidden = words == nil || width < 70
+        captionLabel.isHidden = words == nil || width < 90
         let sharper = path == shownPath && width > shownWidth * 1.25
         guard path != shownPath || sharper else { return }
         shownPath = path
