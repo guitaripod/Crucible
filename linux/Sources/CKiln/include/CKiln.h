@@ -177,6 +177,19 @@ void kiln_wl_set_cursor(kiln_wl *wl, enum kiln_cursor cursor);
 /** The physical size in millimetres of the screen the window is on (the first screen before it shows), as the screen's
  * EDID reports it; false when the compositor gives none (a projector, a virtual output). */
 bool kiln_wl_output_size_mm(kiln_wl *wl, int32_t *width_mm, int32_t *height_mm);
+/** The size of the screen the window is on (the first before it shows) in the compositor's points: the pixels of the mode
+ * it shows over the scale the compositor wants, fractional-scale-v1's once it has said, else the screen's own
+ * whole-number one. False when the screen has not said which mode it shows. */
+bool kiln_wl_output_logical_size(kiln_wl *wl, int32_t *width, int32_t *height);
+/** Whether the window's scale is what the compositor settles on: fractional-scale-v1 has reported it, or the window
+ * asked for none and the screen's whole-number scale stands. */
+bool kiln_wl_scale_is_final(kiln_wl *wl);
+/** The largest the compositor lets the window be on its screen, in points (xdg_toplevel's configure_bounds, which it sends
+ * with the first configure, for the screen it placed the window on before the surface has entered it); false when it names
+ * no limit, or the compositor has no xdg-shell v4. */
+bool kiln_wl_bounds_size(kiln_wl *wl, int32_t *width, int32_t *height);
+/** Whether the window has shown on a screen, whose mode and scale then name it; false before its first frame lands. */
+bool kiln_wl_on_output(kiln_wl *wl);
 /** Makes `text` the clipboard, as of the latest key or button press. */
 bool kiln_wl_set_clipboard(kiln_wl *wl, const char *text);
 /** Makes `length` bytes of type `mime` ("image/png") the clipboard, as of the latest key or button press. */

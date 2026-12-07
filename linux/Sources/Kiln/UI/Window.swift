@@ -51,6 +51,17 @@ public final class Window {
 
     public var background = Color(hex: 0x181818) { didSet { setNeedsDisplay() } }
 
+    /// How much of the screen the window opens on, which it takes once the display server has said how big the screen is
+    /// and what scale it wants; nil leaves the size the compositor opened it at.
+    public var launchSize: LaunchSize? {
+        didSet { applyLaunchSize() }
+    }
+    /// Whether the launch size has been asked for, so a move to another screen later leaves the window as the viewer has it.
+    var launchSizeAsked = false
+
+    /// The size of the screen the window is on, when the display server reports it well enough to size a launch to.
+    public var screenSize: Size? { surface?.screenSize }
+
     /// Size in points.
     public private(set) var size: Size
     /// Device pixels per point (fractional scaling included).
@@ -740,6 +751,17 @@ public final class Window {
         resize(width: Int(size.width), height: Int(size.height), scale: scale ?? outputScale)
     }
 
+    /// Asks the display server for a window of `size` points: the next frame's buffers are drawn at that size, which the
+    /// compositor takes as the window's, and answers with a configure of its own where the size does not suit the screen
+    /// or its rules (out of the screen, too narrow for its minimum, tiled).
+    public func resize(to size: Size) {
+        let width = Int(size.width.rounded())
+        let height = Int(size.height.rounded())
+        guard surface != nil, width > 0, height > 0 else { return }
+        resize(width: width, height: height, scale: outputScale)
+        setNeedsDisplay()
+    }
+
     // MARK: Focus
 
     public var focusedView: View? { focus.focusedView }
@@ -924,6 +946,7 @@ public final class Window {
             window.isFullscreen = fullscreen
             if !fullscreen { window.isLeavingFullscreen = false }
             window.resize(width: width, height: height, scale: Float(surface.scale))
+            window.applyLaunchSize()
         }
 
         func windowClosed(_ surface: PlatformWindow) {
@@ -934,6 +957,7 @@ public final class Window {
         func windowScaleChanged(_ surface: PlatformWindow, scale: Double) {
             guard let window else { return }
             window.resize(width: Int(window.surfaceSize.width), height: Int(window.surfaceSize.height), scale: Float(scale))
+            window.applyLaunchSize()
         }
 
         func windowPresented(_ surface: PlatformWindow, nanoseconds: UInt64, refreshNanoseconds: UInt32, sequence: UInt64) {

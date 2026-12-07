@@ -56,6 +56,7 @@ func runCrucible() -> Int32 {
     window.hudTraceFile = AppPlatform.cachesDirectory.appendingPathComponent("frame-trace.txt")
     if arguments.contains("--fullscreen") || arguments.contains("--couch") || arguments.contains("--steam-deck") { window.setFullscreen(true) }
     LinuxDisplay.applyCanvas(to: window)
+    LinuxDisplay.applyLaunchSize(to: window)
     TextRenderer.warmUp(Theme.current.type.all, scale: window.scale)
     DesktopAccessibility.apply(to: window)
     window.makeTooltip = { TooltipView(text: $0) }

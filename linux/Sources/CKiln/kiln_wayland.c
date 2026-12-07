@@ -19,6 +19,10 @@ typedef struct {
     uint32_t name;
     int32_t width_mm;
     int32_t height_mm;
+    /** The pixels of the mode the screen shows, and the whole-number scale it asks for (1 until it says). */
+    int32_t width;
+    int32_t height;
+    int32_t scale;
     char connector[64];
     char description[160];
 } kiln_output;
@@ -106,6 +110,8 @@ struct kiln_wl {
     kiln_display_color reading;
     struct wp_fifo_v1 *fifo;
     struct wp_fractional_scale_v1 *fractional;
+    /** The scale fractional-scale-v1 prefers for the window's content, in 120ths; 0 until it says. */
+    uint32_t fractional_scale120;
     struct wp_viewport *viewport;
     struct zwp_idle_inhibitor_v1 *inhibitor;
 
@@ -115,6 +121,9 @@ struct kiln_wl {
     int32_t pending_width;
     int32_t pending_height;
     uint32_t pending_states;
+    /** The largest the compositor lets the window be on its screen, in points; 0 until it says. */
+    int32_t bounds_width;
+    int32_t bounds_height;
 
     int description_state;
 };
@@ -439,9 +448,23 @@ static void output_geometry(void *data, struct wl_output *output, int32_t x, int
     }
 }
 
-static void output_mode(void *data, struct wl_output *output, uint32_t flags, int32_t width, int32_t height, int32_t refresh) {}
+static void output_mode(void *data, struct wl_output *output, uint32_t flags, int32_t width, int32_t height, int32_t refresh) {
+    if (!(flags & WL_OUTPUT_MODE_CURRENT)) return;
+    kiln_wl *wl = data;
+    for (int index = 0; index < KILN_MAX_OUTPUTS; index++) {
+        if (wl->outputs[index].output != output) continue;
+        wl->outputs[index].width = width;
+        wl->outputs[index].height = height;
+    }
+}
 static void output_done(void *data, struct wl_output *output) {}
-static void output_scale(void *data, struct wl_output *output, int32_t factor) {}
+static void output_scale(void *data, struct wl_output *output, int32_t factor) {
+    kiln_wl *wl = data;
+    for (int index = 0; index < KILN_MAX_OUTPUTS; index++) {
+        if (wl->outputs[index].output != output) continue;
+        wl->outputs[index].scale = factor > 0 ? factor : 1;
+    }
+}
 static void output_name(void *data, struct wl_output *output, const char *name) {
     kiln_wl *wl = data;
     for (int index = 0; index < KILN_MAX_OUTPUTS; index++) {
@@ -467,7 +490,7 @@ static const struct wl_output_listener output_listener = {
 static void add_output(kiln_wl *wl, struct wl_registry *registry, uint32_t name, uint32_t version) {
     for (int index = 0; index < KILN_MAX_OUTPUTS; index++) {
         if (wl->outputs[index].output) continue;
-        wl->outputs[index] = (kiln_output) { .output = wl_registry_bind(registry, name, &wl_output_interface, kiln_min(version, 4)), .name = name };
+        wl->outputs[index] = (kiln_output) { .output = wl_registry_bind(registry, name, &wl_output_interface, kiln_min(version, 4)), .name = name, .scale = 1 };
         wl_output_add_listener(wl->outputs[index].output, &output_listener, wl);
         return;
     }
@@ -534,6 +557,43 @@ bool kiln_wl_output_size_mm(kiln_wl *wl, int32_t *width_mm, int32_t *height_mm) 
     *width_mm = found->width_mm;
     *height_mm = found->height_mm;
     return true;
+}
+
+/** The screen the window is on, or the first one it could show on before it has entered one. */
+static const kiln_output *screen_of(kiln_wl *wl) {
+    const kiln_output *first = NULL;
+    for (int index = 0; index < KILN_MAX_OUTPUTS; index++) {
+        const kiln_output *output = &wl->outputs[index];
+        if (!output->output) continue;
+        if (output->output == wl->current_output) return output;
+        if (!first) first = output;
+    }
+    return first;
+}
+
+bool kiln_wl_output_logical_size(kiln_wl *wl, int32_t *width, int32_t *height) {
+    const kiln_output *screen = screen_of(wl);
+    if (!screen || screen->width <= 0 || screen->height <= 0) return false;
+    uint32_t scale120 = wl->fractional_scale120 ? wl->fractional_scale120 : (uint32_t) screen->scale * 120;
+    if (scale120 == 0) scale120 = 120;
+    *width = (int32_t) ((int64_t) screen->width * 120 / scale120);
+    *height = (int32_t) ((int64_t) screen->height * 120 / scale120);
+    return true;
+}
+
+bool kiln_wl_scale_is_final(kiln_wl *wl) {
+    return wl->fractional_scale120 != 0 || wl->fractional == NULL;
+}
+
+bool kiln_wl_bounds_size(kiln_wl *wl, int32_t *width, int32_t *height) {
+    if (wl->bounds_width <= 0 || wl->bounds_height <= 0) return false;
+    *width = wl->bounds_width;
+    *height = wl->bounds_height;
+    return true;
+}
+
+bool kiln_wl_on_output(kiln_wl *wl) {
+    return wl->current_output != NULL;
 }
 
 enum { OFFER_UTF8 = 1, OFFER_UTF8_STRING = 2, OFFER_PLAIN = 4 };
@@ -976,7 +1036,11 @@ static void toplevel_close(void *data, struct xdg_toplevel *toplevel) {
     if (wl->callbacks.close) wl->callbacks.close(wl->context);
 }
 
-static void toplevel_bounds(void *data, struct xdg_toplevel *toplevel, int32_t width, int32_t height) {}
+static void toplevel_bounds(void *data, struct xdg_toplevel *toplevel, int32_t width, int32_t height) {
+    kiln_wl *wl = data;
+    wl->bounds_width = width;
+    wl->bounds_height = height;
+}
 static void toplevel_capabilities(void *data, struct xdg_toplevel *toplevel, struct wl_array *capabilities) {}
 
 static const struct xdg_toplevel_listener toplevel_listener = {
@@ -988,6 +1052,7 @@ static const struct xdg_toplevel_listener toplevel_listener = {
 
 static void fractional_preferred(void *data, struct wp_fractional_scale_v1 *fractional, uint32_t scale) {
     kiln_wl *wl = data;
+    wl->fractional_scale120 = scale;
     if (wl->callbacks.scale) wl->callbacks.scale(wl->context, scale);
 }
 

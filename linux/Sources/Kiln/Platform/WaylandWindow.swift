@@ -134,6 +134,18 @@ public final class WaylandWindow: PlatformWindow {
         return (Int(width), Int(height))
     }
 
+    /// The screen's size in points: the largest the compositor lets the window be on the screen it placed it on, which its
+    /// first configure carries and which needs no scale (KWin sends it for a screen the surface has not entered yet), else
+    /// the mode the screen the window is on shows over the scale the compositor wants, once the window has shown there.
+    public override var screenSize: Size? {
+        var width: Int32 = 0
+        var height: Int32 = 0
+        if kiln_wl_bounds_size(connection, &width, &height) { return Size(width: Float(width), height: Float(height)) }
+        guard kiln_wl_on_output(connection), kiln_wl_scale_is_final(connection),
+              kiln_wl_output_logical_size(connection, &width, &height) else { return nil }
+        return Size(width: Float(width), height: Float(height))
+    }
+
     /// Turns the input method on for a focused text field, or off.
     public override func setTextInputEnabled(_ enabled: Bool) {
         kiln_wl_text_input_enable(connection, enabled)

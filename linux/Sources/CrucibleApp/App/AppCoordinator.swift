@@ -194,6 +194,7 @@ final class AppCoordinator: WindowDelegate {
         opened.makeTooltip = { TooltipView(text: $0) }
         opened.hudTraceFile = AppPlatform.cachesDirectory.appendingPathComponent("frame-trace.txt")
         LinuxDisplay.applyCanvas(to: opened)
+        LinuxDisplay.applyLaunchSize(to: opened)
         DesktopAccessibility.apply(to: opened)
         if sessionImages.map({ opened.useImages($0) }) != true {
             opened.useImages(diskDirectory: LinuxSession.imageCacheDirectory, fetch: PlexArtworkPipeline.fetcher(token: payload.connection.authToken))

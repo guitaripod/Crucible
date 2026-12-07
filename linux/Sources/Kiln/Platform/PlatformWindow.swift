@@ -113,6 +113,10 @@ public class PlatformWindow {
     public var outputName: String? { nil }
     /// The physical size of the screen the window is on, in millimetres, when the screen reports one.
     public var screenSizeMillimetres: (width: Int, height: Int)? { nil }
+    /// The size of the screen the window is on in the compositor's points, when the display server reports it well enough
+    /// to size a launch to: what a strategy like `LaunchSize` takes. Points, so a scaled screen gets the same window as an
+    /// unscaled one of the same size.
+    public var screenSize: Size? { nil }
 
     public func setTextInputEnabled(_ enabled: Bool) {}
     public func updateTextInput(_ state: TextInputState, caret: Rect) {}

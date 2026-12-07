@@ -142,7 +142,7 @@ The desk is the main room (D4). Every screen is designed and judged with a mouse
 | Desktop (`desk`, default) | Every window outside Steam's Game Mode | The Apple TV components at 60% of the tvOS numbers, type, space, radius and geometry alike, so body text lands on the iPad's 17 points (17.5), a poster is 156 x 234 and the gutter 24; a wider window shows more of the same shelves and more grid columns, and Ctrl with the wheel zooms cards from 0.7 to 1.6 times. Laid out for a mouse and keyboard rather than a remote: a sidebar instead of the floating tab bar (below), two-pane Settings with switches, a season's episodes as a list, the player's desktop control bar (whose menus, Mini Player and Full Screen move to their own row beside the title when the window is too narrow for one row), desktop menus, scrollbars, text fields and dialogs |
 | Steam Deck (`couch`) | Steam's Game Mode (gamescope with Steam's gamepad interface) until the viewer picks a layout, Settings › Appearance › Layout, the View menu's Switch Layout, `crucible --steam-deck` (the Steam shortcut; `--couch` still works), `CRUCIBLE_LAYOUT=steam-deck`, or offered once when a gamepad is used fullscreen on an output 40 inches or larger (from EDID) | The tvOS tokens one to one on a 1920 x 1080 point canvas scaled to the output (2x on the C5 at 4K, two thirds on the Deck's 1280 x 800, where the canvas grows to 1920 x 1200), with the tvOS screens as the Apple TV draws them |
 
-`--desktop` and `CRUCIBLE_LAYOUT=desktop` force the Desktop layout. Desktop windows adapt like the iPad's `Theme.Room`: grids add columns toward the target poster width, forms centre a readable column (wider than on a TV), and the hero grows with the window. Windowed mode uses KWin's server-side decorations; fullscreen (F11) and the Steam Deck layout hide them.
+`--desktop` and `CRUCIBLE_LAYOUT=desktop` force the Desktop layout. Desktop windows adapt like the iPad's `Theme.Room`: grids add columns toward the target poster width, forms centre a readable column (wider than on a TV), and the hero grows with the window. Windowed mode uses KWin's server-side decorations and opens at a share of the screen, not the compositor's default (§5.9); fullscreen (F11) and the Steam Deck layout hide them.
 
 #### The Desktop layout's sidebar
 
@@ -192,6 +192,23 @@ Measured on arch in the headless KWin with the mock library (`mock-session.sh`, 
 Closing the first window hands its place to the next and the others keep drawing; quitting with several open frees the device with their surfaces (`kiln_gpu_shut_down`). `SharedDeviceTests` covers an offscreen device refusing swapchains, two windows sharing a store while a window on another device keeps its own, and two windows drawing on one device.
 
 Left for later, each measured before it is done: one Wayland connection for every window. Each window still makes its own registry roundtrips, xkb keymap, seat, data device, text input and cursor. That means splitting `kiln_wl` into a connection and its toplevels, and it is worth doing only if a connection costs over 10 ms or the seat on each connection moves keyboard focus or the clipboard wrongly between windows. After that, `xdg-session-management-v1` (wayland-protocols 1.48, KWin 6.7 and later; arch runs 6.8.3) can restore each window's size and place beside the tab and title page `WindowRestoration` already keeps.
+
+### 5.9 The size a window opens at
+
+A desk launch opens at a share of the screen instead of the 1280 x 800 a compositor gives a window that asks for nothing: 74% of the screen's width and 84% of its height, no smaller than 1024 x 700 points, and never inside 48 points of an edge (`LinuxDisplay.launchSize`, `LaunchSize.size(for:)`). Points, not pixels, so a 4K screen at 200% opens the window a 1080p screen does, and a bigger desk gets a bigger window. Every window beside the first opens the same way (`AppCoordinator.openWindow`); Couch's canvas and full screen keep the size they are given.
+
+A Wayland client cannot ask a compositor for a size, so the window takes it: the compositor's first configure carries `configure_bounds`, the largest window its screen allows, for the screen KWin has placed the window on before the surface has entered it (`kiln_wl_bounds_size`); `Window.applyLaunchSize` sizes the share to that and resizes the swapchain and the viewport, which KWin takes as the window's size (and answers with a configure, which the window follows where the size does not suit the screen or its rules). A compositor without that bound is read from the mode the screen shows over the scale fractional-scale-v1 wants, once the window has entered that screen (`kiln_wl_output_logical_size`), so a screen that reports neither leaves the window as the compositor opened it. Either way Kiln only says what it knows, so no sizing policy lives in the display layer, and the share is asked for once: moving a window to another screen later leaves it as the viewer has it.
+
+Measured in the headless KWin on the mock library (`mock-session.sh`, the capture's PNG and `kdotool getwindowgeometry`) and on the desk, 2026-12-07:
+
+| Screen (the bound it reports) | Window (points) | Window (pixels) |
+| --- | --- | --- |
+| 3840 x 2160 (3840 x 2132) | 2842 x 1791 | 2842 x 1791 |
+| 1920 x 1080 (1920 x 1052) | 1421 x 884 | 1421 x 884 |
+| 1920 x 1080 at 200% (960 x 512) | 912 x 464 | 1824 x 928 |
+| 1920 x 1080 at 125% (1536 x 836) | 1137 x 702 | 1421 x 878 |
+| 1280 x 800 (1280 x 772), the Deck at the desk | 1024 x 700 | 1024 x 700 |
+| before this, on every one of them | 1280 x 800 | 1280 x 800 |
 
 ## 6. Navigation and screens
 

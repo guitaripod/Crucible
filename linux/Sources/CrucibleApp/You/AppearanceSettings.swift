@@ -35,6 +35,18 @@ enum LinuxDisplay {
         window.canvas = isCouch ? couchCanvas : nil
     }
 
+    /// The window the desk opens: most of the screen, in points so a scaled screen gets the same one, with the least of
+    /// it kept for the desktop around it. Couch opens in full screen instead.
+    private static let launchSize = LaunchSize(widthShare: 0.74, heightShare: 0.84, minimum: Size(width: 1024, height: 700),
+                                               margin: 48)
+
+    /// Grows `window` to the desk's launch size, which the compositor would otherwise open at its own default, often far
+    /// smaller than the screen deserves; Couch and full screen keep the size they asked for.
+    static func applyLaunchSize(to window: Window) {
+        guard !isCouch else { return }
+        window.launchSize = launchSize
+    }
+
     /// Puts the saved appearance, density and poster size on the theme at launch.
     static func restore(arguments: [String], environment: [String: String] = ProcessInfo.processInfo.environment) {
         let theme = Theme.current
