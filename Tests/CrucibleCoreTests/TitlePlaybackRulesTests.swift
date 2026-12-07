@@ -101,6 +101,28 @@ struct TitlePlaybackRulesTests {
         #expect(kept[.recap] == .afterFirstEpisode)
     }
 
+    @Test func aShowKeepsItsOwnSoundAndDropsItOnceItFollowsSettingsAgain() throws {
+        var rules = TitlePlaybackRules(name: "The Show", isShow: true)
+        #expect(!rules.hasRules)
+        rules.setSound { $0.dialogue = .clearSpeech }
+        #expect(rules.hasRules)
+        #expect(rules.sound?.dialogue == .clearSpeech)
+        #expect(rules.sound?.volumeBoost == nil)
+        rules.setSound { $0.volumeBoost = true; $0.audioDelay = 0.2 }
+        #expect(rules.sound == TitleSound(dialogue: .clearSpeech, volumeBoost: true, audioDelay: 0.2))
+        let kept = try JSONDecoder().decode(TitlePlaybackRules.self, from: JSONEncoder().encode(rules))
+        #expect(kept.sound == rules.sound)
+        rules.setSound { $0.dialogue = nil; $0.volumeBoost = nil; $0.audioDelay = 0 }
+        #expect(rules.sound == nil)
+        #expect(!rules.hasRules)
+    }
+
+    @Test func titlesKeptBeforeShowsHadSoundReadAsFollowingSettings() throws {
+        let old = try JSONDecoder().decode(TitlePlaybackRules.self, from: Data(#"{"skips":{"intro":"automatic"},"matchContent":false}"#.utf8))
+        #expect(old.sound == nil)
+        #expect(old[.intro] == .automatic)
+    }
+
     @Test func theSharedSkipSettingsMapOntoModes() {
         #expect(SkipMode(Preferences.SkipIntroMode.automatic) == .automatic)
         #expect(SkipMode(Preferences.SkipIntroMode.off) == .off)

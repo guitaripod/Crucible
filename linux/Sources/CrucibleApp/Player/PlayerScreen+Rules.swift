@@ -4,9 +4,9 @@ import Foundation
 import Kiln
 
 /// What the show or movie playing keeps for itself over Settings (`TitlePlaybackRules`): how each kind of stretch is
-/// skipped, whether the next episode plays on its own, and Match Content. The right-click menu's This Show (or This Movie)
-/// sets them, as does a right click on the skip button for the stretch it offers; Settings › Playback lists every title
-/// that has some.
+/// skipped, whether the next episode plays on its own, Match Content, and its sound. The right-click menu's This Show (or
+/// This Movie) sets them, as does a right click on the skip button for the stretch it offers; Settings › Playback lists
+/// every title that has some.
 extension PlayerScreen {
     /// What this show or movie keeps for itself; a file or a web video has none.
     var titleRules: TitlePlaybackRules {
@@ -41,8 +41,9 @@ extension PlayerScreen {
     }
 
     /// Follows what Settings changes while this player is open: the title rules and Skipping (Up Next's rules, a skip
-    /// button showing now, and Match Content when Settings turned it on or off for this title), and the taste and
-    /// subtitle size. The player's own changes have already been taken up, so they match what is kept and change nothing.
+    /// button showing now, Match Content when Settings turned it on or off for this title, and this show's or movie's
+    /// sound), and the taste and subtitle size. The player's own changes have already been taken up, so they match what is
+    /// kept and change nothing.
     func followSettings() {
         let center = NotificationCenter.default
         settingsObservers.append(center.addObserver(forName: TitleRulesStore.didChange, object: nil, queue: .main) { [weak self] _ in
@@ -51,6 +52,7 @@ extension PlayerScreen {
                 let matchedBefore = self.keptTitleRules?.matchContent
                 self.keptTitleRules = nil
                 self.applyTitleRules()
+                self.applySound()
                 self.updateSkip()
                 guard let matchedBefore, matchedBefore != self.titleRules.matchContent, self.window?.isFullscreen == true, !self.isMini,
                       let stream = self.stream else { return }
@@ -61,10 +63,9 @@ extension PlayerScreen {
             MainActor.assumeIsolated {
                 guard let self, !self.closed, let player = self.player else { return }
                 self.tweaks.taste = PlayerTweakStore.taste()
-                player.maximumVolume = self.tweaks.taste.volumeBoost ? 200 : 100
                 player.set("sub-scale", String(format: "%.2f", Double(Preferences.subtitleSize.rawValue) / 100))
                 self.applySubtitleLook()
-                self.applyAudioFilters()
+                self.applySound()
             }
         })
     }
@@ -227,7 +228,7 @@ enum TitleRulesCopy {
     static var listTitle: String { String(localized: "Shows & Movies", comment: "Linux Settings: the shows and movies with skip and Up Next settings of their own") }
 
     static var listExplanation: String {
-        String(localized: "Shows and movies that skip, play on or match the screen their own way. Set them in the player's menu, on the title's page, or here.",
+        String(localized: "Shows and movies that skip, play on, sound or match the screen their own way. Set them in the player's menu, on the title's page, or here.",
                comment: "Linux Settings: what the Shows & Movies row lists")
     }
 
@@ -272,6 +273,26 @@ enum TitleRulesCopy {
         String(localized: "Where the volume was when it last played.", comment: "Linux: the volume a show or movie remembered")
     }
 
+    static var soundSection: String { String(localized: "Sound", comment: "Linux Settings section: the sound a show or movie keeps for itself") }
+
+    static var dialogueExplanation: String {
+        String(localized: "Clear Speech lifts voices over music and effects. Night Mode brings loud passages down.",
+               comment: "Linux setting explanation: dialogue")
+    }
+
+    static var volumeBoostExplanation: String {
+        String(localized: "Lets the volume go past 100%, up to 200%, for quiet titles.",
+               comment: "Linux setting explanation: volume boost")
+    }
+
+    static var syncTitle: String { String(localized: "Sound Sync", comment: "Linux: how far a show's sound is moved to meet the picture") }
+
+    static var subtitleSyncTitle: String { String(localized: "Subtitle Sync", comment: "Linux: how far a show's subtitles are moved to meet the picture") }
+
+    static var syncExplanation: String {
+        String(localized: "How far the player moves it to meet the picture.", comment: "Linux: the sync a show or movie remembered")
+    }
+
     static var languagesTitle: String { String(localized: "Audio & Subtitles", comment: "Linux: the audio and subtitle languages a show remembered") }
 
     static var languagesExplanation: String {
@@ -286,7 +307,8 @@ enum TitleRulesCopy {
     }
 
     static var forgetAllMessage: String {
-        String(localized: "It follows Settings again, and starts at the volume and languages you last chose anywhere.", comment: "Linux: confirmation message for forgetting a title's settings")
+        String(localized: "It follows Settings again for everything, its sound included, and starts at the volume and languages you last chose anywhere.",
+               comment: "Linux: confirmation message for forgetting a title's settings")
     }
 
     /// "Japanese · English Subtitles", or the audio alone, or "Subtitles Off".
@@ -301,12 +323,19 @@ enum TitleRulesCopy {
         return parts.joined(separator: " · ")
     }
 
-    /// What a title does its own way, for its row: "Intros: Skip Automatically · Autoplay: Off · Match Content".
+    /// What a title does its own way, for its row: "Intros: Skip Automatically · Dialogue: Clear Speech · Match Content".
+    @MainActor
     static func summary(of rules: TitlePlaybackRules) -> String {
         var parts = SkipKind.allCases.compactMap { kind in rules[kind].map { labelled(kind.title, $0.title) } }
         if let autoplay = rules.autoplay { parts.append(labelled(PreferenceSetting.autoplayNextEpisode.title, onOff(autoplay))) }
         if let seconds = rules.upNextCountdown { parts.append(labelled(PreferenceSetting.upNextCountdown.title, PreferenceSetting.upNextCountdownTitle(seconds))) }
         if rules.matchContent { parts.append(PreferenceSetting.matchContent.title) }
+        if let sound = rules.sound {
+            if let dialogue = sound.dialogue { parts.append(labelled(LinuxSetting.dialogue.title, PlayerScreen.dialogueTitle(dialogue))) }
+            if let boost = sound.volumeBoost { parts.append(labelled(LinuxSetting.volumeBoost.title, onOff(boost))) }
+            if let delay = sound.audioDelay { parts.append(labelled(syncTitle, PlayerScreen.syncValue(delay))) }
+            if let delay = sound.subtitleDelay { parts.append(labelled(subtitleSyncTitle, PlayerScreen.syncValue(delay))) }
+        }
         return parts.joined(separator: " · ")
     }
 }

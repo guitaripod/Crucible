@@ -112,9 +112,9 @@ class GroupedSettingsPage: ScreenView {
 }
 
 /// One show's or movie's own playback settings (`TitlePlaybackRules`): how each kind of stretch is skipped, whether the
-/// next episode plays on its own, Match Content, and what the player remembered for it on its own (the volume, a show's
-/// audio and subtitle languages), each of which can be forgotten. Opened from Settings' Shows & Movies, from the title's
-/// page, and nowhere else changes them but the player's This Show menu.
+/// next episode plays on its own, its sound (dialogue, Volume Boost), Match Content, and what the player remembered for it
+/// on its own (the volume, a show's audio and subtitle languages, the sync), each of which can be forgotten. Opened from
+/// Settings' Shows & Movies, from the title's page, and nowhere else changes them but the player's This Show menu.
 @MainActor
 final class TitleRulesScreen: GroupedSettingsPage {
     private let key: String
@@ -128,8 +128,12 @@ final class TitleRulesScreen: GroupedSettingsPage {
         static let autoplay = "autoplay"
         static let countdown = "countdown"
         static let matchContent = "matchContent"
+        static let dialogue = "dialogue"
+        static let volumeBoost = "volumeBoost"
         static let volume = "volume"
         static let languages = "languages"
+        static let sync = "sync"
+        static let subtitleSync = "subtitleSync"
         static let forget = "forget"
     }
 
@@ -156,6 +160,9 @@ final class TitleRulesScreen: GroupedSettingsPage {
 
     private var rules: TitlePlaybackRules { TitleRulesStore.rules(for: key) }
 
+    /// The sound this show or movie keeps over Settings, empty while it follows them.
+    private var sound: TitleSound { rules.sound ?? TitleSound() }
+
     private var kinds: [SkipKind] { isShow ? SkipKind.allCases : [.intro, .credits, .commercial] }
 
     private var languages: TrackLanguages? {
@@ -181,12 +188,30 @@ final class TitleRulesScreen: GroupedSettingsPage {
             let selected = rules.upNextCountdown.flatMap { choices.firstIndex(of: $0) }.map { $0 + 1 } ?? 0
             return (titles, selected, { [weak self] index in self?.change { $0.upNextCountdown = index == 0 ? nil : choices[index - 1] } })
         }
+        if id == RowID.dialogue {
+            let settings = PlayerTweakStore.taste().dialogue
+            let titles = [TitleRulesCopy.followingSettings(PlayerScreen.dialogueTitle(settings))] + TitleSound.Dialogue.allCases.map(PlayerScreen.dialogueTitle)
+            let selected = sound.dialogue.flatMap { TitleSound.Dialogue.allCases.firstIndex(of: $0) }.map { $0 + 1 } ?? 0
+            return (titles, selected, { [weak self] index in
+                self?.changeSound { $0.dialogue = index == 0 ? nil : TitleSound.Dialogue.allCases[index - 1] }
+            })
+        }
+        if id == RowID.volumeBoost {
+            let settings = PlayerTweakStore.taste().volumeBoost
+            let titles = [TitleRulesCopy.followingSettings(TitleRulesCopy.onOff(settings)), TitleRulesCopy.onOff(true), TitleRulesCopy.onOff(false)]
+            let selected = sound.volumeBoost.map { $0 ? 1 : 2 } ?? 0
+            return (titles, selected, { [weak self] index in self?.changeSound { $0.volumeBoost = index == 0 ? nil : index == 1 } })
+        }
         return nil
     }
 
     private func change(_ edit: (inout TitlePlaybackRules) -> Void) {
         TitleRulesStore.update(key, name: heading.title, isShow: isShow, edit)
         render()
+    }
+
+    private func changeSound(_ edit: (inout TitleSound) -> Void) {
+        change { $0.setSound(edit) }
     }
 
     private func render() {
@@ -206,6 +231,14 @@ final class TitleRulesScreen: GroupedSettingsPage {
                         options: countdown.titles, selected: countdown.selected, symbol: "timer"),
             ]))
         }
+        if let dialogue = options(for: RowID.dialogue), let boost = options(for: RowID.volumeBoost) {
+            sections.append(Section(title: TitleRulesCopy.soundSection, rows: [
+                .choice(id: RowID.dialogue, title: LinuxSetting.dialogue.title, subtitle: TitleRulesCopy.dialogueExplanation,
+                        options: dialogue.titles, selected: dialogue.selected, symbol: "waveform"),
+                .choice(id: RowID.volumeBoost, title: LinuxSetting.volumeBoost.title, subtitle: TitleRulesCopy.volumeBoostExplanation,
+                        options: boost.titles, selected: boost.selected, symbol: "speaker.wave.3"),
+            ]))
+        }
         sections.append(Section(title: String(localized: "Video", comment: "Stream Info label"), rows: [
             .onOff(id: RowID.matchContent, title: PreferenceSetting.matchContent.title,
                    subtitle: Preferences.matchesContent ? TitleRulesCopy.matchContentForTitle : TitleRulesCopy.matchContentOffInSettings,
@@ -221,6 +254,12 @@ final class TitleRulesScreen: GroupedSettingsPage {
             remembered.append(RowItem(id: RowID.languages, title: TitleRulesCopy.languagesTitle, subtitle: TitleRulesCopy.languagesExplanation, value: summary,
                                       symbol: "captions.bubble", isStatic: languages == nil))
         }
+        remembered.append(RowItem(id: RowID.sync, title: TitleRulesCopy.syncTitle, subtitle: TitleRulesCopy.syncExplanation,
+                                  value: sound.audioDelay.map(PlayerScreen.syncValue) ?? TitleRulesCopy.notKept, symbol: "waveform",
+                                  isStatic: sound.audioDelay == nil))
+        remembered.append(RowItem(id: RowID.subtitleSync, title: TitleRulesCopy.subtitleSyncTitle, subtitle: TitleRulesCopy.syncExplanation,
+                                  value: sound.subtitleDelay.map(PlayerScreen.syncValue) ?? TitleRulesCopy.notKept, symbol: "captions.bubble",
+                                  isStatic: sound.subtitleDelay == nil))
         let anything = rules.hasRules || volume != nil || languages != nil
         remembered.append(RowItem(id: RowID.forget, title: TitleRulesCopy.forgetAll, symbol: "arrow.counterclockwise", isDestructive: true, isEnabled: anything))
         sections.append(Section(title: TitleRulesCopy.rememberedSection, rows: remembered))
@@ -232,9 +271,10 @@ final class TitleRulesScreen: GroupedSettingsPage {
         switch id {
         case RowID.matchContent:
             change { $0.matchContent.toggle() }
-        case RowID.volume, RowID.languages:
-            AlertView.confirm(title: TitleRulesCopy.forgetTitle(id == RowID.volume ? String(localized: "Volume") : TitleRulesCopy.languagesTitle),
-                              message: nil, confirm: String(localized: "Forget"), in: window) { [weak self] in self?.forget(id) }
+        case RowID.volume, RowID.languages, RowID.sync, RowID.subtitleSync:
+            AlertView.confirm(title: TitleRulesCopy.forgetTitle(rememberedName(id)), message: nil, confirm: String(localized: "Forget"), in: window) {
+                [weak self] in self?.forget(id)
+            }
         case RowID.forget:
             AlertView.confirm(title: TitleRulesCopy.forgetAll + "?", message: TitleRulesCopy.forgetAllMessage, confirm: String(localized: "Forget"), in: window) {
                 [weak self] in
@@ -255,6 +295,16 @@ final class TitleRulesScreen: GroupedSettingsPage {
         }
     }
 
+    /// The name of what a remembered row holds, for its confirmation ("Forget Volume?").
+    private func rememberedName(_ id: String) -> String {
+        switch id {
+        case RowID.volume: String(localized: "Volume")
+        case RowID.languages: TitleRulesCopy.languagesTitle
+        case RowID.sync: TitleRulesCopy.syncTitle
+        default: TitleRulesCopy.subtitleSyncTitle
+        }
+    }
+
     override func optionChosen(_ id: String, index: Int) {
         guard let found = options(for: id), index != found.selected, found.titles.indices.contains(index) else { return }
         found.pick(index)
@@ -267,7 +317,7 @@ final class TitleRulesScreen: GroupedSettingsPage {
             entries = found.titles.enumerated().map { option in
                 .action(ContextMenuView.Action(option.element, isChecked: option.offset == found.selected) { found.pick(option.offset) })
             }
-        } else if id == RowID.volume || id == RowID.languages {
+        } else if [RowID.volume, RowID.languages, RowID.sync, RowID.subtitleSync].contains(id) {
             entries = [.action(ContextMenuView.Action(String(localized: "Forget"), symbol: "arrow.counterclockwise") { [weak self] in self?.forget(id) })]
         }
         guard !entries.isEmpty else { return false }
@@ -277,9 +327,18 @@ final class TitleRulesScreen: GroupedSettingsPage {
 
     private func forget(_ id: String) {
         switch id {
-        case RowID.volume: PlayerVolumeStore.forget(key)
-        case RowID.languages: ShowTrackMemory.remember(TrackLanguages(audio: nil, subtitle: nil), forShow: ratingKey, server: ServerBootstrap.savedMachineIdentifier ?? "unknown")
-        default: break
+        case RowID.volume:
+            PlayerVolumeStore.forget(key)
+        case RowID.languages:
+            ShowTrackMemory.remember(TrackLanguages(audio: nil, subtitle: nil), forShow: ratingKey, server: ServerBootstrap.savedMachineIdentifier ?? "unknown")
+        case RowID.sync:
+            changeSound { $0.audioDelay = nil }
+            return
+        case RowID.subtitleSync:
+            changeSound { $0.subtitleDelay = nil }
+            return
+        default:
+            return
         }
         render()
     }

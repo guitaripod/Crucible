@@ -644,16 +644,16 @@ final class PlayerScreen: View {
             stepFrame(forward: true)
             return true
         case Key.character("z"):
-            setSubtitleDelay(tweaks.title.subtitleDelay - 0.1)
+            setSubtitleDelay(subtitleDelay - 0.1)
             return true
         case Key.character("x"):
-            setSubtitleDelay(tweaks.title.subtitleDelay + 0.1)
+            setSubtitleDelay(subtitleDelay + 0.1)
             return true
         case Key.character("-"):
-            setAudioDelay(tweaks.title.audioDelay - 0.1)
+            setAudioDelay(audioDelay - 0.1)
             return true
         case Key.character("="):
-            setAudioDelay(tweaks.title.audioDelay + 0.1)
+            setAudioDelay(audioDelay + 0.1)
             return true
         case Key.character("v"):
             toggleSubtitles()

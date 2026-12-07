@@ -2,10 +2,12 @@ import CrucibleCore
 import Foundation
 
 /// What the viewer set on the picture, the sound and the subtitles beyond the tracks. A title keeps what belongs to its
-/// file (sync and framing); the rest is taste and holds for every title.
+/// file (framing, zoom, rotation, deinterlacing), a show or movie from the server keeps its own sound and its volume
+/// (`TitlePlaybackRules.sound`, `PlayerVolumeStore`), and the rest is taste, holding for every title until a show chooses.
 struct PlayerTweaks: Equatable {
-    /// What one title keeps: the sync of its sound and subtitles, how its picture fills the screen, and whether it needs
-    /// deinterlacing.
+    /// What one title keeps: the sync of its sound and subtitles where it has no show or movie keeping one (a web video, a
+    /// local file), how its picture fills the screen, and whether it needs deinterlacing. A sync an episode kept before
+    /// shows kept their own is carried to the show the first time it plays.
     struct Title: Codable, Equatable {
         var audioDelay: Double = 0
         var subtitleDelay: Double = 0
@@ -19,7 +21,9 @@ struct PlayerTweaks: Equatable {
     struct Taste: Codable, Equatable {
         var subtitleStyle: SubtitleStyle = .outline
         var subtitlePosition: Int = 100
-        var dialogue: Dialogue = .off
+        /// The dialogue processing every show or movie follows until it chooses its own.
+        var dialogue: TitleSound.Dialogue = .off
+        /// Whether every show's or movie's volume may pass 100% until it chooses for itself.
         var volumeBoost = false
         var brightness = 0
         var contrast = 0
@@ -48,22 +52,19 @@ struct PlayerTweaks: Equatable {
         case outline, shadow, box
     }
 
-    /// Dialogue processing: none, speech lifted against everything else, or loud passages brought down for late nights.
-    enum Dialogue: String, Codable, CaseIterable {
-        case off, clearSpeech, night
-
-        /// The audio filter mpv runs for it.
-        var filter: String {
-            switch self {
-            case .off: ""
-            case .clearSpeech: "lavfi=[speechnorm=e=6.25:r=0.00001:l=1]"
-            case .night: "lavfi=[dynaudnorm=f=250:g=15:p=0.9:m=8]"
-            }
-        }
-    }
-
     var title = Title()
     var taste = Taste()
+}
+
+extension TitleSound.Dialogue {
+    /// The audio filter mpv runs for it.
+    var filter: String {
+        switch self {
+        case .off: ""
+        case .clearSpeech: "lavfi=[speechnorm=e=6.25:r=0.00001:l=1]"
+        case .night: "lavfi=[dynaudnorm=f=250:g=15:p=0.9:m=8]"
+        }
+    }
 }
 
 /// Keeps `PlayerTweaks`: taste under one key, and each title's own in a map keyed by server and title, holding the titles

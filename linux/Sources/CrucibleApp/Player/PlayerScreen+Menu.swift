@@ -147,26 +147,26 @@ extension PlayerScreen {
             entries.append(.separator)
         }
         entries.append(.stepper(ContextMenuView.Stepper(String(localized: "Sync", comment: "Player menu: audio or subtitle delay"),
-                                                        value: Self.syncValue(tweaks.title.audioDelay),
-                                                        decrease: { [weak self] in self.map { $0.setAudioDelay($0.tweaks.title.audioDelay - 0.1) } },
-                                                        increase: { [weak self] in self.map { $0.setAudioDelay($0.tweaks.title.audioDelay + 0.1) } },
+                                                        value: Self.syncValue(audioDelay),
+                                                        decrease: { [weak self] in self.map { $0.setAudioDelay($0.audioDelay - 0.1) } },
+                                                        increase: { [weak self] in self.map { $0.setAudioDelay($0.audioDelay + 0.1) } },
                                                         reset: { [weak self] in self?.setAudioDelay(0) })))
         entries.append(.section(String(localized: "Dialogue", comment: "Player menu section")))
-        for dialogue in PlayerTweaks.Dialogue.allCases {
-            entries.append(.action(Action(Self.dialogueTitle(dialogue), detail: Self.dialogueDetail(dialogue), isChecked: tweaks.taste.dialogue == dialogue,
+        for dialogue in TitleSound.Dialogue.allCases {
+            entries.append(.action(Action(Self.dialogueTitle(dialogue), detail: Self.dialogueDetail(dialogue), isChecked: self.dialogue == dialogue,
                                           keepsOpen: true) { [weak self] in self?.setDialogue(dialogue) }))
         }
         entries.append(.separator)
         entries.append(.action(Action(String(localized: "Volume Boost", comment: "Player menu: let the volume go past 100%"),
                                       detail: String(localized: "Up to 200%, with a limiter", comment: "Player menu: what Volume Boost does"),
-                                      isChecked: tweaks.taste.volumeBoost, keepsOpen: true) { [weak self] in
+                                      isChecked: volumeBoost, keepsOpen: true) { [weak self] in
             guard let self else { return }
-            self.setVolumeBoost(!self.tweaks.taste.volumeBoost)
+            self.setVolumeBoost(!self.volumeBoost)
         }))
         return entries
     }
 
-    static func dialogueDetail(_ dialogue: PlayerTweaks.Dialogue) -> String? {
+    static func dialogueDetail(_ dialogue: TitleSound.Dialogue) -> String? {
         switch dialogue {
         case .off: nil
         case .clearSpeech: String(localized: "Voices lifted over music and effects", comment: "Player menu: what Clear Speech does")
@@ -197,9 +197,9 @@ extension PlayerScreen {
             entries.append(.separator)
         }
         entries.append(.stepper(ContextMenuView.Stepper(String(localized: "Sync", comment: "Player menu: audio or subtitle delay"),
-                                                        value: Self.syncValue(tweaks.title.subtitleDelay),
-                                                        decrease: { [weak self] in self.map { $0.setSubtitleDelay($0.tweaks.title.subtitleDelay - 0.1) } },
-                                                        increase: { [weak self] in self.map { $0.setSubtitleDelay($0.tweaks.title.subtitleDelay + 0.1) } },
+                                                        value: Self.syncValue(subtitleDelay),
+                                                        decrease: { [weak self] in self.map { $0.setSubtitleDelay($0.subtitleDelay - 0.1) } },
+                                                        increase: { [weak self] in self.map { $0.setSubtitleDelay($0.subtitleDelay + 0.1) } },
                                                         reset: { [weak self] in self?.setSubtitleDelay(0) })))
         entries.append(.stepper(ContextMenuView.Stepper(String(localized: "Position", comment: "Player menu: how high the subtitles sit"),
                                                         value: subtitleHeight,

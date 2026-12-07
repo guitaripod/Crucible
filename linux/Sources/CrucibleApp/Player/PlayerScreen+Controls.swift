@@ -4,8 +4,8 @@ import Foundation
 import Kiln
 
 /// The viewer's controls beyond the transport: Go Back, jumps by tenths, frame steps, sync, the subtitles' look, dialogue,
-/// framing, picture, A-B Loop and screenshots, each saying on screen what it did, with what belongs to the title or to the
-/// viewer kept for next time (`PlayerTweaks`).
+/// framing, picture, A-B Loop and screenshots, each saying on screen what it did, with what belongs to the title, to the
+/// show or to the viewer kept for next time (`PlayerTweaks`, `TitlePlaybackRules.sound`).
 extension PlayerScreen {
     // MARK: Jumps
 
@@ -68,17 +68,17 @@ extension PlayerScreen {
     // MARK: Sync
 
     func setAudioDelay(_ value: Double) {
-        tweaks.title.audioDelay = Self.sync(value)
-        player?.set("audio-delay", String(format: "%.3f", tweaks.title.audioDelay))
-        saveTitleTweaks()
-        say(Self.syncMessage(String(localized: "Sound", comment: "Player sync message subject: the sound"), tweaks.title.audioDelay), symbol: "waveform", near: .audio)
+        let delay = Self.sync(value)
+        changeSound { $0.audioDelay = delay == 0 ? nil : delay }
+        player?.set("audio-delay", String(format: "%.3f", delay))
+        say(Self.syncMessage(String(localized: "Sound", comment: "Player sync message subject: the sound"), delay), symbol: "waveform", near: .audio)
     }
 
     func setSubtitleDelay(_ value: Double) {
-        tweaks.title.subtitleDelay = Self.sync(value)
-        player?.set("sub-delay", String(format: "%.3f", tweaks.title.subtitleDelay))
-        saveTitleTweaks()
-        say(Self.syncMessage(String(localized: "Subtitles", comment: "Player sync message subject: the subtitles"), tweaks.title.subtitleDelay),
+        let delay = Self.sync(value)
+        changeSound { $0.subtitleDelay = delay == 0 ? nil : delay }
+        player?.set("sub-delay", String(format: "%.3f", delay))
+        say(Self.syncMessage(String(localized: "Subtitles", comment: "Player sync message subject: the subtitles"), delay),
             symbol: "captions.bubble", near: .subtitles)
     }
 
@@ -193,14 +193,52 @@ extension PlayerScreen {
 
     // MARK: Sound
 
-    func setDialogue(_ dialogue: PlayerTweaks.Dialogue) {
-        tweaks.taste.dialogue = dialogue
-        applyAudioFilters()
-        saveTaste()
+    /// The sound in force: this show's or movie's own, which Settings fill in where it keeps nothing.
+    var sound: TitleSound { titleRules.sound ?? TitleSound() }
+
+    /// The dialogue processing in force: this show's or movie's own, or the one Settings says.
+    var dialogue: TitleSound.Dialogue { sound.dialogue ?? tweaks.taste.dialogue }
+
+    /// Whether the volume may pass 100%: this show's or movie's own choice, or Settings'.
+    var volumeBoost: Bool { sound.volumeBoost ?? tweaks.taste.volumeBoost }
+
+    /// The sync of the sound and of the subtitles in force: the show's or movie's own, else this title's, which a web
+    /// video or a file keeps.
+    var audioDelay: Double { sound.audioDelay ?? tweaks.title.audioDelay }
+    var subtitleDelay: Double { sound.subtitleDelay ?? tweaks.title.subtitleDelay }
+
+    /// Whether what plays is a title from the server, which keeps its own sound, rather than a web video or a file, which
+    /// follow Settings.
+    var keepsOwnSound: Bool {
+        if case .plex = source { return true }
+        return false
+    }
+
+    /// Changes the sound kept for this show or movie, or Settings' where what plays is a web video or a file.
+    private func changeSound(_ change: (inout TitleSound) -> Void) {
+        if keepsOwnSound {
+            changeTitleRules { $0.setSound(change) }
+            return
+        }
+        var sound = TitleSound(dialogue: tweaks.taste.dialogue, volumeBoost: tweaks.taste.volumeBoost,
+                               audioDelay: tweaks.title.audioDelay, subtitleDelay: tweaks.title.subtitleDelay)
+        change(&sound)
+        PlayerTweakStore.changeTaste { taste in
+            taste.dialogue = sound.dialogue ?? taste.dialogue
+            taste.volumeBoost = sound.volumeBoost ?? taste.volumeBoost
+        }
+        tweaks.title.audioDelay = sound.audioDelay ?? 0
+        tweaks.title.subtitleDelay = sound.subtitleDelay ?? 0
+        saveTitleTweaks()
+    }
+
+    func setDialogue(_ dialogue: TitleSound.Dialogue) {
+        changeSound { $0.dialogue = dialogue }
+        applySound()
         say(Self.dialogueTitle(dialogue), symbol: "waveform", near: .audio)
     }
 
-    static func dialogueTitle(_ dialogue: PlayerTweaks.Dialogue) -> String {
+    static func dialogueTitle(_ dialogue: TitleSound.Dialogue) -> String {
         switch dialogue {
         case .off: String(localized: "Dialogue as Mixed", comment: "Player sound option: no dialogue processing")
         case .clearSpeech: String(localized: "Clear Speech", comment: "Player sound option: speech lifted over music and effects")
@@ -244,19 +282,24 @@ extension PlayerScreen {
 
     /// Lets the volume go to 200%; the player brings a volume past 100% back to it when the boost goes off.
     func setVolumeBoost(_ on: Bool) {
-        tweaks.taste.volumeBoost = on
-        player?.maximumVolume = on ? 200 : 100
-        applyAudioFilters()
-        saveTaste()
+        changeSound { $0.volumeBoost = on }
+        applySound()
         say(on ? String(localized: "Volume Boost On", comment: "Player message") : String(localized: "Volume Boost Off", comment: "Player message"),
             symbol: "speaker.wave.3", near: .volume)
+    }
+
+    /// Hands this show's or movie's sound, or what Settings say where it keeps none, to mpv.
+    func applySound() {
+        guard let player else { return }
+        player.maximumVolume = volumeBoost ? 200 : 100
+        applyAudioFilters()
     }
 
     /// The sound's filters: the dialogue chain, which the player follows with Volume Boost's gain and limiter while it is on.
     /// Any filter needs the sound decoded, so passthrough to a receiver pauses while one runs.
     func applyAudioFilters() {
         guard let player else { return }
-        player.audioFilters = tweaks.taste.dialogue == .off ? [] : [tweaks.taste.dialogue.filter]
+        player.audioFilters = dialogue == .off ? [] : [dialogue.filter]
         player.set("audio-spdif", player.filtersSound ? "" : spdifCodecs.joined(separator: ","))
     }
 
@@ -456,8 +499,8 @@ extension PlayerScreen {
         }
     }
 
-    /// The key what holds for a whole show is kept under (Match Content, the volume): the show for an episode, otherwise
-    /// the title itself.
+    /// The key what holds for a whole show is kept under (Match Content, the volume, the sound): the show for an episode,
+    /// otherwise the title itself.
     var showOrTitleKey: String {
         if case .plex(_, let item, _) = source, let show = item.grandparentRatingKey { return PlayerTweakStore.key(ratingKey: show) }
         return tweakKey
@@ -514,16 +557,38 @@ extension PlayerScreen {
     func loadTweaks() {
         tweaks.title = PlayerTweakStore.title(tweakKey)
         tweaks.taste = PlayerTweakStore.taste()
+        adoptSyncKeptPerTitle()
         guard let player else { return }
-        player.maximumVolume = tweaks.taste.volumeBoost ? 200 : 100
+        player.maximumVolume = volumeBoost ? 200 : 100
         if let volume = PlayerVolumeStore.volume(for: showOrTitleKey) { player.setVolume(volume) }
-        player.set("audio-delay", String(format: "%.3f", tweaks.title.audioDelay))
-        player.set("sub-delay", String(format: "%.3f", tweaks.title.subtitleDelay))
+        player.set("audio-delay", String(format: "%.3f", audioDelay))
+        player.set("sub-delay", String(format: "%.3f", subtitleDelay))
         player.set("deinterlace", tweaks.title.deinterlace ? "yes" : "no")
         Adjustment.allCases.forEach { player.set($0.property, String(adjustment($0))) }
         applyFraming()
         applySubtitleLook()
         applyAudioFilters()
+    }
+
+    /// Takes up the sync a title kept while each title kept its own: the first time its show or movie plays after that, the
+    /// sync becomes the show's, so a delay set once holds for its episodes.
+    private func adoptSyncKeptPerTitle() {
+        guard case .plex = source else { return }
+        var kept = PlayerTweakStore.title(tweakKey)
+        guard kept.audioDelay != 0 || kept.subtitleDelay != 0 else { return }
+        let audio = Self.sync(kept.audioDelay)
+        let subtitles = Self.sync(kept.subtitleDelay)
+        changeTitleRules { rules in
+            rules.setSound {
+                if $0.audioDelay == nil, audio != 0 { $0.audioDelay = audio }
+                if $0.subtitleDelay == nil, subtitles != 0 { $0.subtitleDelay = subtitles }
+            }
+        }
+        kept.audioDelay = 0
+        kept.subtitleDelay = 0
+        tweaks.title.audioDelay = 0
+        tweaks.title.subtitleDelay = 0
+        PlayerTweakStore.save(kept, for: tweakKey)
     }
 
     func applySubtitleLook() {

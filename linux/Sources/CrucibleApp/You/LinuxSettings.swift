@@ -4,9 +4,9 @@ import Foundation
 import Kiln
 
 /// A setting only the Linux client has, shown among the shared catalogue's (`SettingsCatalog`): Skipping per kind of
-/// stretch, the player's taste in subtitles and sound that its menus also change, what the mouse does over the picture
-/// and how long the controls stay, and the window's appearance. Each reads and writes where the player keeps it, so a
-/// change here and one in the player's menu are the same change.
+/// stretch, the player's taste in subtitles and the sound shows and movies start with, what the mouse does over the
+/// picture and how long the controls stay, and the window's appearance. Each reads and writes where the player keeps it, so
+/// a change here and one in the player's menu are the same change.
 @MainActor
 enum LinuxSetting: String, CaseIterable {
     case skipIntros, skipRecaps, skipCredits, skipPreviews, skipCommercials
@@ -58,9 +58,11 @@ enum LinuxSetting: String, CaseIterable {
         case .subtitlesWhenMuted:
             return String(localized: "Muting shows subtitles in your language, and turning the sound back on takes them away.", comment: "Linux setting explanation: subtitles while muted")
         case .dialogue:
-            return String(localized: "Clear Speech lifts voices over music and effects. Night Mode brings loud passages down.", comment: "Linux setting explanation: dialogue")
+            return String(localized: "Clear Speech lifts voices over music and effects, and Night Mode brings loud passages down. A show or movie can choose its own in the player's menu.",
+                          comment: "Linux setting explanation: dialogue")
         case .volumeBoost:
-            return String(localized: "Lets the volume go past 100%, up to 200%, for quiet titles.", comment: "Linux setting explanation: volume boost")
+            return String(localized: "Lets the volume go past 100%, up to 200%, for quiet titles. A show or movie can choose its own in the player's menu.",
+                          comment: "Linux setting explanation: volume boost")
         case .volumePerTitle:
             return String(localized: "Each show and movie starts at the volume it last played at. Off, everything starts where you last set it.", comment: "Linux setting explanation: remember volume")
         case .controlsRest:
@@ -127,7 +129,7 @@ enum LinuxSetting: String, CaseIterable {
             return Self.choices(Self.positions, current: taste.subtitlePosition, title: Self.positionTitle)
         case .subtitlesWhenMuted: return .toggle(isOn: taste.subtitlesWhenMuted)
         case .dialogue:
-            return Self.choices(PlayerTweaks.Dialogue.allCases, current: taste.dialogue, title: PlayerScreen.dialogueTitle)
+            return Self.choices(TitleSound.Dialogue.allCases, current: taste.dialogue, title: PlayerScreen.dialogueTitle)
         case .volumeBoost: return .toggle(isOn: taste.volumeBoost)
         case .volumePerTitle: return .toggle(isOn: PlayerVolumeStore.isPerTitle())
         case .controlsRest: return Self.choices(PlayerMouse.rests, current: PlayerMouse.rest, title: Self.seconds)
@@ -159,7 +161,7 @@ enum LinuxSetting: String, CaseIterable {
         switch self {
         case .subtitleStyle: Self.pick(PlayerTweaks.SubtitleStyle.allCases, index) { style in PlayerTweakStore.changeTaste { $0.subtitleStyle = style } }
         case .subtitlePosition: Self.pick(Self.positions, index) { position in PlayerTweakStore.changeTaste { $0.subtitlePosition = position } }
-        case .dialogue: Self.pick(PlayerTweaks.Dialogue.allCases, index) { dialogue in PlayerTweakStore.changeTaste { $0.dialogue = dialogue } }
+        case .dialogue: Self.pick(TitleSound.Dialogue.allCases, index) { dialogue in PlayerTweakStore.changeTaste { $0.dialogue = dialogue } }
         case .controlsRest: Self.pick(PlayerMouse.rests, index) { PlayerMouse.rest = $0 }
         case .mouseClick: Self.pick(PlayerMouse.Click.allCases, index) { PlayerMouse.click = $0 }
         case .mouseDoubleClick: Self.pick(PlayerMouse.DoubleClick.allCases, index) { PlayerMouse.doubleClick = $0 }

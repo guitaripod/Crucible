@@ -49830,98 +49830,98 @@
         }
       }
     },
-    "Clear Speech lifts voices over music and effects. Night Mode brings loud passages down." : {
+    "Clear Speech lifts voices over music and effects, and Night Mode brings loud passages down. A show or movie can choose its own in the player's menu." : {
       "comment" : "Linux setting explanation: dialogue",
       "extractionState" : "manual",
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Klar tale hæver stemmer over musik og effekter. Nattilstand dæmper høje passager."
+            "value" : "Klar tale hæver stemmer over musik og effekter, og Nattilstand dæmper høje passager. En serie eller film kan vælge sit eget i afspillerens menu."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Klare Sprache hebt Stimmen über Musik und Effekte hervor. Nachtmodus senkt laute Passagen ab."
+            "value" : "Klare Sprache hebt Stimmen über Musik und Effekte hervor, und Nachtmodus senkt laute Passagen ab. Eine Serie oder ein Film kann im Menü des Players ein eigenes wählen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Voz clara realza las voces por encima de la música y los efectos. Modo nocturno baja los pasajes fuertes."
+            "value" : "Voz clara realza las voces por encima de la música y los efectos, y Modo nocturno baja los pasajes fuertes. Cada serie o película puede elegir el suyo en el menú del reproductor."
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Selkeä puhe nostaa äänet musiikin ja tehosteiden yläpuolelle. Yötila laskee kovat kohdat."
+            "value" : "Selkeä puhe nostaa äänet musiikin ja tehosteiden yläpuolelle ja Yötila laskee kovat kohdat. Sarja tai elokuva voi valita omansa soittimen valikosta."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Voix claire met les voix en avant par rapport à la musique et aux effets. Mode nuit atténue les passages forts."
+            "value" : "Voix claire met les voix en avant par rapport à la musique et aux effets, et Mode nuit atténue les passages forts. Une série ou un film peut choisir le sien dans le menu du lecteur."
           }
         },
         "is" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Skýrt tal lyftir röddum yfir tónlist og hljóðbrellur. Næturstilling lækkar háværa kafla."
+            "value" : "Skýrt tal lyftir röddum yfir tónlist og hljóðbrellur, og Næturstilling lækkar háværa kafla. Þáttur eða kvikmynd getur valið sína eigin í valmynd spilarans."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Voce chiara mette in evidenza le voci sopra musica ed effetti. Modalità notte abbassa i passaggi forti."
+            "value" : "Voce chiara mette in evidenza le voci sopra musica ed effetti, e Modalità notte abbassa i passaggi forti. Una serie o un film può scegliere il proprio nel menu del player."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "クリアボイスは音楽や効果音より声を際立たせます。夜間モードは大きな音の部分を抑えます。"
+            "value" : "クリアボイスは音楽や効果音より声を際立たせ、夜間モードは大きな音の部分を抑えます。 番組や映画ごとに、プレーヤーのメニューで個別に選べます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "명료한 음성은 음악과 효과음보다 목소리를 키웁니다. 야간 모드는 큰 소리를 낮춥니다."
+            "value" : "명료한 음성은 음악과 효과음보다 목소리를 키우고, 야간 모드는 큰 소리를 낮춥니다. 프로그램이나 영화마다 플레이어 메뉴에서 따로 선택할 수 있습니다."
           }
         },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tydelig tale løfter stemmer over musikk og effekter. Nattmodus senker høye partier."
+            "value" : "Tydelig tale løfter stemmer over musikk og effekter, og Nattmodus senker høye partier. En serie eller film kan velge sin egen i spillerens meny."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Czysta mowa podnosi głosy ponad muzykę i efekty. Tryb nocny ścisza głośne fragmenty."
+            "value" : "Czysta mowa podnosi głosy ponad muzykę i efekty, a tryb nocny ścisza głośne fragmenty. Serial lub film może wybrać własne w menu odtwarzacza."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fala nítida realça as vozes acima da música e dos efeitos. Modo noturno reduz as partes altas."
+            "value" : "Fala nítida realça as vozes acima da música e dos efeitos, e Modo noturno reduz as partes altas. Uma série ou um filme pode escolher o seu no menu do player."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tydligt tal lyfter röster över musik och effekter. Nattläge sänker höga partier."
+            "value" : "Tydligt tal lyfter röster över musik och effekter, och Nattläge sänker höga partier. En serie eller film kan välja sitt eget i spelarens meny."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“清晰人声”会将人声提升到音乐和音效之上。“夜间模式”会压低响亮的片段。"
+            "value" : "“清晰人声”会将人声提升到音乐和音效之上，“夜间模式”会压低响亮的片段。 每部剧集或电影可在播放器菜单中单独选择。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「清晰人聲」會將人聲提升到音樂與音效之上。「夜間模式」會壓低響亮的片段。"
+            "value" : "「清晰人聲」會將人聲提升到音樂與音效之上，「夜間模式」會壓低響亮的片段。 每部劇集或電影可在播放器選單中單獨選擇。"
           }
         }
       }
@@ -108376,98 +108376,98 @@
         }
       }
     },
-    "It follows Settings again, and starts at the volume and languages you last chose anywhere." : {
+    "It follows Settings again for everything, its sound included, and starts at the volume and languages you last chose anywhere." : {
       "comment" : "Linux: confirmation message for forgetting a title's settings",
       "extractionState" : "manual",
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Det følger igen Indstillinger og starter ved den lydstyrke og de sprog du sidst valgte alle steder."
+            "value" : "Det følger igen Indstillinger for alt, også sin lyd, og starter ved den lydstyrke og de sprog du sidst valgte alle steder."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Es folgt wieder den Einstellungen und startet mit der Lautstärke und den Sprachen, die du zuletzt überall gewählt hast."
+            "value" : "Es folgt wieder in allem den Einstellungen, auch beim Ton, und startet mit der Lautstärke und den Sprachen, die du zuletzt überall gewählt hast."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vuelve a seguir los ajustes y empieza con el volumen y los idiomas que elegiste por última vez en cualquier lugar."
+            "value" : "Vuelve a seguir los ajustes en todo, incluido el sonido, y empieza con el volumen y los idiomas que elegiste por última vez en cualquier lugar."
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se seuraa taas asetuksia ja alkaa äänenvoimakkuudesta ja kielistä, jotka valitsit viimeksi missä tahansa."
+            "value" : "Se seuraa taas asetuksia kaikessa, myös äänessä, ja alkaa äänenvoimakkuudesta ja kielistä, jotka valitsit viimeksi missä tahansa."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il suit à nouveau les réglages et démarre avec le volume et les langues choisis en dernier, où que ce soit."
+            "value" : "Il suit à nouveau les réglages pour tout, son inclus, et démarre avec le volume et les langues choisis en dernier, où que ce soit."
           }
         },
         "is" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Það fylgir aftur stillingunum og byrjar á hljóðstyrk og tungumálum sem þú valdir síðast hvar sem er."
+            "value" : "Það fylgir aftur stillingunum í öllu, þar á meðal hljóði, og byrjar á hljóðstyrk og tungumálum sem þú valdir síðast hvar sem er."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Segue di nuovo le impostazioni e parte dal volume e dalle lingue scelti l'ultima volta, ovunque."
+            "value" : "Segue di nuovo le impostazioni in tutto, audio compreso, e parte dal volume e dalle lingue scelti l'ultima volta, ovunque."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "再び「設定」に従い、どこで最後に選んだ音量と言語で始まります。"
+            "value" : "音声も含め、すべて再び「設定」に従い、どこで最後に選んだ音量と言語で始まります。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "다시 설정을 따르며, 어디서든 마지막으로 선택한 볼륨과 언어로 시작합니다."
+            "value" : "소리까지 포함해 다시 설정을 따르며, 어디서든 마지막으로 선택한 볼륨과 언어로 시작합니다."
           }
         },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Det følger innstillingene igjen og starter med volumet og språkene du sist valgte, uansett sted."
+            "value" : "Det følger innstillingene igjen i alt, også lyden, og starter med volumet og språkene du sist valgte, uansett sted."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Znów korzysta z ustawień i startuje z głośnością oraz językami, które ostatnio wybrano gdziekolwiek."
+            "value" : "Znów korzysta z ustawień we wszystkim, także w dźwięku, i startuje z głośnością oraz językami, które ostatnio wybrano gdziekolwiek."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Volta a seguir os ajustes e começa com o volume e os idiomas que você escolheu por último em qualquer lugar."
+            "value" : "Volta a seguir os ajustes em tudo, som incluído, e começa com o volume e os idiomas que você escolheu por último em qualquer lugar."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Den följer inställningarna igen och startar med volymen och språken du senast valde, var som helst."
+            "value" : "Den följer inställningarna igen i allt, även ljudet, och startar med volymen och språken du senast valde, var som helst."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "重新遵循设置，并以你在任何地方最后选择的音量和语言开始播放。"
+            "value" : "会重新在所有方面遵循设置（包括声音），并以你在任何地方最后选择的音量和语言开始播放。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "重新遵循設定，並以你在任何地方最後選擇的音量與語言開始播放。"
+            "value" : "會重新在所有方面遵循設定（包括聲音），並以你在任何地方最後選擇的音量與語言開始播放。"
           }
         }
       }
@@ -114368,98 +114368,98 @@
         }
       }
     },
-    "Lets the volume go past 100%, up to 200%, for quiet titles." : {
+    "Lets the volume go past 100%, up to 200%, for quiet titles. A show or movie can choose its own in the player's menu." : {
       "comment" : "Linux setting explanation: volume boost",
       "extractionState" : "manual",
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lader lydstyrken gå over 100 %, op til 200 %, for stille titler."
+            "value" : "Lader lydstyrken gå over 100 %, op til 200 %, for stille titler. En serie eller film kan vælge sit eget i afspillerens menu."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Erlaubt eine Lautstärke über 100 %, bis zu 200 %, für leise Titel."
+            "value" : "Erlaubt eine Lautstärke über 100 %, bis zu 200 %, für leise Titel. Eine Serie oder ein Film kann im Menü des Players ein eigenes wählen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Permite subir el volumen por encima del 100 %, hasta el 200 %, para títulos silenciosos."
+            "value" : "Permite subir el volumen por encima del 100 %, hasta el 200 %, para títulos silenciosos. Cada serie o película puede elegir el suyo en el menú del reproductor."
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mahdollistaa äänenvoimakkuuden yli 100 %:n, enintään 200 %:iin, hiljaisille nimille."
+            "value" : "Mahdollistaa äänenvoimakkuuden yli 100 %:n, enintään 200 %:iin, hiljaisille nimille. Sarja tai elokuva voi valita omansa soittimen valikosta."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Permet de dépasser 100 %, jusqu'à 200 %, pour les titres peu sonores."
+            "value" : "Permet de dépasser 100 %, jusqu'à 200 %, pour les titres peu sonores. Une série ou un film peut choisir le sien dans le menu du lecteur."
           }
         },
         "is" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Leyfir hljóðstyrk yfir 100%, upp í 200%, fyrir lágværa titla."
+            "value" : "Leyfir hljóðstyrk yfir 100%, upp í 200%, fyrir lágværa titla. Þáttur eða kvikmynd getur valið sína eigin í valmynd spilarans."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Consente di superare il 100%, fino al 200%, per i titoli silenziosi."
+            "value" : "Consente di superare il 100%, fino al 200%, per i titoli silenziosi. Una serie o un film può scegliere il proprio nel menu del player."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "音量を 100% を超えて最大 200% まで上げられます。音の小さい作品向けです。"
+            "value" : "音量を 100% を超えて最大 200% まで上げられます。音の小さい作品向けです。 番組や映画ごとに、プレーヤーのメニューで個別に選べます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "음량을 100%를 넘어 최대 200%까지 올릴 수 있습니다. 소리가 작은 제목에 유용합니다."
+            "value" : "음량을 100%를 넘어 최대 200%까지 올릴 수 있습니다. 소리가 작은 제목에 유용합니다. 프로그램이나 영화마다 플레이어 메뉴에서 따로 선택할 수 있습니다."
           }
         },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lar volumet gå over 100 %, opptil 200 %, for stille titler."
+            "value" : "Lar volumet gå over 100 %, opptil 200 %, for stille titler. En serie eller film kan velge sin egen i spillerens meny."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pozwala podnieść głośność powyżej 100%, do 200%, dla cichych tytułów."
+            "value" : "Pozwala podnieść głośność powyżej 100%, do 200%, dla cichych tytułów. Serial lub film może wybrać własne w menu odtwarzacza."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Permite aumentar o volume acima de 100%, até 200%, para títulos silenciosos."
+            "value" : "Permite aumentar o volume acima de 100%, até 200%, para títulos silenciosos. Uma série ou um filme pode escolher o seu no menu do player."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Låter volymen gå över 100 %, upp till 200 %, för tysta titlar."
+            "value" : "Låter volymen gå över 100 %, upp till 200 %, för tysta titlar. En serie eller film kan välja sitt eget i spelarens meny."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "允许将音量提高到 100% 以上，最高 200%，适用于音量较小的影片。"
+            "value" : "允许将音量提高到 100% 以上，最高 200%，适用于音量较小的影片。 每部剧集或电影可在播放器菜单中单独选择。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "允許將音量提高到 100% 以上，最高 200%，適用於音量較小的影片。"
+            "value" : "允許將音量提高到 100% 以上，最高 200%，適用於音量較小的影片。 每部劇集或電影可在播放器選單中單獨選擇。"
           }
         }
       }
@@ -200176,98 +200176,98 @@
         }
       }
     },
-    "Shows and movies that skip, play on or match the screen their own way. Set them in the player's menu, on the title's page, or here." : {
+    "Shows and movies that skip, play on, sound or match the screen their own way. Set them in the player's menu, on the title's page, or here." : {
       "comment" : "Linux Settings: what the Shows & Movies row lists",
       "extractionState" : "manual",
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Serier og film, der springer over, spiller videre eller tilpasser skærmen på deres egen måde. Angiv dem i afspillerens menu, på titlens side eller her."
+            "value" : "Serier og film, der springer over, spiller videre, lyder eller tilpasser skærmen på deres egen måde. Angiv dem i afspillerens menu, på titlens side eller her."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Serien und Filme, die auf eigene Weise überspringen, weiterspielen oder sich dem Bildschirm anpassen. Lege sie im Menü des Players, auf der Seite des Titels oder hier fest."
+            "value" : "Serien und Filme, die auf eigene Weise überspringen, weiterspielen, klingen oder den Bildschirm anpassen. Lege sie im Menü des Players, auf der Seite des Titels oder hier fest."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Series y películas que saltan, continúan o ajustan la pantalla a su manera. Configúralas en el menú del reproductor, en la página del título o aquí."
+            "value" : "Series y películas que saltan, continúan, suenan o ajustan la pantalla a su manera. Configúralas en el menú del reproductor, en la página del título o aquí."
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sarjat ja elokuvat, jotka ohittavat, jatkavat tai sovittavat näytön omalla tavallaan. Aseta ne soittimen valikosta, nimen sivulta tai täältä."
+            "value" : "Sarjat ja elokuvat, jotka ohittavat, jatkavat, soivat tai sovittavat näytön omalla tavallaan. Aseta ne soittimen valikosta, nimen sivulta tai täältä."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Séries et films qui passent, enchaînent ou adaptent l'écran à leur façon. Réglez-les dans le menu du lecteur, sur la page du titre ou ici."
+            "value" : "Séries et films qui passent, enchaînent, sonnent ou adaptent l'écran à leur façon. Réglez-les dans le menu du lecteur, sur la page du titre ou ici."
           }
         },
         "is" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Þættir og kvikmyndir sem sleppa, spila áfram eða laga skjáinn á sinn hátt. Stilltu þá í valmynd spilarans, á síðu titilsins eða hér."
+            "value" : "Þættir og kvikmyndir sem sleppa, spila áfram, hljóma eða laga skjáinn á sinn hátt. Stilltu þá í valmynd spilarans, á síðu titilsins eða hér."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Serie e film che saltano, proseguono o adattano lo schermo a modo loro. Impostali nel menu del player, nella pagina del titolo o qui."
+            "value" : "Serie e film che saltano, proseguono, suonano o adattano lo schermo a modo loro. Impostali nel menu del player, nella pagina del titolo o qui."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "独自にスキップ、自動再生、画面の一致を設定した番組と映画。プレーヤーのメニュー、タイトルのページ、またはここで設定します。"
+            "value" : "独自にスキップ、自動再生、サウンド、画面の一致を設定した番組と映画。プレーヤーのメニュー、タイトルのページ、またはここで設定します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "자체적으로 건너뛰기, 다음 재생, 화면 맞춤을 설정한 프로그램과 영화입니다. 플레이어 메뉴, 제목 페이지 또는 여기에서 설정하세요."
+            "value" : "자체적으로 건너뛰기, 다음 재생, 사운드, 화면 맞춤을 설정한 프로그램과 영화입니다. 플레이어 메뉴, 제목 페이지 또는 여기에서 설정하세요."
           }
         },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Serier og filmer som hopper over, spiller videre eller tilpasser skjermen på sin egen måte. Still dem inn i spillerens meny, på tittelens side eller her."
+            "value" : "Serier og filmer som hopper over, spiller videre, klinger eller tilpasser skjermen på sin egen måte. Still dem inn i spillerens meny, på tittelens side eller her."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Seriale i filmy, które pomijają, odtwarzają dalej lub dopasowują ekran po swojemu. Ustaw je w menu odtwarzacza, na stronie tytułu lub tutaj."
+            "value" : "Seriale i filmy, które pomijają, odtwarzają dalej, brzmią lub dopasowują ekran po swojemu. Ustaw je w menu odtwarzacza, na stronie tytułu lub tutaj."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Séries e filmes que pulam, avançam ou ajustam a tela do seu jeito. Configure-os no menu do player, na página do título ou aqui."
+            "value" : "Séries e filmes que pulam, avançam, soam ou ajustam a tela do seu jeito. Configure-os no menu do player, na página do título ou aqui."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Serier och filmer som hoppar över, spelar vidare eller anpassar bilden på sitt eget sätt. Ställ in dem i spelarens meny, på titelsidan eller här."
+            "value" : "Serier och filmer som hoppar över, spelar vidare, klingar eller anpassar bilden på sitt eget sätt. Ställ in dem i spelarens meny, på titelsidan eller här."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "以自己的方式跳过、自动播放或匹配屏幕的剧集和电影。可在播放器菜单、标题页面或此处设置。"
+            "value" : "以自己的方式跳过、自动播放、调整声音或匹配屏幕的剧集和电影。可在播放器菜单、标题页面或此处设置。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "以自己的方式跳過、自動播放或符合螢幕的劇集與電影。可在播放器選單、標題頁面或此處設定。"
+            "value" : "以自己的方式跳過、自動播放、調整聲音或符合螢幕的劇集與電影。可在播放器選單、標題頁面或此處設定。"
           }
         }
       }
@@ -284655,6 +284655,294 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "伺服器的智慧代理沒有找到配對，因此這些只顯示檔名所示的資訊。修正配對可以選出正確的那一個。"
+          }
+        }
+      }
+    },
+    "How far the player moves it to meet the picture." : {
+      "comment" : "Linux: the sync a show or movie remembered",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hvor langt afspilleren flytter det for at ramme billedet."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie weit der Player es verschiebt, damit es zum Bild passt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuánto lo desplaza el reproductor para que encaje con la imagen."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kuinka paljon soitin siirtää sitä osuakseen kuvaan."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De combien le lecteur le décale pour l'accorder à l'image."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hversu mikið spilarinn hliðrar því til að það passi við myndina."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Di quanto il player lo sposta per allinearlo all'immagine."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画像に合わせるため、プレーヤーがどれだけずらすか。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "화면에 맞추기 위해 플레이어가 얼마나 옮기는지입니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hvor langt spilleren forskyver det for å treffe bildet."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O ile odtwarzacz je przesuwa, aby pasowało do obrazu."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quanto o player o desloca para combinar com a imagem."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hur långt spelaren flyttar det för att stämma med bilden."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "播放器为对齐画面而偏移的距离。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "播放器為對齊畫面而偏移的距離。"
+          }
+        }
+      }
+    },
+    "Clear Speech lifts voices over music and effects. Night Mode brings loud passages down." : {
+      "comment" : "Linux setting explanation: dialogue",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klar tale hæver stemmer over musik og effekter. Nattilstand dæmper høje passager."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klare Sprache hebt Stimmen über Musik und Effekte hervor. Nachtmodus senkt laute Passagen ab."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voz clara realza las voces por encima de la música y los efectos. Modo nocturno baja los pasajes fuertes."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selkeä puhe nostaa äänet musiikin ja tehosteiden yläpuolelle. Yötila laskee kovat kohdat."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voix claire met les voix en avant par rapport à la musique et aux effets. Mode nuit atténue les passages forts."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skýrt tal lyftir röddum yfir tónlist og hljóðbrellur. Næturstilling lækkar háværa kafla."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voce chiara mette in evidenza le voci sopra musica ed effetti. Modalità notte abbassa i passaggi forti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クリアボイスは音楽や効果音より声を際立たせます。夜間モードは大きな音の部分を抑えます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "명료한 음성은 음악과 효과음보다 목소리를 키웁니다. 야간 모드는 큰 소리를 낮춥니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tydelig tale løfter stemmer over musikk og effekter. Nattmodus senker høye partier."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Czysta mowa podnosi głosy ponad muzykę i efekty. Tryb nocny ścisza głośne fragmenty."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fala nítida realça as vozes acima da música e dos efeitos. Modo noturno reduz as partes altas."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tydligt tal lyfter röster över musik och effekter. Nattläge sänker höga partier."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“清晰人声”会将人声提升到音乐和音效之上。“夜间模式”会压低响亮的片段。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「清晰人聲」會將人聲提升到音樂與音效之上。「夜間模式」會壓低響亮的片段。"
+          }
+        }
+      }
+    },
+    "Lets the volume go past 100%, up to 200%, for quiet titles." : {
+      "comment" : "Linux setting explanation: volume boost",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lader lydstyrken gå over 100 %, op til 200 %, for stille titler."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erlaubt eine Lautstärke über 100 %, bis zu 200 %, für leise Titel."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permite subir el volumen por encima del 100 %, hasta el 200 %, para títulos silenciosos."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mahdollistaa äänenvoimakkuuden yli 100 %:n, enintään 200 %:iin, hiljaisille nimille."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permet de dépasser 100 %, jusqu'à 200 %, pour les titres peu sonores."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leyfir hljóðstyrk yfir 100%, upp í 200%, fyrir lágværa titla."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consente di superare il 100%, fino al 200%, per i titoli silenziosi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音量を 100% を超えて最大 200% まで上げられます。音の小さい作品向けです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "음량을 100%를 넘어 최대 200%까지 올릴 수 있습니다. 소리가 작은 제목에 유용합니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lar volumet gå over 100 %, opptil 200 %, for stille titler."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pozwala podnieść głośność powyżej 100%, do 200%, dla cichych tytułów."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permite aumentar o volume acima de 100%, até 200%, para títulos silenciosos."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Låter volymen gå över 100 %, upp till 200 %, för tysta titlar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "允许将音量提高到 100% 以上，最高 200%，适用于音量较小的影片。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "允許將音量提高到 100% 以上，最高 200%，適用於音量較小的影片。"
           }
         }
       }

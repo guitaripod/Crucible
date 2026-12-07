@@ -136,8 +136,8 @@ package enum SkipDecision: Equatable, Sendable {
 }
 
 /// What one show or movie keeps for itself over Settings: how each kind of stretch is skipped, whether the next episode
-/// plays on its own, and whether the screen matches the title. A show's episodes share one; nil (or a missing kind)
-/// follows Settings. The name is kept for listing the titles that have rules of their own.
+/// plays on its own, whether the screen matches the title, and its sound. A show's episodes share one; nil (or a missing
+/// kind) follows Settings. The name is kept for listing the titles that have rules of their own.
 package struct TitlePlaybackRules: Codable, Equatable, Sendable {
     package var name: String?
     package var isShow: Bool?
@@ -146,6 +146,8 @@ package struct TitlePlaybackRules: Codable, Equatable, Sendable {
     /// Seconds the Up Next card counts down for this show, 0 for Instant; nil follows Settings.
     package var upNextCountdown: Int?
     package var matchContent = false
+    /// The sound it keeps over Settings, or nil while it follows them.
+    package var sound: TitleSound?
 
     package init(name: String? = nil, isShow: Bool? = nil) {
         self.name = name
@@ -157,8 +159,17 @@ package struct TitlePlaybackRules: Codable, Equatable, Sendable {
         set { skips[kind.rawValue] = newValue }
     }
 
+    /// Changes the sound it keeps, and drops it once nothing of it is its own.
+    package mutating func setSound(_ change: (inout TitleSound) -> Void) {
+        var sound = self.sound ?? TitleSound()
+        change(&sound)
+        self.sound = sound.isDefault ? nil : sound
+    }
+
     /// Whether anything differs from Settings, which is when the rules are worth keeping.
-    package var hasRules: Bool { !skips.isEmpty || autoplay != nil || upNextCountdown != nil || matchContent }
+    package var hasRules: Bool {
+        !skips.isEmpty || autoplay != nil || upNextCountdown != nil || matchContent || sound?.isDefault == false
+    }
 
     /// The mode for `kind`: this title's own, or `settings`.
     package func mode(for kind: SkipKind, settings: SkipMode) -> SkipMode { self[kind] ?? settings }
