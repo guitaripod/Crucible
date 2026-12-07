@@ -532,7 +532,7 @@ A broadcast is a web video in every other way: the same player, chrome and watch
 
 | Window | Chat | Picture |
 | --- | --- | --- |
-| 800 points wide or more, and at least 880 left for the picture | On the right, the window's full height, 320 to 460 points, or 30% of the width when that falls between them | All that is left |
+| Wide enough for the watch bar beside it (about 1,258 points) and at least 880 left for the picture | On the right, the window's full height, 320 to 460 points, or 30% of the width when that falls between them | All that is left |
 | 600 points tall or more, and at least 220 left for the picture | Above the picture, the window's full width, 240 to 480 points, or 36% of the height when that falls between them | All that is left, below the chat |
 | Neither | Hidden | The whole window |
 
