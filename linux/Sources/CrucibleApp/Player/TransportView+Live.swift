@@ -55,18 +55,22 @@ extension TransportView {
         context.text(detail, at: origin, color: GlassStyle.secondaryLabel(tone: labelTone(.detail, over: Rect(origin: origin, size: detail.size), context)))
     }
 
-    /// LIVE on red at the live edge; after a pause, how far behind on a quiet pill. Returns the mark's size.
+    /// LIVE on red with a white on-air dot, at the live edge and after a pause, when the text is how far behind playback
+    /// is. Returns the mark's size.
     @discardableResult
     private func drawLiveMark(at origin: Point, scale: Float, context: inout DrawContext) -> Size {
         let theme = Theme.current
         let metrics = theme.metrics
-        let behind = isBehindLive
-        let text = behind ? "−" + Self.clock(behindLive) : LiveTVCopy.live
+        let text = isBehindLive ? "−" + Self.clock(behindLive) : LiveTVCopy.live
         let layout = TextLayout(text, font: Font(size: theme.type.caption1.size, weight: .bold), maxLines: 1, scale: scale)
-        let size = Size(width: layout.size.width + metrics.tv(28), height: layout.size.height + metrics.tv(10))
+        let dot = metrics.tv(10)
+        let gap = metrics.tv(8)
+        let size = Size(width: layout.size.width + dot + gap + metrics.tv(28), height: layout.size.height + metrics.tv(10))
         let rect = Rect(origin: origin, size: size)
-        context.fill(rect, radius: metrics.tv(8), color: behind ? Color.white.withAlpha(0.18) : theme.palette.destructive)
-        context.text(layout, at: Point(x: (rect.midX - layout.size.width / 2).rounded(), y: (rect.midY - layout.size.height / 2).rounded()), color: .white)
+        context.fill(rect, radius: metrics.tv(8), color: theme.palette.live)
+        let left = (rect.midX - (dot + gap + layout.size.width) / 2).rounded()
+        context.fill(Rect(x: left, y: (rect.midY - dot / 2).rounded(), width: dot, height: dot), radius: dot / 2, color: .white)
+        context.text(layout, at: Point(x: (left + dot + gap).rounded(), y: (rect.midY - layout.size.height / 2).rounded()), color: .white)
         return size
     }
 

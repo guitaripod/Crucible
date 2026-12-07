@@ -673,7 +673,7 @@ final class LiveProgramPanel: View {
         if isLive {
             let badge = TextLayout(LiveTVCopy.live, font: theme.type.badge, scale: scale)
             let rect = Rect(x: 0, y: 0, width: badge.size.width + metrics.tv(20), height: badge.size.height + metrics.tv(6))
-            context.fill(rect, radius: metrics.radiusXS, color: palette.destructive)
+            context.fill(rect, radius: metrics.radiusXS, color: palette.live)
             context.text(badge, at: Point(x: metrics.tv(10), y: metrics.tv(3)), color: .white)
             eyebrowX = rect.maxX + metrics.tv(14)
         }

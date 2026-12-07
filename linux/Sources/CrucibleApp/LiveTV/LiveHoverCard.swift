@@ -99,7 +99,7 @@ final class LiveHoverCard: View {
             let badge = TextLayout(LiveTVCopy.live, font: theme.type.badge, maxLines: 1, scale: window?.scale ?? 1)
             let rect = Rect(x: x, y: y + (made.channel.size.height - badge.size.height - metrics.tv(6)) / 2, width: badge.size.width + metrics.tv(16),
                             height: badge.size.height + metrics.tv(6))
-            context.fill(rect, radius: metrics.radiusXS, color: palette.destructive)
+            context.fill(rect, radius: metrics.radiusXS, color: palette.live)
             context.text(badge, at: Point(x: rect.x + metrics.tv(8), y: rect.y + metrics.tv(3)), color: .white)
             x = rect.maxX + metrics.tv(12)
         }

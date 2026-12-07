@@ -566,3 +566,5 @@ The arrangement is made again every time the player lays out, so a window dragge
 
 A wide window with room for the side dock — 16:10, 1,280 by 800, say — puts the chat down the picture's right side, its own dark frosted panel from the top of the window to the bottom; the transport sits under the picture and the watch bar over its top, both stopping at the chat's edge, so the chat never covers the picture's controls and they never cover it. A window with room for the stack but not the side, or whose above dock leaves the picture closer to the video's shape, puts the chat across the top and the picture below it whole; Below the Picture, chosen in Settings, puts it at the foot instead. A window too narrow for the side dock (below 1,180 points) and too short for the above one (below 600) hides the chat: the picture keeps the whole window, and the chat comes back by itself when the window grows.
 
+Both LIVE badges, the one above the transport and the one in the live chat's header, are red with white text and a white on-air dot, at the live edge and while behind live alike.
+
