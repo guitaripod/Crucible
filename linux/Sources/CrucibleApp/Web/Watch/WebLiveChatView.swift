@@ -12,6 +12,7 @@ private enum WebLiveChatCopy {
     static let off = String(localized: "Live chat is off for this stream.", comment: "Live chat panel of a broadcast whose publisher turned chat off")
     static let ended = String(localized: "This live chat has ended.", comment: "Live chat panel of a broadcast whose chat is over")
     static let close = String(localized: "Close Live Chat", comment: "Button that closes the live chat panel")
+    static let resize = String(localized: "Drag to Resize Live Chat", comment: "Tooltip of the grip between a live broadcast's picture and its chat")
     static let latest = String(localized: "Latest", comment: "Live chat button that jumps to the newest messages")
     static let jumpToLatest = String(localized: "Jump to the latest messages", comment: "What a screen reader says for the live chat's Latest button")
     static let superChat = String(localized: "Super Chat", comment: "Live chat: a message the viewer paid to highlight")
@@ -324,6 +325,8 @@ private final class WebLiveChatGrip: View {
     override var isPointerInteractive: Bool { true }
     override var cursor: Cursor { .default }
     override var accessibilityRole: AccessibilityRole { .none }
+
+    override func tooltip(at point: Point) -> String? { WebLiveChatCopy.resize }
 
     override func pointerEntered() {
         hover.set(1, animation: .fade)
