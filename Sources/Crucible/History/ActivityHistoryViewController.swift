@@ -1,27 +1,38 @@
 import CrucibleCore
 import CrucibleDesign
+import CrucibleStats
 import MidgarCore
 import UIKit
 
-final class ActivityHistoryViewController: UICollectionViewController {
+final class ActivityHistoryViewController: UICollectionViewController, UISearchResultsUpdating {
     private enum Section: Hashable {
         case controls
+        case week
         case day(Date)
+        case footer
     }
 
     private enum Entry: Hashable {
         case controls
+        case week
         case item(HistoryItem)
+        case footer
     }
 
     private let api: APIClient
     private var dataSource: UICollectionViewDiffableDataSource<Section, Entry>!
     private let feed: HistoryFeed
+    private let searchController = UISearchController(searchResultsController: nil)
     private var playTask: Task<Void, Never>?
     private var playerCoordinator: PlayerCoordinator?
     private var filter: HistoryFilter = .all
     private var busyIDs: Set<String> = []
     private var serverState: ServerStateFollower?
+    private var searchQuery = ""
+    private var searchResultCount = 0
+    private var week: HistoryWeek?
+    private var daySummaries: [Date: String] = [:]
+    private var footerRetrying = false
 
     init(api: APIClient) {
         self.api = api
@@ -43,14 +54,17 @@ final class ActivityHistoryViewController: UICollectionViewController {
         view.backgroundColor = Theme.Color.canvas
         collectionView.backgroundColor = Theme.Color.canvas
         collectionView.allowsKeyboardFocus()
+        collectionView.keyboardDismissMode = .onDrag
         collectionView.collectionViewLayout = makeLayout()
 
+        configureSearchController()
         configureDataSource()
 
         let refresh = UIRefreshControl()
         refresh.addAction(UIAction { [weak self] _ in self?.feed.refresh() }, for: .valueChanged)
         collectionView.refreshControl = refresh
         collectionView.prefetchDataSource = self
+        contentUnavailableConfiguration = UIContentUnavailableConfiguration.loading()
         feed.onEvent = { [weak self] event in self?.handle(event) }
         serverState = ServerStateFollower(matching: { $0.everything || $0.movesWatchState }, isOnScreen: { [weak self] in
             self?.viewIfLoaded?.window != nil
@@ -77,25 +91,93 @@ final class ActivityHistoryViewController: UICollectionViewController {
         }
     }
 
+    private func configureSearchController() {
+        searchController.searchResultsUpdater = self
+        searchController.obscuresBackgroundDuringPresentation = false
+        let searchBar = searchController.searchBar
+        searchBar.placeholder = String(localized: "Search")
+        searchBar.tintColor = Theme.Color.accentText
+        searchBar.autocapitalizationType = .none
+        searchBar.autocorrectionType = .no
+        searchBar.returnKeyType = .search
+        searchBar.searchTextField.accessibilityIdentifier = "history.search"
+        navigationItem.searchController = searchController
+        updateSearchPresentation()
+        definesPresentationContext = true
+        registerForTraitChanges([UITraitHorizontalSizeClass.self]) { (controller: ActivityHistoryViewController, _: UITraitCollection) in
+            controller.updateSearchPresentation()
+        }
+    }
+
+    /// A phone keeps the search field under the title; a large screen leaves it a pull away, so the title and the week keep
+    /// their room.
+    private func updateSearchPresentation() {
+        navigationItem.hidesSearchBarWhenScrolling = traitCollection.horizontalSizeClass != .compact
+    }
+
+    func updateSearchResults(for searchController: UISearchController) {
+        let query = (searchController.searchBar.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard query != searchQuery else { return }
+        searchQuery = query
+        applySnapshot()
+    }
+
     private func makeLayout() -> UICollectionViewLayout {
         UICollectionViewCompositionalLayout { [weak self] sectionIndex, environment in
-            var config = UICollectionLayoutListConfiguration(appearance: .plain)
-            config.trailingSwipeActionsConfigurationProvider = { indexPath in self?.removeAction(at: indexPath) }
-            config.backgroundColor = Theme.Color.canvas
-            let isControls = sectionIndex == 0
-            config.headerMode = isControls ? .none : .supplementary
-            config.showsSeparators = !isControls
-            config.separatorConfiguration.color = Theme.Color.separator
-            config.itemSeparatorHandler = { _, sectionConfiguration in
-                var separator = sectionConfiguration
-                separator.topSeparatorVisibility = .hidden
-                separator.bottomSeparatorInsets = NSDirectionalEdgeInsets(top: 0, leading: 74, bottom: 0, trailing: 0)
-                return separator
+            guard let self, let section = self.section(at: sectionIndex) else { return Self.emptySection() }
+            switch section {
+            case .controls:
+                return self.listSection(environment: environment, isControls: true)
+            case .week:
+                return self.cardSection(environment: environment, estimatedHeight: 132, bottom: Theme.Space.s)
+            case .day:
+                return self.listSection(environment: environment, isControls: false)
+            case .footer:
+                return self.cardSection(environment: environment, estimatedHeight: 88, bottom: Theme.Space.l)
             }
-            let listSection = NSCollectionLayoutSection.list(using: config, layoutEnvironment: environment)
-            Theme.centerReadable(listSection, environment)
-            return listSection
         }
+    }
+
+    private func section(at index: Int) -> Section? {
+        let sections = dataSource?.snapshot().sectionIdentifiers ?? []
+        return sections.indices.contains(index) ? sections[index] : nil
+    }
+
+    private static func emptySection() -> NSCollectionLayoutSection {
+        let size = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .absolute(1))
+        let item = NSCollectionLayoutItem(layoutSize: size)
+        return NSCollectionLayoutSection(group: .vertical(layoutSize: size, subitems: [item]))
+    }
+
+    private func listSection(environment: NSCollectionLayoutEnvironment, isControls: Bool) -> NSCollectionLayoutSection {
+        var config = UICollectionLayoutListConfiguration(appearance: .plain)
+        config.trailingSwipeActionsConfigurationProvider = { [weak self] indexPath in self?.removeAction(at: indexPath) }
+        config.leadingSwipeActionsConfigurationProvider = { [weak self] indexPath in self?.playAction(at: indexPath) }
+        config.backgroundColor = Theme.Color.canvas
+        config.headerMode = isControls ? .none : .supplementary
+        config.showsSeparators = !isControls
+        config.separatorConfiguration.color = Theme.Color.separator
+        config.itemSeparatorHandler = { _, sectionConfiguration in
+            var separator = sectionConfiguration
+            separator.topSeparatorVisibility = .hidden
+            separator.bottomSeparatorInsets = NSDirectionalEdgeInsets(top: 0, leading: 74, bottom: 0, trailing: 0)
+            return separator
+        }
+        let listSection = NSCollectionLayoutSection.list(using: config, layoutEnvironment: environment)
+        listSection.boundarySupplementaryItems.first { $0.elementKind == UICollectionView.elementKindSectionHeader }?.pinToVisibleBounds = true
+        Theme.centerReadable(listSection, environment)
+        return listSection
+    }
+
+    private func cardSection(environment: NSCollectionLayoutEnvironment, estimatedHeight: CGFloat, bottom: CGFloat) -> NSCollectionLayoutSection {
+        let size = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .estimated(estimatedHeight))
+        let item = NSCollectionLayoutItem(layoutSize: size)
+        let group = NSCollectionLayoutGroup.vertical(layoutSize: size, subitems: [item])
+        let section = NSCollectionLayoutSection(group: group)
+        let gutter = Theme.Room(environment).gutter
+        section.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: gutter, bottom: bottom, trailing: gutter)
+        Theme.centerReadable(section, environment)
+        return section
     }
 
     private func configureDataSource() {
@@ -118,22 +200,35 @@ final class ActivityHistoryViewController: UICollectionViewController {
             }
         }
 
+        let weekCell = UICollectionView.CellRegistration<HistoryWeekCell, Entry> { [weak self] cell, _, _ in
+            guard let self, let week else { return }
+            cell.configure(with: week) { [weak self] in self?.openStatistics() }
+            cell.accessibilityIdentifier = "history.week"
+        }
+
+        let footerCell = UICollectionView.CellRegistration<HistoryLoadMoreCell, Entry> { [weak self] cell, _, _ in
+            guard let self else { return }
+            cell.configure(isRetrying: footerRetrying) { [weak self] in self?.retryMore() }
+            cell.accessibilityIdentifier = "history.loadMore"
+        }
+
         dataSource = UICollectionViewDiffableDataSource(collectionView: collectionView) { collectionView, indexPath, entry in
             switch entry {
             case .controls:
                 return collectionView.dequeueConfiguredReusableCell(using: controlsCell, for: indexPath, item: entry)
+            case .week:
+                return collectionView.dequeueConfiguredReusableCell(using: weekCell, for: indexPath, item: entry)
             case .item(let item):
                 return collectionView.dequeueConfiguredReusableCell(using: itemCell, for: indexPath, item: item)
+            case .footer:
+                return collectionView.dequeueConfiguredReusableCell(using: footerCell, for: indexPath, item: entry)
             }
         }
 
         let header = UICollectionView.SupplementaryRegistration<UICollectionViewListCell>(elementKind: UICollectionView.elementKindSectionHeader) { [weak self] header, _, indexPath in
-            var content = UIListContentConfiguration.groupedHeader().textSized()
-            content.text = self?.dayTitle(forSection: indexPath.section)
-            content.textProperties.font = Theme.Font.footnoteSemibold
-            content.textProperties.color = Theme.Color.labelSecondary
-            content.textProperties.transform = .uppercase
-            header.contentConfiguration = content
+            guard let self, let date = date(forSection: indexPath.section) else { return }
+            header.contentConfiguration = dayHeaderConfiguration(for: date)
+            header.backgroundColor = Theme.Color.canvas
             var background = UIBackgroundConfiguration.clear()
             background.backgroundColor = Theme.Color.canvas
             header.backgroundConfiguration = background
@@ -146,7 +241,8 @@ final class ActivityHistoryViewController: UICollectionViewController {
 
     private func controlsConfiguration() -> HistoryControlsConfiguration {
         let chips = HistoryFilter.allCases.map { FilterChipsView.Chip(id: $0.rawValue, title: $0.title, isSelected: $0 == filter) }
-        return HistoryControlsConfiguration(chips: chips, summary: HistorySummary.text(for: visibleItems, now: Date())) { [weak self] id in
+        let summary = searchQuery.isEmpty || searchResultCount == 0 ? nil : HistorySummary.playsText(searchResultCount)
+        return HistoryControlsConfiguration(chips: chips, summary: summary) { [weak self] id in
             guard let self, let selected = HistoryFilter(rawValue: id), selected != filter else { return }
             filter = selected
             applySnapshot()
@@ -160,36 +256,70 @@ final class ActivityHistoryViewController: UICollectionViewController {
             title: row.title,
             subtitle: row.subtitle,
             meta: row.timeText,
-            isPlayEnabled: !busyIDs.contains(entry.uniqueId),
+            isBusy: busyIDs.contains(entry.uniqueId),
             onPlay: { [weak self] in self?.playAgain(entry) }
         )
     }
 
-    private var visibleItems: [HistoryItem] {
-        feed.items(matching: filter)
+    private var activeItems: [HistoryItem] {
+        let items = feed.items(matching: filter)
+        guard !searchQuery.isEmpty else { return items }
+        return items.filter { matches($0, query: searchQuery) }
+    }
+
+    private func matches(_ item: HistoryItem, query: String) -> Bool {
+        if item.title.localizedStandardContains(query) { return true }
+        if let show = item.grandparentTitle, show.localizedStandardContains(query) { return true }
+        return false
     }
 
     private func applySnapshot() {
-        let visible = visibleItems
+        let visible = activeItems
+        searchResultCount = visible.count
+        week = searchQuery.isEmpty ? HistoryWeek.make(for: visible, now: Date()) : nil
+
         var snapshot = NSDiffableDataSourceSnapshot<Section, Entry>()
         snapshot.appendSections([.controls])
         snapshot.appendItems([.controls], toSection: .controls)
+        if week != nil {
+            snapshot.appendSections([.week])
+            snapshot.appendItems([.week], toSection: .week)
+        }
 
-        let calendar = Calendar.current
-        for group in HistoryDay.groups(of: visible, calendar: calendar) {
+        let groups = HistoryDay.groups(of: visible, calendar: .current)
+        daySummaries = Dictionary(uniqueKeysWithValues: groups.compactMap { group in
+            HistorySummary.detail(for: group.items).map { (group.day, $0) }
+        })
+        for group in groups {
             snapshot.appendSections([.day(group.day)])
             snapshot.appendItems(group.items.map { .item($0) }, toSection: .day(group.day))
         }
+
+        let showsFooter = !visible.isEmpty && feed.pager.hasFailed && feed.pager.hasMore
+        if showsFooter {
+            snapshot.appendSections([.footer])
+            snapshot.appendItems([.footer], toSection: .footer)
+        }
+
         let existing = dataSource.snapshot()
         if existing.indexOfItem(.controls) != nil {
             snapshot.reconfigureItems([.controls])
         }
+        if week != nil, existing.indexOfItem(.week) != nil {
+            snapshot.reconfigureItems([.week])
+        }
+        if showsFooter, existing.indexOfItem(.footer) != nil {
+            snapshot.reconfigureItems([.footer])
+        }
 
-        let animated = !UIAccessibility.isReduceMotionEnabled && !feed.items.isEmpty && existing.numberOfItems > 1
+        let animated = !UIAccessibility.isReduceMotionEnabled && searchQuery.isEmpty && !feed.items.isEmpty && existing.numberOfItems > 1
         dataSource.apply(snapshot, animatingDifferences: animated) { [weak self] in
+            self?.refreshVisibleDayHeaders()
             self?.updateContentUnavailable()
         }
-        feed.loadMoreIfNeeded(visibleCount: visible.count)
+        if searchQuery.isEmpty {
+            feed.loadMoreIfNeeded(visibleCount: visible.count)
+        }
     }
 
     private func reconfigure(_ item: HistoryItem) {
@@ -199,21 +329,33 @@ final class ActivityHistoryViewController: UICollectionViewController {
         dataSource.apply(snapshot, animatingDifferences: false)
     }
 
+    private func reconfigureFooter() {
+        var snapshot = dataSource.snapshot()
+        guard snapshot.indexOfItem(.footer) != nil else { return }
+        snapshot.reconfigureItems([.footer])
+        dataSource.apply(snapshot, animatingDifferences: false)
+    }
+
     private func handle(_ event: HistoryFeed.Event) {
         finishRefreshing()
-        switch event {
-        case .pageLoaded: applySnapshot()
-        case .failed: updateContentUnavailable()
-        }
+        footerRetrying = false
+        applySnapshot()
     }
 
     private func updateContentUnavailable() {
-        let state = feed.emptyState(filter: filter)
-        if state == .loading { return }
-        guard let content = state.content else {
-            contentUnavailableConfiguration = nil
+        if !searchQuery.isEmpty {
+            contentUnavailableConfiguration = searchUnavailableConfiguration()
             return
         }
+        contentUnavailableConfiguration = feedUnavailableConfiguration()
+    }
+
+    private func feedUnavailableConfiguration() -> UIContentUnavailableConfiguration? {
+        let state = feed.emptyState(filter: filter)
+        if state == .loading {
+            return .loading()
+        }
+        guard let content = state.content else { return nil }
         var config = UIContentUnavailableConfiguration.empty()
         config.image = UIImage(systemName: content.symbolName)
         config.imageProperties.tintColor = Theme.Color.labelTertiary
@@ -228,17 +370,36 @@ final class ActivityHistoryViewController: UICollectionViewController {
         if state == .loadFailed {
             config.button = ThemeButton.primaryConfiguration(title: String(localized: "Try Again"))
             config.buttonProperties.primaryAction = UIAction { [weak self] _ in
-                self?.contentUnavailableConfiguration = nil
+                self?.contentUnavailableConfiguration = UIContentUnavailableConfiguration.loading()
                 self?.feed.retry()
             }
         }
-        contentUnavailableConfiguration = config
+        return config
+    }
+
+    private func searchUnavailableConfiguration() -> UIContentUnavailableConfiguration? {
+        if feed.items.isEmpty {
+            return feedUnavailableConfiguration()
+        }
+        guard activeItems.isEmpty else { return nil }
+        var config = UIContentUnavailableConfiguration.search()
+        config.image = UIImage(systemName: "magnifyingglass")
+        config.imageProperties.tintColor = Theme.Color.labelTertiary
+        config.text = String(localized: "No results for “\(searchQuery)”")
+        config.textProperties.font = Theme.Font.title3
+        config.textProperties.color = Theme.Color.label
+        return config
     }
 
     private func finishRefreshing() {
         guard collectionView.refreshControl?.isRefreshing == true else { return }
         collectionView.refreshControl?.endRefreshing()
         Haptics.soft()
+    }
+
+    private func openStatistics() {
+        Haptics.light()
+        navigationController?.pushViewController(StatisticsViewController(api: api, entry: .homeWeek), animated: true)
     }
 
     private func playAgain(_ entry: HistoryItem) {
@@ -256,14 +417,14 @@ final class ActivityHistoryViewController: UICollectionViewController {
                 let found = try await feed.metadata(for: entry)
                 guard !Task.isCancelled else { return }
                 guard let metadata = found else {
-                    presentPlaybackError()
+                    presentPlaybackError { [weak self] in self?.playAgain(entry) }
                     return
                 }
                 playerCoordinator = Theme.quickPlay(api: api, item: metadata, from: self)
             } catch {
                 guard !Task.isCancelled else { return }
                 MidgarLog.error("History play again failed for \(entry.ratingKey): \(error.localizedDescription)", category: .playback)
-                presentPlaybackError()
+                presentPlaybackError { [weak self] in self?.playAgain(entry) }
             }
         }
     }
@@ -272,32 +433,59 @@ final class ActivityHistoryViewController: UICollectionViewController {
     /// history and the server's own statistics.
     private func removeAction(at indexPath: IndexPath) -> UISwipeActionsConfiguration? {
         guard ServerOwnership.isOwner(), case .item(let entry) = dataSource.itemIdentifier(for: indexPath),
-              let historyKey = entry.historyKey else { return nil }
+              entry.historyKey != nil else { return nil }
         let remove = UIContextualAction(style: .destructive, title: String(localized: "Remove", comment: "Swipe action that deletes a play from the server's watch history")) { [weak self] _, _, done in
             done(true)
-            guard let self else { return }
-            let api = api
-            ManageMenus.run(host: self) { [weak self] in
-                try await LibraryManagement.deleteHistoryEntry(historyKey: historyKey, api: api)
-                self?.feed.drop(entry)
-                self?.applySnapshot()
-            }
+            self?.remove(entry)
         }
         remove.image = UIImage(systemName: "trash")
         return UISwipeActionsConfiguration(actions: [remove])
     }
 
-    private func presentPlaybackError() {
+    private func playAction(at indexPath: IndexPath) -> UISwipeActionsConfiguration? {
+        guard case .item(let entry) = dataSource.itemIdentifier(for: indexPath) else { return nil }
+        let play = UIContextualAction(style: .normal, title: String(localized: "Play")) { [weak self] _, _, done in
+            done(true)
+            self?.playAgain(entry)
+        }
+        play.image = UIImage(systemName: "play.fill")
+        play.backgroundColor = Theme.Color.accent
+        let configuration = UISwipeActionsConfiguration(actions: [play])
+        configuration.performsFirstActionWithFullSwipe = true
+        return configuration
+    }
+
+    private func remove(_ entry: HistoryItem) {
+        guard let historyKey = entry.historyKey else { return }
+        let api = api
+        ManageMenus.run(host: self) { [weak self] in
+            try await LibraryManagement.deleteHistoryEntry(historyKey: historyKey, api: api)
+            self?.feed.drop(entry)
+            self?.applySnapshot()
+        }
+    }
+
+    private func presentPlaybackError(retry: (() -> Void)? = nil) {
         Haptics.error()
         let alert = UIAlertController(title: String(localized: "Couldn't Start Playback"), message: String(localized: "The server didn't return this title. Try again in a moment."), preferredStyle: .alert)
+        if let retry {
+            alert.addAction(UIAlertAction(title: String(localized: "Try Again"), style: .default) { _ in retry() })
+        }
         alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .default))
         present(alert, animated: true)
     }
 
-    override func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
-        collectionView.deselectItem(at: indexPath, animated: true)
-        guard case .item(let entry) = dataSource.itemIdentifier(for: indexPath) else { return }
+    private func retryMore() {
+        guard !footerRetrying else { return }
+        footerRetrying = true
+        reconfigureFooter()
+        feed.prefetchMore()
+        guard !feed.pager.isLoadingMore else { return }
+        footerRetrying = false
+        reconfigureFooter()
+    }
 
+    private func open(_ entry: HistoryItem) {
         switch entry.destination {
         case .episode(let ratingKey, let showRatingKey, let seasonRatingKey):
             let vc = MediaDetailViewController(
@@ -317,14 +505,38 @@ final class ActivityHistoryViewController: UICollectionViewController {
         }
     }
 
+    override func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
+        collectionView.deselectItem(at: indexPath, animated: true)
+        guard case .item(let entry) = dataSource.itemIdentifier(for: indexPath) else { return }
+        open(entry)
+    }
+
     override func collectionView(
         _ collectionView: UICollectionView,
         contextMenuConfigurationForItemsAt indexPaths: [IndexPath],
         point: CGPoint
     ) -> UIContextMenuConfiguration? {
-        guard let indexPath = indexPaths.first, case .item(let entry) = dataSource.itemIdentifier(for: indexPath),
-              let share = WatchCardScreens.action(WatchCardOrigin(history: entry.destination), api: api, host: self) else { return nil }
-        return UIContextMenuConfiguration(actionProvider: { _ in UIMenu(children: [share]) })
+        guard let indexPath = indexPaths.first, case .item(let entry) = dataSource.itemIdentifier(for: indexPath) else { return nil }
+        return UIContextMenuConfiguration(identifier: entry.uniqueId as NSString, previewProvider: nil) { [weak self] _ in
+            guard let self else { return nil }
+            var actions = [
+                UIAction(title: String(localized: "Play"), image: UIImage(systemName: "play.fill")) { [weak self] _ in
+                    self?.playAgain(entry)
+                },
+                UIAction(title: String(localized: "Go to Details"), image: UIImage(systemName: "info.circle")) { [weak self] _ in
+                    self?.open(entry)
+                },
+            ]
+            if let share = WatchCardScreens.action(WatchCardOrigin(history: entry.destination), api: api, host: self) {
+                actions.append(share)
+            }
+            if ServerOwnership.isOwner(), entry.historyKey != nil {
+                actions.append(UIAction(title: String(localized: "Remove from History"), image: UIImage(systemName: "trash"), attributes: .destructive) { [weak self] _ in
+                    self?.remove(entry)
+                })
+            }
+            return UIMenu(children: actions)
+        }
     }
 
     override func collectionView(_ collectionView: UICollectionView, shouldSelectItemAt indexPath: IndexPath) -> Bool {
@@ -338,20 +550,56 @@ final class ActivityHistoryViewController: UICollectionViewController {
 }
 
 extension ActivityHistoryViewController {
-    fileprivate func dayTitle(forSection section: Int) -> String? {
+    private func date(forSection section: Int) -> Date? {
         let identifiers = dataSource.snapshot().sectionIdentifiers
         guard identifiers.indices.contains(section), case .day(let date) = identifiers[section] else { return nil }
-        return HistoryDay.title(for: date, now: Date(), calendar: .current)
+        return date
+    }
+
+    private func dayHeaderConfiguration(for date: Date) -> UIListContentConfiguration {
+        var content = UIListContentConfiguration.groupedHeader()
+        let title = HistoryDay.title(for: date, now: Date(), calendar: .current)
+        let text = NSMutableAttributedString(
+            string: title.uppercased(with: Formatters.displayLocale),
+            attributes: [
+                .font: Theme.Font.footnoteSemibold,
+                .foregroundColor: Theme.Color.labelSecondary,
+            ]
+        )
+        if let detail = daySummaries[date], !detail.isEmpty {
+            text.append(NSAttributedString(
+                string: "  " + detail,
+                attributes: [
+                    .font: Theme.Font.caption1Regular,
+                    .foregroundColor: Theme.Color.labelTertiary,
+                ]
+            ))
+        }
+        content.attributedText = text
+        content.textProperties.transform = .none
+        return content
+    }
+
+    private func refreshVisibleDayHeaders() {
+        let sections = dataSource.snapshot().sectionIdentifiers
+        for (index, section) in sections.enumerated() {
+            guard case .day(let date) = section else { continue }
+            let indexPath = IndexPath(item: 0, section: index)
+            guard let header = collectionView.supplementaryView(forElementKind: UICollectionView.elementKindSectionHeader, at: indexPath) as? UICollectionViewListCell else { continue }
+            header.contentConfiguration = dayHeaderConfiguration(for: date)
+        }
     }
 }
 
 extension ActivityHistoryViewController: UICollectionViewDataSourcePrefetching {
     func collectionView(_ collectionView: UICollectionView, prefetchItemsAt indexPaths: [IndexPath]) {
         let snapshot = dataSource.snapshot()
-        let lastSection = snapshot.numberOfSections - 1
-        guard lastSection > 0 else { return }
-        let lastCount = snapshot.numberOfItems(inSection: snapshot.sectionIdentifiers[lastSection])
-        let reachingEnd = indexPaths.contains { $0.section == lastSection && HistoryPager.isWithinPrefetchWindow(position: $0.item, count: lastCount) }
+        guard let lastDay = snapshot.sectionIdentifiers.last(where: { section in
+            if case .day = section { return true }
+            return false
+        }), let sectionIndex = snapshot.sectionIdentifiers.firstIndex(of: lastDay) else { return }
+        let lastCount = snapshot.numberOfItems(inSection: lastDay)
+        let reachingEnd = indexPaths.contains { $0.section == sectionIndex && HistoryPager.isWithinPrefetchWindow(position: $0.item, count: lastCount) }
         if reachingEnd {
             feed.prefetchMore()
         }

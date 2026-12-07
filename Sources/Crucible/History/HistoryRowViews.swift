@@ -13,7 +13,7 @@ struct HistoryRowConfiguration: UIContentConfiguration {
     var title: String
     var subtitle: String
     var meta: String?
-    var isPlayEnabled: Bool
+    var isBusy: Bool
     var onPlay: () -> Void
 
     func makeContentView() -> UIView & UIContentView { HistoryRowContentView(configuration: self) }
@@ -102,8 +102,13 @@ final class HistoryRowContentView: UIView, UIContentView {
         metaLabel.text = config.meta
         metaLabel.isHidden = config.meta == nil
         onPlay = config.onPlay
-        playButton.isEnabled = config.isPlayEnabled
-        playButton.alpha = config.isPlayEnabled ? 1 : 0.5
+        var button = ThemeButton.glassConfiguration(symbol: config.isBusy ? nil : "play.fill")
+        button.contentInsets = .zero
+        button.showsActivityIndicator = config.isBusy
+        button.image = config.isBusy ? nil : UIImage(systemName: "play.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 14, weight: .semibold))
+        playButton.configuration = button
+        playButton.isEnabled = !config.isBusy
+        playButton.accessibilityLabel = String(localized: "Play \(config.title) again")
         loadPoster(path: config.posterPath)
     }
 
