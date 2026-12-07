@@ -1,8 +1,8 @@
 # Marketing 2.18.0
 
 2.18.0 is the release that puts fight night's whole card on the page and makes Crucible Server a one-scan setup.
-Nothing here has been sent to App Store Connect: the listing text, the store art and this note are staged in the
-repository, and the list at the end says what each of them waits on.
+It went to App Review on December 7, 2026 for iPhone and iPad (build 202612070128) and Apple TV (build 202612070141),
+with Crucible Server 0.12.0 published the same day; the list at the end says what this release left for later.
 
 ## What the release says, and where it is true
 
@@ -22,8 +22,8 @@ The demo shows both without a server, which is also how App Review can see them:
 with the "Apex 41" night and its card on every platform, the tour has a "See a fight card" step, and on iPhone the
 tour's "Open the sidebar" step opens the sidebar with the demo's Crucible Server in it and its page behind it.
 
-Both headline claims need a Crucible Server release before they are true for anyone but me: the latest published
-server is 0.8.0, the fight card endpoint arrived in 0.9.0 and the one-scan setup in 0.12.0.
+Both headline claims rest on Crucible Server 0.12.0, published with this release (GitHub, Homebrew and the AUR): the
+fight card endpoint arrived in 0.9.0 and the one-scan setup in 0.12.0, and before it the newest published server was 0.8.0.
 
 ## Listing
 
@@ -67,13 +67,12 @@ server is 0.8.0, the fight card endpoint arrived in 0.9.0 and the one-scan setup
 - Filming it found a fault: with the Search tab in front the sidebar marked no row. It marks Search now.
 - It is a film for a post or the site, not an App Preview: an App Preview is the bare screen at Apple's sizes.
 
-## Waiting
+## Sent, and left for later
 
-- A Crucible Server release (0.12.0 is what master builds): without it no listing claim above reaches a user.
-- A TestFlight build of 2.18.0.
-- Applying the listing text (`asc metadata apply --version 2.18.0 --dir store/metadata/<train>` per platform) and
-  uploading the store art (`scripts/asc-screenshots.py`); outside English the other nine panels of each language's
-  iPhone set have to be shot again first (`SHOT_SCRIPT=store` per language), and the Apple TV set needs its other
-  nine tests run at 4K.
-- The two choices above that drop something to make room: the Home paragraph of the description, and the detail
-  page panel on iPhone and Apple TV.
+- Sent: the listing text and What's New in all 21 locales on both platforms, the App Review notes
+  (`store/review-notes-2.18.0.txt` and `-tvos.txt`), and the English iPhone 6.9-inch set with the fight card as panel 3,
+  shot again from master on December 7 (the first composition was deleted with its scratch folder before upload), so
+  its Home and Downloads panels also show the sidebar's new button.
+- Left: the other languages' iPhone sets, the iPad, iPhone Duo and Apple TV sets carry 2.17.0's panels. Each
+  language's iPhone set needs all ten panels shot again (`SHOT_SCRIPT=store` per language), and the Apple TV set its
+  other nine tests at 4K, before panel 3 and panel 2 can change there; submitted with `--allow-stale-shots`.
