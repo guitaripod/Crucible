@@ -24,6 +24,9 @@ final class StatsOneViewViewController: UIViewController {
     private let progress = UIActivityIndicatorView(style: .medium)
     private var previewAspect: NSLayoutConstraint?
     private var switches: [StatsOneViewModule: UISwitch] = [:]
+    private var essentialsButton = UIButton()
+    private var everythingButton = UIButton()
+    private var resetButton = UIButton()
     private let renderer = StatsOneViewRenderer()
 
     init(page: StatsPage, api: APIClient) {
@@ -118,11 +121,11 @@ final class StatsOneViewViewController: UIViewController {
             selectFormat(next, remember: true)
         }, for: .valueChanged)
 
-        let presets = UIStackView(arrangedSubviews: [
-            presetButton(String(localized: "Essentials"), action: #selector(pickEssentials)),
-            presetButton(String(localized: "Everything"), action: #selector(pickEverything)),
-            UIView(),
-        ])
+        essentialsButton = presetButton(String(localized: "Essentials"), identifier: "oneView.preset.essentials") { [weak self] in self?.pickEssentials() }
+        everythingButton = presetButton(String(localized: "Everything"), identifier: "oneView.preset.everything") { [weak self] in self?.pickEverything() }
+        resetButton = presetButton(String(localized: "Reset"), symbol: "arrow.counterclockwise", identifier: "oneView.reset") { [weak self] in self?.resetToDefaults() }
+        resetButton.accessibilityLabel = String(localized: "Reset to defaults")
+        let presets = UIStackView(arrangedSubviews: [essentialsButton, everythingButton, UIView(), resetButton])
         presets.axis = .horizontal
         presets.spacing = 8
 
@@ -137,18 +140,6 @@ final class StatsOneViewViewController: UIViewController {
         modulesStack.axis = .vertical
         modulesStack.spacing = 0
 
-        let reset = UIButton(configuration: ThemeButton.glassConfiguration(title: String(localized: "Reset to defaults"), symbol: "arrow.counterclockwise"))
-        reset.addAction(UIAction { [weak self] _ in
-            guard let self else { return }
-            StatsOneViewChoice.reset()
-            modules = StatsOneViewChoice.modules(for: page)
-            format = StatsOneViewChoice.format()
-            selectFormat(format, remember: false)
-            buildModuleRows()
-            renderPreview(animated: true)
-            Haptics.selection()
-        }, for: .primaryActionTriggered)
-
         let leftSpacer = UIView()
         let rightSpacer = UIView()
         let previewRow = UIStackView(arrangedSubviews: [leftSpacer, previewCard, rightSpacer])
@@ -162,7 +153,7 @@ final class StatsOneViewViewController: UIViewController {
         fillWidth.priority = .defaultHigh
         fillWidth.isActive = true
 
-        [caption, previewRow, formatTitle, formatControl, modulesTitle, modulesHint, presets, modulesStack, reset].forEach(stack.addArrangedSubview)
+        [caption, previewRow, formatTitle, formatControl, modulesTitle, modulesHint, presets, modulesStack].forEach(stack.addArrangedSubview)
         stack.setCustomSpacing(12, after: caption)
         stack.setCustomSpacing(8, after: formatTitle)
         stack.setCustomSpacing(10, after: formatControl)
@@ -225,13 +216,56 @@ final class StatsOneViewViewController: UIViewController {
         return label
     }
 
-    private func presetButton(_ title: String, action: Selector) -> UIButton {
-        var config = ThemeButton.glassConfiguration(title: title)
-        config.contentInsets = NSDirectionalEdgeInsets(top: 7, leading: 14, bottom: 7, trailing: 14)
-        let button = UIButton(configuration: config)
+    private func presetButton(_ title: String, symbol: String? = nil, identifier: String, action: @escaping () -> Void) -> UIButton {
+        let button = UIButton(configuration: presetConfiguration(title: title, symbol: symbol, selected: false))
         button.isPointerInteractionEnabled = true
-        button.addTarget(self, action: action, for: .primaryActionTriggered)
+        button.accessibilityIdentifier = identifier
+        button.addAction(UIAction { _ in action() }, for: .primaryActionTriggered)
         return button
+    }
+
+    /// A preset pill: glass while it is a choice, filled with the accent while the card is exactly that preset.
+    private func presetConfiguration(title: String, symbol: String?, selected: Bool) -> UIButton.Configuration {
+        var config = selected ? UIButton.Configuration.filled() : ThemeButton.glassConfiguration(title: title, symbol: symbol)
+        config.title = title
+        config.cornerStyle = .capsule
+        if selected {
+            config.baseBackgroundColor = Theme.Color.accent
+            config.baseForegroundColor = .black
+        }
+        if let symbol {
+            config.image = UIImage(systemName: symbol)
+            config.imagePadding = 6
+            config.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(textStyle: .footnote, scale: .medium)
+        }
+        config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+            var next = attributes
+            next.font = Theme.Font.subheadline
+            return next
+        }
+        config.contentInsets = NSDirectionalEdgeInsets(top: 7, leading: 14, bottom: 7, trailing: 14)
+        return config
+    }
+
+    /// Lights the preset the card matches and lets Reset act only when something differs from the defaults.
+    private func refreshPresets() {
+        let available = availableModules
+        let essentials = essentialsSet
+        essentialsButton.configuration = presetConfiguration(title: String(localized: "Essentials"), symbol: nil, selected: modules == essentials)
+        everythingButton.configuration = presetConfiguration(title: String(localized: "Everything"), symbol: nil, selected: modules == available && modules != essentials)
+        essentialsButton.accessibilityTraits = modules == essentials ? [.button, .selected] : .button
+        everythingButton.accessibilityTraits = modules == available ? [.button, .selected] : .button
+        let defaults = StatsOneViewModule.defaults(for: page.range).intersection(available)
+        resetButton.isEnabled = modules != (defaults.isEmpty ? available : defaults) || format != .portrait
+    }
+
+    private var availableModules: Set<StatsOneViewModule> {
+        Set(StatsOneViewModule.allCases.filter { $0.isAvailable(in: page) })
+    }
+
+    private var essentialsSet: Set<StatsOneViewModule> {
+        let picked = StatsOneViewModule.essentials.intersection(availableModules)
+        return picked.isEmpty ? availableModules : picked
     }
 
     private func buildModuleRows() {
@@ -319,6 +353,7 @@ final class StatsOneViewViewController: UIViewController {
             formatControl.selectedSegmentIndex = index
         }
         updateAspect()
+        refreshPresets()
         if remember {
             StatsOneViewChoice.remember(modules, format: next)
             renderPreview(animated: true)
@@ -344,11 +379,13 @@ final class StatsOneViewViewController: UIViewController {
                 modules.insert(module)
                 switches[module]?.setOn(true, animated: true)
                 Haptics.error()
+                refreshPresets()
                 return
             }
         }
         StatsOneViewChoice.remember(modules, format: format)
         Haptics.selection()
+        refreshPresets()
         renderPreview(animated: true)
     }
 
@@ -360,16 +397,23 @@ final class StatsOneViewViewController: UIViewController {
         toggle.sendActions(for: .valueChanged)
     }
 
-    @objc private func pickEssentials() {
-        let available = Set(StatsOneViewModule.allCases.filter { $0.isAvailable(in: page) })
-        modules = StatsOneViewModule.defaults(for: page.range).intersection(available)
-        if modules.isEmpty { modules = available }
+    private func pickEssentials() {
+        modules = essentialsSet
         applyPreset()
     }
 
-    @objc private func pickEverything() {
-        modules = Set(StatsOneViewModule.allCases.filter { $0.isAvailable(in: page) })
+    private func pickEverything() {
+        modules = availableModules
         applyPreset()
+    }
+
+    private func resetToDefaults() {
+        StatsOneViewChoice.reset()
+        modules = StatsOneViewChoice.modules(for: page)
+        if modules.isEmpty { modules = availableModules }
+        selectFormat(StatsOneViewChoice.format(), remember: false)
+        applyPreset()
+        StatsOneViewChoice.reset()
     }
 
     private func applyPreset() {
@@ -378,6 +422,7 @@ final class StatsOneViewViewController: UIViewController {
         }
         StatsOneViewChoice.remember(modules, format: format)
         Haptics.selection()
+        refreshPresets()
         renderPreview(animated: true)
     }
 

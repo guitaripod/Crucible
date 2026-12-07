@@ -47,6 +47,9 @@ package enum StatsOneViewModule: String, CaseIterable, Hashable, Sendable {
     }
 
     /// What a range starts with: the week keeps it to the essentials, a year shows everything it can.
+    /// The short card: the number, the vitals and the posters, whatever the range.
+    package static let essentials: Set<StatsOneViewModule> = [.hours, .vitals, .titles]
+
     package static func defaults(for range: StatsRange) -> Set<StatsOneViewModule> {
         switch range {
         case .week: return [.hours, .vitals, .titles, .taste]

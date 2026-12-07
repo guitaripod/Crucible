@@ -82,6 +82,7 @@ final class StatsExperienceUITests: XCTestCase {
         IOSTest.settle(2)
         IOSTest.capture("06-one-view-square", in: self)
         assertARowFlipsItsBlock(app)
+        assertPresetsAndResetMoveTheBlocks(app)
         XCTAssertTrue(app.state == .runningForeground, "the app left the foreground in One View")
         IOSTest.element(app, "oneView.close").tap()
         IOSTest.settle(1)
@@ -109,6 +110,33 @@ final class StatsExperienceUITests: XCTestCase {
         vitals.tap()
         IOSTest.settle(1)
         XCTAssertNotEqual(vitals.value as? String, beforeSwitch, "a tap on the Vitals switch did not flip it")
+    }
+
+    /// Essentials keeps only the short card, Everything turns every block back on, and Reset returns to
+    /// the range's defaults and then rests disabled until something changes again.
+    private func assertPresetsAndResetMoveTheBlocks(_ app: XCUIApplication) {
+        let taste = IOSTest.element(app, "oneView.module.taste")
+        let essentials = IOSTest.element(app, "oneView.preset.essentials")
+        let everything = IOSTest.element(app, "oneView.preset.everything")
+        let reset = IOSTest.element(app, "oneView.reset")
+        XCTAssertTrue(essentials.waitForExistence(timeout: 5), "the Essentials preset is missing")
+
+        essentials.tap()
+        IOSTest.settle(1)
+        XCTAssertEqual(taste.value as? String, "0", "Essentials left Taste on")
+        XCTAssertTrue(essentials.isSelected, "Essentials did not show itself as the current pick")
+        XCTAssertTrue(reset.isEnabled, "Reset stayed disabled after a change")
+
+        everything.tap()
+        IOSTest.settle(1)
+        XCTAssertEqual(taste.value as? String, "1", "Everything did not turn Taste back on")
+
+        essentials.tap()
+        IOSTest.settle(1)
+        reset.tap()
+        IOSTest.settle(1)
+        XCTAssertFalse(reset.isEnabled, "Reset is still enabled after resetting")
+        XCTAssertTrue(app.segmentedControls.firstMatch.buttons["Portrait"].isSelected, "Reset did not return to Portrait")
     }
 
     func testComingFromTheYearCardOpensTheYear() {
