@@ -88,18 +88,22 @@ package struct YtDlp: Sendable {
         return String(decoding: data, as: UTF8.self)
     }
 
-    /// Saves the video at `address` into `folder` as one Matroska file, its picture no taller than `maximumHeight`, with
-    /// its chapters, its description and the publisher's subtitles inside the file, and returns the file's path. A
-    /// download does not take one of the few places kept for questions, which it would hold for as long as it runs.
+    /// Saves the video at `address` into `folder` as one file, its picture no taller than `maximumHeight`, with its
+    /// chapters, its description and the publisher's subtitles inside it, and returns the file's path. H.264 with AAC in
+    /// an MP4 is asked for first, so the file plays everywhere and uploads to X; a video no site offers that way is
+    /// re-encoded by `ClipFormat`. A download does not take one of the few places kept for questions, which it would hold
+    /// for as long as it runs.
     package func download(_ address: String, maximumHeight: Int?, into folder: URL) async throws -> String {
         let template = folder.appendingPathComponent("%(title).150B [%(id)s].%(ext)s").path
-        var arguments = ["--no-playlist", "--quiet", "--print", "after_move:filepath", "-f", "bv*+ba/b", "--merge-output-format", "mkv",
+        let quality = ["bv*[vcodec^=avc1]+ba[acodec^=mp4a]", "bv*[ext=mp4]+ba[ext=m4a]", "b[ext=mp4]", "bv*+ba/b"]
+            .joined(separator: "/")
+        var arguments = ["--no-playlist", "--quiet", "--print", "after_move:filepath", "-f", quality,
                          "--embed-chapters", "--embed-metadata", "--embed-subs", "--sub-langs", "all,-live_chat", "--no-overwrites", "-o", template]
         if let maximumHeight { arguments += ["-S", "res:\(maximumHeight)"] }
         let output = try await run(arguments + ["--", address], timeout: .seconds(6 * 3600), gated: false)
         let path = String(decoding: output, as: UTF8.self).split(separator: "\n").last.map(String.init) ?? ""
         guard !path.isEmpty else { throw YtDlpError.malformed }
-        return path
+        return await ClipFormat.makeCompatible(path)
     }
 
     /// Runs yt-dlp with `arguments` and returns what it printed, or the reason it gave for failing.

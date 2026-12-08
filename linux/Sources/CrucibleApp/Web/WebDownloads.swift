@@ -5,9 +5,9 @@ import Foundation
 import Kiln
 import MidgarCore
 
-/// Web videos being saved to this machine. yt-dlp writes each as one Matroska file into Crucible's folder of the
-/// viewer's Videos, with its chapters and the publisher's subtitles inside; the library remembers which file is which
-/// video, and a downloaded video plays from its file.
+/// Web videos being saved to this machine. yt-dlp writes each as one file into Crucible's folder of the viewer's Videos,
+/// with its chapters and the publisher's subtitles inside, and `ClipFormat` leaves it an MP4 of H.264 and AAC that
+/// everything reads; the library remembers which file is which video, and a downloaded video plays from its file.
 @MainActor
 final class WebDownloads {
     static let shared = WebDownloads()
@@ -18,6 +18,7 @@ final class WebDownloads {
     static var cancelTitle: String { String(localized: "Cancel Download", comment: "Web video menu") }
     static var deleteTitle: String { String(localized: "Delete Download", comment: "Web video menu: remove the saved file") }
     static var openFolderTitle: String { String(localized: "Open Directory", comment: "Web video menu: show the saved file in the file manager") }
+    static var copyFileTitle: String { String(localized: "Copy File", comment: "Web video menu: put the saved file on the clipboard") }
     static var listTitle: String { String(localized: "Downloads", comment: "The list of web videos saved to this computer") }
     static var downloadingTitle: String { String(localized: "Downloading…", comment: "Chip shown while a web video is being saved") }
 
@@ -81,6 +82,12 @@ final class WebDownloads {
         try? FileManager.default.removeItem(atPath: download.path)
         WebService.shared.library.forgetDownload(id)
         NotificationCenter.default.post(name: Self.didChange, object: nil)
+    }
+
+    /// Puts a downloaded video's file on the clipboard, as a file manager's Copy does, ready to paste.
+    func copyFile(_ id: String, in window: Window?) {
+        guard let download = WebService.shared.library.download(of: id) else { return }
+        window?.copyFile(URL(fileURLWithPath: download.path))
     }
 
     /// Shows a downloaded video's file in the desktop's file manager.
