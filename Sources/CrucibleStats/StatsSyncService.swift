@@ -71,6 +71,9 @@ struct StatsSyncService: Sendable {
                 try? await Task.sleep(for: .milliseconds(150))
             }
 
+            if let repeats = try? await store.collapseLoopRepeats(), repeats > 0 {
+                MidgarLog.info("Stats: dropped \(repeats) plays a loop repeated", category: .stats)
+            }
             let totalRows = try await store.totalRows()
             state.highWaterViewedAt = newHigh > 0 ? newHigh : state.highWaterViewedAt
             if newLow != Int.max {
@@ -105,6 +108,9 @@ struct StatsSyncService: Sendable {
         }
         if processed > 0 {
             MidgarLog.info("Stats enrichment processed \(processed) items, \(learned) with outside ids", category: .stats)
+        }
+        if let repeats = try? await store.collapseLoopRepeats(), repeats > 0 {
+            MidgarLog.info("Stats: dropped \(repeats) plays a loop repeated", category: .stats)
         }
         return learned
     }

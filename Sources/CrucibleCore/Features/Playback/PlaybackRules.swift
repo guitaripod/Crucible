@@ -32,6 +32,31 @@ package enum WatchedRule {
     }
 }
 
+/// Where the player may place the server's playhead while an A-B loop repeats. Plex counts a play — a history row, a
+/// higher view count and its scrobble webhooks — from a `playing` report that reaches the point it finishes an item
+/// at (its played threshold, 90% by default, or the first credits marker, whichever comes first), not only from the
+/// stop that ends a session. A loop whose stretch reaches that point would therefore count a view on every pass, so
+/// the reports stay just below it while the loop runs. The stop sent when the player closes is never capped: a
+/// viewing that really reached the end still counts once.
+package enum LoopReporting {
+    /// The share of a title Plex finishes an item at, unless its server is set lower.
+    package static let playedThreshold = 0.90
+
+    /// How far under the point, in seconds, a report stays, so a rounding never lands on it.
+    package static let margin = 1.0
+
+    /// The position to report for `positionSecs` while looping: below the item's played threshold and its first
+    /// credits marker, or the position itself when neither is known.
+    package static func position(_ positionSecs: Double, durationSecs: Double, creditsStartSecs: Double?) -> Double {
+        guard positionSecs.isFinite else { return positionSecs }
+        var ceiling = Double.infinity
+        if durationSecs > 0 { ceiling = durationSecs * playedThreshold - margin }
+        if let creditsStartSecs, creditsStartSecs > 0 { ceiling = min(ceiling, creditsStartSecs - margin) }
+        guard ceiling.isFinite else { return positionSecs }
+        return min(positionSecs, max(ceiling, 0))
+    }
+}
+
 /// The order episodes play in, and the one after a given episode. One rule for the player's Up Next, the
 /// episode screen's link to the next episode and a show's Continue button, so a show never offers three
 /// different answers. The server's own order is not trusted: an episode's season and number decide.

@@ -54,6 +54,39 @@ package struct StatsStore: Sendable {
         }
     }
 
+    /// Drops the plays a loop left in the history: a title recorded again before a full viewing of it could have ended
+    /// since the previous record. Plex counts a play from a playing report that reaches its completion point, so a loop
+    /// past that point leaves a row on every pass, and two genuine viewings of a title are always its own length apart at
+    /// least. A title whose length is not known yet keeps every row until enrichment learns it. Returns how many rows it
+    /// dropped; running it again changes nothing.
+    @discardableResult
+    func collapseLoopRepeats() async throws -> Int {
+        try await dbQueue.write { db in
+            let rows = try Row.fetchAll(db, sql: """
+                SELECT p.id, p.ratingKey, p.viewedAt, m.durationMs
+                FROM play p LEFT JOIN item_meta m ON m.ratingKey = p.ratingKey
+                ORDER BY p.ratingKey, p.viewedAt, p.id
+                """)
+            var dropped: [Int64] = []
+            var previous: [String: Int] = [:]
+            for row in rows {
+                let id: Int64 = row["id"]
+                let key: String = row["ratingKey"]
+                let viewedAt: Int = row["viewedAt"]
+                let durationMs: Int? = row["durationMs"]
+                let length = durationMs.flatMap { $0 > 0 ? max($0 / 1000, 1) : nil }
+                if let length, let last = previous[key], viewedAt - last < length {
+                    dropped.append(id)
+                }
+                previous[key] = viewedAt
+            }
+            for id in dropped {
+                try db.execute(sql: "DELETE FROM play WHERE id = ?", arguments: [id])
+            }
+            return dropped.count
+        }
+    }
+
     /// Re-derives every precomputed local-time column against the current calendar/timezone.
     func recomputeLocalTimeColumns() async throws {
         let time = StatsTime()

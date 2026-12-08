@@ -63,7 +63,8 @@ extension PlayerScreen {
         guard returnCheck == nil, stream != nil, duration > 0, case .plex(let api, let item, _) = source else { return nil }
         lastReportedState = playbackState
         let seconds = place ?? position
-        let endpoint = PlexEndpoint.timeline(ratingKey: item.id, state: playbackState, timeMs: Int(seconds * 1000), durationMs: Int(duration * 1000))
+        let reported = playbackState == "stopped" ? seconds : loopReportedPosition(seconds)
+        let endpoint = PlexEndpoint.timeline(ratingKey: item.id, state: playbackState, timeMs: Int(reported * 1000), durationMs: Int(duration * 1000))
         let server = ServerBootstrap.savedMachineIdentifier
         return Task {
             do {
@@ -73,6 +74,13 @@ extension PlayerScreen {
                 MidgarLog.error("Timeline report failed: \(error)", category: .playback)
             }
         }
+    }
+
+    /// The place a report may carry while an A-B loop repeats (`LoopReporting`): the server counts a play from a playing
+    /// report that reaches its completion point, so a loop that passes it every time would count a view on each pass.
+    private func loopReportedPosition(_ seconds: Double) -> Double {
+        guard loop.b != nil else { return seconds }
+        return LoopReporting.position(seconds, durationSecs: duration, creditsStartSecs: upNext?.creditsStartSecs)
     }
 
     /// Stops playback, tells the server where it stopped and leaves. A player closed while the server is still being asked what
