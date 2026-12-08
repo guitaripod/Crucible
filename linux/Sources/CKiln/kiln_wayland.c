@@ -59,6 +59,10 @@ struct kiln_wl {
     char *own_text;
     uint8_t *own_bytes;
     size_t own_length;
+    /** A copied file, offered as its URI list, as a GNOME and a KDE file copy, and as its path in `own_text`. */
+    char *own_uri;
+    char *own_gnome;
+    char *own_kde;
     kiln_output outputs[KILN_MAX_OUTPUTS];
     /** The screen the window was last shown on. */
     struct wl_output *current_output;
@@ -682,13 +686,20 @@ static void write_to_reader(int fd, const char *text, size_t left) {
     pthread_sigmask(SIG_SETMASK, &previous, NULL);
 }
 
-/** Answers another client's paste with this app's clipboard: its text, or the bytes it offered. */
+/** Answers another client's paste with this app's clipboard: a copied file's URI or path, the bytes it offered, or its
+ * text. */
 static void source_send(void *data, struct wl_data_source *source, const char *mime, int32_t fd) {
     kiln_wl *wl = data;
-    if (wl->own_source == source && wl->own_bytes) {
+    const char *text = wl->own_source == source && wl->own_text ? wl->own_text : "";
+    if (wl->own_source == source && wl->own_uri && strcmp(mime, "text/uri-list") == 0) {
+        write_to_reader(fd, wl->own_uri, strlen(wl->own_uri));
+    } else if (wl->own_source == source && wl->own_gnome && strcmp(mime, "x-special/gnome-copied-files") == 0) {
+        write_to_reader(fd, wl->own_gnome, strlen(wl->own_gnome));
+    } else if (wl->own_source == source && wl->own_kde && strcmp(mime, "application/x-kde-cutselection") == 0) {
+        write_to_reader(fd, wl->own_kde, strlen(wl->own_kde));
+    } else if (wl->own_source == source && wl->own_bytes) {
         write_to_reader(fd, (const char *) wl->own_bytes, wl->own_length);
     } else {
-        const char *text = wl->own_source == source && wl->own_text ? wl->own_text : "";
         write_to_reader(fd, text, strlen(text));
     }
     close(fd);
@@ -701,6 +712,12 @@ static void forget_own_clipboard(kiln_wl *wl) {
     free(wl->own_bytes);
     wl->own_bytes = NULL;
     wl->own_length = 0;
+    free(wl->own_uri);
+    wl->own_uri = NULL;
+    free(wl->own_gnome);
+    wl->own_gnome = NULL;
+    free(wl->own_kde);
+    wl->own_kde = NULL;
 }
 
 static void source_cancelled(void *data, struct wl_data_source *source) {
@@ -748,6 +765,48 @@ bool kiln_wl_set_clipboard_data(kiln_wl *wl, const char *mime, const uint8_t *by
     wl->own_source = source;
     wl->own_bytes = copy;
     wl->own_length = length;
+    wl_data_device_set_selection(wl->data_device, source, wl->input_serial);
+    wl_display_flush(wl->display);
+    return true;
+}
+
+/** Makes a copied file the clipboard: its URI for apps that take a pasted file, the same URI in GNOME's own file-copy
+ * type, and its path as text for a field that wants somewhere to look. */
+bool kiln_wl_set_clipboard_file(kiln_wl *wl, const char *uri, const char *path) {
+    if (!wl->data_device || !uri || !path || !*uri) return false;
+    size_t uri_length = strlen(uri);
+    char *urilist = malloc(uri_length + 3);
+    char *gnome = malloc(uri_length + 7);
+    char *kde = strdup("0");
+    if (!urilist || !gnome || !kde) {
+        free(urilist);
+        free(gnome);
+        free(kde);
+        return false;
+    }
+    snprintf(urilist, uri_length + 3, "%s\r\n", uri);
+    snprintf(gnome, uri_length + 7, "copy\n%s\n", uri);
+    struct wl_data_source *source = wl_data_device_manager_create_data_source(wl->data_manager);
+    if (!source) {
+        free(urilist);
+        free(gnome);
+        free(kde);
+        return false;
+    }
+    wl_data_source_add_listener(source, &source_listener, wl);
+    wl_data_source_offer(source, "text/uri-list");
+    wl_data_source_offer(source, "x-special/gnome-copied-files");
+    wl_data_source_offer(source, "application/x-kde-cutselection");
+    wl_data_source_offer(source, "text/plain;charset=utf-8");
+    wl_data_source_offer(source, "UTF8_STRING");
+    wl_data_source_offer(source, "text/plain");
+    if (wl->own_source) wl_data_source_destroy(wl->own_source);
+    forget_own_clipboard(wl);
+    wl->own_source = source;
+    wl->own_uri = urilist;
+    wl->own_gnome = gnome;
+    wl->own_kde = kde;
+    wl->own_text = strdup(path);
     wl_data_device_set_selection(wl->data_device, source, wl->input_serial);
     wl_display_flush(wl->display);
     return true;

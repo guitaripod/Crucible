@@ -194,6 +194,9 @@ bool kiln_wl_on_output(kiln_wl *wl);
 bool kiln_wl_set_clipboard(kiln_wl *wl, const char *text);
 /** Makes `length` bytes of type `mime` ("image/png") the clipboard, as of the latest key or button press. */
 bool kiln_wl_set_clipboard_data(kiln_wl *wl, const char *mime, const uint8_t *bytes, size_t length);
+/** Makes the file at `path` the clipboard as a pasteable copy, offering its `uri` as `text/uri-list` and as GNOME's
+ * file-copy type, and its path as text, as of the latest key or button press. */
+bool kiln_wl_set_clipboard_file(kiln_wl *wl, const char *uri, const char *path);
 /** The clipboard as UTF-8 text, to free, or NULL when it holds none; another app's clipboard is read for up to half a
  * second without an answer. */
 char *kiln_wl_clipboard_text(kiln_wl *wl);

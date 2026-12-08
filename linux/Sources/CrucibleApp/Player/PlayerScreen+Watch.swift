@@ -405,6 +405,9 @@ extension PlayerScreen {
         if WebDownloads.shared.isRunning(entry.id) {
             entries.append(.action(ContextMenuView.Action(WebDownloads.cancelTitle, symbol: "xmark.circle") { WebDownloads.shared.cancel(entry.id) }))
         } else if library.download(of: entry.id) != nil {
+            entries.append(.action(ContextMenuView.Action(WebDownloads.copyFileTitle, symbol: "doc.on.doc") { [weak self] in
+                WebDownloads.shared.copyFile(entry.id, in: self?.window)
+            }))
             entries.append(.action(ContextMenuView.Action(WebDownloads.openFolderTitle, symbol: "folder") { WebDownloads.shared.reveal(entry.id) }))
             entries.append(.action(ContextMenuView.Action(WebDownloads.deleteTitle, symbol: "trash") { [weak self] in
                 WebDownloads.shared.delete(entry.id)

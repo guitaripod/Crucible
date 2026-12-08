@@ -110,6 +110,12 @@ public final class WaylandWindow: PlatformWindow {
         }
     }
 
+    /// Makes the file at `url` the clipboard as a pasteable copy, as a file manager's own Copy does.
+    @discardableResult
+    public override func setClipboardFile(_ url: URL) -> Bool {
+        kiln_wl_set_clipboard_file(connection, url.absoluteString, url.path)
+    }
+
     /// The clipboard's text, or nil when it holds none.
     public override func clipboardText() -> String? {
         guard let raw = kiln_wl_clipboard_text(connection) else { return nil }

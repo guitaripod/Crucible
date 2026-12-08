@@ -105,6 +105,9 @@ public class PlatformWindow {
     public func setClipboard(_ text: String) -> Bool { false }
     @discardableResult
     public func setClipboard(_ data: Data, mimeType: String) -> Bool { false }
+    /// Makes the file at `url` the clipboard as a pasteable copy; false when the display server cannot.
+    @discardableResult
+    public func setClipboardFile(_ url: URL) -> Bool { false }
     public func clipboardText() -> String? { nil }
 
     /// The compositor's description of the screen the window is on.

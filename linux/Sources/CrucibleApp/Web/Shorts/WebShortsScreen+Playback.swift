@@ -477,6 +477,7 @@ extension WebShortsScreen {
         if WebDownloads.shared.isRunning(entry.id) {
             items.append(.init(id: "download.cancel", title: WebDownloads.cancelTitle, symbol: "xmark.circle"))
         } else if library.download(of: entry.id) != nil {
+            items.append(.init(id: "download.copy", title: WebDownloads.copyFileTitle, symbol: "doc.on.doc"))
             items.append(.init(id: "download.folder", title: WebDownloads.openFolderTitle, symbol: "folder"))
             items.append(.init(id: "download.delete", title: WebDownloads.deleteTitle, symbol: "trash"))
         } else {
@@ -507,6 +508,7 @@ extension WebShortsScreen {
             case "details": self.setDetails(shown: true, focusing: self.window?.isFocusVisible ?? false)
             case "download": WebDownloads.shared.start(entry, in: window)
             case "download.cancel": WebDownloads.shared.cancel(entry.id)
+            case "download.copy": WebDownloads.shared.copyFile(entry.id, in: window)
             case "download.folder": WebDownloads.shared.reveal(entry.id)
             case "download.delete": WebDownloads.shared.delete(entry.id)
             case "channel": self.openChannel()

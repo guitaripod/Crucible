@@ -128,6 +128,7 @@ final class WebVideoScreen: ScreenView, Reloadable {
         if WebDownloads.shared.isRunning(entry.id) {
             chips.append(.init(id: "download.cancel", title: WebDownloads.downloadingTitle, symbol: "xmark.circle"))
         } else if library.download(of: entry.id) != nil {
+            chips.append(.init(id: "download.copy", title: WebDownloads.copyFileTitle, symbol: "doc.on.doc"))
             chips.append(.init(id: "download.folder", title: WebDownloads.openFolderTitle, symbol: "folder"))
             chips.append(.init(id: "download.delete", title: WebDownloads.deleteTitle, symbol: "trash"))
         } else if !entry.isLive, !entry.isUpcoming {
@@ -178,6 +179,7 @@ final class WebVideoScreen: ScreenView, Reloadable {
         case "channel": WebActions.openChannel(of: entry, from: self)
         case "download": WebDownloads.shared.start(entry, in: window)
         case "download.cancel": WebDownloads.shared.cancel(entry.id)
+        case "download.copy": WebDownloads.shared.copyFile(entry.id, in: window)
         case "download.folder": WebDownloads.shared.reveal(entry.id)
         case "download.delete": WebDownloads.shared.delete(entry.id)
         default: break

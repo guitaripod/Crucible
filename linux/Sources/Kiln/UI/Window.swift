@@ -482,6 +482,14 @@ public final class Window {
     /// What `copy(_:mimeType:)` last put on the clipboard, until text replaces it.
     public private(set) var copiedData: (mimeType: String, data: Data)?
 
+    /// Puts the file at `url` on the desktop's clipboard as a pasteable copy, so it can be pasted into a file manager or
+    /// another app that takes a file. Headless windows keep its path in `localClipboard`.
+    public func copyFile(_ url: URL) {
+        localClipboard = url.path
+        copiedData = nil
+        surface?.setClipboardFile(url)
+    }
+
     /// The desktop clipboard's text (Ctrl+V), or what this window copied when it has no desktop.
     public func pasteboardText() -> String? {
         guard let surface else { return localClipboard }
