@@ -9,11 +9,12 @@ import UserNotifications
 /// `SettingsNavigator`.
 @MainActor
 enum SettingsRows {
+    /// A description wraps as far as its sentence needs, so a setting never reads as a cut-off line; the full explanation
+    /// follows for VoiceOver and search.
     static func configure(
         _ cell: UICollectionViewListCell,
         entry: SettingsEntry,
         subtitle: String?,
-        subtitleLines: Int = 2,
         status: String?,
         changed: @escaping @MainActor () -> Void
     ) {
@@ -27,7 +28,6 @@ enum SettingsRows {
             case .toggle(let isOn):
                 var content = IconRowContentConfiguration(symbol: setting.symbol, title: setting.title, subtitle: subtitle)
                 content.iconTint = tint
-                content.subtitleLines = subtitleLines
                 content.hint = entry.explanation
                 content.toggle = .init(isOn: isOn) { isOn in
                     setting.setOn(isOn)
@@ -43,14 +43,12 @@ enum SettingsRows {
                     menu: menu(for: setting, changed: changed)
                 )
                 content.iconTint = tint
-                content.subtitleLines = max(subtitleLines, 3)
                 content.hint = entry.explanation
                 cell.contentConfiguration = content
             }
         case .destination(let destination):
             var content = IconRowContentConfiguration(symbol: entry.symbol, brand: brand(of: destination), title: entry.title, subtitle: subtitle, value: status)
             content.iconTint = tint
-            content.subtitleLines = subtitleLines
             content.hint = entry.explanation
             content.isActionable = true
             cell.contentConfiguration = content
@@ -58,14 +56,12 @@ enum SettingsRows {
         case .action:
             var content = IconRowContentConfiguration(symbol: entry.symbol, title: entry.title, subtitle: subtitle, value: status)
             content.iconTint = tint
-            content.subtitleLines = subtitleLines
             content.hint = entry.explanation
             content.isActionable = true
             cell.contentConfiguration = content
         case .privacyStatement:
             var content = IconRowContentConfiguration(symbol: entry.symbol, title: entry.title, subtitle: subtitle)
             content.iconTint = tint
-            content.subtitleLines = subtitleLines
             content.hint = entry.explanation
             cell.contentConfiguration = content
         }

@@ -67,7 +67,7 @@ final class SettingsAndRatingTests: XCTestCase {
         XCTAssertTrue(IOSTest.wait(for: start, "exists == false OR hittable == false", timeout: 30), "the intro never closed")
         IOSTest.settle(2)
         openSettings(app)
-        let categories = ["playback", "controls", "home", "downloads", "notifications", "integrations", "appearance", "connection", "privacy", "help"]
+        let categories = ["playback", "controls", "home", "downloads", "notifications", "integrations", "translation", "appearance", "connection", "privacy", "help"]
         for (index, category) in categories.enumerated() {
             let row = IOSTest.element(app, "settings.category.\(category)")
             scrollTo(row, in: app, limit: 10)
