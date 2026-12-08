@@ -251,7 +251,7 @@ final class WebLiveChatPanel: View {
             grip.frame = .zero
             return
         }
-        let side: Float = 10
+        let side = Theme.current.metrics.tv(16)
         switch edge {
         case .left:
             grip.frame = Rect(x: 0, y: 0, width: side, height: bounds.height)
@@ -369,31 +369,33 @@ private final class WebLiveChatGrip: View {
     override func draw(_ context: inout DrawContext) {
         guard let edge, let scale = window?.scale else { return }
         let theme = Theme.current
+        let metrics = theme.metrics
         let hairline = 1 / scale
-        let thickness: Float = 3
-        let length: Float = 48
-        let vertical = Rect(x: (bounds.width - thickness) / 2, y: (bounds.height - length) / 2, width: thickness,
-                            height: length)
-        let horizontal = Rect(x: (bounds.width - length) / 2, y: (bounds.height - thickness) / 2, width: length,
-                              height: thickness)
+        let barThickness = metrics.tv(5)
+        let barLength = metrics.tv(24)
+        let gap = metrics.tv(15)
+        let backingLength = metrics.tv(94)
+        let backingDepth = metrics.tv(34)
+        let along = edge == .left || edge == .right
         let separator: Rect
-        let handle: Rect
         switch edge {
-        case .left:
-            separator = Rect(x: 0, y: 0, width: hairline, height: bounds.height)
-            handle = vertical
-        case .right:
-            separator = Rect(x: bounds.width - hairline, y: 0, width: hairline, height: bounds.height)
-            handle = vertical
-        case .top:
-            separator = Rect(x: 0, y: 0, width: bounds.width, height: hairline)
-            handle = horizontal
-        case .bottom:
-            separator = Rect(x: 0, y: bounds.height - hairline, width: bounds.width, height: hairline)
-            handle = horizontal
+        case .left: separator = Rect(x: 0, y: 0, width: hairline, height: bounds.height)
+        case .right: separator = Rect(x: bounds.width - hairline, y: 0, width: hairline, height: bounds.height)
+        case .top: separator = Rect(x: 0, y: 0, width: bounds.width, height: hairline)
+        case .bottom: separator = Rect(x: 0, y: bounds.height - hairline, width: bounds.width, height: hairline)
         }
         context.fill(separator, color: theme.palette.label.withAlpha(0.2))
-        context.fill(handle, radius: thickness / 2, color: theme.palette.label.withAlpha(0.3 + 0.4 * hover.value))
+        let middle = Point(x: bounds.width / 2, y: bounds.height / 2)
+        let backing = along
+            ? Rect(x: middle.x - backingDepth / 2, y: middle.y - backingLength / 2, width: backingDepth, height: backingLength)
+            : Rect(x: middle.x - backingLength / 2, y: middle.y - backingDepth / 2, width: backingLength, height: backingDepth)
+        context.fill(backing, radius: backingDepth / 2, color: Color.black.withAlpha(0.32))
+        for offset in [-gap, 0, gap] {
+            let bar = along
+                ? Rect(x: middle.x - barLength / 2, y: middle.y + offset - barThickness / 2, width: barLength, height: barThickness)
+                : Rect(x: middle.x + offset - barThickness / 2, y: middle.y - barLength / 2, width: barThickness, height: barLength)
+            context.fill(bar, radius: barThickness / 2, color: theme.palette.label.withAlpha(0.45 + 0.4 * hover.value))
+        }
     }
 }
 
