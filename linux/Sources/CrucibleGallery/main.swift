@@ -39,11 +39,12 @@ struct Gallery {
         case "inbox": GalleryInbox()
         case "inbox-more": GalleryInbox(short: true)
         case "badges": GalleryBadges()
+        case "downloads": GalleryDownloads()
         default: GalleryHome()
         }
     }
 
-    static let pages = ["home", "cards", "controls", "grid", "states", "tiles", "panels", "stats", "inbox", "badges"]
+    static let pages = ["home", "cards", "controls", "grid", "states", "tiles", "panels", "stats", "inbox", "badges", "downloads"]
 
     /// Renders each page in its rest state and in the states that matter (keyboard focus, hover, what it presents), writing
     /// PNGs; returns whether every golden check passed.

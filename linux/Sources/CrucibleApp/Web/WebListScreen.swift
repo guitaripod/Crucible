@@ -31,6 +31,7 @@ final class WebListScreen: ScreenView, Reloadable {
     private var hasLoaded = false
     private var loadTask: Task<Void, Never>?
     private var observer: NSObjectProtocol?
+    private var progressObserver: NSObjectProtocol?
 
     init(title: String, empty: Empty = Empty(), initial: [WebEntry] = [], load: @escaping (_ fresh: Bool) async throws -> [WebEntry]) {
         self.empty = empty
@@ -64,10 +65,14 @@ final class WebListScreen: ScreenView, Reloadable {
         observer = NotificationCenter.default.addObserver(forName: WebLibrary.didChange, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.refreshCards() }
         }
+        progressObserver = NotificationCenter.default.addObserver(forName: WebDownloads.progressDidChange, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshCards() }
+        }
     }
 
     isolated deinit {
         if let observer { NotificationCenter.default.removeObserver(observer) }
+        if let progressObserver { NotificationCenter.default.removeObserver(progressObserver) }
         loadTask?.cancel()
     }
 
@@ -133,7 +138,7 @@ final class WebListScreen: ScreenView, Reloadable {
         page.setNeedsLayout()
     }
 
-    /// Draws the cards again, as after the viewer's progress in one of them moved.
+    /// Draws the cards again, as after the viewer's progress in one of them moved or a download on one of them did.
     private func refreshCards() {
         grid.setItems(shown.map { WebCards.card($0, showsChannel: showsChannel, inGrid: true) })
     }

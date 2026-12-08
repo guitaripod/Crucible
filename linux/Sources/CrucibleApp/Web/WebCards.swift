@@ -12,7 +12,8 @@ enum WebCards {
 
     /// The card of `entry`, with the viewer's progress in it from their library. `showsChannel` leaves the channel off
     /// the second line on a channel's own page; a shelf's card carries its views and age over the picture, a grid's
-    /// (`inGrid`), which draws nothing there, on the second line. `upright` shows a Short's own upright picture.
+    /// (`inGrid`), which draws nothing there, on the second line. `upright` shows a Short's own upright picture. A
+    /// download in flight takes the card over: its ring, its phase in place of the duration, and its speed and time left.
     static func card(_ entry: WebEntry, showsChannel: Bool = true, inGrid: Bool = false, upright: Bool = false) -> CardItem {
         let watch = WebService.shared.library.watch(of: entry.id)
         let facts = WebFormatting.facts(entry)
@@ -35,8 +36,30 @@ enum WebCards {
         case .channel:
             card.primarySymbol = "person.crop.circle"
         }
+        if let running = WebDownloads.shared.progress(of: entry.id) {
+            card.download = download(running)
+            card.badgeText = nil
+        }
         card.canToggleWatched = false
         return card
+    }
+
+    /// A running download as a card shows it: its phase, its share, and the line under it.
+    private static func download(_ progress: DownloadProgress) -> CardItem.Download {
+        let phase: CardItem.Download.Phase
+        switch progress.phase {
+        case .downloading: phase = .downloading
+        case .finishing: phase = .finishing
+        case .converting: phase = .converting
+        }
+        return CardItem.Download(phase: phase, fraction: progress.fraction, detail: detail(speed: progress.speed, eta: progress.eta))
+    }
+
+    /// "12.4 MiB/s · 00:42 left", or whichever half the download has told us so far.
+    private static func detail(speed: String?, eta: String?) -> String? {
+        let left = eta.map { String(localized: "\($0) left", comment: "A web video's download: how long is left, as in \"00:42 left\"") }
+        let parts = [speed, left].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     /// The card of a Short on a shelf: upright, nine by sixteen, as wide as a poster, its title on two lines.

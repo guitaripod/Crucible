@@ -33,6 +33,42 @@ public struct CardItem: Hashable, Sendable {
     public var primaryName: String?
     /// While titles are being picked, whether this one is (a check in its corner and an accent rim); nil otherwise.
     public var selection: Bool?
+    /// A download of this title running now, drawn over the artwork; nil when none is.
+    public var download: Download?
+
+    /// A download in flight, as a thumbnail shows it: the phase, how much is done and a line about it (the speed, the
+    /// time left).
+    public struct Download: Hashable, Sendable {
+        public enum Phase: Hashable, Sendable {
+            /// yt-dlp is fetching the file.
+            case downloading
+            /// yt-dlp has it and is muxing it.
+            case finishing
+            /// ffmpeg is re-encoding it into the format everything reads.
+            case converting
+
+            /// The phase's name, in the app's language, as the pill over the artwork and a screen reader both say it.
+            @MainActor
+            public var spokenName: String {
+                switch self {
+                case .downloading: Strings.text("Downloading")
+                case .finishing: Strings.text("Finishing")
+                case .converting: Strings.text("Converting")
+                }
+            }
+        }
+
+        public var phase: Phase
+        /// The share done, 0 to 1, or nil while the work reports nothing.
+        public var fraction: Double?
+        public var detail: String?
+
+        public init(phase: Phase, fraction: Double? = nil, detail: String? = nil) {
+            self.phase = phase
+            self.fraction = fraction
+            self.detail = detail
+        }
+    }
 
     public struct Monogram: Hashable, Sendable {
         public var initials: String
@@ -72,6 +108,11 @@ public struct CardItem: Hashable, Sendable {
     /// The watch state a screen reader reads after the label (`TVCardItem.spokenValue`).
     @MainActor
     public var spokenValue: String? {
+        if let download {
+            guard let fraction = download.fraction else { return download.phase.spokenName }
+            return String(format: Strings.lookup("%@, %lld percent"), download.phase.spokenName,
+                          Int((min(max(fraction, 0), 1) * 100).rounded()))
+        }
         if hasProgress, let progress {
             return String(format: Strings.lookup("%lld percent watched"), Int((progress * 100).rounded()))
         }
@@ -205,6 +246,9 @@ public final class CardView: View {
     private var hoveredZone: Zone?
     private var pressedZone: Zone?
     private var restTask: DispatchWorkItem?
+    /// One turn of the ring while a download gives no measure, and one breath of the glow while it counts itself out.
+    private var spin = Animated(0)
+    private var breath: Float = 0
 
     private lazy var artwork = ArtworkSlot(owner: self)
     private var lift = Animated(0)
@@ -230,6 +274,12 @@ public final class CardView: View {
 
     private func apply(_ old: CardItem) {
         setNeedsDisplay()
+        if item.download != nil, old.download == nil { startAnimating() }
+    }
+
+    /// A card built already showing a download starts its ring as soon as it is in a window.
+    public override func didMoveToWindow() {
+        if item.download != nil { startAnimating() }
     }
 
     /// Artwork loads the first time the card is drawn, so a grid of thousands fetches only what comes on screen.
@@ -448,9 +498,31 @@ public final class CardView: View {
 
     public override func advanceAnimations(_ dt: Float) -> Bool {
         let moving = [lift.advance(dt), press.advance(dt), tiltX.advance(dt), tiltY.advance(dt), artwork.advance(dt), hoverChrome.advance(dt)]
+        let downloading = item.download != nil && !Animation.reduceMotion
+        if downloading {
+            spin.reset((spin.value + dt / Self.spinDuration).truncatingRemainder(dividingBy: 1))
+            breath = (breath + dt / Self.breathDuration).truncatingRemainder(dividingBy: 1)
+        }
         setNeedsDisplay()
-        return moving.contains(true)
+        return moving.contains(true) || downloading
     }
+
+    /// The download's own motion is slow and ambient; anything following the pointer or arriving mid-flight needs every
+    /// frame, which `nil` asks the window for.
+    public override var animationInterval: Double? {
+        guard item.download != nil, !isFollowingMotion else { return nil }
+        return 1.0 / 24
+    }
+
+    /// Whether one of the values that ride the pointer or settle into place is still moving.
+    private var isFollowingMotion: Bool {
+        lift.isAnimating || press.isAnimating || tiltX.isAnimating || tiltY.isAnimating || hoverChrome.isAnimating || artwork.fade.isAnimating
+    }
+
+    /// A turn of the ring while a download gives no measure, and a breath of its glow: long enough to read as weather
+    /// rather than activity, short enough that the card never looks stopped.
+    private static let spinDuration: Float = 2.4
+    private static let breathDuration: Float = 4.2
 
     // MARK: Layout and drawing
 
@@ -484,6 +556,9 @@ public final class CardView: View {
             }
             inner.faded(dimming) { faded in
                 drawArtwork(in: art, radius: radius, context: &faded)
+                if let download = item.download {
+                    drawDownload(download, in: art, radius: radius, context: &faded)
+                }
                 drawDecorations(in: art, radius: radius, context: &faded)
             }
             if hoverChrome.value > 0.01, !offered.isEmpty {
@@ -576,24 +651,139 @@ public final class CardView: View {
         }
     }
 
+    /// A download in flight over the artwork: a scrim so the picture recedes behind it, a ring of how far it has come
+    /// about the middle, its phase where the duration badge sits and the speed and time left along the foot. The card's
+    /// own badge and artwork line stand aside while it is here.
+    private func drawDownload(_ download: CardItem.Download, in art: Rect, radius: Float, context: inout DrawContext) {
+        guard let scale = window?.scale else { return }
+        let palette = Theme.current.palette
+        let metrics = Theme.current.metrics
+        context.fill(art, radius: radius, color: Color.shade(0.45))
+        if download.detail?.isEmpty == false {
+            let foot = Rect(x: art.x, y: art.maxY - art.height * 0.36, width: art.width, height: art.height * 0.36)
+            context.gradient(foot, vertical: true, stops: [(0, Color.shade(0)), (1, Color.shade(0.55))], radius: radius)
+        }
+        drawDownloadRing(download, in: art, radius: radius, palette: palette, metrics: metrics, scale: scale, context: &context)
+        drawDownloadPhase(download, in: art, palette: palette, metrics: metrics, scale: scale, context: &context)
+        drawDownloadDetail(download, in: art, palette: palette, metrics: metrics, scale: scale, context: &context)
+    }
+
+    /// The ember ring: a quiet track, the share done in the accent, the percent at its middle or an arrow while the
+    /// download reports nothing, and a soft glow behind it that breathes with the work.
+    private func drawDownloadRing(_ download: CardItem.Download, in art: Rect, radius: Float, palette: Palette, metrics: Metrics, scale: Float,
+                                  context: inout DrawContext) {
+        let side = min(max(min(art.width, art.height) * 0.30, metrics.tv(52)), metrics.tv(92))
+        guard side > 1 else { return }
+        let thickness = max(metrics.tv(4), 1)
+        let box = Rect(x: (art.midX - side / 2).rounded(), y: (art.midY - side / 2).rounded(), width: side, height: side)
+        let middle = Point(x: side / 2, y: side / 2)
+        let ringRadius = (side - thickness) / 2
+        let glow = download.fraction == nil || Animation.reduceMotion ? 0.18 : 0.12 + 0.18 * (0.5 - 0.5 * cos(breath * 2 * .pi))
+        context.glow(in: art, radius: radius, center: box.center, glowRadius: side * 0.9, color: palette.accent.withAlpha(glow))
+        var track = Path()
+        track.arc(center: middle, radius: ringRadius, from: -.pi / 2, to: 3 * .pi / 2, clockwise: true)
+        track.stroke(width: thickness, coverage: 0.22, round: false)
+        context.shape(track, in: box, color: palette.onArt)
+        if let fraction = download.fraction {
+            let done = Float(min(max(fraction, 0), 1))
+            if done > 0 {
+                var arc = Path()
+                arc.arc(center: middle, radius: ringRadius, from: -.pi / 2, to: -.pi / 2 + 2 * .pi * done, clockwise: true)
+                arc.stroke(width: thickness)
+                context.shape(arc, in: box, color: palette.accent)
+            }
+            drawDownloadMeasure(done, in: box, palette: palette, scale: scale, context: &context)
+        } else {
+            var arc = Path()
+            let start = -.pi / 2 + spin.value * 2 * .pi
+            arc.arc(center: middle, radius: ringRadius, from: start, to: start + 2 * .pi * 0.72, clockwise: true)
+            arc.stroke(width: thickness)
+            context.shape(arc, in: box, color: palette.accent)
+            drawDownloadArrow(in: box, palette: palette, context: &context)
+        }
+    }
+
+    /// The share done at the ring's middle, as "42%".
+    private func drawDownloadMeasure(_ fraction: Float, in box: Rect, palette: Palette, scale: Float, context: inout DrawContext) {
+        let percent = "\(Int((fraction * 100).rounded()))%"
+        let font = Font(size: max((box.width * 0.30).rounded(), 1), weight: .semibold)
+        let layout = TextLayout(percent, font: font, scale: scale)
+        context.text(layout, at: Point(x: (box.midX - layout.size.width / 2).rounded(), y: (box.midY - layout.size.height / 2).rounded()),
+                     color: palette.onArt)
+    }
+
+    /// The arrow at the ring's middle while a download is between measures.
+    private func drawDownloadArrow(in box: Rect, palette: Palette, context: inout DrawContext) {
+        let glyph = (box.width * 0.26).rounded()
+        context.symbol("arrow.down", in: Rect(x: (box.midX - glyph / 2).rounded(), y: (box.midY - glyph / 2).rounded(), width: glyph, height: glyph),
+                       color: palette.onArt)
+    }
+
+    /// The phase where a card's duration sits: a dark capsule, the word, and a live accent dot while the file is still
+    /// arriving, kept clear of an unwatched dot in the other corner.
+    private func drawDownloadPhase(_ download: CardItem.Download, in art: Rect, palette: Palette, metrics: Metrics, scale: Float,
+                                   context: inout DrawContext) {
+        let font = Theme.current.type.badge
+        let inset = metrics.badgeInset
+        let dot = download.phase == .downloading
+        let mark = dot ? max((font.size * 0.34).rounded(), 4) : 0
+        let gap = dot ? metrics.tv(12) : 0
+        let chrome = metrics.badgeInsetHorizontal * 2 + mark + gap
+        let corner = item.isUnwatched && !item.isWatched && !item.hasProgress ? metrics.dotDiameter + metrics.artCaptionSpacing : 0
+        let layout = TextLayout(download.phase.spokenName, font: font, maxWidth: max(art.width - inset * 2 - chrome - corner, 1),
+                                scale: scale)
+        let size = Size(width: (layout.size.width + chrome).rounded(.up),
+                        height: (layout.size.height + metrics.badgeInsetVertical * 2).rounded(.up))
+        let capsule = Rect(x: art.x + inset, y: art.y + inset, width: size.width, height: size.height)
+        context.fill(capsule, radius: capsule.height / 2, color: Color.shade(0.55))
+        var x = capsule.x + metrics.badgeInsetHorizontal
+        if dot {
+            context.fill(Rect(x: x, y: (capsule.midY - mark / 2).rounded(), width: mark, height: mark), radius: mark / 2, color: palette.accent)
+            x += mark + gap
+        }
+        context.text(layout, at: Point(x: x, y: capsule.y + metrics.badgeInsetVertical), color: palette.onArt)
+    }
+
+    /// The speed and time left, on the artwork's foot where the card's own line sits, above the watch-progress bar and
+    /// clear of the watched check in the corner.
+    private func drawDownloadDetail(_ download: CardItem.Download, in art: Rect, palette: Palette, metrics: Metrics, scale: Float,
+                                    context: inout DrawContext) {
+        guard let detail = download.detail, !detail.isEmpty else { return }
+        let inset = metrics.badgeInset
+        let check = item.isWatched && !item.hasProgress ? metrics.checkDiameter + metrics.artCaptionSpacing : 0
+        let layout = downloadDetailLayout(detail, maxWidth: art.width - inset * 2 - check, scale: scale)
+        context.text(layout, at: Point(x: art.x + inset, y: artworkFooterBottom(in: art) - layout.size.height),
+                     color: palette.onArt.multipliedAlpha(0.85))
+    }
+
+    /// A download's line at the caption's own recipe, a little smaller where a narrow card could not hold it whole, so the
+    /// speed and the time left stay readable rather than cut to an ellipsis.
+    private func downloadDetailLayout(_ detail: String, maxWidth: Float, scale: Float) -> TextLayout {
+        let font = Theme.current.type.artCaption
+        let natural = TextLayout(detail, font: font, maxLines: 1, scale: scale)
+        guard natural.size.width > maxWidth else { return natural }
+        var fitted = font
+        fitted.size = (font.size * max(maxWidth / natural.size.width, 0.85) * 2).rounded() / 2
+        return TextLayout(detail, font: fitted, maxWidth: maxWidth, maxLines: 1, scale: scale)
+    }
+
     private func drawDecorations(in art: Rect, radius: Float, context: inout DrawContext) {
         let palette = Theme.current.palette
         let metrics = Theme.current.metrics
         let type = Theme.current.type
         let inset = metrics.badgeInset
         let showsProgress = item.hasProgress
-        if style.scrimsArtwork {
+        if style.scrimsArtwork, item.download == nil {
             let scrim = Rect(x: art.x, y: art.maxY - art.height * 0.4, width: art.width, height: art.height * 0.4)
             context.gradient(scrim, vertical: true, stops: [(0, Color.shade(0)), (1, Color.shade(0.6))], radius: radius)
         }
-        var footerBottom = art.maxY - inset
         if showsProgress, let progress = item.progress {
             let thickness = metrics.progressBarThickness
-            let bar = Rect(x: art.x + inset, y: footerBottom - thickness, width: art.width - inset * 2, height: thickness)
+            let bar = Rect(x: art.x + inset, y: art.maxY - inset - thickness, width: art.width - inset * 2, height: thickness)
             ProgressBarStyle.draw(progress: Float(progress), in: bar, onArt: true, context: &context)
-            footerBottom = bar.y - metrics.artCaptionSpacing
         }
-        if style.scrimsArtwork, let detail = item.detail, !detail.isEmpty, let scale = window?.scale {
+        let footerBottom = artworkFooterBottom(in: art)
+        if style.scrimsArtwork, item.download == nil, let detail = item.detail, !detail.isEmpty, let scale = window?.scale {
             let layout = TextLayout(detail, font: type.artCaption, maxWidth: art.width - inset * 2, scale: scale)
             context.text(layout, at: Point(x: art.x + inset, y: footerBottom - layout.size.height), color: palette.onArt)
         }
@@ -611,9 +801,17 @@ public final class CardView: View {
             let glyph = metrics.symbolBadge
             context.symbol("checkmark", in: Rect(x: badge.midX - glyph / 2, y: badge.midY - glyph / 2, width: glyph, height: glyph), color: palette.onArt)
         }
-        if let badge = item.badgeText, !badge.isEmpty, !hoverCoversCorners, let scale = window?.scale {
+        if let badge = item.badgeText, !badge.isEmpty, item.download == nil, !hoverCoversCorners, let scale = window?.scale {
             BadgeStyle.draw(badge, at: Point(x: art.x + inset, y: art.y + inset), maxWidth: art.width - inset * 2, scale: scale, context: &context)
         }
+    }
+
+    /// Where a card's artwork keeps its last line of text: above the watch-progress bar when it has one, as the
+    /// decorations and a download's speed line both place theirs.
+    private func artworkFooterBottom(in art: Rect) -> Float {
+        let metrics = Theme.current.metrics
+        guard item.hasProgress else { return art.maxY - metrics.badgeInset }
+        return art.maxY - metrics.badgeInset - metrics.progressBarThickness - metrics.artCaptionSpacing
     }
 
     private func drawCaption(top: Float, type: TypeScale, palette: Palette, metrics: Metrics, context: inout DrawContext) {

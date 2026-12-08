@@ -33,6 +33,7 @@ final class WebHomeScreen: ScreenView, Reloadable {
     private var observers: [NSObjectProtocol] = []
     private var downloadsObserver: NSObjectProtocol?
     private var refreshQueued = false
+    private var progressQueued = false
 
     override init(frame: Rect = .zero) {
         super.init(frame: frame)
@@ -88,6 +89,9 @@ final class WebHomeScreen: ScreenView, Reloadable {
         downloadsObserver = NotificationCenter.default.addObserver(forName: WebDownloads.didChange, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.libraryChanged() }
         }
+        observers.append(NotificationCenter.default.addObserver(forName: WebDownloads.progressDidChange, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.downloadsProgressChanged() }
+        })
     }
 
     isolated deinit {
@@ -171,6 +175,20 @@ final class WebHomeScreen: ScreenView, Reloadable {
         }
     }
 
+    /// A download moves on; the chips and rows are drawn again once after a burst of yt-dlp's lines, without reading
+    /// anything from the network.
+    private func downloadsProgressChanged() {
+        guard rootView?.isCovered != true else { return }
+        guard !progressQueued else { return }
+        progressQueued = true
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(300))
+            guard let self else { return }
+            self.progressQueued = false
+            self.render()
+        }
+    }
+
     private func render() {
         guard WebService.shared.isAvailable else {
             state.isHidden = false
@@ -209,8 +227,7 @@ final class WebHomeScreen: ScreenView, Reloadable {
         ]
         if !later.isEmpty { listed.append(.init(id: "later", title: WebCopy.watchLater, symbol: "clock")) }
         if !library.downloads.isEmpty || WebDownloads.shared.hasRunning {
-            let title = WebDownloads.shared.hasRunning ? WebDownloads.downloadingTitle : WebDownloads.listTitle
-            listed.append(.init(id: "downloads", title: title, symbol: "arrow.down.circle"))
+            listed.append(.init(id: "downloads", title: downloadsChipTitle(), symbol: "arrow.down.circle"))
         }
         if WebSettings.cookiesBrowser != nil {
             listed.append(.init(id: "account.later", title: String(localized: "Account Watch Later", comment: "YouTube chip: the signed-in account's own Watch Later list"), symbol: "person.crop.circle"))
@@ -247,6 +264,23 @@ final class WebHomeScreen: ScreenView, Reloadable {
     private func notificationsChipTitle(unread: Int) -> String {
         let title = String(localized: "Notifications")
         return unread > 0 ? "\(title) · \(unread)" : title
+    }
+
+    /// The downloads chip while a video is being saved: what the newest download is doing and how far along it is.
+    private func downloadsChipTitle() -> String {
+        guard WebDownloads.shared.hasRunning else { return WebDownloads.listTitle }
+        guard let entry = WebDownloads.shared.active.first, let progress = WebDownloads.shared.progress(of: entry.id) else {
+            return WebDownloads.downloadingTitle
+        }
+        switch progress.phase {
+        case .downloading:
+            guard let fraction = progress.fraction else { return WebDownloads.downloadingTitle }
+            return String(localized: "Downloading \(Int((fraction * 100).rounded()))%", comment: "YouTube chip: a video is being saved, with how much of it has arrived")
+        case .finishing:
+            return String(localized: "Finishing…", comment: "YouTube chip: a saved video is being muxed")
+        case .converting:
+            return String(localized: "Converting…", comment: "YouTube chip: a saved video is being re-encoded")
+        }
     }
 
     private func presentChannelMenu(_ channel: WebChannel, at point: Point?) {
@@ -312,12 +346,8 @@ enum WebScreens {
     }
 
     /// The videos saved to this machine, which play from their files.
-    static func downloads() -> WebListScreen {
-        WebListScreen(title: WebDownloads.listTitle, empty: .init(symbol: "arrow.down.circle",
-                                                                 message: String(localized: "Download a video from its menu to watch it without a connection.",
-                                                                                 comment: "Empty web downloads list"))) { _ in
-            WebService.shared.library.downloads.map(\.entry)
-        }
+    static func downloads() -> WebDownloadsScreen {
+        WebDownloadsScreen()
     }
 
     /// One of the signed-in account's own feeds, by yt-dlp's name for it (":ytrec", ":ytwatchlater", ":ytfav").

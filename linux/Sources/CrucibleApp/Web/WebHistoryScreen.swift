@@ -51,6 +51,9 @@ final class WebHistoryScreen: ScreenView, Reloadable {
         observers.append(NotificationCenter.default.addObserver(forName: WebService.historySyncDidChange, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.renderChrome() }
         })
+        observers.append(NotificationCenter.default.addObserver(forName: WebDownloads.progressDidChange, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshCards() }
+        })
         render()
     }
 
@@ -193,6 +196,13 @@ final class WebHistoryScreen: ScreenView, Reloadable {
         }
         card.detail = parts.joined(separator: " · ")
         return card
+    }
+
+    /// Draws the cards again as a download on one of them moves, keeping the guide and its shelves as they are.
+    private func refreshCards() {
+        for section in guide.sections {
+            shelves[section.id]?.setItems(section.items.map { card($0, in: section.bucket) })
+        }
     }
 
     private func renderChrome() {

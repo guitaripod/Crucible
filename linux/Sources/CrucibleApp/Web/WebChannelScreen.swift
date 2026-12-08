@@ -34,6 +34,7 @@ final class WebChannelScreen: ScreenView, Reloadable {
     private var channel: WebChannel?
     private var loadTask: Task<Void, Never>?
     private var observer: NSObjectProtocol?
+    private var progressObserver: NSObjectProtocol?
 
     /// `address` is the channel's page ("https://www.youtube.com/@name" or ".../channel/UC…"); `title` shows until the
     /// page has loaded.
@@ -72,10 +73,14 @@ final class WebChannelScreen: ScreenView, Reloadable {
         observer = NotificationCenter.default.addObserver(forName: WebLibrary.didChange, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.libraryChanged() }
         }
+        progressObserver = NotificationCenter.default.addObserver(forName: WebDownloads.progressDidChange, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshCards() }
+        }
     }
 
     isolated deinit {
         if let observer { NotificationCenter.default.removeObserver(observer) }
+        if let progressObserver { NotificationCenter.default.removeObserver(progressObserver) }
         loadTask?.cancel()
     }
 
@@ -188,6 +193,7 @@ final class WebChannelScreen: ScreenView, Reloadable {
         page.setNeedsLayout()
     }
 
+    /// Draws the cards again, as a download on one of them moves.
     private func refreshCards() {
         grid.setItems((listings[tab] ?? []).map { WebCards.card($0, showsChannel: false, inGrid: true, upright: tab == .shorts) })
     }

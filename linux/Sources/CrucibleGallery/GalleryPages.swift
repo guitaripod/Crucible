@@ -68,6 +68,23 @@ enum GalleryFixtures {
                      subtitle: ["Director", "Mara", "Lt. Okafor", "The Keeper", "Writer", "Jonas", "Composer"][index], placeholderSymbol: "person")
         }
 
+    /// Cards with a download in flight over their artwork: one counting itself out with its speed and time left above a
+    /// watch-progress bar, one finishing, and one converting before it can measure itself. Each wears a backdrop of its
+    /// own, so the ring sits on a picture rather than a lettered placeholder.
+    static let downloads: [CardItem] = [
+        download("Hollow Crown", "1 Season", .init(phase: .downloading, fraction: 0.34, detail: "12.4 MiB/s · 00:42 left"), progress: 0.28),
+        download("Northern Lines", "2020", .init(phase: .finishing, fraction: 0.87)),
+        download("Saltwater Kings", "4 Seasons", .init(phase: .converting)),
+    ]
+
+    private static func download(_ title: String, _ subtitle: String, _ download: CardItem.Download, progress: Double? = nil) -> CardItem {
+        var card = poster(title, subtitle, progress: progress)
+        card.id = "download-" + card.id
+        card.artwork = .url(GalleryArt.url("backdrop", card.id))
+        card.download = download
+        return card
+    }
+
     static let episodes: [CardItem] = [
         CardItem(id: "ep1", artwork: .url(GalleryArt.url("backdrop", "orchard-ep1")), title: "1  ·  The First Frost", subtitle: "46m",
                  isWatched: true, isDimmed: true, placeholderSymbol: "tv"),
@@ -87,7 +104,7 @@ enum GalleryFixtures {
         for poster in posters {
             if case .url(let url) = poster.artwork { urls[url] = poster.title }
         }
-        for item in people + episodes {
+        for item in people + episodes + downloads {
             if case .url(let url) = item.artwork { urls[url] = .some(nil) }
         }
         let untitled: String? = nil
@@ -170,7 +187,8 @@ final class GalleryCards: View {
     override init(frame: Rect = .zero) {
         super.init(frame: frame)
         addSubview(page)
-        posters.setItems(Array(GalleryFixtures.posters.prefix(8)) + [CardItem(id: "missing", title: "No Artwork", subtitle: "Placeholder")])
+        posters.setItems(GalleryFixtures.downloads + Array(GalleryFixtures.posters.prefix(8))
+            + [CardItem(id: "missing", title: "No Artwork", subtitle: "Placeholder")])
         episodes.setItems(GalleryFixtures.episodes)
         people.setItems(GalleryFixtures.people)
         page.topInset = Theme.current.metrics.tv(40)

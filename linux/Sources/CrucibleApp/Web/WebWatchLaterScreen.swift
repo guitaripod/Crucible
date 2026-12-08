@@ -44,6 +44,7 @@ final class WebWatchLaterScreen: ScreenView, Reloadable {
     private var undo: [WebEntry] = []
     private var hasRendered = false
     private var observer: NSObjectProtocol?
+    private var progressObserver: NSObjectProtocol?
 
     init(source: Source = .library) {
         self.source = source
@@ -55,12 +56,16 @@ final class WebWatchLaterScreen: ScreenView, Reloadable {
         observer = NotificationCenter.default.addObserver(forName: WebLibrary.didChange, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.libraryChanged() }
         }
+        progressObserver = NotificationCenter.default.addObserver(forName: WebDownloads.progressDidChange, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshCards() }
+        }
         if source == .library { hasLoaded = true }
         render()
     }
 
     isolated deinit {
         if let observer { NotificationCenter.default.removeObserver(observer) }
+        if let progressObserver { NotificationCenter.default.removeObserver(progressObserver) }
         loadTask?.cancel()
     }
 
@@ -192,6 +197,13 @@ final class WebWatchLaterScreen: ScreenView, Reloadable {
             card.detail = [remaining, card.detail].compactMap { $0 }.joined(separator: " · ")
         }
         return card
+    }
+
+    /// Draws the cards again as a download on one of them moves, keeping the guide and its shelves as they are.
+    private func refreshCards() {
+        for section in guide.sections {
+            shelves[section.id]?.setItems(section.items.map { card($0, part: section.part) })
+        }
     }
 
     private func renderChrome() {
