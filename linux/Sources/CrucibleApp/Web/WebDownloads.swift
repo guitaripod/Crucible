@@ -13,6 +13,8 @@ final class WebDownloads {
     static let shared = WebDownloads()
     /// Posted when a download starts, ends or fails.
     static let didChange = Notification.Name("org.guitaripod.Crucible.WebDownloadsDidChange")
+    /// Posted while a download moves on, at most a few times a second, for the thumbnails and the downloads screen.
+    static let progressDidChange = Notification.Name("org.guitaripod.Crucible.WebDownloadsProgressDidChange")
 
     static var downloadTitle: String { String(localized: "Download", comment: "Web video menu: save the video to this computer") }
     static var cancelTitle: String { String(localized: "Cancel Download", comment: "Web video menu") }
@@ -23,10 +25,36 @@ final class WebDownloads {
     static var downloadingTitle: String { String(localized: "Downloading…", comment: "Chip shown while a web video is being saved") }
 
     private var running: [String: Task<Void, Never>] = [:]
+    /// The videos being saved, by their own id, in the order they started.
+    private(set) var runningEntries: [String: WebEntry] = [:]
+    private var startOrder: [String] = []
+    private var lastPosted: [String: Date] = [:]
+    /// How each running download is getting on, by the video's own id.
+    private(set) var progress: [String: DownloadProgress] = [:]
 
     var hasRunning: Bool { !running.isEmpty }
 
     func isRunning(_ id: String) -> Bool { running[id] != nil }
+
+    /// The videos being saved, newest first.
+    var active: [WebEntry] { startOrder.reversed().compactMap { runningEntries[$0] } }
+
+    /// How the download of `id` is getting on, nil when it is not running.
+    func progress(of id: String) -> DownloadProgress? { progress[id] }
+
+    /// Notes how a download is getting on and tells the views, often enough to move a bar smoothly without a redraw for
+    /// every line yt-dlp prints.
+    private func note(_ update: DownloadProgress, for id: String) {
+        let previous = progress[id]
+        guard previous != update else { return }
+        progress[id] = update
+        let changedPhase = previous?.phase != update.phase
+        let finished = update.fraction == 1 && previous?.fraction != 1
+        let now = Date()
+        if !changedPhase, !finished, let last = lastPosted[id], now.timeIntervalSince(last) < 0.2 { return }
+        lastPosted[id] = now
+        NotificationCenter.default.post(name: Self.progressDidChange, object: nil)
+    }
 
     /// Crucible's folder in the viewer's Videos folder, as `user-dirs.dirs` names it.
     static var folder: URL {
@@ -45,15 +73,25 @@ final class WebDownloads {
     func start(_ entry: WebEntry, in window: Window?) {
         guard running[entry.id] == nil, WebService.shared.library.download(of: entry.id) == nil else { return }
         let folder = Self.folder
+        runningEntries[entry.id] = entry
+        startOrder.removeAll { $0 == entry.id }
+        startOrder.append(entry.id)
+        progress[entry.id] = DownloadProgress(phase: .downloading)
         running[entry.id] = Task { [weak self, weak window] in
             let outcome: Result<String, any Error>
             do {
-                outcome = .success(try await WebService.shared.download(entry.url, into: folder))
+                outcome = .success(try await WebService.shared.download(entry.url, into: folder) { [weak self] update in
+                    Task { @MainActor in self?.note(update, for: entry.id) }
+                })
             } catch {
                 outcome = .failure(error)
             }
             guard let self else { return }
             self.running[entry.id] = nil
+            self.runningEntries[entry.id] = nil
+            self.startOrder.removeAll { $0 == entry.id }
+            self.progress[entry.id] = nil
+            self.lastPosted[entry.id] = nil
             switch outcome {
             case .success(let path):
                 WebService.shared.library.noteDownload(WebDownload(entry: entry, path: path))
@@ -67,8 +105,10 @@ final class WebDownloads {
             case .failure:
                 break
             }
+            NotificationCenter.default.post(name: Self.progressDidChange, object: nil)
             NotificationCenter.default.post(name: Self.didChange, object: nil)
         }
+        NotificationCenter.default.post(name: Self.progressDidChange, object: nil)
         NotificationCenter.default.post(name: Self.didChange, object: nil)
     }
 

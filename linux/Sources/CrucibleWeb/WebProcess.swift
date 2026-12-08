@@ -24,13 +24,15 @@ package enum WebProcess {
     }
 
     /// Runs `executable` with `arguments` and waits for it to end. A cancelled task or a command still running after
-    /// `timeout` is terminated, and killed should it ignore that.
-    package static func run(_ executable: URL, arguments: [String], timeout: Duration = .seconds(60)) async throws -> Output {
+    /// `timeout` is terminated, and killed should it ignore that. `onLine` hears the command's standard output line by
+    /// line as it arrives, on the thread reading it, for a program that reports its progress.
+    package static func run(_ executable: URL, arguments: [String], timeout: Duration = .seconds(60),
+                            onLine: (@Sendable (String) -> Void)? = nil) async throws -> Output {
         let job = Job()
         let output: Output = try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 threads.async {
-                    continuation.resume(with: Result { try job.run(executable, arguments: arguments, timeout: timeout) })
+                    continuation.resume(with: Result { try job.run(executable, arguments: arguments, timeout: timeout, onLine: onLine) })
                 }
             }
         } onCancel: {
@@ -51,7 +53,7 @@ private final class Job: @unchecked Sendable {
     private var stopped = false
     private var timedOut = false
 
-    func run(_ executable: URL, arguments: [String], timeout: Duration) throws -> WebProcess.Output {
+    func run(_ executable: URL, arguments: [String], timeout: Duration, onLine: (@Sendable (String) -> Void)? = nil) throws -> WebProcess.Output {
         let process = Process()
         process.executableURL = executable
         process.arguments = arguments
@@ -62,7 +64,7 @@ private final class Job: @unchecked Sendable {
         let errors = Collected()
         let reading = DispatchGroup()
         WebProcess.threads.async(group: reading) { errors.data = pipes.error.fileHandleForReading.readDataToEndOfFile() }
-        let written = pipes.output.fileHandleForReading.readDataToEndOfFile()
+        let written = read(pipes.output.fileHandleForReading, onLine: onLine)
         reading.wait()
         process.waitUntilExit()
         expiry.cancel()
@@ -75,6 +77,26 @@ private final class Job: @unchecked Sendable {
         if ranOut { throw WebProcess.Failure.timedOut }
         return WebProcess.Output(status: process.terminationStatus, standardOutput: written,
                                  standardError: String(decoding: errors.data, as: UTF8.self))
+    }
+
+    /// Reads a pipe to its end, keeping everything it said and handing out its lines as they arrive.
+    private func read(_ handle: FileHandle, onLine: (@Sendable (String) -> Void)?) -> Data {
+        var all = Data()
+        var pending = Data()
+        while true {
+            let chunk = handle.availableData
+            if chunk.isEmpty { break }
+            all.append(chunk)
+            guard let onLine else { continue }
+            pending.append(chunk)
+            while let newline = pending.firstIndex(of: 0x0A) {
+                let line = Data(pending[pending.startIndex..<newline])
+                pending = Data(pending[pending.index(after: newline)...])
+                if let text = String(data: line, encoding: .utf8) { onLine(text) }
+            }
+        }
+        if let onLine, !pending.isEmpty, let text = String(data: pending, encoding: .utf8) { onLine(text) }
+        return all
     }
 
     /// Makes the pipes and starts the process under the lock every spawn shares.

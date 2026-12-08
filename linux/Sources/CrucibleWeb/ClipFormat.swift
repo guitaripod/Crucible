@@ -17,6 +17,7 @@ package enum ClipFormat {
         var width: Int?
         var height: Int?
         var frameRate: String?
+        var duration: Double?
         var audioCodec: String?
         var audioChannels: Int?
         var subtitles: Int
@@ -47,8 +48,9 @@ package enum ClipFormat {
     }
 
     /// Rewrites the file at `path` as a compatible MP4 and returns its path, the same one when the tools are missing or
-    /// the re-encode failed, so a download is never lost to a format the viewer did not ask about.
-    package static func makeCompatible(_ path: String) async -> String {
+    /// the re-encode failed, so a download is never lost to a format the viewer did not ask about. `progress` hears how
+    /// far a re-encode has got; a remux is over before a percentage would mean anything.
+    package static func makeCompatible(_ path: String, progress: (@Sendable (DownloadProgress) -> Void)? = nil) async -> String {
         guard let ffmpeg = locate("ffmpeg"), let ffprobe = locate("ffprobe") else { return path }
         let source = URL(fileURLWithPath: path)
         guard FileManager.default.fileExists(atPath: source.path) else { return path }
@@ -56,7 +58,8 @@ package enum ClipFormat {
         if probed.isCompliant {
             return await remux(ffmpeg, source, probed) ?? path
         }
-        return await rewrite(ffmpeg, source, probed) ?? path
+        progress?(DownloadProgress(phase: .converting))
+        return await rewrite(ffmpeg, source, probed, progress: progress) ?? path
     }
 
     /// The directory of the tools that ship with most systems, then `PATH`.
@@ -75,12 +78,14 @@ package enum ClipFormat {
 
     private static func probe(_ ffprobe: URL, _ file: URL) async -> Probed? {
         let arguments = ["-v", "error", "-print_format", "json", "-show_entries",
-                         "stream=codec_type,codec_name,pix_fmt,color_range,width,height,avg_frame_rate,channels",
+                         "stream=codec_type,codec_name,pix_fmt,color_range,width,height,avg_frame_rate,channels:format=duration",
                          file.path]
         guard let output = try? await WebProcess.run(ffprobe, arguments: arguments, timeout: .seconds(60)),
               output.status == 0,
               let json = try? JSONSerialization.jsonObject(with: output.standardOutput) as? [String: Any] else { return nil }
         var probed = Probed(subtitles: 0)
+        let format = json["format"] as? [String: Any]
+        probed.duration = (format?["duration"] as? NSNumber)?.doubleValue ?? (format?["duration"] as? String).flatMap(Double.init)
         for stream in json["streams"] as? [[String: Any]] ?? [] {
             switch stream["codec_type"] as? String {
             case "video" where probed.videoCodec == nil:
@@ -120,7 +125,7 @@ package enum ClipFormat {
 
     /// A file whose picture or sound the format does not accept: re-encoded the way `clip-to-twitter` re-encodes a
     /// capture, keeping the chapters, the metadata and the subtitles, which MP4 carries as mov_text.
-    private static func rewrite(_ ffmpeg: URL, _ source: URL, _ probed: Probed) async -> String? {
+    private static func rewrite(_ ffmpeg: URL, _ source: URL, _ probed: Probed, progress: (@Sendable (DownloadProgress) -> Void)?) async -> String? {
         let destination = destination(for: source)
         let written = temporary(beside: destination)
         var arguments = ["-y", "-hide_banner", "-loglevel", "error", "-i", source.path]
@@ -148,8 +153,17 @@ package enum ClipFormat {
             }
         }
         if probed.subtitles > 0 { arguments += ["-map", "0:s?", "-c:s", "mov_text"] }
-        arguments += ["-map_chapters", "0", "-map_metadata", "0", "-movflags", "+faststart", written.path]
-        return await finish(ffmpeg, arguments, written: written, destination: destination, replacing: source)
+        arguments += ["-map_chapters", "0", "-map_metadata", "0", "-movflags", "+faststart"]
+        if progress != nil { arguments += ["-progress", "pipe:1", "-nostats"] }
+        arguments.append(written.path)
+        var onLine: (@Sendable (String) -> Void)?
+        if let progress {
+            let duration = probed.duration
+            onLine = { line in
+                if let update = DownloadProgress(ffmpegLine: line, duration: duration) { progress(update) }
+            }
+        }
+        return await finish(ffmpeg, arguments, written: written, destination: destination, replacing: source, onLine: onLine)
     }
 
     /// A file the tools write before it takes the download's name, so an interrupted run leaves the download as it was.
@@ -157,8 +171,9 @@ package enum ClipFormat {
         destination.deletingLastPathComponent().appendingPathComponent(".\(destination.deletingPathExtension().lastPathComponent).clip.mp4")
     }
 
-    private static func finish(_ ffmpeg: URL, _ arguments: [String], written: URL, destination: URL, replacing source: URL) async -> String? {
-        guard let output = try? await WebProcess.run(ffmpeg, arguments: arguments, timeout: .seconds(6 * 3600)),
+    private static func finish(_ ffmpeg: URL, _ arguments: [String], written: URL, destination: URL, replacing source: URL,
+                               onLine: (@Sendable (String) -> Void)? = nil) async -> String? {
+        guard let output = try? await WebProcess.run(ffmpeg, arguments: arguments, timeout: .seconds(6 * 3600), onLine: onLine),
               output.status == 0,
               FileManager.default.fileExists(atPath: written.path) else {
             try? FileManager.default.removeItem(at: written)

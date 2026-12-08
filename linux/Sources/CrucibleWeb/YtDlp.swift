@@ -93,23 +93,35 @@ package struct YtDlp: Sendable {
     /// an MP4 is asked for first, so the file plays everywhere and uploads to X; a video no site offers that way is
     /// re-encoded by `ClipFormat`. A download does not take one of the few places kept for questions, which it would hold
     /// for as long as it runs.
-    package func download(_ address: String, maximumHeight: Int?, into folder: URL) async throws -> String {
+    package func download(_ address: String, maximumHeight: Int?, into folder: URL,
+                          progress: (@Sendable (DownloadProgress) -> Void)? = nil) async throws -> String {
         let template = folder.appendingPathComponent("%(title).150B [%(id)s].%(ext)s").path
         let quality = ["bv*[vcodec^=avc1]+ba[acodec^=mp4a]", "bv*[ext=mp4]+ba[ext=m4a]", "b[ext=mp4]", "bv*+ba/b"]
             .joined(separator: "/")
         var arguments = ["--no-playlist", "--quiet", "--print", "after_move:filepath", "-f", quality,
                          "--embed-chapters", "--embed-metadata", "--embed-subs", "--sub-langs", "all,-live_chat", "--no-overwrites", "-o", template]
         if let maximumHeight { arguments += ["-S", "res:\(maximumHeight)"] }
-        let output = try await run(arguments + ["--", address], timeout: .seconds(6 * 3600), gated: false)
+        var onLine: (@Sendable (String) -> Void)?
+        if let progress {
+            onLine = { line in
+                if let update = DownloadProgress(ytDlpLine: line) { progress(update) }
+            }
+        }
+        if progress != nil {
+            arguments += ["--newline", "--progress", "--progress-template",
+                          "download:@crucible %(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s"]
+        }
+        let output = try await run(arguments + ["--", address], timeout: .seconds(6 * 3600), gated: false, onLine: onLine)
         let path = String(decoding: output, as: UTF8.self).split(separator: "\n").last.map(String.init) ?? ""
         guard !path.isEmpty else { throw YtDlpError.malformed }
-        return await ClipFormat.makeCompatible(path)
+        return await ClipFormat.makeCompatible(path, progress: progress)
     }
 
     /// Runs yt-dlp with `arguments` and returns what it printed, or the reason it gave for failing.
     /// A browser whose cookies cannot be read on this machine (not installed, or its store locked) does not stop playback:
     /// the run goes again as a guest.
-    private func run(_ arguments: [String], timeout: Duration, signedIn: Bool = true, gated: Bool = true) async throws -> Data {
+    private func run(_ arguments: [String], timeout: Duration, signedIn: Bool = true, gated: Bool = true,
+                     onLine: (@Sendable (String) -> Void)? = nil) async throws -> Data {
         var full = ["--no-warnings", "--no-progress", "--socket-timeout", "20"]
         let cookies = signedIn ? cookiesBrowser.flatMap { YtDlp.cookiesArgument(for: $0) } : nil
         if let cookies { full += ["--cookies-from-browser", cookies] }
@@ -117,7 +129,7 @@ package struct YtDlp: Sendable {
         if gated { await YtDlpGate.shared.enter() }
         let outcome: Result<WebProcess.Output, any Error>
         do {
-            outcome = .success(try await WebProcess.run(executable, arguments: full, timeout: timeout))
+            outcome = .success(try await WebProcess.run(executable, arguments: full, timeout: timeout, onLine: onLine))
         } catch {
             outcome = .failure(error)
         }
@@ -126,7 +138,7 @@ package struct YtDlp: Sendable {
         case .success(let output):
             guard output.status == 0 else {
                 let error = YtDlpError(standardError: output.standardError)
-                if case .cookiesUnreadable = error, cookies != nil { return try await run(arguments, timeout: timeout, signedIn: false, gated: gated) }
+                if case .cookiesUnreadable = error, cookies != nil { return try await run(arguments, timeout: timeout, signedIn: false, gated: gated, onLine: onLine) }
                 throw error
             }
             return output.standardOutput

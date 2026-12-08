@@ -102,10 +102,11 @@ final class WebService {
     }
 
     /// Saves the video at `address` into `folder`, within the quality the viewer set, and returns the file's path.
-    func download(_ address: String, into folder: URL) async throws -> String {
+    /// `progress` hears how it is getting on, from yt-dlp's first byte to ffmpeg's last frame.
+    func download(_ address: String, into folder: URL, progress: (@Sendable (DownloadProgress) -> Void)? = nil) async throws -> String {
         let tool = try tool()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        return try await tool.download(address, maximumHeight: WebSettings.quality.maximumHeight, into: folder)
+        return try await tool.download(address, maximumHeight: WebSettings.quality.maximumHeight, into: folder, progress: progress)
     }
 
     // MARK: The subscriptions feed
