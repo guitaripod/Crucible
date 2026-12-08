@@ -221,6 +221,8 @@ package struct WebSubtitle: Sendable, Equatable, Identifiable {
     package let isAutomatic: Bool
     /// An automatic track in the language the video is spoken in, not a machine translation of it.
     package let isOriginal: Bool
+    /// Whether the track is a live caption playlist of HLS segments rather than one file.
+    package let isLive: Bool
 
     package var id: String { (isAutomatic ? "auto:" : "sub:") + language }
 
@@ -241,17 +243,27 @@ package struct WebSubtitle: Sendable, Equatable, Identifiable {
     private static let readable = ["srt", "vtt", "ass"]
 
     /// One track per language from yt-dlp's lists: the publisher's own first, then the automatic ones, each in the first
-    /// format mpv reads; a publisher's track hides the automatic one of the same language.
-    static func list(manual: [String: [Source]], automatic: [String: [Source]], spoken: String?) -> [WebSubtitle] {
+    /// format mpv reads; a publisher's track hides the automatic one of the same language. A live broadcast's caption
+    /// playlist is taken only when asked for, in the format its own source names.
+    static func list(manual: [String: [Source]], automatic: [String: [Source]], spoken: String?, live: Bool = false) -> [WebSubtitle] {
         func track(_ language: String, _ sources: [Source], automatic: Bool) -> WebSubtitle? {
-            let whole = sources.filter { $0.url != nil && $0.transport?.hasPrefix("m3u8") != true }
-            for format in readable {
-                guard let source = whole.first(where: { $0.ext == format }), let url = source.url else { continue }
-                let original = automatic && (language.hasSuffix("-orig") || language == spoken)
-                return WebSubtitle(language: language.replacingOccurrences(of: "-orig", with: ""), name: source.name, url: url, format: format,
-                                   isAutomatic: automatic, isOriginal: original)
+            let whole = sources.filter { $0.url != nil }
+            var chosen: (source: Source, format: String, isLive: Bool)?
+            if live, let source = whole.first(where: { $0.transport?.hasPrefix("m3u8") == true }), let format = source.ext {
+                chosen = (source, format, true)
+            } else {
+                let files = whole.filter { $0.transport?.hasPrefix("m3u8") != true }
+                for format in readable {
+                    if let source = files.first(where: { $0.ext == format }) {
+                        chosen = (source, format, false)
+                        break
+                    }
+                }
             }
-            return nil
+            guard let chosen, let url = chosen.source.url else { return nil }
+            let original = automatic && (language.hasSuffix("-orig") || language == spoken || (chosen.isLive && spoken == nil))
+            return WebSubtitle(language: language.replacingOccurrences(of: "-orig", with: ""), name: chosen.source.name, url: url,
+                               format: chosen.format, isAutomatic: automatic, isOriginal: original, isLive: chosen.isLive)
         }
         let written = manual.keys.sorted().filter { $0 != "live_chat" }.compactMap { track($0, manual[$0] ?? [], automatic: false) }
         let taken = Set(written.map(\.language))

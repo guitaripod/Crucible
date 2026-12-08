@@ -355,3 +355,25 @@ bool kiln_video_get_property(kiln_video *v, const char *name, char *value, size_
     mpv_free(text);
     return true;
 }
+
+bool kiln_video_get_cache_timestamps(kiln_video *v, double *end, double *timestamp) {
+    mpv_node node;
+    if (mpv_get_property(v->mpv, "demuxer-cache-state", MPV_FORMAT_NODE, &node) < 0) return false;
+    bool found_end = false, found_timestamp = false;
+    if (node.format == MPV_FORMAT_NODE_MAP && node.u.list) {
+        for (int i = 0; i < node.u.list->num; i++) {
+            const char *key = node.u.list->keys[i];
+            mpv_node *value = &node.u.list->values[i];
+            if (!key || value->format != MPV_FORMAT_DOUBLE) continue;
+            if (strcmp(key, "cache-end") == 0) {
+                *end = value->u.double_;
+                found_end = true;
+            } else if (strcmp(key, "debug-ts-last") == 0) {
+                *timestamp = value->u.double_;
+                found_timestamp = true;
+            }
+        }
+    }
+    mpv_free_node_contents(&node);
+    return found_end && found_timestamp;
+}

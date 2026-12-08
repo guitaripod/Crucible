@@ -63,5 +63,8 @@ void kiln_video_set_property_async(kiln_video *video, const char *name, const ch
 void kiln_video_command_async(kiln_video *video, const char **arguments);
 /** Reads an mpv property as text into `value` (`size` bytes); false when mpv has no such property now. */
 bool kiln_video_get_property(kiln_video *video, const char *name, char *value, size_t size);
+/** The mpv demuxer cache's end and the last timestamp it demuxed, in seconds on the stream's clock; false when mpv has
+ * neither now (no cache, or a file that ended). */
+bool kiln_video_get_cache_timestamps(kiln_video *video, double *end, double *timestamp);
 
 #endif

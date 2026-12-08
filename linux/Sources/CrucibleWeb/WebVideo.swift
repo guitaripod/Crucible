@@ -102,7 +102,7 @@ package struct WebVideo: Sendable, Decodable {
         storyboards = every.compactMap(WebStoryboard.init).sorted { $0.width < $1.width }
         let manual = ((try? container.decodeIfPresent([String: [WebSubtitle.Source]].self, forKey: .subtitles)) ?? nil) ?? [:]
         let automatic = ((try? container.decodeIfPresent([String: [WebSubtitle.Source]].self, forKey: .automaticCaptions)) ?? nil) ?? [:]
-        subtitles = WebSubtitle.list(manual: manual, automatic: automatic, spoken: language)
+        subtitles = WebSubtitle.list(manual: manual, automatic: automatic, spoken: language, live: liveStatus == .live)
         heatmap = ((try? container.decodeIfPresent([WebHeat].self, forKey: .heatmap)) ?? nil) ?? []
         comments = ((try? container.decodeIfPresent([Lossy<WebComment>].self, forKey: .comments)) ?? nil)?.compactMap(\.value) ?? []
     }

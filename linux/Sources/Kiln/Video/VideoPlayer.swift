@@ -120,6 +120,17 @@ public final class VideoPlayer {
         return value.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }
     }
 
+    /// The end of mpv's demuxer cache and the last timestamp it demuxed, in seconds on the stream's own clock. An external
+    /// subtitle's timestamps share that clock rather than starting at zero, so `timestamp - end` is the offset a cue must
+    /// have subtracted from its times to sit on the player's timeline. Nil when mpv reports neither, or either is not
+    /// finite, which it leaves holding a live broadcast's cache.
+    public var cacheTimestamps: (end: Double, timestamp: Double)? {
+        var end: Double = 0
+        var timestamp: Double = 0
+        guard kiln_video_get_cache_timestamps(handle, &end, &timestamp), end.isFinite, timestamp.isFinite else { return nil }
+        return (end, timestamp)
+    }
+
     /// How many tracks of `type` ("video", "audio" or "sub") the open file carries itself, leaving out subtitles added beside it.
     public func fileTrackCount(_ type: String) -> Int {
         let count = get("track-list/count").flatMap(Int.init) ?? 0

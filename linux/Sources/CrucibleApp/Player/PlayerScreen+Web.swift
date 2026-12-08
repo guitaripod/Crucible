@@ -51,6 +51,11 @@ final class WebSession {
     var poster: ArtworkView?
     var sponsorTask: Task<Void, Never>?
     var subtitleTask: Task<Void, Never>?
+    /// The loader following a broadcast's caption playlist, when the chosen subtitle is one.
+    var liveCaptions: WebLiveCaptions?
+    /// The file the live caption document was last written to, and whether mpv has it added.
+    var liveCaptionFile: URL?
+    var liveCaptionAdded = false
     /// How far playback trails a broadcast's live edge, across the pauses and the seeks since it last went live.
     var liveRewind = WebLiveRewind()
     /// Whether a broadcast whose stream stopped has already been asked of again, so a failing one cannot ask forever.
@@ -138,9 +143,15 @@ extension PlayerScreen {
     /// quality or language, a retry) keep those.
     func openWeb(_ video: WebVideo, at requested: Double?, paused: Bool) {
         guard let web else { return }
-        let changed = web.video?.id != video.id || web.video?.liveStatus != video.liveStatus
+        let differentVideo = web.video?.id != video.id
+        let changed = differentVideo || web.video?.liveStatus != video.liveStatus
+        if differentVideo { stopLiveSubtitle() }
+        if changed || video.isLive {
+            let chosen = differentVideo ? nil : web.chosenSubtitle.flatMap { web.subtitles.indices.contains($0 - 1) ? web.subtitles[$0 - 1].id : nil }
+            web.subtitles = video.subtitles.filter { !$0.isAutomatic || $0.isOriginal || $0.isLive }
+            web.chosenSubtitle = chosen.flatMap { id in web.subtitles.firstIndex(where: { $0.id == id }).map { $0 + 1 } }
+        }
         if changed {
-            web.subtitles = video.subtitles.filter { !$0.isAutomatic || $0.isOriginal }
             web.sponsorTask?.cancel()
             web.sponsor = []
             segments = []
@@ -238,7 +249,10 @@ extension PlayerScreen {
     func settleWebTracks() {
         web?.isReplacing = false
         guard let web, let video = web.video, let selection = web.selection else { return }
-        if video.isLive { web.liveEndedRefresh = false }
+        if video.isLive {
+            web.liveEndedRefresh = false
+            web.liveCaptionAdded = false
+        }
         if selection.video == nil { revealPicture() }
         showWebSubtitle()
         guard let measured = player?.get("container-fps").flatMap(Double.init), measured > 0, let declared = selection.video?.frameRate,
@@ -453,10 +467,16 @@ extension PlayerScreen {
         guard let web, let video = web.video else { return }
         web.subtitleTask?.cancel()
         guard let id = web.chosenSubtitle, web.subtitles.indices.contains(id - 1) else {
+            stopLiveSubtitle()
             player?.setSubtitleTrack(nil)
             return
         }
         let subtitle = web.subtitles[id - 1]
+        guard !subtitle.isLive else {
+            showLiveSubtitle(subtitle, of: video)
+            return
+        }
+        stopLiveSubtitle()
         web.subtitleTask = Task { [weak self] in
             let file = await WebService.shared.subtitleFile(subtitle, of: video)
             guard let self, !Task.isCancelled, !self.closed, self.web?.chosenSubtitle == id else { return }
@@ -467,6 +487,63 @@ extension PlayerScreen {
             }
             self.player?.command(["sub-add", file.path, "cached", Self.languageName(subtitle.language) ?? subtitle.language, subtitle.language])
         }
+    }
+
+    // MARK: Live captions
+
+    /// Shows a broadcast's caption playlist: a loader follows the playlist and mpv is handed the document it writes, so
+    /// the captions keep arriving as the broadcast goes on. An already loaded track is added again after a player reload.
+    private func showLiveSubtitle(_ subtitle: WebSubtitle, of video: WebVideo) {
+        guard let web else { return }
+        if let loader = web.liveCaptions, loader.track.url == subtitle.url {
+            if !web.liveCaptionAdded, let file = web.liveCaptionFile { addLiveCaption(file, of: subtitle) }
+            return
+        }
+        web.liveCaptions?.stop()
+        let loader = WebLiveCaptions(track: subtitle, of: video)
+        loader.cache = { [weak self] in self?.player?.cacheTimestamps }
+        loader.onChange = { [weak self, weak loader] file in
+            self?.liveCaptionChanged(file, of: subtitle, from: loader)
+        }
+        loader.onFailure = { [weak self] in
+            self?.say(String(localized: "Those subtitles couldn’t be loaded", comment: "Player message: a web video's subtitle file failed to download"),
+                     symbol: "captions.bubble")
+        }
+        web.liveCaptions = loader
+        web.liveCaptionFile = nil
+        web.liveCaptionAdded = false
+        loader.start()
+    }
+
+    /// A live caption document was written: mpv adds it the first time and reloads it as it changes, unless the viewer
+    /// has chosen another track or a newer loader has taken this one's place.
+    private func liveCaptionChanged(_ file: URL, of subtitle: WebSubtitle, from loader: WebLiveCaptions?) {
+        guard let web, let loader, web.liveCaptions === loader,
+              let index = web.subtitles.firstIndex(where: { $0.id == subtitle.id }), web.chosenSubtitle == index + 1
+        else { return }
+        guard web.liveCaptionAdded else {
+            addLiveCaption(file, of: subtitle)
+            return
+        }
+        player?.commandLater(["sub-reload"])
+        web.liveCaptionFile = file
+    }
+
+    /// Hands mpv a live caption file as the chosen subtitle, which it then reloads as the broadcast writes more.
+    private func addLiveCaption(_ file: URL, of subtitle: WebSubtitle) {
+        guard let web, let player,
+              player.command(["sub-add", file.path, "select", Self.languageName(subtitle.language) ?? subtitle.language, subtitle.language]) == 0
+        else { return }
+        web.liveCaptionAdded = true
+        web.liveCaptionFile = file
+    }
+
+    /// Stops following a broadcast's caption playlist and forgets the file it wrote.
+    private func stopLiveSubtitle() {
+        web?.liveCaptions?.stop()
+        web?.liveCaptions = nil
+        web?.liveCaptionFile = nil
+        web?.liveCaptionAdded = false
     }
 
     /// Plays on in `quality`, or in what the picker chooses with nil.
@@ -578,6 +655,7 @@ extension PlayerScreen {
         web.sponsorTask?.cancel()
         web.subtitleTask?.cancel()
         web.loadTask?.cancel()
+        stopLiveSubtitle()
         saveWebProgress(force: true)
         web.report?.finish(position: position, duration: duration)
         web.report = nil

@@ -362,6 +362,7 @@ final class WebWatchPanels {
     /// The captions a transcript reads: the publisher's own in the video's language, else the automatic one in it, else
     /// whatever the video has.
     private static func transcriptTrack(of video: WebVideo) -> WebSubtitle? {
+        guard !video.isLive else { return nil }
         let spoken = video.language
         return video.subtitles.first { !$0.isAutomatic && $0.language == spoken }
             ?? video.subtitles.first { $0.isAutomatic && $0.isOriginal }
