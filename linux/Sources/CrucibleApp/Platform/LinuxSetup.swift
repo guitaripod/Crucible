@@ -59,7 +59,7 @@ enum LinuxSetup {
     }
 }
 
-/// Opens links in the desktop's browser.
+/// Opens links in the desktop's browser and folders in its file manager.
 enum Browser {
     /// `CRUCIBLE_NO_BROWSER=1` (headless tests) logs the link instead of opening it.
     static func open(_ url: URL) {

@@ -17,6 +17,7 @@ final class WebDownloads {
     static var downloadTitle: String { String(localized: "Download", comment: "Web video menu: save the video to this computer") }
     static var cancelTitle: String { String(localized: "Cancel Download", comment: "Web video menu") }
     static var deleteTitle: String { String(localized: "Delete Download", comment: "Web video menu: remove the saved file") }
+    static var openFolderTitle: String { String(localized: "Open Directory", comment: "Web video menu: show the saved file in the file manager") }
     static var listTitle: String { String(localized: "Downloads", comment: "The list of web videos saved to this computer") }
     static var downloadingTitle: String { String(localized: "Downloading…", comment: "Chip shown while a web video is being saved") }
 
@@ -80,5 +81,11 @@ final class WebDownloads {
         try? FileManager.default.removeItem(atPath: download.path)
         WebService.shared.library.forgetDownload(id)
         NotificationCenter.default.post(name: Self.didChange, object: nil)
+    }
+
+    /// Shows a downloaded video's file in the desktop's file manager.
+    func reveal(_ id: String) {
+        guard let download = WebService.shared.library.download(of: id) else { return }
+        Browser.open(URL(fileURLWithPath: download.path).deletingLastPathComponent())
     }
 }
