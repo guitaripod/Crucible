@@ -97,6 +97,7 @@ extension PlayerScreen {
         if !web.liveChatResizing {
             web.liveChatResizing = true
             panel.isResizing = true
+            liveChatPlacementBeforeDrag = web.liveChatSettings.placement
             switch place {
             case .left, .right: web.liveChatSettings.placement = .beside
             case .above:
@@ -128,6 +129,10 @@ extension PlayerScreen {
     /// the window as it moves.
     func finishLiveChatResize() {
         guard let web, let panel = web.liveChat, web.liveChatResizing else { return }
+        if liveChatPlacementBeforeDrag == .automatic, let place = web.liveChatPlace, place == .left || place == .right {
+            web.liveChatSettings.placement = .automatic
+        }
+        liveChatPlacementBeforeDrag = nil
         WebSettings.liveChatSettings = web.liveChatSettings
         web.liveChatResizing = false
         panel.isResizing = false

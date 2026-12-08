@@ -128,6 +128,8 @@ final class PlayerScreen: View {
     var autoSkipped: Set<SkipMarker> = []
     /// Where a drag along the scrubber began, for Go Back once it is let go.
     var scrubOrigin: Double?
+    /// The live chat's placement before a divider drag, so Automatic stays Automatic after a width drag beside the picture.
+    var liveChatPlacementBeforeDrag: WebLiveChatSettings.Placement?
     /// The drag paused playback, so letting go plays on.
     var scrubResumes = false
     /// The preview still standing in for the picture while a seek is on its way (`StillVeil`).
