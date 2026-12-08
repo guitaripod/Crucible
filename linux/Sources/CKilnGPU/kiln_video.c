@@ -1,6 +1,7 @@
 #include "kiln_video.h"
 #include "kiln_gpu_internal.h"
 
+#include <math.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -353,6 +354,65 @@ bool kiln_video_get_property(kiln_video *v, const char *name, char *value, size_
     if (!text) return false;
     snprintf(value, size, "%s", text);
     mpv_free(text);
+    return true;
+}
+
+/** Splits an astats key (`lavfi.astats.N.Peak_level` or `lavfi.astats.N.RMS_level`) into its 1-based channel and the
+ * field it names; false for any other key. */
+static bool parse_astats_key(const char *key, int *channel, bool *peak) {
+    static const char prefix[] = "lavfi.astats.";
+    if (strncmp(key, prefix, sizeof prefix - 1) != 0) return false;
+    char *end = NULL;
+    long number = strtol(key + sizeof prefix - 1, &end, 10);
+    if (end == key + sizeof prefix - 1 || *end != '.' || number < 1 || number > 8) return false;
+    if (strcmp(end + 1, "Peak_level") == 0) *peak = true;
+    else if (strcmp(end + 1, "RMS_level") == 0) *peak = false;
+    else return false;
+    *channel = (int) number;
+    return true;
+}
+
+/** Fills `peak` and `rms` from what the meter `label` publishes, each at its channel's own index, and returns how many
+ * channels it covers; 0 when that meter is not in the running chain. */
+static int read_meter(kiln_video *v, const char *label, double peak[8], double rms[8]) {
+    char property[64];
+    snprintf(property, sizeof property, "af-metadata/%s", label);
+    mpv_node node;
+    if (mpv_get_property(v->mpv, property, MPV_FORMAT_NODE, &node) < 0) return 0;
+    int channels = 0;
+    if (node.format == MPV_FORMAT_NODE_MAP && node.u.list) {
+        for (int i = 0; i < node.u.list->num; i++) {
+            const char *key = node.u.list->keys[i];
+            mpv_node *value = &node.u.list->values[i];
+            if (!key || value->format != MPV_FORMAT_STRING) continue;
+            int channel = 0;
+            bool is_peak = false;
+            if (!parse_astats_key(key, &channel, &is_peak)) continue;
+            double level = strtod(value->u.string, NULL);
+            if (is_peak) peak[channel - 1] = level;
+            else rms[channel - 1] = level;
+            if (channel > channels) channels = channel;
+        }
+    }
+    mpv_free_node_contents(&node);
+    return channels;
+}
+
+bool kiln_video_audio_levels(kiln_video *v, kiln_audio_levels *levels) {
+    memset(levels, 0, sizeof *levels);
+    double demand_rms[8];
+    for (int i = 0; i < 8; i++) {
+        levels->peak[i] = -INFINITY;
+        levels->rms[i] = -INFINITY;
+        levels->demand[i] = -INFINITY;
+        demand_rms[i] = -INFINITY;
+    }
+    int channels = read_meter(v, "meter", levels->peak, levels->rms);
+    if (channels == 0) return false;
+    levels->available = true;
+    int demanded = read_meter(v, "demand", levels->demand, demand_rms);
+    levels->has_demand = demanded > 0;
+    levels->channels = channels > demanded ? channels : demanded;
     return true;
 }
 

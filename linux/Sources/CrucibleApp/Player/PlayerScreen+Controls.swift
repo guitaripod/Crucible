@@ -296,11 +296,23 @@ extension PlayerScreen {
     }
 
     /// The sound's filters: the dialogue chain, which the player follows with Volume Boost's gain and limiter while it is on.
-    /// Any filter needs the sound decoded, so passthrough to a receiver pauses while one runs.
+    /// Any filter needs the sound decoded, so passthrough to a receiver pauses while one runs, and the meter at the end of
+    /// the chain is one: it runs only where the sound is decoded anyway, so it never takes a bitstream away.
     func applyAudioFilters() {
         guard let player else { return }
         player.audioFilters = dialogue == .off ? [] : [dialogue.filter]
+        player.audioMeter = meterFitsPassthrough(player)
         player.set("audio-spdif", player.filtersSound ? "" : spdifCodecs.joined(separator: ","))
+        syncMasterMeter()
+    }
+
+    /// Whether the master bus can be metered without losing a bitstream: the sound is decoded already for a filter, the
+    /// boost or a sink that passes nothing through, or this file's codec is one the sink does not bitstream (`dts` matches
+    /// `dts-hd`, which mpv passes through as a DTS bitstream too).
+    private func meterFitsPassthrough(_ player: VideoPlayer) -> Bool {
+        if dialogue != .off || volumeBoost || spdifCodecs.isEmpty { return true }
+        guard let codec = player.get("audio-codec-name"), !codec.isEmpty else { return false }
+        return !spdifCodecs.contains { $0 == codec || (codec == "dts" && $0 == "dts-hd") }
     }
 
     // MARK: Picture

@@ -48,6 +48,8 @@ public final class VideoPlayer {
     private var chromaForShrinking: Bool?
     public var onEvent: ((Event) -> Void)?
     public var onFrame: (() -> Void)?
+    /// The selected audio track changed, so its codec may no longer fit the meter's passthrough gate.
+    public var onAudioTrackChanged: (() -> Void)?
 
     private let handle: OpaquePointer
     private let gpu: GPU
@@ -66,6 +68,7 @@ public final class VideoPlayer {
         loop.add(fd: kiln_video_wakeup_fd(handle)) { [weak self] readable in
             if readable { self?.poll() }
         }
+        applyAudioFilters()
     }
 
     /// Plays `url` from `start` seconds, sending `headers` with every request (the Plex token); `options` are mpv options
@@ -237,7 +240,34 @@ public final class VideoPlayer {
     }
 
     /// Whether the sound runs through any filter, so it has to be decoded here rather than passed through to a receiver.
-    public var filtersSound: Bool { !audioFilters.isEmpty || maximumVolume > 100 }
+    public var filtersSound: Bool { !audioFilters.isEmpty || maximumVolume > 100 || audioMeter }
+
+    /// Whether the master bus's level is metered, which the sound has to be decoded for: a bitstream that reaches the
+    /// receiver untouched runs through no filter, so a player that passes this file through would rather leave the meter
+    /// off than take the bitstream away.
+    public var audioMeter: Bool = true {
+        didSet { if audioMeter != oldValue { applyAudioFilters() } }
+    }
+
+    /// The master bus's level as mpv's meters last measured it, nil while no meter runs: no audio filter chain, a
+    /// bitstream passed through untouched, or between files.
+    public func readAudioLevels() -> AudioLevels? {
+        var levels = kiln_audio_levels()
+        guard kiln_video_audio_levels(handle, &levels), levels.available else { return nil }
+        let channels = Int(levels.channels)
+        return AudioLevels(
+            peaks: Self.decibels(levels.peak, channels: channels),
+            rms: Self.decibels(levels.rms, channels: channels),
+            demand: levels.has_demand ? Self.decibels(levels.demand, channels: channels) : []
+        )
+    }
+
+    /// The first `channels` of a C meter's values as floats: a fixed C array arrives in Swift as a tuple.
+    nonisolated static func decibels(_ values: (Double, Double, Double, Double, Double, Double, Double, Double), channels: Int) -> [Float] {
+        withUnsafeBytes(of: values) { buffer in
+            buffer.bindMemory(to: Double.self).prefix(channels).map { Float($0) }
+        }
+    }
 
     /// The volume asked for, in percent, which `state` reports: mpv plays up to 100% of it, the boost's gain the rest.
     private var volume: Double = 100
@@ -308,6 +338,7 @@ public final class VideoPlayer {
     private func filterList(gain: Double) -> String {
         var filters = audioFilters
         if maximumVolume > 100 { filters += Self.boostFilters(gain: gain, outputChannels: outputChannels) }
+        if audioMeter { filters.append(Self.meterFilter) }
         return filters.joined(separator: ",")
     }
 
@@ -317,18 +348,27 @@ public final class VideoPlayer {
 
     nonisolated static func gainText(_ gain: Double) -> String { String(format: "%.4f", gain) }
 
-    /// Volume Boost's filters: a stereo or mono output's downmix, the gain, then a lookahead limiter holding the peaks at
-    /// -1 dBFS with a release that adapts to dense passages, where clipping would flatten the voices and leave their echo as
-    /// loud as they are.
+    /// Volume Boost's filters: a stereo or mono output's downmix, the gain, the meter that shows what the gain asked for,
+    /// then a lookahead limiter holding the peaks at -1 dBFS with a release that adapts to dense passages, where clipping
+    /// would flatten the voices and leave their echo as loud as they are.
     nonisolated static func boostFilters(gain: Double, outputChannels: Int?) -> [String] {
         var filters: [String] = []
         if let outputChannels, (1...2).contains(outputChannels) {
             filters.append("@downmix:lavfi=[aformat=channel_layouts=\(outputChannels == 1 ? "mono" : "mono|stereo")]")
         }
         filters.append("@boost:lavfi=[volume=\(gainText(gain))]")
+        filters.append("@demand:lavfi=[\(meterGraph)]")
         filters.append("@limiter:lavfi=[alimiter=limit=\(limiterCeiling):attack=5:release=150:asc=1:level=0]")
         return filters
     }
+
+    /// The meter that reads the master bus after everything the sound ran through, so a meter shows the level the output
+    /// really leaves at while Volume Boost's limiter holds the peaks back.
+    nonisolated static let meterFilter = "@meter:lavfi=[\(meterGraph)]"
+
+    /// One astats block is exactly 1024 samples, 21.3 ms at 48 kHz: short enough that a peak never hides between two of a
+    /// 60 fps meter's reads, and astats reports a level past 0 dBFS rather than clamping it, so the boost's demand shows.
+    nonisolated static let meterGraph = "asetnsamples=n=1024:p=0,astats=metadata=1:reset=1:measure_perchannel=Peak_level+RMS_level:measure_overall=none"
 
     /// The level the boost's limiter holds the peaks at: -1 dBFS, room for the overshoot between samples.
     nonisolated static let limiterCeiling = 0.891
@@ -336,7 +376,10 @@ public final class VideoPlayer {
     public func setMuted(_ muted: Bool) { set("mute", muted ? "yes" : "no") }
 
     /// Selects audio track `id` (mpv's numbering, from 1), or turns audio off with nil.
-    public func setAudioTrack(_ id: Int?) { set("aid", id.map(String.init) ?? "no") }
+    public func setAudioTrack(_ id: Int?) {
+        set("aid", id.map(String.init) ?? "no")
+        onAudioTrackChanged?()
+    }
 
     /// Selects subtitle track `id` (mpv's numbering), or none.
     public func setSubtitleTrack(_ id: Int?) { set("sid", id.map(String.init) ?? "no") }

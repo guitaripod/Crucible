@@ -46,9 +46,12 @@ struct VideoPlayerTests {
         check.player.seek(to: 0)
         check.player.setPaused(false)
         try check.run { ends == 2 }
+        #expect(check.player.get("af")?.contains("@boost") == true, "the boost was in the chain before it went off")
         check.player.maximumVolume = 100
         #expect(check.player.state.volume == 100, "turning the boost off brings the volume back to 100%")
-        #expect(check.filters { $0.isEmpty } == "", "and takes its gain and limiter away")
+        #expect(check.filters { !$0.contains("@boost") && !$0.contains("@demand") && !$0.contains("@limiter") } != nil,
+                "and takes its gain, demand and limiter away")
+        #expect(check.filters { $0.contains("@meter") } != nil, "leaving the meter in the chain")
         let played = try check.finish()
 
         #expect(played.channels == 2)
@@ -82,6 +85,23 @@ struct VideoPlayerTests {
             #expect(peak <= Float(VideoPlayer.limiterCeiling) + 0.001)
             #expect(peak > Float(VideoPlayer.limiterCeiling) - 0.05)
         }
+    }
+
+    /// A new audio track can carry a codec the old one did not, so the player tells its screen to run the meter's
+    /// passthrough gate again rather than leaving the old answer in place.
+    @MainActor @Test func anAudioTrackSwitchAsksForThePassthroughGateAgain() throws {
+        let check = try PCMCheck()
+        try FloatWAV.write([FloatWAV.tone(amplitudes: [0.1]), FloatWAV.tone(amplitudes: [0.1])], to: check.input)
+        var loaded = false
+        var changes = 0
+        check.player.onEvent = { if case .loaded = $0 { loaded = true } }
+        check.player.onAudioTrackChanged = { changes += 1 }
+        check.player.setPaused(true)
+        check.player.load(check.input)
+        try check.run { loaded }
+        check.player.setAudioTrack(nil)
+        #expect(changes == 1, "selecting another track rechecks the gate")
+        check.player.shutDown()
     }
 
     /// A volume change past 100% moves the running filter's gain without rebuilding mpv's filters, so the list keeps the

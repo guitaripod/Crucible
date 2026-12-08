@@ -309,8 +309,10 @@ final class PlayerScreen: View {
             view.frame = bounds
             self.player = player
             videoView = view
+            transport.audioLevels = { [weak player] in player?.readAudioLevels() }
             player.onStateChange = { [weak self] state in self?.stateChanged(state) }
             player.onEvent = { [weak self] event in self?.handle(event) }
+            player.onAudioTrackChanged = { [weak self] in self?.recheckAudioPassthrough() }
             pacePlayheadReports()
             window.onDisplayColorChange = { [weak self] _ in self?.applyDisplay() }
             window.onOutputChange = { [weak self] _ in self?.displayChanged() }
@@ -483,6 +485,7 @@ final class PlayerScreen: View {
         switch event {
         case .loaded:
             settleFileTracks()
+            recheckAudioPassthrough()
         case .seeked:
             seekVeil?.lift()
             stills?.titleSeeks(false)
@@ -539,6 +542,25 @@ final class PlayerScreen: View {
     }
 
     // MARK: Chrome
+
+    /// Reapplies the sound's filters when the audio codec that decides whether the meter may run may have changed: mpv only
+    /// knows a file's codec once it opens it, and a switch of track can move between a bitstream and one the receiver
+    /// cannot take, so the meter's passthrough gate has to run again.
+    private func recheckAudioPassthrough() {
+        applyAudioFilters()
+    }
+
+    /// Keeps the desk's meter in step with the chain: the player knows whether it meters the master bus at all and how far
+    /// its volume may go, so the transport never has to guess whether a bitstream runs straight to a receiver or whether
+    /// Volume Boost's over-zone belongs on screen.
+    func syncMasterMeter() {
+        guard let player else {
+            transport.showsMasterMeter = false
+            return
+        }
+        transport.showsMasterMeter = player.audioMeter
+        transport.updateSound(volume: player.state.volume, muted: player.state.isMuted, maximum: player.maximumVolume)
+    }
 
     /// Whether the transport is showing or on its way in.
     var chromeShown: Bool { chrome.target > 0.5 }

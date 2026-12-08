@@ -67,4 +67,20 @@ bool kiln_video_get_property(kiln_video *video, const char *name, char *value, s
  * neither now (no cache, or a file that ended). */
 bool kiln_video_get_cache_timestamps(kiln_video *video, double *end, double *timestamp);
 
+/** The level of Kiln's master audio bus as the two meters labelled `meter` and `demand` last published it: each channel's
+ * loudest sample and RMS in dBFS, silence reading as -infinity, and what Volume Boost asked for ahead of its limiter,
+ * which passes 0 dBFS. `channels` is the highest number either meter published, and channels past 8 are dropped. */
+typedef struct {
+    bool available;
+    bool has_demand;
+    int channels;
+    double peak[8];
+    double rms[8];
+    double demand[8];
+} kiln_audio_levels;
+
+/** Reads what the master bus's meters last published into `levels`; false when no meter runs, which is the case with no
+ * audio filter chain, with a bitstream passed through untouched, and between files. */
+bool kiln_video_audio_levels(kiln_video *video, kiln_audio_levels *levels);
+
 #endif

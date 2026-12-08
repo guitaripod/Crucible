@@ -128,6 +128,19 @@ final class TransportView: View {
     /// A press, scrub or volume drag ended, with whether the pointer is still over the transport, for the rest to start
     /// over from the release.
     var onInteractionEnded: ((Bool) -> Void)?
+    /// The master bus's latest measurement, polled while the meter animates; nil when the chain measures nothing.
+    var audioLevels: (() -> AudioLevels?)?
+    /// Whether the player meters its master bus at all: a bitstream a receiver decodes runs through no filter, so there is
+    /// nothing to draw and the desk's volume row stays exactly as it was without a meter.
+    var showsMasterMeter = false {
+        didSet {
+            guard showsMasterMeter != oldValue else { return }
+            if !showsMasterMeter { meter.clear() }
+            setNeedsDisplay()
+            if showsMasterMeter { startAnimating() }
+        }
+    }
+    private var meter = MasterMeter()
 
     /// Whether a button is held down or the scrubber or volume is being dragged, so the transport must not hide; a pointer
     /// merely resting on it only lengthens the rest.
@@ -170,11 +183,13 @@ final class TransportView: View {
     var isDesk: Bool { Theme.current.density == .desk }
 
     func update(position: Double, duration: Double, buffered: Double, paused: Bool, buffering: Bool) {
+        let wasPaused = self.paused
         self.position = position
         self.duration = duration
         self.buffered = buffered
         self.paused = paused
         self.buffering = buffering
+        if isMeterShown, (paused && !wasPaused) || (!paused && alpha > 0.01) { startAnimating() }
         setNeedsDisplay()
     }
 
@@ -400,12 +415,50 @@ final class TransportView: View {
 
     private var hasVolumeSlider: Bool { volumeTrack.width > 0 }
 
+    /// Whether the desk draws its master meter above the volume slider: the row has the room, and the player meters a bus
+    /// it decodes rather than one a receiver decodes from a bitstream.
+    private var isMeterShown: Bool { isDesk && hasVolumeSlider && showsMasterMeter }
+
+    /// The volume band, widened around the track, takes the wheel and a press anywhere over the slider.
     private var volumeBand: Rect {
         guard hasVolumeSlider else { return .zero }
         let metrics = Theme.current.metrics
         let band = volumeTrack.insetBy(-metrics.tv(18), -metrics.tv(44))
         let start = deskFrame(of: .mute).maxX + 1
         return Rect(x: max(band.minX, start), y: band.minY, width: band.maxX - max(band.minX, start), height: band.height)
+    }
+
+    // MARK: Master meter
+
+    /// One bar's values, in dBFS.
+    private struct MeterReading {
+        var level: Float
+        var peak: Float
+        var demand: Float
+    }
+
+    private var meterBarHeight: Float { Theme.current.metrics.tv(7) }
+
+    /// The meter's bottom edge, six points above the slider's resting track: fixed against the row's middle, which does
+    /// not move while the slider thickens under the pointer, so the meter never bobs as the pointer crosses the slider.
+    private var meterBottom: Float {
+        let metrics = Theme.current.metrics
+        return volumeTrack.midY - metrics.tv(12) / 2 - metrics.tv(6)
+    }
+
+    /// The master bus's loudest values, one bar for all its channels.
+    private var meterReading: MeterReading {
+        let channels = meter.channels
+        guard !channels.isEmpty else {
+            return MeterReading(level: MasterMeter.floor, peak: MasterMeter.floor, demand: MasterMeter.floor)
+        }
+        return MeterReading(level: channels.map(\.level).max() ?? MasterMeter.floor,
+                            peak: channels.map(\.peak).max() ?? MasterMeter.floor,
+                            demand: channels.map(\.demand).max() ?? MasterMeter.floor)
+    }
+
+    private var meterBar: Rect {
+        Rect(x: volumeTrack.minX, y: meterBottom - meterBarHeight, width: volumeTrack.width, height: meterBarHeight)
     }
 
     private func deskButton(at point: Point) -> Button? {
@@ -749,6 +802,7 @@ final class TransportView: View {
             context.symbol(symbol(of: button), in: rect.insetBy(inset, inset), color: lit ? accent : label)
         }
         if hasVolumeSlider { drawVolume(label: label, context: &context) }
+        if isMeterShown { drawMeter(label: label, context: &context) }
         drawBar(label: label, scale: scale, context: &context)
     }
 
@@ -788,6 +842,51 @@ final class TransportView: View {
                           width: text.size.width + metrics.tv(32), height: text.size.height + metrics.tv(12))
         context.fill(bubble, radius: bubble.height / 2, color: Color.black.withSRGBAlpha(0.75))
         context.text(text, at: Point(x: bubble.x + metrics.tv(16), y: bubble.y + metrics.tv(6)), color: .white)
+    }
+
+    /// The master meter above the volume slider: one bar for the loudest values across the master bus's channels, its
+    /// peak held inside it, and the orange demand Volume Boost's limiter holds back. It is decorative: drawn here rather
+    /// than as a view, with no hit area, tooltip or accessible value of its own.
+    private func drawMeter(label: Color, context: inout DrawContext) {
+        drawMeterBar(meterBar, reading: meterReading, label: label, accent: Theme.current.palette.accent, context: &context)
+    }
+
+    /// One bar: the baseline under it, then the level in white, then the peak hold and the demand over it.
+    private func drawMeterBar(_ bar: Rect, reading: MeterReading, label: Color, accent: Color, context: inout DrawContext) {
+        let radius = bar.height / 2
+        let baseline = Theme.current.metrics.tv(1)
+        context.fill(Rect(x: bar.minX, y: bar.maxY - baseline, width: bar.width, height: baseline), color: label.withAlpha(0.12))
+        let fill = MasterMeter.fraction(reading.level)
+        if fill > 0 {
+            let width = bar.width * fill
+            context.fill(Rect(x: bar.minX, y: bar.minY, width: width, height: bar.height), radius: radius,
+                         color: label.withAlpha(0.85))
+        }
+        drawMeterPeak(reading, in: bar, label: label, context: &context)
+        drawMeterDemand(reading.demand, in: bar, radius: radius, accent: accent, context: &context)
+    }
+
+    /// The peak hold: a line inside the bar where the last peak stands, drawn only once it clears the bar by enough to
+    /// read as a peak rather than as the bar's own edge.
+    private func drawMeterPeak(_ reading: MeterReading, in bar: Rect, label: Color, context: inout DrawContext) {
+        guard reading.peak > reading.level + 1.5 else { return }
+        let width = Theme.current.metrics.tv(3)
+        let x = bar.minX + bar.width * MasterMeter.fraction(reading.peak) - width / 2
+        context.fill(Rect(x: min(max(x, bar.minX), bar.maxX - width), y: bar.minY, width: width, height: bar.height),
+                     radius: width / 2, color: label.withAlpha(0.5))
+    }
+
+    /// What Volume Boost asked for beyond the limiter's ceiling: a solid segment from the ceiling to the demand, drawn
+    /// over the fill and only when there is at least a point of it to see. Its left edge is square and laps the fill's
+    /// rounded nose by its own radius, so the bar continues into it without a dark pinch; only the far end is rounded.
+    private func drawMeterDemand(_ demand: Float, in bar: Rect, radius: Float, accent: Color, context: inout DrawContext) {
+        guard maximumVolume > 100 else { return }
+        let ceiling = bar.minX + bar.width * MasterMeter.fraction(MasterMeter.ceiling)
+        let end = bar.minX + bar.width * MasterMeter.fraction(demand)
+        guard end - ceiling >= 1 else { return }
+        let start = ceiling - radius
+        context.fill(Rect(x: start, y: bar.minY, width: end - start, height: bar.height), radius: radius, color: accent)
+        context.fill(Rect(x: start, y: bar.minY, width: radius, height: bar.height), color: accent)
     }
 
     /// The tone of `label` at `rect`, read from the picture under it, beside the glass's own.
@@ -901,6 +1000,11 @@ final class TransportView: View {
         for (label, var each) in labelTones {
             moving = each.advance(dt) || moving
             labelTones[label] = each
+        }
+        if isMeterShown, paused || alpha > 0.01 {
+            meter.isPaused = paused
+            let live = meter.advance(dt: dt, levels: audioLevels?())
+            moving = live || (paused && !meter.isSilent) || moving
         }
         setNeedsDisplay()
         return moving
