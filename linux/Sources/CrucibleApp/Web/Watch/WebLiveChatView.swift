@@ -392,9 +392,8 @@ private final class WebLiveChatGrip: View {
             separator = Rect(x: 0, y: bounds.height - hairline, width: bounds.width, height: hairline)
             handle = horizontal
         }
-        context.fill(separator, color: theme.palette.label.withAlpha(0.16))
-        guard hover.value > 0.01 else { return }
-        context.fill(handle, radius: thickness / 2, color: theme.palette.label.withAlpha(0.5 * hover.value))
+        context.fill(separator, color: theme.palette.label.withAlpha(0.2))
+        context.fill(handle, radius: thickness / 2, color: theme.palette.label.withAlpha(0.3 + 0.4 * hover.value))
     }
 }
 
