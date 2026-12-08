@@ -597,7 +597,7 @@ final class PlayerScreen: View {
         } else {
             chrome.reset(0)
             transport.alpha = 0
-            watchRoom?.toolbar.alpha = 0
+            watchRoom?.toolbar.alpha = watchRoom?.hasOpenPanels == true ? 1 : 0
             transport.translation = Point(x: 0, y: Theme.current.metrics.tv(40))
             setNeedsDisplay()
         }
