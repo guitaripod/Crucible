@@ -61,7 +61,7 @@ extension DownloadProgress {
 
     /// A field yt-dlp filled in, or nil for the "Unknown" and "N/A" it says before it knows.
     private static func known(_ field: String) -> String? {
-        guard !field.isEmpty, !field.contains("Unknown"), field != "N/A" else { return nil }
+        guard !field.isEmpty, !field.contains("Unknown"), field != "N/A", field != "NA" else { return nil }
         return field
     }
 
