@@ -1,7 +1,7 @@
 import Foundation
 import Kiln
 
-/// The Desktop layout's navigation (the tab bar's place on a desk): a column down the window's leading edge with Back
+/// The Desktop layout's navigation (the tab bar's place on a desk): a column down one side edge of the window with Back
 /// and Forward at its head, sections of destinations (Home and Search, the libraries, the viewer's own pages) and a
 /// footer (Settings, the app's menu). One row is selected; the pointer lights the row under it; rows name their key in a
 /// tooltip. A titled section folds away under its heading and stays folded (`collapsedSections`). Collapsed, the
@@ -71,6 +71,10 @@ public final class SidebarView: View {
     }
     /// A width of its own in place of the window sidebar's.
     public var preferredWidth: Float?
+    /// The edge of the window the column stands against; the divider faces the page either way.
+    public var side: SidebarSide = .left {
+        didSet { if side != oldValue { setNeedsDisplay() } }
+    }
     /// A rail of symbols instead of the full column.
     public var isCollapsed = false {
         didSet {
@@ -260,11 +264,14 @@ public final class SidebarView: View {
         return runs
     }
 
+    /// Where the line between the column and the page is drawn: the page-facing edge.
+    var separatorX: Float { side.isTrailing ? bounds.minX : bounds.maxX - 1 }
+
     public override func draw(_ context: inout DrawContext) {
         let theme = Theme.current
         let palette = theme.palette
         context.fill(bounds, color: palette.appearance == .dark ? Color(hex: 0x141210) : Color(hex: 0xECE7E1))
-        context.fill(Rect(x: bounds.width - 1, y: 0, width: 1, height: bounds.height), color: palette.label.withAlpha(0.08))
+        context.fill(Rect(x: separatorX, y: bounds.minY, width: 1, height: bounds.height), color: palette.label.withAlpha(0.08))
         guard window != nil else { return }
         let offset = scroller.offset
         context.clipped(to: scroller.frame) { inner in

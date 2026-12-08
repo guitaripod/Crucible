@@ -3,8 +3,8 @@ import CrucibleUI
 import Foundation
 import Kiln
 
-/// How Crucible draws itself, kept between launches: the desktop's light or dark (System, the default), or one of them, the layout, and the poster size (which `CardZoom`
-/// keeps). The Desktop layout (the desk density) is made for a mouse and keyboard on a monitor; the Steam Deck layout (the
+/// How Crucible draws itself, kept between launches: the desktop's light or dark (System, the default), or one of them, the layout, the sidebar's side, and
+/// the poster size (which `CardZoom` keeps). The Desktop layout (the desk density) is made for a mouse and keyboard on a monitor; the Steam Deck layout (the
 /// couch density) draws the Apple TV design for a gamepad, on the Deck or a TV across the room, and is the default in
 /// Steam's Game Mode until the viewer picks one. `--light`, `--steam-deck` (or `--couch`) and `--desktop` on the command
 /// line, and `CRUCIBLE_LAYOUT=steam-deck|desktop`, win over what is saved, for that launch only.
@@ -25,6 +25,7 @@ enum LinuxDisplay {
     private static let legacyAppearanceKey = "linux.appearance"
     private static let appearanceModeKey = "linux.appearanceMode"
     private static let densityKey = "linux.density"
+    private static let sidebarSideKey = "linux.sidebarSide"
     /// Couch's canvas: the tvOS tokens one to one on the Apple TV's 1920 by 1080 points, scaled to the screen.
     static let couchCanvas = Size(width: 1920, height: 1080)
     /// Every open window, which a change of appearance or density reaches at once; the app sets it.
@@ -112,6 +113,20 @@ enum LinuxDisplay {
     static var densityLabel: String {
         isCouch ? String(localized: "Steam Deck", comment: "Linux layout made for a gamepad, on a Steam Deck or a TV")
                 : String(localized: "Desktop", comment: "Linux layout made for a mouse and keyboard on a monitor")
+    }
+
+    /// Which edge of the Desktop layout's window the sidebar stands on; the Steam Deck layout has no sidebar and
+    /// leaves the choice untouched for when the viewer returns to the desk.
+    static var sidebarSide: SidebarSide {
+        UserDefaults.standard.string(forKey: sidebarSideKey).flatMap(SidebarSide.init) ?? .left
+    }
+
+    /// Keeps the side and draws every open window again, since the page column moves to the other edge with it.
+    static func setSidebarSide(_ side: SidebarSide, in window: Window?) {
+        UserDefaults.standard.set(side.rawValue, forKey: sidebarSideKey)
+        for each in everyWindow(window) {
+            each.relayoutEverything()
+        }
     }
 
     static var layoutTitle: String { String(localized: "Layout", comment: "Linux setting: the Desktop or Steam Deck layout") }

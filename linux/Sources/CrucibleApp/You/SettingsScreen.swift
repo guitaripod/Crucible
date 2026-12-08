@@ -129,6 +129,13 @@ final class SettingsScreen: ScreenView {
     private static let crucibleServerID = "linux.crucibleServer"
 
     override func screenDidAppear() {
+        Theme.current.stopObserving(self)
+        builtDensity = Theme.current.density
+        Theme.current.observe(self) { [weak self] in
+            guard let self, Theme.current.density != self.builtDensity else { return }
+            self.builtDensity = Theme.current.density
+            self.render()
+        }
         render()
         let previous = YouConnectionStatus.shared.onChange
         restoreConnectionHandler = { YouConnectionStatus.shared.onChange = previous }
@@ -140,10 +147,15 @@ final class SettingsScreen: ScreenView {
     }
 
     override func screenWillDisappear() {
+        Theme.current.stopObserving(self)
         restoreConnectionHandler?()
         restoreConnectionHandler = nil
         pane?.screenWillDisappear()
     }
+
+    /// The density the rows and their value lines were built for, so a layout switch while Settings is open rebuilds
+    /// them with the layout's own explanation and value.
+    private var builtDensity: Density?
 
     /// Puts You's own handler back on the connection status when Settings leaves, since the status keeps one.
     private var restoreConnectionHandler: (() -> Void)?
@@ -247,6 +259,9 @@ final class SettingsCategoryScreen: ScreenView {
     private var lists: [RowListView] = []
     private let restore = RowListView()
     private var rowsByID: [String: SettingsRow] = [:]
+    /// Whether the last reload built its rows for the Desktop layout, so a layout switch while the page is open can
+    /// rebuild them with the mouse rows, the sidebar's side or without.
+    private var wasDesk: Bool?
     /// The choice menu open over this screen, closed when the screen leaves so it never lingers over the next one.
     private weak var openMenu: MenuView?
     private weak var openContextMenu: ContextMenuView?
@@ -289,10 +304,18 @@ final class SettingsCategoryScreen: ScreenView {
     override var preferredFocusView: View? { lists.first { !$0.items.isEmpty } }
 
     override func screenDidAppear() {
+        Theme.current.stopObserving(self)
+        wasDesk = isDesk
+        Theme.current.observe(self) { [weak self] in
+            guard let self, self.isDesk != self.wasDesk else { return }
+            self.wasDesk = self.isDesk
+            self.reload()
+        }
         reload()
     }
 
     override func screenWillDisappear() {
+        Theme.current.stopObserving(self)
         openMenu?.dismiss()
         openContextMenu?.dismiss()
     }
@@ -310,6 +333,11 @@ final class SettingsCategoryScreen: ScreenView {
         let metrics = Theme.current.metrics
         title.columnWidth = metrics.settingsColumn
         title.isLeadingAligned = isDesk
+        if case .category(let category) = content, category == .appearance {
+            title.detail = isDesk
+                ? String(localized: "Light or dark, layout, sidebar and poster size.", comment: "Linux Settings: what the appearance category holds on a desk")
+                : category.explanation(on: .linux)
+        }
         if case .search(let query) = content {
             title.detail = sections.isEmpty
                 ? String(localized: "Nothing in Settings matches “\(query)”.", comment: "Linux Settings search with no results, with what was typed")

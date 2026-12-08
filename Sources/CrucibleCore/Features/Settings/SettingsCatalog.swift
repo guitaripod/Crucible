@@ -136,7 +136,9 @@ package enum SettingsCategory: String, CaseIterable, Sendable {
             return String(localized: "New episodes and watchlist arrivals from your server.", comment: "Linux Settings: what the notifications category holds")
         case .integrations: return TraktCopy.integrationsExplanation
         case .translation: return TranslationCopy.categoryExplanation
-        case .appearance: return String(localized: "Light or dark, and poster size.")
+        case .appearance:
+            guard platform == .linux else { return String(localized: "Light or dark, and poster size.") }
+            return String(localized: "Light or dark, layout and poster size.", comment: "Linux Settings: what the appearance category holds")
         case .connection: return String(localized: "How Crucible reaches your Plex server.")
         case .privacy: return String(localized: "What is kept on this device, and how to clear it.")
         case .help: return String(localized: "Diagnostics, the source code and the version you are running.")

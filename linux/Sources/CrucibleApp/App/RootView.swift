@@ -6,10 +6,10 @@ import Kiln
 import MidgarCore
 
 /// The main UI: one navigation stack per destination, reached in the Steam Deck layout from the floating glass tab bar as
-/// on the Apple TV, and in the Desktop layout from a sidebar down the window's leading edge with Back and Forward at its
-/// head, every library listed (no More), and Settings and the app's menu at its foot (Ctrl+B narrows it to a rail of
-/// symbols, as does a narrow window). Escape pops the current stack and, at its root, moves focus to the tab bar or the
-/// sidebar; Ctrl with a number picks a destination in the order they show.
+/// on the Apple TV, and in the Desktop layout from a sidebar down either side edge with Back and Forward at its head,
+/// every library listed (no More), and Settings and the app's menu at its foot (Settings › Appearance moves it to the
+/// trailing edge; Ctrl+B narrows it to a rail of symbols, as does a narrow window). Escape pops the current stack and, at
+/// its root, moves focus to the tab bar or the sidebar; Ctrl with a number picks a destination in the order they show.
 @MainActor
 final class RootView: View, WindowRestoration.Restorable {
     let payload: LaunchPayload
@@ -761,17 +761,19 @@ final class RootView: View, WindowRestoration.Restorable {
     /// Where the current destination's screens go: beside the sidebar, or the whole window under the floating tab bar.
     private var contentFrame: Rect {
         guard usesSidebar else { return bounds }
-        let width = sidebar.width
-        return Rect(x: width, y: 0, width: max(frame.width - width, 0), height: frame.height)
+        return SidebarLayout.frames(in: bounds, sidebarWidth: sidebar.width, side: LinuxDisplay.sidebarSide).content
     }
 
     override func layoutSubviews() {
         let metrics = Theme.current.metrics
         sidebar.isCollapsed = UserDefaults.standard.bool(forKey: Self.sidebarCollapsedKey) || isTooNarrowForSidebar
+        let side = LinuxDisplay.sidebarSide
+        let columns = SidebarLayout.frames(in: bounds, sidebarWidth: sidebar.width, side: side)
         tabBar.isHidden = usesSidebar || isCovered
         sidebar.isHidden = !usesSidebar || isCovered
-        sidebar.frame = Rect(x: 0, y: 0, width: sidebar.width, height: frame.height)
-        current?.frame = contentFrame
+        sidebar.side = side
+        sidebar.frame = columns.sidebar
+        current?.frame = usesSidebar ? columns.content : bounds
         if let player { player.frame = player.isMini ? miniFrame.offsetBy(miniOffset.x, miniOffset.y) : bounds }
         shorts?.frame = bounds
         tabBar.frame = Rect(x: 0, y: 0, width: frame.width, height: metrics.tabBarTop + metrics.tabBarHeight + metrics.tv(20))

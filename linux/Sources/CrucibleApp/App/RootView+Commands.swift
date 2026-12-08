@@ -143,7 +143,8 @@ extension RootView {
     func presentCommandMenu(anchor: Rect? = nil) {
         guard let window else { return }
         let groups = commandGroups.filter(\.inMenu)
-        let place = anchor ?? (usesSidebar ? sidebar.frameOfRow("menu") : tabBar.menuAnchor) ?? Rect(x: bounds.midX, y: Theme.current.metrics.tabBarTop, width: 1, height: 1)
+        let target = anchor ?? (usesSidebar ? sidebar.frameOfRow("menu") : tabBar.menuAnchor) ?? Rect(x: bounds.midX, y: Theme.current.metrics.tabBarTop, width: 1, height: 1)
+        let place = usesSidebar ? sidebarMenuAnchor(target) : target
         if usesSidebar {
             presentDeskCommandMenu(groups, anchor: place)
             return
@@ -156,6 +157,13 @@ extension RootView {
             self.presentCommands(groups[index], anchor: place)
         }
         menu.present(in: window)
+    }
+
+    /// A menu opened from the sidebar's foot: a trailing column faces the window's edge, so the menu opens leftwards
+    /// across the window rather than off its edge.
+    private func sidebarMenuAnchor(_ row: Rect) -> Rect {
+        guard LinuxDisplay.sidebarSide.isTrailing else { return row }
+        return Rect(x: row.maxX - 1, y: row.minY, width: 1, height: row.height)
     }
 
     /// On a desk, the app's menu as a desktop menu: each group a submenu of its commands with their keys.

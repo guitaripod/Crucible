@@ -14,7 +14,7 @@ enum LinuxSetting: String, CaseIterable {
     case dialogue, volumeBoost, volumePerTitle
     case controlsRest
     case mouseClick, mouseDoubleClick, mouseWheel, mouseMiddle
-    case appearance, layout, posterSize
+    case appearance, layout, sidebarSide, posterSize
 
     var skipKind: SkipKind? {
         switch self {
@@ -43,6 +43,7 @@ enum LinuxSetting: String, CaseIterable {
         case .mouseMiddle: return String(localized: "Middle Click", comment: "Linux setting: what a middle click on the playing picture does")
         case .appearance: return String(localized: "Appearance")
         case .layout: return LinuxDisplay.layoutTitle
+        case .sidebarSide: return String(localized: "Sidebar")
         case .posterSize: return String(localized: "Poster Size")
         default: return ""
         }
@@ -74,6 +75,8 @@ enum LinuxSetting: String, CaseIterable {
         case .mouseWheel:
             return String(localized: "Over the volume slider the wheel always turns the volume.", comment: "Linux setting explanation: scroll wheel")
         case .layout: return LinuxDisplay.layoutExplanation
+        case .sidebarSide:
+            return String(localized: "Which edge of the window the sidebar stands on.", comment: "Linux setting explanation: sidebar side")
         case .posterSize:
             return String(localized: "Ctrl with plus, minus or the wheel changes it anywhere.", comment: "Linux setting explanation: poster size")
         default: return nil
@@ -94,6 +97,7 @@ enum LinuxSetting: String, CaseIterable {
         case .mouseWheel: return "computermouse"
         case .appearance: return "circle.lefthalf.filled"
         case .layout: return "textformat.size"
+        case .sidebarSide: return "sidebar.left"
         case .posterSize: return "square.grid.2x2"
         default: return "gearshape"
         }
@@ -112,6 +116,8 @@ enum LinuxSetting: String, CaseIterable {
             return String(localized: "mouse, click, wheel, scroll, controls, full screen, pause", comment: "Search keywords for the Linux mouse settings, comma separated")
         case .appearance, .layout, .posterSize:
             return String(localized: "dark mode, light mode, theme", comment: "Search keywords for the appearance setting, comma separated")
+        case .sidebarSide:
+            return String(localized: "sidebar, panel, navigation, side, left, right", comment: "Search keywords for the sidebar side setting, comma separated")
         }
     }
 
@@ -139,6 +145,7 @@ enum LinuxSetting: String, CaseIterable {
         case .mouseMiddle: return Self.choices(PlayerMouse.MiddleClick.allCases, current: PlayerMouse.middleClick, title: Self.title)
         case .appearance: return Self.choices(LinuxDisplay.AppearanceMode.allCases, current: LinuxDisplay.appearanceMode, title: \.title)
         case .layout: return Self.choices([false, true], current: LinuxDisplay.isCouch, title: Self.layoutTitle)
+        case .sidebarSide: return Self.choices(SidebarSide.allCases, current: LinuxDisplay.sidebarSide) { $0.title }
         case .posterSize: return Self.choices(CardZoom.sizes, current: (Theme.current.cardZoom * 10).rounded() / 10, title: { "\(Int(($0 * 100).rounded()))%" })
         default: return .toggle(isOn: false)
         }
@@ -169,6 +176,7 @@ enum LinuxSetting: String, CaseIterable {
         case .mouseMiddle: Self.pick(PlayerMouse.MiddleClick.allCases, index) { PlayerMouse.middleClick = $0 }
         case .appearance: Self.pick(LinuxDisplay.AppearanceMode.allCases, index) { LinuxDisplay.setAppearance($0, in: window) }
         case .layout: Self.pick([false, true], index) { couch in if couch != LinuxDisplay.isCouch { LinuxDisplay.toggleDensity(in: window) } }
+        case .sidebarSide: Self.pick(SidebarSide.allCases, index) { LinuxDisplay.setSidebarSide($0, in: window) }
         case .posterSize:
             Self.pick(CardZoom.sizes, index) { size in
                 CardZoom.set(size)
@@ -188,7 +196,7 @@ enum LinuxSetting: String, CaseIterable {
     }
 
     /// Whether it differs from how Crucible starts out, for Restore Defaults. The window's own appearance and layout are
-    /// the desk's to choose and never count.
+    /// the desk's to choose and never count; the sidebar's side is a choice the category restores like poster size.
     var isChanged: Bool {
         if let skipKind { return SkipSettings.mode(for: skipKind) != SkipSettings.defaultMode }
         let taste = PlayerTweakStore.taste()
@@ -205,6 +213,7 @@ enum LinuxSetting: String, CaseIterable {
         case .mouseDoubleClick: return PlayerMouse.doubleClick != .fullScreen
         case .mouseWheel: return PlayerMouse.wheel != .seekFive
         case .mouseMiddle: return PlayerMouse.middleClick != .nothing
+        case .sidebarSide: return LinuxDisplay.sidebarSide != .left
         case .posterSize: return abs(Theme.current.cardZoom - 1) > 0.01
         default: return false
         }
@@ -229,6 +238,7 @@ enum LinuxSetting: String, CaseIterable {
         case .mouseDoubleClick: PlayerMouse.doubleClick = .fullScreen
         case .mouseWheel: PlayerMouse.wheel = .seekFive
         case .mouseMiddle: PlayerMouse.middleClick = .nothing
+        case .sidebarSide: LinuxDisplay.setSidebarSide(.left, in: window)
         case .posterSize:
             CardZoom.set(1)
             for each in LinuxDisplay.windows() + [window].compactMap({ $0 }) { each.relayoutEverything() }
@@ -363,10 +373,13 @@ enum LinuxSettingsCatalog {
 
     /// The rows of `category` by section. Playback's Skipping is decided per kind of stretch here, with the shows and
     /// movies that decide for themselves; Subtitles and Audio gain the player's taste; Controls gains how long the controls
-    /// stay and, in the Desktop layout, the mouse; Appearance is the window's own.
+    /// stay and, in the Desktop layout, the mouse; Appearance is the window's own and the sidebar's side.
     static func sections(of category: SettingsCategory) -> [Section] {
         if category == .appearance {
-            return [Section(title: nil, rows: [.linux(.appearance), .linux(.layout), .linux(.posterSize)])]
+            var rows: [SettingsRow] = [.linux(.appearance), .linux(.layout)]
+            if !LinuxDisplay.isCouch { rows.append(.linux(.sidebarSide)) }
+            rows.append(.linux(.posterSize))
+            return [Section(title: nil, rows: rows)]
         }
         var sections: [Section] = SettingsCatalog.sections(of: category, on: .linux).map { group in
             var rows: [SettingsRow] = []
