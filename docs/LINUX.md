@@ -231,8 +231,8 @@ Measured in the headless KWin on the mock library (`mock-session.sh`, the captur
 
 - **Menu and shortcuts**, taken from the iPad's `AppCommand` and `AppMenu` with Ctrl for Command: a menu button in the tab bar (and F10) opens Go, View, Media and Settings, each item showing its shortcut. Ctrl+1 to 4 (tabs), Ctrl+F or `/` (search), Alt+Left and Alt+Right (back and forward), Ctrl+R (refresh), Ctrl+plus and minus (poster size), Ctrl+N (new window), Ctrl+comma (settings), F11 (fullscreen), and in the player Space or K, J and L, Left and Right, S (skip intro or credits), N (next episode), F (fullscreen), M (mute), Up and Down (volume) and Escape. Ctrl+? shows the full list, as the iPad's Command-key overlay does.
 - **Windows:** several windows share one connection, as on the iPad (`SceneDelegate.launchLeader`); each restores its tab and screen, and a title opens in a new window from its context menu or by middle click.
-- **Only on Linux:** web video, the YouTube destination and Open Link (§14).
-- **Not on Linux:** Top Shelf, widgets, the Live Activity and downloads. Downloads can follow later; the others have no Linux equivalent worth building.
+- **Only on Linux:** web video with its downloads, the YouTube destination and Open Link (§14).
+- **Not on Linux:** Top Shelf, widgets and the Live Activity; they have no Linux equivalent worth building.
 
 ## 7. Playback
 
@@ -401,7 +401,7 @@ to launch, 21% CPU and 4.2 W browsing, 1.1% of frames late, pages filled about 0
 
 **Releases and Software Update (D2).** `linux/scripts/release-tarball.sh --with-trakt|--without-trakt` builds `crucible-linux-X.Y.Z-ARCH.tar.zst` and its `.sha256` from a clean export of HEAD (nothing uncommitted rides along; Trakt's gitignored Client ID only when asked), for a GitHub release tagged `linux-X.Y.Z` beside the server's `server-v` releases. The tarball's `install.sh` installs into `~/.local` (or `--prefix`), swapping the install in one move so a running Crucible keeps working, and leaves a stamp in `$XDG_STATE_HOME/crucible/install.json`; `linux/scripts/install.sh` stamps checkout installs the same way. You → About Crucible → Software Update reads how the running copy was installed (Core's `LinuxInstallKind`: a stamp counts only when it names the running executable at its current size; `/usr` and `/opt` belong to pacman; a build directory is a working copy), asks GitHub for the newest `linux-` release once a day after launch and whenever the screen opens, and offers what that install allows (`LinuxUpdateOffer`): a tarball install downloads the release, checks its SHA-256, runs the release's own `install.sh` and restarts into it; a pacman install copies the AUR helper's command for its package; a checkout copies `git pull && linux/scripts/install.sh`; a bare binary opens the release page. A headless run points the check at a local listing with `CRUCIBLE_RELEASES_URL`.
 
-Linux targets never affect the Apple builds, so every phase lands on `master` as it is finished.
+Linux targets never affect the Apple builds, so every phase lands on `master` as it is finished; there is no long-lived `linux` branch, and a Linux release is a `linux-X.Y.Z` tag cut from `master`.
 
 Feature parity is tracked row by row in `linux/PARITY.md` (audited 2026-11-15; `linux/scripts/parity.py done <id>` checks a row off, `open` lists what is left). The AUR package (D2) is published only once every row is closed and Marcus has used the client day to day for a while.
 
@@ -478,7 +478,7 @@ The History (`WebHistoryScreen`, Ctrl+H, YouTube's own place in the sidebar and 
 
 ### 14.6 Testing
 
-`CrucibleWebTests` (201 tests) reads fixtures cut from real yt-dlp answers and real live chat pages with every stream and avatar address, and every chat key and continuation, replaced, since a stream address carries the address of the machine that asked. Live broadcasts and their chat have suites of their own (`WebLivePlaybackTests`, `WebLiveChatTests`, `WebLiveChatLayoutTests`, `WebLiveChatSettingsTests`, `WebLiveRewindTests`) over the sanitized live and chat fixtures (`video-live.json`, `live-chat-page.html`, `live-chat-batch.json`, `live-chat-off.html`). `CRUCIBLE_PLAY_LINK=<address>` plays one link in a bare player for headless checks, and `linux/scripts/mock-session.sh` shows the destination beside the mock library. With `CRUCIBLE_OPEN_LINK=https://www.youtube.com/shorts/<id>` the mock session opens the Shorts player, which `--capture` then drives with keys, the pointer, the wheel and the virtual gamepad.
+`CrucibleWebTests` (208 tests) reads fixtures cut from real yt-dlp answers and real live chat pages with every stream and avatar address, and every chat key and continuation, replaced, since a stream address carries the address of the machine that asked. Live broadcasts and their chat have suites of their own (`WebLivePlaybackTests`, `WebLiveChatTests`, `WebLiveChatLayoutTests`, `WebLiveChatSettingsTests`, `WebLiveRewindTests`) over the sanitized live and chat fixtures (`video-live.json`, `live-chat-page.html`, `live-chat-batch.json`, `live-chat-off.html`). `CRUCIBLE_PLAY_LINK=<address>` plays one link in a bare player for headless checks, and `linux/scripts/mock-session.sh` shows the destination beside the mock library. With `CRUCIBLE_OPEN_LINK=https://www.youtube.com/shorts/<id>` the mock session opens the Shorts player, which `--capture` then drives with keys, the pointer, the wheel and the virtual gamepad.
 
 ### 14.7 Shorts
 

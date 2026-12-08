@@ -8,6 +8,10 @@ Issues and pull requests are welcome at <https://github.com/guitaripod/Crucible>
 - The repo rules are in the README and architecture doc: programmatic UIKit, Swift 6, `package` access across modules, no inline comments (a well-named method with a `///` doc comment instead), no `print` (use `MidgarLog` with a Crucible category from `CrucibleLog.swift`).
 - Run `scripts/mac.sh core-test` for Core changes and `tv/scripts/tv.sh uitest` for Apple TV changes; both need a Mac.
 
+## Branches
+
+`master` is the only long-lived branch. The iPhone, Apple TV, Mac and Linux clients all land there, and a Linux release is a `linux-X.Y.Z` tag cut from it, so a change is never replayed between two branches. A feature branch or worktree is fine while it is being built; delete it once it is merged.
+
 ## Licence of your contribution
 
 Crucible is under the GNU General Public License v3.0, and the App Store build is published by Midgar Oy under the additional permission in `APP_STORE_EXCEPTION.md`. By opening a pull request you confirm that:
