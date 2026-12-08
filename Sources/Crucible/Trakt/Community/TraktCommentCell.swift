@@ -26,6 +26,8 @@ struct TraktCommentConfiguration: UIContentConfiguration {
     var onReplies: (() -> Void)?
     var onReact: ((TraktReaction) -> Void)?
     var onReveal: (() -> Void)?
+    /// Opens the thread this comment belongs to.
+    var onOpen: (() -> Void)?
     var onAuthor: (() -> Void)?
     var onLink: ((URL) -> Void)?
 
@@ -50,6 +52,17 @@ struct TraktCommentConfiguration: UIContentConfiguration {
     var isCovered: Bool { comment.isSpoiler && !isRevealed }
 }
 
+/// The text of a comment. A style whose text is not selectable hands VoiceOver's activation to the cell around it.
+private final class TraktCommentBodyTextView: UITextView {
+    var onActivate: (() -> Void)?
+
+    override func accessibilityActivate() -> Bool {
+        guard let onActivate else { return super.accessibilityActivate() }
+        onActivate()
+        return true
+    }
+}
+
 final class TraktCommentContentView: UIView, UIContentView, UITextViewDelegate {
     var configuration: UIContentConfiguration {
         didSet { apply() }
@@ -62,7 +75,8 @@ final class TraktCommentContentView: UIView, UIContentView, UITextViewDelegate {
     private let tags = UIStackView()
     private let metaLabel = UILabel()
     private let moreButton = UIButton(configuration: .plain())
-    private let body = UITextView()
+    private let chevron = UIImageView()
+    private let body = TraktCommentBodyTextView()
     private let bodyContainer = UIView()
     private let cover = TraktSpoilerCoverView(compact: true)
     private let footer = TraktCommentFooterView()
@@ -164,7 +178,13 @@ final class TraktCommentContentView: UIView, UIContentView, UITextViewDelegate {
         moreButton.setContentHuggingPriority(.required, for: .horizontal)
         moreButton.isHidden = isCard
 
-        let header = UIStackView(arrangedSubviews: [avatarButton, names, moreButton])
+        chevron.image = UIImage(systemName: "chevron.right", withConfiguration: UIImage.SymbolConfiguration(textStyle: .caption1, scale: .small))
+        chevron.tintColor = Theme.Color.labelTertiary
+        chevron.isAccessibilityElement = false
+        chevron.setContentHuggingPriority(.required, for: .horizontal)
+        chevron.isHidden = !isCard
+
+        let header = UIStackView(arrangedSubviews: [avatarButton, names, chevron, moreButton])
         header.axis = .horizontal
         header.spacing = Theme.Space.s - 2
         header.alignment = .center
@@ -276,12 +296,26 @@ final class TraktCommentContentView: UIView, UIContentView, UITextViewDelegate {
         metaLabel.attributedText = meta(comment)
         moreButton.menu = config.menu
         moreButton.isHidden = config.style == .card || config.menu == nil
+        chevron.isHidden = config.style != .card
 
         let font: UIFont = config.style == .root ? Theme.Font.body : Theme.Font.callout
         let text = TraktCommentText(comment.text)
         body.attributedText = TraktCommentTextFormatter.attributed(text, font: font, color: Theme.Color.label, revealed: config.isRevealed)
         body.textContainer.maximumNumberOfLines = config.bodyLines
-        body.isUserInteractionEnabled = !config.isCovered
+        body.isUserInteractionEnabled = config.style == .root || config.style == .reply
+        body.accessibilityTraits = config.style == .root || config.style == .reply ? .staticText : .button
+        if config.style == .root || config.style == .reply {
+            body.onActivate = nil
+        } else {
+            body.onActivate = { [weak self] in
+                guard let self, let config = self.currentConfiguration else { return }
+                if config.isCovered || (text.hasInlineSpoilers && !config.isRevealed) {
+                    config.onReveal?()
+                } else {
+                    config.onOpen?()
+                }
+            }
+        }
         revealTap?.isEnabled = text.hasInlineSpoilers && !config.isRevealed
         cover.isHidden = !config.isCovered
         coverHeight?.isActive = config.isCovered

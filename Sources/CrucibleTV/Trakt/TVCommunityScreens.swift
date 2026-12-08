@@ -673,7 +673,7 @@ final class TVCommentsViewController: TVSettingsScaffold {
             loadNextPage()
         default:
             guard id.hasPrefix("comment."), let commentID = Int(id.dropFirst(8)), let comment = comments.first(where: { $0.id == commentID }) else { return }
-            if comment.isSpoiler, !revealed.contains(commentID) {
+            if comment.isSpoiler || TraktCommentText(comment.text).hasInlineSpoilers, !revealed.contains(commentID) {
                 revealed.insert(commentID)
                 heading.setBody(TVCommunityScreens.text(comment, revealed: true))
                 return render()

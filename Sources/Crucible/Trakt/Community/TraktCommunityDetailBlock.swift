@@ -274,6 +274,7 @@ final class TraktCommunityDetailBlock {
             TraktCommunityScreens.toggleReaction(reaction, on: comment.id, from: host)
         }
         config.onReveal = { [weak self] in self?.reveal(comment.id) }
+        config.onOpen = { [weak self] in self?.openThread(comment.id) }
         config.onAuthor = { [weak self] in
             guard let host = self?.host else { return }
             TraktCommunityScreens.openMember(comment.user, from: host)
@@ -303,7 +304,7 @@ final class TraktCommunityDetailBlock {
         switch item {
         case .comment(let id):
             guard let comment = comment(id) else { return }
-            if comment.isSpoiler, !revealed.contains(id) { return reveal(id) }
+            if comment.isSpoiler || TraktCommentText(comment.text).hasInlineSpoilers, !revealed.contains(id) { return reveal(id) }
             openThread(id)
         case .unlock:
             ProAccess.shared.requestUnlock(.traktCommunity)

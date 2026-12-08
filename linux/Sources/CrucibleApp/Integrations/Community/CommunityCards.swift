@@ -224,8 +224,10 @@ final class CommentCardContent: View {
         guard let comment, let scale = window?.scale else { return }
         let palette = Theme.current.palette
         let type = Theme.current.type
+        let chevron = metrics.tv(22)
         let textX = insets.side + avatarSide + metrics.tv(20)
-        let textWidth = frame.width - textX - insets.side
+        let textRight = frame.width - insets.side - chevron - metrics.tv(8)
+        let textWidth = textRight - textX
         let nameText = isMine ? "\(comment.user.displayName) (\(TraktCommunityCopy.you))" : comment.user.displayName
         let name = TextLayout(nameText, font: type.cardTitle, maxWidth: textWidth, scale: scale)
         let metaText = [comment.authorRating.map { "★ \($0)/10" }, TraktCommunityCopy.age(comment.createdAt)].compactMap { $0 }.joined(separator: "  ·  ")
@@ -236,11 +238,13 @@ final class CommentCardContent: View {
         var tagX = textX + name.size.width + metrics.tv(12)
         for tag in Self.tags(comment) {
             let layout = TextLayout(tag.text, font: type.eyebrow, scale: scale)
-            guard tagX + layout.size.width <= frame.width - insets.side else { break }
+            guard tagX + layout.size.width <= textRight else { break }
             context.text(layout, at: Point(x: tagX, y: headerY + (name.size.height - layout.size.height) / 2), color: tag.color)
             tagX += layout.size.width + metrics.tv(8)
         }
         context.text(meta, at: Point(x: textX, y: headerY + name.size.height + metrics.tv(2)), color: palette.labelSecondary)
+        context.symbol("chevron.right", in: Rect(x: textRight + metrics.tv(8), y: headerY + ((name.size.height - chevron) / 2).rounded(),
+                                               width: chevron, height: chevron), color: palette.labelTertiary)
 
         let footer = footerLayout(scale: scale)
         let footerY = frame.height - insets.bottom - footer.size.height

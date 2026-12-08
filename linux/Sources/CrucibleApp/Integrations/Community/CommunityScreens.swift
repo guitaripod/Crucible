@@ -172,7 +172,7 @@ final class CommentsScreen: SettingsScaffold {
         case RowID.more: loadNextPage()
         default:
             guard let comment = comment(id) else { return }
-            if comment.isSpoiler, !revealed.contains(comment.id) {
+            if comment.isSpoiler || TraktCommentText(comment.text).hasInlineSpoilers, !revealed.contains(comment.id) {
                 revealed.insert(comment.id)
                 panel.content.body = CommunityActions.text(comment, revealed: true)
                 return render()

@@ -185,7 +185,11 @@ final class TVCommentCardView: TVFocusableSurface {
         let names = UIStackView(arrangedSubviews: [nameRow, meta])
         names.axis = .vertical
         names.spacing = 2
-        let header = UIStackView(arrangedSubviews: [avatar, names])
+        let chevron = UIImageView(image: UIImage(systemName: "chevron.right", withConfiguration: UIImage.SymbolConfiguration(pointSize: 20, weight: .semibold)))
+        chevron.tintColor = Theme.Color.labelTertiary
+        chevron.isAccessibilityElement = false
+        chevron.setContentHuggingPriority(.required, for: .horizontal)
+        let header = UIStackView(arrangedSubviews: [avatar, names, chevron])
         header.spacing = 20
         header.alignment = .center
 

@@ -118,6 +118,7 @@ final class TraktCommentsViewController: UICollectionViewController {
         let commentCell = UICollectionView.CellRegistration<UICollectionViewListCell, Int> { [weak self] cell, _, id in
             guard let self, let comment = self.comments.first(where: { $0.id == id }) else { return }
             cell.contentConfiguration = self.configuration(for: comment)
+            cell.accessories = [.disclosureIndicator()]
             cell.backgroundConfiguration = .clear()
         }
         let aspectCell = UICollectionView.CellRegistration<UICollectionViewListCell, Item> { [weak self] cell, _, _ in
@@ -169,6 +170,7 @@ final class TraktCommentsViewController: UICollectionViewController {
             TraktCommunityScreens.toggleReaction(reaction, on: comment.id, from: self)
         }
         config.onReveal = { [weak self] in self?.reveal(comment.id) }
+        config.onOpen = { [weak self] in self?.openThread(comment.id) }
         config.onAuthor = { [weak self] in
             guard let self else { return }
             TraktCommunityScreens.openMember(comment.user, from: self)
@@ -323,7 +325,7 @@ final class TraktCommentsViewController: UICollectionViewController {
         collectionView.deselectItem(at: indexPath, animated: true)
         guard case .comment(let id) = dataSource.itemIdentifier(for: indexPath),
               let comment = comments.first(where: { $0.id == id }) else { return }
-        if comment.isSpoiler, !revealed.contains(id) { return reveal(id) }
+        if comment.isSpoiler || TraktCommentText(comment.text).hasInlineSpoilers, !revealed.contains(id) { return reveal(id) }
         openThread(id)
     }
 

@@ -195,7 +195,9 @@ final class TraktTests: XCTestCase {
 
         app.collectionViews.firstMatch.swipeUp(velocity: .slow)
         IOSTest.settle(1)
-        card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)).tap()
+        let cardText = card.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'trakt.comment.text'")).firstMatch
+        XCTAssertTrue(cardText.waitForExistence(timeout: 20), "a comment card has no text")
+        cardText.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let thread = IOSTest.element(app, "trakt.thread")
         XCTAssertTrue(thread.waitForExistence(timeout: 20), "a comment card did not open its thread")
         let laugh = IOSTest.element(app, "trakt.reaction.laugh")
@@ -223,6 +225,27 @@ final class TraktTests: XCTestCase {
         XCTAssertTrue(posted.waitForExistence(timeout: 20), "the posted reply is not in the thread")
         IOSTest.settle(1.5)
         IOSTest.capture("15-reply-posted", in: self)
+    }
+
+    /// See All's comment row opens its thread from the text itself, where a selectable text view used to keep the tap.
+    func testATextTapInTheCommentsListOpensItsThread() {
+        let app = enterDemo()
+        openTraktSettings(app)
+        connect(app)
+        openHalcyon(app)
+        let seeAll = IOSTest.element(app, "trakt.community.seeAll")
+        scroll(to: seeAll, in: app, limit: 18)
+        XCTAssertTrue(seeAll.waitForExistence(timeout: 30), "the Community has no See All")
+        seeAll.tap()
+        XCTAssertTrue(IOSTest.element(app, "trakt.comments").waitForExistence(timeout: 20), "See All did not open the comments")
+        let row = firstCard(app)
+        XCTAssertTrue(row.waitForExistence(timeout: 20), "the comments list is empty")
+        let text = row.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'trakt.comment.text'")).firstMatch
+        XCTAssertTrue(text.waitForExistence(timeout: 20), "a comment row has no text")
+        IOSTest.settle(1)
+        IOSTest.capture("24-comment-row", in: self)
+        text.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(IOSTest.element(app, "trakt.thread").waitForExistence(timeout: 20), "a comment row's text did not open its thread")
     }
 
     /// See All lists every comment in the order picked; a review written there lands on top and its author opens their page.
