@@ -5,8 +5,9 @@ import Foundation
 import Kiln
 
 /// Settings › Web Video › Live Chat: whether a broadcast's chat shows, where it docks, the side and the share of the
-/// window it starts with each way, and the side each screen keeps of its own. A change saves at once and shows in the
-/// rows again, so the player behind the page opens the chat the way the viewer just arranged it.
+/// window it starts with each way, whether a picture above or below the chat keeps its own shape, and the side each
+/// screen keeps of its own. A change saves at once and shows in the rows again, so the player behind the page opens the
+/// chat the way the viewer just arranged it.
 @MainActor
 final class LiveChatSettingsScreen: SettingsScaffold {
     private enum RowID {
@@ -15,6 +16,7 @@ final class LiveChatSettingsScreen: SettingsScaffold {
         static let side = "web.liveChat.side"
         static let width = "web.liveChat.width"
         static let height = "web.liveChat.height"
+        static let pins = "web.liveChat.pins"
         static let screens = "web.liveChat.screens"
         static let noScreens = "web.liveChat.noScreens"
         static let reset = "web.liveChat.reset"
@@ -62,6 +64,8 @@ final class LiveChatSettingsScreen: SettingsScaffold {
                     value: LiveChatSettingsCopy.percent(settings.sideShare), symbol: "arrow.left.arrow.right", accessory: .chevron),
             RowItem(id: RowID.height, title: LiveChatSettingsCopy.height, subtitle: LiveChatSettingsCopy.heightHint,
                     value: LiveChatSettingsCopy.percent(settings.stackShare), symbol: "arrow.up.arrow.down", accessory: .chevron),
+            RowItem.onOff(id: RowID.pins, title: LiveChatSettingsCopy.pins, subtitle: LiveChatSettingsCopy.pinsHint,
+                          isOn: settings.pinsPicture, symbol: "rectangle.grid.1x2"),
             RowItem(id: RowID.screens, title: LiveChatSettingsCopy.screens, isStatic: true),
         ]
         if settings.displays.isEmpty {
@@ -80,6 +84,10 @@ final class LiveChatSettingsScreen: SettingsScaffold {
         if id == RowID.shown {
             WebSettings.liveChatShown.toggle()
             render()
+            return
+        }
+        if id == RowID.pins {
+            change { $0.pinsPicture.toggle() }
             return
         }
         if id == RowID.reset {
@@ -185,7 +193,8 @@ final class LiveChatSettingsScreen: SettingsScaffold {
         render()
     }
 
-    /// Puts the placement, sides, sizes and screens back to how Crucible starts out, leaving the chat on or off as it is.
+    /// Puts the placement, sides, sizes, No Black Bars and screens back to how Crucible starts out, leaving the chat on
+    /// or off as it is.
     private func confirmReset() {
         guard let window else { return }
         AlertView.confirm(title: LiveChatSettingsCopy.reset, message: LiveChatSettingsCopy.resetHint, confirm: LiveChatSettingsCopy.reset,
@@ -219,15 +228,18 @@ private enum LiveChatSettingsCopy {
     static let widthHint = String(localized: "Beside the picture. The picture always keeps its room.",
                                   comment: "Live Chat setting: the width applies when the chat stands beside the picture, which always keeps its room")
     static let height = String(localized: "Height", comment: "Live Chat setting: how much of the window's height the chat starts with above or below the picture")
-    static let heightHint = String(localized: "Above or below the picture. The picture always keeps its room.",
-                                   comment: "Live Chat setting: the height applies when the chat stands above or below the picture, which always keeps its room")
+    static let heightHint = String(localized: "Above or below the picture while No Black Bars is off. The picture always keeps its room.",
+                                   comment: "Live Chat setting: the height applies when the chat stands above or below the picture with No Black Bars off, and the picture always keeps its room")
+    static let pins = String(localized: "No Black Bars", comment: "Live Chat setting: above or below the picture, keep the picture's shape and give the rest of the window to the chat")
+    static let pinsHint = String(localized: "Above or below the picture, keep the picture's shape and give the rest of the window to the chat.",
+                                 comment: "Live Chat setting: the picture keeps its own shape above or below the chat, so no black bars show")
     static let screens = String(localized: "Screens", comment: "Live Chat settings heading: the screens a side has been chosen on")
     static let noScreens = String(localized: "Opening a broadcast on a screen records it here.", comment: "Live Chat setting: no screen has been recorded yet")
     static let defaultValue = String(localized: "Default", comment: "Live Chat setting: a screen follows the side chosen for screens without one")
     static let followDefault = String(localized: "Follow Default", comment: "Live Chat menu: a screen takes the side chosen for screens without one")
     static let reset = String(localized: "Reset Live Chat Layout", comment: "Live Chat setting: put the placement, sides, sizes and screens back as they started")
-    static let resetHint = String(localized: "Placement, sides, sizes and screens go back to how Crucible starts out. The chat stays on or off as it is.",
-                                  comment: "Confirmation before resetting the live chat layout: what goes back and that the on or off choice stays")
+    static let resetHint = String(localized: "Placement, sides, sizes and screens go back to how Crucible starts out, with No Black Bars on. The chat stays on or off as it is.",
+                                  comment: "Confirmation before resetting the live chat layout: what goes back, that No Black Bars comes back on and that the on or off choice stays")
 
     static func title(of placement: WebLiveChatSettings.Placement) -> String {
         switch placement {

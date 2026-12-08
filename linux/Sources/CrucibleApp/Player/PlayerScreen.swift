@@ -259,6 +259,12 @@ final class PlayerScreen: View {
         transport.onInteractionBegan = { [weak self] in self?.showChrome(autoHide: true, rest: PlayerScreen.chromeRestOnBar) }
         transport.onInteractionEnded = { [weak self] inside in
             guard let self, self.chromeShown else { return }
+            let leftWindow = self.window?.pointerLocation.map { !self.frameInWindow.contains($0) } ?? true
+            if !inside, leftWindow, self.canHideChromeNow {
+                self.holdChrome()
+                self.hideChrome(animated: false)
+                return
+            }
             self.showChrome(autoHide: true, rest: inside ? Self.chromeRestOnBar : Self.chromeRest)
         }
         transport.chapterTitle = { [weak self] time in
@@ -535,6 +541,14 @@ final class PlayerScreen: View {
     /// Whether the transport is showing or on its way in.
     var chromeShown: Bool { chrome.target > 0.5 }
 
+    /// Whether the chrome may go the moment the pointer leaves the window: the picture plays, the full player is up and
+    /// nothing on screen or held keeps it (the pre-roll, the post-play suggestions, the info panel, a menu, a button or
+    /// drag on the transport).
+    private var canHideChromeNow: Bool {
+        player?.state.isPaused == false && !isMini && preroll == nil && postPlay == nil && infoPanel == nil
+            && contextMenu == nil && !menuHoldsChrome && !transport.holdsChrome
+    }
+
     /// How long the chrome stays after the last sign of the viewer (the pointer moving over the picture, a key, a seek):
     /// Settings' Hide Controls After, by default brief on a desk and a little longer on the couch, read from across the room.
     static var chromeRest: Duration { .milliseconds(Int(PlayerMouse.rest * 1000)) }
@@ -574,10 +588,19 @@ final class PlayerScreen: View {
     }
 
     /// Fades the chrome and the pointer out, remembering where the pointer rests so a nudge from there does not bring
-    /// them back.
-    private func hideChrome() {
+    /// them back; without `animated` they go at once, with the transport and the watch bar already gone and the window
+    /// redrawn.
+    private func hideChrome(animated: Bool = true) {
         restingPointer = window?.pointerLocation
-        chrome.set(0, animation: .timed(duration: 0.25, curve: .easeInOut))
+        if animated {
+            chrome.set(0, animation: .timed(duration: 0.25, curve: .easeInOut))
+        } else {
+            chrome.reset(0)
+            transport.alpha = 0
+            watchRoom?.toolbar.alpha = 0
+            transport.translation = Point(x: 0, y: Theme.current.metrics.tv(40))
+            setNeedsDisplay()
+        }
         pacePlayheadReports()
         transport.hidesPointer = true
         placeSubtitles()
@@ -851,12 +874,19 @@ final class PlayerScreen: View {
         pointerLeftWindow()
     }
 
-    /// The pointer left the window (onto its border, another window or screen): shown chrome goes after the usual rest,
-    /// not at once, and hidden chrome stays hidden.
+    /// The pointer left the window (onto its border, another window or screen): shown chrome goes at once while the picture
+    /// plays and nothing holds it; paused playback, an open menu, a held drag and the info panel keep it. Hidden chrome
+    /// stays hidden.
     private func pointerLeftWindow() {
         lastPointer = nil
+        guard window?.pointerLocation == nil else { return }
+        hideTask?.cancel()
         guard chrome.target > 0 else { return }
-        showChrome(autoHide: true)
+        guard canHideChromeNow else {
+            showChrome(autoHide: true)
+            return
+        }
+        hideChrome(animated: false)
     }
 
     /// The window changing size (its border dragged) keeps shown chrome up for another rest, so it does not vanish

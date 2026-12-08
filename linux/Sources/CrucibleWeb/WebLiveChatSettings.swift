@@ -1,6 +1,7 @@
 /// How a live broadcast's chat is arranged against its picture: where the viewer would rather it went, the side it docks
-/// on, the share of the window it asks for each way, and the displays that keep a side of their own. The window a
-/// broadcast plays in may have no room for the choice, so `WebLiveChatLayout` settles each arrangement from it.
+/// on, the share of the window it asks for each way, whether a stacked picture keeps its own shape, and the displays
+/// that keep a side of their own. The window a broadcast plays in may have no room for the choice, so
+/// `WebLiveChatLayout` settles each arrangement from it.
 package struct WebLiveChatSettings: Codable, Equatable, Sendable {
     /// Where the viewer would rather the chat stood. `automatic` weighs the side and the top by the picture each leaves;
     /// the rest are tried in the order they name, falling back to the others when the window has no room for one.
@@ -67,6 +68,9 @@ package struct WebLiveChatSettings: Codable, Equatable, Sendable {
     package var side: Side
     package var sideShare: Float
     package var stackShare: Float
+    /// Above or below the picture, keep the picture's own shape and give the rest of the window to the chat, so no
+    /// black bars show.
+    package var pinsPicture: Bool
     /// The side a display keeps where it differs from the default, by display id.
     package var displaySides: [String: Side]
     /// The displays a side has been chosen on, oldest first.
@@ -75,17 +79,19 @@ package struct WebLiveChatSettings: Codable, Equatable, Sendable {
     package init(placement: Placement = .automatic, side: Side = .right,
                  sideShare: Float = WebLiveChatSettings.defaultSideShare,
                  stackShare: Float = WebLiveChatSettings.defaultStackShare,
+                 pinsPicture: Bool = true,
                  displaySides: [String: Side] = [:], displays: [Display] = []) {
         self.placement = placement
         self.side = side
         self.sideShare = sideShare
         self.stackShare = stackShare
+        self.pinsPicture = pinsPicture
         self.displaySides = displaySides
         self.displays = displays
     }
 
     private enum CodingKeys: String, CodingKey {
-        case placement, side, sideShare, stackShare, displaySides, displays
+        case placement, side, sideShare, stackShare, pinsPicture, displaySides, displays
     }
 
     /// Settings read from a blob of any age: a field it is missing or cannot read takes its default, and what it does
@@ -96,13 +102,15 @@ package struct WebLiveChatSettings: Codable, Equatable, Sendable {
         side = (try? container.decode(Side.self, forKey: .side)) ?? .right
         sideShare = (try? container.decodeIfPresent(Float.self, forKey: .sideShare)) ?? Self.defaultSideShare
         stackShare = (try? container.decodeIfPresent(Float.self, forKey: .stackShare)) ?? Self.defaultStackShare
+        pinsPicture = (try? container.decodeIfPresent(Bool.self, forKey: .pinsPicture)) ?? true
         displaySides = ((try? container.decodeIfPresent([String: SavedSide].self, forKey: .displaySides)) ?? [:])
             .compactMapValues(\.side)
         displays = (try? container.decodeIfPresent([Display].self, forKey: .displays)) ?? []
         self = sanitized()
     }
 
-    /// The settings a viewer starts with: automatic placement, the chat on the right, and no display remembered yet.
+    /// The settings a viewer starts with: automatic placement, the chat on the right, the picture kept at its own shape
+    /// above or below it, and no display remembered yet.
     package static let standard = WebLiveChatSettings()
 
     /// The side the chat docks on: the display's own where it keeps one, the default side otherwise.

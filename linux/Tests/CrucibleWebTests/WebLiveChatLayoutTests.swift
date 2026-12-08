@@ -9,8 +9,10 @@ import Testing
     private func settings(placement: WebLiveChatSettings.Placement = .automatic,
                           side: WebLiveChatSettings.Side = .right,
                           sideShare: Float = WebLiveChatSettings.defaultSideShare,
-                          stackShare: Float = WebLiveChatSettings.defaultStackShare) -> WebLiveChatSettings {
-        WebLiveChatSettings(placement: placement, side: side, sideShare: sideShare, stackShare: stackShare)
+                          stackShare: Float = WebLiveChatSettings.defaultStackShare,
+                          pinsPicture: Bool = true) -> WebLiveChatSettings {
+        WebLiveChatSettings(placement: placement, side: side, sideShare: sideShare, stackShare: stackShare,
+                            pinsPicture: pinsPicture)
     }
 
     private func isClose(_ box: WebLiveChatBox, _ other: WebLiveChatBox) -> Bool {
@@ -86,11 +88,18 @@ import Testing
         expectClose(layout.video, WebLiveChatBox(x: 576, y: 0, width: 1344, height: 1080))
     }
 
-    @Test func aTallWindowPutsChatAboveThePicture() {
+    @Test func aTallWindowPutsChatAboveAPictureAtItsOwnShape() {
         let layout = WebLiveChatLayout.arrange(in: window(800, 1200))
         #expect(layout.place == .above)
-        expectClose(layout.chat, WebLiveChatBox(x: 0, y: 0, width: 800, height: 432))
-        expectClose(layout.video, WebLiveChatBox(x: 0, y: 432, width: 800, height: 768))
+        expectClose(layout.chat, WebLiveChatBox(x: 0, y: 0, width: 800, height: 750))
+        expectClose(layout.video, WebLiveChatBox(x: 0, y: 750, width: 800, height: 450))
+    }
+
+    @Test func aTallerWindowGivesTheChatTheRestOfTheHeight() {
+        let layout = WebLiveChatLayout.arrange(in: window(1200, 1600))
+        #expect(layout.place == .above)
+        expectClose(layout.chat, WebLiveChatBox(x: 0, y: 0, width: 1200, height: 925))
+        expectClose(layout.video, WebLiveChatBox(x: 0, y: 925, width: 1200, height: 675))
     }
 
     @Test func aForcedTopDockStaysAboveAWideWindow() {
@@ -100,6 +109,13 @@ import Testing
         expectClose(layout.video, WebLiveChatBox(x: 0, y: 389, width: 1920, height: 691))
     }
 
+    @Test func aForcedTopDockOnAWindowTooShortToPinTakesTheShare() {
+        let layout = WebLiveChatLayout.arrange(in: window(1280, 800), settings: settings(placement: .above))
+        #expect(layout.place == .above)
+        expectClose(layout.chat, WebLiveChatBox(x: 0, y: 0, width: 1280, height: 288))
+        expectClose(layout.video, WebLiveChatBox(x: 0, y: 288, width: 1280, height: 512))
+    }
+
     @Test func aForcedBottomDockPutsChatUnderThePicture() {
         let layout = WebLiveChatLayout.arrange(in: window(1280, 800), settings: settings(placement: .below))
         #expect(layout.place == .below)
@@ -107,11 +123,18 @@ import Testing
         expectClose(layout.video, WebLiveChatBox(x: 0, y: 0, width: 1280, height: 512))
     }
 
+    @Test func aForcedBottomDockPinsATallWindowToo() {
+        let layout = WebLiveChatLayout.arrange(in: window(900, 1600), settings: settings(placement: .below))
+        #expect(layout.place == .below)
+        expectClose(layout.video, WebLiveChatBox(x: 0, y: 0, width: 900, height: 506))
+        expectClose(layout.chat, WebLiveChatBox(x: 0, y: 506, width: 900, height: 1094))
+    }
+
     @Test func aForcedSideFallsBackToTheTopWhenTheWindowIsNarrow() {
         let layout = WebLiveChatLayout.arrange(in: window(800, 1200), settings: settings(placement: .beside))
         #expect(layout.place == .above)
-        expectClose(layout.chat, WebLiveChatBox(x: 0, y: 0, width: 800, height: 432))
-        expectClose(layout.video, WebLiveChatBox(x: 0, y: 432, width: 800, height: 768))
+        expectClose(layout.chat, WebLiveChatBox(x: 0, y: 0, width: 800, height: 750))
+        expectClose(layout.video, WebLiveChatBox(x: 0, y: 750, width: 800, height: 450))
     }
 
     @Test func theSideShareIsHeldToTheRoomThePictureKeeps() {
@@ -127,10 +150,24 @@ import Testing
     }
 
     @Test func theStackShareIsHeldToTheRoomThePictureKeeps() {
-        let layout = WebLiveChatLayout.arrange(in: window(800, 1200), settings: settings(stackShare: 0.50))
+        let layout = WebLiveChatLayout.arrange(in: window(800, 1200),
+                                               settings: settings(stackShare: 0.50, pinsPicture: false))
         #expect(layout.place == .above)
         expectClose(layout.chat, WebLiveChatBox(x: 0, y: 0, width: 800, height: 600))
         expectClose(layout.video, WebLiveChatBox(x: 0, y: 600, width: 800, height: 600))
+    }
+
+    @Test func aStackWithoutPinningTakesTheShareOfTheWindow() {
+        let layout = WebLiveChatLayout.arrange(in: window(800, 1200), settings: settings(pinsPicture: false))
+        #expect(layout.place == .above)
+        expectClose(layout.chat, WebLiveChatBox(x: 0, y: 0, width: 800, height: 432))
+        expectClose(layout.video, WebLiveChatBox(x: 0, y: 432, width: 800, height: 768))
+    }
+
+    @Test func pinningThePictureLeavesTheSideDockAlone() {
+        let beside = WebLiveChatLayout.arrange(in: window(1920, 1080))
+        let unpinned = WebLiveChatLayout.arrange(in: window(1920, 1080), settings: settings(pinsPicture: false))
+        #expect(beside == unpinned)
     }
 
     @Test func eachDisplayKeepsItsOwnSide() {
@@ -179,8 +216,8 @@ import Testing
 
         let above = WebLiveChatLayout.arrange(in: window(900, 1600, x: -40, y: 75))
         #expect(above.place == .above)
-        expectClose(above.chat, WebLiveChatBox(x: -40, y: 75, width: 900, height: 576))
-        expectClose(above.video, WebLiveChatBox(x: -40, y: 651, width: 900, height: 1024))
+        expectClose(above.chat, WebLiveChatBox(x: -40, y: 75, width: 900, height: 1094))
+        expectClose(above.video, WebLiveChatBox(x: -40, y: 1169, width: 900, height: 506))
 
         let below = WebLiveChatLayout.arrange(in: window(1280, 800, x: -200, y: -30),
                                               settings: settings(placement: .below))
@@ -195,8 +232,20 @@ import Testing
 
         let narrow = WebLiveChatLayout.arrange(in: window(1000, 800))
         #expect(narrow.place == .above)
-        expectClose(narrow.chat, WebLiveChatBox(x: 0, y: 0, width: 1000, height: 288))
-        expectClose(narrow.video, WebLiveChatBox(x: 0, y: 288, width: 1000, height: 512))
+        expectClose(narrow.chat, WebLiveChatBox(x: 0, y: 0, width: 1000, height: 237))
+        expectClose(narrow.video, WebLiveChatBox(x: 0, y: 237, width: 1000, height: 563))
+    }
+
+    @Test func aWindowWithoutRoomToPinKeepsTheSide() {
+        let wide = WebLiveChatLayout.arrange(in: window(1280, 800))
+        #expect(wide.place == .right)
+        expectClose(wide.chat, WebLiveChatBox(x: 896, y: 0, width: 384, height: 800))
+        expectClose(wide.video, WebLiveChatBox(x: 0, y: 0, width: 896, height: 800))
+
+        let highDefinition = WebLiveChatLayout.arrange(in: window(1920, 1080))
+        #expect(highDefinition.place == .right)
+        expectClose(highDefinition.chat, WebLiveChatBox(x: 1344, y: 0, width: 576, height: 1080))
+        expectClose(highDefinition.video, WebLiveChatBox(x: 0, y: 0, width: 1344, height: 1080))
     }
 
     @Test func aShareThatIsNotANumberFallsBackToTheStandardOne() {
@@ -205,9 +254,11 @@ import Testing
         #expect(beside.place == .right)
         expectClose(beside.chat, WebLiveChatBox(x: 1344, y: 0, width: 576, height: 1080))
 
-        let above = WebLiveChatLayout.arrange(in: window(800, 1200), settings: settings(stackShare: .nan))
+        let above = WebLiveChatLayout.arrange(in: window(1280, 800),
+                                              settings: settings(placement: .above, stackShare: .nan))
         #expect(above.place == .above)
-        expectClose(above.chat, WebLiveChatBox(x: 0, y: 0, width: 800, height: 432))
+        expectClose(above.chat, WebLiveChatBox(x: 0, y: 0, width: 1280, height: 288))
+        expectClose(above.video, WebLiveChatBox(x: 0, y: 288, width: 1280, height: 512))
     }
 
     @Test func aShareBeyondItsRangeStillKeepsEveryLeast() {
@@ -220,7 +271,8 @@ import Testing
         expectClose(least.chat, WebLiveChatBox(x: 980, y: 0, width: 300, height: 800))
 
         let tallest = WebLiveChatLayout.arrange(in: window(800, 1200),
-                                                settings: settings(placement: .above, stackShare: 9))
+                                                settings: settings(placement: .above, stackShare: 9,
+                                                                   pinsPicture: false))
         #expect(tallest.place == .above)
         expectClose(tallest.chat, WebLiveChatBox(x: 0, y: 0, width: 800, height: 980))
         expectClose(tallest.video, WebLiveChatBox(x: 0, y: 980, width: 800, height: 220))
@@ -229,11 +281,28 @@ import Testing
     @Test func automaticWeighsBothDocksByThePictureTheyLeave() {
         let above = WebLiveChatLayout.arrange(in: window(1200, 1600))
         #expect(above.place == .above)
-        expectClose(above.chat, WebLiveChatBox(x: 0, y: 0, width: 1200, height: 576))
-        expectClose(above.video, WebLiveChatBox(x: 0, y: 576, width: 1200, height: 1024))
+        expectClose(above.chat, WebLiveChatBox(x: 0, y: 0, width: 1200, height: 925))
+        expectClose(above.video, WebLiveChatBox(x: 0, y: 925, width: 1200, height: 675))
 
         let beside = WebLiveChatLayout.arrange(in: window(1920, 1080))
         #expect(beside.place == .right)
+    }
+
+    @Test func aPortraitVideoKeepsItsOwnShapeInATallWindow() {
+        let layout = WebLiveChatLayout.arrange(in: window(900, 1800), videoAspect: 9.0 / 16.0)
+        #expect(layout.place == .above)
+        expectClose(layout.chat, WebLiveChatBox(x: 0, y: 0, width: 900, height: 200))
+        expectClose(layout.video, WebLiveChatBox(x: 0, y: 200, width: 900, height: 1600))
+        #expect(abs(layout.video.width / layout.video.height - 9.0 / 16.0) < 0.000_1)
+    }
+
+    @Test func anAspectThatCannotBeReadFallsBackToTheShare() {
+        for aspect in [Float.nan, 0, -1, .infinity] {
+            let layout = WebLiveChatLayout.arrange(in: window(800, 1200), videoAspect: aspect)
+            #expect(layout.place == .above)
+            expectClose(layout.chat, WebLiveChatBox(x: 0, y: 0, width: 800, height: 432))
+            expectClose(layout.video, WebLiveChatBox(x: 0, y: 432, width: 800, height: 768))
+        }
     }
 
     @Test func everyArrangementFillsTheWindowWithoutOverlap() {
@@ -247,12 +316,15 @@ import Testing
         for frame in windows {
             for placement in WebLiveChatSettings.Placement.allCases {
                 for side in WebLiveChatSettings.Side.allCases {
-                    let layout = WebLiveChatLayout.arrange(
-                        in: frame,
-                        settings: WebLiveChatSettings(placement: placement, side: side))
-                    expectFilled(layout, in: frame)
-                    if !seen.contains(layout.place) {
-                        seen.append(layout.place)
+                    for pinsPicture in [true, false] {
+                        let layout = WebLiveChatLayout.arrange(
+                            in: frame,
+                            settings: WebLiveChatSettings(placement: placement, side: side,
+                                                          pinsPicture: pinsPicture))
+                        expectFilled(layout, in: frame)
+                        if !seen.contains(layout.place) {
+                            seen.append(layout.place)
+                        }
                     }
                 }
             }

@@ -163,14 +163,15 @@ enum PlayerMouse {
     }
 
     /// The rests the controls can be given, in seconds.
-    static let rests: [Double] = [1.5, 2.5, 4, 6]
+    static let rests: [Double] = [1, 1.5, 2, 2.5, 4, 6]
 
-    /// How long the controls stay after the pointer rests over the picture: the viewer's choice, or the layout's own
-    /// (quicker at a desk than across the room).
+    /// How long the controls stay after the last movement inside the window, a short rest over the playing picture: the
+    /// viewer's choice, else the desk or couch default.
     static var rest: Double {
         get { (UserDefaults.standard.object(forKey: restKey) as? Double).flatMap { rests.contains($0) ? $0 : nil } ?? defaultRest }
         set { UserDefaults.standard.set(newValue, forKey: restKey) }
     }
 
-    static var defaultRest: Double { LinuxDisplay.isCouch ? 2.5 : 1.5 }
+    /// The rest until the viewer chooses one: brief at a desk, longer across the room.
+    static var defaultRest: Double { LinuxDisplay.isCouch ? 2.0 : 1.0 }
 }

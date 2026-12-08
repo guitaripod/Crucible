@@ -14,6 +14,7 @@ import Testing
         #expect(settings.side == .right)
         #expect(settings.sideShare == WebLiveChatSettings.defaultSideShare)
         #expect(settings.stackShare == WebLiveChatSettings.defaultStackShare)
+        #expect(settings.pinsPicture)
         #expect(settings.displaySides.isEmpty)
         #expect(settings.displays.isEmpty)
     }
@@ -114,9 +115,15 @@ import Testing
         #expect(clean.displays.last?.id == "DP-16")
     }
 
+    @Test func sanitizingKeepsThePicturePinnedAsItWas() {
+        #expect(WebLiveChatSettings(pinsPicture: false).sanitized().pinsPicture == false)
+        #expect(WebLiveChatSettings(pinsPicture: true).sanitized().pinsPicture)
+    }
+
     @Test func anEmptyOrPartialBlobStillLoads() throws {
         let empty = try JSONDecoder().decode(WebLiveChatSettings.self, from: Data("{}".utf8))
         #expect(empty == WebLiveChatSettings.standard)
+        #expect(empty.pinsPicture)
 
         let json = """
         {
@@ -131,8 +138,24 @@ import Testing
         #expect(partial.side == .right)
         expectShare(partial.sideShare, 0.46)
         #expect(partial.stackShare == WebLiveChatSettings.defaultStackShare)
+        #expect(partial.pinsPicture)
         #expect(partial.side(for: "DP-1") == .left)
         #expect(partial.displays == [WebLiveChatSettings.Display(id: "DP-1", name: "Studio")])
+    }
+
+    @Test func aBlobThatTurnsPinningOffKeepsItOff() throws {
+        let json = """
+        { "pinsPicture": false }
+        """
+        let unpinned = try JSONDecoder().decode(WebLiveChatSettings.self, from: Data(json.utf8))
+        #expect(unpinned.pinsPicture == false)
+        #expect(unpinned == WebLiveChatSettings(pinsPicture: false))
+
+        let unreadable = """
+        { "pinsPicture": "no" }
+        """
+        let read = try JSONDecoder().decode(WebLiveChatSettings.self, from: Data(unreadable.utf8))
+        #expect(read.pinsPicture)
     }
 
     @Test func aBadFieldTakesItsDefault() throws {
@@ -168,13 +191,15 @@ import Testing
     }
 
     @Test func savedSettingsReadBackAsTheyWereLeft() throws {
-        var settings = WebLiveChatSettings(placement: .below, side: .left, sideShare: 0.44, stackShare: 0.25)
+        var settings = WebLiveChatSettings(placement: .below, side: .left, sideShare: 0.44, stackShare: 0.25,
+                                           pinsPicture: false)
         settings.setSide(.right, for: "DP-2")
         settings.noteDisplay("DP-2", name: "Living Room")
 
         let data = try JSONEncoder().encode(settings)
         let read = try JSONDecoder().decode(WebLiveChatSettings.self, from: data)
         #expect(read == settings.sanitized())
+        #expect(read.pinsPicture == false)
         #expect(read.displaySides == ["DP-2": .right])
         #expect(read.displays.first?.name == "Living Room")
     }

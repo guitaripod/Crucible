@@ -89,8 +89,9 @@ extension PlayerScreen {
 
     /// Moves the divider between the picture and the chat to where the pointer dragged it, in steps of two points so the
     /// chat's text is not laid out again for every subpixel. The first move holds the dock the drag began on, so an
-    /// automatic arrangement cannot turn the chat to another side while the picture changes shape, and nothing is kept
-    /// until the drag ends.
+    /// automatic arrangement cannot turn the chat to another side while the picture changes shape, and unpins a picture
+    /// above or below the chat so the drag moves the picture's edge instead of finding it fixed; nothing is kept until
+    /// the drag ends.
     func resizeLiveChat(to point: Point) {
         guard let web, let panel = web.liveChat, let place = web.liveChatPlace, place != .hidden else { return }
         if !web.liveChatResizing {
@@ -98,8 +99,12 @@ extension PlayerScreen {
             panel.isResizing = true
             switch place {
             case .left, .right: web.liveChatSettings.placement = .beside
-            case .above: web.liveChatSettings.placement = .above
-            case .below: web.liveChatSettings.placement = .below
+            case .above:
+                web.liveChatSettings.placement = .above
+                web.liveChatSettings.pinsPicture = false
+            case .below:
+                web.liveChatSettings.placement = .below
+                web.liveChatSettings.pinsPicture = false
             case .hidden: return
             }
         }
@@ -177,13 +182,67 @@ extension PlayerScreen {
         return true
     }
 
-    /// The menu row that shows or hides a live video's chat; nothing on a video without one.
+    /// The menu row that arranges a live video's chat: showing or hiding it, where it docks and whether a picture above
+    /// or below it keeps its shape; nothing on a video without a chat.
     func liveChatMenuEntry() -> ContextMenuView.Entry? {
         guard let web, web.video?.isLive == true, web.liveChat != nil else { return nil }
-        return .action(ContextMenuView.Action(String(localized: "Live Chat", comment: "Player menu: the chat beside a live broadcast"),
-                                              symbol: "bubble.left", shortcut: "Shift+C", isChecked: web.liveChatShown,
-                                              keepsOpen: true) { [weak self] in
-            self?.toggleLiveChat()
-        })
+        let detail = LiveChatMenuCopy.title(of: web.liveChatSettings.placement)
+        return .submenu(LiveChatMenuCopy.title, detail: detail, symbol: "bubble.left") { [weak self] in
+            self?.liveChatEntries() ?? []
+        }
+    }
+
+    /// What the Live Chat submenu holds: the chat's on or off, each dock it can take with the one set now checked, and
+    /// whether the picture keeps its shape above or below the chat.
+    private func liveChatEntries() -> [ContextMenuView.Entry] {
+        guard let web else { return [] }
+        typealias Action = ContextMenuView.Action
+        let settings = web.liveChatSettings
+        var entries: [ContextMenuView.Entry] = [
+            .action(Action(LiveChatMenuCopy.show, symbol: "bubble.left", shortcut: "Shift+C", isChecked: web.liveChatShown,
+                           keepsOpen: true) { [weak self] in self?.toggleLiveChat() }),
+            .separator,
+        ]
+        entries += WebLiveChatSettings.Placement.allCases.map { placement in
+            .action(Action(LiveChatMenuCopy.title(of: placement), isChecked: settings.placement == placement,
+                           keepsOpen: true) { [weak self] in self?.applyLiveChatPlacement(placement) })
+        }
+        entries.append(.separator)
+        entries.append(.action(Action(LiveChatMenuCopy.pins, isChecked: settings.pinsPicture, keepsOpen: true) { [weak self] in
+            self?.toggleLiveChatPins()
+        }))
+        return entries
+    }
+
+    /// Points the chat at `placement` and keeps it, so the broadcast on screen takes it now and the next opens that way.
+    private func applyLiveChatPlacement(_ placement: WebLiveChatSettings.Placement) {
+        guard let web else { return }
+        web.liveChatSettings.placement = placement
+        WebSettings.liveChatSettings = web.liveChatSettings
+        setNeedsLayout()
+    }
+
+    /// Flips whether a picture above or below the chat keeps its own shape, and keeps it for the next broadcast.
+    private func toggleLiveChatPins() {
+        guard let web else { return }
+        web.liveChatSettings.pinsPicture.toggle()
+        WebSettings.liveChatSettings = web.liveChatSettings
+        setNeedsLayout()
+    }
+}
+
+/// The words of the player's Live Chat submenu.
+private enum LiveChatMenuCopy {
+    static let title = String(localized: "Live Chat", comment: "Player menu: the chat beside a live broadcast")
+    static let show = String(localized: "Show Live Chat", comment: "Player menu: draw the chat beside a live broadcast, checked while it shows")
+    static let pins = String(localized: "No Black Bars", comment: "Player menu: above or below the picture, keep the picture's shape and give the rest of the window to the chat")
+
+    static func title(of placement: WebLiveChatSettings.Placement) -> String {
+        switch placement {
+        case .automatic: String(localized: "Automatic", comment: "Live Chat placement: Crucible picks the side or the top by the picture each leaves")
+        case .beside: String(localized: "Beside the Picture", comment: "Live Chat placement: the chat docks down the side of the picture")
+        case .above: String(localized: "Above the Picture", comment: "Live Chat placement: the chat runs across the top of the picture")
+        case .below: String(localized: "Below the Picture", comment: "Live Chat placement: the chat runs across the bottom of the picture")
+        }
     }
 }

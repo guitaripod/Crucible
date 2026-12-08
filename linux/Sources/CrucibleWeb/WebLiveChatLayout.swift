@@ -41,22 +41,29 @@ package struct WebLiveChatLayout: Equatable, Sendable {
     /// Lays a live broadcast's chat out in `window`: docked down the side `settings` prefers for `display`, across the
     /// top or the bottom, or hidden and leaving the picture the whole window. A dock takes the share of the window it
     /// asks for in whole points, held so the chat and the picture keep at least their least room whatever share the
-    /// settings carry, and a share that is not a number falls back to the standard one.
+    /// settings carry, and a share that is not a number falls back to the standard one. A chat above or below the
+    /// picture instead keeps it at `videoAspect`'s own shape when `pinsPicture` is on and the window leaves the chat
+    /// its least room under it, so no black bars show.
     package static func arrange(in window: WebLiveChatBox, videoAspect: Float = 16.0 / 9.0, shown: Bool = true,
                                 settings: WebLiveChatSettings = .standard, display: String? = nil) -> WebLiveChatLayout {
         let hidden = WebLiveChatLayout(place: .hidden, video: window, chat: .zero)
         guard shown, isUsable(window) else { return hidden }
-        let wanted = videoAspect.isFinite && videoAspect > 0 ? videoAspect : 16.0 / 9.0
+        let aspect: Float? = videoAspect.isFinite && videoAspect > 0 ? videoAspect : nil
+        let wanted = aspect ?? 16.0 / 9.0
         let side = settings.side(for: display)
         let sideShare = settings.sideShare.isFinite ? settings.sideShare : WebLiveChatSettings.defaultSideShare
         let stackShare = settings.stackShare.isFinite ? settings.stackShare : WebLiveChatSettings.defaultStackShare
         let beside = besidePicture(in: window, side: side, share: sideShare)
-        let above = stackedPicture(in: window, chatAtTop: true, share: stackShare)
-        let below = stackedPicture(in: window, chatAtTop: false, share: stackShare)
+        let above = stackedPicture(in: window, chatAtTop: true, share: stackShare, aspect: aspect,
+                                   pinsPicture: settings.pinsPicture)
+        let below = stackedPicture(in: window, chatAtTop: false, share: stackShare, aspect: aspect,
+                                   pinsPicture: settings.pinsPicture)
         switch settings.placement {
         case .automatic:
             let startingBeside = besidePicture(in: window, side: side, share: WebLiveChatSettings.defaultSideShare)
-            let startingAbove = stackedPicture(in: window, chatAtTop: true, share: WebLiveChatSettings.defaultStackShare)
+            let startingAbove = stackedPicture(in: window, chatAtTop: true,
+                                               share: WebLiveChatSettings.defaultStackShare, aspect: aspect,
+                                               pinsPicture: settings.pinsPicture)
             guard let startingBeside else { return above ?? hidden }
             guard let startingAbove else { return beside ?? hidden }
             let chosen = distance(of: startingAbove.video, from: wanted) < distance(of: startingBeside.video, from: wanted)
@@ -87,20 +94,32 @@ package struct WebLiveChatLayout: Equatable, Sendable {
         return WebLiveChatLayout(place: side == .left ? .left : .right, video: video, chat: chat)
     }
 
-    /// The window's chat stacked across its full width at the top or the bottom, with the picture below or above it, when
-    /// the window is tall enough for the chat and the room the picture keeps.
-    private static func stackedPicture(in window: WebLiveChatBox, chatAtTop: Bool,
-                                       share: Float) -> WebLiveChatLayout? {
+    /// The window's chat stacked across its full width at the top or the bottom, with the picture below or above it: at
+    /// exactly `aspect`'s shape, the chat taking the rest, when it is pinned and the window leaves the chat its least
+    /// room; and the share of the window otherwise, when the window is tall enough at all.
+    private static func stackedPicture(in window: WebLiveChatBox, chatAtTop: Bool, share: Float, aspect: Float?,
+                                       pinsPicture: Bool) -> WebLiveChatLayout? {
         guard window.height >= WebLiveChatSettings.leastWindowHeight else { return nil }
         let tallest = window.height - WebLiveChatSettings.leastVideoHeight
         guard tallest >= WebLiveChatSettings.leastChatHeight else { return nil }
-        let chatHeight = clamp((window.height * share).rounded(), to: WebLiveChatSettings.leastChatHeight...tallest)
+        let pinnedHeight: Float? = pinsPicture ? aspect.flatMap { pinnedVideoHeight(in: window, aspect: $0) } : nil
+        let chatHeight = pinnedHeight.map { window.height - $0 }
+            ?? clamp((window.height * share).rounded(), to: WebLiveChatSettings.leastChatHeight...tallest)
         let videoHeight = window.height - chatHeight
         let video = WebLiveChatBox(x: window.x, y: chatAtTop ? window.y + chatHeight : window.y,
                                    width: window.width, height: videoHeight)
         let chat = WebLiveChatBox(x: window.x, y: chatAtTop ? window.y : window.y + videoHeight,
                                   width: window.width, height: chatHeight)
         return WebLiveChatLayout(place: chatAtTop ? .above : .below, video: video, chat: chat)
+    }
+
+    /// The height a picture at exactly `aspect`'s shape keeps across the window's full width, when it is at least the
+    /// least the picture may be and the window leaves the chat its least room under it; nothing when it does not.
+    private static func pinnedVideoHeight(in window: WebLiveChatBox, aspect: Float) -> Float? {
+        let height = (window.width / aspect).rounded()
+        guard height.isFinite, height >= WebLiveChatSettings.leastVideoHeight,
+              height + WebLiveChatSettings.leastChatHeight <= window.height else { return nil }
+        return height
     }
 
     /// Whether the window has a size and an origin a layout can be measured from.
