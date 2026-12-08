@@ -2,6 +2,12 @@ import CrucibleCore
 import Foundation
 import GRDB
 
+/// One viewer's play of a title, as the loop repair tells them apart.
+private struct PlayedTitle: Hashable {
+    let ratingKey: String
+    let accountID: Int?
+}
+
 /// All reads and writes over the local watch-history mirror. Every method runs on GRDB's own
 /// queue (off the main thread) via the async read/write APIs.
 package struct StatsStore: Sendable {
@@ -54,31 +60,32 @@ package struct StatsStore: Sendable {
         }
     }
 
-    /// Drops the plays a loop left in the history: a title recorded again before a full viewing of it could have ended
-    /// since the previous record. Plex counts a play from a playing report that reaches its completion point, so a loop
-    /// past that point leaves a row on every pass, and two genuine viewings of a title are always its own length apart at
-    /// least. A title whose length is not known yet keeps every row until enrichment learns it. Returns how many rows it
-    /// dropped; running it again changes nothing.
+    /// Drops the plays a loop left in the history: the same viewer's same title recorded again before Plex could finish a
+    /// genuine second viewing of it. Plex counts a play from a playing report that reaches its completion point (its played
+    /// threshold, 90% by default), not only from the stop that ends a session, so a loop past that point leaves a row on
+    /// every pass; a genuine second viewing reaches the same point no sooner than 90% of the title's length after the
+    /// previous play. A title whose length is not known yet keeps every row until enrichment learns it. Returns how many
+    /// rows it dropped; running it again changes nothing.
     @discardableResult
     func collapseLoopRepeats() async throws -> Int {
         try await dbQueue.write { db in
             let rows = try Row.fetchAll(db, sql: """
-                SELECT p.id, p.ratingKey, p.viewedAt, m.durationMs
+                SELECT p.id, p.ratingKey, p.accountID, p.viewedAt, m.durationMs
                 FROM play p LEFT JOIN item_meta m ON m.ratingKey = p.ratingKey
-                ORDER BY p.ratingKey, p.viewedAt, p.id
+                ORDER BY p.ratingKey, p.accountID, p.viewedAt, p.id
                 """)
             var dropped: [Int64] = []
-            var previous: [String: Int] = [:]
+            var previous: [PlayedTitle: Int] = [:]
             for row in rows {
                 let id: Int64 = row["id"]
-                let key: String = row["ratingKey"]
+                let play = PlayedTitle(ratingKey: row["ratingKey"], accountID: row["accountID"])
                 let viewedAt: Int = row["viewedAt"]
                 let durationMs: Int? = row["durationMs"]
-                let length = durationMs.flatMap { $0 > 0 ? max($0 / 1000, 1) : nil }
-                if let length, let last = previous[key], viewedAt - last < length {
+                let completion = durationMs.flatMap { $0 > 0 ? max(Double($0) / 1000 * LoopReporting.playedThreshold, 1) : nil }
+                if let completion, let last = previous[play], Double(viewedAt - last) < completion {
                     dropped.append(id)
                 }
-                previous[key] = viewedAt
+                previous[play] = viewedAt
             }
             for id in dropped {
                 try db.execute(sql: "DELETE FROM play WHERE id = ?", arguments: [id])

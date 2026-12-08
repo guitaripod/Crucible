@@ -93,6 +93,16 @@ struct PlaybackUpNextTests {
         #expect(PlexMarker.closingCreditsStart(in: [Self.intro]) == nil)
     }
 
+    @Test func theFirstCreditsMarkerIsTheEarlierOnePlexFinishesAt() {
+        let markers = [
+            PlexMarker(type: "intro", startTimeOffset: 10_000, endTimeOffset: 80_000, final: nil),
+            PlexMarker(type: "credits", startTimeOffset: 1_284_000, endTimeOffset: 1_318_000, final: nil),
+            PlexMarker(type: "credits", startTimeOffset: 1_382_000, endTimeOffset: 1_420_000, final: true),
+        ]
+        #expect(PlexMarker.firstCreditsStart(in: markers) == 1_284)
+        #expect(PlexMarker.firstCreditsStart(in: [Self.intro]) == nil)
+    }
+
     @Test func creditsNeverTriggerForMoviesOrWithoutACreditsMarker() {
         var movie = UpNextResolver(ratingKey: "1", isEpisode: false, seasonRatingKey: nil, markers: [Self.credits])
         let movieTriggered = movie.creditsReached(at: 5_000)

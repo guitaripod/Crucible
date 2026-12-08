@@ -698,6 +698,12 @@ package struct PlexMarker: Decodable, Sendable {
         let credits = markers.filter(\.isCredits)
         return (credits.first { $0.final == true } ?? credits.max { $0.startSecs < $1.startSecs })?.startSecs
     }
+
+    /// Where the first credits marker begins: the marker Plex finishes an item at when its server is set to the earliest
+    /// of its played threshold and its credits, which can be an early credits over a closing scene rather than the last.
+    package static func firstCreditsStart(in markers: [PlexMarker]) -> Double? {
+        markers.filter(\.isCredits).map(\.startSecs).min()
+    }
 }
 
 package struct PlexRole: Decodable, Sendable, Hashable {

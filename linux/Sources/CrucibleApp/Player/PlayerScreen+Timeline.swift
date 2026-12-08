@@ -69,7 +69,7 @@ extension PlayerScreen {
         return Task {
             do {
                 try await api.requestVoid(endpoint)
-                if let server { PlaybackResumeStore.shared.recordReport(server: server, ratingKey: item.id, positionSecs: seconds) }
+                if let server { PlaybackResumeStore.shared.recordReport(server: server, ratingKey: item.id, positionSecs: reported) }
             } catch {
                 MidgarLog.error("Timeline report failed: \(error)", category: .playback)
             }
@@ -80,7 +80,8 @@ extension PlayerScreen {
     /// report that reaches its completion point, so a loop that passes it every time would count a view on each pass.
     private func loopReportedPosition(_ seconds: Double) -> Double {
         guard loop.b != nil else { return seconds }
-        return LoopReporting.position(seconds, durationSecs: duration, creditsStartSecs: upNext?.creditsStartSecs)
+        let credits = stream.flatMap { PlexMarker.firstCreditsStart(in: $0.markers) }
+        return LoopReporting.position(seconds, durationSecs: duration, creditsStartSecs: credits)
     }
 
     /// Stops playback, tells the server where it stopped and leaves. A player closed while the server is still being asked what

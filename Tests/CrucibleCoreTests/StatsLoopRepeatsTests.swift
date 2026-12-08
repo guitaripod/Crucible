@@ -14,14 +14,14 @@ struct StatsLoopRepeatsTests {
         try? FileManager.default.removeItem(at: url.deletingLastPathComponent().deletingLastPathComponent())
     }
 
-    private func play(_ ratingKey: String, at viewedAt: Int) -> Play {
+    private func play(_ ratingKey: String, at viewedAt: Int, account: Int? = nil) -> Play {
         let components = StatsTime().components(forViewedAt: viewedAt)
         return Play(
             id: nil, ratingKey: ratingKey, type: "movie", title: "7-7-04", grandparentTitle: nil, grandparentRatingKey: nil,
             grandparentThumb: nil, thumb: nil, parentIndex: nil, idx: nil, viewedAt: viewedAt, dayEpoch: components.dayEpoch,
             hourLocal: components.hourLocal, weekday: components.weekday, monthEpoch: components.monthEpoch,
             monthDay: components.monthDay, year: components.year, librarySectionID: nil, librarySectionTitle: nil,
-            accountID: nil, deviceID: nil
+            accountID: account, deviceID: nil
         )
     }
 
@@ -59,6 +59,18 @@ struct StatsLoopRepeatsTests {
 
         #expect(try await store.collapseLoopRepeats() == 0)
         #expect(try await store.totalRows() == 4)
+    }
+
+    @Test func theSameTitleWatchedByTwoViewersIsNotCollapsed() async throws {
+        let url = temporaryURL()
+        defer { cleanUp(url) }
+        let store = StatsStore(database: try StatsDatabase(url: url))
+        let start = 1_700_000_000
+        try await store.insertPlays([play("18197", at: start, account: 1), play("18197", at: start + 5, account: 2)])
+        try await store.saveItemMeta(ItemMeta(ratingKey: "18197", durationMs: 69_102, year: 2004, enrichedAt: 0), genres: [])
+
+        #expect(try await store.collapseLoopRepeats() == 0)
+        #expect(try await store.totalRows() == 2)
     }
 
     @Test func differentTitlesAreNotCollapsedTogether() async throws {
