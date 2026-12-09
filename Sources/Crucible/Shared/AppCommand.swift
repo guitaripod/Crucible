@@ -3,7 +3,7 @@
 /// Everything the keyboard and the iPad menu bar can do. Each command reaches the window's `TabBarController` through the responder
 /// chain; the ones that act on what is on screen are passed on to that screen through `CommandHandling`.
 enum AppCommand: String, CaseIterable {
-    case home, library, downloads, you, search
+    case home, discover, library, downloads, you, search
     case back
     case browseFolders, statistics, history, surpriseMe
     case refresh, largerPosters, smallerPosters
@@ -15,6 +15,7 @@ enum AppCommand: String, CaseIterable {
     var title: String {
         switch self {
         case .home: return String(localized: "Home")
+        case .discover: return String(localized: "Discover")
         case .library: return String(localized: "Library")
         case .downloads: return String(localized: "Downloads")
         case .you: return String(localized: "You")
@@ -46,6 +47,7 @@ enum AppCommand: String, CaseIterable {
     var symbol: String {
         switch self {
         case .home: return "house"
+        case .discover: return "binoculars.fill"
         case .library: return "rectangle.stack"
         case .downloads: return "arrow.down.circle"
         case .you: return "person.crop.circle"
@@ -78,6 +80,7 @@ enum AppCommand: String, CaseIterable {
     private var shortcut: (input: String, modifiers: UIKeyModifierFlags)? {
         switch self {
         case .home: return ("1", .command)
+        case .discover: return ("5", .command)
         case .library: return ("2", .command)
         case .downloads: return ("3", .command)
         case .you: return ("4", .command)
@@ -193,7 +196,7 @@ enum AppMenu {
 
     private static func go(including extras: [AppCommand] = []) -> UIMenu {
         var sections = [
-            UIMenu(options: .displayInline, children: [AppCommand.home, .library, .downloads, .you, .search].map { $0.menuElement() }),
+            UIMenu(options: .displayInline, children: [AppCommand.home, .discover, .library, .downloads, .you, .search].map { $0.menuElement() }),
             UIMenu(options: .displayInline, children: [AppCommand.back.menuElement()]),
             UIMenu(options: .displayInline, children: [AppCommand.browseFolders, .statistics, .history, .surpriseMe].map { $0.menuElement() }),
         ]

@@ -8,7 +8,7 @@ struct SidebarOutlineTests {
         let outline = SidebarOutline(.init(libraries: libraries))
         #expect(outline.sections.map(\.kind) == [.places, .library, .you])
         #expect(outline.sections[0].title == nil)
-        #expect(outline.sections[0].rows.map(\.destination) == [.home, .search, .downloads])
+        #expect(outline.sections[0].rows.map(\.destination) == [.home, .discover, .search, .downloads])
         #expect(outline.sections[1].rows.map(\.destination) == [.library("1"), .library("2")])
         #expect(outline.sections[1].rows.map(\.symbol) == ["film", "tv"])
         #expect(outline.sections[2].rows.map(\.destination) == YouShortcut.allCases.map { .you($0) } + [.settings])
@@ -17,7 +17,7 @@ struct SidebarOutlineTests {
     @Test func aServerWithoutLibrariesKeepsOneLibraryRow() {
         let outline = SidebarOutline(.init())
         #expect(outline.sections.map(\.kind) == [.places, .you])
-        #expect(outline.sections[0].rows.map(\.destination) == [.home, .allLibraries, .search, .downloads])
+        #expect(outline.sections[0].rows.map(\.destination) == [.home, .allLibraries, .discover, .search, .downloads])
     }
 
     @Test func showsLiveTVAndThePairedServerOnlyWhenThereAreAny() {

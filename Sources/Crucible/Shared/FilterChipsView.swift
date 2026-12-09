@@ -10,6 +10,8 @@ final class FilterChipsView: UIView {
         let title: String
         var isSelected: Bool = false
         var menu: UIMenu?
+        /// The colour a selected chip wears instead of the ember tint, for a row that names another service.
+        var tint: UIColor?
     }
 
     static let height: CGFloat = 34
@@ -77,16 +79,24 @@ final class FilterChipsView: UIView {
         }
     }
 
-    /// The capsule every chip wears: the ember tint when selected, the raised surface otherwise.
-    static func chipConfiguration(title: String, isSelected: Bool) -> UIButton.Configuration {
+    /// The capsule every chip wears: the ember tint when selected, the raised surface otherwise, or `tint` where a row asks
+    /// for another service's colour.
+    static func chipConfiguration(title: String, isSelected: Bool, tint: UIColor? = nil) -> UIButton.Configuration {
+        let selectedTint = isSelected ? tint : nil
         var config = UIButton.Configuration.plain()
         config.title = title
         config.cornerStyle = .capsule
         config.contentInsets = NSDirectionalEdgeInsets(top: 7, leading: 14, bottom: 7, trailing: 14)
-        config.background.backgroundColor = isSelected ? Theme.Color.accentTint : Theme.Color.surfaceRaised
-        config.background.strokeColor = isSelected ? Theme.Color.accentText : Theme.Color.separator
+        if let selectedTint {
+            config.background.backgroundColor = selectedTint.withAlphaComponent(0.16)
+            config.background.strokeColor = selectedTint
+            config.baseForegroundColor = selectedTint
+        } else {
+            config.background.backgroundColor = isSelected ? Theme.Color.accentTint : Theme.Color.surfaceRaised
+            config.background.strokeColor = isSelected ? Theme.Color.accentText : Theme.Color.separator
+            config.baseForegroundColor = isSelected ? Theme.Color.accentText : Theme.Color.label
+        }
         config.background.strokeWidth = 1
-        config.baseForegroundColor = isSelected ? Theme.Color.accentText : Theme.Color.label
         config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
             var outgoing = incoming
             outgoing.font = Theme.Font.scaled(.subheadline, 14, .semibold, maximum: 20)
@@ -96,7 +106,7 @@ final class FilterChipsView: UIView {
     }
 
     private func makeButton(for chip: Chip) -> UIButton {
-        var config = Self.chipConfiguration(title: chip.title, isSelected: chip.isSelected)
+        var config = Self.chipConfiguration(title: chip.title, isSelected: chip.isSelected, tint: chip.tint)
         if chip.menu != nil {
             config.image = UIImage(systemName: "chevron.down", withConfiguration: UIImage.SymbolConfiguration(pointSize: 10, weight: .bold))
             config.imagePlacement = .trailing

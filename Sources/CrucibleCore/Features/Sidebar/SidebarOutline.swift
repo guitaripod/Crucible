@@ -7,7 +7,7 @@ package struct SidebarOutline: Equatable, Sendable {
     package enum Destination: Hashable, Sendable {
         /// Plays the title Home leads with, named by its id.
         case resume(String)
-        case home, search, downloads, liveTV
+        case home, discover, search, downloads, liveTV
         case allLibraries
         case library(String)
         case you(YouShortcut)
@@ -23,6 +23,7 @@ package struct SidebarOutline: Equatable, Sendable {
             switch self {
             case .resume: "resume"
             case .home: "home"
+            case .discover: "discover"
             case .search: "search"
             case .downloads: "downloads"
             case .liveTV: "livetv"
@@ -87,7 +88,7 @@ package struct SidebarOutline: Equatable, Sendable {
 
     /// The colours that mark a row as the service it stands for, as Plex's gold marks a library.
     package enum Brand: String, Hashable, Sendable {
-        case plex, youtube, live, downloads
+        case plex, youtube, live, downloads, trakt
     }
 
     package struct Row: Hashable, Sendable {
@@ -152,6 +153,7 @@ package struct SidebarOutline: Equatable, Sendable {
         server = state.server
         var places = [
             Row(destination: .home, title: String(localized: "Home"), symbol: "house"),
+            Row(destination: .discover, title: String(localized: "Discover"), symbol: "binoculars.fill", brand: .trakt),
             Row(destination: .search, title: String(localized: "Search"), symbol: "magnifyingglass"),
             Row(destination: .downloads, title: String(localized: "Downloads"), symbol: "arrow.down.circle",
                 badge: state.activeDownloads > 0 ? "\(state.activeDownloads)" : nil, brand: .downloads),

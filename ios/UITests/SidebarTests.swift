@@ -160,12 +160,16 @@ final class SidebarTests: XCTestCase {
         drag(app, from: 0.6, to: 0.05, height: 0.5)
         XCTAssertTrue(isShut(app), "a swipe back shuts it")
 
-        app.tabBars.buttons["Downloads"].tap()
+        IOSTest.tab(app, "You").tap()
+        let downloads = IOSTest.element(app, "you.downloads")
+        for _ in 0..<6 where !downloads.isHittable { app.collectionViews.firstMatch.swipeUp() }
+        downloads.tap()
         XCTAssertTrue(app.navigationBars["Downloads"].waitForExistence(timeout: 10))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.navigationBars["You"].waitForExistence(timeout: 10))
         drag(app, from: 0.005, to: 0.7, height: 0.5)
-        XCTAssertTrue(isOpen(app), "and over Downloads")
-        XCTAssertTrue(IOSTest.element(app, "sidebar.downloads").isSelected, "Downloads is marked as where the viewer is")
-        IOSTest.capture("13-over-downloads", in: self)
+        XCTAssertTrue(isOpen(app), "and over You")
+        IOSTest.capture("13-over-you", in: self)
         IOSTest.element(app, "sidebar.you.watchlist").tap()
         XCTAssertTrue(app.navigationBars["Watchlist"].waitForExistence(timeout: 10), "a row opens its page on the tab in front")
         XCTAssertTrue(isShut(app))
@@ -174,7 +178,7 @@ final class SidebarTests: XCTestCase {
         XCTAssertTrue(isShut(app), "a page behind the first has no sidebar")
         XCTAssertFalse(app.navigationBars["Watchlist"].buttons["sidebar.button"].exists, "nor its button")
         app.navigationBars["Watchlist"].buttons.firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["Downloads"].waitForExistence(timeout: 10), "going back lands on Downloads")
+        XCTAssertTrue(app.navigationBars["You"].waitForExistence(timeout: 10), "going back lands on You")
 
         drag(app, from: 0.005, to: 0.7, height: 0.5)
         XCTAssertTrue(isOpen(app))
@@ -191,7 +195,7 @@ final class SidebarTests: XCTestCase {
 
     func testEveryTabsFirstScreenHasTheSidebarsButton() {
         let app = enterDemo()
-        for title in ["Library", "Downloads", "You", "Search"] {
+        for title in ["Library", "Discover", "You", "Search"] {
             IOSTest.tab(app, title).tap()
             let button = app.navigationBars.buttons["sidebar.button"]
             XCTAssertTrue(button.waitForExistence(timeout: 10), "\(title) has the sidebar's button")

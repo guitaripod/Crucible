@@ -25,7 +25,13 @@ final class TripPackTests: XCTestCase {
 
     /// Opens Downloads and Pack for a Trip from wherever the screen puts it: the navigation bar, or the foot of a vertical bar.
     private func openPack(_ app: XCUIApplication) {
-        IOSTest.tab(app, "Downloads").tap()
+        let first = IOSTest.element(app, "downloads.pack")
+        if !first.waitForExistence(timeout: 2) {
+            IOSTest.tab(app, "You").tap()
+            let downloads = IOSTest.element(app, "you.downloads")
+            for _ in 0..<6 where !downloads.isHittable { app.collectionViews.firstMatch.swipeUp() }
+            downloads.tap()
+        }
         let item = IOSTest.element(app, "downloads.pack")
         let foot = IOSTest.element(app, "downloads.pack.foot")
         XCTAssertTrue(IOSTest.wait(for: item, "exists == true", timeout: 10) || foot.exists, "Downloads offers no Pack for a Trip")

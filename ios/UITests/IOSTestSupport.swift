@@ -37,6 +37,10 @@ enum IOSTest {
     /// chevron, so a tap there turns the page instead of choosing the tab.
     private static func turnPages(_ app: XCUIApplication, toward button: XCUIElement) {
         let next = app.buttons["Next Page"]
+        for _ in 0..<3 where !button.exists && next.exists {
+            next.tap()
+            settle(0.5)
+        }
         for _ in 0..<3 where button.exists && next.exists && button.frame.maxX > next.frame.minX {
             next.tap()
             settle(0.5)

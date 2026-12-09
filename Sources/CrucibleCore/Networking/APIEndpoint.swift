@@ -422,6 +422,7 @@ package enum PlexEndpoint: Sendable {
                 URLQueryItem(name: "query", value: query),
                 URLQueryItem(name: "includeCollections", value: "0"),
                 URLQueryItem(name: "includeExternalMedia", value: "0"),
+                URLQueryItem(name: "includeGuids", value: "1"),
             ]
         case .scrobble(let ratingKey):
             return [

@@ -245,6 +245,7 @@ extension CrucibleSidebar: MidgarSidebarDelegate {
         case .youtube: "FF0000"
         case .live: "E50914"
         case .downloads: "30D158"
+        case .trakt: "6438D0"
         }
     }
 

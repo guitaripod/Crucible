@@ -9,7 +9,7 @@ final class YouViewController: UICollectionViewController {
     }
 
     enum Item: Hashable {
-        case demo, freePreview, profile, switchProfile, year, playlists, watchlist, liveTV, requests, activity, dashboard, history, statistics, settings, server, about
+        case demo, freePreview, profile, switchProfile, year, playlists, watchlist, downloads, liveTV, requests, activity, dashboard, history, statistics, settings, server, about
     }
 
     private let api: APIClient
@@ -26,6 +26,7 @@ final class YouViewController: UICollectionViewController {
     private var yearSummary: YouYearSummary?
     private var demoObservation: DemoObservation?
     private var releasesObserver: UUID?
+    private var downloadObserver: UUID?
 
     init(api: APIClient) {
         self.api = api
@@ -39,6 +40,9 @@ final class YouViewController: UICollectionViewController {
         refreshTask?.cancel()
         if let releasesObserver {
             Task { @MainActor in WatchlistReleases.shared.removeObserver(releasesObserver) }
+        }
+        if let downloadObserver {
+            Task { @MainActor in DownloadManager.shared.removeObserver(downloadObserver) }
         }
     }
 
@@ -66,6 +70,9 @@ final class YouViewController: UICollectionViewController {
         }
         releasesObserver = WatchlistReleases.shared.addObserver { [weak self] in
             self?.reconfigure(.watchlist)
+        }
+        downloadObserver = DownloadManager.shared.addObserver { [weak self] _ in
+            self?.reconfigure(.downloads)
         }
     }
 
@@ -192,6 +199,13 @@ final class YouViewController: UICollectionViewController {
                 cell.contentConfiguration = content
                 cell.accessories = [.disclosureIndicator()]
                 cell.accessibilityIdentifier = "you.watchlist"
+            case .downloads:
+                let active = DownloadManager.shared.items.filter { $0.state != .completed && $0.state != .failed }.count
+                var content = IconRowContentConfiguration(symbol: "arrow.down.circle", title: String(localized: "Downloads"))
+                content.badge = active > 0 ? "\(active)" : nil
+                cell.contentConfiguration = content
+                cell.accessories = [.disclosureIndicator()]
+                cell.accessibilityIdentifier = "you.downloads"
             case .liveTV:
                 cell.contentConfiguration = IconRowContentConfiguration(symbol: "antenna.radiowaves.left.and.right", title: LiveTVCopy.title, badge: LiveTVCopy.beta)
                 cell.accessories = [.disclosureIndicator()]
@@ -283,7 +297,7 @@ final class YouViewController: UICollectionViewController {
             snapshot.appendItems([.year], toSection: .year)
         }
         snapshot.appendSections([.activity, .app, .about])
-        snapshot.appendItems([.history, .statistics, .playlists, .watchlist] + [.liveTV] + (SeerrAccount.shared.isConnected ? [.requests] : []) + [.activity] + (ServerOwnership.isOwner() ? [.dashboard] : []), toSection: .activity)
+        snapshot.appendItems([.history, .statistics, .playlists, .watchlist, .downloads] + [.liveTV] + (SeerrAccount.shared.isConnected ? [.requests] : []) + [.activity] + (ServerOwnership.isOwner() ? [.dashboard] : []), toSection: .activity)
         snapshot.appendItems(isInDemo ? [.settings] : [.settings, .server], toSection: .app)
         snapshot.appendItems([.about], toSection: .about)
         snapshot.reconfigureItems(snapshot.itemIdentifiers)
@@ -328,6 +342,7 @@ final class YouViewController: UICollectionViewController {
         case .statistics: return StatisticsViewController(api: api, entry: .statistics)
         case .playlists: return PlaylistScreens.playlists(api: api)
         case .watchlist: return WatchlistScreen.watchlist(api: api)
+        case .downloads: return DownloadsViewController(api: api)
         case .liveTV: return LiveTVViewController(context: .current(api: api), api: api)
         case .requests: return SeerrRequestsViewController(api: api)
         case .activity: return ActivityScreen.serverActivity(api: api)

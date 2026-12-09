@@ -7,7 +7,7 @@ import UIKit
 
 final class TabBarController: UITabBarController {
     enum Tab: Int, CaseIterable {
-        case home, library, downloads, you, search, liveTV
+        case home, library, downloads, you, search, liveTV, discover
 
         var identifier: String {
             switch self {
@@ -17,6 +17,7 @@ final class TabBarController: UITabBarController {
             case .you: return "you"
             case .search: return "search"
             case .liveTV: return "livetv"
+            case .discover: return "discover"
             }
         }
 
@@ -41,6 +42,7 @@ final class TabBarController: UITabBarController {
     nonisolated(unsafe) private var companionObserver: NSObjectProtocol?
     private var serverGroup: AnyObject?
     private lazy var liveNavigation = ContentNavigationController(rootViewController: LiveTVViewController(context: LiveTVGuide.Context(payload: payload), api: api))
+    private lazy var discoverNavigation = ContentNavigationController(rootViewController: DiscoveryViewController(api: api))
     /// The window's player and the bar above the tab bar it shrinks into.
     private(set) lazy var miniPlayer = MiniPlayerDock(tabBar: self)
     /// The sidebar a swipe pulls over any tab's first screen where the window is too narrow for the system's.
@@ -77,6 +79,7 @@ final class TabBarController: UITabBarController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.tintColor = Theme.Color.accent
+        tabBar.tintColor = Theme.Color.accent
         delegate = self
 
         let downloads = ContentNavigationController(rootViewController: DownloadsViewController(api: api))
@@ -85,7 +88,7 @@ final class TabBarController: UITabBarController {
         if #available(iOS 18.0, *) {
             installTabs(downloads: downloads, search: search)
         } else {
-            installLegacyTabs(downloads: downloads, you: ContentNavigationController(rootViewController: YouViewController(api: api)), search: search)
+            installLegacyTabs(you: ContentNavigationController(rootViewController: YouViewController(api: api)), search: search)
         }
 
         downloadObserver = DownloadManager.shared.addObserver { [weak self] _ in
@@ -209,7 +212,14 @@ final class TabBarController: UITabBarController {
             group.managingNavigationController = ContentNavigationController()
             libraryTab = group
         }
+        let discoverTab = UITab(title: String(localized: "Discover"), image: UIImage(systemName: "binoculars.fill"), identifier: Tab.discover.identifier) { [unowned self] _ in
+            discoverNavigation
+        }
+        discoverTab.accessibilityLabel = String(localized: "Discover")
+        discoverTab.image = UIImage(systemName: "binoculars.fill")?.withTintColor(DiscoveryPalette.accent, renderingMode: .alwaysOriginal)
+        discoverTab.allowsHiding = true
         let downloadsTab = UITab(title: String(localized: "Downloads"), image: UIImage(systemName: "arrow.down.circle"), identifier: Tab.downloads.identifier) { _ in downloads }
+        downloadsTab.preferredPlacement = .sidebarOnly
         let youTab = youGroup()
         let searchTab = UISearchTab { _ in search }
         searchTab.title = String(localized: "Search")
@@ -217,7 +227,7 @@ final class TabBarController: UITabBarController {
         self.searchTab = searchTab
         let live = liveNavigationTab()
         self.liveTab = live
-        tabs = [homeTab, libraryTab] + (showsLiveTab ? [live] : []) + [downloadsTab, youTab, searchTab] + (showsServerGroup ? [crucibleServerGroup()] : [])
+        tabs = [homeTab, discoverTab, libraryTab] + (showsLiveTab ? [live] : []) + [youTab, searchTab] + (showsTabSidebar ? [downloadsTab] : []) + (showsServerGroup ? [crucibleServerGroup()] : [])
         customizationIdentifier = "com.guitaripod.crucible.tabs"
         updateTabsForWidth()
         if #available(iOS 26.0, *) {
@@ -330,7 +340,25 @@ final class TabBarController: UITabBarController {
     private func updateTabsForWidth() {
         mode = showsTabSidebar ? .tabSidebar : .automatic
         updateLiveTab()
+        updateDownloadsTab()
         updateServerGroup()
+    }
+
+    /// Downloads is a sidebar tab: a bar with five places cannot hold it beside Discover, You and Search, so a phone
+    /// reaches it from You and a window with a sidebar gets it there.
+    @available(iOS 18.0, *)
+    private func updateDownloadsTab() {
+        guard let downloads = downloadsTab as? UITab else { return }
+        let present = tabs.contains { $0 === downloads }
+        if showsTabSidebar, !present {
+            var updated = tabs
+            let index = updated.firstIndex { $0.identifier == Tab.library.identifier }.map { $0 + 1 } ?? updated.count
+            updated.insert(downloads, at: min(index, updated.count))
+            tabs = updated
+        } else if !showsTabSidebar, present {
+            if selectedTab === downloads { select(.you) }
+            tabs = tabs.filter { $0 !== downloads }
+        }
     }
 
     @available(iOS 18.0, *)
@@ -373,15 +401,26 @@ final class TabBarController: UITabBarController {
         "\(Tab.library.identifier).\(sectionID)"
     }
 
-    private func installLegacyTabs(downloads: UINavigationController, you: UINavigationController, search: UINavigationController) {
+    /// The tabs a legacy bar installs, in order. Downloads has no tab there: without a sidebar it would push Discover
+    /// behind More, so You carries the row and the bar keeps the five places the system draws.
+    private static let legacyOrder: [Tab] = [.home, .library, .discover, .you, .search]
+
+    /// The tab a legacy bar shows at `index`.
+    private static func legacyTab(at index: Int) -> Tab? {
+        legacyOrder.indices.contains(index) ? legacyOrder[index] : nil
+    }
+
+    private func installLegacyTabs(you: UINavigationController, search: UINavigationController) {
         let library = allLibrariesNavigation()
+        let discover = discoverNavigation
         homeNavigation.tabBarItem = UITabBarItem(title: String(localized: "Home"), image: UIImage(systemName: "house"), selectedImage: UIImage(systemName: "house.fill"))
         library.tabBarItem = UITabBarItem(title: String(localized: "Library"), image: UIImage(systemName: "rectangle.stack"), selectedImage: UIImage(systemName: "rectangle.stack.fill"))
-        downloads.tabBarItem = UITabBarItem(title: String(localized: "Downloads"), image: UIImage(systemName: "arrow.down.circle"), selectedImage: UIImage(systemName: "arrow.down.circle.fill"))
         you.tabBarItem = UITabBarItem(title: String(localized: "You"), image: UIImage(systemName: "person.crop.circle"), selectedImage: UIImage(systemName: "person.crop.circle.fill"))
         search.tabBarItem = UITabBarItem(tabBarSystemItem: .search, tag: 4)
-        downloadsTab = downloads.tabBarItem
-        viewControllers = [homeNavigation, library, downloads, you, search]
+        discover.tabBarItem = UITabBarItem(title: String(localized: "Discover"), image: UIImage(systemName: "binoculars.fill"), selectedImage: nil)
+        discover.tabBarItem.accessibilityLabel = String(localized: "Discover")
+        discover.restorationIdentifier = Tab.discover.identifier
+        viewControllers = [homeNavigation, library, discover, you, search]
     }
 
     private func updateDownloadBadge() {
@@ -405,7 +444,7 @@ final class TabBarController: UITabBarController {
             if tab === searchTab { return Tab.search.identifier }
             return ((tab as? UITabGroup)?.selectedChild ?? tab).identifier
         }
-        return Tab(rawValue: selectedIndex)?.identifier
+        return Self.legacyTab(at: selectedIndex)?.identifier
     }
 
     /// Gives every tab's first screen the sidebar's button, or takes it away, after the window changed width.
@@ -456,9 +495,10 @@ final class TabBarController: UITabBarController {
             } else {
                 selectedTab = tab
             }
-        } else if let tab = Tab(identifier: identifier) {
-            selectedIndex = tab.rawValue
+        } else if let tab = Tab(identifier: identifier), let index = Self.legacyOrder.firstIndex(of: tab), index < (viewControllers?.count ?? 0) {
+            selectedIndex = index
         }
+        updateTabTint()
         updateWindowTitle()
     }
 
@@ -490,7 +530,7 @@ final class TabBarController: UITabBarController {
         if #available(iOS 18.0, *), let selectedTab {
             return selectedTab === searchTab ? Tab.search.identifier : selectedTab.identifier
         }
-        return (Tab(rawValue: selectedIndex) ?? .home).identifier
+        return (Self.legacyTab(at: selectedIndex) ?? .home).identifier
     }
 
     /// Switches the Library tab to another library, crossfading like the switcher always has.
@@ -515,9 +555,10 @@ final class TabBarController: UITabBarController {
         let front = currentNavigation ?? homeNavigation
         switch destination {
         case .home: select(.home)
+        case .discover: select(.discover)
         case .resume(let id): homeScreen?.playLead(id)
         case .search: activateSearch()
-        case .downloads: select(.downloads)
+        case .downloads: openDownloads()
         case .liveTV: _ = openLiveTV()
         case .allLibraries: select(.library)
         case .library(let id): showLibrary(id)
@@ -542,6 +583,15 @@ final class TabBarController: UITabBarController {
     /// About Crucible on top of the tab in front, as the foot of the sidebar opens it.
     func openAbout() {
         (currentNavigation ?? homeNavigation).pushViewController(AboutViewController(), animated: true)
+    }
+
+    /// Downloads has a tab only where the sidebar can hold it; a phone opens the list on the tab in front instead.
+    private func openDownloads() {
+        if #available(iOS 18.0, *), showsTabSidebar {
+            select(.downloads)
+            return
+        }
+        (currentNavigation ?? homeNavigation).pushViewController(DownloadsViewController(api: api), animated: true)
     }
 
     private func showLibrary(_ sectionID: String) {
@@ -664,7 +714,7 @@ final class TabBarController: UITabBarController {
         }
         guard !isShowingModal else { return false }
         switch command {
-        case .home, .library, .downloads, .you, .search, .browseFolders, .statistics, .history, .surpriseMe, .settings:
+        case .home, .discover, .library, .downloads, .you, .search, .browseFolders, .statistics, .history, .surpriseMe, .settings:
             return true
         case .back:
             return (currentNavigation?.viewControllers.count ?? 0) > 1
@@ -680,8 +730,9 @@ final class TabBarController: UITabBarController {
     private func perform(_ command: AppCommand) {
         switch command {
         case .home: select(.home)
+        case .discover: select(.discover)
         case .library: select(.library)
-        case .downloads: select(.downloads)
+        case .downloads: openDownloads()
         case .you: select(.you)
         case .search: activateSearch()
         case .back: currentNavigation?.popViewController(animated: true)
@@ -754,7 +805,13 @@ extension TabBarController: UITabBarControllerDelegate {
 
     @available(iOS 18.0, *)
     func tabBarController(_ tabBarController: UITabBarController, didSelectTab selectedTab: UITab, previousTab: UITab?) {
+        updateTabTint()
         updateWindowTitle()
+    }
+
+    /// The bar wears Discover's Trakt purple while that tab is in front, and the app's amber everywhere else.
+    private func updateTabTint() {
+        tabBar.tintColor = selectedIdentifier == Tab.discover.identifier ? DiscoveryPalette.accent : Theme.Color.accent
     }
 
     @available(iOS 18.0, *)
@@ -771,6 +828,7 @@ extension TabBarController: UITabBarControllerDelegate {
     }
 
     func tabBarController(_ tabBarController: UITabBarController, didSelect viewController: UIViewController) {
+        updateTabTint()
         updateWindowTitle()
     }
 }
