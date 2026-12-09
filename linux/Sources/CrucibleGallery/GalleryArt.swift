@@ -45,7 +45,7 @@ enum GalleryArt {
             case "backdrop":
                 width = Int(1920 * scale)
                 height = width * 9 / 16
-            case "person":
+            case "person", "icon":
                 width = Int(360 * scale)
                 height = width
             default:

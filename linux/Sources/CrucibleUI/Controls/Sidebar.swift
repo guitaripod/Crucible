@@ -16,13 +16,21 @@ public final class SidebarView: View {
         /// How far down a tree the row sits: 0 for a destination, 1 for one that belongs to the destination above it,
         /// drawn indented under a line that joins them.
         public var level: Int
+        /// The row's real picture in place of its symbol, as the library's own art: the symbol stands in until it
+        /// arrives, and stays where the server has no picture.
+        public var art: ArtworkSource?
+        /// The colour of the row's mark, for a destination that stands for a service (a library's gold, YouTube's red);
+        /// nil keeps the label colour.
+        public var tint: Color?
 
-        public init(id: String, title: String, symbol: Symbol, shortcut: String? = nil, level: Int = 0) {
+        public init(id: String, title: String, symbol: Symbol, shortcut: String? = nil, level: Int = 0, art: ArtworkSource? = nil, tint: Color? = nil) {
             self.id = id
             self.title = title
             self.symbol = symbol
             self.shortcut = shortcut
             self.level = level
+            self.art = art
+            self.tint = tint
         }
     }
 
@@ -405,7 +413,8 @@ final class SidebarHeading: View {
     }
 }
 
-/// One destination of the sidebar: its symbol and title, a filled pill when selected, a lighter one under the pointer.
+/// One destination of the sidebar: its picture or symbol and title, a filled pill when selected, a lighter one under the
+/// pointer.
 @MainActor
 final class SidebarRow: View {
     let item: SidebarView.Item
@@ -415,10 +424,29 @@ final class SidebarRow: View {
     var badge: Int? { didSet { if badge != oldValue { setNeedsDisplay() } } }
     private var hover = Animated(0)
     private var pressed = false
+    private lazy var art = ArtworkSlot(owner: self)
 
     init(item: SidebarView.Item) {
         self.item = item
         super.init()
+    }
+
+    /// The side of the row's symbol, which sets where its title starts.
+    private var markSide: Float { Theme.current.metrics.tv(item.level > 0 ? 30 : 34) }
+
+    /// The side of the row's picture: a little larger than the symbol it stands in for, as a system sidebar draws an
+    /// app's own icon, and set on the symbol's centre so the title does not move when the picture arrives.
+    private var artSide: Float { (markSide * 1.2).rounded() }
+
+    override func didMoveToWindow() { loadArt() }
+
+    override func layoutSubviews() { loadArt() }
+
+    /// Asks the server for the row's picture once the row has a place, at the size it is drawn.
+    private func loadArt() {
+        guard let source = item.art, let window, frame.width > 0 else { return }
+        let pixels = Int((artSide * window.scale).rounded(.up))
+        art.show(source, pixelWidth: pixels, pixelHeight: pixels)
     }
 
     override var canBecomeFocused: Bool { true }
@@ -462,9 +490,10 @@ final class SidebarRow: View {
     override func activate() { onPress?() }
 
     override func advanceAnimations(_ dt: Float) -> Bool {
-        let moving = hover.advance(dt)
+        let hovering = hover.advance(dt)
+        let fading = art.advance(dt)
         setNeedsDisplay()
-        return moving
+        return hovering || fading
     }
 
     override func draw(_ context: inout DrawContext) {
@@ -483,10 +512,16 @@ final class SidebarRow: View {
             context.stroke(bounds, radius: radius, width: max(metrics.tv(3), 1.5), color: palette.accent)
         }
         let isChild = item.level > 0
-        let side = metrics.tv(isChild ? 30 : 34)
+        let side = markSide
         let symbolX = isCollapsed ? (bounds.width - side) / 2 : metrics.tv(18) + metrics.tv(36) * Float(item.level) + (isChild ? metrics.tv(2) : 0)
-        let tint = isSelected ? palette.accentText : palette.label
-        context.symbol(item.symbol, in: Rect(x: symbolX, y: bounds.midY - side / 2, width: side, height: side), color: tint)
+        if let texture = art.texture {
+            let picture = artSide
+            let rect = Rect(x: symbolX - (picture - side) / 2, y: bounds.midY - picture / 2, width: picture, height: picture)
+            context.image(texture, in: rect, radius: picture * 0.225, opacity: art.opacity)
+        } else {
+            context.symbol(item.symbol, in: Rect(x: symbolX, y: bounds.midY - side / 2, width: side, height: side),
+                           color: item.tint ?? (isSelected ? palette.accentText : palette.label))
+        }
         guard !isCollapsed else {
             if let badge, badge > 0 {
                 let dot = metrics.tv(20)

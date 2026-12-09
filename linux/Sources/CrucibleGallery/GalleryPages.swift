@@ -111,6 +111,9 @@ enum GalleryFixtures {
         for seed in ["lighthouse", "salt-flats", "neon", "ember"] {
             urls[GalleryArt.url("backdrop", seed)] = untitled
         }
+        for seed in ["lighthouse", "neon"] {
+            urls[GalleryArt.url("icon", seed)] = untitled
+        }
         return urls
     }
 }

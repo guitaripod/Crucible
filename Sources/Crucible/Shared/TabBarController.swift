@@ -169,6 +169,17 @@ final class TabBarController: UITabBarController {
 
     /// The Library tab is a group of the server's libraries: the sidebar lists each one, the tab bar shows a single Library tab whose title
     /// menu moves between them. The group's stack starts at the selected library; the group's own screen is never shown.
+    /// Gives a library's tab its own picture once the server's composite of its posters arrives, in place of the film or
+    /// television symbol the sidebar would otherwise keep.
+    @available(iOS 18.0, *)
+    private func loadArt(of section: LibrarySection, into tab: UITab) {
+        guard let path = section.artPath else { return }
+        Task { @MainActor [weak tab] in
+            guard let picture = await ImageLoader.shared.loadIcon(path: path, width: 96) else { return }
+            tab?.image = picture
+        }
+    }
+
     @available(iOS 18.0, *)
     private func installTabs(downloads: UINavigationController, search: UINavigationController) {
         let home = homeNavigation
@@ -185,6 +196,7 @@ final class TabBarController: UITabBarController {
                     identifier: Self.libraryIdentifier(section.id)
                 ) { [unowned self] _ in libraryScreen(for: section) }
                 tab.allowsHiding = true
+                loadArt(of: section, into: tab)
                 return tab
             }
             let sections = payload.sections

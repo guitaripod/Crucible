@@ -85,11 +85,21 @@ package struct SidebarOutline: Equatable, Sendable {
         case paired(ServerCard)
     }
 
+    /// The colours that mark a row as the service it stands for, as Plex's gold marks a library.
+    package enum Brand: String, Hashable, Sendable {
+        case plex, youtube, live, downloads
+    }
+
     package struct Row: Hashable, Sendable {
         package var destination: Destination
         package var title: String
         package var symbol: String
         package var badge: String?
+        /// The row's own picture in place of its symbol, as a library's art: the symbol, in `brand`'s colour, stands in
+        /// until it arrives.
+        package var artPath: String? = nil
+        /// The colour of the row's symbol, for a destination that stands for a service.
+        package var brand: Brand? = nil
         /// The row is a Pro shortcut this viewer does not have: it shows a lock, and a tap offers Pro instead of going.
         package var isLocked = false
     }
@@ -144,10 +154,10 @@ package struct SidebarOutline: Equatable, Sendable {
             Row(destination: .home, title: String(localized: "Home"), symbol: "house"),
             Row(destination: .search, title: String(localized: "Search"), symbol: "magnifyingglass"),
             Row(destination: .downloads, title: String(localized: "Downloads"), symbol: "arrow.down.circle",
-                badge: state.activeDownloads > 0 ? "\(state.activeDownloads)" : nil),
+                badge: state.activeDownloads > 0 ? "\(state.activeDownloads)" : nil, brand: .downloads),
         ]
         if state.showsLiveTV {
-            places.append(Row(destination: .liveTV, title: LiveTVCopy.title, symbol: "antenna.radiowaves.left.and.right", badge: LiveTVCopy.beta))
+            places.append(Row(destination: .liveTV, title: LiveTVCopy.title, symbol: "antenna.radiowaves.left.and.right", badge: LiveTVCopy.beta, brand: .live))
         }
         if state.libraries.isEmpty {
             places.insert(Row(destination: .allLibraries, title: String(localized: "Library"), symbol: "rectangle.stack"), at: 1)
@@ -159,7 +169,8 @@ package struct SidebarOutline: Equatable, Sendable {
 
         if !state.libraries.isEmpty {
             sections.append(Section(kind: .library, title: String(localized: "Library"), rows: state.libraries.map { library in
-                Row(destination: .library(library.id), title: library.title, symbol: library.kind == .movie ? "film" : "tv")
+                Row(destination: .library(library.id), title: library.title, symbol: library.kind == .movie ? "film" : "tv",
+                    artPath: library.artPath, brand: .plex)
             }))
         }
 

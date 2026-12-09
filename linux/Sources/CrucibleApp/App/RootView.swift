@@ -132,7 +132,8 @@ final class RootView: View, WindowRestoration.Restorable {
         var libraries: [SidebarView.Item] = []
         for directory in allLibraries {
             guard let key = directory.key, let title = directory.title else { continue }
-            libraries.append(.init(id: "library-\(key)", title: title, symbol: directory.type == "show" ? "tv" : "film"))
+            libraries.append(.init(id: "library-\(key)", title: title, symbol: directory.type == "show" ? "tv" : "film",
+                                   art: directory.iconPath.map { .path($0, .icon) }, tint: Brand.plex))
         }
         let top: [SidebarView.Item] = [
             .init(id: "home", title: String(localized: "Home"), symbol: "house"),
@@ -141,12 +142,12 @@ final class RootView: View, WindowRestoration.Restorable {
         var sections = [SidebarView.Section(items: top)]
         if !libraries.isEmpty { sections.append(.init(title: String(localized: "Libraries"), items: libraries)) }
         if Self.showsLiveTV {
-            sections.append(.init(title: LiveTVCopy.title, items: [.init(id: Self.liveID, title: LiveTVCopy.guide, symbol: "antenna.radiowaves.left.and.right")]))
+            sections.append(.init(title: LiveTVCopy.title, items: [.init(id: Self.liveID, title: LiveTVCopy.guide, symbol: "antenna.radiowaves.left.and.right", tint: Brand.live)]))
         }
         if Self.showsWeb {
             let places = WebDestination.allCases.map { SidebarView.Item(id: $0.id, title: $0.title, symbol: $0.symbol, level: 1) }
             sections.append(.init(title: String(localized: "Web", comment: "Sidebar section holding video from the web"),
-                                  items: [.init(id: Self.webID, title: WebCopy.destination, symbol: "play.rectangle")] + places))
+                                  items: [.init(id: Self.webID, title: WebCopy.destination, symbol: "play.rectangle", tint: Brand.youtube)] + places))
         }
         sections.append(.init(title: String(localized: "You"), items: [.init(id: "you", title: String(localized: "Profile & Settings", comment: "Sidebar row that opens the You page"), symbol: "person.crop.circle")]
             + YouShortcut.allCases.map { .init(id: $0.identifier, title: $0.title, symbol: Symbol($0.symbol), level: 1) }, id: "you"))

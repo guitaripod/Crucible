@@ -928,11 +928,24 @@ package struct PlexDirectory: Decodable, Sendable {
     package let type: String?
     package let title: String?
     package let hidden: Int?
+    /// The library's own picture: Plex's composite of four of its posters, which a sidebar draws as the library's icon.
+    package let thumb: String?
+    /// When the library last changed, which names the composite so Plex makes a new one after a change.
+    package let updatedAt: Int?
     /// The agent that matches the library's titles, such as `tv.plex.agents.movie`, or `tv.plex.agents.none` for none.
     package let agent: String?
 
     /// Plex marks a library 1 to leave it off Home and 2 to leave it off Home and global search.
     var isHiddenFromHome: Bool { (hidden ?? 0) > 0 }
+
+    /// The picture a sidebar draws for the library: the thumb the server sent where it has one, otherwise Plex's composite
+    /// of the library's first four posters, which it renders at this path for any section, named by when the section last
+    /// changed so a new one is asked for after a change.
+    package var iconPath: String? {
+        if let thumb, !thumb.isEmpty { return thumb }
+        guard let key, !key.isEmpty else { return nil }
+        return "/library/sections/\(key)/composite/\(updatedAt ?? 0)"
+    }
 
     /// Whether an agent matches the library's titles, so a title it could not match stands out.
     package var matchesTitles: Bool {

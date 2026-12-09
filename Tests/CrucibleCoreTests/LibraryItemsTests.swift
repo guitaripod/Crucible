@@ -152,9 +152,9 @@ struct LibraryItemsTests {
         """#
         let sections = LibrarySection.sections(in: try LibraryFixtures.container(json))
         #expect(sections == [
-            LibrarySection(id: "1", title: "Films", kind: .movie),
-            LibrarySection(id: "3", title: "TV Shows", kind: .show, matchesTitles: false),
-            LibrarySection(id: "5", title: "Movies", kind: .movie, matchesTitles: false),
+            LibrarySection(id: "1", title: "Films", kind: .movie, artPath: "/library/sections/1/composite/0"),
+            LibrarySection(id: "3", title: "TV Shows", kind: .show, matchesTitles: false, artPath: "/library/sections/3/composite/0"),
+            LibrarySection(id: "5", title: "Movies", kind: .movie, matchesTitles: false, artPath: "/library/sections/5/composite/0"),
         ])
     }
 

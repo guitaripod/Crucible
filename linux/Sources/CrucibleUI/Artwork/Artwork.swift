@@ -4,6 +4,8 @@ import Kiln
 /// What kind of picture a path names, which decides the size the server is asked for (`TVImagePipeline.Kind`).
 public enum ArtworkKind: Sendable {
     case poster, backdrop, logo
+    /// A square mark, as a sidebar draws a library's own picture where it draws a row's symbol.
+    case icon
 }
 
 /// Turns a Plex artwork path into a URL for a pixel size (the server's photo transcoder); the app installs the Plex one,
@@ -64,7 +66,7 @@ final class ArtworkSlot {
             return
         }
         guard let request = source.request(pixelWidth: pixelWidth, pixelHeight: pixelHeight) else {
-            failedSource = source
+            // The app has not installed its pipeline yet: ask again next time rather than forget the picture.
             if redraw { owner.setNeedsDisplay() }
             return
         }

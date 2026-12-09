@@ -137,6 +137,10 @@ final class CrucibleSidebar: NSObject {
     private static let crystal: UIImage? = CrystalGlyphView.picture(side: 22, scale: 3).map { UIImage(cgImage: $0, scale: 3, orientation: .up) }
     private static let crystalArt = MidgarSidebarArt("crystal")
     private static let backdropPrefix = "backdrop\n"
+    /// A row's own picture, such as a library's art.
+    private static let artPrefix = "art\n"
+    /// A row's symbol drawn in its service's colour, as `mark\n<symbol>\n<RRGGBB>`.
+    private static let markPrefix = "mark\n"
 }
 
 extension CrucibleSidebar: MidgarSidebarDelegate {
@@ -215,8 +219,40 @@ extension CrucibleSidebar: MidgarSidebarDelegate {
 
     func sidebar(_ sidebar: MidgarSidebar, imageFor art: MidgarSidebarArt) async -> UIImage? {
         if art == Self.crystalArt { return Self.crystal }
+        if art.key.hasPrefix(Self.artPrefix) {
+            return await ImageLoader.shared.loadIcon(path: String(art.key.dropFirst(Self.artPrefix.count)), width: 96)
+        }
+        if art.key.hasPrefix(Self.markPrefix) {
+            return Self.mark(String(art.key.dropFirst(Self.markPrefix.count)))
+        }
         guard art.key.hasPrefix(Self.backdropPrefix) else { return nil }
         return await ImageLoader.shared.loadBackdrop(path: String(art.key.dropFirst(Self.backdropPrefix.count)), width: 480)
+    }
+
+    /// A symbol in its service's colour: `mark\n<symbol>\n<RRGGBB>`, drawn at the size a row draws its mark.
+    private static func mark(_ key: String) -> UIImage? {
+        let parts = key.split(separator: "\n", maxSplits: 1)
+        guard parts.count == 2, let hex = UInt32(parts[1], radix: 16),
+              let symbol = UIImage(systemName: String(parts[0]), withConfiguration: UIImage.SymbolConfiguration(pointSize: 19, weight: .medium)) else { return nil }
+        return symbol.withTintColor(UIColor(red: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
+                                            blue: CGFloat(hex & 0xFF) / 255, alpha: 1), renderingMode: .alwaysOriginal)
+    }
+
+    /// The colour that marks a row as the service it stands for.
+    private static func hex(_ brand: SidebarOutline.Brand) -> String {
+        switch brand {
+        case .plex: "E5A00D"
+        case .youtube: "FF0000"
+        case .live: "E50914"
+        case .downloads: "30D158"
+        }
+    }
+
+    /// The row's picture where the library has one, or its symbol in its service's colour.
+    private static func art(_ row: SidebarOutline.Row) -> MidgarSidebarArt? {
+        if let path = row.artPath { return MidgarSidebarArt(artPrefix + path) }
+        guard let brand = row.brand else { return nil }
+        return MidgarSidebarArt(markPrefix + row.symbol + "\n" + hex(brand))
     }
 
     /// The row as the shared sidebar draws it: the title Home leads with as the lead card, Crucible Server as its card,
@@ -247,7 +283,7 @@ extension CrucibleSidebar: MidgarSidebarDelegate {
         default:
             break
         }
-        return .row(id, title: row.title, symbol: row.symbol, badge: row.badge, access: access)
+        return .row(id, title: row.title, symbol: row.symbol, badge: row.badge, art: Self.art(row), access: access)
     }
 
     private static func health(_ health: ServerCard.Health) -> MidgarSidebarStatus.Health {

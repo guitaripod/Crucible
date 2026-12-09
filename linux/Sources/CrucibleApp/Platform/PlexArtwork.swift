@@ -19,9 +19,17 @@ final class PlexArtworkPipeline: ArtworkPipeline {
 
     func url(path: String, kind: CrucibleUI.ArtworkKind, pixelWidth: Int) -> URL? {
         if path.hasPrefix("http://") || path.hasPrefix("https://") { return URL(string: path) }
-        let ceiling = kind == .poster ? 720 : 3840
+        let ceiling = switch kind {
+        case .poster: 720
+        case .icon: 256
+        case .backdrop, .logo: 3840
+        }
         let width = max(64, min(pixelWidth, ceiling))
-        let height = kind == .poster ? Int(Double(width) * 1.5) : Int(Double(width) * 0.5625)
+        let height = switch kind {
+        case .poster: Int(Double(width) * 1.5)
+        case .icon: width
+        case .backdrop, .logo: Int(Double(width) * 0.5625)
+        }
         let base = baseURL.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         guard var components = URLComponents(string: base + "/photo/:/transcode") else { return nil }
         components.queryItems = [

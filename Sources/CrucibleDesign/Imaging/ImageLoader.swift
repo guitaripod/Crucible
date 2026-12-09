@@ -59,6 +59,11 @@ package actor ImageLoader {
         await load(path: path, width: width, height: Int(Double(width) * 0.56), prefix: "b")
     }
 
+    /// A square mark, as a sidebar draws a library's own picture where it draws a row's symbol.
+    package func loadIcon(path: String, width: Int) async -> UIImage? {
+        await load(path: path, width: width, height: width, prefix: "i")
+    }
+
     private func load(path: String, width: Int, height: Int, prefix: String) async -> UIImage? {
         guard let config = config.withLock({ $0 }) else { return nil }
         let diskKey = "\(prefix)\(width)/\(path)"
