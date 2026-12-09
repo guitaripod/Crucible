@@ -62,7 +62,7 @@ enum LinuxSetting: String, CaseIterable {
             return String(localized: "Clear Speech lifts voices over music and effects, and Night Mode brings loud passages down. A show or movie can choose its own in the player's menu.",
                           comment: "Linux setting explanation: dialogue")
         case .volumeBoost:
-            return String(localized: "Lets the volume go past 100%, up to 200%, for quiet titles. A show or movie can choose its own in the player's menu.",
+            return String(localized: "Lets the volume go past 100%, up to 300%, for quiet titles. A show or movie can choose its own in the player's menu.",
                           comment: "Linux setting explanation: volume boost")
         case .volumePerTitle:
             return String(localized: "Each show and movie starts at the volume it last played at. Off, everything starts where you last set it.", comment: "Linux setting explanation: remember volume")

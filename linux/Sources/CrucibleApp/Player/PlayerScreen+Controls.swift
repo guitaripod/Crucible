@@ -280,7 +280,7 @@ extension PlayerScreen {
         say(Self.speedTitle(speed), symbol: "gauge.with.dots.needle.67percent", near: .speed)
     }
 
-    /// Lets the volume go to 200%; the player brings a volume past 100% back to it when the boost goes off.
+    /// Lets the volume reach Volume Boost's ceiling; the player brings a volume past 100% back to it when the boost goes off.
     func setVolumeBoost(_ on: Bool) {
         changeSound { $0.volumeBoost = on }
         applySound()
@@ -291,7 +291,7 @@ extension PlayerScreen {
     /// Hands this show's or movie's sound, or what Settings say where it keeps none, to mpv.
     func applySound() {
         guard let player else { return }
-        player.maximumVolume = volumeBoost ? 200 : 100
+        player.maximumVolume = volumeBoost ? VideoPlayer.boostCeiling : 100
         applyAudioFilters()
     }
 
@@ -571,7 +571,7 @@ extension PlayerScreen {
         tweaks.taste = PlayerTweakStore.taste()
         adoptSyncKeptPerTitle()
         guard let player else { return }
-        player.maximumVolume = volumeBoost ? 200 : 100
+        player.maximumVolume = volumeBoost ? VideoPlayer.boostCeiling : 100
         if let volume = PlayerVolumeStore.volume(for: showOrTitleKey) { player.setVolume(volume) }
         player.set("audio-delay", String(format: "%.3f", audioDelay))
         player.set("sub-delay", String(format: "%.3f", subtitleDelay))

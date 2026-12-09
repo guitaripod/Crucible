@@ -12,18 +12,20 @@ struct AudioMeterTests {
         AudioLevels(peaks: peaks, rms: peaks, demand: demand)
     }
 
-    /// The scale is one uniform dB slope, so each rung of the tick ladder sits at the fraction the desk draws it on.
-    @Test func everyTickSitsWhereTheDeskDrawsIt() {
-        let ticks: [(decibels: Float, fraction: Float)] = [
-            (-48, 12.0 / 78), (-36, 24.0 / 78), (-24, 36.0 / 78), (-12, 48.0 / 78), (0, 60.0 / 78), (12, 72.0 / 78),
-        ]
-        for tick in ticks {
-            #expect(abs(MasterMeter.fraction(tick.decibels) - tick.fraction) < 0.0001, "\(tick.decibels) dBFS")
+    /// The scale is one uniform dB slope from the floor to the top of the boost's reach, with full scale sitting where the
+    /// red begins and the limiter's ceiling just short of it.
+    @Test func theScaleIsOneUniformSlopeFromSilenceToTheBoostsTop() {
+        let span = Double(MasterMeter.scaleTop - MasterMeter.floor)
+        for decibels in stride(from: Float(-60), through: 20, by: 4) {
+            let expected = Float((Double(decibels) - Double(MasterMeter.floor)) / span)
+            #expect(abs(MasterMeter.fraction(decibels) - expected) < 0.0001, "\(decibels) dBFS")
         }
         #expect(MasterMeter.fraction(MasterMeter.floor) == 0)
-        #expect(MasterMeter.fraction(MasterMeter.clip) == 60.0 / 78, "full scale sits where the red begins")
+        #expect(abs(Double(MasterMeter.fraction(MasterMeter.clip)) - 60 / span) < 0.0001, "full scale sits where the red begins")
         #expect(MasterMeter.fraction(MasterMeter.ceiling) < MasterMeter.fraction(MasterMeter.clip), "the limiter holds the bar short of the red")
         #expect(MasterMeter.fraction(MasterMeter.scaleTop) == 1)
+        #expect(abs(Double(MasterMeter.scaleTop) - 20 * log10(VideoPlayer.boostGain(volume: VideoPlayer.boostCeiling))) < 0.01,
+                "the top of the scale is the boost's own ceiling, so its demand never runs off the bar")
         #expect(MasterMeter.fraction(40) == 1)
         #expect(MasterMeter.fraction(-200) == 0)
         #expect(MasterMeter.fraction(-.infinity) == 0)

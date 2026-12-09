@@ -28,9 +28,9 @@ public struct MasterMeter: Sendable {
     /// Digital full scale, past which samples have nowhere to go in the sound output and are flattened: the bar turns red
     /// above it, which Volume Boost's limiter keeps out of reach and a file whose own samples pass it does not.
     public static let clip: Float = 0
-    /// The loudest demand the scale shows. 200 % of Volume Boost is +18.06 dB of gain, so a source peaking at full scale
-    /// still has a place on the scale, and the orange tip is never clipped by the scale itself.
-    public static let scaleTop: Float = 18
+    /// The loudest demand the scale shows: the boost's own ceiling, so a source peaking at full scale with the volume at
+    /// 300 % still has a place on the scale and the orange tip is never clipped by the scale itself.
+    public static let scaleTop: Float = Float(20 * log10(VideoPlayer.boostGain(volume: VideoPlayer.boostCeiling)))
 
     /// Well inside one frame at 60 fps: a transient lands in the frame after it is reported, but a single sample cannot
     /// snap the bar, which is what makes the movement read as liquid rather than as steps.

@@ -114464,98 +114464,98 @@
         }
       }
     },
-    "Lets the volume go past 100%, up to 200%, for quiet titles. A show or movie can choose its own in the player's menu." : {
+    "Lets the volume go past 100%, up to 300%, for quiet titles. A show or movie can choose its own in the player's menu." : {
       "comment" : "Linux setting explanation: volume boost",
       "extractionState" : "manual",
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lader lydstyrken gå over 100 %, op til 200 %, for stille titler. En serie eller film kan vælge sit eget i afspillerens menu."
+            "value" : "Lader lydstyrken gå over 100 %, op til 300 %, for stille titler. En serie eller film kan vælge sit eget i afspillerens menu."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Erlaubt eine Lautstärke über 100 %, bis zu 200 %, für leise Titel. Eine Serie oder ein Film kann im Menü des Players ein eigenes wählen."
+            "value" : "Erlaubt eine Lautstärke über 100 %, bis zu 300 %, für leise Titel. Eine Serie oder ein Film kann im Menü des Players ein eigenes wählen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Permite subir el volumen por encima del 100 %, hasta el 200 %, para títulos silenciosos. Cada serie o película puede elegir el suyo en el menú del reproductor."
+            "value" : "Permite subir el volumen por encima del 100 %, hasta el 300 %, para títulos silenciosos. Cada serie o película puede elegir el suyo en el menú del reproductor."
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mahdollistaa äänenvoimakkuuden yli 100 %:n, enintään 200 %:iin, hiljaisille nimille. Sarja tai elokuva voi valita omansa soittimen valikosta."
+            "value" : "Mahdollistaa äänenvoimakkuuden yli 100 %:n, enintään 300 %:iin, hiljaisille nimille. Sarja tai elokuva voi valita omansa soittimen valikosta."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Permet de dépasser 100 %, jusqu'à 200 %, pour les titres peu sonores. Une série ou un film peut choisir le sien dans le menu du lecteur."
+            "value" : "Permet de dépasser 100 %, jusqu'à 300 %, pour les titres peu sonores. Une série ou un film peut choisir le sien dans le menu du lecteur."
           }
         },
         "is" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Leyfir hljóðstyrk yfir 100%, upp í 200%, fyrir lágværa titla. Þáttur eða kvikmynd getur valið sína eigin í valmynd spilarans."
+            "value" : "Leyfir hljóðstyrk yfir 100%, upp í 300%, fyrir lágværa titla. Þáttur eða kvikmynd getur valið sína eigin í valmynd spilarans."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Consente di superare il 100%, fino al 200%, per i titoli silenziosi. Una serie o un film può scegliere il proprio nel menu del player."
+            "value" : "Consente di superare il 100%, fino al 300%, per i titoli silenziosi. Una serie o un film può scegliere il proprio nel menu del player."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "音量を 100% を超えて最大 200% まで上げられます。音の小さい作品向けです。 番組や映画ごとに、プレーヤーのメニューで個別に選べます。"
+            "value" : "音量を 100% を超えて最大 300% まで上げられます。音の小さい作品向けです。 番組や映画ごとに、プレーヤーのメニューで個別に選べます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "음량을 100%를 넘어 최대 200%까지 올릴 수 있습니다. 소리가 작은 제목에 유용합니다. 프로그램이나 영화마다 플레이어 메뉴에서 따로 선택할 수 있습니다."
+            "value" : "음량을 100%를 넘어 최대 300%까지 올릴 수 있습니다. 소리가 작은 제목에 유용합니다. 프로그램이나 영화마다 플레이어 메뉴에서 따로 선택할 수 있습니다."
           }
         },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lar volumet gå over 100 %, opptil 200 %, for stille titler. En serie eller film kan velge sin egen i spillerens meny."
+            "value" : "Lar volumet gå over 100 %, opptil 300 %, for stille titler. En serie eller film kan velge sin egen i spillerens meny."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pozwala podnieść głośność powyżej 100%, do 200%, dla cichych tytułów. Serial lub film może wybrać własne w menu odtwarzacza."
+            "value" : "Pozwala podnieść głośność powyżej 100%, do 300%, dla cichych tytułów. Serial lub film może wybrać własne w menu odtwarzacza."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Permite aumentar o volume acima de 100%, até 200%, para títulos silenciosos. Uma série ou um filme pode escolher o seu no menu do player."
+            "value" : "Permite aumentar o volume acima de 100%, até 300%, para títulos silenciosos. Uma série ou um filme pode escolher o seu no menu do player."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Låter volymen gå över 100 %, upp till 200 %, för tysta titlar. En serie eller film kan välja sitt eget i spelarens meny."
+            "value" : "Låter volymen gå över 100 %, upp till 300 %, för tysta titlar. En serie eller film kan välja sitt eget i spelarens meny."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "允许将音量提高到 100% 以上，最高 200%，适用于音量较小的影片。 每部剧集或电影可在播放器菜单中单独选择。"
+            "value" : "允许将音量提高到 100% 以上，最高 300%，适用于音量较小的影片。 每部剧集或电影可在播放器菜单中单独选择。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "允許將音量提高到 100% 以上，最高 200%，適用於音量較小的影片。 每部劇集或電影可在播放器選單中單獨選擇。"
+            "value" : "允許將音量提高到 100% 以上，最高 300%，適用於音量較小的影片。 每部劇集或電影可在播放器選單中單獨選擇。"
           }
         }
       }
@@ -242890,98 +242890,98 @@
         }
       }
     },
-    "Up to 200%, with a limiter" : {
+    "Up to 300%, with a limiter" : {
       "comment" : "Player menu: what Volume Boost does",
       "extractionState" : "manual",
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Op til 200 %, med begrænser"
+            "value" : "Op til 300 %, med begrænser"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bis 200 %, mit Begrenzer"
+            "value" : "Bis 300 %, mit Begrenzer"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hasta 200 %, con limitador"
+            "value" : "Hasta 300 %, con limitador"
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enintään 200 %, rajoittimella"
+            "value" : "Enintään 300 %, rajoittimella"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jusqu’à 200 %, avec limiteur"
+            "value" : "Jusqu’à 300 %, avec limiteur"
           }
         },
         "is" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Allt að 200%, með takmörkun"
+            "value" : "Allt að 300%, með takmörkun"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fino al 200%, con limitatore"
+            "value" : "Fino al 300%, con limitatore"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "200% まで、リミッター付き"
+            "value" : "300% まで、リミッター付き"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "200%까지, 리미터 적용"
+            "value" : "300%까지, 리미터 적용"
           }
         },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Opptil 200%, med begrenser"
+            "value" : "Opptil 300%, med begrenser"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Do 200%, z ogranicznikiem"
+            "value" : "Do 300%, z ogranicznikiem"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Até 200%, com limitador"
+            "value" : "Até 300%, com limitador"
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Upp till 200 %, med begränsare"
+            "value" : "Upp till 300 %, med begränsare"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "最高 200%，带限幅器"
+            "value" : "最高 300%，带限幅器"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "最高 200%，並附限制器"
+            "value" : "最高 300%，並附限制器"
           }
         }
       }
@@ -285427,98 +285427,98 @@
         }
       }
     },
-    "Lets the volume go past 100%, up to 200%, for quiet titles." : {
+    "Lets the volume go past 100%, up to 300%, for quiet titles." : {
       "comment" : "Linux setting explanation: volume boost",
       "extractionState" : "manual",
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lader lydstyrken gå over 100 %, op til 200 %, for stille titler."
+            "value" : "Lader lydstyrken gå over 100 %, op til 300 %, for stille titler."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Erlaubt eine Lautstärke über 100 %, bis zu 200 %, für leise Titel."
+            "value" : "Erlaubt eine Lautstärke über 100 %, bis zu 300 %, für leise Titel."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Permite subir el volumen por encima del 100 %, hasta el 200 %, para títulos silenciosos."
+            "value" : "Permite subir el volumen por encima del 100 %, hasta el 300 %, para títulos silenciosos."
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mahdollistaa äänenvoimakkuuden yli 100 %:n, enintään 200 %:iin, hiljaisille nimille."
+            "value" : "Mahdollistaa äänenvoimakkuuden yli 100 %:n, enintään 300 %:iin, hiljaisille nimille."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Permet de dépasser 100 %, jusqu'à 200 %, pour les titres peu sonores."
+            "value" : "Permet de dépasser 100 %, jusqu'à 300 %, pour les titres peu sonores."
           }
         },
         "is" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Leyfir hljóðstyrk yfir 100%, upp í 200%, fyrir lágværa titla."
+            "value" : "Leyfir hljóðstyrk yfir 100%, upp í 300%, fyrir lágværa titla."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Consente di superare il 100%, fino al 200%, per i titoli silenziosi."
+            "value" : "Consente di superare il 100%, fino al 300%, per i titoli silenziosi."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "音量を 100% を超えて最大 200% まで上げられます。音の小さい作品向けです。"
+            "value" : "音量を 100% を超えて最大 300% まで上げられます。音の小さい作品向けです。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "음량을 100%를 넘어 최대 200%까지 올릴 수 있습니다. 소리가 작은 제목에 유용합니다."
+            "value" : "음량을 100%를 넘어 최대 300%까지 올릴 수 있습니다. 소리가 작은 제목에 유용합니다."
           }
         },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lar volumet gå over 100 %, opptil 200 %, for stille titler."
+            "value" : "Lar volumet gå over 100 %, opptil 300 %, for stille titler."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pozwala podnieść głośność powyżej 100%, do 200%, dla cichych tytułów."
+            "value" : "Pozwala podnieść głośność powyżej 100%, do 300%, dla cichych tytułów."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Permite aumentar o volume acima de 100%, até 200%, para títulos silenciosos."
+            "value" : "Permite aumentar o volume acima de 100%, até 300%, para títulos silenciosos."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Låter volymen gå över 100 %, upp till 200 %, för tysta titlar."
+            "value" : "Låter volymen gå över 100 %, upp till 300 %, för tysta titlar."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "允许将音量提高到 100% 以上，最高 200%，适用于音量较小的影片。"
+            "value" : "允许将音量提高到 100% 以上，最高 300%，适用于音量较小的影片。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "允許將音量提高到 100% 以上，最高 200%，適用於音量較小的影片。"
+            "value" : "允許將音量提高到 100% 以上，最高 300%，適用於音量較小的影片。"
           }
         }
       }

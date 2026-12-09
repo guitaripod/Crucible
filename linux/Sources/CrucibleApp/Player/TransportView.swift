@@ -396,7 +396,7 @@ final class TransportView: View {
 
     /// The volume slider beside the mute button, as wide as the room before the menu buttons allows (none in a narrow
     /// window), and the wider band that takes presses and the wheel, never over a button. The track takes that room rather
-    /// than a fixed share of the row: it runs to 200%, and the longer it is the finer a drag or a wheel notch sets it,
+    /// than a fixed share of the row: it runs to 300%, and the longer it is the finer a drag or a wheel notch sets it,
     /// which is what a viewer reaches for when a quiet film needs more of the boost. The limit only stops an ultrawide
     /// window turning it into a ruler.
     private var volumeTrack: Rect {
@@ -689,13 +689,16 @@ final class TransportView: View {
 
     private func setVolume(at point: Point) {
         let track = volumeTrack
-        let fraction = Double(min(max((point.x - track.x) / max(track.width, 1), 0), 1))
-        volume = (fraction * maximumVolume).rounded()
+        let fraction = Float(min(max((point.x - track.x) / max(track.width, 1), 0), 1))
+        volume = volumeScale.volume(at: fraction).rounded()
         wheelVolume = nil
         volumeSetAt = Window.now()
         onVolume?(volume)
         setNeedsDisplay()
     }
+
+    /// The slider's two ranges: the sound's own level up to half the track, the boost above it.
+    private var volumeScale: VolumeScale { VolumeScale(ceiling: maximumVolume) }
 
     /// Whether the wheel at `point` turns the volume: over the desk's mute button or volume slider. The player decides
     /// where each run of the wheel goes, since one may start on the picture and carry on over the transport it brings up.
@@ -818,8 +821,8 @@ final class TransportView: View {
         let metrics = theme.metrics
         guard let scale = window?.scale else { return }
         let track = volumeTrack
-        let level = Float(min(max(volume / maximumVolume, 0), 1))
-        let unity = Float(min(100 / maximumVolume, 1))
+        let level = volumeScale.fraction(of: volume)
+        let unity = volumeScale.unity
         context.fill(track, radius: track.height / 2, color: label.withAlpha(0.22))
         let filled = max(track.width * level, track.height)
         let base = muted ? label.withAlpha(0.35) : label

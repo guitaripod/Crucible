@@ -281,7 +281,7 @@ enum TitleRulesCopy {
     }
 
     static var volumeBoostExplanation: String {
-        String(localized: "Lets the volume go past 100%, up to 200%, for quiet titles.",
+        String(localized: "Lets the volume go past 100%, up to 300%, for quiet titles.",
                comment: "Linux setting explanation: volume boost")
     }
 

@@ -342,8 +342,13 @@ public final class VideoPlayer {
         return filters.joined(separator: ",")
     }
 
+    /// How far the boost lets the volume go, in percent: quiet titles, an old film mixed far under the rest, need more than
+    /// the level a sound carries itself, and the limiter is what makes the reach past 100% usable rather than a distortion
+    /// control. 300% is 27 times the amplitude, +28.6 dB, which lifts a passage mixed at -30 dBFS to about -1 dBFS.
+    nonisolated public static let boostCeiling: Double = 300
+
     /// The boost's gain for `volume` percent: past 100%, the cubic curve mpv's own volume follows below it, so a step sounds
-    /// alike either side of 100%, and 200% is 8 times the amplitude.
+    /// alike either side of 100%, and 300% is 27 times the amplitude.
     nonisolated static func boostGain(volume: Double) -> Double { pow(max(volume, 100) / 100, 3) }
 
     nonisolated static func gainText(_ gain: Double) -> String { String(format: "%.4f", gain) }

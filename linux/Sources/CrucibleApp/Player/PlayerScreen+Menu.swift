@@ -158,7 +158,7 @@ extension PlayerScreen {
         }
         entries.append(.separator)
         entries.append(.action(Action(String(localized: "Volume Boost", comment: "Player menu: let the volume go past 100%"),
-                                      detail: String(localized: "Up to 200%, with a limiter", comment: "Player menu: what Volume Boost does"),
+                                      detail: String(localized: "Up to 300%, with a limiter", comment: "Player menu: what Volume Boost does"),
                                       isChecked: volumeBoost, keepsOpen: true) { [weak self] in
             guard let self else { return }
             self.setVolumeBoost(!self.volumeBoost)
