@@ -6,52 +6,16 @@ import MidgarCore
 /// The Discover tab: Trakt's feed of one kind at a time, a featured title, the viewer's own row of genres and filters, and a
 /// shelf for every chart Trakt answers. Availability and requests change cards in place, so the feed never reloads to show them.
 final class DiscoveryViewController: UICollectionViewController {
-    private enum Section: Hashable {
-        case header
-        case hero
-        case shelf(String)
-        case skeletonHero
-        case skeletonShelf(Int)
-    }
 
-    private enum Item: Hashable {
-        case header
-        case hero
-        case card(CardKey)
-        case skeletonHero
-        case skeleton(Int)
-    }
-
-    private struct CardKey: Hashable {
-        let shelf: String
-        let item: String
-    }
-
-    private struct CachedFeed {
-        let feed: DiscoveryFeed
-        let filters: DiscoveryFilters
-        let at: Date
-    }
-
-    private static let skeletonShelves = 2
-    private static let skeletonCards = 6
-    private static let availabilityShelfCount = 6
-    private static let availabilityCardCount = 8
-    private static let feedLifetime: TimeInterval = 5 * 60
-    private static let featuredGenres = [
-        "drama", "comedy", "action", "thriller", "science-fiction",
-        "horror", "romance", "documentary", "animation", "crime",
-    ]
-
-    private let api: APIClient
-    private var kind: DiscoveryKind = .movie
+    let api: APIClient
+    var kind: DiscoveryKind = .movie
     private var filters = DiscoveryFilters()
     private var feed: DiscoveryFeed?
-    private var caches: [DiscoveryKind: CachedFeed] = [:]
+    private var caches: [DiscoveryKind: DiscoveryCachedFeed] = [:]
     private var options: [DiscoveryKind: DiscoveryOptions] = [:]
-    private var cards: [CardKey: DiscoveryEntry] = [:]
+    private var cards: [DiscoveryCardKey: DiscoveryEntry] = [:]
     private var shelves: [String: DiscoveryShelf] = [:]
-    private var cardKeys: [String: [CardKey]] = [:]
+    private var cardKeys: [String: [DiscoveryCardKey]] = [:]
     private var requestCount = 0
     private var offlineNotice: String?
     private var firstLoadError: Error?
@@ -60,7 +24,7 @@ final class DiscoveryViewController: UICollectionViewController {
     private var heroWatchlisted = false
     private var watchlistHero: String?
     private var lastStatus: TraktAccount.Status?
-    private var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
+    private var dataSource: UICollectionViewDiffableDataSource<DiscoveryFeedSection, DiscoveryFeedItem>!
     private lazy var availability = DiscoveryCardAvailabilityLoader(api: api)
     private lazy var connectView = DiscoveryConnectView { [weak self] in self?.presentConnect() }
 
@@ -152,7 +116,7 @@ final class DiscoveryViewController: UICollectionViewController {
             return
         }
         if let cached = caches[kind], cached.filters == filters {
-            if Date().timeIntervalSince(cached.at) > Self.feedLifetime {
+            if Date().timeIntervalSince(cached.at) > DiscoveryFeedTuning.feedLifetime {
                 load()
             }
         } else if feed == nil, !isLoading, firstLoadError == nil {
@@ -200,7 +164,7 @@ final class DiscoveryViewController: UICollectionViewController {
     }
 
     private func configureDataSource() {
-        dataSource = UICollectionViewDiffableDataSource<Section, Item>(collectionView: collectionView) { [weak self] collectionView, indexPath, item in
+        dataSource = UICollectionViewDiffableDataSource<DiscoveryFeedSection, DiscoveryFeedItem>(collectionView: collectionView) { [weak self] collectionView, indexPath, item in
             guard let self else { return nil }
             switch item {
             case .header:
@@ -448,7 +412,7 @@ final class DiscoveryViewController: UICollectionViewController {
         heroWatchlisted = false
         watchlistHero = nil
         guard let dataSource else { return }
-        dataSource.apply(NSDiffableDataSourceSnapshot<Section, Item>(), animatingDifferences: false)
+        dataSource.apply(NSDiffableDataSourceSnapshot<DiscoveryFeedSection, DiscoveryFeedItem>(), animatingDifferences: false)
     }
 
     private func load(force: Bool = false) {
@@ -480,7 +444,7 @@ final class DiscoveryViewController: UICollectionViewController {
                 self.isLoading = false
                 self.firstLoadError = nil
                 self.collectionView.refreshControl?.endRefreshing()
-                self.caches[requestedKind] = CachedFeed(feed: loaded, filters: requestedFilters, at: Date())
+                self.caches[requestedKind] = DiscoveryCachedFeed(feed: loaded, filters: requestedFilters, at: Date())
                 self.setOfflineNotice(nil)
                 self.applyFeed(loaded, animated: true)
                 self.loadOptionsIfNeeded()
@@ -570,13 +534,13 @@ final class DiscoveryViewController: UICollectionViewController {
     }
 
     private func buildLookups(_ newFeed: DiscoveryFeed) {
-        var lookup: [CardKey: DiscoveryEntry] = [:]
+        var lookup: [DiscoveryCardKey: DiscoveryEntry] = [:]
         var shelfLookup: [String: DiscoveryShelf] = [:]
-        var itemKeys: [String: [CardKey]] = [:]
+        var itemKeys: [String: [DiscoveryCardKey]] = [:]
         for shelf in newFeed.shelves {
             shelfLookup[shelf.id] = shelf
             for entry in shelf.entries {
-                let key = CardKey(shelf: shelf.id, item: entry.id)
+                let key = DiscoveryCardKey(shelf: shelf.id, item: entry.id)
                 lookup[key] = entry
                 itemKeys[entry.item.id, default: []].append(key)
             }
@@ -587,7 +551,7 @@ final class DiscoveryViewController: UICollectionViewController {
     }
 
     private func applySnapshot(_ newFeed: DiscoveryFeed, animated: Bool) {
-        var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
+        var snapshot = NSDiffableDataSourceSnapshot<DiscoveryFeedSection, DiscoveryFeedItem>()
         snapshot.appendSections([.header])
         snapshot.appendItems([.header], toSection: .header)
         if newFeed.hero != nil {
@@ -595,9 +559,9 @@ final class DiscoveryViewController: UICollectionViewController {
             snapshot.appendItems([.hero], toSection: .hero)
         }
         for shelf in newFeed.shelves where !shelf.entries.isEmpty {
-            let section = Section.shelf(shelf.id)
+            let section = DiscoveryFeedSection.shelf(shelf.id)
             snapshot.appendSections([section])
-            snapshot.appendItems(shelf.entries.map { .card(CardKey(shelf: shelf.id, item: $0.id)) }, toSection: section)
+            snapshot.appendItems(shelf.entries.map { .card(DiscoveryCardKey(shelf: shelf.id, item: $0.id)) }, toSection: section)
         }
         dataSource.apply(snapshot, animatingDifferences: animated)
     }
@@ -610,15 +574,15 @@ final class DiscoveryViewController: UICollectionViewController {
         firstLoadError = nil
         contentUnavailableConfiguration = nil
         setOfflineNotice(nil)
-        var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
+        var snapshot = NSDiffableDataSourceSnapshot<DiscoveryFeedSection, DiscoveryFeedItem>()
         snapshot.appendSections([.header])
         snapshot.appendItems([.header], toSection: .header)
         snapshot.appendSections([.skeletonHero])
         snapshot.appendItems([.skeletonHero], toSection: .skeletonHero)
-        for index in 0..<Self.skeletonShelves {
-            let section = Section.skeletonShelf(index)
+        for index in 0..<DiscoveryFeedTuning.skeletonShelves {
+            let section = DiscoveryFeedSection.skeletonShelf(index)
             snapshot.appendSections([section])
-            snapshot.appendItems((0..<Self.skeletonCards).map { .skeleton(index * Self.skeletonCards + $0) }, toSection: section)
+            snapshot.appendItems((0..<DiscoveryFeedTuning.skeletonCards).map { .skeleton(index * DiscoveryFeedTuning.skeletonCards + $0) }, toSection: section)
         }
         dataSource.apply(snapshot, animatingDifferences: false)
     }
@@ -679,15 +643,15 @@ final class DiscoveryViewController: UICollectionViewController {
     private func resolveAvailability(for feed: DiscoveryFeed) {
         var items: [DiscoveryItem] = []
         if let hero = feed.hero { items.append(hero.item) }
-        for shelf in feed.shelves.prefix(Self.availabilityShelfCount) {
-            items.append(contentsOf: shelf.entries.prefix(Self.availabilityCardCount).map(\.item))
+        for shelf in feed.shelves.prefix(DiscoveryFeedTuning.availabilityShelfCount) {
+            items.append(contentsOf: shelf.entries.prefix(DiscoveryFeedTuning.availabilityCardCount).map(\.item))
         }
         var seen = Set<String>()
         availability.resolve(items.filter { seen.insert($0.id).inserted })
     }
 
     private func availabilityDidResolve(_ item: DiscoveryItem) {
-        var identifiers: [Item] = []
+        var identifiers: [DiscoveryFeedItem] = []
         if feed?.hero?.item.id == item.id { identifiers.append(.hero) }
         for key in cardKeys[item.id] ?? [] { identifiers.append(.card(key)) }
         let visible = Set(collectionView.indexPathsForVisibleItems)
@@ -698,7 +662,7 @@ final class DiscoveryViewController: UICollectionViewController {
         reconfigure(present)
     }
 
-    private func reconfigure(_ identifiers: [Item]) {
+    private func reconfigure(_ identifiers: [DiscoveryFeedItem]) {
         guard !identifiers.isEmpty else { return }
         var snapshot = dataSource.snapshot()
         let present = identifiers.filter { snapshot.indexOfItem($0) != nil }
@@ -758,7 +722,7 @@ final class DiscoveryViewController: UICollectionViewController {
     private func orderedGenres(_ genres: [DiscoveryOption]) -> [DiscoveryOption] {
         var remaining = genres
         var ordered: [DiscoveryOption] = []
-        for slug in Self.featuredGenres {
+        for slug in DiscoveryFeedTuning.featuredGenres {
             if let index = remaining.firstIndex(where: { $0.slug == slug }) {
                 ordered.append(remaining.remove(at: index))
             }
@@ -767,7 +731,7 @@ final class DiscoveryViewController: UICollectionViewController {
         return ordered
     }
 
-    private func cardConfiguration(for key: CardKey, entry: DiscoveryEntry) -> DiscoveryCardConfiguration {
+    private func cardConfiguration(for key: DiscoveryCardKey, entry: DiscoveryEntry) -> DiscoveryCardConfiguration {
         let shelf = shelves[key.shelf]
         var chart: DiscoveryChart?
         if let shelf, case .chart(let found) = shelf.kind { chart = found }
@@ -785,7 +749,7 @@ final class DiscoveryViewController: UICollectionViewController {
         )
     }
 
-    private func position(of key: CardKey) -> Int? {
+    private func position(of key: DiscoveryCardKey) -> Int? {
         shelves[key.shelf]?.entries.firstIndex { $0.id == key.item }.map { $0 + 1 }
     }
 
@@ -843,7 +807,7 @@ final class DiscoveryViewController: UICollectionViewController {
             loadOptionsIfNeeded()
             reconfigureHeader()
             scrollToTop()
-            if Date().timeIntervalSince(cached.at) > Self.feedLifetime { load() }
+            if Date().timeIntervalSince(cached.at) > DiscoveryFeedTuning.feedLifetime { load() }
         } else {
             load()
             loadOptionsIfNeeded()
@@ -873,7 +837,7 @@ final class DiscoveryViewController: UICollectionViewController {
         if let cached = caches[kind], cached.filters == filters {
             applyFeed(cached.feed, animated: false)
             scrollToTop()
-            if Date().timeIntervalSince(cached.at) > Self.feedLifetime { load() }
+            if Date().timeIntervalSince(cached.at) > DiscoveryFeedTuning.feedLifetime { load() }
         } else {
             scrollToTop()
             load()
@@ -945,16 +909,6 @@ final class DiscoveryViewController: UICollectionViewController {
     private func connected() {
         guard !isLoading else { return }
         load(force: true)
-    }
-
-    private func seeAllTitle(for shelf: DiscoveryShelf) -> String? {
-        if case .chart = shelf.kind { return DiscoveryCopy.seeAll }
-        return nil
-    }
-
-    private func seeAll(_ shelf: DiscoveryShelf) {
-        guard case .chart(let chart) = shelf.kind else { return }
-        navigationController?.pushViewController(DiscoveryBrowseViewController(api: api, chart: chart, kind: kind), animated: true)
     }
 
     private func scrollToTop() {
@@ -1041,306 +995,5 @@ final class DiscoveryViewController: UICollectionViewController {
                 self?.requestDidChange(item)
             }
         }
-    }
-}
-
-/// The top of the Discover feed: the Movies and Shows switch, the genre chips the viewer narrows by, the filter button and,
-/// when Seerr has requests on their way, the strip that opens them.
-final class DiscoveryFeedHeaderCell: UICollectionViewCell {
-    static let reuseIdentifier = "discovery.feed.header"
-    static let allChipID = "all"
-
-    private let kindSwitch = DiscoveryKindSwitchView()
-    private let chips = FilterChipsView()
-    private let filterButton = UIButton(configuration: .plain())
-    private let filterDot = UIView()
-    private let requestsButton = UIButton(configuration: .plain())
-    private let stack = UIStackView()
-
-    private var onKind: ((DiscoveryKind) -> Void)?
-    private var onGenre: ((String?) -> Void)?
-    private var onFilters: (() -> Void)?
-    private var onRequests: (() -> Void)?
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        setupViews()
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError() }
-
-    func configure(
-        kind: DiscoveryKind,
-        genres: [DiscoveryOption],
-        selectedGenres: Set<String>,
-        filtersActive: Bool,
-        filtersLoading: Bool,
-        requestCount: Int,
-        onKind: @escaping (DiscoveryKind) -> Void,
-        onGenre: @escaping (String?) -> Void,
-        onFilters: @escaping () -> Void,
-        onRequests: @escaping () -> Void
-    ) {
-        self.onKind = onKind
-        self.onGenre = onGenre
-        self.onFilters = onFilters
-        self.onRequests = onRequests
-        kindSwitch.select(kind)
-        updateFilterButton(active: filtersActive, loading: filtersLoading)
-        updateRequests(requestCount)
-        var rows = [FilterChipsView.Chip(
-            id: Self.allChipID,
-            title: DiscoveryCopy.allGenres,
-            isSelected: selectedGenres.isEmpty,
-            tint: DiscoveryPalette.accent
-        )]
-        rows.append(contentsOf: genres.map { option in
-            FilterChipsView.Chip(
-                id: option.slug,
-                title: option.name,
-                isSelected: selectedGenres.contains(option.slug),
-                tint: DiscoveryPalette.accent
-            )
-        })
-        chips.setChips(rows)
-    }
-
-    private func setupViews() {
-        contentView.backgroundColor = .clear
-        kindSwitch.onSelect = { [weak self] kind in self?.onKind?(kind) }
-
-        chips.accessibilityIdentifier = "discover.genres"
-        chips.sideInset = 0
-        chips.onSelect = { [weak self] identifier in
-            self?.onGenre?(identifier == Self.allChipID ? nil : identifier)
-        }
-
-        configureFilterButton()
-        configureRequestsButton()
-
-        let topRow = UIStackView(arrangedSubviews: [kindSwitch, UIView(), filterButton])
-        topRow.axis = .horizontal
-        topRow.alignment = .center
-        topRow.spacing = Theme.Space.s
-        kindSwitch.widthAnchor.constraint(equalToConstant: 220).isActive = true
-
-        stack.axis = .vertical
-        stack.alignment = .fill
-        stack.spacing = Theme.Space.xs
-        stack.addArrangedSubview(topRow)
-        stack.addArrangedSubview(chips)
-        stack.addArrangedSubview(requestsButton)
-        stack.setCustomSpacing(Theme.Space.s, after: topRow)
-        stack.setCustomSpacing(Theme.Space.xs, after: chips)
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        contentView.addSubview(stack)
-        NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: contentView.topAnchor, constant: Theme.Space.xs),
-            stack.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
-            stack.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -Theme.Space.xs),
-        ])
-    }
-
-    private func configureFilterButton() {
-        filterButton.configuration = filterConfiguration(active: false)
-        filterButton.translatesAutoresizingMaskIntoConstraints = false
-        filterButton.clipsToBounds = false
-        filterButton.accessibilityLabel = DiscoveryCopy.filters
-        filterButton.accessibilityIdentifier = "discover.filters"
-        filterButton.addAction(UIAction { [weak self] _ in self?.onFilters?() }, for: .primaryActionTriggered)
-
-        filterDot.backgroundColor = DiscoveryPalette.accent
-        filterDot.layer.cornerRadius = 4
-        filterDot.isUserInteractionEnabled = false
-        filterDot.isHidden = true
-        filterDot.translatesAutoresizingMaskIntoConstraints = false
-        filterButton.addSubview(filterDot)
-
-        NSLayoutConstraint.activate([
-            filterButton.widthAnchor.constraint(equalToConstant: Theme.Size.minTarget),
-            filterButton.heightAnchor.constraint(equalToConstant: Theme.Size.minTarget),
-            filterDot.widthAnchor.constraint(equalToConstant: 8),
-            filterDot.heightAnchor.constraint(equalToConstant: 8),
-            filterDot.topAnchor.constraint(equalTo: filterButton.topAnchor, constant: 5),
-            filterDot.trailingAnchor.constraint(equalTo: filterButton.trailingAnchor, constant: -5),
-        ])
-    }
-
-    private func configureRequestsButton() {
-        requestsButton.isHidden = true
-        requestsButton.isPointerInteractionEnabled = true
-        requestsButton.accessibilityIdentifier = "discover.requests"
-        requestsButton.addAction(UIAction { [weak self] _ in self?.onRequests?() }, for: .primaryActionTriggered)
-        requestsButton.heightAnchor.constraint(greaterThanOrEqualToConstant: Theme.Size.minTarget).isActive = true
-    }
-
-    private func filterConfiguration(active: Bool) -> UIButton.Configuration {
-        var config = UIButton.Configuration.plain()
-        config.image = UIImage(
-            systemName: "line.3.horizontal.decrease",
-            withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .medium)
-        )
-        config.contentInsets = .zero
-        config.baseForegroundColor = active ? DiscoveryPalette.accentText : Theme.Color.label
-        return config
-    }
-
-    private func updateFilterButton(active: Bool, loading: Bool) {
-        filterDot.isHidden = !active
-        var config = filterConfiguration(active: active)
-        config.showsActivityIndicator = loading
-        filterButton.configuration = config
-        filterButton.isEnabled = !loading
-        filterButton.accessibilityTraits = active ? [.button, .selected] : .button
-    }
-
-    private func updateRequests(_ count: Int) {
-        requestsButton.isHidden = count == 0
-        guard count > 0 else { return }
-        var config = UIButton.Configuration.plain()
-        config.title = DiscoveryCopy.requestsOnTheirWay(count)
-        config.image = UIImage(
-            systemName: "arrow.down.circle",
-            withConfiguration: UIImage.SymbolConfiguration(pointSize: 14, weight: .semibold)
-        )
-        config.imagePadding = 8
-        config.baseForegroundColor = DiscoveryPalette.accentText
-        config.background.backgroundColor = DiscoveryPalette.accentTint
-        config.background.cornerRadius = Theme.Radius.s
-        config.contentInsets = NSDirectionalEdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 14)
-        config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
-            var outgoing = incoming
-            outgoing.font = Theme.Font.footnoteSemibold
-            return outgoing
-        }
-        requestsButton.configuration = config
-    }
-}
-
-/// The two-pill Movies and Shows switch at the top of the feed: the chosen kind in Trakt's red inside a raised track.
-final class DiscoveryKindSwitchView: UIView {
-    var onSelect: ((DiscoveryKind) -> Void)?
-
-    private let movieButton = UIButton(configuration: .plain())
-    private let showButton = UIButton(configuration: .plain())
-    private let stack = UIStackView()
-    private var selectedKind: DiscoveryKind = .movie
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        setupViews()
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError() }
-
-    func select(_ kind: DiscoveryKind) {
-        selectedKind = kind
-        applySelection()
-    }
-
-    private func setupViews() {
-        translatesAutoresizingMaskIntoConstraints = false
-        backgroundColor = Theme.Color.surfaceRaised
-        layer.cornerRadius = 22
-        layer.cornerCurve = .continuous
-
-        movieButton.accessibilityIdentifier = "discover.kind.movies"
-        movieButton.accessibilityLabel = DiscoveryCopy.movies
-        movieButton.addAction(UIAction { [weak self] _ in self?.chose(.movie) }, for: .primaryActionTriggered)
-        showButton.accessibilityIdentifier = "discover.kind.shows"
-        showButton.accessibilityLabel = DiscoveryCopy.shows
-        showButton.addAction(UIAction { [weak self] _ in self?.chose(.show) }, for: .primaryActionTriggered)
-
-        stack.axis = .horizontal
-        stack.alignment = .fill
-        stack.distribution = .fillEqually
-        stack.spacing = 3
-        stack.addArrangedSubview(movieButton)
-        stack.addArrangedSubview(showButton)
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(stack)
-        NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: topAnchor, constant: 3),
-            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 3),
-            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -3),
-            stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -3),
-            heightAnchor.constraint(equalToConstant: 44),
-            movieButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 38),
-        ])
-        applySelection()
-    }
-
-    private func chose(_ kind: DiscoveryKind) {
-        guard kind != selectedKind else { return }
-        selectedKind = kind
-        applySelection()
-        Haptics.selection()
-        onSelect?(kind)
-    }
-
-    private func applySelection() {
-        apply(.movie, to: movieButton)
-        apply(.show, to: showButton)
-    }
-
-    private func apply(_ kind: DiscoveryKind, to button: UIButton) {
-        let selected = kind == selectedKind
-        button.configuration = FilterChipsView.chipConfiguration(
-            title: kind == .movie ? DiscoveryCopy.movies : DiscoveryCopy.shows,
-            isSelected: selected,
-            tint: DiscoveryPalette.accent
-        )
-        button.accessibilityTraits = selected ? [.button, .selected] : .button
-    }
-}
-
-/// The slim line under the feed's header when a refresh failed and the last feed stayed on screen.
-final class DiscoveryOfflineNoticeView: UICollectionReusableView {
-    static let reuseIdentifier = "discovery.offline.notice"
-
-    private let icon = UIImageView()
-    private let label = UILabel()
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        setupViews()
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError() }
-
-    func configure(_ text: String) {
-        label.text = text
-    }
-
-    private func setupViews() {
-        icon.image = UIImage(systemName: "wifi.exclamationmark")
-        icon.tintColor = Theme.Color.labelSecondary
-        icon.contentMode = .scaleAspectFit
-        icon.setContentHuggingPriority(.required, for: .horizontal)
-        icon.translatesAutoresizingMaskIntoConstraints = false
-        icon.widthAnchor.constraint(equalToConstant: 16).isActive = true
-        icon.heightAnchor.constraint(equalToConstant: 16).isActive = true
-
-        label.font = Theme.Font.footnote
-        label.adjustsFontForContentSizeCategory = true
-        label.textColor = Theme.Color.labelSecondary
-        label.numberOfLines = 0
-
-        let row = UIStackView(arrangedSubviews: [icon, label])
-        row.axis = .horizontal
-        row.alignment = .center
-        row.spacing = Theme.Space.xs
-        row.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(row)
-        NSLayoutConstraint.activate([
-            row.topAnchor.constraint(equalTo: topAnchor, constant: Theme.Space.xs),
-            row.leadingAnchor.constraint(equalTo: leadingAnchor),
-            row.trailingAnchor.constraint(equalTo: trailingAnchor),
-            row.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Theme.Space.xs),
-        ])
     }
 }
