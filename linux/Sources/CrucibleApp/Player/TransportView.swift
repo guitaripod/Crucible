@@ -395,12 +395,15 @@ final class TransportView: View {
     }
 
     /// The volume slider beside the mute button, as wide as the room before the menu buttons allows (none in a narrow
-    /// window), and the wider band that takes presses and the wheel, never over a button.
+    /// window), and the wider band that takes presses and the wheel, never over a button. The track takes that room rather
+    /// than a fixed share of the row: it runs to 200%, and the longer it is the finer a drag or a wheel notch sets it,
+    /// which is what a viewer reaches for when a quiet film needs more of the boost. The limit only stops an ultrawide
+    /// window turning it into a ruler.
     private var volumeTrack: Rect {
         let metrics = Theme.current.metrics
         let mute = deskFrame(of: .mute)
         let room = volumeLimit - (mute.maxX + metrics.tv(14)) - volumeLabelRoom
-        let width = min(metrics.tv(320), room)
+        let width = min(metrics.tv(1100), room)
         let height = metrics.tv(12) + metrics.tv(8) * volumeHover.value
         return Rect(x: mute.maxX + metrics.tv(14), y: deskRowMidY - height / 2, width: width >= metrics.tv(90) ? width : 0, height: height)
     }
