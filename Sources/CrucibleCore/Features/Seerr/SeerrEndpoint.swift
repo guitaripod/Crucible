@@ -16,6 +16,8 @@ package enum SeerrEndpoint: Sendable, Equatable {
     case retry(id: Int)
     case quota(userID: Int)
     case search(query: String)
+    /// The titles Seerr tracks, a page at a time: what the Discover tab's availability map is built from.
+    case media(take: Int, skip: Int, filter: String)
     /// A Seerr issue on the title Seerr knows as `mediaID` (its own media id, not TMDB's): `season` and `episode` 0 mean
     /// the whole title or season.
     case reportIssue(mediaID: Int, season: Int, episode: Int, message: String)
@@ -43,6 +45,7 @@ package enum SeerrEndpoint: Sendable, Equatable {
         case .retry(let id): return "request/\(id)/retry"
         case .quota(let id): return "user/\(id)/quota"
         case .search: return "search"
+        case .media: return "media"
         case .reportIssue: return "issue"
         }
     }
@@ -70,6 +73,12 @@ package enum SeerrEndpoint: Sendable, Equatable {
             return [URLQueryItem(name: "checkUpdateAvailable", value: "false")]
         case .search(let query):
             return [URLQueryItem(name: "query", value: query), URLQueryItem(name: "page", value: "1")]
+        case .media(let take, let skip, let filter):
+            return [
+                URLQueryItem(name: "take", value: "\(take)"),
+                URLQueryItem(name: "skip", value: "\(skip)"),
+                URLQueryItem(name: "filter", value: filter),
+            ]
         default:
             return []
         }
