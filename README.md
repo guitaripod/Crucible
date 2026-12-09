@@ -32,6 +32,9 @@ hosted model.
   share cards.
 - **Integrations**: Trakt (scrobbling, ratings, scores, and each title's community: reviews, replies, reactions, What
   People Say and members to follow) and Seerr, Overseerr or Jellyseerr requests.
+- **Discover**: a tab of Trakt's charts, personal recommendations and search, in Trakt's own purple: a title's page
+  with every score, cast, trailer and community, a Trakt watchlist, and a Seerr request with its seasons, progress and
+  arrivals, all without leaving the tab.
 - **For server owners**: Manage (Fix Match, Edit Details, artwork, refresh, delete), Stop Stream and the Server
   Dashboard, on every platform; a title the server's own conversion has no picture for can be marked incompatible,
   which leaves it out of Home, search and the libraries on every device of the server, and Settings › Incompatible
