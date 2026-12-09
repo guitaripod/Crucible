@@ -23,8 +23,11 @@ public struct MasterMeter: Sendable {
     /// The quietest level the scale shows. Anything below is silence, `-inf` and NaN included, so one bad sample cannot
     /// poison a bar.
     public static let floor: Float = -60
-    /// The level Volume Boost's limiter holds the peaks at: the top of the bar, and where the over-zone begins.
+    /// The level Volume Boost's limiter holds the peaks at: where the bar's orange demand begins.
     public static let ceiling: Float = -1
+    /// Digital full scale, past which samples have nowhere to go in the sound output and are flattened: the bar turns red
+    /// above it, which Volume Boost's limiter keeps out of reach and a file whose own samples pass it does not.
+    public static let clip: Float = 0
     /// The loudest demand the scale shows. 200 % of Volume Boost is +18.06 dB of gain, so a source peaking at full scale
     /// still has a place on the scale, and the orange tip is never clipped by the scale itself.
     public static let scaleTop: Float = 18

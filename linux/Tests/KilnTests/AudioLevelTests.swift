@@ -23,6 +23,20 @@ struct AudioLevelTests {
         #expect(levels.demand.isEmpty, "the boost is off, so nothing measures a demand")
     }
 
+    /// A file whose own samples pass full scale reads past 0 dBFS with nothing to hold them, which is the only state the
+    /// bar paints red: Volume Boost's limiter keeps its own bus below that, so the red belongs to the file, not the boost.
+    @MainActor @Test func aFileThatPassesFullScaleReadsPastZeroDecibels() throws {
+        let check = try LevelCheck()
+        try FloatWAV.write([FloatWAV.tone(amplitudes: [1.4]), FloatWAV.tone(amplitudes: [1.4])], to: check.input)
+        check.player.load(check.input)
+        let levels = try check.levels()
+        check.stop()
+
+        try #require(levels.peaks.count == 2)
+        #expect(abs(levels.peaks[0] - Float(2.92)) < 0.2, "1.4 is +2.92 dBFS, got \(levels.peaks[0])")
+        #expect(levels.peaks[0] > MasterMeter.clip)
+    }
+
     /// Volume Boost at 200% asks for eight times the tone: the limiter holds the master bus at its -1 dBFS ceiling while
     /// the demand meter shows the 4.0 the gain asked for, 12.04 dBFS past full scale.
     @MainActor @Test func volumeBoostIsHeldAtTheLimiterWhileTheDemandShowsWhatItAskedFor() throws {

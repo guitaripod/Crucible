@@ -21,6 +21,8 @@ struct AudioMeterTests {
             #expect(abs(MasterMeter.fraction(tick.decibels) - tick.fraction) < 0.0001, "\(tick.decibels) dBFS")
         }
         #expect(MasterMeter.fraction(MasterMeter.floor) == 0)
+        #expect(MasterMeter.fraction(MasterMeter.clip) == 60.0 / 78, "full scale sits where the red begins")
+        #expect(MasterMeter.fraction(MasterMeter.ceiling) < MasterMeter.fraction(MasterMeter.clip), "the limiter holds the bar short of the red")
         #expect(MasterMeter.fraction(MasterMeter.scaleTop) == 1)
         #expect(MasterMeter.fraction(40) == 1)
         #expect(MasterMeter.fraction(-200) == 0)

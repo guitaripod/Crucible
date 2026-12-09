@@ -437,13 +437,14 @@ final class TransportView: View {
         var demand: Float
     }
 
-    private var meterBarHeight: Float { Theme.current.metrics.tv(7) }
+    private var meterBarHeight: Float { Theme.current.metrics.tv(10) }
 
-    /// The meter's bottom edge, six points above the slider's resting track: fixed against the row's middle, which does
-    /// not move while the slider thickens under the pointer, so the meter never bobs as the pointer crosses the slider.
+    /// The meter's bottom edge, far enough above the slider's resting track that the two read as an instrument over a
+    /// control rather than one pair: fixed against the row's middle, which does not move while the slider thickens under
+    /// the pointer, so the meter never bobs as the pointer crosses the slider.
     private var meterBottom: Float {
         let metrics = Theme.current.metrics
-        return volumeTrack.midY - metrics.tv(12) / 2 - metrics.tv(6)
+        return volumeTrack.midY - metrics.tv(12) / 2 - metrics.tv(16)
     }
 
     /// The master bus's loudest values, one bar for all its channels.
@@ -862,18 +863,35 @@ final class TransportView: View {
             context.fill(Rect(x: bar.minX, y: bar.minY, width: width, height: bar.height), radius: radius,
                          color: label.withAlpha(0.85))
         }
+        drawMeterClip(reading.level, in: bar, radius: radius, context: &context)
         drawMeterPeak(reading, in: bar, label: label, context: &context)
         drawMeterDemand(reading.demand, in: bar, radius: radius, accent: accent, context: &context)
     }
 
+    /// The part of the level past digital full scale, in red: samples there have nowhere to go in the sound output and are
+    /// flattened, so this is the one state the bar calls a fault. Volume Boost's limiter holds the bus below it, so only a
+    /// file whose own samples pass full scale, played without the boost, ever reaches it.
+    private func drawMeterClip(_ level: Float, in bar: Rect, radius: Float, context: inout DrawContext) {
+        let clip = MasterMeter.fraction(MasterMeter.clip)
+        let fill = MasterMeter.fraction(level)
+        guard fill > clip else { return }
+        let start = bar.minX + bar.width * clip
+        let end = bar.minX + bar.width * fill
+        let red = Theme.current.palette.destructive
+        context.fill(Rect(x: start, y: bar.minY, width: end - start, height: bar.height), radius: radius, color: red)
+        context.fill(Rect(x: start, y: bar.minY, width: radius, height: bar.height), color: red)
+    }
+
     /// The peak hold: a line inside the bar where the last peak stands, drawn only once it clears the bar by enough to
-    /// read as a peak rather than as the bar's own edge.
+    /// read as a peak rather than as the bar's own edge, and in red when that peak passed full scale, so a clip is still
+    /// on screen after the sound has left it.
     private func drawMeterPeak(_ reading: MeterReading, in bar: Rect, label: Color, context: inout DrawContext) {
         guard reading.peak > reading.level + 1.5 else { return }
         let width = Theme.current.metrics.tv(3)
         let x = bar.minX + bar.width * MasterMeter.fraction(reading.peak) - width / 2
+        let color = reading.peak > MasterMeter.clip ? Theme.current.palette.destructive : label.withAlpha(0.5)
         context.fill(Rect(x: min(max(x, bar.minX), bar.maxX - width), y: bar.minY, width: width, height: bar.height),
-                     radius: width / 2, color: label.withAlpha(0.5))
+                     radius: width / 2, color: color)
     }
 
     /// What Volume Boost asked for beyond the limiter's ceiling: a solid segment from the ceiling to the demand, drawn
