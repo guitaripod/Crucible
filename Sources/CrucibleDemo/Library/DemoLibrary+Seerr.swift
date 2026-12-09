@@ -1,3 +1,4 @@
+import CrucibleCore
 import Foundation
 
 /// One request the demo's stand-in Seerr keeps.
@@ -24,6 +25,8 @@ extension DemoLibrary {
         let year: Int
         let seasons: Int
         let discoverKey: String?
+        var overview: String? = nil
+        var episodeCount: Int = 8
 
         var posterPath: String { DemoLibrary.remotePoster(tmdbID) }
     }
@@ -31,12 +34,19 @@ extension DemoLibrary {
     /// Where the poster of a title only the stand-ins know is served: its own artwork, not one of the server's.
     static func remotePoster(_ tmdbID: Int) -> String { "/remote/\(tmdbID).jpg" }
 
-    private static let remoteTitles: [RemoteTitle] = [
-        RemoteTitle(tmdbID: 980_001, kind: "movie", title: "Night Train to Nowhere", year: 2024, seasons: 0, discoverKey: "demo-night-train"),
-        RemoteTitle(tmdbID: 980_002, kind: "tv", title: "Glass Orchard", year: 2023, seasons: 3, discoverKey: "demo-glass-orchard"),
-        RemoteTitle(tmdbID: 980_003, kind: "movie", title: "Lowland Choir", year: 2025, seasons: 0, discoverKey: nil),
-        RemoteTitle(tmdbID: 980_004, kind: "tv", title: "The Long Signal", year: 2022, seasons: 2, discoverKey: nil),
-    ]
+    /// Every discovery title the stand-in Seerr knows, so a request from Discover can be filed and followed to its download.
+    private static let remoteTitles: [RemoteTitle] = DemoDiscoveryCatalogue.seerrTitles.map { title in
+        RemoteTitle(
+            tmdbID: title.tmdb,
+            kind: title.kind == .movie ? "movie" : "tv",
+            title: title.title,
+            year: title.year,
+            seasons: title.isShow ? title.seasons : 0,
+            discoverKey: title.discoverKey,
+            overview: title.overview,
+            episodeCount: title.episodeCount
+        )
+    }
 
     static let seerrOwnerID = 1
     static let seerrSamID = 2
@@ -93,12 +103,12 @@ extension DemoLibrary {
         let requests = seerrRequests.filter { $0.tmdbID == tmdbID }
         if let remote = Self.remoteTitles.first(where: { $0.tmdbID == tmdbID && $0.kind == kind }) {
             var details: DemoJSON = [
-                "id": tmdbID, "overview": "A title this server does not have yet.",
+                "id": tmdbID, "overview": remote.overview ?? "A title this server does not have yet.",
                 "posterPath": remote.posterPath,
             ]
             details[kind == "tv" ? "name" : "title"] = remote.title
             details[kind == "tv" ? "firstAirDate" : "releaseDate"] = "\(remote.year)-03-14"
-            if kind == "tv" { details["seasons"] = Self.seasons(remote.seasons) }
+            if kind == "tv" { details["seasons"] = Self.seasons(remote.seasons, episodes: remote.episodeCount) }
             if !requests.isEmpty { details["mediaInfo"] = mediaInfo(tmdbID: tmdbID, kind: kind, requests: requests, ratingKey: nil, onServer: []) }
             return .json(details)
         }
@@ -115,9 +125,9 @@ extension DemoLibrary {
         return .json(details)
     }
 
-    private static func seasons(_ count: Int) -> [DemoJSON] {
+    private static func seasons(_ count: Int, episodes: Int = 8) -> [DemoJSON] {
         guard count > 0 else { return [] }
-        return (1...count).map { ["seasonNumber": $0, "name": "Season \($0)", "episodeCount": 8] as DemoJSON }
+        return (1...count).map { ["seasonNumber": $0, "name": "Season \($0)", "episodeCount": episodes] as DemoJSON }
     }
 
     private func mediaInfo(tmdbID: Int, kind: String, requests: [DemoSeerrRequest], ratingKey: String?, onServer: [Int]) -> DemoJSON {
@@ -175,7 +185,7 @@ extension DemoLibrary {
         for remote in Self.remoteTitles where remote.title.lowercased().contains(needle) {
             var result: DemoJSON = [
                 "id": remote.tmdbID, "mediaType": remote.kind, "posterPath": remote.posterPath,
-                "overview": "A title this server does not have yet.",
+                "overview": remote.overview ?? "A title this server does not have yet.",
             ]
             result[remote.kind == "tv" ? "name" : "title"] = remote.title
             result[remote.kind == "tv" ? "firstAirDate" : "releaseDate"] = "\(remote.year)-03-14"

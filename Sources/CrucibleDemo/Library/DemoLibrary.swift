@@ -36,6 +36,11 @@ actor DemoLibrary {
     var traktPolls = 0
     /// What the viewer wrote, liked, reacted to, followed and blocked in the stand-in Trakt's community.
     var traktCommunity = DemoTraktCommunityState()
+    /// The discovery titles on the viewer's Trakt watchlist, in the order the watchlist keeps, the recommendations they
+    /// hid, and the seed the personal picks are mixed with for one launch.
+    var traktWatchlist: [Int] = []
+    var traktNotInterested = Set<Int>()
+    let discoverySeed: UInt64 = UInt64(Date().timeIntervalSince1970)
     /// The stand-in Seerr's requests and the id its next one gets.
     var seerrRequests: [DemoSeerrRequest] = []
     var nextSeerrRequestID = 20

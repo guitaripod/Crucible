@@ -1,3 +1,4 @@
+import CrucibleCore
 import Foundation
 
 extension DemoRouter {
@@ -7,6 +8,8 @@ extension DemoRouter {
     }
 
     func traktResponse(_ parts: [String], _ request: DemoRequest) async -> DemoResponse {
+        let baseURL = "http://\(request.headers["host"] ?? "127.0.0.1")"
+        if let discovery = await discoveryRouteResponse(parts, request, baseURL: baseURL) { return discovery }
         switch (request.method, parts) {
         case ("POST", ["oauth", "device", "code"]):
             return .json([
@@ -58,6 +61,171 @@ extension DemoRouter {
         default:
             return await communityResponse(parts, request)
         }
+    }
+
+    /// The Discover tab's routes: charts, the personal shelves, a title's parts, search, people, the filter choices and the
+    /// viewer's Trakt watchlist. Nil leaves the path to the rest of the stand-in Trakt.
+    private func discoveryRouteResponse(_ parts: [String], _ request: DemoRequest, baseURL: String) async -> DemoResponse? {
+        guard let first = parts.first else { return nil }
+        switch first {
+        case "movies", "shows":
+            return await discoveryTitleRoute(parts, request, baseURL: baseURL)
+        case "recommendations":
+            return await discoveryRecommendationRoute(parts, request, baseURL: baseURL)
+        case "search":
+            return await discoverySearchRoute(parts, request, baseURL: baseURL)
+        case "people":
+            return await discoveryPersonRoute(parts, request, baseURL: baseURL)
+        case "genres", "languages", "countries":
+            guard request.method == "GET", parts.count == 2, let kind = Self.discoveryKind(parts[1]) else { return nil }
+            switch parts[0] {
+            case "genres": return await library.discoveryGenresResponse(kind: kind)
+            case "languages": return await library.discoveryLanguagesResponse(kind: kind)
+            default: return await library.discoveryCountriesResponse(kind: kind)
+            }
+        case "networks":
+            guard request.method == "GET", parts.count == 1 else { return nil }
+            return await library.discoveryNetworksResponse()
+        case "sync":
+            return await discoverySyncRoute(parts, request, baseURL: baseURL)
+        default:
+            return nil
+        }
+    }
+
+    private func discoveryTitleRoute(_ parts: [String], _ request: DemoRequest, baseURL: String) async -> DemoResponse? {
+        guard parts.count >= 2, parts[0] == "movies" || parts[0] == "shows" else { return nil }
+        let kind: DiscoveryKind = parts[0] == "movies" ? .movie : .show
+        if parts.count == 2 {
+            guard request.method == "GET" else { return nil }
+            switch parts[1] {
+            case "trending", "popular", "anticipated", "hot":
+                guard let chart = DiscoveryChart(rawValue: parts[1]) else { return nil }
+                return await library.discoveryChartResponse(chart, kind: kind, baseURL: baseURL, request: request)
+            case "boxoffice":
+                guard kind == .movie else { return nil }
+                return await library.discoveryChartResponse(.boxOffice, kind: kind, baseURL: baseURL, request: request)
+            default:
+                return await library.discoveryTitleResponse(kind: kind, id: parts[1], baseURL: baseURL)
+            }
+        }
+        if parts.count == 3 {
+            if let chart = DiscoveryChart(rawValue: parts[1]), parts[2] == "weekly" || parts[2] == "monthly" {
+                guard request.method == "GET" else { return nil }
+                return await library.discoveryChartResponse(chart, kind: kind, baseURL: baseURL, request: request)
+            }
+            guard request.method == "GET" else { return nil }
+            switch parts[2] {
+            case "related":
+                return await library.discoveryRelatedResponse(kind: kind, id: parts[1], baseURL: baseURL, request: request)
+            case "people":
+                return await library.discoveryPeopleResponse(kind: kind, id: parts[1], baseURL: baseURL)
+            case "videos":
+                return await library.discoveryVideosResponse(kind: kind, id: parts[1])
+            case "translations":
+                return await library.discoveryTranslationsResponse(kind: kind, id: parts[1], language: request.first("language") ?? "all")
+            case "studios":
+                return await library.discoveryStudiosResponse(kind: kind, id: parts[1])
+            case "aliases":
+                return await library.discoveryAliasesResponse(kind: kind, id: parts[1])
+            case "ratings":
+                guard DemoDiscoveryCatalogue.title(pathID: parts[1], kind: kind) != nil else { return nil }
+                return await library.discoveryRatingsResponse(kind: kind, id: parts[1])
+            case "stats":
+                guard DemoDiscoveryCatalogue.title(pathID: parts[1], kind: kind) != nil else { return nil }
+                return await library.discoveryStatsResponse(kind: kind, id: parts[1])
+            default:
+                return nil
+            }
+        }
+        if parts.count == 4 {
+            guard request.method == "GET" else { return nil }
+            switch parts[2] {
+            case "translations":
+                return await library.discoveryTranslationsResponse(kind: kind, id: parts[1], language: parts[3])
+            case "watchnow":
+                guard DemoDiscoveryCatalogue.title(pathID: parts[1], kind: kind) != nil else { return DemoLibrary.discoveryNotFound() }
+                return .json([] as [Any])
+            default:
+                return nil
+            }
+        }
+        return nil
+    }
+
+    private func discoveryRecommendationRoute(_ parts: [String], _ request: DemoRequest, baseURL: String) async -> DemoResponse? {
+        guard parts.count >= 2, let kind = Self.discoveryKind(parts[1]) else { return nil }
+        if request.method == "GET", parts.count == 2 {
+            return await library.discoveryRecommendationResponse(kind: kind, baseURL: baseURL, request: request)
+        }
+        if request.method == "DELETE", parts.count == 3 {
+            return await library.discoveryNotInterested(kind: kind, id: parts[2])
+        }
+        return nil
+    }
+
+    private func discoverySearchRoute(_ parts: [String], _ request: DemoRequest, baseURL: String) async -> DemoResponse? {
+        guard request.method == "GET" else { return nil }
+        if parts.count == 3, parts[1] == "tmdb", let id = Int(parts[2]) {
+            guard let kind = DiscoveryKind(rawValue: request.first("type") ?? "movie") else { return nil }
+            return await library.discoveryTMDBResponse(id: id, kind: kind, baseURL: baseURL)
+        }
+        if parts.count == 2 {
+            return await library.discoverySearchResponse(
+                query: request.first("query") ?? "", kinds: Self.discoveryKinds(parts[1]), exact: false,
+                baseURL: baseURL, request: request
+            )
+        }
+        if parts.count == 3, parts[2] == "exact" {
+            return await library.discoverySearchResponse(
+                query: request.first("query") ?? "", kinds: Self.discoveryKinds(parts[1]), exact: true,
+                baseURL: baseURL, request: request
+            )
+        }
+        return nil
+    }
+
+    private func discoveryPersonRoute(_ parts: [String], _ request: DemoRequest, baseURL: String) async -> DemoResponse? {
+        guard request.method == "GET", parts.count >= 2, let id = Int(parts[1]) else { return nil }
+        if parts.count == 2 {
+            return await library.discoveryPersonResponse(id: id, baseURL: baseURL)
+        }
+        guard parts.count == 3 else { return nil }
+        switch parts[2] {
+        case "movies":
+            return await library.discoveryPersonCreditsResponse(id: id, kind: .movie, baseURL: baseURL, request: request)
+        case "shows":
+            return await library.discoveryPersonCreditsResponse(id: id, kind: .show, baseURL: baseURL, request: request)
+        default:
+            return nil
+        }
+    }
+
+    private func discoverySyncRoute(_ parts: [String], _ request: DemoRequest, baseURL: String) async -> DemoResponse? {
+        if request.method == "POST" {
+            if parts == ["sync", "watchlist"] {
+                return await library.discoveryWatchlistChange(request.body, adding: true)
+            }
+            if parts == ["sync", "watchlist", "remove"] {
+                return await library.discoveryWatchlistChange(request.body, adding: false)
+            }
+            return nil
+        }
+        guard request.method == "GET", parts.count == 5, parts[1] == "watchlist", parts[3] == "rank", parts[4] == "asc",
+              let kind = Self.discoveryKind(parts[2]) else { return nil }
+        return await library.discoveryWatchlistResponse(kind: kind, baseURL: baseURL, request: request)
+    }
+
+    private static func discoveryKind(_ segment: String) -> DiscoveryKind? {
+        switch segment {
+        case "movies", "movie": return .movie
+        case "shows", "show": return .show
+        default: return nil
+        }
+    }
+
+    private static func discoveryKinds(_ segment: String) -> [DiscoveryKind] {
+        segment.split(separator: ",").compactMap { discoveryKind(String($0)) }
     }
 
     /// The stand-in Trakt's community: comments and their replies, likes and reactions, what people say, who is watching, and
