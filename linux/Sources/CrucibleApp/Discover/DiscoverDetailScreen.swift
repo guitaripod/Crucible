@@ -4,24 +4,13 @@ import Foundation
 import Kiln
 import MidgarCore
 
-/// A Discover title's page (`DiscoveryDetailViewController`): the backdrop, the hero with its poster and actions, what the
-/// title is about, its facts, every score, what Trakt's community says, its cast, where to watch it and what Trakt relates,
-/// each part left out when Trakt has nothing for it. A title the server plays opens Crucible's own page from the hero; a
-/// title it lacks opens the request sheet.
+/// A Discover title's page (`DiscoveryDetailViewController`) on Crucible's own detail: Trakt's metadata fills the shared
+/// backdrop, hero, synopsis, actions, details grid and community, with the title's scores, cast, where to watch, related
+/// titles and other names below. A title the server plays opens its Plex page from the primary action; a title it lacks
+/// opens the request sheet.
 @MainActor
-final class DiscoverDetailScreen: ScreenView {
+final class DiscoverDetailScreen: DetailScreen {
     private let item: DiscoveryItem
-    private let api: APIClient
-    private let backdrop = BackdropView()
-    private let page = PageView()
-    private let hero = DiscoverDetailHero()
-    private let state = StateView()
-    private let skeleton = SkeletonShelfView(style: .poster)
-    private let overview = SynopsisView(text: "")
-    private let overviewSection: DiscoverHeadingStack
-    private let translated = DiscoverParagraphView(text: "")
-    private let translationSection: DiscoverHeadingStack
-    private let information = InformationView()
     private let ratings = DiscoverRatingsRow()
     private let ratingsSection: DiscoverHeadingStack
     private let cast = ShelfView(header: SectionHeader(title: DiscoveryCopy.cast), style: .person)
@@ -30,52 +19,34 @@ final class DiscoverDetailScreen: ScreenView {
     private let related = ShelfView(header: SectionHeader(title: DiscoveryCopy.relatedOnTrakt), style: .discoverPoster)
     private let aliases = DiscoverParagraphView(text: "")
     private let aliasesSection: DiscoverHeadingStack
-    private lazy var community = CommunitySection(api: api, host: self)
     private let availability: DiscoverAvailabilityLoader
-    private var communityViews: [View] = []
 
     private var detail: DiscoveryDetail?
     private var serverState: DiscoveryAvailability = .unknown
     private var watchlisted = false
-    private var isLoading = true
     private var isTogglingWatchlist = false
-    private var liveTask: Task<Void, Never>?
+    private var openTask: Task<Void, Never>?
     private var watchlistTask: Task<Void, Never>?
     private var stateTask: Task<Void, Never>?
-    private var openTask: Task<Void, Never>?
     private var observers: [NSObjectProtocol] = []
     private var watchedWhere: [String: URL] = [:]
 
     init(_ item: DiscoveryItem, api: APIClient) {
         self.item = item
-        self.api = api
         availability = DiscoverAvailabilityLoader(api: api)
-        overviewSection = DiscoverHeadingStack(title: DiscoveryCopy.overview, content: overview)
-        translationSection = DiscoverHeadingStack(title: DiscoveryCopy.inYourLanguage, content: translated)
         ratingsSection = DiscoverHeadingStack(title: DiscoveryCopy.ratings, content: ratings)
         whereSection = DiscoverHeadingStack(title: DiscoveryCopy.whereToWatch, content: whereRows)
         aliasesSection = DiscoverHeadingStack(title: DiscoveryCopy.alsoKnownAs, content: aliases)
-        super.init()
-        [backdrop, page, state].forEach(addSubview)
-        state.isHidden = true
-        backdrop.show(DiscoverArt.backdrop(item) ?? DiscoverArt.poster(item), immediate: true)
+        super.init(api: api, placeholder: nil)
+        hero.eyebrowColor = Brand.traktOnArt
+        actions.tint = Brand.trakt
         information.heading = DiscoveryCopy.details
         whereRows.isLeadingAligned = true
         whereRows.columnWidth = Theme.current.metrics.wideColumn
-        overview.onMore = { [weak self] in self?.presentSynopsis() }
+        backdrop.show(DiscoverArt.backdrop(item) ?? DiscoverArt.poster(item), immediate: true)
         community.titleName = item.title
-        community.onConnected = { [weak self] in self?.load() }
         community.onReshape = { [weak self] in self?.rebuild() }
         availability.onChange = { [weak self] in self?.updateRelatedCards() }
-        page.onScroll = { [weak self] offset in
-            guard let self else { return }
-            self.backdrop.dimming = min(max(offset / max(self.hero.frame.height, 1), 0), 1)
-            self.rootView?.contentScrolled(offset: offset)
-        }
-        hero.onPrimary = { [weak self] in self?.openPrimary() }
-        hero.onWatchlist = { [weak self] in self?.toggleWatchlist() }
-        hero.onTrailer = { [weak self] in self?.openTrailer() }
-        hero.onMore = { [weak self] in self?.presentMenu() }
         cast.onActivate = { [weak self] card in self?.openPerson(card) }
         related.onActivate = { [weak self] card in self?.openRelated(card) }
         related.onContextMenu = { [weak self] card, point in self?.relatedMenu(card, at: point) }
@@ -84,67 +55,49 @@ final class DiscoverDetailScreen: ScreenView {
             guard let url = self?.watchedWhere[row.id] else { return }
             Browser.open(url)
         }
-        rebuild()
     }
-
-    override var preferredFocusView: View? { state.isHidden ? hero.preferredFocus : state }
-    override var remembersFocus: Bool { true }
-
-    // MARK: - Loading
 
     override func screenDidAppear() {
         startObserving()
-        community.start()
-        load()
+        super.screenDidAppear()
     }
 
     override func screenWillDisappear() {
-        liveTask?.cancel()
+        super.screenWillDisappear()
+        openTask?.cancel()
         watchlistTask?.cancel()
         stateTask?.cancel()
-        openTask?.cancel()
         availability.cancelAll()
         observers.forEach(NotificationCenter.default.removeObserver)
         observers.removeAll()
-        community.stop()
     }
 
-    private func load() {
-        liveTask?.cancel()
-        isLoading = detail == nil
-        let item = item
-        let api = api
-        liveTask = Task { [weak self] in
-            do {
-                let loaded = try await DiscoveryStore.shared.detail(item)
-                guard !Task.isCancelled, let self else { return }
-                let known = DiscoveryAvailabilityBook.shared.cached(for: item) ?? .unknown
-                self.adopt(loaded, availability: known, watchlisted: self.watchlisted)
-                async let answer = DiscoveryAvailabilityBook.shared.availability(for: item, api: api)
-                async let listed = DiscoveryStore.shared.watchlistContains(item)
-                let (availability, onWatchlist) = await (answer, listed)
-                guard !Task.isCancelled else { return }
-                self.patch(availability: availability, watchlisted: onWatchlist)
-            } catch {
-                guard !Task.isCancelled, let self else { return }
-                self.fail(error)
-            }
+    // MARK: - Loading
+
+    override func fetch() async {
+        do {
+            let loaded = try await DiscoveryStore.shared.detail(item)
+            guard !Task.isCancelled else { return }
+            adopt(loaded, availability: DiscoveryAvailabilityBook.shared.cached(for: item) ?? serverState)
+            async let answer = DiscoveryAvailabilityBook.shared.availability(for: item, api: api)
+            async let listed = DiscoveryStore.shared.watchlistContains(item)
+            let (resolved, onWatchlist) = await (answer, listed)
+            guard !Task.isCancelled else { return }
+            patch(availability: resolved, watchlisted: onWatchlist)
+        } catch {
+            guard !Task.isCancelled else { return }
+            fail(error)
         }
     }
 
-    private func adopt(_ loaded: DiscoveryDetail, availability answer: DiscoveryAvailability, watchlisted listed: Bool) {
+    private func adopt(_ loaded: DiscoveryDetail, availability answer: DiscoveryAvailability) {
         detail = loaded
         serverState = answer
-        watchlisted = listed
-        isLoading = false
-        state.isHidden = true
-        page.isHidden = false
-        backdrop.show(DiscoverArt.backdrop(loaded.item) ?? DiscoverArt.poster(loaded.item), immediate: false)
+        community.titleName = loaded.item.title
         availability.seed(loaded.related)
         availability.load(loaded.related)
         community.show(snapshot(of: loaded))
         rebuild()
-        if !containsFocus, let target = preferredFocusView { window?.focus.focus(target, animated: false) }
     }
 
     private func patch(availability answer: DiscoveryAvailability, watchlisted listed: Bool) {
@@ -155,33 +108,18 @@ final class DiscoverDetailScreen: ScreenView {
     }
 
     private func fail(_ error: Error) {
-        isLoading = false
         guard detail == nil else {
-            rebuild()
-            alert(DiscoveryCopy.loadFailed, error.localizedDescription)
+            alert(DiscoveryCopy.loadFailed, message: error.localizedDescription)
             return
         }
-        page.isHidden = true
-        state.isHidden = false
         if let trakt = error as? TraktError, trakt == .signedOut || trakt == .unauthorized {
-            state.show(.empty(title: DiscoveryCopy.connectTitle, message: DiscoveryCopy.connectStory, symbol: "sparkles",
-                              action: StateView.Action(title: TraktCopy.connect) { [weak self] in
-                                  self?.navigation?.push(TraktSettingsScreen())
-                              }))
+            showState(.empty(title: DiscoveryCopy.connectTitle, message: DiscoveryCopy.connectStory, symbol: "sparkles",
+                             action: StateView.Action(title: TraktCopy.connect) { [weak self] in
+                                 self?.navigation?.push(TraktSettingsScreen())
+                             }))
         } else {
-            state.show(.error(title: DiscoveryCopy.loadFailed, message: error.localizedDescription,
-                              retryTitle: String(localized: "Retry", comment: "Button that tries loading a Discover title page again"),
-                              retry: { [weak self] in self?.load() }))
+            showFailure(title: DiscoveryCopy.loadFailed, message: error.localizedDescription)
         }
-        window?.focus.focus(state, animated: false)
-    }
-
-    /// The store keeps no per-title invalidation, so a reload clears what it kept and reads the page again from Trakt.
-    func reload() {
-        DiscoveryStore.shared.forgetAll()
-        DiscoveryAvailabilityBook.shared.forgetAll()
-        availability.cancelAll()
-        load()
     }
 
     // MARK: - Live state
@@ -230,11 +168,10 @@ final class DiscoverDetailScreen: ScreenView {
     // MARK: - Actions
 
     private func openPrimary() {
-        let target = detail?.item ?? item
         if let ratingKey = serverState.ratingKey {
             openOnServer(ratingKey)
         } else {
-            DiscoverRequestScreen.open(item: target, api: api, from: self)
+            DiscoverRequestScreen.open(item: detail?.item ?? item, api: api, from: self)
         }
     }
 
@@ -248,13 +185,13 @@ final class DiscoverDetailScreen: ScreenView {
                 let metadata = try await api.requestContainer(.metadata(ratingKey: ratingKey)).Metadata?.first
                 guard !Task.isCancelled, let self else { return }
                 guard let metadata else {
-                    self.alert(String(localized: "Couldn’t Load"), DetailMessage.itemUnavailable)
+                    self.alert(String(localized: "Couldn’t Load"), message: DetailMessage.itemUnavailable)
                     return
                 }
                 self.rootView?.push(DetailScreen.make(api: api, item: metadata))
             } catch {
                 guard !Task.isCancelled, let self else { return }
-                self.alert(String(localized: "Couldn’t Load"), ConnectionError.message(for: error))
+                self.alert(String(localized: "Couldn’t Load"), message: ConnectionError.message(for: error))
             }
         }
     }
@@ -279,13 +216,14 @@ final class DiscoverDetailScreen: ScreenView {
                 self.watchlisted = !wanted
                 self.rebuild()
                 self.alert(String(localized: "Couldn’t Update", comment: "Title of the alert when a Trakt watchlist change failed"),
-                           error.localizedDescription)
+                           message: error.localizedDescription)
             }
         }
     }
 
     private var trailerURL: URL? {
-        if let slug = item.trailer, !slug.isEmpty, let url = URL(string: "https://www.youtube.com/watch?v=\(slug)") { return url }
+        let target = detail?.item ?? item
+        if let slug = target.trailer, !slug.isEmpty, let url = URL(string: "https://www.youtube.com/watch?v=\(slug)") { return url }
         guard let videos = detail?.videos else { return nil }
         let trailer = videos.first { $0.kind == "trailer" } ?? videos.first { $0.site?.lowercased() == "youtube" }
         return trailer?.url
@@ -299,14 +237,6 @@ final class DiscoverDetailScreen: ScreenView {
     private func presentMenu() {
         DiscoverActions.menu(for: detail?.item ?? item, api: api, from: self, availability: serverState, at: nil,
                              allowsNotInterested: true) { [weak self] in self?.refreshAvailability() }
-    }
-
-    private func presentSynopsis() {
-        guard let window else { return }
-        let text = overview.text
-        guard !text.isEmpty else { return }
-        AlertView(title: detail?.item.title ?? item.title, message: text, actions: [AlertView.Action(String(localized: "Close"), role: .cancel)])
-            .present(in: window)
     }
 
     private func openPerson(_ card: CardItem) {
@@ -349,38 +279,10 @@ final class DiscoverDetailScreen: ScreenView {
         page.setNeedsLayout()
     }
 
-    // MARK: - Sections
-
-    private func snapshot(of detail: DiscoveryDetail) -> TraktCommunity.Snapshot? {
-        guard let subject = detail.subject else { return nil }
-        let snapshot = TraktCommunity.Snapshot(subject: subject, stats: detail.stats, score: detail.scores.first { $0.source == .trakt },
-                                               distribution: detail.distribution, sentiments: detail.sentiments, watching: detail.watching,
-                                               comments: detail.comments, commentCount: detail.commentCount)
-        return snapshot.isEmpty ? nil : snapshot
-    }
-
-    private var translationText: String {
-        guard let detail, let translation = detail.translation else { return "" }
-        var parts: [String] = []
-        if let title = translation.title, title != detail.item.title { parts.append(title) }
-        if let overview = translation.overview, overview != (detail.item.overview ?? "") { parts.append(overview) }
-        return parts.joined(separator: "\n\n")
-    }
-
-    private var aliasText: String {
-        (detail?.aliases ?? []).map(\.title).filter { !$0.isEmpty }.joined(separator: ", ")
-    }
+    // MARK: - The page
 
     private func rebuild() {
         let target = detail?.item ?? item
-        hero.configure(DiscoverHeroConfiguration(item: target, detail: detail, availability: serverState, watchlisted: watchlisted,
-                                                 trailer: trailerURL))
-        overview.text = target.overview ?? ""
-        overviewSection.isHidden = overview.text.isEmpty
-        translated.text = translationText
-        translationSection.isHidden = translated.text.isEmpty
-        information.facts = DiscoverFacts.facts(for: detail, item: target)
-        information.isHidden = information.facts.isEmpty
         let scores = detail?.scores ?? []
         ratings.setScores(scores, distribution: detail?.distribution)
         ratingsSection.isHidden = scores.isEmpty
@@ -392,18 +294,56 @@ final class DiscoverDetailScreen: ScreenView {
         related.isHidden = related.items.isEmpty
         aliases.text = aliasText
         aliasesSection.isHidden = aliases.text.isEmpty
-        communityViews = detail == nil ? [] : community.views
+        information.facts = DiscoverFacts.facts(for: detail, item: target)
+        information.isHidden = information.facts.isEmpty
+        let communityViews = detail == nil ? [] : community.views
+        var sections: [View] = []
+        if !scores.isEmpty { sections.append(ratingsSection) }
+        sections += communityViews
+        if !cast.items.isEmpty { sections.append(cast) }
+        if !whereRows.items.isEmpty { sections.append(whereSection) }
+        if !related.items.isEmpty { sections.append(related) }
+        if !aliases.text.isEmpty { sections.append(aliasesSection) }
+        if !information.facts.isEmpty { sections.append(information) }
+        present(hero: heroInfo(for: target, scores: scores),
+                remoteArtwork: DiscoverArt.backdrop(target) ?? DiscoverArt.poster(target),
+                synopsis: target.overview, synopsisTitle: target.title, actions: actionList(for: target), sections: sections)
+    }
 
-        var sections: [View] = [hero]
-        if detail == nil, isLoading {
-            sections.append(skeleton)
-        } else {
-            sections.append(contentsOf: [overviewSection, translationSection, information, ratingsSection])
-            sections += communityViews
-            sections.append(contentsOf: [cast, whereSection, related, aliasesSection])
+    private func heroInfo(for target: DiscoveryItem, scores: [TraktScore]) -> HeroInfo {
+        var meta: [String] = []
+        if let year = target.year { meta.append(String(year)) }
+        if let runtime = target.runtimeText { meta.append(runtime) }
+        if let certification = target.certification, !certification.isEmpty { meta.append(certification) }
+        let genres = target.displayGenres.prefix(3).joined(separator: ", ")
+        if !genres.isEmpty { meta.append(genres) }
+        let badge = DiscoveryCopy.badge(serverState)
+        return HeroInfo(eyebrow: TraktCopy.name.uppercased(), title: target.title, metaParts: meta,
+                        ratings: scores.map { DetailMapping.rating(DetailRating(score: $0)) },
+                        badges: badge.map { [$0] } ?? [], titleStyle: .title1)
+    }
+
+    private func actionList(for target: DiscoveryItem) -> [DetailAction] {
+        let onServer = serverState.ratingKey != nil
+        var list = [
+            DetailAction(id: "discover.primary",
+                         title: onServer ? DiscoveryCopy.openInCrucible : DiscoverActions.requestTitle(serverState),
+                         symbol: DiscoverActions.requestSymbol(serverState), isPrimary: true,
+                         behaviour: .run { [weak self] in self?.openPrimary() }),
+        ]
+        let canWatchlist = TraktAccount.shared.isConnected && target.ids.trakt != nil
+        list.append(DetailAction(id: "discover.watchlist",
+                                 title: String(localized: "Watchlist", comment: "Button that saves a Discover title to the Trakt watchlist"),
+                                 symbol: watchlisted ? "bookmark.fill" : "bookmark", isEnabled: canWatchlist,
+                                 behaviour: .run { [weak self] in self?.toggleWatchlist() }))
+        if trailerURL != nil {
+            list.append(DetailAction(id: "discover.trailer", title: DiscoveryCopy.trailer, symbol: "play.rectangle",
+                                     behaviour: .run { [weak self] in self?.openTrailer() }))
         }
-        page.setSections(sections)
-        page.setNeedsLayout()
+        list.append(DetailAction(id: "discover.more",
+                                 title: String(localized: "More", comment: "Button that opens the rest of a Discover title's actions"),
+                                 symbol: "ellipsis", behaviour: .run { [weak self] in self?.presentMenu() }))
+        return list
     }
 
     private func castCards() -> [CardItem] {
@@ -438,18 +378,15 @@ final class DiscoverDetailScreen: ScreenView {
         return items
     }
 
-    private func alert(_ title: String, _ message: String?) {
-        guard let window else { return }
-        AlertView.notice(title: title, message: message, in: window)
+    private func snapshot(of detail: DiscoveryDetail) -> TraktCommunity.Snapshot? {
+        guard let subject = detail.subject else { return nil }
+        let snapshot = TraktCommunity.Snapshot(subject: subject, stats: detail.stats, score: detail.scores.first { $0.source == .trakt },
+                                               distribution: detail.distribution, sentiments: detail.sentiments, watching: detail.watching,
+                                               comments: detail.comments, commentCount: detail.commentCount)
+        return snapshot.isEmpty ? nil : snapshot
     }
 
-    override func layoutSubviews() {
-        let metrics = Theme.current.metrics
-        backdrop.frame = bounds
-        page.frame = bounds
-        state.frame = bounds
-        page.topInset = metrics.tabBarClearance
+    private var aliasText: String {
+        (detail?.aliases ?? []).map(\.title).filter { !$0.isEmpty }.joined(separator: ", ")
     }
 }
-
-extension DiscoverDetailScreen: Reloadable {}

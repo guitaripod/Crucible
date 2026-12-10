@@ -98,16 +98,17 @@ class DetailScreen: ScreenView {
         loadTask = Task { [weak self] in await self?.fetch() }
     }
 
-    /// Puts the loaded page on screen: hero, artwork, synopsis, actions, then `sections`.
-    func present(hero info: HeroInfo, artwork: DetailArtwork, synopsis text: String?, synopsisTitle: String, actions list: [DetailAction],
-                 sections: [View]) {
+    /// Puts the loaded page on screen: hero, a backdrop from anywhere (Plex's server or the web), synopsis, actions, then
+    /// `sections`; a nil backdrop leaves the canvas.
+    func present(hero info: HeroInfo, remoteArtwork: ArtworkSource?, synopsis text: String?, synopsisTitle: String,
+                 actions list: [DetailAction], sections: [View]) {
         hasContent = true
         state.isHidden = true
         page.isHidden = false
         hero.isHidden = false
         hero.configure(info, animated: true)
         revealFromSkeleton()
-        if let path = artwork.path { backdrop.show(.path(path, artwork.isBackdrop ? .backdrop : .poster), immediate: true) }
+        backdrop.show(remoteArtwork, immediate: true)
         self.synopsisTitle = synopsisTitle
         actions.setActions(list)
         var all: [View] = [heroRoom]
@@ -119,6 +120,13 @@ class DetailScreen: ScreenView {
         all.append(contentsOf: sections)
         page.setSections(all)
         setNeedsLayout()
+    }
+
+    /// Puts the loaded page on screen with the server's artwork behind it.
+    func present(hero info: HeroInfo, artwork: DetailArtwork, synopsis text: String?, synopsisTitle: String, actions list: [DetailAction],
+                 sections: [View]) {
+        present(hero: info, remoteArtwork: artwork.path.map { .path($0, artwork.isBackdrop ? .backdrop : .poster) },
+                synopsis: text, synopsisTitle: synopsisTitle, actions: list, sections: sections)
     }
 
     /// The skeleton holds the screen while nothing of the title is known.
@@ -140,27 +148,27 @@ class DetailScreen: ScreenView {
 
     /// A title that is gone or cannot be shown, with Go Back.
     func showUnavailable(_ message: String) {
-        hasContent = false
-        skeleton.isHidden = true
-        page.isHidden = true
-        hero.isHidden = true
-        state.isHidden = false
-        state.show(.empty(title: String(localized: "Not Available"), message: message, symbol: "questionmark.circle",
-                          action: StateView.Action(title: String(localized: "Go Back")) { [weak self] in _ = self?.navigation?.pop() }))
-        window?.focus.focus(state, animated: false)
+        showState(.empty(title: String(localized: "Not Available"), message: message, symbol: "questionmark.circle",
+                         action: StateView.Action(title: String(localized: "Go Back")) { [weak self] in _ = self?.navigation?.pop() }))
     }
 
     func showFailure(title: String, message: String) {
+        showState(.error(title: title, message: message, retryTitle: String(localized: "Retry", comment: "Button that retries loading the screen"),
+                         retry: { [weak self] in
+                             self?.showLoading()
+                             self?.reload()
+                         }))
+    }
+
+    /// A state in place of the title, for a page that has nothing to lay out yet and a reason of its own to give: the focus
+    /// goes to it, and the title's page waits behind it.
+    func showState(_ content: StateView.State) {
         hasContent = false
         skeleton.isHidden = true
         page.isHidden = true
         hero.isHidden = true
         state.isHidden = false
-        state.show(.error(title: title, message: message, retryTitle: String(localized: "Retry", comment: "Button that retries loading the screen"),
-                          retry: { [weak self] in
-                              self?.showLoading()
-                              self?.reload()
-                          }))
+        state.show(content)
         window?.focus.focus(state, animated: false)
     }
 
