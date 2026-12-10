@@ -130,6 +130,7 @@ final class DiscoveryDetailHeroContentView: UIView, UIContentView {
     override func layoutSubviews() {
         super.layoutSubviews()
         updatePosterVisibility()
+        updateActionLayout()
     }
 
     private func setupViews() {
@@ -163,7 +164,7 @@ final class DiscoveryDetailHeroContentView: UIView, UIContentView {
         titleLabel.font = DiscoveryType.heroTitle
         titleLabel.adjustsFontForContentSizeCategory = true
         titleLabel.textColor = .white
-        titleLabel.numberOfLines = 3
+        titleLabel.numberOfLines = 0
         titleLabel.layer.shadowColor = UIColor.black.cgColor
         titleLabel.layer.shadowOpacity = 0.4
         titleLabel.layer.shadowRadius = 5
@@ -172,7 +173,7 @@ final class DiscoveryDetailHeroContentView: UIView, UIContentView {
         taglineLabel.font = Theme.Font.scaled(.subheadline, UIFont.italicSystemFont(ofSize: 15), maximum: 24)
         taglineLabel.adjustsFontForContentSizeCategory = true
         taglineLabel.textColor = UIColor.white.withAlphaComponent(0.86)
-        taglineLabel.numberOfLines = 2
+        taglineLabel.numberOfLines = 0
         taglineLabel.isHidden = true
 
         metaLabel.font = DiscoveryType.heroMeta
@@ -183,7 +184,7 @@ final class DiscoveryDetailHeroContentView: UIView, UIContentView {
         genresLabel.font = DiscoveryType.shelfSubtitle
         genresLabel.adjustsFontForContentSizeCategory = true
         genresLabel.textColor = UIColor.white.withAlphaComponent(0.72)
-        genresLabel.numberOfLines = 2
+        genresLabel.numberOfLines = 0
         genresLabel.isHidden = true
 
         scoreSlot.isAccessibilityElement = false
@@ -248,16 +249,20 @@ final class DiscoveryDetailHeroContentView: UIView, UIContentView {
     private func configureButtons() {
         primaryButton.isPointerInteractionEnabled = true
         primaryButton.setContentHuggingPriority(.required, for: .horizontal)
+        primaryButton.titleLabel?.numberOfLines = 0
+        primaryButton.configuration?.titleLineBreakMode = .byWordWrapping
         primaryButton.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
         primaryButton.heightAnchor.constraint(greaterThanOrEqualToConstant: Theme.Size.primaryButtonHeight).isActive = true
         primaryButton.addAction(UIAction { [weak self] _ in self?.onPrimary?() }, for: .primaryActionTriggered)
 
         playButton.isPointerInteractionEnabled = true
         playButton.setContentHuggingPriority(.required, for: .horizontal)
+        playButton.titleLabel?.numberOfLines = 0
         playButton.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
         playButton.heightAnchor.constraint(greaterThanOrEqualToConstant: Theme.Size.minTarget).isActive = true
         playButton.addAction(UIAction { [weak self] _ in self?.onPlay?() }, for: .primaryActionTriggered)
         DiscoveryStyle.applySecondary(playButton, title: DiscoveryCopy.playingOnPlex, symbol: "play.fill")
+        playButton.configuration?.titleLineBreakMode = .byWordWrapping
         playButton.accessibilityLabel = DiscoveryCopy.playingOnPlex
 
         progressView.trackTintColor = UIColor.white.withAlphaComponent(0.24)
@@ -476,9 +481,12 @@ final class DiscoveryDetailHeroContentView: UIView, UIContentView {
     }
 
     private func updateActionLayout() {
-        let large = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
-        primaryRow.axis = large ? .vertical : .horizontal
-        primaryRow.alignment = large ? .leading : .center
+        let stacked = bounds.width < 600 || traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        guard primaryRow.axis != (stacked ? .vertical : .horizontal) || primaryRow.alignment != (stacked ? .fill : .center) else { return }
+        primaryRow.axis = stacked ? .vertical : .horizontal
+        primaryRow.alignment = stacked ? .fill : .center
+        primaryRow.distribution = .fill
+        primaryRow.spacing = Theme.Space.xs
     }
 
     private static var removeWatchlistTitle: String {
