@@ -121,6 +121,8 @@ Core, in `Sources/CrucibleCore/Features/Discovery/`:
 - `DiscoveryAvailability.swift`: the Seerr media map and per-title resolution, Plex TMDB matching, the cache and its notification.
 - `DiscoveryCopy.swift`: every new English string, with comments.
 
+Linux, in `linux/Sources/CrucibleApp/Discover/`: `DiscoverScreen.swift` (feed), `DiscoverChrome.swift`, `DiscoverShelves.swift`, `DiscoverCards.swift`, `DiscoverAvailabilityLoader.swift`, `DiscoverActions.swift`, `DiscoverDetailScreen.swift` with `DiscoverDetailHero.swift` and `DiscoverDetailSections.swift`, `DiscoverSearchScreen.swift`, `DiscoverSearchRecents.swift`, `DiscoverGridScreen.swift`, `DiscoverFilterScreen.swift`, `DiscoverPersonScreen.swift`, `DiscoverRequestScreen.swift`.
+
 App, in `Sources/Crucible/Discovery/`:
 
 - `DiscoveryViewController.swift`: the tab, hero, shelves, media switch, chips, request strip, connect and error states.
@@ -139,3 +141,8 @@ Integration: `TabBarController` (a `discover` tab), `SidebarOutline` (`.discover
 Tests: `Tests/CrucibleCoreTests/DiscoveryTests.swift` (routes, decoding, filters, shelf assembly, watchlist bodies) and an iPhone UI test that connects the demo's Trakt, opens Discover, scrolls a shelf, opens a title, requests it and sees the state.
 
 Every string lands in `Localization/Localizable.xcstrings` in all fifteen translations with its placeholders intact.
+
+
+## 12. Linux
+
+The Linux client is a fourth renderer of the same slice, not a port with its own rules: `Sources/CrucibleCore/Features/Discovery` is unchanged, and the screens live in `linux/Sources/CrucibleApp/Discover`. The tab sits after Home in the tab bar and the sidebar, in Trakt's purple; Movies/Shows, genres, Filters and Search are pinned over a feed of the same shelves, with rank, score, availability and quick request on the cards. A title the server has opens Crucible's own detail page (the one a show with missing episodes uses); only a title the library lacks opens the Discover page. Search, the see-all grid, the filter panel, a person's page and the Seerr request sheet (with the Trakt watchlist beside it) are the Linux counterparts of the iPhone screens. The demo's stand-in Trakt and Seerr serve it, so Discover can be walked without an account. The desktop's pointer and keyboard follow the same focus rules as the rest of the client: hover lifts a card, right click opens its menu, Escape backs out, and Ctrl+R reads the page again.

@@ -383,6 +383,22 @@ Each row: `[x]` done, `[ ]` open; **partial** rows say what is missing. Size: S 
 - [x] `demo-free-preview` (S) n/a: Preview Free Version switch in You locks Pro features as on a free install; a purchase made there is real and the first finished title starts a demo Pro Week. _Apple TV: /mnt/nvme8tb/dev/crucible-linux/Sources/CrucibleTV/You/TVYouViewController.swift:270-281_
 - [x] `demo-pro-moments-suppressed` (S) n/a: Pro notes never appear in the demo unless it previews the free version. _Apple TV: /mnt/nvme8tb/dev/crucible-linux/Sources/CrucibleTV/Pro/TVAppCoordinator+ProMoments.swift:71-75_
 
+## Discover
+
+- [x] `discover-tab` (S) Discover is a destination after Home in the tab bar and the sidebar, in Trakt's purple; Ctrl+2 selects it and Ctrl+0 selects the tenth sidebar destination.
+- [x] `discover-feed` (S) A pinned Movies/Shows switch, genre chips, Filters and Search over a feed of Trakt's For You, Because You Watched, Trending, Popular, Hot, Anticipated, Streaming, Watched, Played, Box Office, Collected and Favorited shelves; each keeps Trakt's order and hides when too few titles survive the filters.
+- [x] `discover-hero` (S) The first trending title as the hero: backdrop, Trakt mark, rank, score, facts, overview, Request or Open in Crucible, and the Trakt watchlist.
+- [x] `discover-cards` (S) Cards carry the chart rank and movement, Trakt score, availability pill and a one-action request; the pointer lifts them, right click opens the title menu, and a request redraws only the badges.
+- [x] `discover-filters` (S) Filter by genres, decade, minimum score, runtime, language, country and network; Reset and Apply, and the feed and search narrow on the same choices.
+- [x] `discover-search` (S) Trakt search with Both/Movies/Shows scopes, the same filters, recent searches kept on the device, a 300 ms debounce, paging, and the idle Trending shelf.
+- [x] `discover-see-all` (S) See All opens a chart as a ranked poster grid, paging as focus or the wheel nears the end.
+- [x] `discover-title-page` (S) Poster, Trakt eyebrow, title, tagline, facts, ratings from every source, where to watch, cast, community pulse and comments, Related on Trakt and aliases; every part hides when Trakt has nothing.
+- [x] `discover-on-server` (S) A title the library has opens Crucible's own media or show page (the show page with its missing-episode requests); a title the library lacks opens the Discover page and the Seerr request sheet.
+- [x] `discover-watchlist` (S) Add to or remove from the Trakt watchlist from the hero, a card menu or the title page, with the account's cached list and a confirmation.
+- [x] `discover-request` (S) The Seerr request sheet for a title Trakt knows: Seerr setup when disconnected, the title's state, movie request or show seasons with Select All, withdraw, duplicate recovery, partial-request rules and the Trakt watchlist on the way.
+- [x] `discover-person` (S) A cast member's page: portrait, biography, birthplace and birthday, and Known For films and shows that open where they belong.
+- [x] `discover-states` (S) Loading skeletons, empty and filtered-empty states, a failed refresh that keeps the last feed with a quiet line, and Connect Trakt / unavailable / restricted states; a title page hides a failed part instead of failing the page.
+
 ## You, profiles, history, statistics and manage
 
 - [x] `you-profile-panel` (S) You tab account panel: monogram, account name, one status line '<server> · <route> · <ms> ms' with a health dot (ok, failure, neutral), plus Connecting… and Unreachable states _Apple TV: Sources/CrucibleTV/You/TVProfilePanelView.swift:1-64_

@@ -13,7 +13,8 @@ reach CrucibleCore's package-level API. Design and plan: `../docs/LINUX.md`.
 - `CrucibleUI`: the Apple TV design system on Kiln: tokens, cards, shelves, grids, backdrop, hero, buttons, chips, the
   glass tab bar, rows and states.
 - `crucible`: the app. Sign-in through plex.tv in the browser (code and QR code for another device), server choice,
-  Home, the libraries, title pages, Search, You, Live TV (the guide in `CrucibleUI/Guide`, its screens in
+  Home, Discover (Trakt's charts, For You, search, title and person pages, the Trakt watchlist and Seerr requests),
+  the libraries, title pages, Search, You, Live TV (the guide in `CrucibleUI/Guide`, its screens in
   `Sources/CrucibleApp/LiveTV`) and the player (libmpv's gpu-next on Kiln's Vulkan device).
   `linux/scripts/install.sh` builds it in release with a static Swift runtime and installs it to `~/.local/lib/crucible`
   with `~/.local/bin/crucible`, a desktop entry and the icon.
