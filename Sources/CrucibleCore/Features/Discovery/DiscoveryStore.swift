@@ -5,6 +5,8 @@ extension Notification.Name {
     /// Posted on the main thread, with the `DiscoveryItem` whose state changed, when the viewer put a title on their Trakt
     /// watchlist or took one off it.
     package static let traktWatchlistChanged = Notification.Name("crucible.traktWatchlistChanged")
+    /// Posted on the main thread after Not Interested changed the recommendations, so an open feed reads them again.
+    package static let discoveryChanged = Notification.Name("crucible.discoveryChanged")
 }
 
 /// The Discover tab's data: the feed of shelves, its charts, search, a title's page, a person's page, the filter choices and
@@ -487,6 +489,7 @@ package final class DiscoveryStore {
         MidgarLog.notice("Trakt recommendation dismissed for \(item.id)", category: .trakt)
         generation += 1
         feeds = [:]
+        NotificationCenter.default.post(name: .discoveryChanged, object: item)
     }
 
     // MARK: - Requests

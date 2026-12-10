@@ -323,6 +323,8 @@ package final class SeerrAccount {
     private func set(_ status: Status) {
         guard status != self.status else { return }
         self.status = status
+        DiscoveryAvailabilityBook.shared.forgetAll()
+        NotificationCenter.default.post(name: .seerrRequestsChanged, object: nil)
         for handler in observers.values { handler() }
     }
 }
