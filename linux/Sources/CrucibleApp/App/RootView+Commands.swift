@@ -22,9 +22,10 @@ extension RootView {
     }
 
     private var goCommands: AppCommandGroup {
-        let tabs = destinations.prefix(9).enumerated().map { index, tab in
+        let tabs = destinations.prefix(10).enumerated().map { index, tab in
+            let key = index == 9 ? "0" : "\(index + 1)"
             let extra = tab.id == "search" ? [KeyName.chord(KeyName.ctrl, "F"), "/"] : []
-            return AppCommand(tab.title, keys: [KeyName.chord(KeyName.ctrl, "\(index + 1)")] + extra) { [weak self] in self?.select(tab.id) }
+            return AppCommand(tab.title, keys: [KeyName.chord(KeyName.ctrl, key)] + extra) { [weak self] in self?.select(tab.id) }
         }
         let history = Self.showsWeb ? [AppCommand(WebHistoryCopy.title, keys: [KeyName.chord(KeyName.ctrl, "H")]) { [weak self] in self?.open(.history) }] : []
         return AppCommandGroup(title: String(localized: "Go"), commands: tabs + [

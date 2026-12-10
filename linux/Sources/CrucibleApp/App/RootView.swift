@@ -9,7 +9,8 @@ import MidgarCore
 /// on the Apple TV, and in the Desktop layout from a sidebar down either side edge with Back and Forward at its head,
 /// every library listed (no More), and Settings and the app's menu at its foot (Settings › Appearance moves it to the
 /// trailing edge; Ctrl+B narrows it to a rail of symbols, as does a narrow window). Escape pops the current stack and, at
-/// its root, moves focus to the tab bar or the sidebar; Ctrl with a number picks a destination in the order they show.
+/// its root, moves focus to the tab bar or the sidebar; Ctrl with a number picks a destination in the order they show, with
+/// Ctrl+0 for a tenth.
 @MainActor
 final class RootView: View, WindowRestoration.Restorable {
     let payload: LaunchPayload
@@ -39,6 +40,8 @@ final class RootView: View, WindowRestoration.Restorable {
         libraryLayout = LibraryTabLayout(directories: payload.sections.Directory ?? [])
         super.init()
         var tabs: [TabBarView.Tab] = [.init(id: "home", title: String(localized: "Home"), symbol: "house")]
+        tabs.append(.init(id: Self.discoverID, title: String(localized: "Discover", comment: "Discover destination in the Linux tab bar"),
+                          symbol: "sparkles"))
         for directory in libraryLayout.tabs {
             guard let key = directory.key, let title = directory.title else { continue }
             tabs.append(.init(id: "library-\(key)", title: title, symbol: directory.type == "show" ? "tv" : "film"))
@@ -96,6 +99,9 @@ final class RootView: View, WindowRestoration.Restorable {
     /// The YouTube destination's name among the tabs.
     static let webID = "web"
 
+    /// The Discover destination's name among the tabs.
+    static let discoverID = "discover"
+
     /// Live TV's name among the tabs.
     static let liveID = "livetv"
 
@@ -137,6 +143,8 @@ final class RootView: View, WindowRestoration.Restorable {
         }
         let top: [SidebarView.Item] = [
             .init(id: "home", title: String(localized: "Home"), symbol: "house"),
+            .init(id: Self.discoverID, title: String(localized: "Discover", comment: "Discover destination in the Linux sidebar"),
+                  symbol: "sparkles", tint: Brand.trakt),
             .init(id: "search", title: String(localized: "Search"), symbol: "magnifyingglass"),
         ]
         var sections = [SidebarView.Section(items: top)]
@@ -180,7 +188,8 @@ final class RootView: View, WindowRestoration.Restorable {
                 var item = item
                 guard item.level == 0 else { return item }
                 numbered += 1
-                var keys = numbered <= 9 ? [KeyName.chord(KeyName.ctrl, "\(numbered)")] : []
+                var keys = numbered <= 9 ? [KeyName.chord(KeyName.ctrl, "\(numbered)")]
+                    : (numbered == 10 ? [KeyName.chord(KeyName.ctrl, "0")] : [])
                 if item.id == "search" { keys.append(KeyName.chord(KeyName.ctrl, "F")) }
                 item.shortcut = keys.isEmpty ? nil : keys.joined(separator: ", ")
                 return item
@@ -297,6 +306,8 @@ final class RootView: View, WindowRestoration.Restorable {
             screen = WebHomeScreen()
         } else if id == Self.liveID {
             screen = LiveTVScreen(payload: payload)
+        } else if id == Self.discoverID {
+            screen = DiscoverScreen(api: payload.api)
         } else if id == "search" {
             screen = SearchScreen(api: payload.api)
         } else if let shortcut = YouShortcut(identifier: id) {
@@ -413,6 +424,26 @@ final class RootView: View, WindowRestoration.Restorable {
         stack.push(SettingsScreen(api: payload.api))
     }
 
+    /// Opens Discover, wherever the window was.
+    func openDiscover() {
+        closePlayer()
+        select(Self.discoverID)
+    }
+
+    /// Opens Discover's search, starting it with `query` typed on the feed; taken back to the field when search is already
+    /// the page in front.
+    func openDiscoverSearch(_ query: String? = nil) {
+        closePlayer()
+        select(Self.discoverID)
+        guard let stack = stacks[Self.discoverID] else { return }
+        if let top = stack.top as? DiscoverSearchScreen {
+            if let query { top.begin(with: query) }
+            return
+        }
+        stack.push(DiscoverSearchScreen(api: payload.api))
+        (stack.top as? DiscoverSearchScreen)?.begin(with: query)
+    }
+
     /// Opens Trakt's settings on the You tab, where Trakt lives, for the welcome's Connect Trakt.
     func openTraktSettings() {
         select("you")
@@ -421,8 +452,8 @@ final class RootView: View, WindowRestoration.Restorable {
         stack.push(TraktSettingsScreen())
     }
 
-    /// The tvOS app's commands with Ctrl for Command: Ctrl+1 to Ctrl+9 pick tabs, F10 opens the app's menu and Ctrl+? lists
-    /// every shortcut.
+    /// The tvOS app's commands with Ctrl for Command: Ctrl+1 to Ctrl+9 pick tabs and Ctrl+0 the tenth, F10 opens the app's
+    /// menu and Ctrl+? lists every shortcut.
     func handleCommand(_ event: KeyEvent) -> Bool {
         if event.key == .f10 && event.modifiers.isEmpty {
             presentCommandMenu()
@@ -449,8 +480,16 @@ final class RootView: View, WindowRestoration.Restorable {
                 history.beginSearch(with: typed)
                 return true
             }
+            if currentID == Self.discoverID, (current?.screens.count ?? 0) == 1 {
+                openDiscoverSearch(typed)
+                return true
+            }
             select("search")
             (stacks["search"]?.top as? SearchScreen)?.begin(with: typed)
+            return true
+        }
+        if !isCovered, event.modifiers == .control, shorts == nil, event.key == .character("0"), destinations.count >= 10 {
+            select(destinations[9].id)
             return true
         }
         if !isCovered, event.modifiers.isSubset(of: [.control, .shift]), event.modifiers.contains(.control), let step = CardZoom.step(for: event.key) {
@@ -496,9 +535,15 @@ final class RootView: View, WindowRestoration.Restorable {
         }
         let digit = Int(event.key.rawValue) - 0x30
         let ordered = destinations
-        if event.modifiers == .control, digit >= 1, digit <= min(9, ordered.count), shorts == nil {
-            select(ordered[digit - 1].id)
-            return true
+        if event.modifiers == .control, shorts == nil {
+            if digit >= 1, digit <= min(9, ordered.count) {
+                select(ordered[digit - 1].id)
+                return true
+            }
+            if digit == 0, ordered.count >= 10 {
+                select(ordered[9].id)
+                return true
+            }
         }
         return false
     }

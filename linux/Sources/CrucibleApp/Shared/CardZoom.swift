@@ -2,8 +2,9 @@ import CrucibleUI
 import Foundation
 import Kiln
 
-/// Ctrl with plus and minus make the cards of every shelf and grid bigger or smaller, Ctrl+0 puts them back, and the size
-/// is kept between launches (the iPad's command model on a desk).
+/// Ctrl with plus and minus make the cards of every shelf and grid bigger or smaller, Ctrl+0 puts them back when the
+/// window shows no tenth destination for Ctrl+0 to open, and the size is kept between launches (the iPad's command model
+/// on a desk).
 @MainActor
 enum CardZoom {
     enum Step {
