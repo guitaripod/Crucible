@@ -34,7 +34,7 @@ final class GenreBrowseViewController: UICollectionViewController {
         }
         configureDataSource()
         session.onChange = { [weak self] state in self?.render(state) }
-        session.load()
+        self.session.load()
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -89,7 +89,7 @@ final class GenreBrowseViewController: UICollectionViewController {
         button.baseBackgroundColor = Theme.Color.accent
         button.baseForegroundColor = Theme.Color.onAccent
         config.button = button
-        config.buttonProperties.primaryAction = UIAction { [weak self] _ in self?.session.load() }
+        config.buttonProperties.primaryAction = UIAction { [weak self] _ in self?.self.session.load() }
         contentUnavailableConfiguration = config
     }
 
@@ -110,16 +110,50 @@ final class GenreBrowseViewController: UICollectionViewController {
         contextMenuConfigurationForItemsAt indexPaths: [IndexPath],
         point: CGPoint
     ) -> UIContextMenuConfiguration? {
-        guard let indexPath = indexPaths.first, let item = dataSource.itemIdentifier(for: indexPath), item.mediaType == "movie" else {
+        guard let indexPath = indexPaths.first, let item = dataSource.itemIdentifier(for: indexPath) else {
             return nil
         }
         return UIContextMenuConfiguration(actionProvider: { [weak self] _ in
-            let play = UIAction(title: SearchItemActions.playTitle(for: item), image: UIImage(systemName: "play.fill")) { _ in
-                Haptics.light()
-                guard let self else { return }
-                self.playerCoordinator = Theme.quickPlay(api: self.api, item: item, from: self)
+            guard let self else { return nil }
+            let playable = item.mediaType == "movie"
+            var plays = [UIMenuElement]()
+            if playable {
+                plays.append(UIAction(title: SearchItemActions.playTitle(for: item), image: UIImage(systemName: "play.fill")) { [weak self] _ in
+                    Haptics.light()
+                    guard let self else { return }
+                    playerCoordinator = Theme.quickPlay(api: api, item: item, from: self)
+                })
             }
-            return UIMenu(children: [play, DownloadMenu.action(for: item)]).addingNewWindow(for: item)
+            var saves = [UIMenuElement]()
+            if let watchlist = WatchlistMenu.element(for: item, api: api, host: self) {
+                saves.append(watchlist)
+            }
+            if playable {
+                saves.append(DownloadMenu.action(for: item))
+            }
+            var marks = [UIMenuElement]()
+            if playable {
+                marks.append(UIAction(
+                    title: WatchedService.title(isWatched: item.isWatched),
+                    image: UIImage(systemName: item.isWatched ? "eye.slash" : "eye")
+                ) { [weak self] _ in
+                    Haptics.light()
+                    Task { @MainActor in
+                        guard let self else { return }
+                        do {
+                            try await WatchedService.setWatched(!item.isWatched, ratingKey: item.id, api: self.api)
+                        } catch {
+                            Haptics.error()
+                        }
+                        self.session.load()
+                    }
+                })
+            }
+            var goes = [UIMenuElement]()
+            if let share = WatchCardScreens.action(WatchCardOrigin(item: item), api: api, host: self) {
+                goes.append(share)
+            }
+            return MenuSections.menu([plays, saves, marks, goes]).addingNewWindow(for: item)
         })
     }
 }

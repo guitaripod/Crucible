@@ -109,9 +109,11 @@ enum DiscoveryActions {
         if let play = playElement(for: item, availability: cached, api: api, host: host) {
             primary.append(play)
         }
-        primary.append(watchlistElement(for: item, host: host, onChange: onChange))
-
-        var secondary: [UIMenuElement] = [
+        let saves = [
+            watchlistElement(for: item, host: host, onChange: onChange),
+            plexWatchlistElement(for: item, api: api, host: host, onChange: onChange),
+        ]
+        var goes: [UIMenuElement] = [
             UIAction(title: DiscoveryCopy.openOnTrakt, image: UIImage(systemName: "safari")) { _ in
                 openOnTrakt(item)
             },
@@ -120,11 +122,8 @@ enum DiscoveryActions {
                 share(item, from: host)
             },
         ]
-        secondary.append(contentsOf: extra)
-        return UIMenu(children: [
-            UIMenu(options: .displayInline, children: primary),
-            UIMenu(options: .displayInline, children: secondary),
-        ])
+        goes.append(contentsOf: extra)
+        return MenuSections.menu([primary, saves, goes])
     }
 
     static func toggleWatchlist(_ item: DiscoveryItem, from host: UIViewController, onChange: (() -> Void)? = nil) {
@@ -256,6 +255,28 @@ enum DiscoveryActions {
 
     private static var removeFromWatchlistTitle: String {
         String(localized: "Remove from Trakt Watchlist", comment: "Action that takes a Discover title off the viewer's Trakt watchlist")
+    }
+
+    /// The title's Add to Watchlist when the server already has it, resolved when the menu opens: a Discover title no
+    /// server holds has no Plex guid to save.
+    private static func plexWatchlistElement(
+        for item: DiscoveryItem,
+        api: APIClient,
+        host: UIViewController,
+        onChange: (() -> Void)?
+    ) -> UIMenuElement {
+        UIDeferredMenuElement.uncached { [weak host] completion in
+            Task { @MainActor in
+                let availability = await DiscoveryAvailabilityBook.shared.availability(for: item, api: api)
+                guard let ratingKey = availability.ratingKey,
+                      let local = try? await api.requestContainer(.metadata(ratingKey: ratingKey)).Metadata?.first,
+                      let element = WatchlistMenu.element(for: local, api: api, host: host) else {
+                    completion([])
+                    return
+                }
+                completion([element])
+            }
+        }
     }
 
     private static func showToast(_ message: String, symbol: String, in host: UIViewController) {

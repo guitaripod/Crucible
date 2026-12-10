@@ -557,7 +557,7 @@ final class SearchViewController: UICollectionViewController, UISearchResultsUpd
         guard let metadata = item.metadata else { return nil }
         return UIContextMenuConfiguration(actionProvider: { [weak self] _ in
             guard let self else { return nil }
-            return UIMenu(children: self.menuActions(for: metadata)).addingNewWindow(for: metadata)
+            return self.menu(for: metadata).addingNewWindow(for: metadata)
         })
     }
 
@@ -570,26 +570,49 @@ final class SearchViewController: UICollectionViewController, UISearchResultsUpd
         })
     }
 
-    private func menuActions(for item: PlexMetadata) -> [UIMenuElement] {
-        var actions = [UIMenuElement]()
+    private func menu(for item: PlexMetadata) -> UIMenu {
+        var plays = [UIMenuElement]()
         let isPlayable = SearchItemActions.isPlayable(item)
         if isPlayable {
-            actions.append(UIAction(title: SearchItemActions.playTitle(for: item), image: UIImage(systemName: "play.fill")) { [weak self] _ in
+            plays.append(UIAction(title: SearchItemActions.playTitle(for: item), image: UIImage(systemName: "play.fill")) { [weak self] _ in
                 Haptics.light()
                 self?.quickPlay(item)
             })
+            if item.isResumable {
+                plays.append(UIAction(title: String(localized: "Play from Beginning"), image: UIImage(systemName: "gobackward")) { [weak self] _ in
+                    Haptics.light()
+                    self?.quickPlay(item, fromBeginning: true)
+                })
+            }
         }
+        var saves = [UIMenuElement]()
+        if let watchlist = WatchlistMenu.element(for: item, api: api, host: self) {
+            saves.append(watchlist)
+        }
+        if item.isPlaylistable {
+            saves.append(PlaylistMenu.addMenu(for: [item], api: api, host: self))
+        }
+        if isPlayable {
+            saves.append(DownloadMenu.action(for: item))
+        }
+        var marks = [UIMenuElement]()
+        if isPlayable {
+            marks.append(watchedAction(for: item))
+        }
+        var goes = [UIMenuElement]()
+        goes.append(UIAction(title: String(localized: "View Details"), image: UIImage(systemName: "info.circle")) { [weak self] _ in
+            self?.open(item)
+        })
         if let showKey = SearchItemActions.showKey(for: item) {
-            actions.append(UIAction(title: String(localized: "Go to Show"), image: UIImage(systemName: "tv")) { [weak self] _ in
+            goes.append(UIAction(title: String(localized: "Go to Show"), image: UIImage(systemName: "tv")) { [weak self] _ in
                 guard let self else { return }
                 self.navigationController?.pushViewController(ShowDetailViewController(api: self.api, showRatingKey: showKey), animated: true)
             })
         }
-        if isPlayable {
-            actions.append(DownloadMenu.action(for: item))
-            actions.append(watchedAction(for: item))
+        if let share = WatchCardScreens.action(WatchCardOrigin(item: item), api: api, host: self) {
+            goes.append(share)
         }
-        return actions
+        return MenuSections.menu([plays, saves, marks, goes])
     }
 
     private func watchedAction(for item: PlexMetadata) -> UIAction {
@@ -609,8 +632,8 @@ final class SearchViewController: UICollectionViewController, UISearchResultsUpd
         }
     }
 
-    private func quickPlay(_ item: PlexMetadata) {
-        playerCoordinator = Theme.quickPlay(api: api, item: item, from: self)
+    private func quickPlay(_ item: PlexMetadata, fromBeginning: Bool = false) {
+        playerCoordinator = Theme.quickPlay(api: api, item: item, from: self, resumePosition: fromBeginning ? 0 : nil)
     }
 }
 

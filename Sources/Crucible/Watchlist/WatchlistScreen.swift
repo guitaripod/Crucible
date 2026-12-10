@@ -82,31 +82,12 @@ enum WatchlistScreen {
 
     /// Whether `item` is on the watchlist; nil when it has no guid to save it by or the account cannot be reached.
     static func isListed(_ item: PlexMetadata, api: APIClient) async -> Bool? {
-        guard let guid = item.guid, ["movie", "show"].contains(item.mediaType) else { return nil }
-        guard let watchlist = try? await WatchlistService.items(token: api.token) else { return nil }
-        return WatchlistService.contains(guid: guid, in: watchlist)
+        guard let guid = WatchlistMenu.target(for: item) else { return nil }
+        return await WatchlistBook.shared.contains(guid, token: api.token)
     }
 
     static func toggleAction(for item: PlexMetadata, isListed: Bool, api: APIClient, host: UIViewController?) -> UIAction? {
-        guard let guid = item.guid else { return nil }
-        let token = api.token
-        return UIAction(
-            title: isListed ? WatchlistService.remove : WatchlistService.add,
-            image: UIImage(systemName: isListed ? "bookmark.slash" : "bookmark")
-        ) { _ in
-            Task { @MainActor in
-                do {
-                    if isListed {
-                        try await WatchlistService.remove(guid: guid, token: token)
-                    } else {
-                        try await WatchlistService.add(guid: guid, token: token)
-                    }
-                    Haptics.success()
-                } catch {
-                    Haptics.error()
-                    host?.presentSimpleAlert(title: String(localized: "Couldn\u{2019}t Update"), message: error.localizedDescription)
-                }
-            }
-        }
+        guard let guid = WatchlistMenu.target(for: item) else { return nil }
+        return WatchlistMenu.action(guid: guid, isListed: isListed, api: api, host: host, onChange: nil)
     }
 }

@@ -211,4 +211,54 @@ final class FolderBrowserViewController: UICollectionViewController {
             navigationController?.pushViewController(destination.viewController(api: api), animated: true)
         }
     }
+
+    override func collectionView(
+        _ collectionView: UICollectionView,
+        contextMenuConfigurationForItemsAt indexPaths: [IndexPath],
+        point: CGPoint
+    ) -> UIContextMenuConfiguration? {
+        guard let indexPath = indexPaths.first, let item = dataSource.itemIdentifier(for: indexPath) else { return nil }
+        switch item {
+        case .folder(let key, let title):
+            return UIContextMenuConfiguration(actionProvider: { [weak self] _ in
+                UIMenu(children: [UIAction(title: String(localized: "Open"), image: UIImage(systemName: "folder")) { [weak self] _ in
+                    guard let self else { return }
+                    navigationController?.pushViewController(
+                        FolderBrowserViewController(api: api, source: .folder(key), folderTitle: title),
+                        animated: true
+                    )
+                }])
+            })
+        case .media(let media):
+            return UIContextMenuConfiguration(actionProvider: { [weak self] _ in
+                guard let self else { return nil }
+                var plays = [UIMenuElement]()
+                if PlaybackQueue.isPlayable(media) {
+                    plays.append(UIAction(title: media.isResumable ? String(localized: "Resume") : String(localized: "Play"), image: UIImage(systemName: "play.fill")) { [weak self] _ in
+                        guard let self else { return }
+                        Haptics.light()
+                        playerCoordinator = Theme.quickPlay(api: api, item: media, from: self)
+                    })
+                }
+                var saves = [UIMenuElement]()
+                if let watchlist = WatchlistMenu.element(for: media, api: api, host: self) {
+                    saves.append(watchlist)
+                }
+                if media.isPlaylistable {
+                    saves.append(PlaylistMenu.addMenu(for: [media], api: api, host: self))
+                }
+                var goes = [UIMenuElement]()
+                if let destination = LibraryDestination(browsing: media) {
+                    goes.append(UIAction(title: String(localized: "View Details"), image: UIImage(systemName: "info.circle")) { [weak self] _ in
+                        guard let self else { return }
+                        navigationController?.pushViewController(destination.viewController(api: api), animated: true)
+                    })
+                }
+                if let share = WatchCardScreens.action(WatchCardOrigin(item: media), api: api, host: self) {
+                    goes.append(share)
+                }
+                return MenuSections.menu([plays, saves, goes]).addingNewWindow(for: media)
+            })
+        }
+    }
 }

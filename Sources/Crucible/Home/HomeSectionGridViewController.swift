@@ -124,7 +124,7 @@ final class HomeSectionGridViewController: UICollectionViewController {
                 in: bucket,
                 api: api,
                 navigation: { [weak self] in self?.navigationController },
-                play: { [weak self] item in self?.play(item) },
+                play: { [weak self] item, fromBeginning in self?.play(item, fromBeginning: fromBeginning) },
                 didChange: { [weak self] in self?.onChange() }
             ).addingNewWindow(for: item)
         })
@@ -134,8 +134,8 @@ final class HomeSectionGridViewController: UICollectionViewController {
         dataSource.itemIdentifier(for: indexPath).flatMap { mediaById[$0] }
     }
 
-    private func play(_ item: PlexMetadata) {
+    private func play(_ item: PlexMetadata, fromBeginning: Bool) {
         Haptics.light()
-        playerCoordinator = Theme.quickPlay(api: api, item: item, from: self)
+        playerCoordinator = Theme.quickPlay(api: api, item: item, from: self, resumePosition: fromBeginning ? 0 : nil)
     }
 }

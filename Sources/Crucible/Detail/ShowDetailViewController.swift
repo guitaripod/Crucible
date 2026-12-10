@@ -531,30 +531,32 @@ final class ShowDetailViewController: UICollectionViewController {
                 return
             }
             Task { @MainActor in
-                var elements: [UIMenuElement] = []
+                var goes = [UIMenuElement]()
                 let origin = WatchCardOrigin(show: show, selectedSeason: self.model?.selectedSeason)
                 if let share = WatchCardScreens.action(origin, api: api, host: self) {
-                    elements.append(UIMenu(options: .displayInline, children: [share]))
+                    goes.append(share)
                 }
+                var saves = [UIMenuElement]()
+                saves.append(PlaylistMenu.addMenu(for: [show], api: api, host: self))
+                async let offersSeasons = SeerrPhoneActions.offersMoreSeasons(for: show, api: api)
+                if let watchlist = WatchlistMenu.element(for: show, api: api, host: self) {
+                    saves.append(watchlist)
+                }
+                var watches = [UIMenuElement]()
                 if let model = self.model, PreviouslyOnRequest.offer(model) != .none {
-                    elements.append(UIAction(title: CompanionCopy.previouslyOn, image: UIImage(systemName: "text.quote")) { [weak self] _ in
+                    watches.append(UIAction(title: CompanionCopy.previouslyOn, image: UIImage(systemName: "text.quote")) { [weak self] _ in
                         guard let self, let model = self.model else { return }
                         PreviouslyOnViewController.present(for: model, from: self)
                     })
                 }
-                elements.append(PlaylistMenu.addMenu(for: [show], api: api, host: self))
-                elements.append(self.upNextCountdownMenu())
-                elements.append(IncompatibleMenuAction.action(for: show, api: api, host: self) { [weak self] in self?.loadData() })
-                async let offersSeasons = SeerrPhoneActions.offersMoreSeasons(for: show, api: api)
-                async let listed = WatchlistScreen.isListed(show, api: api)
-                if await offersSeasons { elements.append(SeerrPhoneActions.requestMoreSeasonsAction(for: show, api: api, host: self)) }
-                if let isListed = await listed, let watchlist = WatchlistScreen.toggleAction(for: show, isListed: isListed, api: api, host: self) {
-                    elements.append(watchlist)
+                watches.append(self.upNextCountdownMenu())
+                if await offersSeasons { watches.append(SeerrPhoneActions.requestMoreSeasonsAction(for: show, api: api, host: self)) }
+                var manage = [UIMenuElement]()
+                manage.append(IncompatibleMenuAction.action(for: show, api: api, host: self) { [weak self] in self?.loadData() })
+                if let menu = ManageMenus.itemMenu(for: show, api: api, host: self, reload: { [weak self] in self?.loadData() }) {
+                    manage.append(menu)
                 }
-                if let manage = ManageMenus.itemMenu(for: show, api: api, host: self, reload: { [weak self] in self?.loadData() }) {
-                    elements.append(manage)
-                }
-                completion(elements)
+                completion(MenuSections.sections([goes, saves, watches, manage]))
             }
         }])
     }
@@ -893,12 +895,26 @@ final class ShowDetailViewController: UICollectionViewController {
         guard !collectionView.isEditing, let indexPath = indexPaths.first, let episode = episode(at: indexPath) else { return nil }
         let status = EpisodeStatus(episode: episode, isUpNext: false)
         return UIContextMenuConfiguration(actionProvider: { [weak self] _ in
-            var children: [UIMenuElement] = [
+            guard let self else { return nil }
+            var plays: [UIMenuElement] = [
                 UIAction(title: status.playTitle, image: UIImage(systemName: "play.fill")) { [weak self] _ in
                     Haptics.light()
                     self?.quickPlay(episode)
                 },
-                DownloadMenu.action(for: episode),
+            ]
+            if status.canPlayFromBeginning {
+                plays.append(UIAction(title: String(localized: "Play from Beginning"), image: UIImage(systemName: "gobackward")) { [weak self] _ in
+                    Haptics.light()
+                    self?.playFromBeginning(episode)
+                })
+            }
+            var saves = [UIMenuElement]()
+            if let show = model?.show, let watchlist = WatchlistMenu.element(for: show, api: api, host: self) {
+                saves.append(watchlist)
+            }
+            saves.append(PlaylistMenu.addMenu(for: [episode], api: api, host: self))
+            saves.append(DownloadMenu.action(for: episode))
+            var marks: [UIMenuElement] = [
                 UIAction(
                     title: status.watchedToggleTitle,
                     image: UIImage(systemName: episode.isWatched ? "eye.slash" : "eye")
@@ -906,22 +922,29 @@ final class ShowDetailViewController: UICollectionViewController {
                     self?.setWatched(!episode.isWatched, ratingKey: episode.id)
                 },
             ]
-            if status.canPlayFromBeginning {
-                children.insert(UIAction(title: String(localized: "Play from Beginning"), image: UIImage(systemName: "gobackward")) { [weak self] _ in
-                    Haptics.light()
-                    self?.playFromBeginning(episode)
-                }, at: 1)
-            }
-            if episode.isWatched, let self, let share = WatchCardScreens.action(WatchCardOrigin(item: episode), api: api, host: self) {
-                children.append(share)
-            }
-            if let plan = self?.model?.essentials, plan.wouldHide(episode.id) {
+            if let plan = model?.essentials, plan.wouldHide(episode.id) {
                 let kept = !plan.hides(episode.id)
-                children.append(UIAction(title: kept ? EssentialsCopy.hideAgain : EssentialsCopy.keep, image: UIImage(systemName: kept ? "minus.circle" : "plus.circle")) { [weak self] _ in
+                marks.append(UIAction(title: kept ? EssentialsCopy.hideAgain : EssentialsCopy.keep, image: UIImage(systemName: kept ? "minus.circle" : "plus.circle")) { [weak self] _ in
                     self?.setKept(!kept, episode: episode)
                 })
             }
-            return UIMenu(children: children).addingNewWindow(for: episode)
+            var goes: [UIMenuElement] = [
+                UIAction(title: String(localized: "View Details"), image: UIImage(systemName: "info.circle")) { [weak self] _ in
+                    guard let self else { return }
+                    let detail = MediaDetailViewController(
+                        api: api,
+                        ratingKey: episode.id,
+                        mediaType: episode.mediaType,
+                        showRatingKey: episode.grandparentRatingKey ?? showRatingKey,
+                        seasonRatingKey: episode.parentRatingKey
+                    )
+                    navigationController?.pushViewController(detail, animated: true)
+                },
+            ]
+            if episode.isWatched, let share = WatchCardScreens.action(WatchCardOrigin(item: episode), api: api, host: self) {
+                goes.append(share)
+            }
+            return MenuSections.menu([plays, saves, marks, goes]).addingNewWindow(for: episode)
         })
     }
 }

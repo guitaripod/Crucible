@@ -115,13 +115,13 @@ extension HomeViewController {
         play(media)
     }
 
-    func play(_ media: PlexMetadata) {
+    func play(_ media: PlexMetadata, fromBeginning: Bool = false) {
         guard HomeTapPolicy.playOrDetail(for: media) == .play else {
             HomeMediaActions.openDetail(media, api: api, from: navigationController)
             return
         }
         Haptics.light()
-        playerCoordinator = Theme.quickPlay(api: api, item: media, from: self)
+        playerCoordinator = Theme.quickPlay(api: api, item: media, from: self, resumePosition: fromBeginning ? 0 : nil)
     }
 }
 

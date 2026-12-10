@@ -24,7 +24,7 @@ enum ActivityScreen {
                 placeholderIcon: card.isShow || session.mediaType == "episode" ? "tv" : "film"
             )
         }
-        MediaGridActions.install(on: grid, api: api) { [weak grid] session in
+        MediaGridActions.install(on: grid, api: api, titles: false) { [weak grid] session in
             guard let grid, let id = ServerActivity.stoppableSessionID(session) else { return [] }
             return [stopMenu(sessionID: id, api: api, host: grid)]
         }

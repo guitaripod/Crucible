@@ -795,25 +795,42 @@ class LibraryGridViewController: UIViewController {
         model.setWatched(ratingKey: item.id, watched: watched)
     }
 
-    /// A poster's menu: its own actions, then Select, Add to Playlist and the owner's tools.
+    /// A poster's menu in sections: what plays it, what saves it, what marks it, where it goes, and the owner's tools.
     private func contextMenu(for item: PlexMetadata, at indexPath: IndexPath) -> UIMenu {
-        var elements: [UIMenuElement] = LibraryItemAction.grid(for: item, kind: kind).map { action in
-            action.menuAction { [weak self] in
+        var plays = [UIMenuElement]()
+        var marks = [UIMenuElement]()
+        var goes = [UIMenuElement]()
+        for action in LibraryItemAction.grid(for: item, kind: kind) {
+            let element = action.menuAction { [weak self] in
                 self?.perform(action, on: item)
             }
+            switch action.kind {
+            case .play, .playFromBeginning: plays.append(element)
+            case .setWatched: marks.append(element)
+            default: goes.append(element)
+            }
+        }
+        var saves = [UIMenuElement]()
+        if let watchlist = WatchlistMenu.element(for: item, api: api, host: self) {
+            saves.append(watchlist)
+        }
+        if item.isPlaylistable {
+            saves.append(PlaylistMenu.addMenu(for: [item], api: api, host: self))
         }
         if kind == .movie {
-            elements.insert(DownloadMenu.action(for: item), at: elements.count - 1)
+            saves.append(DownloadMenu.action(for: item))
         }
-        var more: [UIMenuElement] = [UIAction(title: SelectionCopy.select, image: UIImage(systemName: "checkmark.circle")) { [weak self] _ in
+        if let share = WatchCardScreens.action(WatchCardOrigin(item: item), api: api, host: self) {
+            goes.append(share)
+        }
+        var manage: [UIMenuElement] = [UIAction(title: SelectionCopy.select, image: UIImage(systemName: "checkmark.circle")) { [weak self] _ in
             self?.selection.begin(with: indexPath)
         }]
-        if item.isPlaylistable { more.append(PlaylistMenu.addMenu(for: [item], api: api, host: self)) }
-        if let manage = ManageMenus.itemMenu(for: item, api: api, host: self, researched: research[item.id] != nil, leavesScreenWhenDeleted: false,
-                                             reload: { [weak self] in self?.libraryChanged() }) {
-            more.append(manage)
+        if let menu = ManageMenus.itemMenu(for: item, api: api, host: self, researched: research[item.id] != nil, leavesScreenWhenDeleted: false,
+                                           reload: { [weak self] in self?.libraryChanged() }) {
+            manage.append(menu)
         }
-        return UIMenu(children: [UIMenu(options: .displayInline, children: elements), UIMenu(options: .displayInline, children: more)])
+        return MenuSections.menu([plays, saves, marks, goes, manage])
     }
 
     private func perform(_ action: LibraryItemAction, on item: PlexMetadata) {
@@ -902,8 +919,9 @@ extension LibraryGridViewController: UICollectionViewDelegate {
                     for: item,
                     kind: kind,
                     api: api,
+                    host: self,
                     open: { [weak self] in self?.navigationController?.pushViewController($0, animated: true) },
-                    play: { [weak self] in self?.quickPlay($0) },
+                    play: { [weak self] item, fromBeginning in self?.quickPlay(item, fromBeginning: fromBeginning) },
                     setWatched: { [weak self] item, watched in self?.setWatched(item, watched: watched) }
                 ).addingNewWindow(for: item)
             })

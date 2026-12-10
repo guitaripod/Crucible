@@ -13,27 +13,47 @@ enum RecentlyWatchedActions {
         LibraryDestination(recent: item, kind: kind).viewController(api: api)
     }
 
+    /// The card's menu in sections: what plays it again, what saves it, what marks it and where it goes.
     static func contextMenu(
         for item: PlexMetadata,
         kind: LibraryGridKind,
         api: APIClient,
+        host: UIViewController?,
         open: @escaping (UIViewController) -> Void,
-        play: @escaping (PlexMetadata) -> Void,
+        play: @escaping (PlexMetadata, Bool) -> Void,
         setWatched: @escaping (PlexMetadata, Bool) -> Void
     ) -> UIMenu {
-        UIMenu(children: LibraryItemAction.recent(for: item, kind: kind).map { action in
-            action.menuAction {
+        var plays = [UIMenuElement]()
+        var marks = [UIMenuElement]()
+        var goes = [UIMenuElement]()
+        for action in LibraryItemAction.recent(for: item, kind: kind) {
+            let element = action.menuAction {
                 switch action.kind {
                 case .goToShow(let showKey):
                     open(LibraryDestination.show(ratingKey: showKey).viewController(api: api))
-                case .play, .playFromBeginning:
-                    play(item)
+                case .play:
+                    play(item, false)
+                case .playFromBeginning:
+                    play(item, true)
                 case .viewDetails:
                     open(LibraryDestination.media(item).viewController(api: api))
                 case .setWatched(let watched):
                     setWatched(item, watched)
                 }
             }
-        })
+            switch action.kind {
+            case .play, .playFromBeginning: plays.append(element)
+            case .setWatched: marks.append(element)
+            default: goes.append(element)
+            }
+        }
+        var saves = [UIMenuElement]()
+        if let watchlist = WatchlistMenu.element(for: item, api: api, host: host) {
+            saves.append(watchlist)
+        }
+        if let current = host, let share = WatchCardScreens.action(WatchCardOrigin(item: item), api: api, host: current) {
+            goes.append(share)
+        }
+        return MenuSections.menu([plays, saves, marks, goes])
     }
 }

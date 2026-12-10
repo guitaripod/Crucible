@@ -69,21 +69,71 @@ extension UIViewController {
 /// What a tap and a long press do on a grid of titles: open the detail, and the menu every poster shares.
 @MainActor
 enum MediaGridActions {
-    static func install(on grid: MediaGridViewController, api: APIClient, extra: ((PlexMetadata) -> [UIMenuElement])? = nil) {
+    /// Installs the shared menu. `titles` is false on a grid whose rows are not library titles — a live session, say — where
+    /// playing, saving or marking the row would act on the wrong thing.
+    static func install(
+        on grid: MediaGridViewController,
+        api: APIClient,
+        titles: Bool = true,
+        extra: ((PlexMetadata) -> [UIMenuElement])? = nil
+    ) {
         grid.onSelect = { [weak grid] item in
             HomeMediaActions.openDetail(item, api: api, from: grid?.navigationController)
         }
         grid.contextMenu = { [weak grid] item in
-            var children: [UIMenuElement] = [
-                UIAction(title: String(localized: "View Details"), image: UIImage(systemName: "info.circle")) { _ in
+            guard let grid else { return UIMenu(children: extra?(item) ?? []) }
+            var plays = [UIMenuElement]()
+            if titles, PlaybackQueue.isPlayable(item) {
+                plays.append(UIAction(title: item.isResumable ? String(localized: "Resume") : String(localized: "Play"), image: UIImage(systemName: "play.fill")) { [weak grid] _ in
+                    guard let grid else { return }
+                    Haptics.light()
+                    grid.retainedPlayer = Theme.quickPlay(api: api, item: item, from: grid)
+                })
+                if item.isResumable {
+                    plays.append(UIAction(title: String(localized: "Play from Beginning"), image: UIImage(systemName: "gobackward")) { [weak grid] _ in
+                        guard let grid else { return }
+                        Haptics.light()
+                        grid.retainedPlayer = Theme.quickPlay(api: api, item: item, from: grid, resumePosition: 0)
+                    })
+                }
+            }
+            var saves = [UIMenuElement]()
+            if titles, let watchlist = WatchlistMenu.element(for: item, api: api, host: grid) {
+                saves.append(watchlist)
+            }
+            if titles, item.isPlaylistable {
+                saves.append(PlaylistMenu.addMenu(for: [item], api: api, host: grid))
+            }
+            if titles, ["movie", "episode"].contains(item.mediaType) {
+                saves.append(DownloadMenu.action(for: item))
+            }
+            var marks = [UIMenuElement]()
+            if titles, ["movie", "episode"].contains(item.mediaType) {
+                marks.append(UIAction(
+                    title: WatchedService.title(isWatched: item.isWatched),
+                    image: UIImage(systemName: item.isWatched ? "eye.slash" : "eye")
+                ) { [weak grid] _ in
+                    guard let grid else { return }
+                    Haptics.light()
+                    Task { @MainActor in
+                        do {
+                            try await WatchedService.setWatched(!item.isWatched, ratingKey: item.id, api: api)
+                        } catch {
+                            Haptics.error()
+                        }
+                        grid.reload()
+                    }
+                })
+            }
+            var goes: [UIMenuElement] = [
+                UIAction(title: String(localized: "View Details"), image: UIImage(systemName: "info.circle")) { [weak grid] _ in
                     HomeMediaActions.openDetail(item, api: api, from: grid?.navigationController)
                 },
             ]
-            if item.isPlaylistable, let grid {
-                children.append(PlaylistMenu.addMenu(for: [item], api: api, host: grid))
+            if titles, let share = WatchCardScreens.action(WatchCardOrigin(item: item), api: api, host: grid) {
+                goes.append(share)
             }
-            children.append(contentsOf: extra?(item) ?? [])
-            return UIMenu(children: children).addingNewWindow(for: item)
+            return MenuSections.menu([plays, saves, marks, goes, extra?(item) ?? []]).addingNewWindow(for: item)
         }
     }
 }

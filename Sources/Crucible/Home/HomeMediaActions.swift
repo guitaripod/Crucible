@@ -61,26 +61,45 @@ enum HomeMediaActions {
         }
     }
 
-    /// The long-press menu every Home card shares. Items that do not apply are omitted.
+    /// The long-press menu every Home card shares, in sections: what plays it, what saves it, what marks it and where it
+    /// goes. Items that do not apply are omitted.
     static func contextMenu(
         for item: PlexMetadata,
         in bucket: HomeBucket? = nil,
         api: APIClient,
         navigation: @escaping @MainActor () -> UINavigationController?,
-        play: @escaping @MainActor (PlexMetadata) -> Void,
+        play: @escaping @MainActor (PlexMetadata, Bool) -> Void,
         didChange: @escaping @MainActor () -> Void
     ) -> UIMenu {
-        var actions = [UIMenuElement]()
+        let host: UIViewController? = navigation()?.topViewController
+        let navigationLookup = navigation
+
+        var plays = [UIMenuElement]()
         if HomeMediaRules.isPlayable(item) {
-            actions.append(UIAction(title: HomeMediaRules.playTitle(for: item), image: UIImage(systemName: "play.fill")) { _ in
-                play(item)
+            plays.append(UIAction(title: HomeMediaRules.playTitle(for: item), image: UIImage(systemName: "play.fill")) { _ in
+                play(item, false)
             })
+            if item.isResumable {
+                plays.append(UIAction(title: String(localized: "Play from Beginning"), image: UIImage(systemName: "gobackward")) { _ in
+                    play(item, true)
+                })
+            }
         }
-        actions.append(UIAction(title: String(localized: "View Details"), image: UIImage(systemName: "info.circle")) { _ in
-            openDetail(item, api: api, from: navigation())
-        })
+
+        var saves = [UIMenuElement]()
+        if let watchlist = WatchlistMenu.element(for: item, api: api, host: host, onChange: didChange) {
+            saves.append(watchlist)
+        }
+        if item.isPlaylistable, let host {
+            saves.append(PlaylistMenu.addMenu(for: [item], api: api, host: host))
+        }
+        if HomeMediaRules.isDownloadable(item) {
+            saves.append(DownloadMenu.action(for: item))
+        }
+
+        var marks = [UIMenuElement]()
         let toggle = HomeMediaRules.watchedToggle(for: item)
-        actions.append(UIAction(title: toggle.title, image: UIImage(systemName: toggle.isWatched ? "eye.slash" : "eye")) { _ in
+        marks.append(UIAction(title: toggle.title, image: UIImage(systemName: toggle.isWatched ? "eye.slash" : "eye")) { _ in
             Haptics.light()
             Task { @MainActor in
                 do {
@@ -92,17 +111,23 @@ enum HomeMediaActions {
             }
         })
         if let bucket, ContinueWatchingRemoval.applies(to: item, in: bucket) {
-            actions.append(removalAction(for: item, in: bucket, api: api, navigation: navigation, didChange: didChange))
+            marks.append(removalAction(for: item, in: bucket, api: api, navigation: navigation, didChange: didChange))
         }
-        if HomeMediaRules.isDownloadable(item) {
-            actions.append(DownloadMenu.action(for: item))
-        }
+
+        var goes = [UIMenuElement]()
+        goes.append(UIAction(title: String(localized: "View Details"), image: UIImage(systemName: "info.circle")) { _ in
+            openDetail(item, api: api, from: navigationLookup())
+        })
         if let showKey = HomeMediaRules.showRatingKey(for: item) {
-            actions.append(UIAction(title: String(localized: "Go to Show"), image: UIImage(systemName: "tv")) { _ in
-                navigation()?.pushViewController(ShowDetailViewController(api: api, showRatingKey: showKey), animated: true)
+            goes.append(UIAction(title: String(localized: "Go to Show"), image: UIImage(systemName: "tv")) { _ in
+                navigationLookup()?.pushViewController(ShowDetailViewController(api: api, showRatingKey: showKey), animated: true)
             })
         }
-        return UIMenu(children: actions)
+        if let host, let share = WatchCardScreens.action(WatchCardOrigin(item: item), api: api, host: host) {
+            goes.append(share)
+        }
+
+        return MenuSections.menu([plays, saves, marks, goes])
     }
 
     private static func removalAction(

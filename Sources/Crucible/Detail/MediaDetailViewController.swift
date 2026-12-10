@@ -721,11 +721,27 @@ final class MediaDetailViewController: UICollectionViewController {
         if let indexPath = indexPaths.first, case .community(let item) = dataSource.itemIdentifier(for: indexPath) {
             return community.contextMenu(for: item)
         }
-        guard let indexPath = indexPaths.first, let related = related(at: indexPath),
-              let open = WindowActivity.openInNewWindowAction(for: related) else { return nil }
+        guard let indexPath = indexPaths.first, let related = related(at: indexPath) else { return nil }
         return UIContextMenuConfiguration(actionProvider: { [weak self] _ in
-            let details = UIAction(title: String(localized: "View Details"), image: UIImage(systemName: "info.circle")) { _ in self?.openRelated(related) }
-            return UIMenu(children: [details, UIMenu(options: .displayInline, children: [open])])
+            guard let self else { return nil }
+            var saves = [UIMenuElement]()
+            if let watchlist = WatchlistMenu.element(for: related, api: api, host: self) {
+                saves.append(watchlist)
+            }
+            if related.isPlaylistable {
+                saves.append(PlaylistMenu.addMenu(for: [related], api: api, host: self))
+            }
+            var goes = [UIMenuElement]()
+            goes.append(UIAction(title: String(localized: "View Details"), image: UIImage(systemName: "info.circle")) { [weak self] _ in
+                self?.openRelated(related)
+            })
+            if let share = WatchCardScreens.action(WatchCardOrigin(item: related), api: api, host: self) {
+                goes.append(share)
+            }
+            if let open = WindowActivity.openInNewWindowAction(for: related) {
+                goes.append(open)
+            }
+            return MenuSections.menu([saves, goes])
         })
     }
 
@@ -845,21 +861,28 @@ final class MediaDetailViewController: UICollectionViewController {
                 return
             }
             Task { @MainActor in
-                var elements: [UIMenuElement] = []
+                var goes = [UIMenuElement]()
                 if let share = WatchCardScreens.action(WatchCardOrigin(item: item), api: api, host: self) {
-                    elements.append(UIMenu(options: .displayInline, children: [share]))
+                    goes.append(share)
                 }
-                elements.append(PlaylistMenu.addMenu(for: [item], api: api, host: self))
-                elements.append(IncompatibleMenuAction.action(for: item, api: api, host: self) { [weak self] in self?.loadData() })
-                if let watchlist = await WatchlistScreen.toggleAction(for: item, api: api, host: self) { elements.append(watchlist) }
+                var saves = [UIMenuElement]()
+                saves.append(PlaylistMenu.addMenu(for: [item], api: api, host: self))
+                if let watchlist = WatchlistMenu.element(for: item, api: api, host: self) {
+                    saves.append(watchlist)
+                }
+                var watches = [UIMenuElement]()
                 if let checkIn = TraktPhoneActions.checkInAction(ratingKey: ratingKey, mediaType: mediaType, durationSecs: item.durationSecs, api: api, host: self) {
-                    elements.append(checkIn)
+                    watches.append(checkIn)
                 }
-                if let manage = ManageMenus.itemMenu(for: item, api: api, host: self, reload: { [weak self] in self?.loadData() }) {
-                    elements.append(manage)
+                var manage = [UIMenuElement]()
+                manage.append(IncompatibleMenuAction.action(for: item, api: api, host: self) { [weak self] in self?.loadData() })
+                if let menu = ManageMenus.itemMenu(for: item, api: api, host: self, reload: { [weak self] in self?.loadData() }) {
+                    manage.append(menu)
                 }
-                if let copies = await copiesMenu(for: item) { elements.append(copies) }
-                completion(elements)
+                if let copies = await copiesMenu(for: item) {
+                    manage.append(copies)
+                }
+                completion(MenuSections.sections([goes, saves, watches, manage]))
             }
         }])
     }

@@ -147,8 +147,9 @@ final class RecentlyWatchedGridViewController: UICollectionViewController {
                 for: item,
                 kind: kind,
                 api: api,
+                host: self,
                 open: { [weak self] in self?.navigationController?.pushViewController($0, animated: true) },
-                play: { [weak self] item in self?.play(item) },
+                play: { [weak self] item, fromBeginning in self?.play(item, fromBeginning: fromBeginning) },
                 setWatched: { [weak self] item, watched in self?.setWatched(item, watched: watched) }
             ).addingNewWindow(for: item)
         })
@@ -158,8 +159,8 @@ final class RecentlyWatchedGridViewController: UICollectionViewController {
         dataSource.itemIdentifier(for: indexPath).flatMap { itemsById[$0] }
     }
 
-    private func play(_ item: PlexMetadata) {
+    private func play(_ item: PlexMetadata, fromBeginning: Bool) {
         Haptics.light()
-        playerCoordinator = Theme.quickPlay(api: api, item: item, from: self)
+        playerCoordinator = Theme.quickPlay(api: api, item: item, from: self, resumePosition: fromBeginning ? 0 : nil)
     }
 }

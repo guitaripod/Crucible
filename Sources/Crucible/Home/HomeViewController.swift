@@ -577,7 +577,7 @@ final class HomeViewController: UICollectionViewController {
                     for: media,
                     api: api,
                     navigation: { [weak self] in self?.navigationController },
-                    play: { [weak self] item in self?.play(item) },
+                    play: { [weak self] item, fromBeginning in self?.play(item, fromBeginning: fromBeginning) },
                     didChange: { [weak self] in self?.loadData() }
                 ).addingNewWindow(for: media)
             })
@@ -590,7 +590,7 @@ final class HomeViewController: UICollectionViewController {
                 in: bucket,
                 api: api,
                 navigation: { [weak self] in self?.navigationController },
-                play: { [weak self] item in self?.play(id: item.id) },
+                play: { [weak self] item, fromBeginning in self?.play(item, fromBeginning: fromBeginning) },
                 didChange: { [weak self] in self?.loadData() }
             ).addingNewWindow(for: media)
         })
