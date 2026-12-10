@@ -124,8 +124,8 @@ package enum PlexEndpoint: Sendable {
     /// The plex.tv host an account-level endpoint lives on.
     var plexTVHost: URL {
         switch self {
-        case .watchlist, .catalogMetadata: return PlexTVHost.discover
-        case .addToWatchlist, .removeFromWatchlist, .catalogChildren: return PlexTVHost.metadata
+        case .watchlist, .addToWatchlist, .removeFromWatchlist, .catalogMetadata: return PlexTVHost.discover
+        case .catalogChildren: return PlexTVHost.metadata
         case .account: return PlexTVHost.account
         case .liveTVProvider, .liveTVChannels, .liveTVGrid: return PlexTVHost.liveTV
         default: return Self.plexTVBaseURL

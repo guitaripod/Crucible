@@ -456,6 +456,10 @@ struct WatchlistTests {
         let remove = try PlexEndpoint.removeFromWatchlist(guid: "plex://show/def").urlRequest(baseURL: URL(string: "http://pms:32400")!, token: "t")
         #expect(remove.url?.path == "/actions/removeFromWatchlist")
         #expect(remove.url?.query == "ratingKey=def")
+        // Writes live on the host that answers them: the metadata host flags both with a bare 404.
+        #expect(list.url?.host == PlexTVHost.discover.host)
+        #expect(add.url?.host == PlexTVHost.discover.host)
+        #expect(remove.url?.host == PlexTVHost.discover.host)
     }
 
     @Test func aTitleIsOnTheWatchlistWhenItsGuidIs() throws {

@@ -23,11 +23,13 @@ package enum WatchlistService {
 
     package static func add(guid: String, token: String) async throws {
         try await change(.addToWatchlist(guid: guid), token: token)
+        await WatchlistBook.shared.setListed(true, guid: guid)
         await announceChange(guid: guid, added: true)
     }
 
     package static func remove(guid: String, token: String) async throws {
         try await change(.removeFromWatchlist(guid: guid), token: token)
+        await WatchlistBook.shared.setListed(false, guid: guid)
         await announceChange(guid: guid, added: false)
     }
 
@@ -92,6 +94,58 @@ package enum WatchlistService {
     package static let remove = String(localized: "Remove from Watchlist", comment: "Menu item that takes a title off the Plex watchlist")
     package static let notInLibraryTitle = String(localized: "Not in Your Library", comment: "Title of the message shown when a watchlist title is not on the viewer's server")
     package static let notInLibraryText = String(localized: "This title is on your watchlist, but your server does not have it.", comment: "Message shown when a watchlist title is not on the viewer's server")
+}
+
+/// Which titles are on the watchlist, kept for a couple of minutes so every menu that opens does not ask the account again,
+/// and corrected the moment a title goes on or comes off it.
+package actor WatchlistBook {
+    package static let shared = WatchlistBook()
+
+    private var guids: Set<String>?
+    private var loadedAt = Date.distantPast
+    private var loading: Task<Set<String>?, Never>?
+    private let lifetime: TimeInterval = 120
+
+    /// Whether `guid` is on the watchlist; nil while the account cannot be reached.
+    package func contains(_ guid: String, token: String) async -> Bool? {
+        guard let guids = await all(token: token) else { return nil }
+        return guids.contains(guid)
+    }
+
+    /// Every title on the watchlist, asked once while screens ask together and kept for `lifetime`.
+    package func all(token: String) async -> Set<String>? {
+        if let guids, Date().timeIntervalSince(loadedAt) < lifetime { return guids }
+        if let loading { return await loading.value }
+        let task = Task<Set<String>?, Never> {
+            let items = try? await WatchlistService.items(token: token)
+            return items.map { Set($0.compactMap(\.guid)) }
+        }
+        loading = task
+        let loaded = await task.value
+        loading = nil
+        if let loaded {
+            guids = loaded
+            loadedAt = Date()
+        }
+        return loaded ?? guids
+    }
+
+    /// What a change just made, so a menu opened next already knows.
+    package func setListed(_ listed: Bool, guid: String) {
+        guard var guids else { return }
+        if listed {
+            guids.insert(guid)
+        } else {
+            guids.remove(guid)
+        }
+        self.guids = guids
+    }
+
+    /// Drops what is kept, so the next menu asks the account again.
+    package func invalidate() {
+        guids = nil
+        loadedAt = .distantPast
+    }
 }
 
 extension Notification.Name {
