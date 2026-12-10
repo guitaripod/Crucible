@@ -103,12 +103,11 @@ class DetailScreen: ScreenView {
     func present(hero info: HeroInfo, remoteArtwork: ArtworkSource?, synopsis text: String?, synopsisTitle: String,
                  actions list: [DetailAction], sections: [View]) {
         hasContent = true
-        state.isHidden = true
+        let stateHadFocus = state.containsFocus
         page.isHidden = false
         hero.isHidden = false
         hero.configure(info, animated: true)
-        revealFromSkeleton()
-        backdrop.show(remoteArtwork, immediate: true)
+        if let remoteArtwork { backdrop.show(remoteArtwork, immediate: true) }
         self.synopsisTitle = synopsisTitle
         actions.setActions(list)
         var all: [View] = [heroRoom]
@@ -119,6 +118,9 @@ class DetailScreen: ScreenView {
         all.append(actions)
         all.append(contentsOf: sections)
         page.setSections(all)
+        state.isHidden = true
+        revealFromSkeleton()
+        if stateHadFocus { window?.focus.focus(actions, animated: false) }
         setNeedsLayout()
     }
 

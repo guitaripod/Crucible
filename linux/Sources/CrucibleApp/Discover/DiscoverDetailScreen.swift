@@ -59,11 +59,27 @@ final class DiscoverDetailScreen: DetailScreen {
 
     override func screenDidAppear() {
         startObserving()
-        super.screenDidAppear()
+        community.start()
+        isTogglingWatchlist = false
+        if detail == nil {
+            super.reload()
+        } else {
+            refreshAvailability()
+            refreshWatchlist()
+        }
+    }
+
+    /// Ctrl+R reads this title again without dropping the other screens' cached feeds.
+    override func reload() {
+        DiscoveryStore.shared.invalidate(item)
+        DiscoveryAvailabilityBook.shared.invalidate(item)
+        availability.cancelAll()
+        super.reload()
     }
 
     override func screenWillDisappear() {
         super.screenWillDisappear()
+        isTogglingWatchlist = false
         openTask?.cancel()
         watchlistTask?.cancel()
         stateTask?.cancel()
@@ -282,9 +298,10 @@ final class DiscoverDetailScreen: DetailScreen {
     // MARK: - The page
 
     private func rebuild() {
-        let target = detail?.item ?? item
-        let scores = detail?.scores ?? []
-        ratings.setScores(scores, distribution: detail?.distribution)
+        guard let detail else { return }
+        let target = detail.item
+        let scores = detail.scores
+        ratings.setScores(scores, distribution: detail.distribution)
         ratingsSection.isHidden = scores.isEmpty
         cast.setItems(castCards())
         cast.isHidden = cast.items.isEmpty
@@ -296,7 +313,7 @@ final class DiscoverDetailScreen: DetailScreen {
         aliasesSection.isHidden = aliases.text.isEmpty
         information.facts = DiscoverFacts.facts(for: detail, item: target)
         information.isHidden = information.facts.isEmpty
-        let communityViews = detail == nil ? [] : community.views
+        let communityViews = community.views
         var sections: [View] = []
         if !scores.isEmpty { sections.append(ratingsSection) }
         sections += communityViews

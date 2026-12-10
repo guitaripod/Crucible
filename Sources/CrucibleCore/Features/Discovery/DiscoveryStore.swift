@@ -503,6 +503,11 @@ package final class DiscoveryStore {
 
     // MARK: - Bookkeeping
 
+    /// Forgets one title's page, so Ctrl+R reads that page again without dropping every shelf.
+    package func invalidate(_ item: DiscoveryItem) {
+        details[item.id] = nil
+    }
+
     /// Forgets everything kept for the viewer who was connected.
     package func forgetAll() {
         generation += 1
