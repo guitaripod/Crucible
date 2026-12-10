@@ -222,14 +222,14 @@ enum DiscoveryStyle {
 
     /// A capsule of near-black glass holding a coloured dot and a word, sized by the word so it grows with Dynamic Type.
     private static func capsule(text: String, textColor: UIColor, dotColor: UIColor, font: UIFont) -> UIView {
-        let container = UIView()
+        let container = DiscoveryCapsuleContainer()
         container.isAccessibilityElement = false
 
         let glass = Glass.effectView(fallback: .systemUltraThinMaterialDark)
         glass.translatesAutoresizingMaskIntoConstraints = false
-        glass.layer.cornerRadius = 11
         glass.layer.cornerCurve = .continuous
         glass.clipsToBounds = true
+        container.glass = glass
         container.addSubview(glass)
 
         let shade = UIView()
@@ -244,7 +244,7 @@ enum DiscoveryStyle {
         label.textColor = textColor
         label.lineBreakMode = .byTruncatingTail
         label.setContentHuggingPriority(.required, for: .horizontal)
-        label.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
+        label.setContentCompressionResistancePriority(.required, for: .horizontal)
 
         let row = UIStackView()
         row.axis = .horizontal
@@ -321,5 +321,16 @@ private final class DiscoveryCapsuleLabel: UILabel {
         effectiveUserInterfaceLayoutDirection == .rightToLeft
             ? UIEdgeInsets(top: padding.top, left: padding.right, bottom: padding.bottom, right: padding.left)
             : padding
+    }
+}
+
+/// The rounded glass behind a score or availability pill, rounded to half its own height so a larger text size still
+/// makes a clean capsule rather than a rounded rectangle with straight sides.
+private final class DiscoveryCapsuleContainer: UIView {
+    weak var glass: UIVisualEffectView?
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        glass?.layer.cornerRadius = bounds.height / 2
     }
 }

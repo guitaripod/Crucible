@@ -189,6 +189,7 @@ final class DiscoveryDetailHeroContentView: UIView, UIContentView {
 
         scoreSlot.isAccessibilityElement = false
         scoreSlot.setContentHuggingPriority(.required, for: .horizontal)
+        scoreSlot.setContentCompressionResistancePriority(.required, for: .horizontal)
 
         configureButtons()
         configureRows()
