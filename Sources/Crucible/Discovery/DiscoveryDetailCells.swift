@@ -1,58 +1,9 @@
 import CrucibleCore
 import CrucibleDesign
-import CrucibleIntelligence
 import MidgarCore
 @preconcurrency import UIKit
 
-// MARK: - Text and facts
-
-/// A title's story, at the width text reads at.
-struct DiscoveryParagraphConfiguration: UIContentConfiguration {
-    var text: String
-
-    func makeContentView() -> UIView & UIContentView {
-        DiscoveryParagraphContentView(configuration: self)
-    }
-
-    func updated(for state: UIConfigurationState) -> DiscoveryParagraphConfiguration {
-        self
-    }
-}
-
-final class DiscoveryParagraphContentView: UIView, UIContentView {
-    var configuration: UIContentConfiguration {
-        didSet { apply() }
-    }
-
-    private let label = UILabel()
-
-    init(configuration: DiscoveryParagraphConfiguration) {
-        self.configuration = configuration
-        super.init(frame: .zero)
-        preferContentHeight()
-        label.font = Theme.Font.body
-        label.adjustsFontForContentSizeCategory = true
-        label.textColor = Theme.Color.labelSecondary
-        label.numberOfLines = 0
-        label.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(label)
-        NSLayoutConstraint.activate([
-            label.topAnchor.constraint(equalTo: topAnchor),
-            label.leadingAnchor.constraint(equalTo: leadingAnchor),
-            label.trailingAnchor.constraint(equalTo: trailingAnchor),
-            label.bottomAnchor.constraint(equalTo: bottomAnchor),
-        ])
-        apply()
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError() }
-
-    private func apply() {
-        guard let configuration = configuration as? DiscoveryParagraphConfiguration else { return }
-        label.text = configuration.text
-    }
-}
+// MARK: - Text
 
 /// The title and story Trakt sends in the viewer's language, when they differ from the original.
 struct DiscoveryTranslationConfiguration: UIContentConfiguration {
@@ -120,67 +71,6 @@ final class DiscoveryTranslationContentView: UIView, UIContentView {
         titleLabel.isHidden = configuration.title == nil
         overviewLabel.text = configuration.overview
         overviewLabel.isHidden = configuration.overview == nil
-    }
-}
-
-/// One fact of a title: its name over its value.
-struct DiscoveryFactConfiguration: UIContentConfiguration {
-    var label: String
-    var value: String
-
-    func makeContentView() -> UIView & UIContentView {
-        DiscoveryFactContentView(configuration: self)
-    }
-
-    func updated(for state: UIConfigurationState) -> DiscoveryFactConfiguration {
-        self
-    }
-}
-
-final class DiscoveryFactContentView: UIView, UIContentView {
-    var configuration: UIContentConfiguration {
-        didSet { apply() }
-    }
-
-    private let label = UILabel()
-    private let valueLabel = UILabel()
-
-    init(configuration: DiscoveryFactConfiguration) {
-        self.configuration = configuration
-        super.init(frame: .zero)
-        preferContentHeight()
-        label.font = Theme.Font.caption1Regular
-        label.adjustsFontForContentSizeCategory = true
-        label.textColor = Theme.Color.labelTertiary
-        label.numberOfLines = 1
-        valueLabel.font = Theme.Font.subheadlineSemibold
-        valueLabel.adjustsFontForContentSizeCategory = true
-        valueLabel.textColor = Theme.Color.label
-        valueLabel.numberOfLines = 0
-
-        let stack = UIStackView(arrangedSubviews: [label, valueLabel])
-        stack.axis = .vertical
-        stack.spacing = 2
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(stack)
-        NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: topAnchor),
-            stack.leadingAnchor.constraint(equalTo: leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: trailingAnchor),
-            stack.bottomAnchor.constraint(equalTo: bottomAnchor),
-        ])
-        isAccessibilityElement = true
-        apply()
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError() }
-
-    private func apply() {
-        guard let configuration = configuration as? DiscoveryFactConfiguration else { return }
-        label.text = configuration.label.uppercased()
-        valueLabel.text = configuration.value
-        accessibilityLabel = "\(configuration.label), \(configuration.value)"
     }
 }
 
@@ -389,56 +279,7 @@ final class DiscoveryDistributionViewController: UIViewController {
     }
 }
 
-// MARK: - Community, cast and watch rows
-
-/// The way from a title's comments into the whole conversation.
-struct DiscoverySeeAllConfiguration: UIContentConfiguration {
-    var title: String
-    var onAction: () -> Void
-
-    func makeContentView() -> UIView & UIContentView {
-        DiscoverySeeAllContentView(configuration: self)
-    }
-
-    func updated(for state: UIConfigurationState) -> DiscoverySeeAllConfiguration {
-        self
-    }
-}
-
-final class DiscoverySeeAllContentView: UIView, UIContentView {
-    var configuration: UIContentConfiguration {
-        didSet { apply() }
-    }
-
-    private let button: UIButton
-    private var onAction: (() -> Void)?
-
-    init(configuration: DiscoverySeeAllConfiguration) {
-        self.configuration = configuration
-        button = DiscoveryStyle.secondaryButton(title: configuration.title, symbol: "bubble.left.and.bubble.right")
-        super.init(frame: .zero)
-        preferContentHeight()
-        button.translatesAutoresizingMaskIntoConstraints = false
-        button.addAction(UIAction { [weak self] _ in self?.onAction?() }, for: .primaryActionTriggered)
-        addSubview(button)
-        NSLayoutConstraint.activate([
-            button.topAnchor.constraint(equalTo: topAnchor, constant: Theme.Space.xs),
-            button.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Theme.Space.m),
-            button.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -Theme.Space.m),
-            button.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Theme.Space.xs),
-        ])
-        apply()
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError() }
-
-    private func apply() {
-        guard let configuration = configuration as? DiscoverySeeAllConfiguration else { return }
-        onAction = configuration.onAction
-        button.accessibilityLabel = configuration.title
-    }
-}
+// MARK: - Cast and watch rows
 
 /// A person of a title's cast: their headshot, their name and the part they play.
 struct DiscoveryCastConfiguration: UIContentConfiguration {
@@ -681,118 +522,5 @@ final class DiscoveryWatchContentView: UIView, UIContentView {
             self.placeholder.isHidden = true
             self.logoView.image = image
         }
-    }
-}
-
-// MARK: - Skeleton
-
-/// The title page while its first answer is on its way, in the page's own shape: the artwork, the name over its bottom edge,
-/// the actions, the story and a rail of posters, dissolved into the real page once it lands.
-struct DiscoveryDetailSkeletonConfiguration: SkeletonConfiguration, Hashable {
-    func makeContentView() -> UIView & UIContentView {
-        DiscoveryDetailSkeletonView(configuration: self)
-    }
-
-    func updated(for state: UIConfigurationState) -> DiscoveryDetailSkeletonConfiguration {
-        self
-    }
-}
-
-private final class DiscoveryDetailSkeletonView: SkeletonCanvasView, UIContentView {
-    var configuration: UIContentConfiguration {
-        didSet { setNeedsLayout() }
-    }
-
-    private var artwork: UIView!
-    private var artworkHeight: NSLayoutConstraint?
-
-    init(configuration: UIContentConfiguration) {
-        self.configuration = configuration
-        super.init(frame: .zero)
-        preferContentHeight()
-        clipsToBounds = true
-        artwork = artworkArea()
-        artwork.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(artwork)
-
-        let titleLines = UIStackView()
-        titleLines.axis = .vertical
-        titleLines.spacing = 10
-        titleLines.translatesAutoresizingMaskIntoConstraints = false
-        addLine(0.2, to: titleLines, height: 12, cornerRadius: 4)
-        addLine(0.7, to: titleLines, height: 30, cornerRadius: 8)
-        addLine(0.5, to: titleLines, height: 14, cornerRadius: 5)
-        add(titleLines, to: artwork, inset: Theme.Space.m)
-
-        let actions = UIStackView()
-        actions.axis = .horizontal
-        actions.spacing = Theme.Space.s
-        actions.translatesAutoresizingMaskIntoConstraints = false
-        actions.addArrangedSubview(makeBlock(width: 128, height: 48, cornerRadius: 24))
-        for _ in 0..<3 { actions.addArrangedSubview(makeBlock(width: 44, height: 44, cornerRadius: 22)) }
-
-        let story = UIStackView()
-        story.axis = .vertical
-        story.spacing = 9
-        story.translatesAutoresizingMaskIntoConstraints = false
-        addLine(1, to: story, height: 13)
-        addLine(0.94, to: story, height: 13)
-        addLine(0.6, to: story, height: 13)
-
-        let posters = UIStackView()
-        posters.axis = .horizontal
-        posters.spacing = Theme.Space.s
-        posters.distribution = .fillEqually
-        posters.translatesAutoresizingMaskIntoConstraints = false
-        for _ in 0..<4 {
-            let column = UIStackView()
-            column.axis = .vertical
-            column.spacing = 6
-            column.addArrangedSubview(makeBlock(height: 160, cornerRadius: Theme.Radius.s))
-            addLine(0.9, to: column, height: 12)
-            addLine(0.55, to: column, height: 10)
-            posters.addArrangedSubview(column)
-        }
-
-        [actions, story, posters].forEach {
-            $0.translatesAutoresizingMaskIntoConstraints = false
-            addSubview($0)
-        }
-
-        let height = artwork.heightAnchor.constraint(equalToConstant: 0)
-        artworkHeight = height
-        NSLayoutConstraint.activate([
-            artwork.topAnchor.constraint(equalTo: topAnchor),
-            artwork.leadingAnchor.constraint(equalTo: leadingAnchor),
-            artwork.trailingAnchor.constraint(equalTo: trailingAnchor),
-            height,
-            actions.topAnchor.constraint(equalTo: artwork.bottomAnchor, constant: Theme.Space.m),
-            actions.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Theme.Space.m),
-            actions.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -Theme.Space.m),
-            story.topAnchor.constraint(equalTo: actions.bottomAnchor, constant: Theme.Space.l),
-            story.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Theme.Space.m),
-            story.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Theme.Space.m),
-            posters.topAnchor.constraint(equalTo: story.bottomAnchor, constant: Theme.Space.l),
-            posters.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Theme.Space.m),
-            posters.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Theme.Space.m),
-            posters.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor, constant: -Theme.Space.m),
-        ])
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError() }
-
-    override func layoutSubviews() {
-        artworkHeight?.constant = min(bounds.width * 0.62, bounds.height * 0.6)
-        super.layoutSubviews()
-    }
-
-    private func add(_ block: UIView, to artwork: UIView, inset: CGFloat) {
-        artwork.addSubview(block)
-        NSLayoutConstraint.activate([
-            block.leadingAnchor.constraint(equalTo: artwork.leadingAnchor, constant: inset),
-            block.trailingAnchor.constraint(equalTo: artwork.trailingAnchor, constant: -inset),
-            block.bottomAnchor.constraint(equalTo: artwork.bottomAnchor, constant: -Theme.Space.l),
-        ])
     }
 }

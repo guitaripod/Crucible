@@ -159,17 +159,18 @@ final class DiscoveryTests: XCTestCase {
         IOSTest.settle(4)
         IOSTest.capture("09-discover-seasons-requested", in: self)
         IOSTest.element(app, "discover.request.close").tap()
-        for _ in 0..<5 { app.collectionViews["discover.detail"].swipeUp() }
+        let page = app.collectionViews["discover.detail"]
+        XCTAssertTrue(IOSTest.wait(for: page.buttons["Request"], "exists == false", timeout: 20), "the page still offers Request after asking")
+        let person = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Elin Ferreira'")).firstMatch
+        for _ in 0..<6 where !person.isHittable { page.swipeUp() }
         IOSTest.settle(2)
         IOSTest.capture("10-discover-detail-lower", in: self)
-        let person = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Elin Ferreira'")).firstMatch
-        if person.isHittable {
-            person.tap()
-            let screen = IOSTest.element(app, "discover.person")
-            XCTAssertTrue(screen.waitForExistence(timeout: 20), "a cast member opened no person")
-            IOSTest.settle(2)
-            IOSTest.capture("10b-discover-person", in: self)
-        }
+        XCTAssertTrue(person.isHittable, "the cast rail never came into view")
+        person.tap()
+        let screen = IOSTest.element(app, "discover.person")
+        XCTAssertTrue(screen.waitForExistence(timeout: 20), "a cast member opened no person")
+        IOSTest.settle(2)
+        IOSTest.capture("10b-discover-person", in: self)
     }
 
 

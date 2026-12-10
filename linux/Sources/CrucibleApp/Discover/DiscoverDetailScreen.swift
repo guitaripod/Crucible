@@ -4,7 +4,7 @@ import Foundation
 import Kiln
 import MidgarCore
 
-/// A Discover title's page (`DiscoveryDetailViewController`) on Crucible's own detail: Trakt's metadata fills the shared
+/// A Discover title's page (`MediaDetailViewController`) on Crucible's own detail: Trakt's metadata fills the shared
 /// backdrop, hero, synopsis, actions, details grid and community, with the title's scores, cast, where to watch, related
 /// titles and other names below. A title the server plays opens its Plex page from the primary action; a title it lacks
 /// opens the request sheet.
