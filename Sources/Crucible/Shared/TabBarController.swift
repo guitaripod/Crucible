@@ -639,7 +639,8 @@ final class TabBarController: UITabBarController {
 
     /// What this window shows, so iPadOS reopens it on the same tab and title.
     func restorationActivity() -> NSUserActivity {
-        let media = (currentNavigation?.topViewController as? MediaScreen)?.mediaRoute
+        let media: (ratingKey: String, mediaType: String)? =
+            (currentNavigation?.topViewController as? MediaScreen)?.mediaRoute ?? nil
         return WindowActivity.make(tab: selectedIdentifier, media: media)
     }
 
@@ -651,7 +652,7 @@ final class TabBarController: UITabBarController {
         }
         guard let state = WindowActivity.state(from: activity) else { return }
         select(identifier: state.tab)
-        guard let media = state.media, let navigation = currentNavigation else { return }
+        guard let media = state.media, !media.ratingKey.isEmpty, let navigation = currentNavigation else { return }
         navigation.pushViewController(Self.detail(api: api, ratingKey: media.ratingKey, mediaType: media.mediaType), animated: false)
         updateWindowTitle()
     }
@@ -835,7 +836,7 @@ extension TabBarController: UITabBarControllerDelegate {
 /// A detail screen whose title iPadOS can reopen in a restored or new window.
 @MainActor
 protocol MediaScreen: AnyObject {
-    var mediaRoute: (ratingKey: String, mediaType: String) { get }
+    var mediaRoute: (ratingKey: String, mediaType: String)? { get }
 }
 
 /// The navigation stack of a tab: it names the window after the screen on top.

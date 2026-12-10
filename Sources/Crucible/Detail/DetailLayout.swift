@@ -49,6 +49,40 @@ enum DetailLayout {
         return rowFrame(width: bounds.width, room: room, maxWidth: Theme.readableWidth).width - Theme.Space.m * 2
     }
 
+    /// Rows down the page at the width text reads at, under a heading: a title's where to watch and its other names.
+    static func rows(
+        top: CGFloat,
+        bottom: CGFloat = 0,
+        header: Bool,
+        environment: NSCollectionLayoutEnvironment
+    ) -> NSCollectionLayoutSection {
+        let size = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .estimated(64))
+        let item = NSCollectionLayoutItem(layoutSize: size)
+        let group = NSCollectionLayoutGroup.vertical(layoutSize: size, subitems: [item])
+        let section = NSCollectionLayoutSection(group: group)
+        section.interGroupSpacing = Theme.Space.s
+        var insets = Theme.sideInsets(environment, maxWidth: Theme.readableWidth)
+        insets.top = top
+        insets.bottom = bottom
+        section.contentInsets = insets
+        if header { section.boundarySupplementaryItems = [Self.header()] }
+        return section
+    }
+
+    /// The scores of every site for a discovery title, each card as wide as its brand and its number need.
+    static func scoreRail(_ environment: NSCollectionLayoutEnvironment) -> NSCollectionLayoutSection {
+        let width: CGFloat = Theme.Room(environment) == .compact ? 146 : 162
+        let size = NSCollectionLayoutSize(widthDimension: .absolute(width), heightDimension: .estimated(98))
+        let item = NSCollectionLayoutItem(layoutSize: size)
+        let group = NSCollectionLayoutGroup.horizontal(layoutSize: size, subitems: [item])
+        let section = NSCollectionLayoutSection(group: group)
+        section.orthogonalScrollingBehavior = .continuous
+        section.interGroupSpacing = Theme.Space.s
+        section.contentInsets = Theme.sideInsets(environment)
+        section.boundarySupplementaryItems = [header()]
+        return section
+    }
+
     static func castRail(_ environment: NSCollectionLayoutEnvironment) -> NSCollectionLayoutSection {
         let gutter = Theme.Room(environment).gutter
         let size = NSCollectionLayoutSize(widthDimension: .absolute(78), heightDimension: .estimated(118))
@@ -123,6 +157,16 @@ enum DetailLayout {
     static func header() -> NSCollectionLayoutBoundarySupplementaryItem {
         let size = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .estimated(52))
         return NSCollectionLayoutBoundarySupplementaryItem(layoutSize: size, elementKind: UICollectionView.elementKindSectionHeader, alignment: .top)
+    }
+
+    /// A related title Trakt knows, whose picture is a URL of its own rather than a path on the server.
+    static func posterConfiguration(for item: DiscoveryItem) -> PosterContentConfiguration {
+        PosterContentConfiguration(
+            posterURL: item.posterURL,
+            title: item.title,
+            subtitle: item.metaLine,
+            placeholderIcon: item.kind == .show ? "tv" : "film"
+        )
     }
 
     static func posterConfiguration(for item: PlexMetadata) -> PosterContentConfiguration {

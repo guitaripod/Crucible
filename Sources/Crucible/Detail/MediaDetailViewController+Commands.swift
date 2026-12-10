@@ -2,13 +2,20 @@ import CrucibleCore
 @preconcurrency import UIKit
 
 extension MediaDetailViewController: CommandHandling, MediaScreen {
-    var mediaRoute: (ratingKey: String, mediaType: String) { (ratingKey, mediaType) }
+    /// A server title's page reopens itself; a discovery title has no Plex page to reopen, so its window comes back on its tab.
+    var mediaRoute: (ratingKey: String, mediaType: String)? {
+        if let discovery {
+            return availability.ratingKey.map { ($0, discovery.kind.plexType) }
+        }
+        return (ratingKey, mediaType)
+    }
 
     func canPerform(_ command: AppCommand) -> Bool {
         switch command {
-        case .play, .toggleWatched: return model != nil
-        case .rate: return model != nil && loadedFromServer
-        case .download: return model.map { HomeMediaRules.isDownloadable($0.item) } ?? false
+        case .play: return model != nil
+        case .toggleWatched: return model != nil && discovery == nil
+        case .rate: return model != nil && loadedFromServer && discovery == nil
+        case .download: return discovery == nil && (model.map { HomeMediaRules.isDownloadable($0.item) } ?? false)
         case .refresh: return true
         default: return false
         }
@@ -20,19 +27,30 @@ extension MediaDetailViewController: CommandHandling, MediaScreen {
         case .toggleWatched: toggleWatched()
         case .rate: rate()
         case .download:
-            guard let model else { return }
+            guard discovery == nil, let model else { return }
             DetailDownload.performTap(for: model.item, from: self, sourceView: nil)
-        case .refresh: loadData()
+        case .refresh: refreshPage()
         default: break
         }
     }
 
     func title(for command: AppCommand) -> String? {
         switch command {
-        case .play: return model?.playTitle
+        case .play:
+            if discovery != nil { return discoveryRequestState.title }
+            return model?.playTitle
         case .toggleWatched: return model?.item.isWatched == true ? String(localized: "Mark as Unwatched") : String(localized: "Mark as Watched")
         case .download: return DetailDownload.commandTitle(for: ratingKey)
         default: return nil
         }
+    }
+
+    /// Ctrl+R on a discovery title forgets that title's page and where it stands before reading it again.
+    func refreshPage() {
+        if let discovery {
+            DiscoveryStore.shared.invalidate(discovery)
+            DiscoveryAvailabilityBook.shared.invalidate(discovery)
+        }
+        loadData()
     }
 }

@@ -6,7 +6,7 @@ import MidgarCore
 
 final class MediaDetailViewController: UICollectionViewController {
     enum Section: Int, CaseIterable {
-        case hero, actions, progress, links, tracks, overview, genres, fightCard, serverInvite, extras, cast, communityOverview, communityComments, communityActions, details, related
+        case hero, actions, progress, links, tracks, overview, translation, genres, ratings, whereToWatch, aliases, fightCard, serverInvite, extras, cast, communityOverview, communityComments, communityActions, details, related
     }
 
     typealias Fact = DetailFact
@@ -28,27 +28,45 @@ final class MediaDetailViewController: UICollectionViewController {
         case bout(FightCardSheet.Bout)
         case fightWords(String)
         case serverInvite(ServerInvite)
+        case discoveryTranslation
+        case discoveryScore(TraktScore.Source)
+        case discoveryWatch(DiscoveryWatch)
+        case discoveryAliases([DiscoveryAlias])
+        case discoveryCast(DiscoveryCastMember)
+        case discoveryRelated(DiscoveryItem)
+    }
+
+    /// Where the page's title came from: the server, or Trakt with the synthetic key a discovery page is shown under.
+    private enum Origin {
+        case plex
+        case discovery(DiscoveryItem)
     }
 
     let api: APIClient
     let ratingKey: String
     let mediaType: String
-    private let showRatingKey: String?
-    private let seasonRatingKey: String?
-    private var loadTask: Task<Void, Never>?
+    let showRatingKey: String?
+    let seasonRatingKey: String?
+    private let origin: Origin
+    /// A Discover title's page, whose words come from Trakt; nil on a server title's page.
+    var discovery: DiscoveryItem? {
+        guard case .discovery(let item) = origin else { return nil }
+        return item
+    }
+    var loadTask: Task<Void, Never>?
     var model: MovieDetailModel?
     /// What Trakt and the sources it collects score this title, once Trakt is connected and the title matched; the hero's
-    /// meta line shows them beside Plex's own rating.
-    private lazy var scores: [TraktScore] = TraktScores.shared.cached(ratingKey: ratingKey)
+    /// meta line shows them beside Plex's own rating. A discovery title's page takes its list from Trakt's answer instead.
+    lazy var scores: [TraktScore] = TraktScores.shared.cached(ratingKey: ratingKey)
     var selectedSubtitleId: Int?
     var selectedAudioTrackId: Int?
     /// Whether the viewer picked audio or subtitles here; until then the screen shows the tracks playback would start with.
     var tracksPicked = false
-    private var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
-    private var playerCoordinator: PlayerCoordinator?
+    var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
+    var playerCoordinator: PlayerCoordinator?
     private lazy var mediaDrag = MediaDragSource { [weak self] indexPath in self?.related(at: indexPath) }
     private var downloadObserver: UUID?
-    private var serverState: ServerStateFollower?
+    var serverState: ServerStateFollower?
     private var isOverviewExpanded = false
     private var lastLayoutWidth: CGFloat = 0
     var loadedFromServer = false
@@ -57,32 +75,56 @@ final class MediaDetailViewController: UICollectionViewController {
     private var fightCardTask: Task<Void, Never>?
     private var companionWatch: CompanionWatch?
     var subtitlesBeforeSearch: Set<Int>?
-    private lazy var moreItem: UIBarButtonItem = {
+    var discoveryDetail: DiscoveryDetail?
+    var discoveryModel: DiscoveryDetailModel?
+    var availability: DiscoveryAvailability = .unknown
+    var watchlisted = false
+    var discoveryObservers: [NSObjectProtocol] = []
+    var discoveryStateTask: Task<Void, Never>?
+    lazy var moreItem: UIBarButtonItem = {
         let item = UIBarButtonItem(image: UIImage(systemName: "ellipsis.circle"), menu: moreMenu())
         item.accessibilityLabel = String(localized: "More")
         return item
     }()
-    private lazy var rating = RatingCoordinator(
+    /// The discovery title's request, always in the bar rather than scroll-revealed: Request, Pending, Open in Crucible.
+    lazy var discoveryBarItem: UIBarButtonItem = {
+        let state = DiscoveryRequestState(availability)
+        let item = VerticalBar.item(title: state.title, symbol: state.symbol) { [weak self] in
+            self?.requestOrPlay()
+        }
+        item.accessibilityLabel = state.title
+        VerticalBar.rank(item, .keep)
+        return item
+    }()
+    lazy var rating = RatingCoordinator(
         api: api,
         ratingKey: ratingKey,
         refresh: { [weak self] in self?.reconfigure([.actions]) },
         reload: { [weak self] in self?.loadData() }
     )
-    private lazy var hero = DetailHeroCoordinator(
+    lazy var hero = DetailHeroCoordinator(
         navigationItem: navigationItem,
         heightRatio: heroRatio
     ) { [weak self] in self?.play() }
     /// The title's one press at the foot of a vertical bar; the hero's play control is a custom view, which the bar cannot take.
-    private lazy var footPlayItem: UIBarButtonItem = {
+    lazy var footPlayItem: UIBarButtonItem = {
         let item = VerticalBar.item(title: String(localized: "Play"), symbol: "play.fill") { [weak self] in
             self?.play()
         }
         VerticalBar.rank(item, .keep)
         return item
     }()
-    private var heroRatio: CGFloat { mediaType == "episode" ? 0.95 : 1.28 }
-    /// The title's Trakt community: its pulse, what people say, the comments and Write a Review.
-    private lazy var community = TraktCommunityDetailBlock(api: api, ratingKey: ratingKey, host: self)
+    var heroRatio: CGFloat { mediaType == "episode" ? 0.95 : 1.28 }
+    /// The title's Trakt community: its pulse, what people say, the comments and Write a Review. A discovery title's block
+    /// is seeded from the page's own Trakt answer; a title with no Trakt id has no community, and its block is never loaded.
+    lazy var community: TraktCommunityDetailBlock = {
+        if let discovery {
+            let subject = discovery.communitySubject
+                ?? (discovery.kind == .movie ? .movie(id: 0, slug: nil) : .show(id: 0, slug: nil))
+            return TraktCommunityDetailBlock(api: api, subject: subject, host: self)
+        }
+        return TraktCommunityDetailBlock(api: api, ratingKey: ratingKey, host: self)
+    }()
 
     init(api: APIClient, ratingKey: String, mediaType: String, showRatingKey: String? = nil, seasonRatingKey: String? = nil) {
         self.api = api
@@ -90,6 +132,19 @@ final class MediaDetailViewController: UICollectionViewController {
         self.mediaType = mediaType
         self.showRatingKey = showRatingKey
         self.seasonRatingKey = seasonRatingKey
+        self.origin = .plex
+        super.init(collectionViewLayout: UICollectionViewLayout())
+    }
+
+    /// A Discover title's page, shown through the same layout as a server title's: it keeps Trakt's words, scores, cast,
+    /// community and related titles, while the synthetic rating key is never sent to the server.
+    init(api: APIClient, discovery: DiscoveryItem) {
+        self.api = api
+        self.ratingKey = "discover.\(discovery.id)"
+        self.mediaType = discovery.kind.plexType
+        self.showRatingKey = nil
+        self.seasonRatingKey = nil
+        self.origin = .discovery(discovery)
         super.init(collectionViewLayout: UICollectionViewLayout())
     }
 
@@ -101,7 +156,11 @@ final class MediaDetailViewController: UICollectionViewController {
         collectionView.collectionViewLayout = createLayout()
         collectionView.showsVerticalScrollIndicator = false
         collectionView.allowsKeyboardFocus()
-        collectionView.dragDelegate = mediaDrag
+        if discovery == nil {
+            collectionView.dragDelegate = mediaDrag
+        } else {
+            collectionView.accessibilityIdentifier = "discover.detail"
+        }
         hero.install(on: collectionView)
         updateBarChrome()
         configureDataSource()
@@ -114,30 +173,25 @@ final class MediaDetailViewController: UICollectionViewController {
             controller.reconfigure(controller.dataSource.snapshot().itemIdentifiers)
         }
         VerticalBar.observe(self) { (controller: MediaDetailViewController) in controller.updateBarChrome() }
-        followServerState()
+        if discovery == nil {
+            followServerState()
+        } else {
+            observeDiscoveryChanges()
+        }
     }
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        MidgarSignals.noteScreen("detail")
-    }
-
-    /// The title, its season or its show finished, paused or marked on any device reads the page again while it is on screen.
-    private func followServerState() {
-        serverState = ServerStateFollower(matching: { [weak self] change in
-            guard let self else { return false }
-            let item = model?.item
-            return change.touches([ratingKey, showRatingKey, seasonRatingKey, item?.parentRatingKey, item?.grandparentRatingKey].compactMap { $0 })
-        }, isOnScreen: { [weak self] in
-            self?.viewIfLoaded?.window != nil
-        }, refresh: { [weak self] in
-            self?.loadData()
-        })
+        if discovery == nil {
+            MidgarSignals.noteScreen("detail")
+        } else {
+            MidgarSignals.noteScreen("discover", feature: true)
+        }
     }
 
     override func viewIsAppearing(_ animated: Bool) {
         super.viewIsAppearing(animated)
-        if downloadObserver == nil {
+        if discovery == nil, downloadObserver == nil {
             downloadObserver = DownloadManager.shared.addObserver { [weak self] event in
                 self?.handleDownloadEvent(event)
             }
@@ -147,7 +201,9 @@ final class MediaDetailViewController: UICollectionViewController {
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        InstantStart.cool(ratingKey)
+        if discovery == nil {
+            InstantStart.cool(ratingKey)
+        }
         loadTask?.cancel()
         community.cancel()
         if let downloadObserver {
@@ -163,6 +219,8 @@ final class MediaDetailViewController: UICollectionViewController {
         if let downloadObserver {
             Task { @MainActor in DownloadManager.shared.removeObserver(downloadObserver) }
         }
+        discoveryObservers.forEach(NotificationCenter.default.removeObserver)
+        discoveryStateTask?.cancel()
     }
 
     override func viewDidLayoutSubviews() {
@@ -189,6 +247,7 @@ final class MediaDetailViewController: UICollectionViewController {
     }
 
     private func handleDownloadEvent(_ event: DownloadEvent) {
+        guard discovery == nil else { return }
         switch event {
         case .progress(let key, _, _, _) where key != ratingKey:
             return
@@ -206,20 +265,6 @@ final class MediaDetailViewController: UICollectionViewController {
         dataSource.apply(snapshot, animatingDifferences: animated)
     }
 
-    private func donateActivity(_ meta: PlexMetadata) {
-        guard !DemoMode.shared.isActive else { return }
-        let activity = MediaActivity.make(
-            ratingKey: ratingKey,
-            mediaType: mediaType,
-            title: meta.title,
-            subtitle: meta.grandparentTitle,
-            summary: meta.summary,
-            thumbPath: meta.thumb ?? meta.grandparentThumb
-        )
-        userActivity = activity
-        activity.becomeCurrent()
-    }
-
     private func createLayout() -> UICollectionViewCompositionalLayout {
         UICollectionViewCompositionalLayout { [weak self] sectionIndex, environment in
             guard let section = self?.dataSource?.sectionIdentifier(for: sectionIndex) else { return nil }
@@ -230,7 +275,11 @@ final class MediaDetailViewController: UICollectionViewController {
             case .links: return DetailLayout.fullWidth(top: 12, environment: environment)
             case .tracks: return DetailLayout.fullWidth(top: 16, environment: environment)
             case .overview: return DetailLayout.fullWidth(top: 20, environment: environment)
+            case .translation: return DetailLayout.fullWidth(top: 0, bottom: Theme.Space.m, environment: environment)
             case .genres: return DetailLayout.fullWidth(top: 16, environment: environment)
+            case .ratings: return DetailLayout.scoreRail(environment)
+            case .whereToWatch: return DetailLayout.rows(top: 12, header: true, environment: environment)
+            case .aliases: return DetailLayout.rows(top: 12, bottom: Theme.Space.m, header: true, environment: environment)
             case .fightCard: return DetailLayout.fightCard(environment)
             case .serverInvite: return DetailLayout.fullWidth(top: Theme.Space.l, environment: environment)
             case .extras: return DetailLayout.landscapeRail(environment)
@@ -245,6 +294,15 @@ final class MediaDetailViewController: UICollectionViewController {
     }
 
     private func configureDataSource() {
+        if discovery != nil {
+            configureDiscoveryDataSource()
+        } else {
+            configurePlexDataSource()
+        }
+        configureSectionHeaders()
+    }
+
+    private func configurePlexDataSource() {
         let heroReg = UICollectionView.CellRegistration<UICollectionViewCell, Item> { [weak self] cell, _, _ in
             guard let self, let model = self.model else { return }
             cell.contentConfiguration = self.heroConfiguration(model)
@@ -266,18 +324,8 @@ final class MediaDetailViewController: UICollectionViewController {
             cell.contentConfiguration = self.tracksConfiguration(model)
         }
         let overviewReg = UICollectionView.CellRegistration<UICollectionViewCell, Item> { [weak self] cell, _, _ in
-            guard let self, let whole = self.model?.item.summary else { return }
-            let summary = self.fightCard == nil ? whole : SportsCardFormat.synopsis(whole)
-            let lines = 4
-            let width = DetailLayout.textWidth(in: self.collectionView.bounds.size)
-            cell.contentConfiguration = DetailOverviewConfiguration(
-                text: summary,
-                collapsedLines: lines,
-                isExpanded: self.isOverviewExpanded,
-                isTruncatable: DetailOverviewConfiguration.needsTruncation(summary, width: width, lines: lines),
-                onToggle: { [weak self] in self?.toggleOverview() },
-                translationKey: self.model?.item.ratingKey.map { "plex.\($0)" }
-            )
+            guard let self, let model = self.model else { return }
+            cell.contentConfiguration = self.overviewConfiguration(model, translationKey: model.item.ratingKey.map { "plex.\($0)" })
         }
         let genresReg = UICollectionView.CellRegistration<UICollectionViewCell, Item> { [weak self] cell, _, _ in
             cell.contentConfiguration = DetailChipsConfiguration(chips: self?.model?.item.genres ?? [])
@@ -304,6 +352,7 @@ final class MediaDetailViewController: UICollectionViewController {
         let communityReg = UICollectionView.CellRegistration<UICollectionViewCell, TraktCommunityDetailBlock.Item> { [weak self] cell, _, item in
             self?.community.configure(cell, item: item)
         }
+        let emptyReg = Self.emptyRegistration()
 
         let segmentReg = UICollectionView.CellRegistration<FightSegmentCell, FightSegmentHeading> { cell, _, heading in cell.show(heading) }
         let boutReg = UICollectionView.CellRegistration<FightBoutCell, FightCardSheet.Bout> { cell, _, bout in cell.show(bout) }
@@ -333,26 +382,44 @@ final class MediaDetailViewController: UICollectionViewController {
             case .bout(let bout): return cv.dequeueConfiguredReusableCell(using: boutReg, for: indexPath, item: bout)
             case .fightWords(let words): return cv.dequeueConfiguredReusableCell(using: wordsReg, for: indexPath, item: words)
             case .serverInvite(let invite): return cv.dequeueConfiguredReusableCell(using: inviteReg, for: indexPath, item: invite)
+            case .discoveryTranslation, .discoveryScore, .discoveryWatch, .discoveryAliases, .discoveryCast, .discoveryRelated:
+                return cv.dequeueConfiguredReusableCell(using: emptyReg, for: indexPath, item: item)
             }
         }
+    }
 
+    /// A cell for the items of the other origin, which a page never emits but its provider must still answer.
+    static func emptyRegistration() -> UICollectionView.CellRegistration<UICollectionViewCell, Item> {
+        UICollectionView.CellRegistration<UICollectionViewCell, Item> { cell, _, _ in
+            cell.contentConfiguration = nil
+        }
+    }
+
+    private func configureSectionHeaders() {
         let headerReg = UICollectionView.SupplementaryRegistration<UICollectionViewCell>(elementKind: UICollectionView.elementKindSectionHeader) { [weak self] cell, _, indexPath in
-            guard let section = self?.dataSource?.sectionIdentifier(for: indexPath.section) else { return }
-            var config = SectionHeaderConfiguration()
-            switch section {
-            case .fightCard: config.title = SportsCardFormat.cardTitle
-            case .extras: config.title = DetailExtras.title
-            case .cast: config.title = String(localized: "Cast & Crew")
-            case .details: config.title = String(localized: "Details")
-            case .related: config.title = String(localized: "More Like This")
-            case .communityOverview, .communityComments, .communityActions: config.title = TraktCommunityCopy.title
-            default: break
-            }
-            cell.contentConfiguration = config
+            guard let self, let section = self.dataSource?.sectionIdentifier(for: indexPath.section) else { return }
+            cell.contentConfiguration = self.sectionHeaderConfiguration(section)
         }
         dataSource.supplementaryViewProvider = { cv, _, indexPath in
             cv.dequeueConfiguredReusableSupplementary(using: headerReg, for: indexPath)
         }
+    }
+
+    private func sectionHeaderConfiguration(_ section: Section) -> SectionHeaderConfiguration {
+        var config = SectionHeaderConfiguration()
+        switch section {
+        case .fightCard: config.title = SportsCardFormat.cardTitle
+        case .extras: config.title = DetailExtras.title
+        case .cast: config.title = discovery == nil ? String(localized: "Cast & Crew") : DiscoveryCopy.cast
+        case .details: config.title = String(localized: "Details")
+        case .related: config.title = discovery == nil ? String(localized: "More Like This") : DiscoveryCopy.relatedOnTrakt
+        case .communityOverview, .communityComments, .communityActions: config.title = TraktCommunityCopy.title
+        case .ratings: config.title = DiscoveryCopy.ratings
+        case .whereToWatch: config.title = DiscoveryCopy.whereToWatch
+        case .aliases: config.title = String(localized: "Also Known As")
+        default: break
+        }
+        return config
     }
 
     private func heroConfiguration(_ model: MovieDetailModel) -> DetailHeroConfiguration {
@@ -364,6 +431,21 @@ final class MediaDetailViewController: UICollectionViewController {
             badges: info.badges,
             minimumHeight: hero.minimumHeroCellHeight,
             accessibilityText: info.accessibilityText
+        )
+    }
+
+    func overviewConfiguration(_ model: MovieDetailModel, translationKey: String?) -> DetailOverviewConfiguration {
+        let whole = model.item.summary ?? ""
+        let summary = fightCard == nil ? whole : SportsCardFormat.synopsis(whole)
+        let lines = 4
+        let width = DetailLayout.textWidth(in: collectionView.bounds.size)
+        return DetailOverviewConfiguration(
+            text: summary,
+            collapsedLines: lines,
+            isExpanded: isOverviewExpanded,
+            isTruncatable: DetailOverviewConfiguration.needsTruncation(summary, width: width, lines: lines),
+            onToggle: { [weak self] in self?.toggleOverview() },
+            translationKey: translationKey
         )
     }
 
@@ -425,6 +507,10 @@ final class MediaDetailViewController: UICollectionViewController {
     }
 
     func loadData() {
+        if let discovery {
+            loadDiscovery(discovery)
+            return
+        }
         loadTask?.cancel()
         if model == nil {
             showDetailSkeleton(.title, heroRatio: heroRatio)
@@ -537,11 +623,15 @@ final class MediaDetailViewController: UICollectionViewController {
         }
     }
 
-    private func showLoadError(message: String) {
+    func showLoadError(message: String) {
         showDetailLoadError(title: String(localized: "Couldn\u{2019}t Load"), message: message) { [weak self] in self?.loadData() }
     }
 
-    private func applySnapshot(animated: Bool = false) async {
+    func applySnapshot(animated: Bool = false) async {
+        if discovery != nil {
+            await applyDiscoverySnapshot(animated: animated)
+            return
+        }
         guard let model else { return }
         var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
 
@@ -655,7 +745,7 @@ final class MediaDetailViewController: UICollectionViewController {
     }
 
     /// The Community sections, each only when it has something to show.
-    private func appendCommunity(to snapshot: inout NSDiffableDataSourceSnapshot<Section, Item>) {
+    func appendCommunity(to snapshot: inout NSDiffableDataSourceSnapshot<Section, Item>) {
         let parts: [(Section, TraktCommunityDetailBlock.Part)] = [(.communityOverview, .overview), (.communityComments, .comments), (.communityActions, .actions)]
         for (section, part) in parts {
             let items = community.items(in: part)
@@ -682,6 +772,10 @@ final class MediaDetailViewController: UICollectionViewController {
         case .bout(let bout): return !bout.tape.isEmpty
         case .castMember(let role): return PersonFilmography.canOpen(role)
         case .community(let item): return community.canSelect(item)
+        case .discoveryScore(let source): return discoveryScoreIsSelectable(source)
+        case .discoveryCast(let member): return member.id > 0
+        case .discoveryWatch(let watch): return watch.url != nil
+        case .discoveryRelated: return true
         default: return false
         }
     }
@@ -703,6 +797,14 @@ final class MediaDetailViewController: UICollectionViewController {
             openTape(bout)
         case .community(let item):
             community.didSelect(item)
+        case .discoveryScore(let source):
+            openDiscoveryScore(source)
+        case .discoveryCast(let member):
+            openDiscoveryPerson(member)
+        case .discoveryWatch(let watch):
+            openDiscoveryWatch(watch)
+        case .discoveryRelated(let item):
+            DiscoveryActions.open(item, api: api, from: self)
         default:
             break
         }
@@ -720,6 +822,12 @@ final class MediaDetailViewController: UICollectionViewController {
     ) -> UIContextMenuConfiguration? {
         if let indexPath = indexPaths.first, case .community(let item) = dataSource.itemIdentifier(for: indexPath) {
             return community.contextMenu(for: item)
+        }
+        if let indexPath = indexPaths.first, case .discoveryRelated(let item) = dataSource.itemIdentifier(for: indexPath) {
+            return UIContextMenuConfiguration(actionProvider: { [weak self] _ in
+                guard let self else { return nil }
+                return DiscoveryActions.menu(for: item, api: api, host: self)
+            })
         }
         guard let indexPath = indexPaths.first, let related = related(at: indexPath) else { return nil }
         return UIContextMenuConfiguration(actionProvider: { [weak self] _ in
@@ -778,7 +886,7 @@ final class MediaDetailViewController: UICollectionViewController {
         coordinator.present(from: self)
     }
 
-    private func playbackMetadata(_ model: MovieDetailModel) -> PlayerCoordinator.Metadata {
+    func playbackMetadata(_ model: MovieDetailModel) -> PlayerCoordinator.Metadata {
         let metadata = model.item
         return PlayerCoordinator.Metadata(
             title: metadata.title,
@@ -790,34 +898,34 @@ final class MediaDetailViewController: UICollectionViewController {
         )
     }
 
-    /// Instant Start: with the page open and Play on it, the title is made ready in the tracks chosen here, the way `play()`
-    /// will ask for it. Not for a downloaded title, a page shown from a download, or once the viewer has already played from
-    /// this page and come back.
-    func warmPlay() {
-        guard loadedFromServer, playerCoordinator == nil, viewIfLoaded?.window != nil, let model,
-              DownloadManager.shared.offlineAsset(for: ratingKey) == nil else { return }
-        PlaybackWarmUp.shared.warm(api: api, request: PlaybackRequest(
-            ratingKey: ratingKey,
-            mediaType: mediaType,
-            showRatingKey: model.showKey,
-            seasonRatingKey: model.seasonKey,
-            resumePosition: model.resumePosition(offlineResumeSecs: nil),
-            metadata: playbackMetadata(model),
-            selectedSubtitleId: selectedSubtitleId,
-            selectedAudioStreamId: selectedAudioTrackId,
-            serverStart: .resume
-        ), intent: .poised)
-    }
-
     /// The hero's play control keeps the navigation bar where the bars run across the screen; down a side edge its place at
-    /// the foot of the bar holds a plain item that the system can draw there.
-    private func updateBarChrome() {
+    /// the foot of the bar holds a plain item that the system can draw there. A discovery title's bar carries its request
+    /// state instead of Play, always, and its foot item matches.
+    func updateBarChrome() {
+        if discovery != nil {
+            let state = discoveryRequestState
+            let symbol = UIImage(systemName: state.symbol)
+            discoveryBarItem.title = state.title
+            discoveryBarItem.image = symbol
+            discoveryBarItem.accessibilityLabel = state.title
+            footPlayItem.title = state.title
+            footPlayItem.image = symbol
+            hero.chrome.setPlay(label: state.title, available: false)
+            let vertical = VerticalBar.isPresent(in: traitCollection)
+            navigationItem.rightBarButtonItems = vertical ? [moreItem] : [discoveryBarItem, moreItem]
+            VerticalBar.show(vertical ? [footPlayItem] : nil, on: self)
+            return
+        }
         let vertical = VerticalBar.isPresent(in: traitCollection)
         navigationItem.rightBarButtonItems = vertical ? [moreItem] : [hero.chrome.playItem, moreItem]
         VerticalBar.show(vertical ? [footPlayItem] : nil, on: self)
     }
 
     func play() {
+        if discovery != nil {
+            requestOrPlay()
+            return
+        }
         guard let model else { return }
         let meta = playbackMetadata(model)
         let offlineAsset = DownloadManager.shared.offlineAsset(for: ratingKey)
@@ -838,99 +946,5 @@ final class MediaDetailViewController: UICollectionViewController {
         )
         self.playerCoordinator = coordinator
         coordinator.present(from: self)
-    }
-
-    func toggleWatched() {
-        guard let model else { return }
-        let wasWatched = model.item.isWatched
-        Task { [weak self] in
-            guard let self else { return }
-            do {
-                try await WatchedService.setWatched(!wasWatched, ratingKey: ratingKey, api: api)
-                loadData()
-            } catch {
-                Haptics.error()
-            }
-        }
-    }
-
-    private func moreMenu() -> UIMenu {
-        UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] completion in
-            guard let self, loadedFromServer, let item = model?.item, item.isPlaylistable else {
-                completion([])
-                return
-            }
-            Task { @MainActor in
-                var goes = [UIMenuElement]()
-                if let share = WatchCardScreens.action(WatchCardOrigin(item: item), api: api, host: self) {
-                    goes.append(share)
-                }
-                var saves = [UIMenuElement]()
-                saves.append(PlaylistMenu.addMenu(for: [item], api: api, host: self))
-                if let watchlist = WatchlistMenu.element(for: item, api: api, host: self) {
-                    saves.append(watchlist)
-                }
-                var watches = [UIMenuElement]()
-                if let checkIn = TraktPhoneActions.checkInAction(ratingKey: ratingKey, mediaType: mediaType, durationSecs: item.durationSecs, api: api, host: self) {
-                    watches.append(checkIn)
-                }
-                var manage = [UIMenuElement]()
-                manage.append(IncompatibleMenuAction.action(for: item, api: api, host: self) { [weak self] in self?.loadData() })
-                if let menu = ManageMenus.itemMenu(for: item, api: api, host: self, reload: { [weak self] in self?.loadData() }) {
-                    manage.append(menu)
-                }
-                if let copies = await copiesMenu(for: item) {
-                    manage.append(copies)
-                }
-                completion(MenuSections.sections([goes, saves, watches, manage]))
-            }
-        }])
-    }
-
-    /// The other copies of this title on the server, each opening its own page.
-    private func copiesMenu(for item: PlexMetadata) async -> UIMenu? {
-        let copies = await LibraryDuplicates.copies(of: item, api: api)
-        guard !copies.isEmpty else { return nil }
-        let actions = copies.map { copy in
-            UIAction(title: LibraryDuplicates.label(of: copy), image: UIImage(systemName: "square.on.square")) { [weak self] _ in
-                guard let self, let key = copy.ratingKey else { return }
-                let route = DetailRoute.item(ratingKey: key, mediaType: copy.mediaType, showRatingKey: nil, seasonRatingKey: nil)
-                navigationController?.pushViewController(DetailRouter.viewController(for: route, api: api), animated: true)
-            }
-        }
-        return UIMenu(title: LibraryDuplicates.otherCopiesTitle, image: UIImage(systemName: "square.on.square"), children: actions)
-    }
-
-    private func openCollection(named name: String) {
-        CollectionScreens.open(named: name, sectionId: model?.item.librarySectionID.map(String.init), api: api, from: self)
-    }
-
-    func rate(from source: UIView? = nil) {
-        guard let model, loadedFromServer else { return }
-        rating.present(
-            from: self,
-            source: source ?? view,
-            title: model.item.title,
-            served: model.userRating
-        )
-    }
-
-    private func goToNextEpisode() {
-        guard let parentKey = model?.seasonKey else { return }
-        Task { [weak self] in
-            guard let self else { return }
-            do {
-                guard let next = try await MovieDetailLoader.nextEpisode(after: ratingKey, inSeason: parentKey, api: api),
-                      let route = model?.nextEpisodeRoute(next) else { return }
-                navigationController?.pushViewController(DetailRouter.viewController(for: route, api: api), animated: true)
-            } catch {
-                MidgarLog.error("Next episode lookup failed ratingKey=\(ratingKey): \(error.localizedDescription)", category: .networking)
-            }
-        }
-    }
-
-    private func navigateToShow() {
-        guard let route = model?.showRoute else { return }
-        navigationController?.pushViewController(DetailRouter.viewController(for: route, api: api), animated: true)
     }
 }

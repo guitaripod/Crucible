@@ -2,7 +2,7 @@ import CrucibleCore
 @preconcurrency import UIKit
 
 extension ShowDetailViewController: CommandHandling, MediaScreen {
-    var mediaRoute: (ratingKey: String, mediaType: String) { (showRatingKey, "show") }
+    var mediaRoute: (ratingKey: String, mediaType: String)? { (showRatingKey, "show") }
 
     func canPerform(_ command: AppCommand) -> Bool {
         switch command {

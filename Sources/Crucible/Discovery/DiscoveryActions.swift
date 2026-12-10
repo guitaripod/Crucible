@@ -98,7 +98,7 @@ enum DiscoveryActions {
     }
 
     /// Opens a Discover title where it belongs: a title the library has goes straight to Crucible's own detail page,
-    /// while a title the library lacks opens the Discover page that asks Seerr for it.
+    /// while a title the library lacks opens the same page filled from Trakt, which asks Seerr for it.
     static func open(_ item: DiscoveryItem, api: APIClient, from host: UIViewController) {
         let cached = DiscoveryAvailabilityBook.shared.cached(for: item)
         if let ratingKey = cached?.ratingKey {
@@ -113,7 +113,7 @@ enum DiscoveryActions {
                 if let ratingKey = resolved.ratingKey {
                     await openInCrucible(item, ratingKey: ratingKey, api: api, from: host)
                 } else {
-                    host.navigationController?.pushViewController(DiscoveryDetailViewController(api: api, item: item), animated: true)
+                    host.navigationController?.pushViewController(MediaDetailViewController(api: api, discovery: item), animated: true)
                 }
             }
         }
@@ -121,7 +121,7 @@ enum DiscoveryActions {
 
     private static func openInCrucible(_ item: DiscoveryItem, ratingKey: String, api: APIClient, from host: UIViewController) async {
         guard let local = try? await api.requestContainer(.metadata(ratingKey: ratingKey)).Metadata?.first else {
-            host.navigationController?.pushViewController(DiscoveryDetailViewController(api: api, item: item), animated: true)
+            host.navigationController?.pushViewController(MediaDetailViewController(api: api, discovery: item), animated: true)
             return
         }
         HomeMediaActions.openDetail(local, api: api, from: host.navigationController)
