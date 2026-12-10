@@ -400,11 +400,24 @@ enum DetailMapping {
         return card
     }
 
-    static func related(_ items: [PlexMetadata]) -> [CardItem] {
-        items.map { item in
-            var card = TitleCards.card(item)
-            card.id = "related.\(item.id)"
-            return card
+    /// One card per "More Like This" title, server or Trakt: a server title keeps its own card, progress and link; a Trakt
+    /// title gets Discover's card with its score and where it stands, and the Plex page's link when the server holds it.
+    static func related(_ titles: [RelatedTitle], availability: (DiscoveryItem) -> DiscoveryAvailability) -> [CardItem] {
+        titles.map { title in
+            switch title.source {
+            case .server(let item):
+                var card = TitleCards.card(item)
+                card.id = title.cardID
+                return card
+            case .trakt(let item):
+                let state = availability(item)
+                var card = DiscoverCards.card(for: item, availability: state)
+                card.id = title.cardID
+                if let ratingKey = state.ratingKey {
+                    card.link = DeepLink.item(ratingKey: ratingKey, mediaType: item.kind.plexType).url
+                }
+                return card
+            }
         }
     }
 

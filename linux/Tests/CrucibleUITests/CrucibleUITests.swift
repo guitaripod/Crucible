@@ -235,6 +235,31 @@ final class SolidView: View {
         shelf.removeFromSuperview()
     }
 
+    @Test func aMoreLikeThisShelfKeepsItsFocusedCardWhenTraktTitlesArrive() throws {
+        let shelf = ShelfView(header: SectionHeader(title: "More Like This"), style: .discoverPoster)
+        shelf.wraps = true
+        shelf.setItems((0..<6).map { CardItem(id: "related.\($0)", title: "Title \($0)") })
+        window.contentView.addSubview(shelf)
+        shelf.frame = Rect(x: 0, y: 0, width: 1280, height: shelf.height(for: 1280))
+        window.render()
+        window.focus.setVisible(true)
+        window.focus.focus(shelf.card(for: "related.2"), animated: false)
+        let focused = try #require(window.focusedView)
+        #expect(shelf.seeAllButton == nil, "six cards fit the first two lines")
+        shelf.setItems(shelf.items + (0..<9).map { CardItem(id: "related.trakt.\($0)", title: "Trakt Title \($0)") })
+        shelf.frame = Rect(x: 0, y: 0, width: 1280, height: shelf.height(for: 1280))
+        window.render()
+        #expect(window.focusedView === focused, "appending Trakt titles keeps the view and the focus of a server title")
+        #expect(shelf.card(for: "related.2") === focused)
+        let button = try #require(shelf.seeAllButton as? ButtonView)
+        #expect(button.title == "Show All")
+        button.onPress?()
+        window.render()
+        #expect((shelf.seeAllButton as? ButtonView)?.title == "Show Less")
+        #expect(window.focusedView === focused, "opening the shelf does not take the focus")
+        shelf.removeFromSuperview()
+    }
+
     @Test func genreTilesFillTheWidthInLinesInsteadOfScrollingSideways() {
         let grid = GradientTileGridView()
         grid.setTiles((0..<30).map { GradientTileGridView.Tile(id: "\($0)", title: "Genre \($0)", top: .white, bottom: .black) })

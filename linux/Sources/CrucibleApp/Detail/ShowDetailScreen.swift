@@ -37,7 +37,7 @@ final class ShowDetailScreen: DetailScreen {
     private let episodesLoading = SkeletonShelfView(style: .episode)
     private let episodesFailed = SeasonMessageView()
     private let cast = ShelfView(header: SectionHeader(title: String(localized: "Cast & Crew")), style: .person)
-    private let related = ShelfView(header: SectionHeader(title: String(localized: "More Like This")), style: .poster)
+    private lazy var related = DetailRelatedRail(api: api, host: self)
     private lazy var rating = RatingSaver(
         api: api,
         ratingKey: showKey,
@@ -84,20 +84,11 @@ final class ShowDetailScreen: DetailScreen {
         cast.wraps = true
         episodes.wraps = true
         episodes.collapsedLines = nil
-        related.wraps = true
         cast.onActivate = { [weak self] card in
             guard let self, let person = self.person(card.id) else { return }
             self.openPerson(person)
         }
         cast.onContextMenu = { [weak self] card, point in self?.presentPersonMenu(card, at: point) }
-        related.onActivate = { [weak self] card in
-            guard let self, let item = self.model?.related.first(where: { "related.\($0.id)" == card.id }) else { return }
-            self.push(.related(item))
-        }
-        related.onContextMenu = { [weak self] card, point in
-            guard let self, let item = self.model?.related.first(where: { "related.\($0.id)" == card.id }) else { return }
-            ItemActions.present(for: item, api: self.api, at: point, in: self) { [weak self] in self?.reload() }
-        }
         episodes.onToggleWatched = { [weak self] card in
             guard let self, let episode = self.episode(card.id) else { return }
             self.markWatched(!card.isWatched, ratingKey: episode.id)
@@ -108,16 +99,17 @@ final class ShowDetailScreen: DetailScreen {
             self.rootView?.play(item: episode, api: self.api)
             return true
         }
-        related.onPlay = { [weak self] card in
-            guard let self, let item = self.model?.related.first(where: { "related.\($0.id)" == card.id }) else { return false }
-            return ItemActions.playPause(item, api: self.api, from: self)
-        }
         episodeList.onPlay = episodes.onPlay
     }
 
     /// Play/Pause with no episode under focus plays Up Next, as the show's Play button does.
     override func playFromKey() {
         playUpNext()
+    }
+
+    override func screenWillDisappear() {
+        related.cancel()
+        super.screenWillDisappear()
     }
 
     override func fetch() async {
@@ -141,6 +133,8 @@ final class ShowDetailScreen: DetailScreen {
             loadingSeasonKey = nil
             let (kept, follow) = Self.keepingGaps(of: self.model, in: model)
             self.model = kept
+            related.show(page: kept.show, server: kept.related)
+            related.load(page: kept.show)
             rating.loaded()
             community.titleName = kept.show.title
             rebuild()
@@ -197,7 +191,6 @@ final class ShowDetailScreen: DetailScreen {
         episodeList.setItems(cards)
         let roles = MovieDetailModel(item: model.show).castAndCrew
         cast.setItems(roles.enumerated().map { DetailMapping.person($1, index: $0) })
-        related.setItems(DetailMapping.related(model.related))
         var sections: [View] = []
         if Self.offersSeasonPicker(model) { sections.append(seasons) }
         if model.selectedSeason != nil || model.selectedMissingSeason != nil {
@@ -217,7 +210,7 @@ final class ShowDetailScreen: DetailScreen {
         }
         if !roles.isEmpty { sections.append(cast) }
         sections += community.views
-        if !model.related.isEmpty { sections.append(related) }
+        sections.append(related.view)
         present(hero: DetailMapping.hero(model.heroInfo(trakt: scores), progress: nil), artwork: model.heroArtwork,
                 synopsis: model.hasSummary ? model.show.summary : nil, synopsisTitle: model.show.title, actions: actions(for: model), sections: sections)
     }

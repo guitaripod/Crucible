@@ -25,7 +25,7 @@ final class MediaDetailScreen: DetailScreen {
     private lazy var scores: [TraktScore] = TraktScores.shared.cached(ratingKey: ratingKey)
     private let extras = ShelfView(header: SectionHeader(title: String(localized: "Extras")), style: .episode)
     private let cast = ShelfView(header: SectionHeader(title: String(localized: "Cast & Crew")), style: .person)
-    private let related = ShelfView(header: SectionHeader(title: String(localized: "More Like This")), style: .poster)
+    private lazy var related = DetailRelatedRail(api: api, host: self)
     private let fightCard = FightCardView()
     private var card: SportsCardAnswer?
     private var cardTask: Task<Void, Never>?
@@ -48,28 +48,15 @@ final class MediaDetailScreen: DetailScreen {
         }
         cast.wraps = true
         extras.wraps = true
-        related.wraps = true
         cast.onActivate = { [weak self] card in
             guard let self, let person = self.person(card.id) else { return }
             self.openPerson(person)
         }
         cast.onContextMenu = { [weak self] card, point in self?.presentPersonMenu(card, at: point) }
-        related.onActivate = { [weak self] card in
-            guard let self, let item = self.model?.related.first(where: { "related.\($0.id)" == card.id }) else { return }
-            self.push(.related(item))
-        }
-        related.onContextMenu = { [weak self] card, point in
-            guard let self, let item = self.model?.related.first(where: { "related.\($0.id)" == card.id }) else { return }
-            ItemActions.present(for: item, api: self.api, at: point, in: self) { [weak self] in self?.reload() }
-        }
         extras.onPlay = { [weak self] card in
             guard let self, let extra = self.model?.extras.first(where: { "extra.\($0.id)" == card.id }) else { return false }
             self.rootView?.play(item: extra, api: self.api, from: 0)
             return true
-        }
-        related.onPlay = { [weak self] card in
-            guard let self, let item = self.model?.related.first(where: { "related.\($0.id)" == card.id }) else { return false }
-            return ItemActions.playPause(item, api: self.api, from: self)
         }
         community.onReshape = { [weak self] in self?.rebuild() }
         fightCard.onOpen = { [weak self] bout in self?.presentTape(bout) }
@@ -78,6 +65,11 @@ final class MediaDetailScreen: DetailScreen {
 
     override func playFromKey() {
         play(from: nil)
+    }
+
+    override func screenWillDisappear() {
+        related.cancel()
+        super.screenWillDisappear()
     }
 
     override func fetch() async {
@@ -102,6 +94,8 @@ final class MediaDetailScreen: DetailScreen {
 
     private func adopt(_ loaded: MovieDetailModel) {
         model = loaded
+        related.show(page: loaded.item, server: loaded.related)
+        if loaded.item.mediaType == "movie" { related.load(page: loaded.item) }
         rating.loaded()
         let remembered = loaded.isEpisode ? ShowTrackMemory.languages(forShow: loaded.showKey, server: ServerBootstrap.savedMachineIdentifier) : nil
         let tracks = loaded.reconciledTracks(audioId: audioID, subtitleId: subtitleID, viewerPicked: tracksPicked, remembered: remembered,
@@ -127,7 +121,6 @@ final class MediaDetailScreen: DetailScreen {
                      placeholderSymbol: "film")
         })
         cast.setItems(model.castAndCrew.enumerated().map { DetailMapping.person($1, index: $0) })
-        related.setItems(DetailMapping.related(model.related))
         information.facts = DetailMapping.facts(model.facts, genres: item.genres)
         var sections: [View] = []
         if let card {
@@ -137,7 +130,7 @@ final class MediaDetailScreen: DetailScreen {
         if !model.extras.isEmpty { sections.append(extras) }
         if !model.castAndCrew.isEmpty { sections.append(cast) }
         sections += community.views
-        if !model.related.isEmpty { sections.append(related) }
+        sections.append(related.view)
         if !information.facts.isEmpty { sections.append(information) }
         present(hero: DetailMapping.hero(model.heroInfo(trakt: scores), progress: model.hasProgress ? model.progress.fraction : nil), artwork: model.heroArtwork,
                 synopsis: model.hasSummary ? synopsisText(item.summary) : nil, synopsisTitle: item.title, actions: actions(for: model), sections: sections)
