@@ -54,20 +54,19 @@ Availability comes from Seerr: the media map when the viewer may read it, then p
 
 ## 4. The title page
 
-A discovery title the library does not have opens a page of its own; a title the library has never reaches it. The feed, search, browse, person and related taps ask where the title stands first, and a title on the server goes straight to Crucible's own detail page, as a show with new missing episodes does, so there is one page and one clear action rather than a Discover page that repeats the server's buttons. Backdrop hero, poster, title, tagline, meta line, genres, Trakt score with votes, then:
+A discovery title the library does not have opens Crucible's own `MediaDetailViewController` filled from Trakt: the same backdrop hero, scroll behaviour and navigation chrome as a server title's page, with **Request** in place of Play and the sections below filled from Trakt. A title the library has never reaches this page: the feed, search, browse, person and related taps ask where the title stands first, and a title on the server goes straight to Crucible's own Plex page, so the library page is never replaced by a Trakt-flavoured duplicate. Backdrop hero, title, tagline, meta line, genres, Trakt score with votes, then:
 
-1. **Actions**: Open in Crucible when the viewer's library has the title, which opens Crucible's own detail page (the page a show with missing episodes uses) instead of a second Discover page; otherwise Request, or the state with its progress. Then the Watchlist toggle, the Trailer when Trakt has one, and More (Open on Trakt, Share, Not Interested).
-2. **Overview** and facts: runtime, certification, country, language, network, first aired, status, studios and the title in the viewer's language when Trakt sends them.
+1. **Actions**: Request, or the state with its progress; **Open in Crucible** when the viewer's library has the title, which opens the Plex page. The Trakt watchlist toggles from the bookmark; More holds Open on Trakt, Share, Not Interested and the Trailer.
+2. **Overview** and genres, with the title and story Trakt sends in the viewer's language when they differ from the original.
 3. **Ratings**: Trakt, IMDb, TMDB, Rotten Tomatoes, Metacritic, Letterboxd and MyAnimeList from `/ratings?extended=all`, each labelled, with the Trakt distribution on tap.
-4. **Community**: Trakt score, how many watch, play and list it, who is watching now, what people praise and criticise, and the top three comments; **See All** opens the existing comments screen on the Trakt subject. This reuses `TraktCommunityScreens`, including its Pro rules.
-5. **Cast**: the first ten people with headshots; tapping one opens a person page with biography and a filmography of movies and shows, marked where they are on the server.
-6. **Where to Watch**: when Trakt grants Limited Access, streaming sources for the viewer's country with deep links, each labelled and marked for the services in the viewer's list. When the call is refused the section is absent, never an error.
-7. **Related on Trakt**: a rail of what Trakt relates, on-server first, each opening another discovery page.
-8. **Trailer** opens in the YouTube app or Safari.
+4. **Cast**: the first ten people with headshots; tapping one opens a person page with biography and a filmography of movies and shows, marked where they are on the server.
+5. **Community**: Trakt score, how many watch, play and list it, who is watching now, what people praise and criticise, and the top three comments; **See All** opens the existing comments screen on the Trakt subject. This reuses `TraktCommunityScreens`, including its Pro rules.
+6. **Details**: runtime, certification, country, language, network, released or first aired, airs, status and studios, each row left out when Trakt has nothing.
+7. **Where to Watch**: when Trakt grants Limited Access, streaming sources for the viewer's country with their marks and deep links. When the call is refused the section is absent, never an error.
+8. **Also Known As**: the title's other names, in one horizontal chips row.
+9. **Related on Trakt**: a rail of what Trakt relates, each opening its own title page (the Plex page when the library has it).
 
-Shows add **Seasons and where they stand**: every season with its episode count and Seerr state, selectable in the request sheet.
-
-The page loads in parts: identity and actions first, then the rest as it arrives, each part hiding itself when Trakt has nothing. Pull to refresh reloads it.
+The page loads in parts: identity and actions first, then the rest as it arrives, each part hiding itself when Trakt has nothing. It has no hero of its own, no pull-to-refresh and no availability badge: the primary button and the bar item carry the request state, and Refresh reloads from the menu or with Ctrl+R. A discovery show is a show-level page with cast, community, details, where to watch and related, but no season rail; the request sheet still lists its seasons.
 
 ## 5. Requesting
 
@@ -120,6 +119,8 @@ Core, in `Sources/CrucibleCore/Features/Discovery/`:
 - `DiscoveryStore.swift`: feed cache, chart paging, recommendations, related, search, detail, person, watchlist membership and toggles, not interested.
 - `DiscoveryAvailability.swift`: the Seerr media map and per-title resolution, Plex TMDB matching, the cache and its notification.
 - `DiscoveryCopy.swift`: every new English string, with comments.
+- `DiscoveryPlexItem.swift`: Trakt's title dressed in Plex's shape, so the shared detail page's model and section gates keep working without Plex's network, artwork or watch state.
+- `DiscoveryDetailModel.swift`: the discovery page's hero words, Details rows, translation and trailer, plus the community subject and the merge of the server's availability with Seerr's.
 
 Linux, in `linux/Sources/CrucibleApp/Discover/`: `DiscoverScreen.swift` (feed), `DiscoverChrome.swift`, `DiscoverShelves.swift`, `DiscoverCards.swift`, `DiscoverAvailabilityLoader.swift`, `DiscoverActions.swift`, `DiscoverDetailScreen.swift` (Crucible's shared detail filled from Trakt) with `DiscoverDetailSections.swift`, `DiscoverSearchScreen.swift`, `DiscoverSearchRecents.swift`, `DiscoverGridScreen.swift`, `DiscoverFilterScreen.swift`, `DiscoverPersonScreen.swift`, `DiscoverRequestScreen.swift`.
 
@@ -130,11 +131,12 @@ App, in `Sources/Crucible/Discovery/`:
 - `DiscoveryStyle.swift`: the palette, fonts, buttons and badges.
 - `DiscoveryActions.swift`: menus, request, watchlist, share, play on Plex and open on Trakt.
 - `DiscoveryFilterSheet.swift`: the filter sheet.
-- `DiscoveryDetailViewController.swift`: the title page.
 - `DiscoveryRequestSheet.swift`: the Seerr request sheet.
 - `DiscoveryPersonViewController.swift`: a Trakt person.
 - `DiscoverySearchViewController.swift`: search.
 - `DiscoveryBrowseViewController.swift`: a chart's see-all grid.
+
+The title page itself is `Detail/MediaDetailViewController.swift`, with its discovery loading, snapshot, actions and menu in `Detail/MediaDetailViewController+Discovery.swift`.
 
 Integration: `TabBarController` (a `discover` tab), `SidebarOutline` (`.discover`, after Home), `CrucibleSidebar` (Trakt purple for the row), `AppCommand` (Go › Discover, ⌘5), and `APIEndpoint.search` carrying `includeGuids=1`.
 
