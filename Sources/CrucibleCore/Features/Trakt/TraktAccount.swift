@@ -146,6 +146,7 @@ package final class TraktAccount {
     /// Stores the token a sign-in produced and reads who it belongs to.
     package func connect(with token: TraktToken) async {
         DiscoveryStore.shared.forgetAll()
+        RelatedTitlesStore.shared.forgetAll()
         await tokens.save(token)
         MidgarLog.notice("Trakt connected", category: .trakt)
         set(.connected(nil))
@@ -164,6 +165,7 @@ package final class TraktAccount {
     /// Forgets the token, the account, the matches and the queue, without telling Trakt (the Plex account signed out).
     package func forgetEverything() async {
         DiscoveryStore.shared.forgetAll()
+        RelatedTitlesStore.shared.forgetAll()
         await tokens.clear()
         defaults.removeObject(forKey: profileKey)
         defaults.removeObject(forKey: choicesKey)
@@ -176,6 +178,7 @@ package final class TraktAccount {
     /// Forgets the Trakt link of every Plex account and Home profile on this device, for a Plex sign-out.
     package func forgetEveryProfile() async {
         DiscoveryStore.shared.forgetAll()
+        RelatedTitlesStore.shared.forgetAll()
         let prefixes = ["trakt.profile.", "trakt.choices."]
         let owners = Set(defaults.dictionaryRepresentation().keys.compactMap { key in
             prefixes.first(where: key.hasPrefix).map { String(key.dropFirst($0.count)) }

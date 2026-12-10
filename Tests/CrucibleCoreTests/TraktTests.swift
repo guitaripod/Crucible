@@ -409,6 +409,73 @@ struct TraktResolverTests {
         #expect(await resolver.resolve(ratingKey: "1", server: "s", api: TraktFixtures.api) == .unknown)
         #expect(resolver.unmatchedTitles.isEmpty)
     }
+
+    @Test func aLoadedMovieIsMatchedWithoutFetchingItAgain() async {
+        let calls = Calls()
+        let lookup = TraktResolver.Lookup(
+            search: { id, kind in
+                calls.add("search \(id.pathType)/\(id.pathValue) \(kind.rawValue)")
+                let json = #"[{"type":"movie","movie":{"title":"Halcyon","ids":{"trakt":9,"imdb":"tt100","tmdb":5}}}]"#
+                return try JSONDecoder().decode([TraktSearchResult].self, from: Data(json.utf8))
+            },
+            episode: { _, _, _ in
+                calls.add("episode")
+                throw TraktError.notFound
+            },
+            plexItem: { key, _ in
+                calls.add("plex \(key)")
+                return nil
+            }
+        )
+        let resolver = TraktResolver(lookup: lookup, storage: nil)
+        let item = TraktFixtures.plexItem(#"{"ratingKey":"1","type":"movie","title":"Halcyon","Guid":[{"id":"imdb://tt100"}]}"#)
+        let result = await resolver.resolve(item: item, server: "s", api: TraktFixtures.api)
+        #expect(result == .found(TraktTarget(kind: .movie, ids: TraktIDs(trakt: 9, imdb: "tt100", tmdb: 5))))
+        #expect(calls.all == ["search imdb/tt100 movie"])
+    }
+
+    @Test func aMatchStoredForTheRatingKeyIsReusedForTheLoadedItem() async {
+        let calls = Calls()
+        let movie = #"{"ratingKey":"1","type":"movie","title":"Halcyon","Guid":[{"id":"imdb://tt100"}]}"#
+        let lookup = TraktResolver.Lookup(
+            search: { id, kind in
+                calls.add("search \(id.pathType)/\(id.pathValue) \(kind.rawValue)")
+                let json = #"[{"type":"movie","movie":{"ids":{"trakt":9,"imdb":"tt100"}}}]"#
+                return try JSONDecoder().decode([TraktSearchResult].self, from: Data(json.utf8))
+            },
+            episode: { _, _, _ in throw TraktError.notFound },
+            plexItem: { key, _ in
+                calls.add("plex \(key)")
+                return TraktFixtures.plexItem(movie)
+            }
+        )
+        let resolver = TraktResolver(lookup: lookup, storage: nil)
+        let byKey = await resolver.resolve(ratingKey: "1", server: "s", api: TraktFixtures.api)
+        let byItem = await resolver.resolve(item: TraktFixtures.plexItem(movie), server: "s", api: TraktFixtures.api)
+        #expect(byKey == byItem)
+        #expect(calls.all == ["plex 1", "search imdb/tt100 movie"])
+    }
+
+    @Test func anItemWithNoMatchIsListedAndNotSearchedAgain() async {
+        let calls = Calls()
+        let lookup = TraktResolver.Lookup(
+            search: { id, kind in
+                calls.add("search \(id.pathType)/\(id.pathValue) \(kind.rawValue)")
+                return []
+            },
+            episode: { _, _, _ in throw TraktError.notFound },
+            plexItem: { key, _ in
+                calls.add("plex \(key)")
+                return nil
+            }
+        )
+        let resolver = TraktResolver(lookup: lookup, storage: nil)
+        let item = TraktFixtures.plexItem(#"{"ratingKey":"1","type":"movie","title":"Halcyon","Guid":[{"id":"imdb://tt100"}]}"#)
+        #expect(await resolver.resolve(item: item, server: "s", api: TraktFixtures.api) == .unmatched)
+        #expect(resolver.unmatchedTitles == ["Halcyon"])
+        #expect(await resolver.resolve(item: item, server: "s", api: TraktFixtures.api) == .unmatched)
+        #expect(calls.all == ["search imdb/tt100 movie"])
+    }
 }
 
 @MainActor

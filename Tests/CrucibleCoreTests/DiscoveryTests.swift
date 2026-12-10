@@ -103,6 +103,15 @@ struct DiscoveryEndpointTests {
         #expect(request.url?.path == "/search/tmdb/900")
         #expect(query(request)["type"] == "show")
     }
+
+    @Test func aRelatedCallNamesTheKindTheLimitAndTheArtwork() throws {
+        let movie = try request(.related(.movie, id: "42", limit: 24))
+        #expect(movie.url?.path == "/movies/42/related")
+        #expect(query(movie)["limit"] == "24")
+        #expect(query(movie)["extended"] == "full,images")
+        #expect(!TraktEndpoint.discovery(.related(.movie, id: "42", limit: 24)).requiresToken)
+        #expect(try request(.related(.show, id: "glass-orchard", limit: 8)).url?.path == "/shows/glass-orchard/related")
+    }
 }
 
 struct DiscoveryModelTests {

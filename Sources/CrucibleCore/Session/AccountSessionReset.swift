@@ -72,6 +72,7 @@ package enum AccountSessionReset {
     private static func resetServerBoundState(_ collaborators: AccountSessionCollaborators) {
         APIClient.forgetMovedRoute()
         DiscoveryStore.shared.forgetAll()
+        RelatedTitlesStore.shared.forgetAll()
         DiscoveryAvailabilityBook.shared.forgetAll()
         UserDefaults.standard.removeObject(forKey: "discover.recentSearches")
         ServerStateSync.shared.detach()

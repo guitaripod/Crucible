@@ -91,6 +91,25 @@ package final class TraktResolver {
 
     /// The Trakt item for `ratingKey` on `server`, from memory when known.
     package func resolve(ratingKey: String, server: String, api: APIClient, now: Date = Date()) async -> TraktResolution {
+        let lookup = lookup
+        return await resolution(ratingKey: ratingKey, server: server, api: api, now: now) {
+            try await lookup.plexItem(ratingKey, api)
+        }
+    }
+
+    /// The Trakt item for an item a loader already read, so a title whose detail is on screen is never fetched again: the
+    /// same match cache, unmatched retry and in-flight lookup as `resolve(ratingKey:)`.
+    package func resolve(item: PlexMetadata, server: String, api: APIClient, now: Date = Date()) async -> TraktResolution {
+        await resolution(ratingKey: item.id, server: server, api: api, now: now) { item }
+    }
+
+    private func resolution(
+        ratingKey: String,
+        server: String,
+        api: APIClient,
+        now: Date,
+        load: @escaping () async throws -> PlexMetadata?
+    ) async -> TraktResolution {
         let key = Self.key(server: server, ratingKey: ratingKey)
         switch matches[key] {
         case .matched(let target): return .found(target)
@@ -101,7 +120,7 @@ package final class TraktResolver {
         let lookup = lookup
         let task = Task<TraktResolution, Never> { [weak self] in
             do {
-                guard let item = try await lookup.plexItem(ratingKey, api) else { return .unknown }
+                guard let item = try await load() else { return .unknown }
                 let found = try await Self.resolve(item, api: api, lookup: lookup)
                 self?.remember(key, found.map(TraktMatch.matched) ?? .unmatched(title: Self.displayTitle(item), at: now))
                 return found.map(TraktResolution.found) ?? .unmatched
