@@ -106,10 +106,16 @@ public final class InformationView: View, TextSelecting {
     public override func pointerReleased(_ button: MouseButton, at point: Point, inside: Bool) { selector.release() }
 
     public override var canBecomeFocused: Bool { !facts.isEmpty }
-    public override var accessibilityLabel: String? { ([heading] + facts.map { "\($0.key) \($0.value)" }).joined(separator: ", ") }
+    public override var accessibilityLabel: String? { ([headingTitle] + facts.map { "\($0.key) \($0.value)" }).joined(separator: ", ") }
     public override var accessibilityRole: AccessibilityRole { facts.isEmpty ? .none : .label }
 
-    private var heading: String { Strings.lookup("Information") }
+    /// The section's own heading, in place of the word "Information" a Plex title page uses (a Discover page calls the same
+    /// grid Details).
+    public var heading = "" {
+        didSet { superview?.setNeedsLayout(); setNeedsDisplay() }
+    }
+
+    private var headingTitle: String { heading.isEmpty ? Strings.lookup("Information") : heading }
     private var inset: Float { Theme.current.metrics.tv(36) }
     private var columnGap: Float { Theme.current.metrics.tv(48) }
 
@@ -132,7 +138,7 @@ public final class InformationView: View, TextSelecting {
     }
 
     private func headingLayout(scale: Float) -> TextLayout {
-        TextLayout(heading, font: Theme.current.type.headline, scale: scale)
+        TextLayout(headingTitle, font: Theme.current.type.headline, scale: scale)
     }
 
     public override func sizeThatFits(_ size: Size) -> Size {

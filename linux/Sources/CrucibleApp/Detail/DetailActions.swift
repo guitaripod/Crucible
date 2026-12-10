@@ -25,6 +25,10 @@ struct DetailAction {
 final class DetailActionRow: View {
     private var actions: [DetailAction] = []
     private var buttons: [String: ButtonView] = [:]
+    /// The colour the primary button is filled with (Discover's Trakt purple); nil keeps the app's accent.
+    var tint: Color? {
+        didSet { for button in buttons.values { button.tint = tint } }
+    }
 
     override var remembersFocus: Bool { true }
     override var preferredFocusView: View? { actions.first.flatMap { buttons[$0.id] } }
@@ -45,6 +49,7 @@ final class DetailActionRow: View {
                 button.symbolTrailing = false
             }
             button.isEnabled = action.isEnabled
+            button.tint = tint
             button.onPress = { [weak self, weak button] in
                 guard let self, let button else { return }
                 self.perform(action, from: button)

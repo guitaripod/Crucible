@@ -159,7 +159,7 @@ enum DiscoverActions {
     }
 
     /// What the request action says for a title's state: Request when Seerr can be asked, the state's own words otherwise.
-    private static func requestTitle(_ availability: DiscoveryAvailability) -> String {
+    static func requestTitle(_ availability: DiscoveryAvailability) -> String {
         switch availability {
         case .onServer: return DiscoveryCopy.openInCrucible
         case .notAvailable, .unknown: return SeerrCopy.request
@@ -168,7 +168,8 @@ enum DiscoverActions {
         }
     }
 
-    private static func requestSymbol(_ availability: DiscoveryAvailability) -> Symbol {
+    /// The symbol that says where a title stands, shared by the cards' menu and the title page's primary action.
+    static func requestSymbol(_ availability: DiscoveryAvailability) -> Symbol {
         switch availability {
         case .onServer: return "play.circle"
         case .unknown, .notAvailable: return "plus"
