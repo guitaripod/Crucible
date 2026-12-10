@@ -11,7 +11,7 @@ package final class RelatedTitlesStore {
     package static let fetchLimit = DetailRelated.traktFetchLimit
 
     private struct Entry {
-        let titles: [RelatedTitle]
+        let trakt: [DiscoveryItem]
         let at: Date
     }
 
@@ -56,10 +56,10 @@ package final class RelatedTitlesStore {
 
     /// The rail kept for `item` while it is fresh, with the availability answers the book has learned since it was built.
     package func cached(for item: PlexMetadata) -> [RelatedTitle]? {
-        guard let server = server() else { return nil }
+        guard isConnected(), let kind = DiscoveryKind(rawValue: item.mediaType), let server = server() else { return nil }
         let key = Self.key(server: server, ratingKey: item.id)
         guard let entry = entries[key], now().timeIntervalSince(entry.at) < Self.lifetime else { return nil }
-        return reseeded(entry.titles)
+        return merged(item, kind: kind, trakt: entry.trakt)
     }
 
     /// The rail `item` shows: the server's own related titles woven with Trakt's. The server's rail comes back on its own
@@ -68,16 +68,15 @@ package final class RelatedTitlesStore {
     package func titles(for item: PlexMetadata, api: APIClient, force: Bool = false) async throws -> [RelatedTitle] {
         try Task.checkCancellation()
         guard let kind = DiscoveryKind(rawValue: item.mediaType) else { return plexOnly(item) }
-        let server = server()
-        if !force, let server {
-            let key = Self.key(server: server, ratingKey: item.id)
-            if let entry = entries[key], now().timeIntervalSince(entry.at) < Self.lifetime {
-                return reseeded(entry.titles)
-            }
-        }
-        guard isConnected(), let server else { return plexOnly(item) }
+        guard isConnected(), let server = server() else { return plexOnly(item) }
         let key = Self.key(server: server, ratingKey: item.id)
-        if !force, let running = tasks[key] { return reseeded(try await running.task.value) }
+        if !force, let entry = entries[key], now().timeIntervalSince(entry.at) < Self.lifetime {
+            return merged(item, kind: kind, trakt: entry.trakt)
+        }
+        if !force, let running = tasks[key] {
+            let titles = try await running.task.value
+            return merged(item, kind: kind, trakt: titles.compactMap(\.trakt))
+        }
 
         let started = generation
         let revision = revisions[key, default: 0]
@@ -89,7 +88,7 @@ package final class RelatedTitlesStore {
         do {
             let titles = try await task.value
             if tasks[key]?.token == token { tasks[key] = nil }
-            return reseeded(titles)
+            return merged(item, kind: kind, trakt: titles.compactMap(\.trakt))
         } catch {
             if tasks[key]?.token == token { tasks[key] = nil }
             if Task.isCancelled || error is CancellationError { throw CancellationError() }
@@ -129,31 +128,41 @@ package final class RelatedTitlesStore {
         case .unknown:
             return plexOnly(item)
         case .unmatched:
-            return remember(plexOnly(item), key: key, generation: started, revision: revision)
+            return remember([], item: item, kind: kind, key: key, generation: started, revision: revision)
         case .found(let target):
             let source = DiscoveryItem(kind: kind, ids: target.ids, title: item.title, year: item.year)
             do {
                 let items = try await related(source, Self.fetchLimit)
-                let merged = DetailRelated.merged(
-                    server: DetailRelated.items(in: item),
-                    trakt: items,
-                    page: item,
-                    kind: kind
-                )
-                return remember(merged, key: key, generation: started, revision: revision)
+                return remember(items, item: item, kind: kind, key: key, generation: started, revision: revision)
             } catch {
                 if Task.isCancelled || error is CancellationError { throw CancellationError() }
                 guard Self.isMissing(error) else { throw error }
-                return remember(plexOnly(item), key: key, generation: started, revision: revision)
+                return remember([], item: item, kind: kind, key: key, generation: started, revision: revision)
             }
         }
     }
 
-    private func remember(_ titles: [RelatedTitle], key: String, generation started: Int, revision: Int) -> [RelatedTitle] {
-        let seeded = reseeded(titles)
-        guard started == generation, revisions[key, default: 0] == revision else { return seeded }
-        entries[key] = Entry(titles: seeded, at: now())
-        return seeded
+    private func remember(
+        _ trakt: [DiscoveryItem],
+        item: PlexMetadata,
+        kind: DiscoveryKind,
+        key: String,
+        generation started: Int,
+        revision: Int
+    ) -> [RelatedTitle] {
+        let titles = merged(item, kind: kind, trakt: trakt)
+        guard started == generation, revisions[key, default: 0] == revision else { return titles }
+        entries[key] = Entry(trakt: trakt, at: now())
+        return titles
+    }
+
+    private func merged(_ item: PlexMetadata, kind: DiscoveryKind, trakt: [DiscoveryItem]) -> [RelatedTitle] {
+        reseeded(DetailRelated.merged(
+            server: DetailRelated.items(in: item),
+            trakt: trakt,
+            page: item,
+            kind: kind
+        ))
     }
 
     private func reseeded(_ titles: [RelatedTitle]) -> [RelatedTitle] {

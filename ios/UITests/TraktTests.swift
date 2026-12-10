@@ -197,14 +197,11 @@ final class TraktTests: XCTestCase {
 
         traktTile.tap()
         let detail = IOSTest.element(app, "discover.detail")
-        if detail.waitForExistence(timeout: 20) {
-            let request = app.buttons.matching(NSPredicate(format: "label == 'Request'")).firstMatch
-            XCTAssertTrue(request.waitForExistence(timeout: 30), "a Trakt-only related title offers no Request")
-            IOSTest.settle(1)
-            IOSTest.capture("26-related-request", in: self)
-        } else {
-            XCTAssertTrue(app.navigationBars.buttons["More"].waitForExistence(timeout: 20), "a Trakt related title opened neither its discovery page nor its Plex page")
-        }
+        XCTAssertTrue(detail.waitForExistence(timeout: 20), "a Trakt-only related title did not open its discovery page")
+        let request = app.buttons.matching(NSPredicate(format: "label == 'Request'")).firstMatch
+        XCTAssertTrue(request.waitForExistence(timeout: 30), "a Trakt-only related title offers no Request")
+        IOSTest.settle(1)
+        IOSTest.capture("26-related-request", in: self)
     }
 
     private func relatedTiles(_ app: XCUIApplication, _ identifier: String) -> XCUIElementQuery {

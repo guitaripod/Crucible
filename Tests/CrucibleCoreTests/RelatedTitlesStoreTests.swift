@@ -250,7 +250,9 @@ struct RelatedTitlesStoreTests {
     }
 
     @Test func aPassingFailureIsThrownAndTriedAgain() async throws {
-        let item = page()
+        let item = page(related: [
+            ["ratingKey": "2", "type": "movie", "title": "Heat", "year": 1995],
+        ])
         let rig = rig()
         rig.answers.error = TraktError.offline
         await #expect(throws: TraktError.offline) {
@@ -261,7 +263,7 @@ struct RelatedTitlesStoreTests {
         rig.answers.items = [trakt(901)]
         let titles = try await rig.store.titles(for: item, api: TraktFixtures.api)
         #expect(rig.answers.calls == 2)
-        #expect(titles.map(\.id) == ["trakt.movie.901"])
+        #expect(titles.map(\.id) == ["plex.2", "trakt.movie.901"])
     }
 
     @Test func aTitleTraktDoesNotKnowKeepsTheServerRailWithoutAskingAgain() async throws {
@@ -298,10 +300,12 @@ struct RelatedTitlesStoreTests {
     }
 
     @Test func aTitleTraktCannotAnswerYetIsNotKept() async throws {
-        let item = page()
+        let item = page(related: [
+            ["ratingKey": "2", "type": "movie", "title": "Heat", "year": 1995],
+        ])
         let rig = rig(searchFails: true)
         let titles = try await rig.store.titles(for: item, api: TraktFixtures.api)
-        #expect(titles.isEmpty)
+        #expect(titles.map(\.id) == ["plex.2"])
         #expect(rig.store.cached(for: item) == nil)
         _ = try await rig.store.titles(for: item, api: TraktFixtures.api)
         #expect(rig.calls.all.count == 2)

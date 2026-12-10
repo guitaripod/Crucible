@@ -145,8 +145,12 @@ final class DetailRelatedRail {
     /// A request sent anywhere, or a title Seerr learned about, is asked about again: every answer the loader kept is
     /// dropped and the cards' badges are drawn from what the book says next.
     private func refreshAvailability() {
-        availability.reset()
-        apply(titles)
+        Task { @MainActor [weak self] in
+            await DiscoveryAvailabilityBook.shared.refresh()
+            guard let self else { return }
+            availability.reset()
+            apply(titles)
+        }
     }
 
     private func observeRequests() {

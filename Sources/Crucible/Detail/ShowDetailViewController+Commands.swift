@@ -17,7 +17,9 @@ extension ShowDetailViewController: CommandHandling, MediaScreen {
         switch command {
         case .play: playUpNext()
         case .rate: rate()
-        case .refresh: loadData()
+        case .refresh:
+            if let show = model?.show { RelatedTitlesStore.shared.invalidate(show) }
+            loadData()
         default: break
         }
     }

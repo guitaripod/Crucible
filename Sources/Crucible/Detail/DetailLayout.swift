@@ -174,7 +174,7 @@ enum DetailLayout {
     /// A related title Trakt knows, whose picture is a URL of its own rather than a path on the server.
     static func posterConfiguration(for item: DiscoveryItem) -> PosterContentConfiguration {
         PosterContentConfiguration(
-            posterURL: item.posterURL,
+            posterURL: item.posterURL ?? item.thumbURL,
             title: item.title,
             subtitle: item.metaLine,
             placeholderIcon: item.kind == .show ? "tv" : "film"
@@ -187,14 +187,6 @@ enum DetailLayout {
         var config = posterConfiguration(for: item)
         applyRelatedAvailability(availability, to: &config)
         return config
-    }
-
-    /// One entry of the merged "More Like This" rail, drawn as the server draws its own title or as Discover draws Trakt's.
-    static func posterConfiguration(for title: RelatedTitle, availability: DiscoveryAvailability) -> PosterContentConfiguration {
-        switch title.source {
-        case .server(let item): return posterConfiguration(for: item)
-        case .trakt(let item): return posterConfiguration(for: item, availability: availability)
-        }
     }
 
     /// The badge and the quick action of a Trakt related title: the states the viewer can do something about in a rail say so
