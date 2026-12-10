@@ -62,7 +62,7 @@ final class DiscoveryGradientView: UIView {
     }
 }
 
-/// The colour a title's availability wears: Plex gold on the server, green once ready, Trakt red on its way, muted when refused.
+/// The colour a title's availability wears: Plex gold on the server, green once ready, Trakt purple on its way, muted when refused.
 func discoveryAvailabilityColor(_ availability: DiscoveryAvailability) -> UIColor? {
     switch availability {
     case .onServer:
@@ -74,7 +74,7 @@ func discoveryAvailabilityColor(_ availability: DiscoveryAvailability) -> UIColo
         case .declined, .failed, .blocklisted:
             return UIColor.white.withAlphaComponent(0.7)
         case .notRequested, .pending, .approved, .downloading:
-            return DiscoveryPalette.accent
+            return DiscoveryPalette.accentOnArt
         }
     case .notAvailable, .unknown:
         return nil

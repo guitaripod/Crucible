@@ -351,7 +351,7 @@ final class DiscoveryDistributionViewController: UIViewController {
         track.translatesAutoresizingMaskIntoConstraints = false
 
         let fill = UIView()
-        fill.backgroundColor = DiscoveryPalette.accent
+        fill.backgroundColor = DiscoveryPalette.accentText
         fill.layer.cornerRadius = 3
         fill.layer.cornerCurve = .continuous
         fill.translatesAutoresizingMaskIntoConstraints = false

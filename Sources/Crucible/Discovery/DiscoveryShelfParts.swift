@@ -86,7 +86,7 @@ final class DiscoveryShelfHeaderView: UICollectionReusableView {
             stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -8),
         ])
 
-        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: DiscoveryShelfHeaderView, _: UITraitCollection) in
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self, UITraitUserInterfaceStyle.self]) { (view: DiscoveryShelfHeaderView, _: UITraitCollection) in
             view.applyEyebrow()
             view.applyActionTitle()
         }
@@ -95,7 +95,11 @@ final class DiscoveryShelfHeaderView: UICollectionReusableView {
     private func applyEyebrow() {
         eyebrowLabel.attributedText = NSAttributedString(
             string: TraktCopy.name.uppercased(),
-            attributes: [.font: DiscoveryType.eyebrow, .foregroundColor: DiscoveryPalette.accentText, .kern: 1.4]
+            attributes: [
+                .font: DiscoveryType.eyebrow,
+                .foregroundColor: DiscoveryPalette.accentText.resolvedColor(with: traitCollection),
+                .kern: 1.4,
+            ]
         )
     }
 
@@ -111,7 +115,7 @@ final class DiscoveryShelfHeaderView: UICollectionReusableView {
         config.image = UIImage(systemName: "chevron.right", withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .bold))
         config.imagePlacement = .trailing
         config.imagePadding = 3
-        config.baseForegroundColor = DiscoveryPalette.accentText
+        config.baseForegroundColor = DiscoveryPalette.accentText.resolvedColor(with: traitCollection)
         config.contentInsets = NSDirectionalEdgeInsets(top: 11, leading: 8, bottom: 11, trailing: 0)
         config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
             var outgoing = incoming

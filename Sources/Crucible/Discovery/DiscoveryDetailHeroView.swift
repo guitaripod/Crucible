@@ -157,7 +157,7 @@ final class DiscoveryDetailHeroContentView: UIView, UIContentView {
 
         eyebrowLabel.attributedText = NSAttributedString(
             string: TraktCopy.name.uppercased(),
-            attributes: [.font: DiscoveryType.eyebrow, .foregroundColor: DiscoveryPalette.accent, .kern: 1.4]
+            attributes: [.font: DiscoveryType.eyebrow, .foregroundColor: DiscoveryPalette.accentOnArt, .kern: 1.4]
         )
         eyebrowLabel.isAccessibilityElement = false
 
@@ -266,7 +266,7 @@ final class DiscoveryDetailHeroContentView: UIView, UIContentView {
         playButton.accessibilityLabel = DiscoveryCopy.playingOnPlex
 
         progressView.trackTintColor = UIColor.white.withAlphaComponent(0.24)
-        progressView.progressTintColor = DiscoveryPalette.accent
+        progressView.progressTintColor = DiscoveryPalette.accentOnArt
         progressView.isHidden = true
         progressView.heightAnchor.constraint(equalToConstant: 4).isActive = true
 
@@ -384,7 +384,7 @@ final class DiscoveryDetailHeroContentView: UIView, UIContentView {
         availabilitySlot.isAccessibilityElement = false
         if case .inSeerr(.notRequested) = availability { return }
         guard let text = DiscoveryCopy.badge(availability) else { return }
-        let tint = DiscoveryRequestState(availability).tint
+        let tint = discoveryAvailabilityColor(availability) ?? DiscoveryPalette.accentOnArt
         let pill = DiscoveryStyle.availabilityPill(text, color: tint)
         availabilitySlot.addSubview(pill)
         pill.pinEdges(to: availabilitySlot)
@@ -416,7 +416,7 @@ final class DiscoveryDetailHeroContentView: UIView, UIContentView {
     private func applyWatchlist(_ watchlisted: Bool) {
         var configuration = watchlistButton.configuration
         configuration?.image = UIImage(systemName: watchlisted ? "bookmark.fill" : "bookmark", withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .medium))
-        configuration?.baseForegroundColor = watchlisted ? DiscoveryPalette.accent : Theme.Color.label
+        configuration?.baseForegroundColor = watchlisted ? DiscoveryPalette.accentOnArt : Theme.Color.label
         watchlistButton.configuration = configuration
         watchlistButton.accessibilityLabel = watchlisted ? Self.removeWatchlistTitle : DiscoveryCopy.addToTraktWatchlist
         watchlistButton.accessibilityValue = watchlisted

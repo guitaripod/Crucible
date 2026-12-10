@@ -88,15 +88,16 @@ final class FilterChipsView: UIView {
         config.cornerStyle = .capsule
         config.contentInsets = NSDirectionalEdgeInsets(top: 7, leading: 14, bottom: 7, trailing: 14)
         if let selectedTint {
-            config.background.backgroundColor = selectedTint.withAlphaComponent(0.16)
+            config.background.backgroundColor = selectedTint
             config.background.strokeColor = selectedTint
-            config.baseForegroundColor = selectedTint
+            config.background.strokeWidth = 0
+            config.baseForegroundColor = .white
         } else {
             config.background.backgroundColor = isSelected ? Theme.Color.accentTint : Theme.Color.surfaceRaised
             config.background.strokeColor = isSelected ? Theme.Color.accentText : Theme.Color.separator
+            config.background.strokeWidth = 1
             config.baseForegroundColor = isSelected ? Theme.Color.accentText : Theme.Color.label
         }
-        config.background.strokeWidth = 1
         config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
             var outgoing = incoming
             outgoing.font = Theme.Font.scaled(.subheadline, 14, .semibold, maximum: 20)

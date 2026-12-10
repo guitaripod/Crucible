@@ -332,7 +332,7 @@ final class DiscoveryCardContentView: UIView, UIContentView {
         movementRow.isHidden = false
         let color: UIColor
         if delta > 0 {
-            color = DiscoveryPalette.accent
+            color = DiscoveryPalette.accentOnArt
             movementIcon.image = UIImage(systemName: "arrowtriangle.up.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 8, weight: .bold))
             movementLabel.text = String(delta)
             movementRow.accessibilityLabel = DiscoveryCopy.movementUp(delta)
@@ -457,7 +457,7 @@ final class DiscoveryCardContentView: UIView, UIContentView {
         NSAttributedString(string: DiscoveryCopy.rank(rank), attributes: [
             .font: DiscoveryType.rank,
             .foregroundColor: UIColor.white,
-            .strokeColor: DiscoveryPalette.accent,
+            .strokeColor: DiscoveryPalette.accentOnArt,
             .strokeWidth: -6,
         ])
     }

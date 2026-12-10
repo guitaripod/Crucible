@@ -368,7 +368,7 @@ final class DiscoveryRequestSheet: UIViewController, UICollectionViewDelegate {
             }
             let chosen = self.isPartial ? self.selected.contains(number) : true
             let mark = UIImageView(image: UIImage(systemName: chosen ? "checkmark.circle.fill" : "circle"))
-            mark.tintColor = chosen ? DiscoveryPalette.accent : Theme.Color.labelTertiary
+            mark.tintColor = chosen ? DiscoveryPalette.accentText : Theme.Color.labelTertiary
             cell.accessories = [.customView(configuration: .init(customView: mark, placement: .trailing()))]
             cell.accessibilityTraits = chosen ? [.button, .selected] : .button
         }
@@ -379,7 +379,7 @@ final class DiscoveryRequestSheet: UIViewController, UICollectionViewDelegate {
             configuration.textProperties.font = Theme.Font.subheadlineSemibold
             configuration.textProperties.color = DiscoveryPalette.accentText
             configuration.image = UIImage(systemName: self.allMissingSelected ? "checkmark.circle.fill" : "circle")
-            configuration.imageProperties.tintColor = self.allMissingSelected ? DiscoveryPalette.accent : Theme.Color.labelTertiary
+            configuration.imageProperties.tintColor = self.allMissingSelected ? DiscoveryPalette.accentText : Theme.Color.labelTertiary
             cell.contentConfiguration = configuration
             cell.applyThemedBackground()
             cell.accessories = []

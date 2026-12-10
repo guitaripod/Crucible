@@ -216,7 +216,6 @@ final class TabBarController: UITabBarController {
             discoverNavigation
         }
         discoverTab.accessibilityLabel = String(localized: "Discover")
-        discoverTab.image = UIImage(systemName: "binoculars.fill")?.withTintColor(DiscoveryPalette.accent, renderingMode: .alwaysOriginal)
         discoverTab.allowsHiding = true
         let downloadsTab = UITab(title: String(localized: "Downloads"), image: UIImage(systemName: "arrow.down.circle"), identifier: Tab.downloads.identifier) { _ in downloads }
         downloadsTab.preferredPlacement = .sidebarOnly
@@ -811,7 +810,7 @@ extension TabBarController: UITabBarControllerDelegate {
 
     /// The bar wears Discover's Trakt purple while that tab is in front, and the app's amber everywhere else.
     private func updateTabTint() {
-        tabBar.tintColor = selectedIdentifier == Tab.discover.identifier ? DiscoveryPalette.accent : Theme.Color.accent
+        tabBar.tintColor = selectedIdentifier == Tab.discover.identifier ? DiscoveryPalette.accentText : Theme.Color.accent
     }
 
     @available(iOS 18.0, *)

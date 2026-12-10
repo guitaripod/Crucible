@@ -183,7 +183,7 @@ final class DiscoverySearchViewController: UICollectionViewController {
         filtersButton.accessibilityIdentifier = "discover.search.filters"
         filtersButton.addAction(UIAction { [weak self] _ in self?.presentFilterSheet() }, for: .primaryActionTriggered)
 
-        filtersDot.backgroundColor = DiscoveryPalette.accent
+        filtersDot.backgroundColor = DiscoveryPalette.accentText
         filtersDot.layer.cornerRadius = 4
         filtersDot.isUserInteractionEnabled = false
         filtersDot.isHidden = true

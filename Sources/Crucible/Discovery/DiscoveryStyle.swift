@@ -21,6 +21,9 @@ enum DiscoveryPalette {
     /// The colour of a word or a glyph on a filled purple control.
     static let onAccent = UIColor.white
 
+    /// Trakt purple for anything drawn over artwork or the near-black glass, where the solid purple is too dark.
+    static let accentOnArt = UIColor(hex: 0xB49CFF)
+
     /// Plex's gold, for the badge of a title the server already plays.
     static let gold = UIColor(hex: 0xE5A00D)
 
@@ -166,7 +169,7 @@ enum DiscoveryStyle {
 
     /// Trakt's score on a card: a red dot and the percentage, white on the near-black glass that reads over any poster.
     static func ratingPill(_ text: String) -> UIView {
-        capsule(text: text, textColor: .white, dotColor: DiscoveryPalette.accent, font: DiscoveryType.score)
+        capsule(text: text, textColor: .white, dotColor: DiscoveryPalette.accentOnArt, font: DiscoveryType.score)
     }
 
     /// Where a title stands on the viewer's server, in the colour of that state, over the same near-black glass.
@@ -182,7 +185,7 @@ enum DiscoveryStyle {
         config.cornerStyle = .capsule
         config.imagePadding = 8
         config.contentInsets = NSDirectionalEdgeInsets(top: 14, leading: 24, bottom: 14, trailing: 24)
-        config.titleLineBreakMode = .byTruncatingTail
+        config.titleLineBreakMode = .byWordWrapping
         if !symbol.isEmpty {
             config.image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 16, weight: .semibold))
         }
@@ -205,7 +208,7 @@ enum DiscoveryStyle {
         config.cornerStyle = .capsule
         config.imagePadding = 8
         config.contentInsets = NSDirectionalEdgeInsets(top: 12, leading: 18, bottom: 12, trailing: 18)
-        config.titleLineBreakMode = .byTruncatingTail
+        config.titleLineBreakMode = .byWordWrapping
         if !symbol.isEmpty {
             config.image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 16, weight: .semibold))
         }

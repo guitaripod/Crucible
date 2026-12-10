@@ -410,7 +410,7 @@ final class DiscoveryChipFlowView: UIView {
         var config = FilterChipsView.chipConfiguration(
             title: chip.title,
             isSelected: selected,
-            tint: DiscoveryPalette.accentText
+            tint: DiscoveryPalette.accent
         )
         config.contentInsets = NSDirectionalEdgeInsets(top: 9, leading: 15, bottom: 9, trailing: 15)
         button.configuration = config

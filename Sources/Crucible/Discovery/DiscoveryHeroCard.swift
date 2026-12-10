@@ -356,7 +356,7 @@ final class DiscoveryHeroContentView: UIView, UIContentView {
         eyebrow.title = DiscoveryCopy.heroEyebrow.uppercased()
         eyebrow.image = BrandMark.trakt.menuImage
         eyebrow.imagePadding = 6
-        eyebrow.baseForegroundColor = DiscoveryPalette.accent
+        eyebrow.baseForegroundColor = DiscoveryPalette.accentOnArt
         eyebrow.contentInsets = .zero
         eyebrow.titleLineBreakMode = .byTruncatingTail
         eyebrow.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
@@ -383,7 +383,7 @@ final class DiscoveryHeroContentView: UIView, UIContentView {
         rankLabel.attributedText = NSAttributedString(string: DiscoveryCopy.rank(rank), attributes: [
             .font: Self.rankFont,
             .foregroundColor: UIColor.white,
-            .strokeColor: DiscoveryPalette.accent,
+            .strokeColor: DiscoveryPalette.accentOnArt,
             .strokeWidth: -5,
         ])
     }

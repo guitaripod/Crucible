@@ -110,7 +110,7 @@ final class DiscoveryFeedHeaderCell: UICollectionViewCell {
         filterButton.accessibilityIdentifier = "discover.filters"
         filterButton.addAction(UIAction { [weak self] _ in self?.onFilters?() }, for: .primaryActionTriggered)
 
-        filterDot.backgroundColor = DiscoveryPalette.accent
+        filterDot.backgroundColor = DiscoveryPalette.accentText
         filterDot.layer.cornerRadius = 4
         filterDot.isUserInteractionEnabled = false
         filterDot.isHidden = true

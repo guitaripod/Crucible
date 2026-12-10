@@ -83,6 +83,28 @@ final class DiscoveryDetailViewController: UICollectionViewController {
         MidgarSignals.noteScreen("discover", feature: true)
     }
 
+    override func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
+        updateBottomInset()
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        updateBottomInset()
+    }
+
+    /// The detail runs edge to edge under the floating tab bar, so the last rail, Related on Trakt, gets a bottom inset
+    /// of the bar or the home indicator, whichever is taller, plus the screen's usual air.
+    private func updateBottomInset() {
+        let tabBar = tabBarController?.tabBar
+        let tabBarAtBottom = tabBar.map { !$0.isHidden && $0.frame.minY > view.bounds.midY } ?? false
+        let covered = max(view.safeAreaInsets.bottom, tabBarAtBottom ? (tabBar?.frame.height ?? 0) : 0)
+        let bottom = covered + Theme.Space.l
+        guard collectionView.contentInset.bottom != bottom else { return }
+        collectionView.contentInset.bottom = bottom
+        collectionView.verticalScrollIndicatorInsets.bottom = bottom
+    }
+
     // MARK: - Loading
 
     private func load(refresh: Bool) {
