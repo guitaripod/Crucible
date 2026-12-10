@@ -98,23 +98,22 @@ enum DiscoveryActions {
     }
 
     /// Opens a Discover title where it belongs: a title the library has goes straight to Crucible's own detail page,
-    /// while a title the library lacks opens the same page filled from Trakt, which asks Seerr for it.
+    /// while a title the library lacks opens the same page filled from Trakt, which asks Seerr for it. A cached answer that
+    /// does not name the server is asked again by title before the page is chosen, so a title that landed since the cache
+    /// was written never opens the page meant for one the library lacks.
     static func open(_ item: DiscoveryItem, api: APIClient, from host: UIViewController) {
-        let cached = DiscoveryAvailabilityBook.shared.cached(for: item)
-        if let ratingKey = cached?.ratingKey {
-            Task { @MainActor [weak host] in
-                guard let host else { return }
-                await openInCrucible(item, ratingKey: ratingKey, api: api, from: host)
+        Task { @MainActor [weak host] in
+            let answer: DiscoveryAvailability
+            if let cached = DiscoveryAvailabilityBook.shared.cached(for: item), cached.ratingKey != nil {
+                answer = cached
+            } else {
+                answer = await DiscoveryAvailabilityBook.shared.availability(for: item, api: api, fresh: true)
             }
-        } else {
-            Task { @MainActor [weak host] in
-                let resolved = await DiscoveryAvailabilityBook.shared.availability(for: item, api: api)
-                guard let host else { return }
-                if let ratingKey = resolved.ratingKey {
-                    await openInCrucible(item, ratingKey: ratingKey, api: api, from: host)
-                } else {
-                    host.navigationController?.pushViewController(MediaDetailViewController(api: api, discovery: item), animated: true)
-                }
+            guard let host else { return }
+            if let ratingKey = answer.ratingKey {
+                await openInCrucible(item, ratingKey: ratingKey, api: api, from: host)
+            } else {
+                host.navigationController?.pushViewController(MediaDetailViewController(api: api, discovery: item), animated: true)
             }
         }
     }
@@ -200,10 +199,14 @@ enum DiscoveryActions {
         api: APIClient,
         from host: UIViewController
     ) {
-        guard let ratingKey = availability.ratingKey else { return }
         Haptics.light()
         Task { @MainActor [weak host] in
+            var answer = availability
+            if answer.ratingKey == nil {
+                answer = await DiscoveryAvailabilityBook.shared.availability(for: item, api: api, fresh: true)
+            }
             do {
+                guard let ratingKey = answer.ratingKey else { throw DiscoveryPlayError.titleNotFound }
                 guard let local = try await api.requestContainer(.metadata(ratingKey: ratingKey)).Metadata?.first else {
                     throw DiscoveryPlayError.titleNotFound
                 }
@@ -220,7 +223,7 @@ enum DiscoveryActions {
         case titleNotFound
 
         var errorDescription: String? {
-            String(localized: "The server didn't send this title to play.", comment: "Shown when a Discover title on the server cannot be loaded to play")
+            String(localized: "Crucible couldn't find this title on your server yet.", comment: "Shown when Seerr says a Discover title arrived but the server has no page to open it on")
         }
     }
 
@@ -246,13 +249,15 @@ enum DiscoveryActions {
         api: APIClient,
         host: UIViewController
     ) -> UIMenuElement? {
-        if let availability {
-            guard let ratingKey = availability.ratingKey else { return nil }
+        if let availability, let ratingKey = availability.ratingKey {
             return playAction(for: item, ratingKey: ratingKey, api: api, host: host)
+        }
+        if let availability, !availability.isOnServer {
+            return nil
         }
         return UIDeferredMenuElement.uncached { completion in
             Task { @MainActor in
-                let resolved = await DiscoveryAvailabilityBook.shared.availability(for: item, api: api)
+                let resolved = await DiscoveryAvailabilityBook.shared.availability(for: item, api: api, fresh: availability != nil)
                 guard let ratingKey = resolved.ratingKey else {
                     completion([])
                     return

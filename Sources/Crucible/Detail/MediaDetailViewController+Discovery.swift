@@ -18,9 +18,8 @@ extension MediaDetailViewController {
         loadTask = Task { [weak self] in
             guard let self else { return }
             async let detailAnswer = DiscoveryStore.shared.detail(item)
-            async let bookAnswer = DiscoveryAvailabilityBook.shared.availability(for: item, api: api)
+            async let availabilityAnswer = discoveryAvailability(for: item, fresh: false)
             async let listedAnswer = DiscoveryStore.shared.watchlistContains(item)
-            async let seerrAnswer = seerrState(refresh: false)
             let detail: DiscoveryDetail
             do {
                 detail = try await detailAnswer
@@ -37,11 +36,10 @@ extension MediaDetailViewController {
             guard !Task.isCancelled else { return }
             await displayDiscovery(detail)
 
-            let book = await bookAnswer
+            let answer = await availabilityAnswer
             let listed = await listedAnswer
-            let seerr = await seerrAnswer
             guard !Task.isCancelled else { return }
-            availability = DiscoveryAvailability.merging(book, seerr: seerr)
+            availability = answer
             watchlisted = listed
             reconfigure([.hero, .actions])
             updateBarChrome()
@@ -91,6 +89,20 @@ extension MediaDetailViewController {
         return try? await SeerrTitles.shared.state(tmdbID: tmdb, kind: discovery.seerrKind, refresh: refresh)
     }
 
+    /// Where the page's title stands: the book and Seerr's own state merged, and, when that says the server has the title
+    /// but cannot name the key it plays under, the book asked again by title so the page never offers a title it cannot open.
+    func discoveryAvailability(for item: DiscoveryItem, fresh: Bool) async -> DiscoveryAvailability {
+        if !fresh {
+            async let bookAnswer = DiscoveryAvailabilityBook.shared.availability(for: item, api: api)
+            async let seerrAnswer = seerrState(refresh: false)
+            let book = await bookAnswer
+            let state = await seerrAnswer
+            let merged = DiscoveryAvailability.merging(book, seerr: state)
+            if !(merged.isOnServer && merged.ratingKey == nil) { return merged }
+        }
+        return await DiscoveryAvailabilityBook.shared.availability(for: item, api: api, fresh: true)
+    }
+
     func observeDiscoveryChanges() {
         let center = NotificationCenter.default
         discoveryObservers = [
@@ -110,14 +122,12 @@ extension MediaDetailViewController {
         discoveryStateTask?.cancel()
         discoveryStateTask = Task { [weak self] in
             guard let self else { return }
-            async let bookAnswer = DiscoveryAvailabilityBook.shared.availability(for: discovery, api: api)
+            async let availabilityAnswer = discoveryAvailability(for: discovery, fresh: true)
             async let listedAnswer = DiscoveryStore.shared.watchlistContains(discovery, refresh: true)
-            async let seerrAnswer = seerrState(refresh: true)
-            let book = await bookAnswer
+            let answer = await availabilityAnswer
             let listed = await listedAnswer
-            let seerr = await seerrAnswer
             guard !Task.isCancelled else { return }
-            availability = DiscoveryAvailability.merging(book, seerr: seerr)
+            availability = answer
             watchlisted = listed
             reconfigure([.hero, .actions])
             updateBarChrome()
@@ -344,10 +354,10 @@ extension MediaDetailViewController {
             play()
             return
         }
-        if let ratingKey = availability.ratingKey {
-            DiscoveryActions.playOnPlex(discovery, availability: .onServer(ratingKey: ratingKey), api: api, from: self)
-        } else {
+        if discoveryRequestState.opensSheet {
             DiscoveryActions.request(discovery, api: api, from: self) { [weak self] in self?.refreshDiscoveryState() }
+        } else {
+            DiscoveryActions.playOnPlex(discovery, availability: availability, api: api, from: self)
         }
     }
 

@@ -35,7 +35,8 @@ package enum DiscoveryAvailability: Equatable, Sendable {
 
 /// Answers where each discovery title stands, from Seerr's media map when the viewer may read it, from Seerr title by title
 /// otherwise, and from a Plex search when Seerr is not connected. A title is answered once per few minutes, and calls for the
-/// same title share one lookup.
+/// same title share one lookup. A fresh ask goes to Seerr title by title and puts a title Seerr cannot name a rating key for
+/// to the server itself, so a title that has just landed is never answered as one the library lacks.
 @MainActor
 package final class DiscoveryAvailabilityBook {
     package static let shared = DiscoveryAvailabilityBook()
@@ -70,13 +71,15 @@ package final class DiscoveryAvailabilityBook {
         self.account = account
     }
 
-    /// Where `item` stands, from the cache while fresh, else answered by Seerr or the Plex server. Never throws.
-    package func availability(for item: DiscoveryItem, api: APIClient) async -> DiscoveryAvailability {
+    /// Where `item` stands, from the cache while fresh, else answered by Seerr or the Plex server. Never throws. A `fresh`
+    /// ask skips both caches, asks Seerr title by title with its own refresh, and confirms with the server any title Seerr
+    /// does not name a rating key for, which is what a tap on a card deciding which page to open needs.
+    package func availability(for item: DiscoveryItem, api: APIClient, fresh: Bool = false) async -> DiscoveryAvailability {
         let key = Self.key(for: item)
-        if let entry = states[key], Date().timeIntervalSince(entry.at) < entry.lifetime { return entry.value }
-        if let running = tasks[key] { return await running.value.0 }
+        if !fresh, let entry = states[key], Date().timeIntervalSince(entry.at) < entry.lifetime { return entry.value }
+        if !fresh, let running = tasks[key] { return await running.value.0 }
         let started = generation
-        let task = Task { await self.resolve(item, api: api) }
+        let task = Task { await self.resolve(item, api: api, fresh: fresh) }
         tasks[key] = task
         let answer = await task.value
         if started == generation {
@@ -128,19 +131,40 @@ package final class DiscoveryAvailabilityBook {
         forced = []
     }
 
-    private func resolve(_ item: DiscoveryItem, api: APIClient) async -> (DiscoveryAvailability, TimeInterval) {
-        if account.isConnected {
-            guard let tmdb = item.ids.tmdb else { return (.unknown, Self.seerrLifetime) }
-            let key = Self.key(for: item)
-            if !forced.contains(key), let map = await mediaMap() {
-                return (map[Self.mapKey(kind: item.kind, tmdb: tmdb)] ?? .notAvailable, Self.seerrLifetime)
-            }
-            if let state = try? await titles.state(tmdbID: tmdb, kind: item.kind.seerrKind) {
-                return (Self.availability(of: state), Self.seerrLifetime)
-            }
+    private func resolve(_ item: DiscoveryItem, api: APIClient, fresh: Bool) async -> (DiscoveryAvailability, TimeInterval) {
+        guard account.isConnected else { return await serverAvailability(item, api: api) }
+        guard let tmdb = item.ids.tmdb else {
+            return fresh ? await serverAvailability(item, api: api) : (.unknown, Self.seerrLifetime)
+        }
+        if !fresh, !forced.contains(Self.key(for: item)), let map = await mediaMap() {
+            let mapped = map[Self.mapKey(kind: item.kind, tmdb: tmdb)] ?? .unknown
+            let answer = await keyed(mapped, item: item, api: api, confirms: false)
+            return (answer, Self.cacheLifetime(of: answer))
+        }
+        guard let state = try? await titles.state(tmdbID: tmdb, kind: item.kind.seerrKind, refresh: fresh) else {
             return (.unknown, Self.seerrLifetime)
         }
-        return await serverAvailability(item, api: api)
+        let answer = await keyed(Self.availability(of: state), item: item, api: api, confirms: fresh)
+        return (answer, Self.cacheLifetime(of: answer))
+    }
+
+    /// A Seerr answer that names the server but not the rating key under it, or a fresh ask that found nothing, is put to
+    /// the server itself: only its own match proves the title can be opened in Crucible.
+    private func keyed(
+        _ answer: DiscoveryAvailability,
+        item: DiscoveryItem,
+        api: APIClient,
+        confirms: Bool
+    ) async -> DiscoveryAvailability {
+        guard answer.ratingKey == nil, confirms || answer.isOnServer else { return answer }
+        guard let ratingKey = await Self.serverMatch(item, api: api) else { return answer }
+        return .onServer(ratingKey: ratingKey)
+    }
+
+    /// A title Seerr says the server has but cannot name a key for is asked about again soon, since the library's own
+    /// scan is what settles it; everything else keeps Seerr's own lifetime.
+    private static func cacheLifetime(of answer: DiscoveryAvailability) -> TimeInterval {
+        answer.isOnServer && answer.ratingKey == nil ? plexLifetime : seerrLifetime
     }
 
     /// Seerr's media map, read once in five minutes; nil when Seerr is not connected, refused it, or did not answer.
@@ -217,6 +241,13 @@ package final class DiscoveryAvailabilityBook {
     }
 
     // MARK: - Matching
+
+    /// The rating key the server holds `item` under, by its ids or its name and year.
+    static func serverMatch(_ item: DiscoveryItem, api: APIClient) async -> String? {
+        guard let container = try? await api.requestContainer(.search(query: item.title)) else { return nil }
+        let candidates = (container.Hub ?? []).flatMap { $0.Metadata ?? [] }
+        return match(item, among: candidates)?.ratingKey
+    }
 
     /// The candidate Plex has for `item`: its TMDB id, its IMDb id, or else its name and year.
     static func match(_ item: DiscoveryItem, among candidates: [PlexMetadata]) -> PlexMetadata? {

@@ -137,6 +137,17 @@ struct DiscoveryDetailModelTests {
         )
     }
 
+    @Test func seerrArrivingWithoutARatingKeyKeepsTheBooksKey() {
+        #expect(DiscoveryAvailability.merging(.onServer(ratingKey: "42"), seerr: state(.available)) == .onServer(ratingKey: "42"))
+        #expect(
+            DiscoveryAvailability.merging(.onServer(ratingKey: "42"), seerr: state(.partiallyAvailable)) == .onServer(ratingKey: "42")
+        )
+    }
+
+    @Test func aSeerrKeySupersedesTheBooks() {
+        #expect(DiscoveryAvailability.merging(.onServer(ratingKey: "42"), seerr: state(.available, ratingKey: "55")) == .onServer(ratingKey: "55"))
+    }
+
     @Test func seerrStatesNameWhatItsSays() {
         #expect(DiscoveryAvailability.merging(.notAvailable, seerr: state(.pending)) == .inSeerr(.pending))
         #expect(DiscoveryAvailability.merging(.unknown, seerr: state(.unknown, request: .declined)) == .inSeerr(.declined))

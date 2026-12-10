@@ -123,10 +123,11 @@ extension DiscoveryItem {
 extension DiscoveryAvailability {
     /// Where a discovery title stands once the server's book and Seerr have both answered: Seerr's own state names the
     /// server under a rating key or the request it holds, while a book that found the title on the server keeps that over
-    /// Seerr's not-requested.
+    /// Seerr's not-requested, or over a state that says the title arrived but not the key it plays under.
     package static func merging(_ book: DiscoveryAvailability, seerr state: SeerrTitleState?) -> DiscoveryAvailability {
         guard let state else { return book }
         let fromState = availability(of: state)
+        if fromState.ratingKey == nil, book.ratingKey != nil { return book }
         if case .inSeerr(.notRequested) = fromState, book.isOnServer { return book }
         return fromState
     }
