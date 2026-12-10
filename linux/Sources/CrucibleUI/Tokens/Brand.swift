@@ -8,4 +8,9 @@ public enum Brand {
     public static let youtube = Color(hex: 0xFF0000)
     public static let live = Color(hex: 0xE50914)
     public static let downloads = Color(hex: 0x30D158)
+    /// Trakt's purple, for the Discover destination and a chosen kind; `traktOnArt` is the lighter tint that reads over a
+    /// poster.
+    public static let trakt = Color(hex: 0x6438D0)
+    public static let traktDeep = Color(hex: 0x47249C)
+    public static let traktOnArt = Color(hex: 0xB49CFF)
 }

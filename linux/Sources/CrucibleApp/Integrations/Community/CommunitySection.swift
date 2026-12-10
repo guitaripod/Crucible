@@ -117,6 +117,14 @@ final class CommunitySection {
         }
     }
 
+    /// Shows a snapshot the page already built from Trakt (a Discover title, which the server does not have): the page has no
+    /// rating key to load by, so any load for one stops and the snapshot is adopted as it is.
+    func show(_ prebuilt: TraktCommunity.Snapshot?) {
+        ratingKey = nil
+        loadTask?.cancel()
+        adopt(prebuilt)
+    }
+
     /// The community's sections, each only when it has something to show, or the invitation to connect Trakt.
     var views: [View] {
         if let invitation {

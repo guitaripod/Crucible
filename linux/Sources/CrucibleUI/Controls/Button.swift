@@ -128,6 +128,8 @@ public final class ButtonView: View {
     /// Drawn faint while not selected (a season the server lacks).
     public var isDimmed = false { didSet { setNeedsDisplay() } }
     public var isEnabled = true { didSet { setNeedsDisplay() } }
+    /// The colour a primary button and a selected chip are filled with (Discover's Trakt purple); nil keeps the app's accent.
+    public var tint: Color? { didSet { if tint != oldValue { setNeedsDisplay() } } }
     /// Labelled in the destructive red (Delete, Sign Out, Stop Stream).
     public var isDestructive = false { didSet { setNeedsDisplay() } }
     public var onPress: (() -> Void)?
@@ -302,10 +304,10 @@ public final class ButtonView: View {
                         drawn.shadow(rect, radius: rect.height / 2, blur: metrics.focusShadowRadius * 0.6, offsetY: metrics.focusShadowOffset * 0.5,
                                      opacity: 0.4 * lift.value)
                     }
-                    drawn.fill(rect, radius: rect.height / 2, color: palette.accent)
+                    drawn.fill(rect, radius: rect.height / 2, color: tint ?? palette.accent)
                     drawn.glow(in: rect, radius: rect.height / 2, center: lightPoint, glowRadius: rect.width * 0.8,
                                color: Color.white.withAlpha(0.18 * lift.value + 0.1 * press.value))
-                    foreground = palette.onAccent
+                    foreground = tint == nil ? palette.onAccent : .white
                 case .glass, .chip(selected: false):
                     if tone.update(drawn, rect: rect) { startAnimating() }
                     GlassStyle.capsule(in: rect, light: lightPoint, press: press.value + 0.5 * hover.value, tone: tone.value, context: &drawn)
@@ -372,6 +374,13 @@ public final class ChipRowView: View {
     public var onSelect: ((Chip) -> Void)?
     /// A right click or the Menu key on a chip, with where to anchor a menu; nil leaves chips without one.
     public var onContextMenu: ((Chip, Point?) -> Void)?
+    /// The colour selected chips are filled with, given to every chip it holds; nil keeps the app's accent.
+    public var tint: Color? {
+        didSet {
+            guard tint != oldValue else { return }
+            for button in buttons.values { button.tint = tint }
+        }
+    }
     private var chips: [Chip] = []
     private var buttons: [String: ButtonView] = [:]
 
@@ -395,6 +404,7 @@ public final class ChipRowView: View {
             button.symbol = chip.opensMenu ? "chevron.down" : chip.symbol
             button.symbolTrailing = chip.opensMenu
             button.isDimmed = chip.isDimmed
+            button.tint = tint
             button.onPress = { [weak self] in self?.onSelect?(chip) }
             button.onContextMenu = onContextMenu == nil ? nil : { [weak self, weak button] point in
                 guard let self, let button else { return }

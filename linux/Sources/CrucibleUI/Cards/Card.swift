@@ -15,6 +15,18 @@ public struct CardItem: Hashable, Sendable {
     public var isWatched = false
     public var isDimmed = false
     public var badgeText: String?
+    /// The place a chart gives a title (`#12`), drawn in the artwork's top-left corner where a badge would sit.
+    public var rank: Int?
+    /// How many places a title moved on its chart, up when positive, down when negative.
+    public var rankMovement: Int?
+    /// A title's score as a card shows it (`84%`), in a pill on the artwork's foot.
+    public var score: String?
+    /// Where a title stands for the viewer's server (`In Crucible`, `Requested`), in a pill on the artwork's top-right.
+    public var availability: String?
+    /// The colour the availability pill carries for its meaning.
+    public var availabilityTone: DiscoverCardTone?
+    /// Said after the card's value, for what the artwork adds (its rank and where it stands).
+    public var spokenExtra: String?
     /// What acting on the card does beyond opening it, read after its state ("Press the Menu key for more options").
     public var accessibilityHint: String?
     /// The title's `crucible://` link, which a middle click opens in a new window.
@@ -84,7 +96,8 @@ public struct CardItem: Hashable, Sendable {
 
     public init(id: String, artwork: ArtworkSource? = nil, title: String, subtitle: String? = nil, detail: String? = nil, eyebrow: String? = nil,
                 progress: Double? = nil, isUnwatched: Bool = false, isWatched: Bool = false, isDimmed: Bool = false, badgeText: String? = nil,
-                placeholderSymbol: Symbol = "film") {
+                placeholderSymbol: Symbol = "film", rank: Int? = nil, rankMovement: Int? = nil, score: String? = nil, availability: String? = nil,
+                availabilityTone: DiscoverCardTone? = nil, spokenExtra: String? = nil) {
         self.id = id
         self.artwork = artwork
         self.title = title
@@ -97,6 +110,12 @@ public struct CardItem: Hashable, Sendable {
         self.isDimmed = isDimmed
         self.badgeText = badgeText
         self.placeholderSymbol = placeholderSymbol
+        self.rank = rank
+        self.rankMovement = rankMovement
+        self.score = score
+        self.availability = availability
+        self.availabilityTone = availabilityTone
+        self.spokenExtra = spokenExtra
     }
 
     public var hasProgress: Bool { (progress ?? 0) > 0 && (progress ?? 0) < 1 }
@@ -108,17 +127,27 @@ public struct CardItem: Hashable, Sendable {
     /// The watch state a screen reader reads after the label (`TVCardItem.spokenValue`).
     @MainActor
     public var spokenValue: String? {
+        let base: String?
         if let download {
-            guard let fraction = download.fraction else { return download.phase.spokenName }
-            return String(format: Strings.lookup("%@, %lld percent"), download.phase.spokenName,
+            guard let fraction = download.fraction else { return joined([download.phase.spokenName]) }
+            base = String(format: Strings.lookup("%@, %lld percent"), download.phase.spokenName,
                           Int((min(max(fraction, 0), 1) * 100).rounded()))
+        } else if hasProgress, let progress {
+            base = String(format: Strings.lookup("%lld percent watched"), Int((progress * 100).rounded()))
+        } else if isWatched {
+            base = Strings.lookup("Watched")
+        } else if isUnwatched {
+            base = Strings.lookup("Unwatched")
+        } else {
+            base = nil
         }
-        if hasProgress, let progress {
-            return String(format: Strings.lookup("%lld percent watched"), Int((progress * 100).rounded()))
-        }
-        if isWatched { return Strings.lookup("Watched") }
-        if isUnwatched { return Strings.lookup("Unwatched") }
-        return nil
+        return joined([base, spokenExtra])
+    }
+
+    /// The parts of what a screen reader says after the label, if any.
+    private func joined(_ parts: [String?]) -> String? {
+        let said = parts.compactMap { $0 }.filter { !$0.isEmpty }
+        return said.isEmpty ? nil : said.joined(separator: ", ")
     }
 }
 
@@ -804,6 +833,7 @@ public final class CardView: View {
         if let badge = item.badgeText, !badge.isEmpty, item.download == nil, !hoverCoversCorners, let scale = window?.scale {
             BadgeStyle.draw(badge, at: Point(x: art.x + inset, y: art.y + inset), maxWidth: art.width - inset * 2, scale: scale, context: &context)
         }
+        DiscoverCardDecorations.draw(item, in: art, scale: window?.scale ?? 1, context: &context)
     }
 
     /// Where a card's artwork keeps its last line of text: above the watch-progress bar when it has one, as the
@@ -855,16 +885,29 @@ public enum ProgressBarStyle {
     }
 }
 
-/// A short caption on a dark capsule for the corner of artwork (NEW, 4K, a runtime).
+/// A short caption on a dark capsule for the corner of artwork (NEW, 4K, a runtime), coloured for what it says.
 @MainActor
 public enum BadgeStyle {
     @discardableResult
-    public static func draw(_ text: String, at origin: Point, maxWidth: Float, scale: Float, context: inout DrawContext) -> Size {
+    public static func draw(_ text: String, at origin: Point, maxWidth: Float, scale: Float, tone: DiscoverCardTone? = nil,
+                            context: inout DrawContext) -> Size {
         let metrics = Theme.current.metrics
         let layout = TextLayout(text, font: Theme.current.type.badge, maxWidth: maxWidth - metrics.badgeInsetHorizontal * 2, scale: scale)
         let size = Size(width: layout.size.width + metrics.badgeInsetHorizontal * 2, height: layout.size.height + metrics.badgeInsetVertical * 2)
-        context.fill(Rect(origin: origin, size: size), radius: size.height / 2, color: Color.shade(0.6))
+        context.fill(Rect(origin: origin, size: size), radius: size.height / 2, color: fill(tone))
         context.text(layout, at: Point(x: origin.x + metrics.badgeInsetHorizontal, y: origin.y + metrics.badgeInsetVertical), color: Theme.current.palette.onArt)
         return size
+    }
+
+    /// The capsule's colour: gold for a title the server plays, green for one it has in part, purple for one on its way,
+    /// and the neutral dark the badge has always been for a refusal.
+    @MainActor
+    private static func fill(_ tone: DiscoverCardTone?) -> Color {
+        switch tone {
+        case .some(.onServer), .some(.available): return Brand.plex
+        case .some(.partial): return Theme.current.palette.statusOK
+        case .some(.incoming): return Brand.trakt
+        case .some(.neutral), .none: return Color.shade(0.6)
+        }
     }
 }
