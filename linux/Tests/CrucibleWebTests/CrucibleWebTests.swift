@@ -315,6 +315,18 @@ enum Fixture {
         #expect(library.notificationState.isRead("a") && library.notificationState.isRead("b"))
     }
 
+    @Test func aVideoLeftHalfWayFallsOffContinueWatchingAfterAMonthAndStaysInTheHistory() {
+        let file = temporaryFile()
+        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        let library = WebLibrary(file: file)
+        let now = Date()
+        library.record(entry, position: 200, duration: 635, at: now.addingTimeInterval(-20 * 86_400))
+        #expect(library.continueWatching(asOf: now).map(\.entry.id) == [entry.id])
+        #expect(library.continueWatching(asOf: now.addingTimeInterval(21 * 86_400)).isEmpty)
+        #expect(library.history.map(\.entry.id) == [entry.id])
+        #expect(library.resumePosition(of: entry.id) == 200)
+    }
+
     @Test func aFinishedVideoStartsOverAndLeavesWatchLater() {
         let file = temporaryFile()
         defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }

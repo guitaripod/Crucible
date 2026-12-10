@@ -65,6 +65,10 @@ final class WebHomeScreen: ScreenView, Reloadable {
             guard let self, let entry = self.entries[card.id] else { return }
             WebActions.presentMenu(for: entry, at: point, in: self)
         }
+        continueShelf.onToggleWatched = { [weak self] card in
+            guard let self, let entry = self.entries[card.id] else { return }
+            WebActions.toggleWatched(entry)
+        }
         feedShelf.onSeeAll = { [weak self] in self?.rootView?.open(.subscriptions) }
         laterShelf.onSeeAll = { [weak self] in self?.rootView?.open(.watchLater) }
         historyShelf.onSeeAll = { [weak self] in self?.rootView?.open(.history) }
@@ -205,11 +209,11 @@ final class WebHomeScreen: ScreenView, Reloadable {
         let unfinished = library.continueWatching.prefix(20).map(\.entry)
         let later = library.watchLater
         entries = [:]
-        func fill(_ shelf: ShelfView, with listed: [WebEntry]) {
+        func fill(_ shelf: ShelfView, with listed: [WebEntry], togglesWatched: Bool = false) {
             for entry in listed { entries[WebCards.prefix + entry.id] = entry }
-            shelf.setItems(listed.map { WebCards.card($0) })
+            shelf.setItems(listed.map { WebCards.card($0, togglesWatched: togglesWatched) })
         }
-        fill(continueShelf, with: Array(unfinished))
+        fill(continueShelf, with: Array(unfinished), togglesWatched: true)
         fill(feedShelf, with: Array(feed.prefix(24)))
         shorts = WebService.shared.subscriptionShortsAtHand
         for entry in shorts.prefix(30) { entries[WebCards.prefix + entry.id] = entry }

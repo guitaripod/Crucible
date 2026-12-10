@@ -333,8 +333,15 @@ package final class WebLibrary: @unchecked Sendable {
     package var history: [WebWatch] { lock.withLock { contents.history } }
 
     /// What was begun and not finished, the latest first.
-    package var continueWatching: [WebWatch] {
-        lock.withLock { contents.history }.filter { !$0.isFinished && $0.position >= Self.worthResuming && !$0.entry.isLive }
+    package var continueWatching: [WebWatch] { continueWatching(asOf: Date()) }
+
+    /// What was begun and not finished as of `now`, the latest first: a video left more than a month ago has stopped being
+    /// something to carry on with, so it falls off the row and stays in the History.
+    package func continueWatching(asOf now: Date) -> [WebWatch] {
+        let cutoff = now.addingTimeInterval(-Self.abandonedAfter)
+        return lock.withLock { contents.history }.filter {
+            !$0.isFinished && $0.position >= Self.worthResuming && !$0.entry.isLive && $0.watchedAt >= cutoff
+        }
     }
 
     package func watch(of id: String) -> WebWatch? {
@@ -508,6 +515,9 @@ package final class WebLibrary: @unchecked Sendable {
 
     /// A position under ten seconds is a video opened by mistake, not one to carry on with.
     package static let worthResuming: Double = 10
+
+    /// How long a video left half way stays on Continue Watching: a month, after which the row lets it go.
+    package static let abandonedAfter: TimeInterval = 30 * 24 * 60 * 60
 
     /// Finished once less than a twentieth of the video is left, or its last twenty seconds are reached.
     package static func isFinished(position: Double, duration: Double) -> Bool {

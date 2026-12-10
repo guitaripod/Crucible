@@ -80,6 +80,14 @@ enum WebActions {
         view.rootView?.push(WebChannelScreen(address: address, title: entry.channel ?? ""))
     }
 
+    /// The hover check in a card's corner: counts `entry` watched, which takes it off Continue Watching, or forgets a video
+    /// already watched.
+    static func toggleWatched(_ entry: WebEntry) {
+        guard entry.kind == .video else { return }
+        let library = WebService.shared.library
+        if library.watch(of: entry.id)?.isFinished == true { library.removeFromHistory(entry.id) } else { library.markWatched(entry) }
+    }
+
     /// What a notification row can say about itself in the menu, and the ways to change it.
     struct NotificationMenu {
         var isUnread: Bool
@@ -170,7 +178,7 @@ enum WebActions {
                 if library.isSavedForLater(entry.id) { library.removeFromWatchLater(entry.id) } else { library.saveForLater(entry) }
                 afterChange?()
             case "watched":
-                if watch?.isFinished == true { library.removeFromHistory(entry.id) } else { library.markWatched(entry) }
+                toggleWatched(entry)
                 afterChange?()
             case "details": view.rootView?.push(WebVideoScreen(entry: entry))
             case "download": WebDownloads.shared.start(entry, in: window)

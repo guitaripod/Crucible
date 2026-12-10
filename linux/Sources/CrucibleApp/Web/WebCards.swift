@@ -14,7 +14,10 @@ enum WebCards {
     /// the second line on a channel's own page; a shelf's card carries its views and age over the picture, a grid's
     /// (`inGrid`), which draws nothing there, on the second line. `upright` shows a Short's own upright picture. A
     /// download in flight takes the card over: its ring, its phase in place of the duration, and its speed and time left.
-    static func card(_ entry: WebEntry, showsChannel: Bool = true, inGrid: Bool = false, upright: Bool = false) -> CardItem {
+    /// `togglesWatched` offers the hover check in the artwork's corner, for the rows whose videos can be marked watched
+    /// there.
+    static func card(_ entry: WebEntry, showsChannel: Bool = true, inGrid: Bool = false, upright: Bool = false,
+                     togglesWatched: Bool = false) -> CardItem {
         let watch = WebService.shared.library.watch(of: entry.id)
         let facts = WebFormatting.facts(entry)
         let second = inGrid ? (showsChannel ? WebFormatting.byline(entry) : facts) : (showsChannel ? entry.channel : facts)
@@ -40,7 +43,7 @@ enum WebCards {
             card.download = download(running)
             card.badgeText = nil
         }
-        card.canToggleWatched = false
+        card.canToggleWatched = togglesWatched && entry.kind == .video
         return card
     }
 

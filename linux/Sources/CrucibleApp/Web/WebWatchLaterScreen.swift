@@ -132,8 +132,7 @@ final class WebWatchLaterScreen: ScreenView, Reloadable {
         }
         shelf.onToggleWatched = { [weak self] card in
             guard let self, let entry = self.entries[card.id], entry.kind == .video else { return }
-            let library = WebService.shared.library
-            if library.watch(of: entry.id)?.isFinished == true { library.removeFromHistory(entry.id) } else { library.markWatched(entry) }
+            WebActions.toggleWatched(entry)
         }
         shelf.onContextMenu = { [weak self] card, point in
             guard let self, let entry = self.entries[card.id] else { return }

@@ -137,7 +137,7 @@ import Testing
         let watch = library.watch(of: "a")
         #expect(watch?.position == 610)
         #expect(watch?.isFinished == false)
-        #expect(library.continueWatching.map(\.entry.id) == ["a"])
+        #expect(library.continueWatching(asOf: date(30)).map(\.entry.id) == ["a"])
         #expect(library.resumePosition(of: "a") == 610)
     }
 
