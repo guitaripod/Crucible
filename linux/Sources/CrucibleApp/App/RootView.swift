@@ -463,6 +463,10 @@ final class RootView: View, WindowRestoration.Restorable {
             presentShortcuts()
             return true
         }
+        if event.key == Key.character("/") && event.modifiers.isEmpty, currentID == Self.discoverID, !isCovered {
+            openDiscoverSearch()
+            return true
+        }
         if (event.key == Key.character("f") && event.modifiers == .control) || (event.key == Key.character("/") && event.modifiers.isEmpty) {
             if !isCovered, let settings = current?.top as? SettingsScreen, settings.focusSearch() { return true }
             if !isCovered, let live = current?.top as? LiveTVScreen, live.focusSearch() { return true }
