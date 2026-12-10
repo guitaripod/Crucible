@@ -118,9 +118,6 @@ final class DiscoveryDetailViewController: UICollectionViewController {
             async let loadedAvailability = DiscoveryAvailabilityBook.shared.availability(for: self.item, api: self.api)
             async let listed = DiscoveryStore.shared.watchlistContains(self.item)
             async let seerrState = self.seerrState(refresh: refresh)
-            let book = await loadedAvailability
-            let isListed = await listed
-            let state = await seerrState
             let detail: DiscoveryDetail
             do {
                 detail = try await loadedDetail
@@ -137,12 +134,19 @@ final class DiscoveryDetailViewController: UICollectionViewController {
             guard !Task.isCancelled else { return }
             self.collectionView.refreshControl?.endRefreshing()
             self.detail = detail
-            self.availability = Self.merge(book: book, state: state)
-            self.watchlisted = isListed
             self.facts = self.makeFacts()
             self.applySnapshot()
             self.applyCompactAction()
             self.revealLoadedPage()
+
+            let book = await loadedAvailability
+            let isListed = await listed
+            let state = await seerrState
+            guard !Task.isCancelled else { return }
+            self.availability = Self.merge(book: book, state: state)
+            self.watchlisted = isListed
+            self.applySnapshot()
+            self.applyCompactAction()
         }
     }
 
