@@ -2,7 +2,8 @@ import CrucibleCore
 @preconcurrency import UIKit
 
 extension MediaDetailViewController: CommandHandling, MediaScreen {
-    /// A server title's page reopens itself; a discovery title has no Plex page to reopen, so its window comes back on its tab.
+    /// A server title's page reopens itself; a discovery title reopens its Plex page once availability names one, and
+    /// otherwise comes back on its tab rather than a synthetic key.
     var mediaRoute: (ratingKey: String, mediaType: String)? {
         if let discovery {
             return availability.ratingKey.map { ($0, discovery.kind.plexType) }
@@ -47,6 +48,7 @@ extension MediaDetailViewController: CommandHandling, MediaScreen {
 
     /// Ctrl+R on a discovery title forgets that title's page and where it stands before reading it again.
     func refreshPage() {
+        discoveryStateTask?.cancel()
         if let discovery {
             DiscoveryStore.shared.invalidate(discovery)
             DiscoveryAvailabilityBook.shared.invalidate(discovery)

@@ -135,7 +135,11 @@ enum DiscoveryActions {
         onChange: (() -> Void)? = nil
     ) -> UIMenu {
         let cached = DiscoveryAvailabilityBook.shared.cached(for: item)
-        var primary: [UIMenuElement] = [requestElement(for: item, availability: cached, api: api, host: host, onChange: onChange)]
+        var primary: [UIMenuElement] = []
+        let state = DiscoveryRequestState(cached ?? .unknown)
+        if state.opensSheet {
+            primary.append(requestElement(for: item, availability: cached, api: api, host: host, onChange: onChange))
+        }
         if let play = playElement(for: item, availability: cached, api: api, host: host) {
             primary.append(play)
         }

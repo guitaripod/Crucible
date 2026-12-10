@@ -54,7 +54,7 @@ Availability comes from Seerr: the media map when the viewer may read it, then p
 
 ## 4. The title page
 
-A discovery title the library does not have opens Crucible's own `MediaDetailViewController` filled from Trakt: the same backdrop hero, scroll behaviour and navigation chrome as a server title's page, with **Request** in place of Play and the sections below filled from Trakt. A title the library has never reaches this page: the feed, search, browse, person and related taps ask where the title stands first, and a title on the server goes straight to Crucible's own Plex page, so the library page is never replaced by a Trakt-flavoured duplicate. Backdrop hero, title, tagline, meta line, genres, Trakt score with votes, then:
+A discovery title the library does not have opens Crucible's own `MediaDetailViewController` filled from Trakt: the same backdrop hero, scroll behaviour and navigation chrome as a server title's page, with **Request** in place of Play and the sections below filled from Trakt. A title the library has never reaches this page: the feed, search, browse, person and related taps ask where the title stands first, and a title on the server goes straight to Crucible's own Plex page, so the library page is never replaced by a Trakt-flavoured duplicate. Backdrop hero, title, meta line, genres and the Trakt score, then:
 
 1. **Actions**: Request, or the state with its progress; **Open in Crucible** when the viewer's library has the title, which opens the Plex page. The Trakt watchlist toggles from the bookmark; More holds Open on Trakt, Share, Not Interested and the Trailer.
 2. **Overview** and genres, with the title and story Trakt sends in the viewer's language when they differ from the original.
@@ -66,7 +66,7 @@ A discovery title the library does not have opens Crucible's own `MediaDetailVie
 8. **Also Known As**: the title's other names, in one horizontal chips row.
 9. **Related on Trakt**: a rail of what Trakt relates, each opening its own title page (the Plex page when the library has it).
 
-The page loads in parts: identity and actions first, then the rest as it arrives, each part hiding itself when Trakt has nothing. It has no hero of its own, no pull-to-refresh and no availability badge: the primary button and the bar item carry the request state, and Refresh reloads from the menu or with Ctrl+R. A discovery show is a show-level page with cast, community, details, where to watch and related, but no season rail; the request sheet still lists its seasons.
+The page loads in parts: identity and actions first, then the rest as it arrives, each part hiding itself when Trakt has nothing. It has no hero of its own, no pull-to-refresh and no availability badge: the primary button and the bar item carry the request state, and Refresh in More (or ⌘R with a keyboard) reads the page again. A discovery show is a show-level page with cast, community, details, where to watch and related, but no season rail; the request sheet still lists its seasons.
 
 ## 5. Requesting
 

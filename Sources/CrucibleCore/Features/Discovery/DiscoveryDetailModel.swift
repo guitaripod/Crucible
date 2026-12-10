@@ -29,7 +29,7 @@ package struct DiscoveryDetailModel: Sendable {
             audienceImage: nil,
             critic: nil,
             criticImage: nil,
-            trakt: detail.scores
+            trakt: detail.scores.filter { $0.source == .trakt }
         )
         let badges = DetailFormat.technicalBadges(for: nil, contentRating: item.certification, audio: nil)
         var spoken = [item.title, kind.lowercased()]

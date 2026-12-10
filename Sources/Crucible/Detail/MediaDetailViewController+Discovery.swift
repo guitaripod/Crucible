@@ -11,6 +11,7 @@ extension MediaDetailViewController {
 
     func loadDiscovery(_ item: DiscoveryItem) {
         loadTask?.cancel()
+        discoveryStateTask?.cancel()
         if discoveryModel == nil {
             showDetailSkeleton(.title, heroRatio: heroRatio)
         }
@@ -59,7 +60,11 @@ extension MediaDetailViewController {
         hero.chrome.setTitle(titleName)
         hero.chrome.setPlay(label: discoveryRequestState.title, available: false)
         community.titleName = titleName
-        community.apply(communitySnapshot(from: detail))
+        let snapshot = communitySnapshot(from: detail)
+        if snapshot != seededCommunity {
+            seededCommunity = snapshot
+            community.apply(snapshot)
+        }
         hero.backdrop.loadRemoteImage(detail.item.backdropURL ?? detail.item.posterURL)
         await applySnapshot()
         revealLoadedPage()
@@ -93,7 +98,7 @@ extension MediaDetailViewController {
                 MainActor.assumeIsolated { self?.refreshDiscoveryState() }
             },
             center.addObserver(forName: .traktWatchlistChanged, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.refreshDiscoveryState() }
+                MainActor.assumeIsolated { self?.refreshDiscoveryWatchlist() }
             },
         ]
     }
@@ -115,6 +120,21 @@ extension MediaDetailViewController {
             availability = DiscoveryAvailability.merging(book, seerr: seerr)
             watchlisted = listed
             reconfigure([.hero, .actions])
+            updateBarChrome()
+            refreshDiscoveryMenu()
+        }
+    }
+
+    /// A Trakt watchlist change does not change where the title stands on the server, so this reads the list alone.
+    func refreshDiscoveryWatchlist() {
+        guard let discovery else { return }
+        discoveryStateTask?.cancel()
+        discoveryStateTask = Task { [weak self] in
+            guard let self else { return }
+            let listed = await DiscoveryStore.shared.watchlistContains(discovery, refresh: true)
+            guard !Task.isCancelled else { return }
+            watchlisted = listed
+            reconfigure([.actions])
             updateBarChrome()
             refreshDiscoveryMenu()
         }
@@ -149,7 +169,7 @@ extension MediaDetailViewController {
         }
         if !detail.cast.isEmpty {
             snapshot.appendSections([.cast])
-            snapshot.appendItems(detail.cast.map { .discoveryCast($0) }, toSection: .cast)
+            snapshot.appendItems(detail.cast.indices.map { .discoveryCast($0) }, toSection: .cast)
         }
 
         appendCommunity(to: &snapshot)
@@ -161,7 +181,7 @@ extension MediaDetailViewController {
         }
         if !detail.whereToWatch.isEmpty {
             snapshot.appendSections([.whereToWatch])
-            snapshot.appendItems(detail.whereToWatch.map { .discoveryWatch($0) }, toSection: .whereToWatch)
+            snapshot.appendItems(detail.whereToWatch.indices.map { .discoveryWatch($0) }, toSection: .whereToWatch)
         }
         if !detail.aliases.isEmpty {
             snapshot.appendSections([.aliases])
@@ -177,6 +197,17 @@ extension MediaDetailViewController {
         }
 
         await dataSource.apply(snapshot, animatingDifferences: animated)
+
+        var refreshed = dataSource.snapshot()
+        var dynamic: [Item] = [.hero, .actions, .overview, .genres, .discoveryTranslation]
+        dynamic += detail.scores.map { .discoveryScore($0.source) }
+        dynamic += detail.cast.indices.map { .discoveryCast($0) }
+        dynamic += detail.whereToWatch.indices.map { .discoveryWatch($0) }
+        let present = dynamic.filter { refreshed.indexOfItem($0) != nil }
+        if !present.isEmpty {
+            refreshed.reconfigureItems(present)
+            await dataSource.apply(refreshed, animatingDifferences: false)
+        }
         hero.scrolled(collectionView)
     }
 
@@ -213,17 +244,17 @@ extension MediaDetailViewController {
             cell.accessibilityHint = configuration.highlightsDistribution
                 ? String(localized: "Shows how Trakt's voters spread across the ten points", comment: "Hint on the Trakt score that opens its distribution")
                 : nil
-            cell.accessibilityTraits = .button
+            cell.accessibilityTraits = self.discoveryScoreIsSelectable(source) ? .button : .staticText
         }
-        let castReg = UICollectionView.CellRegistration<UICollectionViewCell, Item> { cell, _, item in
-            guard case .discoveryCast(let member) = item else { return }
+        let castReg = UICollectionView.CellRegistration<UICollectionViewCell, Item> { [weak self] cell, _, item in
+            guard case .discoveryCast(let index) = item, let member = self?.discoveryDetail?.cast[index] else { return }
             cell.contentConfiguration = DiscoveryCastConfiguration(member: member)
             cell.isAccessibilityElement = true
             cell.accessibilityLabel = [member.name, member.character].compactMap { $0 }.joined(separator: ", ")
-            cell.accessibilityTraits = .button
+            cell.accessibilityTraits = member.id > 0 ? .button : .staticText
         }
-        let watchReg = UICollectionView.CellRegistration<UICollectionViewCell, Item> { cell, _, item in
-            guard case .discoveryWatch(let watch) = item else { return }
+        let watchReg = UICollectionView.CellRegistration<UICollectionViewCell, Item> { [weak self] cell, _, item in
+            guard case .discoveryWatch(let index) = item, let watch = self?.discoveryDetail?.whereToWatch[index] else { return }
             cell.contentConfiguration = DiscoveryWatchConfiguration(watch: watch)
             cell.isAccessibilityElement = true
             cell.accessibilityLabel = watch.url == nil
@@ -257,8 +288,8 @@ extension MediaDetailViewController {
             case .genres: return cv.dequeueConfiguredReusableCell(using: genresReg, for: indexPath, item: item)
             case .discoveryTranslation: return cv.dequeueConfiguredReusableCell(using: translationReg, for: indexPath, item: item)
             case .discoveryScore(let source): return cv.dequeueConfiguredReusableCell(using: scoreReg, for: indexPath, item: .discoveryScore(source))
-            case .discoveryCast(let member): return cv.dequeueConfiguredReusableCell(using: castReg, for: indexPath, item: .discoveryCast(member))
-            case .discoveryWatch(let watch): return cv.dequeueConfiguredReusableCell(using: watchReg, for: indexPath, item: .discoveryWatch(watch))
+            case .discoveryCast(let index): return cv.dequeueConfiguredReusableCell(using: castReg, for: indexPath, item: .discoveryCast(index))
+            case .discoveryWatch(let index): return cv.dequeueConfiguredReusableCell(using: watchReg, for: indexPath, item: .discoveryWatch(index))
             case .discoveryAliases(let aliases): return cv.dequeueConfiguredReusableCell(using: aliasesReg, for: indexPath, item: .discoveryAliases(aliases))
             case .fact(let fact): return cv.dequeueConfiguredReusableCell(using: factReg, for: indexPath, item: fact)
             case .discoveryRelated(let entry): return cv.dequeueConfiguredReusableCell(using: relatedReg, for: indexPath, item: entry)
@@ -299,7 +330,7 @@ extension MediaDetailViewController {
             : DiscoveryCopy.addToTraktWatchlist
         config.onToggleWatchlist = { [weak self] in
             guard let self, let discovery else { return }
-            DiscoveryActions.toggleWatchlist(discovery, from: self) { [weak self] in self?.refreshDiscoveryState() }
+            DiscoveryActions.toggleWatchlist(discovery, from: self) { [weak self] in self?.refreshDiscoveryWatchlist() }
         }
         return config
     }
@@ -329,6 +360,9 @@ extension MediaDetailViewController {
                 UIApplication.shared.open(url)
             })
         }
+        extra.append(UIAction(title: String(localized: "Refresh", comment: "Menu item that reads a Discover title again"), image: UIImage(systemName: "arrow.clockwise")) { [weak self] _ in
+            self?.refreshPage()
+        })
         extra.append(notInterestedAction())
         return DiscoveryActions.menu(for: discovery, api: api, host: self, extra: extra) { [weak self] in
             self?.refreshDiscoveryState()
@@ -381,6 +415,25 @@ extension MediaDetailViewController {
         navigation.sheetPresentationController?.detents = [.medium(), .large()]
         navigation.sheetPresentationController?.prefersGrabberVisible = true
         present(navigation, animated: true)
+    }
+
+    func discoveryCastIsSelectable(_ index: Int) -> Bool {
+        guard let member = discoveryDetail?.cast[index] else { return false }
+        return member.id > 0
+    }
+
+    func discoveryWatchIsSelectable(_ index: Int) -> Bool {
+        discoveryDetail?.whereToWatch[index].url != nil
+    }
+
+    func openDiscoveryPerson(at index: Int) {
+        guard let member = discoveryDetail?.cast[index] else { return }
+        openDiscoveryPerson(member)
+    }
+
+    func openDiscoveryWatch(at index: Int) {
+        guard let watch = discoveryDetail?.whereToWatch[index] else { return }
+        openDiscoveryWatch(watch)
     }
 
     func openDiscoveryPerson(_ member: DiscoveryCastMember) {

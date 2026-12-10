@@ -69,6 +69,18 @@ enum DetailLayout {
         return section
     }
 
+    /// A chips row whose cell already has the page's side margin: the section keeps only the header's room, so the
+    /// aliases start at the same margin as the rows above instead of twice.
+    static func chipsRow(top: CGFloat, bottom: CGFloat = 0, header: Bool, environment: NSCollectionLayoutEnvironment) -> NSCollectionLayoutSection {
+        let size = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .estimated(52))
+        let item = NSCollectionLayoutItem(layoutSize: size)
+        let group = NSCollectionLayoutGroup.vertical(layoutSize: size, subitems: [item])
+        let section = NSCollectionLayoutSection(group: group)
+        section.contentInsets = rowInsets(top: top, bottom: bottom, environment: environment)
+        if header { section.boundarySupplementaryItems = [Self.header()] }
+        return section
+    }
+
     /// The scores of every site for a discovery title, each card as wide as its brand and its number need.
     static func scoreRail(_ environment: NSCollectionLayoutEnvironment) -> NSCollectionLayoutSection {
         let width: CGFloat = Theme.Room(environment) == .compact ? 146 : 162

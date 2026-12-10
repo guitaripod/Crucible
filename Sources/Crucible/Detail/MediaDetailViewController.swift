@@ -30,9 +30,9 @@ final class MediaDetailViewController: UICollectionViewController {
         case serverInvite(ServerInvite)
         case discoveryTranslation
         case discoveryScore(TraktScore.Source)
-        case discoveryWatch(DiscoveryWatch)
+        case discoveryWatch(Int)
         case discoveryAliases([DiscoveryAlias])
-        case discoveryCast(DiscoveryCastMember)
+        case discoveryCast(Int)
         case discoveryRelated(DiscoveryItem)
     }
 
@@ -79,6 +79,7 @@ final class MediaDetailViewController: UICollectionViewController {
     var discoveryModel: DiscoveryDetailModel?
     var availability: DiscoveryAvailability = .unknown
     var watchlisted = false
+    var seededCommunity: TraktCommunity.Snapshot?
     var discoveryObservers: [NSObjectProtocol] = []
     var discoveryStateTask: Task<Void, Never>?
     lazy var moreItem: UIBarButtonItem = {
@@ -275,11 +276,11 @@ final class MediaDetailViewController: UICollectionViewController {
             case .links: return DetailLayout.fullWidth(top: 12, environment: environment)
             case .tracks: return DetailLayout.fullWidth(top: 16, environment: environment)
             case .overview: return DetailLayout.fullWidth(top: 20, environment: environment)
-            case .translation: return DetailLayout.fullWidth(top: 0, bottom: Theme.Space.m, environment: environment)
+            case .translation: return DetailLayout.rows(top: 0, bottom: Theme.Space.m, header: false, environment: environment)
             case .genres: return DetailLayout.fullWidth(top: 16, environment: environment)
             case .ratings: return DetailLayout.scoreRail(environment)
             case .whereToWatch: return DetailLayout.rows(top: 12, header: true, environment: environment)
-            case .aliases: return DetailLayout.rows(top: 12, bottom: Theme.Space.m, header: true, environment: environment)
+            case .aliases: return DetailLayout.chipsRow(top: 12, bottom: Theme.Space.m, header: true, environment: environment)
             case .fightCard: return DetailLayout.fightCard(environment)
             case .serverInvite: return DetailLayout.fullWidth(top: Theme.Space.l, environment: environment)
             case .extras: return DetailLayout.landscapeRail(environment)
@@ -773,8 +774,8 @@ final class MediaDetailViewController: UICollectionViewController {
         case .castMember(let role): return PersonFilmography.canOpen(role)
         case .community(let item): return community.canSelect(item)
         case .discoveryScore(let source): return discoveryScoreIsSelectable(source)
-        case .discoveryCast(let member): return member.id > 0
-        case .discoveryWatch(let watch): return watch.url != nil
+        case .discoveryCast(let index): return discoveryCastIsSelectable(index)
+        case .discoveryWatch(let index): return discoveryWatchIsSelectable(index)
         case .discoveryRelated: return true
         default: return false
         }
@@ -799,10 +800,10 @@ final class MediaDetailViewController: UICollectionViewController {
             community.didSelect(item)
         case .discoveryScore(let source):
             openDiscoveryScore(source)
-        case .discoveryCast(let member):
-            openDiscoveryPerson(member)
-        case .discoveryWatch(let watch):
-            openDiscoveryWatch(watch)
+        case .discoveryCast(let index):
+            openDiscoveryPerson(at: index)
+        case .discoveryWatch(let index):
+            openDiscoveryWatch(at: index)
         case .discoveryRelated(let item):
             DiscoveryActions.open(item, api: api, from: self)
         default:
@@ -906,10 +907,10 @@ final class MediaDetailViewController: UICollectionViewController {
             let state = discoveryRequestState
             let symbol = UIImage(systemName: state.symbol)
             discoveryBarItem.title = state.title
-            discoveryBarItem.image = symbol
+            discoveryBarItem.image = nil
             discoveryBarItem.accessibilityLabel = state.title
             footPlayItem.title = state.title
-            footPlayItem.image = symbol
+            footPlayItem.image = nil
             hero.chrome.setPlay(label: state.title, available: false)
             let vertical = VerticalBar.isPresent(in: traitCollection)
             navigationItem.rightBarButtonItems = vertical ? [moreItem] : [discoveryBarItem, moreItem]
