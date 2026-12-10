@@ -319,7 +319,7 @@ public final class ButtonView: View {
                     if lift.value > 0.01 {
                         drawn.fill(rect, radius: rect.height / 2, color: palette.label.withAlpha(0.12 * lift.value))
                     }
-                    foreground = palette.accentText
+                    foreground = tint ?? palette.accentText
                 }
                 drawLabel(in: rect, color: foreground, context: &drawn)
             }

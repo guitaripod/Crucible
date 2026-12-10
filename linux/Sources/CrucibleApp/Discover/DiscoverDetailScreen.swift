@@ -27,7 +27,7 @@ final class DiscoverDetailScreen: ScreenView {
     private let cast = ShelfView(header: SectionHeader(title: DiscoveryCopy.cast), style: .person)
     private let whereRows = RowListView()
     private let whereSection: DiscoverHeadingStack
-    private let related = ShelfView(header: SectionHeader(title: DiscoveryCopy.relatedOnTrakt), style: .poster)
+    private let related = ShelfView(header: SectionHeader(title: DiscoveryCopy.relatedOnTrakt), style: .discoverPoster)
     private let aliases = DiscoverParagraphView(text: "")
     private let aliasesSection: DiscoverHeadingStack
     private lazy var community = CommunitySection(api: api, host: self)
@@ -63,6 +63,8 @@ final class DiscoverDetailScreen: ScreenView {
         whereRows.isLeadingAligned = true
         whereRows.columnWidth = Theme.current.metrics.wideColumn
         overview.onMore = { [weak self] in self?.presentSynopsis() }
+        community.titleName = item.title
+        community.onConnected = { [weak self] in self?.load() }
         community.onReshape = { [weak self] in self?.rebuild() }
         availability.onChange = { [weak self] in self?.updateRelatedCards() }
         page.onScroll = { [weak self] offset in

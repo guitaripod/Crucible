@@ -55,6 +55,7 @@ final class DiscoverSearchScreen: ScreenView {
     private static let pageThreshold = 6
 
     private let api: APIClient
+    private let veil = DiscoverSearchVeilView()
     private let field = TextFieldView(placeholder: DiscoveryCopy.searchPlaceholder)
     private let scopes = ChipRowView()
     private let filterButton = ButtonView(style: .chip(selected: false), title: DiscoveryCopy.filters,
@@ -62,10 +63,11 @@ final class DiscoverSearchScreen: ScreenView {
     private let page = PageView()
     private let hint = Label(font: Theme.current.type.body, color: Theme.current.palette.labelSecondary, maxLines: 2)
     private lazy var hintRow = MarginRow(content: hint)
-    private let trending = ShelfView(header: SectionHeader(title: DiscoveryCopy.chartTitle(.trending)), style: .poster)
+    private let trending = ShelfView(header: SectionHeader(title: DiscoveryCopy.chartTitle(.trending)), style: .discoverPoster)
     private let recentsTitle = SectionTitleView(title: DiscoveryCopy.recentSearches)
     private let recents = ChipRowView()
     private let grid = CardGridView()
+
     private let state = StateView()
     private let skeleton = SkeletonGridView()
     private let availability: DiscoverAvailabilityLoader
@@ -95,12 +97,14 @@ final class DiscoverSearchScreen: ScreenView {
         self.api = api
         availability = DiscoverAvailabilityLoader(api: api)
         super.init()
+        grid.titleLines = 2
         hint.text = DiscoveryCopy.searchHint
-        [page, skeleton, state, field, scopes, filterButton].forEach(addSubview)
+        [page, skeleton, state, veil, field, scopes, filterButton].forEach(addSubview)
         state.isHidden = true
         skeleton.isHidden = true
         scopes.tint = Brand.trakt
         filterButton.tint = Brand.trakt
+        field.tint = Brand.trakt
         field.onChange = { [weak self] text in self?.queryChanged(text) }
         field.onSubmit = { [weak self] text in self?.submitted(text) }
         scopes.onSelect = { [weak self] chip in self?.select(scope: chip.id) }
@@ -175,6 +179,7 @@ final class DiscoverSearchScreen: ScreenView {
         queryTask = nil
         pagingTask?.cancel()
         pagingTask = nil
+        isLoadingPage = false
         trendingTask?.cancel()
         trendingTask = nil
         optionsTask?.cancel()
@@ -712,6 +717,7 @@ final class DiscoverSearchScreen: ScreenView {
         let scopesHeight = scopes.sizeThatFits(Size(width: frame.width, height: 0)).height
         scopes.frame = Rect(x: 0, y: field.frame.maxY + metrics.tv(8), width: frame.width, height: scopesHeight)
         let contentTop = scopes.frame.maxY
+        veil.frame = Rect(x: 0, y: 0, width: frame.width, height: contentTop + metrics.tv(24))
         page.topInset = contentTop + metrics.tv(24)
         page.frame = bounds
         skeleton.frame = Rect(x: 0, y: page.topInset, width: frame.width, height: max(frame.height - page.topInset, 0))
@@ -721,5 +727,18 @@ final class DiscoverSearchScreen: ScreenView {
 
     override func draw(_ context: inout DrawContext) {
         context.fill(bounds, color: Theme.current.palette.canvas)
+    }
+}
+
+/// The search field and scope chips sit over the results: a canvas veil keeps the cards from sliding through the gaps.
+@MainActor
+private final class DiscoverSearchVeilView: View {
+    override func draw(_ context: inout DrawContext) {
+        let canvas = Theme.current.palette.canvas
+        let foot = Theme.current.metrics.tv(28)
+        let solid = max(bounds.height - foot, 0)
+        context.fill(Rect(x: 0, y: 0, width: bounds.width, height: solid), color: canvas.withAlpha(0.94))
+        context.gradient(Rect(x: 0, y: solid, width: bounds.width, height: foot), vertical: true,
+                         stops: [(0, canvas.withAlpha(0.94)), (1, canvas.withAlpha(0))])
     }
 }

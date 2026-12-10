@@ -76,6 +76,7 @@ enum DiscoverCards {
     static func isRequestable(_ availability: DiscoveryAvailability) -> Bool {
         guard availability.ratingKey == nil else { return false }
         guard let state = availability.seerr else { return true }
+        guard state != .failed, state != .blocklisted else { return false }
         return !state.isOnItsWay && state != .available && state != .partiallyAvailable
     }
 

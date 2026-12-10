@@ -39,6 +39,10 @@ public final class ShelfView: View {
     public var onToggleWatched: ((CardItem) -> Void)?
     /// The pointer rested on a card.
     public var onHover: ((CardItem) -> Void)?
+    /// The See All button's colour for a feature with its own identity; nil keeps the app's accent.
+    public var seeAllTint: Color? {
+        didSet { seeAll.tint = seeAllTint }
+    }
 
     public let scroller = ScrollView(axis: .horizontal)
     private var cards: [String: CardView] = [:]
@@ -129,6 +133,7 @@ public final class ShelfView: View {
     /// The header's trailing button: Show All or Show Less on a wrapping shelf with more cards than its first lines hold,
     /// otherwise See All when the header asks for one.
     private func updateSeeAll() {
+        seeAll.tint = seeAllTint
         if isCollapsible {
             seeAll.title = isExpanded ? Strings.text("Show Less") : Strings.text("Show All")
             seeAll.symbol = isExpanded ? "chevron.up" : "chevron.down"

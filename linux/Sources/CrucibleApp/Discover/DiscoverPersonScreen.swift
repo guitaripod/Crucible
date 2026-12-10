@@ -15,8 +15,8 @@ final class DiscoverPersonScreen: ScreenView {
     private let biography = DiscoverParagraphView(text: "")
     private let biographySection: DiscoverHeadingStack
     private let knownFor = SectionTitleView(title: DiscoveryCopy.knownFor)
-    private let movies = ShelfView(header: SectionHeader(title: DiscoveryCopy.movies), style: .poster)
-    private let shows = ShelfView(header: SectionHeader(title: DiscoveryCopy.shows), style: .poster)
+    private let movies = ShelfView(header: SectionHeader(title: DiscoveryCopy.movies), style: .discoverPoster)
+    private let shows = ShelfView(header: SectionHeader(title: DiscoveryCopy.shows), style: .discoverPoster)
     private let skeleton = SkeletonShelfView(style: .poster)
     private let availability: DiscoverAvailabilityLoader
 
@@ -57,7 +57,14 @@ final class DiscoverPersonScreen: ScreenView {
     override var remembersFocus: Bool { true }
 
     override func screenDidAppear() {
-        guard person == nil, liveTask == nil else { return }
+        if let person {
+            availability.reset()
+            availability.seed(person.movies + person.shows)
+            availability.load(person.movies + person.shows)
+            updateCards()
+            return
+        }
+        guard liveTask == nil else { return }
         load()
     }
 
@@ -266,3 +273,5 @@ final class DiscoverPersonHeader: View {
         }
     }
 }
+
+extension DiscoverPersonScreen: Reloadable {}

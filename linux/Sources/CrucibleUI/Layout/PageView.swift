@@ -60,7 +60,7 @@ public final class PageView: ScrollView {
 
     public override func layoutSubviews() {
         let metrics = Theme.current.metrics
-        revealInsets = EdgeInsets(top: metrics.tabBarClearance, bottom: metrics.tv(60))
+        revealInsets = EdgeInsets(top: max(topInset, metrics.tabBarClearance), bottom: metrics.tv(60))
         wheelStep = metrics.tv(200)
         let band: (top: Float, bottom: Float)? = measuresVisibleSectionsOnly ? measurementBand : nil
         var y = topInset

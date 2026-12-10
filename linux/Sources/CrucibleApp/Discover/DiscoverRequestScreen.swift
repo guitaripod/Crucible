@@ -94,6 +94,7 @@ final class DiscoverRequestScreen: SettingsScaffold {
     }
 
     override func screenWillDisappear() {
+        isWorking = false
         loadTask?.cancel()
         loadTask = nil
         submitTask?.cancel()
@@ -258,7 +259,7 @@ final class DiscoverRequestScreen: SettingsScaffold {
             items.append(RowItem(id: RowID.message, title: SeerrCopy.needsReconnect, symbol: "info.circle", isStatic: true))
             items.append(setupRow())
         default:
-            items.append(RowItem(id: RowID.message, title: SeerrCopy.notConnectedMessage, symbol: "info.circle", isStatic: true))
+            items.append(RowItem(id: RowID.message, title: SeerrCopy.notConnectedTitle, symbol: "info.circle", isStatic: true))
             items.append(setupRow())
         }
         items.append(watchlistRow())
@@ -309,9 +310,16 @@ final class DiscoverRequestScreen: SettingsScaffold {
         let year = state?.year ?? item.year
         let subtitle = [item.kind.singularTitle, year.map(String.init)].compactMap { $0 }.joined(separator: " · ")
         let overview = (state?.overview ?? item.overview)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let notice: String? = switch SeerrAccount.shared.status {
+        case .disconnected: SeerrCopy.notConnectedMessage
+        case .needsReconnect: SeerrCopy.needsReconnect
+        case .restricted: SeerrCopy.restricted
+        default: nil
+        }
+        let body = [notice, overview].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: "\n\n")
         panel.content = .init(symbol: "plus.circle", title: state?.title ?? item.title, subtitle: subtitle,
                               status: availabilityText, statusColor: availabilityColor,
-                              body: overview?.isEmpty == false ? overview : nil)
+                              body: body.isEmpty ? nil : body)
     }
 
     private var availabilityText: String? {

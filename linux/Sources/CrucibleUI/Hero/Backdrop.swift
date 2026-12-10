@@ -173,6 +173,12 @@ public final class HeroInfoView: View, TextSelecting {
     private var crossfade = Animated(1)
     private let selector = TextSelector()
 
+    /// The eyebrow's colour, which a feature with its own identity sets (Discover uses Trakt's on-art purple); nil keeps
+    /// the app's accent.
+    public var eyebrowColor: Color? {
+        didSet { if eyebrowColor != oldValue { setNeedsDisplay() } }
+    }
+
     public override init(frame: Rect = .zero) {
         super.init(frame: frame)
         selector.onChange = { [weak self] in self?.setNeedsDisplay() }
@@ -261,7 +267,7 @@ public final class HeroInfoView: View, TextSelecting {
         var result: [Block] = []
         if let eyebrow = info.eyebrow, !eyebrow.isEmpty {
             let layout = TextLayout(eyebrow.uppercased(), font: type.caption1, maxWidth: width, scale: scale)
-            result.append(Block(kind: .text(layout, palette.accentText), height: layout.size.height, spacingAfter: spacing))
+            result.append(Block(kind: .text(layout, eyebrowColor ?? palette.accentText), height: layout.size.height, spacingAfter: spacing))
         }
         let titleFont = info.titleStyle == .title1 ? type.title1 : type.title2
         let title = TextLayout(info.title, font: titleFont, maxWidth: width, maxLines: titleLines, scale: scale)

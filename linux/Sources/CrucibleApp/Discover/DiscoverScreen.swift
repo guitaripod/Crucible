@@ -20,6 +20,7 @@ final class DiscoverScreen: ScreenView {
     private let page = PageView()
     private let heroRoom = SpacerView(height: 0)
     private let chrome = DiscoverChrome()
+    private let topEdge = SoftTopEdgeView()
     private let state = StateView()
     private let skeletons = [SkeletonShelfView(style: .poster), SkeletonShelfView(style: .poster)]
     private let availability: DiscoverAvailabilityLoader
@@ -51,11 +52,12 @@ final class DiscoverScreen: ScreenView {
         self.api = api
         availability = DiscoverAvailabilityLoader(api: api)
         super.init()
-        [backdrop, page, hero, actions, chrome, state].forEach(addSubview)
+        [backdrop, page, topEdge, hero, actions, chrome, state].forEach(addSubview)
         skeletons.forEach { $0.count = 4 }
         chrome.isHidden = true
         state.isHidden = true
         actions.tint = Brand.trakt
+        hero.eyebrowColor = Brand.traktOnArt
         page.onScroll = { [weak self] offset in self?.scrolled(offset) }
         availability.onChange = { [weak self] in self?.updateCards() }
         chrome.onKind = { [weak self] kind in self?.setKind(kind) }
@@ -198,9 +200,9 @@ final class DiscoverScreen: ScreenView {
     /// shelf, while only the hero is asked about now. Every other card asks as focus or the pointer reaches it.
     private func seedAvailability(_ feed: DiscoveryFeed) {
         let items = seededItems(of: feed)
-        availability.cancelAll()
+        availability.reset()
         availability.seed(items)
-        if let hero = feed.hero?.item { availability.load([hero]) }
+        availability.load(items)
     }
 
     private func seededItems(of feed: DiscoveryFeed) -> [DiscoveryItem] {
@@ -217,6 +219,7 @@ final class DiscoverScreen: ScreenView {
         if let trakt = error as? TraktError {
             switch trakt {
             case .signedOut, .unauthorized:
+                TraktAccount.shared.tokenRefused()
                 clearFeed()
                 render()
                 return
@@ -239,8 +242,9 @@ final class DiscoverScreen: ScreenView {
         let kind = kind
         optionsTask = Task { [weak self] in
             let loaded = try? await DiscoveryStore.shared.options(kind: kind)
-            guard !Task.isCancelled, let self, self.kind == kind else { return }
-            self.options = loaded ?? DiscoveryOptions()
+            guard !Task.isCancelled, let self, self.kind == kind, let loaded,
+                  !(loaded.genres.isEmpty && loaded.languages.isEmpty && loaded.countries.isEmpty && loaded.networks.isEmpty) else { return }
+            self.options = loaded
             self.applyChrome()
         }
     }
@@ -275,6 +279,9 @@ final class DiscoverScreen: ScreenView {
             },
             center.addObserver(forName: .seerrRequestsChanged, object: nil, queue: .main) { [weak self] _ in
                 Task { @MainActor [weak self] in self?.requestsChanged() }
+            },
+            center.addObserver(forName: .discoveryChanged, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor [weak self] in self?.load(force: true) }
             },
         ]
     }
@@ -311,11 +318,12 @@ final class DiscoverScreen: ScreenView {
     private func refreshAvailabilityMap() {
         guard let feed else { return }
         let items = seededItems(of: feed)
-        availability.cancelAll()
+        availability.reset()
         mapTask?.cancel()
         mapTask = Task { [weak self] in
             await DiscoveryAvailabilityBook.shared.refresh()
             guard !Task.isCancelled, let self else { return }
+            self.availability.seed(items)
             self.availability.load(items)
         }
     }
@@ -354,7 +362,7 @@ final class DiscoverScreen: ScreenView {
             return
         }
         applyChrome()
-        chrome.isHidden = feed == nil
+        chrome.isHidden = false
         if let feed {
             showFeed(feed)
         } else if isLoading || failure == nil {
@@ -469,7 +477,7 @@ final class DiscoverScreen: ScreenView {
     }
 
     private func connectAction(_ title: String) -> StateView.Action {
-        StateView.Action(title: title, handler: { [weak self] in self?.navigation?.push(TraktLinkScreen()) })
+        StateView.Action(title: title, handler: { [weak self] in self?.navigation?.push(TraktLinkScreen()) }, tint: Brand.trakt)
     }
 
     private func configureHero(_ entry: DiscoveryEntry) {
@@ -621,7 +629,18 @@ final class DiscoverScreen: ScreenView {
     /// A card's hover button: asks Seerr for a title it can still get, and opens everything else where it belongs.
     private func primary(_ item: DiscoveryItem) -> Bool {
         let state = availability.state(for: item.id)
-        if DiscoverCards.isRequestable(state) {
+        if state == .unknown {
+            let api = api
+            Task { [weak self] in
+                let resolved = await DiscoveryAvailabilityBook.shared.availability(for: item, api: api)
+                guard !Task.isCancelled, let self else { return }
+                if resolved.ratingKey != nil {
+                    DiscoverActions.open(item, api: api, from: self, availability: resolved)
+                } else {
+                    DiscoverActions.request(item, api: api, from: self)
+                }
+            }
+        } else if DiscoverCards.isRequestable(state) {
             DiscoverActions.request(item, api: api, from: self)
         } else {
             DiscoverActions.open(item, api: api, from: self, availability: state)
@@ -658,8 +677,13 @@ final class DiscoverScreen: ScreenView {
     }
 
     private func scrolled(_ offset: Float) {
+        let fade = max(hero.frame.height + actions.frame.height + Theme.current.metrics.tv(40), 1)
+        let heroOpacity = min(max(1 - offset / fade, 0), 1)
         hero.translation = Point(x: 0, y: -offset)
         actions.translation = Point(x: 0, y: -offset)
+        hero.alpha = heroOpacity
+        actions.alpha = heroOpacity
+        topEdge.alpha = min(max(offset / Theme.current.metrics.tv(140), 0), 1)
         backdrop.dimming = min(max(offset / max(heroRoom.height, 1), 0), 1)
         rootView?.contentScrolled(offset: offset)
     }
@@ -670,17 +694,20 @@ final class DiscoverScreen: ScreenView {
         page.frame = bounds
         let chromeHeight = chrome.isHidden ? 0 : chrome.sizeThatFits(Size(width: frame.width, height: 0)).height
         chrome.frame = Rect(x: 0, y: metrics.tabBarClearance, width: frame.width, height: chromeHeight)
+        topEdge.frame = Rect(x: 0, y: 0, width: frame.width, height: metrics.tabBarClearance + chromeHeight + metrics.tv(24))
         let contentTop = chrome.isHidden ? metrics.tabBarClearance : chrome.frame.maxY
         page.topInset = contentTop + metrics.tv(20)
         state.frame = Rect(x: 0, y: contentTop, width: frame.width, height: max(frame.height - contentTop, 0))
         let showsHero = feed != nil && !page.isHidden && !actions.isHidden
         let heroHeight = max(metrics.heroHeight, min(frame.height * 0.46, frame.width * 0.30))
-        heroRoom.height = showsHero ? heroHeight : 0
         if showsHero {
             hero.frame = Rect(x: metrics.sideMargin, y: contentTop + metrics.tv(24), width: frame.width - metrics.sideMargin * 2,
                               height: heroHeight * 0.62)
-            actions.frame = Rect(x: 0, y: hero.frame.maxY + metrics.tv(12), width: frame.width,
-                                 height: actions.sizeThatFits(Size(width: frame.width, height: 0)).height)
+            let actionHeight = actions.sizeThatFits(Size(width: frame.width, height: 0)).height
+            actions.frame = Rect(x: 0, y: hero.frame.maxY + metrics.tv(12), width: frame.width, height: actionHeight)
+            heroRoom.height = max(heroHeight, metrics.tv(24) + hero.frame.height + metrics.tv(12) + actionHeight + metrics.tv(20))
+        } else {
+            heroRoom.height = 0
         }
         page.setNeedsLayout()
     }

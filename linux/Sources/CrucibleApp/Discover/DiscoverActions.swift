@@ -164,7 +164,7 @@ enum DiscoverActions {
         case .onServer: return DiscoveryCopy.openInCrucible
         case .notAvailable, .unknown: return SeerrCopy.request
         case .inSeerr(.notRequested): return SeerrCopy.request
-        case .inSeerr: return DiscoveryCopy.badge(availability) ?? SeerrCopy.request
+        case .inSeerr(let state): return SeerrCopy.label(state)
         }
     }
 

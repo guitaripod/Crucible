@@ -49,7 +49,7 @@ final class DiscoverChrome: View {
         genres.onSelect = { [weak self] chip in
             if chip.id == Self.allGenreID {
                 self?.onGenre?(nil)
-            } else if chip.id.hasPrefix(Self.genrePrefix) {
+            } else if chip.id.hasPrefix(Self.genrePrefix), chip.id != Self.placeholderGenreID {
                 self?.onGenre?(String(chip.id.dropFirst(Self.genrePrefix.count)))
             }
         }
@@ -84,9 +84,9 @@ final class DiscoverChrome: View {
             chips.append(ChipRowView.Chip(id: Self.placeholderGenreID, title: DiscoveryCopy.genres, isDimmed: true))
             return chips
         }
-        let selected = filters.genres.count == 1 ? filters.genres.first?.lowercased() : nil
         chips += Self.sortedGenres(options.genres).map { option in
-            ChipRowView.Chip(id: Self.genrePrefix + option.slug, title: option.name, isSelected: option.slug.lowercased() == selected)
+            ChipRowView.Chip(id: Self.genrePrefix + option.slug, title: option.name,
+                             isSelected: filters.genres.contains(option.slug.lowercased()))
         }
         return chips
     }
@@ -127,6 +127,17 @@ final class DiscoverChrome: View {
             height += metrics.tv(6) + offlineLine.sizeThatFits(Size(width: rowWidth, height: 0)).height
         }
         return Size(width: size.width, height: height + metrics.tv(6))
+    }
+
+    /// The chrome sits over the shelves: a canvas veil keeps the chips readable when a shelf scrolls under them,
+    /// fading into the page at its foot instead of cutting the cards off.
+    override func draw(_ context: inout DrawContext) {
+        let canvas = Theme.current.palette.canvas
+        let foot = Theme.current.metrics.tv(28)
+        let solid = max(bounds.height - foot, 0)
+        context.fill(Rect(x: 0, y: 0, width: bounds.width, height: solid), color: canvas.withAlpha(0.92))
+        let fade = Rect(x: 0, y: solid, width: bounds.width, height: foot)
+        context.gradient(fade, vertical: true, stops: [(0, canvas.withAlpha(0.92)), (1, canvas.withAlpha(0))])
     }
 
     override func layoutSubviews() {

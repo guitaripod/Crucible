@@ -62,6 +62,17 @@ final class DiscoverAvailabilityLoader {
         pump()
     }
 
+    /// Drops every answer and stops everything, for a refresh after the server or Seerr changed.
+    func reset() {
+        generation += 1
+        queue.removeAll()
+        queued.removeAll()
+        running.values.forEach { $0.cancel() }
+        running.removeAll()
+        states.removeAll()
+        tokens.removeAll()
+    }
+
     /// Stops every lookup and drops the queue, keeping the answers already shown; a screen does this as it goes away.
     func cancelAll() {
         generation += 1

@@ -15,10 +15,13 @@ public final class StateView: View {
     public struct Action {
         public var title: String
         public var handler: () -> Void
+        /// The button's fill, for a feature with its own colour; nil keeps the app's accent.
+        public var tint: Color?
 
-        public init(title: String, handler: @escaping () -> Void) {
+        public init(title: String, handler: @escaping () -> Void, tint: Color? = nil) {
             self.title = title
             self.handler = handler
+            self.tint = tint
         }
     }
 
@@ -51,6 +54,8 @@ public final class StateView: View {
         spinner.isHidden = true
         primary.isHidden = true
         secondary.isHidden = true
+        primary.tint = nil
+        secondary.tint = nil
         symbol = nil
         title = nil
         message = nil
@@ -80,6 +85,7 @@ public final class StateView: View {
 
     private func configure(_ button: ButtonView, _ action: Action) {
         button.title = action.title
+        button.tint = action.tint
         button.onPress = action.handler
         button.isHidden = false
     }

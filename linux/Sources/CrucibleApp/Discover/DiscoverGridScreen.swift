@@ -20,6 +20,7 @@ final class DiscoverGridScreen: ScreenView {
     private let heading: ScreenTitleView
     private let offline = StatusLineView()
     private let grid = CardGridView()
+
     private let skeleton = SkeletonGridView()
     private let state = StateView()
     private let availability: DiscoverAvailabilityLoader
@@ -42,6 +43,7 @@ final class DiscoverGridScreen: ScreenView {
         heading = ScreenTitleView(title: title, detail: chart.subtitle)
         availability = DiscoverAvailabilityLoader(api: api)
         super.init()
+        grid.titleLines = 2
         [pageView, skeleton, state].forEach(addSubview)
         offline.isHidden = true
         state.isHidden = true

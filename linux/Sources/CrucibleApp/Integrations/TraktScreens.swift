@@ -140,8 +140,10 @@ final class TraktLinkScreen: ScreenView {
     override init(frame: Rect = .zero) {
         super.init(frame: frame)
         retry.onPress = { [weak self] in self?.start() }
+        retry.tint = Brand.trakt
         retry.isHidden = true
         openPage.onPress = { [weak self] in self?.verificationURL.map(Browser.open) }
+        openPage.tint = Brand.trakt
         copyCode.onPress = { [weak self] in
             guard let self, let code = self.code else { return }
             self.window?.copy(code)

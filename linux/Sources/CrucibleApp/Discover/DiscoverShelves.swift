@@ -25,7 +25,8 @@ final class DiscoverShelfRow {
 
     init(kind: DiscoveryKind) {
         self.kind = kind
-        view = ShelfView(header: nil, style: .poster)
+        view = ShelfView(header: nil, style: .discoverPoster)
+        view.seeAllTint = Brand.trakt
         view.wraps = false
         view.onActivate = { [weak self] card in
             guard let self, let item = self.entries[card.id]?.item else { return }

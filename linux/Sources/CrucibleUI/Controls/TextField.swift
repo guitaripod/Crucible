@@ -31,6 +31,10 @@ public final class TextFieldView: View, TextInputClient {
     /// What the field draws for its text.
     private var shownText: String { isSecure ? String(repeating: "•", count: text.count) : text }
     public var symbol: Symbol?
+    /// The focus ring, selection and caret colour, for a feature with its own identity; nil keeps the app's accent.
+    public var tint: Color? {
+        didSet { if tint != oldValue { setNeedsDisplay() } }
+    }
     public var onChange: ((String) -> Void)?
     public var onSubmit: ((String) -> Void)?
 
@@ -483,7 +487,8 @@ public final class TextFieldView: View, TextInputClient {
         if tone.update(context, rect: rect) { startAnimating() }
         GlassStyle.capsule(in: rect, light: Point(x: rect.midX, y: rect.minY - rect.height), press: 0.4 * focus.value, tone: tone.value, context: &context)
         if focus.value > 0.01 {
-            context.stroke(rect, radius: rect.height / 2, width: max(metrics.tv(3), 1.5), color: theme.palette.accent.withAlpha(0.8 * focus.value))
+            context.stroke(rect, radius: rect.height / 2, width: max(metrics.tv(3), 1.5),
+                           color: (tint ?? theme.palette.accent).withAlpha(0.8 * focus.value))
         }
         let label = GlassStyle.label(tone: tone.value)
         let secondary = GlassStyle.secondaryLabel(tone: tone.value)
@@ -512,7 +517,7 @@ public final class TextFieldView: View, TextInputClient {
                     let start = TextLayout(String(shown.text.prefix(selection.lowerBound)), font: font, scale: scale).size.width
                     let end = TextLayout(String(shown.text.prefix(selection.upperBound)), font: font, scale: scale).size.width
                     inner.fill(Rect(x: x - geometry.shift + start - 1, y: y, width: end - start + 2, height: layout.size.height), radius: 4,
-                               color: theme.palette.accent.withAlpha(0.35))
+                               color: (tint ?? theme.palette.accent).withAlpha(0.35))
                 }
                 inner.text(layout, at: Point(x: x - geometry.shift, y: y), color: label)
                 if let composition {
@@ -521,12 +526,14 @@ public final class TextFieldView: View, TextInputClient {
                 }
             }
             if caretShown && shown.caret != nil && selection == nil {
-                context.fill(Rect(x: geometry.caretX, y: y + 2, width: max(metrics.tv(3), 1.5), height: layout.size.height - 4), color: theme.palette.accent)
+                context.fill(Rect(x: geometry.caretX, y: y + 2, width: max(metrics.tv(3), 1.5), height: layout.size.height - 4),
+                             color: tint ?? theme.palette.accent)
             }
             return
         }
         if caretShown {
-            context.fill(Rect(x: x, y: rect.midY - font.size * 0.6, width: max(metrics.tv(3), 1.5), height: font.size * 1.2), color: theme.palette.accent)
+            context.fill(Rect(x: x, y: rect.midY - font.size * 0.6, width: max(metrics.tv(3), 1.5), height: font.size * 1.2),
+                         color: tint ?? theme.palette.accent)
         }
     }
 

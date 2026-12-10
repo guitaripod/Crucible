@@ -170,6 +170,13 @@ public struct CardStyle: Hashable, Sendable {
                          showsEyebrow: false, centersCaption: false, scrimsArtwork: false)
     }
 
+    /// A Discover poster: two lines for the titles Trakt's charts carry, where a one-line caption cuts most of them.
+    @MainActor public static var discoverPoster: CardStyle {
+        let metrics = Theme.current.metrics
+        return CardStyle(artworkSize: metrics.posterSize, itemWidth: metrics.posterSize.width, kind: .poster, shape: .rounded, titleLines: 2,
+                         showsEyebrow: false, centersCaption: false, scrimsArtwork: false)
+    }
+
     @MainActor public static var landscape: CardStyle {
         let metrics = Theme.current.metrics
         return CardStyle(artworkSize: metrics.landscapeSize, itemWidth: metrics.landscapeSize.width, kind: .backdrop, shape: .rounded, titleLines: 1,
