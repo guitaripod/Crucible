@@ -8,7 +8,7 @@ The tab appears in the bar and in the sidebar as **Discover** (`discover`). It i
 
 One screen, two kinds: **Movies** and **Shows**, switched with a pill at the top. A search button opens Trakt search; a filter button opens the filter sheet. The media switch, the genre chips, the filter badge and the top of the feed stay put while the shelves scroll.
 
-A featured hero comes first: the top of Trakt's trending chart, with its backdrop, Trakt mark, rank, title, year, runtime, Trakt score, two lines of overview, and **Request** (or its Seerr state) plus **Watchlist** actions. Trakt's purple is the only strong colour, on the hero's eyebrow, the primary button, rank numerals and rating pills.
+A featured hero comes first: the top of Trakt's trending chart, with its backdrop, Trakt mark, rank, title, year, runtime, Trakt score, two lines of overview, and **Request** (or its Seerr state, or **Open in Crucible** when the library has it) plus **Watchlist** actions. Trakt's purple is the only strong colour, on the hero's eyebrow, the primary button, rank numerals and rating pills.
 
 Below it, shelves in this order, each hidden when it has fewer than four titles after filtering:
 
@@ -45,7 +45,7 @@ A poster 2:3, hairline, rounded like every Crucible poster. Over it:
 
 - a large rank numeral top-left, white with a purple outline, only on ranked shelves (`#1`, `#2`, …) and with the movement (`▲ 2`, `▼ 1`, `—`) where Trakt gives one;
 - a Trakt rating pill bottom-left: a purple dot and `84%`, the same value the ratings strip shows;
-- an availability badge top-right once known: **On Plex** (Plex gold), **Requested**, **Downloading 62%**, **Ready** (green), **Declined**;
+- an availability badge top-right once known: **In Crucible** (Plex gold), **Requested**, **Downloading 62%**, **Ready** (green), **Declined**;
 - a dark glass circle with a white **+** bottom-right when the title is not on the server and Seerr can take a request. It opens the request sheet without leaving the feed.
 
 Below the poster: title in two lines, then `2024 · 2 h 8 m · Drama` or `2024 · 3 seasons`. A long press offers Request (or its state), Add to Watchlist / Remove, Not Interested (For You only), Open on Trakt, Share, and Play on Plex when it is there. VoiceOver reads one sentence: "Dune: Part Two, 2024, 84 percent on Trakt, on your server".
@@ -54,9 +54,9 @@ Availability comes from Seerr: the media map when the viewer may read it, then p
 
 ## 4. The title page
 
-A discovery title opens a page of its own, not a Plex detail page. Backdrop hero, poster, title, tagline, meta line, genres, Trakt score with votes, then:
+A discovery title the library does not have opens a page of its own; a title the library has never reaches it. The feed, search, browse, person and related taps ask where the title stands first, and a title on the server goes straight to Crucible's own detail page, as a show with new missing episodes does, so there is one page and one clear action rather than a Discover page that repeats the server's buttons. Backdrop hero, poster, title, tagline, meta line, genres, Trakt score with votes, then:
 
-1. **Actions**: Request, or the state with its progress; Play on Plex when it is on the server; Watchlist toggle; Trailer when Trakt has one; More (Open on Trakt, Share, Not Interested).
+1. **Actions**: Open in Crucible when the viewer's library has the title, which opens Crucible's own detail page (the page a show with missing episodes uses) instead of a second Discover page; otherwise Request, or the state with its progress. Then the Watchlist toggle, the Trailer when Trakt has one, and More (Open on Trakt, Share, Not Interested).
 2. **Overview** and facts: runtime, certification, country, language, network, first aired, status, studios and the title in the viewer's language when Trakt sends them.
 3. **Ratings**: Trakt, IMDb, TMDB, Rotten Tomatoes, Metacritic, Letterboxd and MyAnimeList from `/ratings?extended=all`, each labelled, with the Trakt distribution on tap.
 4. **Community**: Trakt score, how many watch, play and list it, who is watching now, what people praise and criticise, and the top three comments; **See All** opens the existing comments screen on the Trakt subject. This reuses `TraktCommunityScreens`, including its Pro rules.

@@ -583,7 +583,7 @@ final class DiscoveryDetailViewController: UICollectionViewController {
 
     private func openRelated(_ identifier: String) {
         guard let related = detail?.related.first(where: { $0.id == identifier }) else { return }
-        navigationController?.pushViewController(DiscoveryDetailViewController(api: api, item: related), animated: true)
+        DiscoveryActions.open(related, api: api, from: self)
     }
 
     private func openWatch(at index: Int) {
@@ -840,7 +840,6 @@ final class DiscoveryDetailViewController: UICollectionViewController {
             availability: availability,
             watchlisted: watchlisted,
             trailer: trailerURL,
-            canPlay: availability.ratingKey != nil,
             topInset: view.safeAreaInsets.top + 52,
             menu: DiscoveryActions.menu(for: item, api: api, host: self, extra: [notInterestedAction()]) { [weak self] in
                 self?.refreshState()
@@ -850,10 +849,6 @@ final class DiscoveryDetailViewController: UICollectionViewController {
         configuration.onWatchlist = { [weak self] in
             guard let self else { return }
             DiscoveryActions.toggleWatchlist(self.item, from: self) { [weak self] in self?.refreshState() }
-        }
-        configuration.onPlay = { [weak self] in
-            guard let self else { return }
-            DiscoveryActions.playOnPlex(self.item, availability: self.availability, api: self.api, from: self)
         }
         configuration.onTrailer = { [weak self] in self?.openTrailer() }
         return configuration

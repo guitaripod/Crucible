@@ -94,15 +94,15 @@ package enum DiscoveryCopy {
 
     // MARK: - Availability
 
-    package static let onPlex = String(localized: "On Plex", comment: "Badge on a Discover title the server already has")
+    package static let inCrucible = String(localized: "In Crucible", comment: "Badge on a Discover title the viewer's library already has")
+    package static let openInCrucible = String(localized: "Open in Crucible", comment: "Button and menu item that opens a Discover title already in the viewer's library in Crucible's own detail page")
     package static let partial = String(localized: "Partial", comment: "Badge on a Discover show the server has only some seasons of")
-    package static let playingOnPlex = String(localized: "Play on Plex", comment: "Menu item that plays a Discover title the server has")
 
     /// What a card's availability badge says, or nil before it is known.
     package static func badge(_ availability: DiscoveryAvailability) -> String? {
         switch availability {
         case .unknown: return nil
-        case .onServer: return onPlex
+        case .onServer: return inCrucible
         case .notAvailable: return nil
         case .inSeerr(.notRequested): return nil
         case .inSeerr(.pending): return String(localized: "Requested", comment: "Badge on a Discover title someone asked Seerr for, waiting for approval")
@@ -111,7 +111,7 @@ package enum DiscoveryCopy {
             guard let progress else { return String(localized: "Downloading", comment: "Badge on a Discover title whose download size is not known yet") }
             return "\(Int((progress * 100).rounded()))%"
         case .inSeerr(.partiallyAvailable): return partial
-        case .inSeerr(.available): return onPlex
+        case .inSeerr(.available): return inCrucible
         case .inSeerr(let state): return SeerrCopy.label(state)
         }
     }

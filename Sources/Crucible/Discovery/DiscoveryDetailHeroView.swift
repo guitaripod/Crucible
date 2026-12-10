@@ -13,12 +13,10 @@ struct DiscoveryDetailHeroConfiguration: UIContentConfiguration {
     var availability: DiscoveryAvailability
     var watchlisted: Bool
     var trailer: URL?
-    var canPlay: Bool
     var topInset: CGFloat
     var menu: UIMenu?
     var onPrimary: () -> Void
     var onWatchlist: () -> Void
-    var onPlay: () -> Void
     var onTrailer: () -> Void
 
     init(
@@ -27,12 +25,10 @@ struct DiscoveryDetailHeroConfiguration: UIContentConfiguration {
         availability: DiscoveryAvailability,
         watchlisted: Bool,
         trailer: URL?,
-        canPlay: Bool,
         topInset: CGFloat = 64,
         menu: UIMenu?,
         onPrimary: @escaping () -> Void = {},
         onWatchlist: @escaping () -> Void = {},
-        onPlay: @escaping () -> Void = {},
         onTrailer: @escaping () -> Void = {}
     ) {
         self.item = item
@@ -40,12 +36,10 @@ struct DiscoveryDetailHeroConfiguration: UIContentConfiguration {
         self.availability = availability
         self.watchlisted = watchlisted
         self.trailer = trailer
-        self.canPlay = canPlay
         self.topInset = topInset
         self.menu = menu
         self.onPrimary = onPrimary
         self.onWatchlist = onWatchlist
-        self.onPlay = onPlay
         self.onTrailer = onTrailer
     }
 
@@ -78,7 +72,6 @@ final class DiscoveryDetailHeroContentView: UIView, UIContentView {
     private let genresLabel = UILabel()
     private let scoreSlot = UIView()
     private let primaryButton = UIButton()
-    private let playButton = UIButton()
     private let progressView = UIProgressView(progressViewStyle: .default)
     private let watchlistButton: UIButton
     private let trailerButton: UIButton
@@ -99,7 +92,6 @@ final class DiscoveryDetailHeroContentView: UIView, UIContentView {
     private var currentPoster: URL?
     private var onPrimary: (() -> Void)?
     private var onWatchlist: (() -> Void)?
-    private var onPlay: (() -> Void)?
     private var onTrailer: (() -> Void)?
 
     init(configuration: DiscoveryDetailHeroConfiguration) {
@@ -256,16 +248,6 @@ final class DiscoveryDetailHeroContentView: UIView, UIContentView {
         primaryButton.heightAnchor.constraint(greaterThanOrEqualToConstant: Theme.Size.primaryButtonHeight).isActive = true
         primaryButton.addAction(UIAction { [weak self] _ in self?.onPrimary?() }, for: .primaryActionTriggered)
 
-        playButton.isPointerInteractionEnabled = true
-        playButton.setContentHuggingPriority(.required, for: .horizontal)
-        playButton.titleLabel?.numberOfLines = 0
-        playButton.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
-        playButton.heightAnchor.constraint(greaterThanOrEqualToConstant: Theme.Size.minTarget).isActive = true
-        playButton.addAction(UIAction { [weak self] _ in self?.onPlay?() }, for: .primaryActionTriggered)
-        DiscoveryStyle.applySecondary(playButton, title: DiscoveryCopy.playingOnPlex, symbol: "play.fill")
-        playButton.configuration?.titleLineBreakMode = .byWordWrapping
-        playButton.accessibilityLabel = DiscoveryCopy.playingOnPlex
-
         progressView.trackTintColor = UIColor.white.withAlphaComponent(0.24)
         progressView.progressTintColor = DiscoveryPalette.accentOnArt
         progressView.isHidden = true
@@ -283,7 +265,6 @@ final class DiscoveryDetailHeroContentView: UIView, UIContentView {
         primaryRow.alignment = .center
         primaryRow.spacing = Theme.Space.s
         primaryRow.addArrangedSubview(primaryButton)
-        primaryRow.addArrangedSubview(playButton)
         primaryRow.addArrangedSubview(primarySpacer)
 
         let iconSpacer = UIView()
@@ -343,7 +324,6 @@ final class DiscoveryDetailHeroContentView: UIView, UIContentView {
         guard let config = configuration as? DiscoveryDetailHeroConfiguration else { return }
         onPrimary = config.onPrimary
         onWatchlist = config.onWatchlist
-        onPlay = config.onPlay
         onTrailer = config.onTrailer
 
         let target = config.detail?.item ?? config.item
@@ -397,6 +377,8 @@ final class DiscoveryDetailHeroContentView: UIView, UIContentView {
         let state = DiscoveryRequestState(config.availability)
         if state == .request {
             DiscoveryStyle.applyPrimary(primaryButton, title: state.title, symbol: "plus")
+        } else if state == .onServer {
+            DiscoveryStyle.applyPrimary(primaryButton, title: state.title, symbol: state.symbol)
         } else {
             DiscoveryStyle.applySecondary(primaryButton, title: state.title, symbol: state.symbol)
         }
@@ -410,8 +392,6 @@ final class DiscoveryDetailHeroContentView: UIView, UIContentView {
         } else {
             progressView.isHidden = true
         }
-        playButton.isHidden = !config.canPlay
-        playButton.accessibilityHint = String(localized: "Opens this title on your server", comment: "Hint on a Discover button that opens a title already on the server")
     }
 
     private func applyWatchlist(_ watchlisted: Bool) {

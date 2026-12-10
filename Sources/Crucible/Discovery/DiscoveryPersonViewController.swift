@@ -293,7 +293,7 @@ final class DiscoveryPersonViewController: UICollectionViewController {
         case .movie(let id), .show(let id):
             guard let entry = credit(id) else { return }
             Haptics.selection()
-            navigationController?.pushViewController(DiscoveryDetailViewController(api: api, item: entry), animated: true)
+            DiscoveryActions.open(entry, api: api, from: self)
         default:
             break
         }

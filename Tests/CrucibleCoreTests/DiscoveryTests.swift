@@ -215,7 +215,7 @@ struct DiscoveryCopyTests {
         #expect(DiscoveryCopy.badge(.notAvailable) == nil)
         #expect(DiscoveryCopy.badge(.unknown) == nil)
         #expect(DiscoveryCopy.badge(.inSeerr(.notRequested)) == nil)
-        #expect(DiscoveryCopy.badge(.onServer(ratingKey: "1")) == DiscoveryCopy.onPlex)
+        #expect(DiscoveryCopy.badge(.onServer(ratingKey: "1")) == DiscoveryCopy.inCrucible)
     }
 
     @Test func aScoreIsWrittenTheWayTraktWritesIt() {

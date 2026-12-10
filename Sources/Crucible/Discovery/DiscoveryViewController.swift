@@ -872,7 +872,7 @@ final class DiscoveryViewController: UICollectionViewController {
     }
 
     private func openDetail(_ item: DiscoveryItem) {
-        navigationController?.pushViewController(DiscoveryDetailViewController(api: api, item: item), animated: true)
+        DiscoveryActions.open(item, api: api, from: self)
     }
 
     private func presentConnect() {

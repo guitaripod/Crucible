@@ -43,7 +43,7 @@ enum DiscoveryRequestState: Equatable {
         case .pending: return SeerrCopy.label(.pending)
         case .approved: return SeerrCopy.label(.approved)
         case .downloading(let progress): return SeerrCopy.label(.downloading(progress: progress, eta: nil))
-        case .onServer: return DiscoveryCopy.onPlex
+        case .onServer: return DiscoveryCopy.openInCrucible
         case .partiallyAvailable: return SeerrCopy.label(.partiallyAvailable)
         case .declined: return SeerrCopy.label(.declined)
         case .failed: return SeerrCopy.label(.failed)
@@ -95,6 +95,36 @@ enum DiscoveryActions {
     /// The same request, named for the screens that read it as `request(item:)`.
     static func request(item: DiscoveryItem, api: APIClient, from host: UIViewController, onChange: (() -> Void)? = nil) {
         request(item, api: api, from: host, onChange: onChange)
+    }
+
+    /// Opens a Discover title where it belongs: a title the library has goes straight to Crucible's own detail page,
+    /// while a title the library lacks opens the Discover page that asks Seerr for it.
+    static func open(_ item: DiscoveryItem, api: APIClient, from host: UIViewController) {
+        let cached = DiscoveryAvailabilityBook.shared.cached(for: item)
+        if let ratingKey = cached?.ratingKey {
+            Task { @MainActor [weak host] in
+                guard let host else { return }
+                await openInCrucible(item, ratingKey: ratingKey, api: api, from: host)
+            }
+        } else {
+            Task { @MainActor [weak host] in
+                let resolved = await DiscoveryAvailabilityBook.shared.availability(for: item, api: api)
+                guard let host else { return }
+                if let ratingKey = resolved.ratingKey {
+                    await openInCrucible(item, ratingKey: ratingKey, api: api, from: host)
+                } else {
+                    host.navigationController?.pushViewController(DiscoveryDetailViewController(api: api, item: item), animated: true)
+                }
+            }
+        }
+    }
+
+    private static func openInCrucible(_ item: DiscoveryItem, ratingKey: String, api: APIClient, from host: UIViewController) async {
+        guard let local = try? await api.requestContainer(.metadata(ratingKey: ratingKey)).Metadata?.first else {
+            host.navigationController?.pushViewController(DiscoveryDetailViewController(api: api, item: item), animated: true)
+            return
+        }
+        HomeMediaActions.openDetail(local, api: api, from: host.navigationController)
     }
 
     static func menu(
@@ -229,7 +259,7 @@ enum DiscoveryActions {
     }
 
     private static func playAction(for item: DiscoveryItem, ratingKey: String, api: APIClient, host: UIViewController) -> UIAction {
-        UIAction(title: DiscoveryCopy.playingOnPlex, image: UIImage(systemName: "play.fill")) { [weak host] _ in
+        UIAction(title: DiscoveryCopy.openInCrucible, image: UIImage(systemName: "play.fill")) { [weak host] _ in
             guard let host else { return }
             playOnPlex(item, availability: .onServer(ratingKey: ratingKey), api: api, from: host)
         }

@@ -352,8 +352,7 @@ final class DiscoveryBrowseViewController: UICollectionViewController {
     }
 
     private func open(_ item: DiscoveryItem) {
-        let controller = DiscoveryDetailViewController(api: api, item: item)
-        navigationController?.pushViewController(controller, animated: true)
+        DiscoveryActions.open(item, api: api, from: self)
     }
 
     override func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
