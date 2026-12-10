@@ -1,3 +1,4 @@
+import CrucibleCore
 import UIKit
 
 /// Artwork from a full URL that is not on the Plex server, such as the posters a viewer's own Seerr hands out, kept in memory
@@ -16,7 +17,10 @@ package actor RemoteImageLoader {
         if let cached = cache.object(forKey: url as NSURL) { return cached }
         if let running = inFlight[url] { return await running.value }
         let task = Task<UIImage?, Never> {
-            guard let (data, response) = try? await URLSession.shared.data(from: url),
+            var request = URLRequest(url: url, cachePolicy: .returnCacheDataElseLoad, timeoutInterval: 30)
+            request.setValue(TraktConfig.userAgent, forHTTPHeaderField: "User-Agent")
+            request.setValue("image/*", forHTTPHeaderField: "Accept")
+            guard let (data, response) = try? await URLSession.shared.data(for: request),
                   (response as? HTTPURLResponse)?.statusCode == 200,
                   let image = UIImage(data: data) else { return nil }
             return await image.byPreparingForDisplay() ?? image

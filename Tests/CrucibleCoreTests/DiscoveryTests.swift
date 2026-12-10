@@ -150,6 +150,19 @@ struct DiscoveryModelTests {
         #expect(flat.item.title == "Nebula")
     }
 
+
+    @Test func realTraktImageArraysAreReadWithoutAScheme() throws {
+        let entry = try decode(DiscoveryEntry.self, """
+        {"watchers": 9, "movie": {"title": "Clayface", "ids": {"trakt": 1146041},
+          "images": {"poster": ["media.trakt.tv/movies/1146041/medium/poster.webp"],
+                     "fanart": ["media.trakt.tv/movies/1146041/medium/fanart.webp"],
+                     "logo": []}}}
+        """)
+        #expect(entry.item.posterURL?.absoluteString == "https://media.trakt.tv/movies/1146041/medium/poster.webp")
+        #expect(entry.item.backdropURL?.absoluteString == "https://media.trakt.tv/movies/1146041/medium/fanart.webp")
+        #expect(entry.item.logoURL == nil)
+    }
+
     @Test func aStreamingRowKeepsItsRankAndMovement() throws {
         let entry = try decode(DiscoveryEntry.self, """
         {"rank": 3, "delta": -2, "movie": {"title": "Nebula", "ids": {"trakt": 5}}}

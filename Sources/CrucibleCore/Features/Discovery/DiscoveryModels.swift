@@ -551,11 +551,19 @@ private struct DiscoveryImageFile: Decodable {
     private enum CodingKeys: String, CodingKey { case full, medium, thumb }
 
     init(from decoder: Decoder) throws {
-        if let single = try? decoder.singleValueContainer(), let text = try? single.decode(String.self) {
-            full = text
-            medium = nil
-            thumb = nil
-            return
+        if let single = try? decoder.singleValueContainer() {
+            if let text = try? single.decode(String.self) {
+                full = text
+                medium = nil
+                thumb = nil
+                return
+            }
+            if let list = try? single.decode([String].self) {
+                full = list.last { $0.contains("/full/") } ?? list.last
+                medium = nil
+                thumb = nil
+                return
+            }
         }
         let container = try decoder.container(keyedBy: CodingKeys.self)
         full = try? container.decodeIfPresent(String.self, forKey: .full)
