@@ -115,7 +115,7 @@ extension TransportView {
         return Rect(x: frame.width - deskInset - width, y: midY - height / 2, width: width, height: height)
     }
 
-    private static let goLiveText = String(localized: "Go Live", comment: "Player button: jump back to what airs now on a live channel after a pause or a seek back")
+    static let goLiveText = String(localized: "Go Live", comment: "Player button: jump back to what airs now on a live channel after a pause or a seek back")
 
     /// Where a button at the end of the desk's one row sits.
     func deskEndFrame(of button: Button) -> Rect {
@@ -184,7 +184,7 @@ extension TransportView {
     // MARK: Master meter
 
     /// One bar's values, in dBFS.
-    private struct MeterReading {
+    struct MeterReading {
         var level: Float
         var peak: Float
         var demand: Float
