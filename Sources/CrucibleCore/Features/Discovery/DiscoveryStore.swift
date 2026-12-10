@@ -310,7 +310,7 @@ package final class DiscoveryStore {
         let id = item.pathID
         guard !id.isEmpty else { throw TraktError.invalidItem }
         let started = generation
-        let subject = Self.subject(of: item)
+        let subject = item.communitySubject
         let mediaKind: TraktMediaKind = item.kind == .movie ? .movie : .show
         let region = Self.region
         let language = Self.languageCode
@@ -536,14 +536,6 @@ package final class DiscoveryStore {
             filters.country ?? "",
             filters.network ?? "",
         ].joined(separator: "|")
-    }
-
-    private static func subject(of item: DiscoveryItem) -> TraktCommunitySubject? {
-        guard let id = item.ids.trakt else { return nil }
-        switch item.kind {
-        case .movie: return .movie(id: id, slug: item.ids.slug)
-        case .show: return .show(id: id, slug: item.ids.slug)
-        }
     }
 
     /// The viewer's country, which where-to-watch is answered for.

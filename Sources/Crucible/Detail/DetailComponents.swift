@@ -3,7 +3,8 @@ import CrucibleDesign
 import CrucibleIntelligence
 @preconcurrency import UIKit
 
-/// Ember primary pill, then a 52pt glass download ring, a 52pt glass watched toggle and a 52pt glass star for the viewer's rating.
+/// Ember primary pill, then a 52pt glass download ring, a 52pt glass watched toggle or watchlist bookmark and a 52pt glass
+/// star for the viewer's rating.
 struct DetailActionsConfiguration: UIContentConfiguration {
     var primaryTitle: String = String(localized: "Play")
     var primarySymbol: String = "play.fill"
@@ -18,9 +19,15 @@ struct DetailActionsConfiguration: UIContentConfiguration {
     var watchedAccessibilityLabel: String?
     var userRating: UserRating?
     var isRatable = true
+    /// Whether a title the server holds shows the watched toggle; a discovery title turns it off.
+    var showsWatchState = true
+    /// Whether the title is on the viewer's watchlist; nil keeps the watchlist button off the row.
+    var watchlist: Bool?
+    var watchlistAccessibilityLabel: String?
     var onPrimary: (() -> Void)?
     var onDownload: ((UIView) -> Void)?
     var onToggleWatched: (() -> Void)?
+    var onToggleWatchlist: (() -> Void)?
     var onRate: ((UIView) -> Void)?
 
     func makeContentView() -> UIView & UIContentView {
@@ -42,6 +49,11 @@ final class DetailActionsContentView: UIView, UIContentView {
     private let downloadBackground = UIButton(configuration: ThemeButton.glassConfiguration())
     private let downloadRing = DownloadRingButton()
     private let watchedButton = ThemeButton.icon(symbol: "checkmark.circle", label: String(localized: "Mark Watched"), size: Theme.Size.primaryButtonHeight)
+    private let watchlistButton = ThemeButton.icon(
+        symbol: "bookmark",
+        label: String(localized: "Watchlist", comment: "Accessibility label of the button that puts a discovery title on the Trakt watchlist"),
+        size: Theme.Size.primaryButtonHeight
+    )
     private let rateButton = ThemeButton.icon(symbol: "star", label: UserRatingCopy.rate, size: Theme.Size.primaryButtonHeight)
     private var appliedPrimary: (String, String, Bool)?
 
@@ -77,13 +89,19 @@ final class DetailActionsContentView: UIView, UIContentView {
             config.onToggleWatched?()
         }, for: .primaryActionTriggered)
 
+        watchlistButton.addAction(UIAction { [weak self] _ in
+            guard let config = self?.configuration as? DetailActionsConfiguration else { return }
+            Haptics.light()
+            config.onToggleWatchlist?()
+        }, for: .primaryActionTriggered)
+
         rateButton.addAction(UIAction { [weak self] _ in
             guard let self, let config = self.configuration as? DetailActionsConfiguration else { return }
             Haptics.light()
             config.onRate?(self.rateButton)
         }, for: .primaryActionTriggered)
 
-        let stack = UIStackView(arrangedSubviews: [primaryButton, downloadWrap, watchedButton, rateButton])
+        let stack = UIStackView(arrangedSubviews: [primaryButton, downloadWrap, watchedButton, watchlistButton, rateButton])
         stack.axis = .horizontal
         stack.alignment = .center
         stack.spacing = 10
@@ -115,24 +133,35 @@ final class DetailActionsContentView: UIView, UIContentView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        guard let config = configuration as? DetailActionsConfiguration, appliedPrimary?.2 != isTight(for: config.primaryTitle) else { return }
+        guard let config = configuration as? DetailActionsConfiguration,
+              appliedPrimary?.2 != isTight(for: config.primaryTitle, sideButtons: sideButtonCount(for: config)) else { return }
         apply()
     }
 
-    /// Whether the primary button's title would be cut short with its usual padding and symbol beside the three round
-    /// buttons, as on the narrowest iPhones and the folded iPhone Duo; the padding and the symbol then give way before
-    /// the title does.
-    private func isTight(for title: String) -> Bool {
+    /// Whether the primary button's title would be cut short with its usual padding and symbol beside the round buttons it
+    /// shows, as on the narrowest iPhones and the folded iPhone Duo; the padding and the symbol then give way before the
+    /// title does.
+    private func isTight(for title: String, sideButtons: Int) -> Bool {
         guard bounds.width > 0 else { return false }
         let side = Theme.Size.primaryButtonHeight
-        let room = bounds.width - 2 * Theme.Space.m - 3 * (side + 10)
+        let room = bounds.width - 2 * Theme.Space.m - CGFloat(sideButtons) * (side + 10)
         let needed = (title as NSString).size(withAttributes: [.font: Theme.Font.buttonLabel]).width + 16 + 8 + 48
         return room < needed
     }
 
+    /// The round buttons the row shows beside the primary one: a download ring, a watched toggle or a watchlist bookmark,
+    /// and a star.
+    private func sideButtonCount(for config: DetailActionsConfiguration) -> Int {
+        var count = 0
+        if config.downloadState != nil { count += 1 }
+        if config.watchlist != nil || config.showsWatchState { count += 1 }
+        if config.isRatable { count += 1 }
+        return count
+    }
+
     private func apply() {
         guard let config = configuration as? DetailActionsConfiguration else { return }
-        let tight = isTight(for: config.primaryTitle)
+        let tight = isTight(for: config.primaryTitle, sideButtons: sideButtonCount(for: config))
         if appliedPrimary?.0 != config.primaryTitle || appliedPrimary?.1 != config.primarySymbol || appliedPrimary?.2 != tight {
             appliedPrimary = (config.primaryTitle, config.primarySymbol, tight)
             let title = tight ? config.primaryTitle.replacingOccurrences(of: " · ", with: "\u{00A0}·\u{00A0}") : config.primaryTitle
@@ -160,6 +189,21 @@ final class DetailActionsContentView: UIView, UIContentView {
             }
         } else {
             downloadWrap.isHidden = true
+        }
+
+        let showsWatchlist = config.watchlist != nil
+        watchedButton.isHidden = showsWatchlist || !config.showsWatchState
+        watchlistButton.isHidden = !showsWatchlist
+        if let watchlist = config.watchlist {
+            var bookmark = watchlistButton.configuration ?? ThemeButton.glassConfiguration()
+            bookmark.image = UIImage(
+                systemName: watchlist ? "bookmark.fill" : "bookmark",
+                withConfiguration: UIImage.SymbolConfiguration(pointSize: 19, weight: .medium)
+            )
+            watchlistButton.configuration = bookmark
+            watchlistButton.menu = nil
+            watchlistButton.showsMenuAsPrimaryAction = false
+            watchlistButton.accessibilityLabel = config.watchlistAccessibilityLabel ?? String(localized: "Watchlist", comment: "Accessibility label of the button that puts a discovery title on the Trakt watchlist")
         }
 
         let symbol = config.isWatched ? "eye.slash" : "checkmark.circle"

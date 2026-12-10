@@ -24,9 +24,16 @@ final class TraktCommunityDetailBlock {
         case actions
     }
 
+    /// Where the block's community comes from: a server title's Plex rating key, which it loads and caches itself, or a
+    /// Trakt subject whose snapshot the page builds and hands over.
+    private enum Source {
+        case plex(ratingKey: String)
+        case trakt(TraktCommunitySubject)
+    }
+
     private(set) var snapshot: TraktCommunity.Snapshot?
     private let api: APIClient
-    private var ratingKey: String
+    private var source: Source
     private weak var host: UIViewController?
     var titleName: String = ""
     /// The page applies a new snapshot of its sections: parts appeared, went or changed their items.
@@ -45,12 +52,14 @@ final class TraktCommunityDetailBlock {
     private var barsAnimated = false
     private var wasConnected = TraktAccount.shared.isConnected
 
-    init(api: APIClient, ratingKey: String, host: UIViewController) {
+    private init(api: APIClient, source: Source, host: UIViewController) {
         self.api = api
-        self.ratingKey = ratingKey
+        self.source = source
         self.host = host
-        snapshot = TraktCommunity.shared.cachedSnapshot(ratingKey: ratingKey)
-        barsAnimated = snapshot != nil
+        if case .plex(let ratingKey) = source {
+            snapshot = TraktCommunity.shared.cachedSnapshot(ratingKey: ratingKey)
+            barsAnimated = snapshot != nil
+        }
         changeObserver = NotificationCenter.default.addObserver(forName: .traktCommunityChanged, object: nil, queue: .main) { [weak self] note in
             guard let change = note.object as? TraktCommunity.Change else { return }
             MainActor.assumeIsolated { self?.handle(change) }
@@ -61,6 +70,16 @@ final class TraktCommunityDetailBlock {
             let key = note.object as? String
             MainActor.assumeIsolated { self?.translationChanged(key) }
         }
+    }
+
+    /// A server title's community, which the block loads and keeps by its rating key.
+    convenience init(api: APIClient, ratingKey: String, host: UIViewController) {
+        self.init(api: api, source: .plex(ratingKey: ratingKey), host: host)
+    }
+
+    /// A Trakt title's community, which the page builds from its own detail answer and seeds with `apply`.
+    convenience init(api: APIClient, subject: TraktCommunitySubject, host: UIViewController) {
+        self.init(api: api, source: .trakt(subject), host: host)
     }
 
     /// Redraws the cards whose translation changed, so their spoken words follow what they show; a translated phrase
@@ -83,8 +102,10 @@ final class TraktCommunityDetailBlock {
         }
     }
 
-    /// Loads the community when the page loads, without holding the page up; it fades in once Trakt answers.
+    /// Loads the community when the page loads, without holding the page up; it fades in once Trakt answers. A block seeded
+    /// by the page has nothing to load.
     func load() {
+        guard case .plex(let ratingKey) = source else { return }
         guard TraktCommunity.shared.isAvailable else {
             if snapshot != nil {
                 snapshot = nil
@@ -104,6 +125,14 @@ final class TraktCommunityDetailBlock {
 
     func cancel() {
         loadTask?.cancel()
+    }
+
+    /// Seeds the community from a snapshot the page built itself; the pulse bars animate on their first draw rather than
+    /// arriving already settled.
+    func apply(_ snapshot: TraktCommunity.Snapshot?) {
+        guard snapshot != self.snapshot else { return }
+        self.snapshot = snapshot
+        onStructureChange?()
     }
 
     /// Trakt connected brings the community in and the page's scores with it; disconnected takes the community away and leaves the

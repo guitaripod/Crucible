@@ -80,6 +80,27 @@ final class DetailBackdropView: UIView {
         }
     }
 
+    /// Artwork from a full URL that is not on the server, such as Trakt's picture of a discovery title. It fades and cancels
+    /// like a server image, but never touches the per-server disk namespace, which knows only Plex paths.
+    func loadRemoteImage(_ url: URL?) {
+        let key = url.map { "remote:\($0.absoluteString)" }
+        guard key != currentPath || (imageView.image == nil && imageTask == nil) else { return }
+        currentPath = key
+        imageTask?.cancel()
+        imageTask = Task { [weak self] in
+            defer { self?.finishImageTask(for: key) }
+            var image: UIImage?
+            if let url {
+                image = await RemoteImageLoader.shared.image(at: url)
+            }
+            guard !Task.isCancelled, let self, let image else { return }
+            let duration = UIAccessibility.isReduceMotionEnabled ? 0 : 0.3
+            UIView.transition(with: self.imageView, duration: duration, options: .transitionCrossDissolve) {
+                self.imageView.image = image
+            }
+        }
+    }
+
     private func finishImageTask(for key: String?) {
         guard key == currentPath else { return }
         imageTask = nil
