@@ -59,6 +59,8 @@ package final class DiscoveryAvailabilityBook {
     /// Seerr refused the media map, so titles are answered one at a time from now on.
     private var mapUnsupported = false
     private var mapTask: Task<(map: [String: DiscoveryAvailability]?, refused: Bool), Never>?
+    /// Titles whose state changed since the media map was read, which are asked about one at a time until they answer.
+    private var forced = Set<String>()
     /// Bumped whenever what was kept is forgotten, so an answer for the viewer before is not kept.
     private var generation = 0
 
@@ -90,6 +92,18 @@ package final class DiscoveryAvailabilityBook {
         return entry.value
     }
 
+    /// Forgets one title's answer, so a request it just sent is asked about again instead of the media map's older state.
+    package func invalidate(_ item: DiscoveryItem) {
+        let key = Self.key(for: item)
+        states[key] = nil
+        tasks[key]?.cancel()
+        tasks[key] = nil
+        forced.insert(key)
+        if let tmdb = item.ids.tmdb {
+            mapped[Self.mapKey(kind: item.kind, tmdb: tmdb)] = nil
+        }
+    }
+
     /// Forgets every answer and asks Seerr's media map again, as a pull to refresh does.
     package func refresh() async {
         forget()
@@ -111,12 +125,14 @@ package final class DiscoveryAvailabilityBook {
         mapUnsupported = false
         mapTask?.cancel()
         mapTask = nil
+        forced = []
     }
 
     private func resolve(_ item: DiscoveryItem, api: APIClient) async -> (DiscoveryAvailability, TimeInterval) {
         if account.isConnected {
             guard let tmdb = item.ids.tmdb else { return (.unknown, Self.seerrLifetime) }
-            if let map = await mediaMap() {
+            let key = Self.key(for: item)
+            if !forced.contains(key), let map = await mediaMap() {
                 return (map[Self.mapKey(kind: item.kind, tmdb: tmdb)] ?? .notAvailable, Self.seerrLifetime)
             }
             if let state = try? await titles.state(tmdbID: tmdb, kind: item.kind.seerrKind) {

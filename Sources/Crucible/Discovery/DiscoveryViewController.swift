@@ -32,6 +32,9 @@ final class DiscoveryViewController: UICollectionViewController {
     private var optionsTask: Task<Void, Never>?
     private var requestsTask: Task<Void, Never>?
     private var watchlistTask: Task<Void, Never>?
+    private var availabilityFlush: Task<Void, Never>?
+    private var pendingAvailability = Set<DiscoveryFeedItem>()
+    private var lastBookRefresh = Date.distantPast
     private var accountObserver: UUID?
     private var seerrObserver: UUID?
     nonisolated(unsafe) private var requestsObserver: (any NSObjectProtocol)?
@@ -50,6 +53,7 @@ final class DiscoveryViewController: UICollectionViewController {
         optionsTask?.cancel()
         requestsTask?.cancel()
         watchlistTask?.cancel()
+        availabilityFlush?.cancel()
         if let accountObserver {
             Task { @MainActor in TraktAccount.shared.stopObserving(accountObserver) }
         }
@@ -96,7 +100,10 @@ final class DiscoveryViewController: UICollectionViewController {
         addConnectView()
         observe()
         availability.onResolved = { [weak self] item in self?.availabilityDidResolve(item) }
-        seerrObserver = SeerrAccount.shared.observe { [weak self] in self?.requestDidChange(nil) }
+        seerrObserver = SeerrAccount.shared.observe { [weak self] in
+            self?.lastBookRefresh = .distantPast
+            self?.requestDidChange(nil)
+        }
         lastStatus = TraktAccount.shared.status
         applyAccountState()
         if TraktAccount.shared.isConnected {
@@ -399,6 +406,7 @@ final class DiscoveryViewController: UICollectionViewController {
         optionsTask?.cancel()
         requestsTask?.cancel()
         watchlistTask?.cancel()
+        availabilityFlush?.cancel()
         isLoading = false
         filtersLoading = false
         feed = nil
@@ -476,14 +484,20 @@ final class DiscoveryViewController: UICollectionViewController {
     }
 
     private func requestDidChange(_ item: DiscoveryItem?) {
-        Task { [weak self] in
-            await DiscoveryAvailabilityBook.shared.refresh()
-            guard let self else { return }
-            self.availability.forget()
-            if let item { self.availability.resolve([item]) }
-            if let feed = self.feed { self.resolveAvailability(for: feed) }
-            self.reloadRequestCount()
+        availability.forget()
+        if let item {
+            DiscoveryAvailabilityBook.shared.invalidate(item)
+            availability.resolve([item])
+        } else if Date().timeIntervalSince(lastBookRefresh) > 30 {
+            lastBookRefresh = Date()
+            Task { @MainActor [weak self] in
+                await DiscoveryAvailabilityBook.shared.refresh()
+                guard let self, !Task.isCancelled else { return }
+                self.availability.forget()
+                self.resolveVisibleAvailability()
+            }
         }
+        reloadRequestCount()
     }
 
     private func reloadRequestCount() {
@@ -641,13 +655,8 @@ final class DiscoveryViewController: UICollectionViewController {
     }
 
     private func resolveAvailability(for feed: DiscoveryFeed) {
-        var items: [DiscoveryItem] = []
-        if let hero = feed.hero { items.append(hero.item) }
-        for shelf in feed.shelves.prefix(DiscoveryFeedTuning.availabilityShelfCount) {
-            items.append(contentsOf: shelf.entries.prefix(DiscoveryFeedTuning.availabilityCardCount).map(\.item))
-        }
-        var seen = Set<String>()
-        availability.resolve(items.filter { seen.insert($0.id).inserted })
+        guard let hero = feed.hero else { return }
+        availability.resolve([hero.item])
     }
 
     private func availabilityDidResolve(_ item: DiscoveryItem) {
@@ -659,7 +668,29 @@ final class DiscoveryViewController: UICollectionViewController {
             guard let path = dataSource.indexPath(for: identifier) else { return false }
             return visible.contains(path)
         }
-        reconfigure(present)
+        guard !present.isEmpty else { return }
+        pendingAvailability.formUnion(present)
+        guard availabilityFlush == nil else { return }
+        availabilityFlush = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(60))
+            guard let self, !Task.isCancelled else { return }
+            let items = self.pendingAvailability
+            self.pendingAvailability.removeAll()
+            self.availabilityFlush = nil
+            self.reconfigure(Array(items))
+        }
+    }
+
+    /// Re-reads the cards on screen after a background media map refresh, so a badge that changed elsewhere catches up.
+    private func resolveVisibleAvailability() {
+        var items: [DiscoveryItem] = []
+        if let hero = feed?.hero { items.append(hero.item) }
+        for path in collectionView.indexPathsForVisibleItems {
+            guard let identifier = dataSource.itemIdentifier(for: path), case .card(let key) = identifier,
+                  let entry = cards[key] else { continue }
+            items.append(entry.item)
+        }
+        availability.resolve(items)
     }
 
     private func reconfigure(_ identifiers: [DiscoveryFeedItem]) {

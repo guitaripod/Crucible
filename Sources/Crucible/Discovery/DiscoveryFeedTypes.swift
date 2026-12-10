@@ -36,8 +36,6 @@ struct DiscoveryCachedFeed {
 enum DiscoveryFeedTuning {
     static let skeletonShelves = 2
     static let skeletonCards = 6
-    static let availabilityShelfCount = 6
-    static let availabilityCardCount = 8
     static let feedLifetime: TimeInterval = 5 * 60
     static let featuredGenres = [
         "drama", "comedy", "action", "thriller", "science-fiction",

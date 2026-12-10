@@ -10,7 +10,8 @@ package actor RemoteImageLoader {
     private var inFlight: [URL: Task<UIImage?, Never>] = [:]
 
     init() {
-        cache.countLimit = 300
+        cache.countLimit = 200
+        cache.totalCostLimit = 64 * 1024 * 1024
     }
 
     package func image(at url: URL) async -> UIImage? {
@@ -28,7 +29,12 @@ package actor RemoteImageLoader {
         inFlight[url] = task
         let image = await task.value
         inFlight[url] = nil
-        if let image { cache.setObject(image, forKey: url as NSURL) }
+        if let image { cache.setObject(image, forKey: url as NSURL, cost: Self.cost(of: image)) }
         return image
+    }
+
+    private static func cost(of image: UIImage) -> Int {
+        let scale = image.scale
+        return max(1, Int(image.size.width * scale) * Int(image.size.height * scale) * 4)
     }
 }
