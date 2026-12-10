@@ -20,10 +20,15 @@ struct PosterContentConfiguration: UIContentConfiguration, Hashable {
     var unwatchedCount: Int?
     /// A word for the corner pill when there is no count to show ("New", "New Season").
     var badgeText: String?
+    /// The colour that word wears, when its state has one of its own; the accent otherwise.
+    var badgeTint: UIColor?
     var isDownloaded: Bool = false
     /// Something listed that cannot be played here, such as an episode the server lacks: the artwork is drawn faint.
     var isDimmed: Bool = false
     var showPlayButton: Bool = false
+    /// The glyph and the words of the chip in the artwork's corner, which a grid can use for any one-tap action.
+    var quickActionSymbol: String = "play.fill"
+    var quickActionLabel: String = String(localized: "Play")
     var onQuickPlay: (() -> Void)?
     /// While its grid picks titles, whether this one is picked (a filled check and an accent rim); nil otherwise. The
     /// cell's editing and selected state set it.
@@ -35,8 +40,10 @@ struct PosterContentConfiguration: UIContentConfiguration, Hashable {
     static func == (lhs: PosterContentConfiguration, rhs: PosterContentConfiguration) -> Bool {
         lhs.posterPath == rhs.posterPath && lhs.posterURL == rhs.posterURL && lhs.artworkAspect == rhs.artworkAspect && lhs.title == rhs.title && lhs.subtitle == rhs.subtitle
             && lhs.progress == rhs.progress && lhs.isUnwatched == rhs.isUnwatched
-            && lhs.unwatchedCount == rhs.unwatchedCount && lhs.badgeText == rhs.badgeText && lhs.isDownloaded == rhs.isDownloaded
-            && lhs.isDimmed == rhs.isDimmed && lhs.showPlayButton == rhs.showPlayButton && lhs.selection == rhs.selection && lhs.isPickable == rhs.isPickable
+            && lhs.unwatchedCount == rhs.unwatchedCount && lhs.badgeText == rhs.badgeText && lhs.badgeTint == rhs.badgeTint
+            && lhs.isDownloaded == rhs.isDownloaded && lhs.isDimmed == rhs.isDimmed && lhs.showPlayButton == rhs.showPlayButton
+            && lhs.quickActionSymbol == rhs.quickActionSymbol && lhs.quickActionLabel == rhs.quickActionLabel
+            && lhs.selection == rhs.selection && lhs.isPickable == rhs.isPickable
     }
 
     func hash(into hasher: inout Hasher) {
@@ -49,9 +56,12 @@ struct PosterContentConfiguration: UIContentConfiguration, Hashable {
         hasher.combine(isUnwatched)
         hasher.combine(unwatchedCount)
         hasher.combine(badgeText)
+        hasher.combine(badgeTint)
         hasher.combine(isDownloaded)
         hasher.combine(isDimmed)
         hasher.combine(showPlayButton)
+        hasher.combine(quickActionSymbol)
+        hasher.combine(quickActionLabel)
         hasher.combine(selection)
     }
 
@@ -309,9 +319,14 @@ final class PosterContentView: UIView, UIContentView {
         let pillText = showsCount ? config.unwatchedCount.map(String.init) : config.badgeText?.localizedUppercase
         countPill.isHidden = (pillText ?? "").isEmpty
         countLabel.text = pillText
+        countPill.backgroundColor = config.badgeTint ?? Theme.Color.accent
         unwatchedDot.isHidden = !(config.isUnwatched && countPill.isHidden && !hasProgress)
         downloadChip.isHidden = !config.isDownloaded
         playChip.isHidden = !config.showPlayButton
+        var chip = playChip.configuration
+        chip?.image = UIImage(systemName: config.quickActionSymbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .bold))
+        playChip.configuration = chip
+        playChip.accessibilityLabel = config.quickActionLabel
         cardView.alpha = config.isDimmed ? 0.4 : 1
         titleLabel.alpha = config.isDimmed ? 0.65 : 1
         applySelection(config.selection)

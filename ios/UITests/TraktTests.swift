@@ -172,6 +172,49 @@ final class TraktTests: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'trakt.comment.' AND NOT identifier IN {'trakt.comment.like', 'trakt.comment.replies', 'trakt.comment.react', 'trakt.comment.more', 'trakt.comment.text', 'trakt.comment.author'}")).firstMatch
     }
 
+    // MARK: - Related
+
+    /// A server title's More Like This rail keeps its own cards and weaves Trakt's between them; a Trakt-only card opens the
+    /// unified discovery page of that title with its Request, while a card the server already holds opens its Plex page.
+    func testAPlexTitlesRelatedRailCarriesTraktTitles() {
+        let app = enterDemo()
+        openTraktSettings(app)
+        connect(app)
+        openHalcyon(app)
+        let firstPlex = relatedTiles(app, "detail.related.plex").firstMatch
+        scroll(to: firstPlex, in: app, limit: 30)
+        XCTAssertTrue(firstPlex.waitForExistence(timeout: 20), "Halcyon's related rail has no Plex card")
+
+        let traktTile = relatedTiles(app, "detail.related.trakt").firstMatch
+        for _ in 0..<4 where !(traktTile.exists && traktTile.isHittable) {
+            visibleRelatedTile(app, "detail.related.plex")?.swipeLeft()
+            IOSTest.settle(0.5)
+        }
+        XCTAssertTrue(traktTile.waitForExistence(timeout: 20), "Halcyon's related rail has no Trakt card")
+        XCTAssertTrue(traktTile.isHittable, "the Trakt related card never came on screen")
+        IOSTest.settle(1)
+        IOSTest.capture("25-related-trakt", in: self)
+
+        traktTile.tap()
+        let detail = IOSTest.element(app, "discover.detail")
+        if detail.waitForExistence(timeout: 20) {
+            let request = app.buttons.matching(NSPredicate(format: "label == 'Request'")).firstMatch
+            XCTAssertTrue(request.waitForExistence(timeout: 30), "a Trakt-only related title offers no Request")
+            IOSTest.settle(1)
+            IOSTest.capture("26-related-request", in: self)
+        } else {
+            XCTAssertTrue(app.navigationBars.buttons["More"].waitForExistence(timeout: 20), "a Trakt related title opened neither its discovery page nor its Plex page")
+        }
+    }
+
+    private func relatedTiles(_ app: XCUIApplication, _ identifier: String) -> XCUIElementQuery {
+        app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@", identifier))
+    }
+
+    private func visibleRelatedTile(_ app: XCUIApplication, _ identifier: String) -> XCUIElement? {
+        relatedTiles(app, identifier).allElementsBoundByIndex.first { $0.isHittable }
+    }
+
     /// A connected detail page shows its community after Cast & Crew: Trakt's score with how its voters spread, who watches, what
     /// people loved and didn't, and the comments rail; a comment opens its thread, where a reaction and a reply land at once.
     func testATitlesCommunityShowsWhatPeopleSayAndTakesAReply() {

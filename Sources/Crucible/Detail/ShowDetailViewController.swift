@@ -18,6 +18,7 @@ final class ShowDetailViewController: UICollectionViewController {
         case episode(PlexMetadata)
         case missing(MissingEpisode)
         case related(PlexMetadata)
+        case discoveryRelated(DiscoveryItem)
         case community(TraktCommunityDetailBlock.Item)
         case serverInvite(ServerInvite)
     }
@@ -36,6 +37,11 @@ final class ShowDetailViewController: UICollectionViewController {
     /// The viewer chose a season themselves, which a late catalogue answer never overrides.
     var viewerPickedSeason = false
     var model: ShowDetailModel?
+    /// The show's "More Like This" rail: the server's related titles woven with the ones only Trakt relates.
+    var relatedTitles: [RelatedTitle] = []
+    var relatedTask: Task<[RelatedTitle]?, Never>?
+    lazy var relatedAvailability = DiscoveryCardAvailabilityLoader(api: api)
+    var relatedObserver: NSObjectProtocol?
     private lazy var moreItem: UIBarButtonItem = {
         let item = UIBarButtonItem(image: UIImage(systemName: "ellipsis.circle"), menu: moreMenu())
         item.accessibilityLabel = String(localized: "More")
@@ -99,6 +105,7 @@ final class ShowDetailViewController: UICollectionViewController {
         configureMultiSelect()
         updateBarButtons()
         followServerState()
+        configureRelated()
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (controller: ShowDetailViewController, _: UITraitCollection) in
             controller.reconfigure(controller.dataSource.snapshot().itemIdentifiers)
         }
@@ -150,6 +157,7 @@ final class ShowDetailViewController: UICollectionViewController {
         loadTask?.cancel()
         seasonTask?.cancel()
         gapsTask?.cancel()
+        relatedTask?.cancel()
         community.cancel()
         if let downloadObserver {
             DownloadManager.shared.removeObserver(downloadObserver)
@@ -164,6 +172,7 @@ final class ShowDetailViewController: UICollectionViewController {
         if let downloadObserver {
             Task { @MainActor in DownloadManager.shared.removeObserver(downloadObserver) }
         }
+        if let relatedObserver { NotificationCenter.default.removeObserver(relatedObserver) }
     }
 
     override func viewDidLayoutSubviews() {
@@ -361,7 +370,9 @@ final class ShowDetailViewController: UICollectionViewController {
         }
         let relatedReg = UICollectionView.CellRegistration<UICollectionViewCell, PlexMetadata> { cell, _, related in
             cell.contentConfiguration = DetailLayout.posterConfiguration(for: related)
+            cell.accessibilityIdentifier = "detail.related.plex"
         }
+        let discoveryRelatedReg = relatedDiscoveryRegistration()
         let communityReg = UICollectionView.CellRegistration<UICollectionViewCell, TraktCommunityDetailBlock.Item> { [weak self] cell, _, item in
             self?.community.configure(cell, item: item)
         }
@@ -385,6 +396,7 @@ final class ShowDetailViewController: UICollectionViewController {
             case .episode(let e): return cv.dequeueConfiguredReusableCell(using: episodeReg, for: indexPath, item: e)
             case .missing(let m): return cv.dequeueConfiguredReusableCell(using: missingReg, for: indexPath, item: m)
             case .related(let r): return cv.dequeueConfiguredReusableCell(using: relatedReg, for: indexPath, item: r)
+            case .discoveryRelated(let entry): return cv.dequeueConfiguredReusableCell(using: discoveryRelatedReg, for: indexPath, item: entry)
             case .community(let c): return cv.dequeueConfiguredReusableCell(using: communityReg, for: indexPath, item: c)
             }
         }
@@ -612,15 +624,21 @@ final class ShowDetailViewController: UICollectionViewController {
                     return
                 }
                 if isSuperseded(by: loaded) { return loadData() }
-                let settled = await settleScores(scoresTask)
                 let (kept, follow) = Self.keepingGaps(of: model, in: loaded)
                 model = kept
                 rating.loaded()
                 community.titleName = kept.show.title
                 community.load()
+                relatedTask?.cancel()
+                seedRelated(kept)
+                let relatedTask = startRelated(for: kept.show)
+                let relatedSettled = await settledRelated(relatedTask)
+                if let relatedSettled { relatedTitles = relatedSettled }
+                let settled = await settleScores(scoresTask)
                 await applySnapshot()
                 revealLoadedPage()
                 if !settled, let scoresTask { finishScores(scoresTask) }
+                if let relatedTask, relatedSettled == nil { finishRelated(relatedTask) }
                 if let follow { selectSeasonAfterGaps(follow) }
                 loadGaps()
             } catch {
@@ -639,6 +657,7 @@ final class ShowDetailViewController: UICollectionViewController {
     private func showArrived(_ show: PlexMetadata) {
         let model = self.model?.replacingShow(show) ?? ShowDetailModel(show: show)
         self.model = model
+        seedRelated(model)
         title = show.title
         hero.chrome.setTitle(show.title)
         (tabBarController as? TabBarController)?.updateWindowTitle()
@@ -702,10 +721,10 @@ final class ShowDetailViewController: UICollectionViewController {
             snapshot.appendItems(items.map { .community($0) }, toSection: section)
         }
 
-        let related = model.related
+        let related = relatedSnapshotItems
         if !related.isEmpty {
             snapshot.appendSections([.related])
-            snapshot.appendItems(related.map { .related($0) }, toSection: .related)
+            snapshot.appendItems(related, toSection: .related)
         }
 
         await dataSource.apply(snapshot, animatingDifferences: animated)
@@ -714,7 +733,7 @@ final class ShowDetailViewController: UICollectionViewController {
         let dynamic = refreshed.itemIdentifiers.filter { item in
             switch item {
             case .hero, .actions, .offer, .overview, .essentials, .seasonBar, .episode, .missing: return true
-            case .related, .community, .serverInvite: return false
+            case .related, .discoveryRelated, .community, .serverInvite: return false
             }
         }
         if !dynamic.isEmpty {
@@ -769,6 +788,8 @@ final class ShowDetailViewController: UICollectionViewController {
             navigationController?.pushViewController(DetailRouter.viewController(for: route, api: api), animated: true)
         case .related(let related):
             openRelated(related)
+        case .discoveryRelated(let item):
+            DiscoveryActions.open(item, api: api, from: self)
         case .missing:
             requestMissing()
         case .community(let item):
@@ -780,6 +801,7 @@ final class ShowDetailViewController: UICollectionViewController {
 
     override func collectionView(_ collectionView: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
         if case .community(let item) = dataSource.itemIdentifier(for: indexPath) { community.willDisplay(item) }
+        if case .discoveryRelated(let item) = dataSource.itemIdentifier(for: indexPath) { relatedAvailability.resolve([item]) }
     }
 
     /// Starts fetching Trakt's scores alongside the page, when Trakt is connected and none are cached.
@@ -829,6 +851,7 @@ final class ShowDetailViewController: UICollectionViewController {
         switch dataSource.itemIdentifier(for: indexPath) {
         case .episode: return true
         case .missing, .related: return !collectionView.isEditing
+        case .discoveryRelated: return !collectionView.isEditing
         case .community(let item): return !collectionView.isEditing && community.canSelect(item)
         default: return false
         }
@@ -891,6 +914,14 @@ final class ShowDetailViewController: UICollectionViewController {
     ) -> UIContextMenuConfiguration? {
         if !collectionView.isEditing, let indexPath = indexPaths.first, case .community(let item) = dataSource.itemIdentifier(for: indexPath) {
             return community.contextMenu(for: item)
+        }
+        if !collectionView.isEditing, let indexPath = indexPaths.first, case .discoveryRelated(let item) = dataSource.itemIdentifier(for: indexPath) {
+            return UIContextMenuConfiguration(actionProvider: { [weak self] _ in
+                guard let self else { return nil }
+                return DiscoveryActions.menu(for: item, api: api, host: self) { [weak self] in
+                    self?.refreshRelatedAvailability(for: item)
+                }
+            })
         }
         guard !collectionView.isEditing, let indexPath = indexPaths.first, let episode = episode(at: indexPath) else { return nil }
         let status = EpisodeStatus(episode: episode, isUpNext: false)

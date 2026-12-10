@@ -181,6 +181,48 @@ enum DetailLayout {
         )
     }
 
+    /// A related title Trakt knows, carrying where it stands for the viewer's server: the badge it wears and the one action
+    /// its corner offers, which opens the server's page when it holds the title and asks Seerr when it does not.
+    static func posterConfiguration(for item: DiscoveryItem, availability: DiscoveryAvailability) -> PosterContentConfiguration {
+        var config = posterConfiguration(for: item)
+        applyRelatedAvailability(availability, to: &config)
+        return config
+    }
+
+    /// One entry of the merged "More Like This" rail, drawn as the server draws its own title or as Discover draws Trakt's.
+    static func posterConfiguration(for title: RelatedTitle, availability: DiscoveryAvailability) -> PosterContentConfiguration {
+        switch title.source {
+        case .server(let item): return posterConfiguration(for: item)
+        case .trakt(let item): return posterConfiguration(for: item, availability: availability)
+        }
+    }
+
+    /// The badge and the quick action of a Trakt related title: the states the viewer can do something about in a rail say so
+    /// in its corner, while a state still on its way or already handled wears only its badge.
+    private static func applyRelatedAvailability(_ availability: DiscoveryAvailability, to config: inout PosterContentConfiguration) {
+        let state = DiscoveryRequestState(availability)
+        if let text = DiscoveryCopy.badge(availability) {
+            config.badgeText = text
+            config.badgeTint = discoveryAvailabilityColor(availability)
+        } else if availability != .unknown, state == .request {
+            config.badgeText = SeerrCopy.request
+            config.badgeTint = DiscoveryPalette.accentOnArt
+        }
+        guard availability != .unknown else { return }
+        switch state {
+        case .onServer:
+            config.showPlayButton = true
+            config.quickActionSymbol = "play.fill"
+            config.quickActionLabel = DiscoveryCopy.openInCrucible
+        case .request:
+            config.showPlayButton = true
+            config.quickActionSymbol = "plus"
+            config.quickActionLabel = SeerrCopy.request
+        default:
+            break
+        }
+    }
+
     static func posterConfiguration(for item: PlexMetadata) -> PosterContentConfiguration {
         let card = DetailRelatedCard(item: item)
         return PosterContentConfiguration(

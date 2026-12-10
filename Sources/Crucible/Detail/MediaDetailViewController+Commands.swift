@@ -46,12 +46,15 @@ extension MediaDetailViewController: CommandHandling, MediaScreen {
         }
     }
 
-    /// Ctrl+R on a discovery title forgets that title's page and where it stands before reading it again.
+    /// Ctrl+R on a page forgets that page's Trakt related titles before reading it again; a discovery title also forgets
+    /// its own cached answer and where it stands.
     func refreshPage() {
         discoveryStateTask?.cancel()
         if let discovery {
             DiscoveryStore.shared.invalidate(discovery)
             DiscoveryAvailabilityBook.shared.invalidate(discovery)
+        } else if let model {
+            RelatedTitlesStore.shared.invalidate(model.item)
         }
         loadData()
     }

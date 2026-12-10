@@ -55,6 +55,10 @@ final class MediaDetailViewController: UICollectionViewController {
     }
     var loadTask: Task<Void, Never>?
     var model: MovieDetailModel?
+    /// The page's "More Like This" rail: the server's related titles woven with the ones only Trakt relates.
+    var relatedTitles: [RelatedTitle] = []
+    var relatedTask: Task<[RelatedTitle]?, Never>?
+    lazy var relatedAvailability = DiscoveryCardAvailabilityLoader(api: api)
     /// What Trakt and the sources it collects score this title, once Trakt is connected and the title matched; the hero's
     /// meta line shows them beside Plex's own rating. A discovery title's page takes its list from Trakt's answer instead.
     lazy var scores: [TraktScore] = TraktScores.shared.cached(ratingKey: ratingKey)
@@ -176,6 +180,7 @@ final class MediaDetailViewController: UICollectionViewController {
         VerticalBar.observe(self) { (controller: MediaDetailViewController) in controller.updateBarChrome() }
         if discovery == nil {
             followServerState()
+            configureRelated()
         } else {
             observeDiscoveryChanges()
         }
@@ -206,6 +211,7 @@ final class MediaDetailViewController: UICollectionViewController {
             InstantStart.cool(ratingKey)
         }
         loadTask?.cancel()
+        relatedTask?.cancel()
         community.cancel()
         if let downloadObserver {
             DownloadManager.shared.removeObserver(downloadObserver)
@@ -349,7 +355,9 @@ final class MediaDetailViewController: UICollectionViewController {
         }
         let relatedReg = UICollectionView.CellRegistration<UICollectionViewCell, PlexMetadata> { cell, _, related in
             cell.contentConfiguration = DetailLayout.posterConfiguration(for: related)
+            cell.accessibilityIdentifier = "detail.related.plex"
         }
+        let discoveryRelatedReg = relatedDiscoveryRegistration()
         let communityReg = UICollectionView.CellRegistration<UICollectionViewCell, TraktCommunityDetailBlock.Item> { [weak self] cell, _, item in
             self?.community.configure(cell, item: item)
         }
@@ -378,12 +386,13 @@ final class MediaDetailViewController: UICollectionViewController {
             case .castMember(let role): return cv.dequeueConfiguredReusableCell(using: castReg, for: indexPath, item: role)
             case .fact(let fact): return cv.dequeueConfiguredReusableCell(using: factReg, for: indexPath, item: fact)
             case .related(let related): return cv.dequeueConfiguredReusableCell(using: relatedReg, for: indexPath, item: related)
+            case .discoveryRelated(let entry): return cv.dequeueConfiguredReusableCell(using: discoveryRelatedReg, for: indexPath, item: entry)
             case .community(let community): return cv.dequeueConfiguredReusableCell(using: communityReg, for: indexPath, item: community)
             case .fightSegment(let heading): return cv.dequeueConfiguredReusableCell(using: segmentReg, for: indexPath, item: heading)
             case .bout(let bout): return cv.dequeueConfiguredReusableCell(using: boutReg, for: indexPath, item: bout)
             case .fightWords(let words): return cv.dequeueConfiguredReusableCell(using: wordsReg, for: indexPath, item: words)
             case .serverInvite(let invite): return cv.dequeueConfiguredReusableCell(using: inviteReg, for: indexPath, item: invite)
-            case .discoveryTranslation, .discoveryScore, .discoveryWatch, .discoveryAliases, .discoveryCast, .discoveryRelated:
+            case .discoveryTranslation, .discoveryScore, .discoveryWatch, .discoveryAliases, .discoveryCast:
                 return cv.dequeueConfiguredReusableCell(using: emptyReg, for: indexPath, item: item)
             }
         }
@@ -535,9 +544,14 @@ final class MediaDetailViewController: UICollectionViewController {
                 rating.loaded()
                 community.titleName = Self.communityTitle(loaded.item)
                 community.load()
+                relatedTask?.cancel()
+                let relatedTask = startRelated(for: loaded.item)
+                let relatedSettled = await settledRelated(relatedTask)
+                if let relatedSettled { relatedTitles = relatedSettled }
                 let settled = await settleScores(scoresTask)
                 await display(loaded)
                 if !settled, let scoresTask { finishScores(scoresTask) }
+                if let relatedTask, relatedSettled == nil { finishRelated(relatedTask) }
             } catch {
                 guard !Task.isCancelled else { return }
                 MidgarLog.error("Detail load failed ratingKey=\(ratingKey): \(error.localizedDescription)", category: .networking)
@@ -584,6 +598,7 @@ final class MediaDetailViewController: UICollectionViewController {
             isBackdrop: artwork.isBackdrop,
             offlineRatingKey: DownloadManager.shared.item(for: ratingKey) != nil ? ratingKey : nil
         )
+        seedRelated(model)
         await applySnapshot()
         revealLoadedPage()
         warmPlay()
@@ -683,10 +698,10 @@ final class MediaDetailViewController: UICollectionViewController {
             snapshot.appendItems(factItems, toSection: .details)
         }
 
-        let relatedItems = model.related
+        let relatedItems = relatedSnapshotItems
         if !relatedItems.isEmpty {
             snapshot.appendSections([.related])
-            snapshot.appendItems(relatedItems.map { .related($0) }, toSection: .related)
+            snapshot.appendItems(relatedItems, toSection: .related)
         }
 
         await dataSource.apply(snapshot, animatingDifferences: animated)
@@ -765,6 +780,9 @@ final class MediaDetailViewController: UICollectionViewController {
 
     override func collectionView(_ collectionView: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
         if case .community(let item) = dataSource.itemIdentifier(for: indexPath) { community.willDisplay(item) }
+        if discovery == nil, case .discoveryRelated(let item) = dataSource.itemIdentifier(for: indexPath) {
+            relatedAvailability.resolve([item])
+        }
     }
 
     override func collectionView(_ collectionView: UICollectionView, shouldSelectItemAt indexPath: IndexPath) -> Bool {
@@ -827,7 +845,10 @@ final class MediaDetailViewController: UICollectionViewController {
         if let indexPath = indexPaths.first, case .discoveryRelated(let item) = dataSource.itemIdentifier(for: indexPath) {
             return UIContextMenuConfiguration(actionProvider: { [weak self] _ in
                 guard let self else { return nil }
-                return DiscoveryActions.menu(for: item, api: api, host: self)
+                return DiscoveryActions.menu(for: item, api: api, host: self) { [weak self] in
+                    guard let self, discovery == nil else { return }
+                    refreshRelatedAvailability(for: item)
+                }
             })
         }
         guard let indexPath = indexPaths.first, let related = related(at: indexPath) else { return nil }
