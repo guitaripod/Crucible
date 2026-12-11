@@ -180,12 +180,15 @@ final class DiscoveryTests: XCTestCase {
         let connect = IOSTest.element(app, "discover.connect")
         XCTAssertTrue(connect.waitForExistence(timeout: 30), "Discover never offered Connect Trakt")
         XCTAssertTrue(app.staticTexts["Discover what to watch next"].waitForExistence(timeout: 5), "Discover's connect card has no headline")
+        XCTAssertFalse(IOSTest.element(app, "discover.search").exists, "Discover offers Search before Trakt is connected")
+        XCTAssertFalse(IOSTest.element(app, "discover.refresh").exists, "Discover offers Refresh before Trakt is connected")
         IOSTest.settle(1)
         IOSTest.capture("11-discover-connect", in: self)
         connect.tap()
         XCTAssertTrue(IOSTest.element(app, "trakt.code").waitForExistence(timeout: 20), "the connect sheet never showed a code")
         let feed = IOSTest.element(app, "discover.feed")
         XCTAssertTrue(IOSTest.wait(for: feed.cells.element(boundBy: 2), "exists == true", timeout: 90), "the feed never loaded after connecting")
+        XCTAssertTrue(IOSTest.element(app, "discover.search").waitForExistence(timeout: 10), "connecting Trakt never brought Search back")
         IOSTest.settle(2)
         IOSTest.capture("12-discover-after-connect", in: self)
     }
@@ -211,9 +214,6 @@ final class DiscoveryTests: XCTestCase {
         IOSTest.capture("06b-discover-browse", in: self)
     }
 
-    func testDiscoverFiltersAndShows() {
-        let app = enterDemo()
-        connectTrakt(app)
     func testNotInterestedTakesTheCardOffForYouInPlace() {
         let app = enterDemo()
         connectTrakt(app)
@@ -241,6 +241,9 @@ final class DiscoveryTests: XCTestCase {
         IOSTest.capture("13-discover-not-interested", in: self)
     }
 
+    func testDiscoverFiltersAndShows() {
+        let app = enterDemo()
+        connectTrakt(app)
         connectSeerr(app)
         IOSTest.tab(app, "Discover").tap()
         let feed = IOSTest.element(app, "discover.feed")

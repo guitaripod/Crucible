@@ -6,7 +6,7 @@ The tab appears in the bar and in the sidebar as **Discover** (`discover`). It i
 
 ## 1. The feed
 
-One screen, two kinds: **Movies** and **Shows**, switched with a pill at the top. A search button opens Trakt search; a filter button opens the filter sheet. The media switch, the genre chips, the filter badge and the top of the feed stay put while the shelves scroll.
+One screen, two kinds: **Movies** and **Shows**, switched with a pill at the top. A search button opens Trakt search and a refresh button reads the feed again; both are in the bar only while Trakt is connected. A filter button opens the filter sheet. The media switch, the genre chips, the filter badge and the top of the feed stay put while the shelves scroll.
 
 A featured hero comes first: the top of Trakt's trending chart, with its backdrop, Trakt mark, rank, title, year, runtime, Trakt score, two lines of overview, and **Request** (or its Seerr state, or **Open in Crucible** when the library has it) plus **Watchlist** actions. Trakt's purple is the only strong colour, on the hero's eyebrow, the primary button, rank numerals and rating pills.
 

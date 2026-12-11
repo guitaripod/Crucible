@@ -24,6 +24,7 @@ final class DiscoveryViewController: UICollectionViewController {
     private var heroWatchlisted = false
     private var watchlistHero: String?
     private var lastStatus: TraktAccount.Status?
+    private var feedBarItems: [UIBarButtonItem] = []
     var dataSource: UICollectionViewDiffableDataSource<DiscoveryFeedSection, DiscoveryFeedItem>!
     lazy var availability = DiscoveryCardAvailabilityLoader(api: api)
     private lazy var connectView = DiscoveryConnectView { [weak self] in self?.presentConnect() }
@@ -150,7 +151,15 @@ final class DiscoveryViewController: UICollectionViewController {
         )
         refresh.accessibilityIdentifier = "discover.refresh"
         refresh.accessibilityLabel = String(localized: "Refresh", comment: "Button that reloads the Discover feed")
-        navigationItem.rightBarButtonItems = [refresh, search]
+        feedBarItems = [refresh, search]
+        navigationItem.rightBarButtonItems = feedBarItems
+    }
+
+    /// Search and Refresh only while Trakt is connected: without it both could only fail, and the connect card is the one action.
+    private func showFeedBarItems(_ shown: Bool) {
+        let items = shown ? feedBarItems : []
+        guard (navigationItem.rightBarButtonItems ?? []) != items else { return }
+        navigationItem.setRightBarButtonItems(items, animated: viewIfLoaded?.window != nil)
     }
 
     private func registerCells() {
@@ -380,6 +389,7 @@ final class DiscoveryViewController: UICollectionViewController {
     }
 
     private func applyAccountState() {
+        showFeedBarItems(TraktAccount.shared.isConnected)
         switch TraktAccount.shared.status {
         case .connected:
             connectView.isHidden = true
