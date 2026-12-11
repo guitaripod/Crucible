@@ -21,6 +21,10 @@ final class HomeScreen: ScreenView {
     private let backdrop = BackdropView()
     private let hero = HeroInfoView()
     private let page = PageView()
+    /// Home's rows as `render` lists them, before the short ones are put side by side for the width.
+    private var rows: [View] = []
+    private let packer = SectionPacker()
+    private var packedWidth: Float = 0
     private let heroRoom = SpacerView(height: 0)
     private let state = StateView()
     private let skeleton = [SkeletonShelfView(style: .landscape), SkeletonShelfView(style: .landscape)]
@@ -262,7 +266,8 @@ final class HomeScreen: ScreenView {
             shelf.removeFromSuperview()
             shelves[row] = nil
         }
-        page.setSections(sections)
+        rows = sections
+        placeRows()
         if let first = arrangement.hero, window?.focusedView?.isDescendant(of: page) != true { feature(first, bucket: .hero, animated: false) }
         if hadFocus, let target = preferredFocusView { window?.focus.focus(target, animated: false) }
         setNeedsLayout()
@@ -608,7 +613,7 @@ final class HomeScreen: ScreenView {
     /// Focus on the first row under the hero scrolls back to the top so the hero shows whole again
     /// (`TVHomeCollectionView.bringHeroBack`); the lower rows scroll as far as they need.
     private func bringHeroBack(focusing shelf: View) {
-        guard page.sections.dropFirst().first === shelf, page.offset > 0 else { return }
+        guard let first = page.sections.dropFirst().first, shelf === first || shelf.isDescendant(of: first), page.offset > 0 else { return }
         page.setOffset(0, animated: true)
     }
 
@@ -629,7 +634,22 @@ final class HomeScreen: ScreenView {
         heroRoom.height = heroHeight
         hero.frame = Rect(x: metrics.sideMargin, y: metrics.heroTopClearance, width: frame.width - metrics.sideMargin * 2,
                           height: heroHeight - metrics.heroTopClearance - metrics.heroBottomClearance)
+        if abs(bounds.width - packedWidth) > 0.5 { placeRows() }
         page.setNeedsLayout()
+    }
+
+    /// Puts Home's rows on the page, the short ones side by side on a desk wide enough (Continue Watching beside Up Next and
+    /// This Week), keeping the focus where it was when a row moves into or out of a shared line.
+    private func placeRows() {
+        packedWidth = bounds.width
+        let focused = window?.focusedView.flatMap { $0.isDescendant(of: page) ? $0 : nil }
+        let placed = Theme.current.density == .desk && bounds.width > 0
+            ? packer.pack(rows, width: bounds.width, margin: Theme.current.metrics.sideMargin)
+            : packer.pack([], width: 0, margin: 0) + rows
+        page.setSections(placed)
+        if let focused, focused.window == nil || window?.focusedView !== focused, focused.isDescendant(of: page) {
+            window?.focus.focus(focused, animated: false, reveal: false)
+        }
     }
 }
 

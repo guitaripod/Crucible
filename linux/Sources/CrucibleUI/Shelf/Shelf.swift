@@ -20,7 +20,7 @@ public struct SectionHeader: Hashable, Sendable {
 /// line as fit instead, with nothing to scroll sideways: it shows `collapsedLines` lines (all of them when that is nil), and
 /// Show All in the header opens the rest.
 @MainActor
-public final class ShelfView: View {
+public final class ShelfView: View, NaturalWidthProviding {
     public var header: SectionHeader? { didSet { if header != oldValue { rebuildHeader() } } }
     public private(set) var items: [CardItem] = []
     public var style: CardStyle { didSet { if style != oldValue { setNeedsLayout() } } }
@@ -200,6 +200,25 @@ public final class ShelfView: View {
     }
 
     private var lineSpacing: Float { Theme.current.metrics.tv(32) }
+
+    /// The width that shows every card of a shelf on one line with nothing to scroll, its header included, between the
+    /// margins of `margin`: what a short shelf needs to stand beside another on a wide page. Nil for a shelf that wraps.
+    public func naturalWidth(margin: Float) -> Float? {
+        guard !wraps else { return nil }
+        let metrics = Theme.current.metrics
+        let count = Float(max(order.count, 1))
+        let cards = count * style.itemWidth + (count - 1) * metrics.gutter
+        var header: Float = 0
+        if let title = self.header {
+            let scale = window?.scale ?? 2
+            header = TextLayout(title.title, font: Theme.current.type.headline, scale: scale).size.width
+            if let secondary = title.secondaryText {
+                header += metrics.tv(32) + TextLayout(secondary, font: Theme.current.type.callout, scale: scale).size.width
+            }
+            if title.hasSeeAll { header += metrics.tv(32) + seeAll.sizeThatFits(Size(width: 400, height: 100)).width }
+        }
+        return (max(cards, header) + margin * 2).rounded(.up)
+    }
 
     public override func sizeThatFits(_ size: Size) -> Size {
         lastWidth = size.width

@@ -55,7 +55,7 @@ public final class PageView: ScrollView {
     }
 
     public func setSections(_ views: [View]) {
-        for section in sections where !views.contains(where: { $0 === section }) { section.removeFromSuperview() }
+        for section in sections where section.superview === self && !views.contains(where: { $0 === section }) { section.removeFromSuperview() }
         sections = views
         for view in views where view.superview !== self { addSubview(view) }
         let identifiers = Set(views.map { ObjectIdentifier($0) })
@@ -102,6 +102,17 @@ public final class PageView: ScrollView {
     }
 }
 
+/// A view whose sections keep their own margin at either side (`pageSideMargin`) instead of the screen's: a page, or a column
+/// that stands beside others.
+@MainActor
+public protocol SideMarginProviding: AnyObject {
+    var contentSideMargin: Float? { get }
+}
+
+extension PageView: SideMarginProviding {
+    public var contentSideMargin: Float? { sideMargin }
+}
+
 /// A fixed-height block in a page (the hero's room, a spacer).
 @MainActor
 public final class SpacerView: View {
@@ -121,7 +132,7 @@ public extension View {
     var pageSideMargin: Float {
         var ancestor = superview
         while let view = ancestor {
-            if let page = view as? PageView, let margin = page.sideMargin { return margin }
+            if let provider = view as? SideMarginProviding, let margin = provider.contentSideMargin { return margin }
             ancestor = view.superview
         }
         return Theme.current.metrics.sideMargin

@@ -6,7 +6,7 @@ import Kiln
 /// The This Week tile in its place among Home's rows (`TVHomeWeekSurface`): the watch time so far this week, the change
 /// against the same days of last week and a bar for each day with today's in the accent. Select opens Statistics.
 @MainActor
-final class HomeWeekSection: View {
+final class HomeWeekSection: View, NaturalWidthProviding {
     var onSelect: (() -> Void)? {
         get { panel.onSelect }
         set { panel.onSelect = newValue }
@@ -36,8 +36,12 @@ final class HomeWeekSection: View {
         Size(width: size.width, height: topGap + tileSize.height + Theme.current.metrics.tv(12))
     }
 
+    func naturalWidth(margin: Float) -> Float? {
+        tileSize.width + margin * 2
+    }
+
     override func layoutSubviews() {
-        let margin = Theme.current.metrics.sideMargin
+        let margin = pageSideMargin
         panel.frame = Rect(x: margin, y: topGap, width: min(tileSize.width, bounds.width - margin * 2), height: tileSize.height)
     }
 }
