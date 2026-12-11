@@ -139,14 +139,17 @@ final class CrucibleSidebar: NSObject {
     private static let backdropPrefix = "backdrop\n"
     /// A row's own picture, such as a library's art.
     private static let artPrefix = "art\n"
-    /// A row's symbol drawn in its service's colour, as `mark\n<symbol>\n<RRGGBB>`.
-    private static let markPrefix = "mark\n"
+    /// A title's poster on the Continue Watching shelf.
+    private static let posterPrefix = "poster\n"
+    /// The width a shelf's poster is fetched at: four across a phone's panel at three pixels a point, with room.
+    private static let posterWidth = 240
 }
 
 extension CrucibleSidebar: MidgarSidebarDelegate {
     func sidebarContent(_ sidebar: MidgarSidebar) -> MidgarSidebarContent {
         let state = SidebarOutline.State(
             lead: host.homeScreen?.sidebarLead,
+            continuing: host.homeScreen?.sidebarContinuing ?? [],
             libraries: libraries,
             showsLiveTV: LiveTVPreferences.showsDestination,
             server: server,
@@ -165,9 +168,7 @@ extension CrucibleSidebar: MidgarSidebarDelegate {
                 name: PlexAccountName.stored, subtitle: server,
                 spokenLabel: String(localized: "Profile & Settings", comment: "Sidebar row that opens the You page")
             ),
-            sections: outline.sections.map { section in
-                MidgarSidebarSection(id: section.kind.rawValue, title: section.title, items: section.rows.map(item))
-            },
+            sections: outline.sections.map(section),
             footer: MidgarSidebarFooter(
                 text: "Crucible \(AppInfo.versionSummary)", art: Self.crystalArt,
                 spokenLabel: String(localized: "About Crucible"), spokenValue: AppInfo.versionSummary
@@ -222,38 +223,48 @@ extension CrucibleSidebar: MidgarSidebarDelegate {
         if art.key.hasPrefix(Self.artPrefix) {
             return await ImageLoader.shared.loadIcon(path: String(art.key.dropFirst(Self.artPrefix.count)), width: 96)
         }
-        if art.key.hasPrefix(Self.markPrefix) {
-            return Self.mark(String(art.key.dropFirst(Self.markPrefix.count)))
+        if art.key.hasPrefix(Self.posterPrefix) {
+            return await ImageLoader.shared.loadImage(path: String(art.key.dropFirst(Self.posterPrefix.count)), width: Self.posterWidth)
         }
         guard art.key.hasPrefix(Self.backdropPrefix) else { return nil }
         return await ImageLoader.shared.loadBackdrop(path: String(art.key.dropFirst(Self.backdropPrefix.count)), width: 480)
     }
 
-    /// A symbol in its service's colour: `mark\n<symbol>\n<RRGGBB>`, drawn at the size a row draws its mark.
-    private static func mark(_ key: String) -> UIImage? {
-        let parts = key.split(separator: "\n", maxSplits: 1)
-        guard parts.count == 2, let hex = UInt32(parts[1], radix: 16),
-              let symbol = UIImage(systemName: String(parts[0]), withConfiguration: UIImage.SymbolConfiguration(pointSize: 19, weight: .medium)) else { return nil }
-        return symbol.withTintColor(UIColor(red: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
-                                            blue: CGFloat(hex & 0xFF) / 255, alpha: 1), renderingMode: .alwaysOriginal)
-    }
-
     /// The colour that marks a row as the service it stands for.
-    private static func hex(_ brand: SidebarOutline.Brand) -> String {
+    private static func tint(_ brand: SidebarOutline.Brand) -> MidgarColor {
         switch brand {
-        case .plex: "E5A00D"
-        case .youtube: "FF0000"
-        case .live: "E50914"
-        case .downloads: "30D158"
-        case .trakt: "6438D0"
+        case .plex: plex
+        case .youtube: youtube
+        case .live: live
+        case .downloads: downloads
+        case .trakt: trakt
         }
     }
 
-    /// The row's picture where the library has one, or its symbol in its service's colour.
-    private static func art(_ row: SidebarOutline.Row) -> MidgarSidebarArt? {
-        if let path = row.artPath { return MidgarSidebarArt(artPrefix + path) }
-        guard let brand = row.brand else { return nil }
-        return MidgarSidebarArt(markPrefix + row.symbol + "\n" + hex(brand))
+    private static let plex = MidgarColor(hex: 0xE5A00D)
+    private static let youtube = MidgarColor(hex: 0xFF0000)
+    private static let live = MidgarColor(hex: 0xE50914)
+    private static let downloads = MidgarColor(hex: 0x30D158)
+    private static let trakt = MidgarColor(hex: 0x6438D0)
+
+    /// The pages of You and Settings stand on tiles as Settings marks its rows, in the colours Settings gives the same
+    /// things: the watchlist purple as its arrivals, Settings grey.
+    private static let tiles: [String: (symbol: String, tint: MidgarColor)] = [
+        YouShortcut.watchlist.identifier: ("bookmark.fill", MidgarColor(.systemPurple)),
+        YouShortcut.history.identifier: ("clock.fill", MidgarColor(.systemBlue)),
+        YouShortcut.statistics.identifier: ("chart.bar.fill", MidgarColor(.systemIndigo)),
+        YouShortcut.playlists.identifier: ("list.bullet.rectangle.fill", MidgarColor(.systemPink)),
+        SidebarOutline.Destination.settings.identifier: ("gearshape.fill", MidgarColor(.systemGray)),
+    ]
+
+    /// A section as the shared sidebar lists it; Continue Watching stands as a shelf of posters.
+    private func section(_ section: SidebarOutline.Section) -> MidgarSidebarSection {
+        let id = section.kind.rawValue
+        let items = section.rows.map(item)
+        guard section.kind == .continuing, let title = section.title else {
+            return MidgarSidebarSection(id: id, title: section.title, items: items)
+        }
+        return MidgarSidebarSection(id: id, title: title, items: [.shelf(id, title: title, items: items)])
     }
 
     /// The row as the shared sidebar draws it: the title Home leads with as the lead card, Crucible Server as its card,
@@ -284,7 +295,19 @@ extension CrucibleSidebar: MidgarSidebarDelegate {
         default:
             break
         }
-        return .row(id, title: row.title, symbol: row.symbol, badge: row.badge, art: Self.art(row), access: access)
+        if case .play = row.destination {
+            return .row(
+                id, title: row.title, symbol: row.symbol, art: row.artPath.map { MidgarSidebarArt(Self.posterPrefix + $0, shape: .poster) },
+                access: access, subtitle: row.subtitle
+            )
+        }
+        if let tile = Self.tiles[id] {
+            return .row(id, title: row.title, symbol: tile.symbol, badge: row.badge, access: access, tint: tile.tint, symbolStyle: .tile)
+        }
+        return .row(
+            id, title: row.title, symbol: row.symbol, badge: row.badge, art: row.artPath.map { MidgarSidebarArt(Self.artPrefix + $0) },
+            access: access, tint: row.brand.map(Self.tint), isLive: row.isLive
+        )
     }
 
     private static func health(_ health: ServerCard.Health) -> MidgarSidebarStatus.Health {

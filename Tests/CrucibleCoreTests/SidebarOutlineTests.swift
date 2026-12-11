@@ -37,6 +37,31 @@ struct SidebarOutlineTests {
         #expect(outline.server == .paired(ServerCard(name: "Crucible Demo")))
     }
 
+    /// The rest of Continue Watching stands after the places as posters, four at most and never the lead again, each
+    /// playing its own title.
+    @Test func continueWatchingStandsAsPostersAfterThePlaces() {
+        let cards = (1...6).map { index in
+            SidebarOutline.Poster(item: HomeFixtures.item("\(index)", type: "episode", title: "Episode \(index)", fields: [
+                "grandparentTitle": "Show \(index)", "grandparentThumb": "/poster/\(index)", "parentIndex": 1, "index": index,
+            ]))
+        }
+        let lead = SidebarOutline.Lead(id: "1", action: "Resume", title: "Show 1")
+        let outline = SidebarOutline(.init(lead: lead, continuing: cards, libraries: libraries))
+        #expect(outline.sections.map(\.kind) == [.resume, .places, .continuing, .library, .you])
+        let posters = outline.sections[2].rows
+        #expect(posters.map(\.destination) == ["2", "3", "4", "5"].map { .play($0) })
+        #expect(posters.map(\.destination.identifier) == ["continue.2", "continue.3", "continue.4", "continue.5"])
+        #expect(posters.first?.artPath == "/poster/2")
+        #expect(posters.first?.subtitle == HomeFormat.episodeLine(season: 1, episode: 2, tail: nil), "the episode alone fits a quarter of the panel")
+        #expect(SidebarOutline.Poster(item: HomeFixtures.item("m", fields: ["year": 2021])).subtitle == "2021")
+        #expect(SidebarOutline(.init(lead: lead, continuing: [cards[0]], libraries: libraries)).sections.map(\.kind) == [.resume, .places, .library, .you])
+    }
+
+    @Test func downloadsUnderWayMove() {
+        #expect(SidebarOutline(.init(activeDownloads: 2)).row("downloads")?.isLive == true)
+        #expect(SidebarOutline(.init()).row("downloads")?.isLive == false)
+    }
+
     @Test func badgesWhatWaits() {
         let quiet = SidebarOutline(.init(libraries: libraries))
         #expect(quiet.row("downloads")?.badge == nil)

@@ -1,12 +1,15 @@
 import Foundation
 
 /// What the phone's sidebar lists, in order: what Home leads with, to carry on with at once, then the places of the tab
-/// bar, the server's libraries, the pages of You and Crucible Server, each of those three under a heading that folds.
+/// bar, the rest of Continue Watching as posters, the server's libraries, the pages of You and Crucible Server, each of
+/// those four under a heading that folds.
 /// The libraries and the pages of You are shortcuts that come with Pro; without it their rows show a lock.
 package struct SidebarOutline: Equatable, Sendable {
     package enum Destination: Hashable, Sendable {
         /// Plays the title Home leads with, named by its id.
         case resume(String)
+        /// Plays a title of Continue Watching, named by its id.
+        case play(String)
         case home, discover, search, downloads, liveTV
         case allLibraries
         case library(String)
@@ -22,6 +25,7 @@ package struct SidebarOutline: Equatable, Sendable {
         package var identifier: String {
             switch self {
             case .resume: "resume"
+            case .play(let id): "continue.\(id)"
             case .home: "home"
             case .discover: "discover"
             case .search: "search"
@@ -80,6 +84,33 @@ package struct SidebarOutline: Equatable, Sendable {
         }
     }
 
+    /// A title of Continue Watching as the sidebar's shelf shows it: its poster, its name and a line short enough for a
+    /// quarter of the panel, the episode or a film's year.
+    package struct Poster: Hashable, Sendable {
+        package var id: String
+        package var title: String
+        package var subtitle: String?
+        package var path: String?
+        package var isSeries: Bool
+
+        package init(id: String, title: String, subtitle: String? = nil, path: String? = nil, isSeries: Bool = false) {
+            self.id = id
+            self.title = title
+            self.subtitle = subtitle
+            self.path = path
+            self.isSeries = isSeries
+        }
+
+        /// `item` as Home's poster draws it, with the short line.
+        package init(item: PlexMetadata) {
+            let card = HomeCardModel(item: item, bucket: .continueWatching, layout: .poster)
+            let subtitle = item.mediaType == "episode"
+                ? HomeFormat.episodeLine(season: item.parentIndex, episode: item.index, tail: nil)
+                : item.year.map(String.init)
+            self.init(id: card.id, title: card.title, subtitle: subtitle, path: card.imagePath, isSeries: card.usesSeriesPlaceholder)
+        }
+    }
+
     /// Crucible Server as the sidebar's card shows it: an invitation to set it up, or the paired server at a glance.
     package enum Server: Hashable, Sendable {
         case invitation
@@ -101,13 +132,17 @@ package struct SidebarOutline: Equatable, Sendable {
         package var artPath: String? = nil
         /// The colour of the row's symbol, for a destination that stands for a service.
         package var brand: Brand? = nil
+        /// The line under a poster's title: the episode, or a film's year.
+        package var subtitle: String? = nil
+        /// Something runs there now, as a download under way.
+        package var isLive = false
         /// The row is a Pro shortcut this viewer does not have: it shows a lock, and a tap offers Pro instead of going.
         package var isLocked = false
     }
 
     package struct Section: Hashable, Sendable {
         package enum Kind: String, Sendable {
-            case resume, places, library, you, server
+            case resume, places, continuing, library, you, server
         }
 
         package var kind: Kind
@@ -120,6 +155,8 @@ package struct SidebarOutline: Equatable, Sendable {
     package struct State: Equatable, Sendable {
         /// What Home leads with, or nil while it has nothing to play.
         package var lead: Lead?
+        /// The rest of Continue Watching, as Home's posters show it.
+        package var continuing: [Poster]
         package var libraries: [LibrarySection]
         package var showsLiveTV: Bool
         /// Crucible Server's card, or nil where it is not offered at all, as in the demo.
@@ -131,9 +168,10 @@ package struct SidebarOutline: Equatable, Sendable {
         /// Whether a paired server's Library Research has a row: not in the demo, whose stand-in has none to open.
         package var offersResearch: Bool
 
-        package init(lead: Lead? = nil, libraries: [LibrarySection] = [], showsLiveTV: Bool = false, server: Server? = nil, activeDownloads: Int = 0, newOnWatchlist: Int = 0, hasShortcuts: Bool = true,
+        package init(lead: Lead? = nil, continuing: [Poster] = [], libraries: [LibrarySection] = [], showsLiveTV: Bool = false, server: Server? = nil, activeDownloads: Int = 0, newOnWatchlist: Int = 0, hasShortcuts: Bool = true,
                      offersResearch: Bool = true) {
             self.lead = lead
+            self.continuing = continuing
             self.libraries = libraries
             self.showsLiveTV = showsLiveTV
             self.server = server
@@ -148,6 +186,9 @@ package struct SidebarOutline: Equatable, Sendable {
     package var server: Server?
     package var sections: [Section]
 
+    /// How many posters of Continue Watching the sidebar stands side by side.
+    package static let postersAcross = 4
+
     package init(_ state: State) {
         lead = state.lead
         server = state.server
@@ -156,7 +197,7 @@ package struct SidebarOutline: Equatable, Sendable {
             Row(destination: .discover, title: String(localized: "Discover"), symbol: "binoculars.fill", brand: .trakt),
             Row(destination: .search, title: String(localized: "Search"), symbol: "magnifyingglass"),
             Row(destination: .downloads, title: String(localized: "Downloads"), symbol: "arrow.down.circle",
-                badge: state.activeDownloads > 0 ? "\(state.activeDownloads)" : nil, brand: .downloads),
+                badge: state.activeDownloads > 0 ? "\(state.activeDownloads)" : nil, brand: .downloads, isLive: state.activeDownloads > 0),
         ]
         if state.showsLiveTV {
             places.append(Row(destination: .liveTV, title: LiveTVCopy.title, symbol: "antenna.radiowaves.left.and.right", badge: LiveTVCopy.beta, brand: .live))
@@ -167,6 +208,12 @@ package struct SidebarOutline: Equatable, Sendable {
         var sections = [Section(kind: .places, title: nil, rows: places)]
         if let lead = state.lead {
             sections.insert(Section(kind: .resume, title: nil, rows: [Row(destination: .resume(lead.id), title: lead.title, symbol: "play.fill")]), at: 0)
+        }
+        let posters = state.continuing.filter { $0.id != state.lead?.id }.prefix(Self.postersAcross).map { poster in
+            Row(destination: .play(poster.id), title: poster.title, symbol: poster.isSeries ? "tv" : "film", artPath: poster.path, subtitle: poster.subtitle)
+        }
+        if !posters.isEmpty {
+            sections.append(Section(kind: .continuing, title: String(localized: "Continue Watching"), rows: Array(posters)))
         }
 
         if !state.libraries.isEmpty {

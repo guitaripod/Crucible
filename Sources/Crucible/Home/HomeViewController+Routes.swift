@@ -86,6 +86,13 @@ extension HomeViewController {
         return SidebarOutline.Lead(item: item, hero: feed.heroModel(for: item))
     }
 
+    /// The titles of Continue Watching as the sidebar's posters show them, one more than fit in case the lead is among
+    /// them; none until Home has loaded.
+    var sidebarContinuing: [SidebarOutline.Poster] {
+        guard !isShowingSkeleton else { return [] }
+        return feed.arrangement.continueRail.prefix(SidebarOutline.postersAcross + 1).map(SidebarOutline.Poster.init)
+    }
+
     /// Plays the title the sidebar offered as Home's lead, or what Home leads with now when that one has since left it.
     func playLead(_ id: String) {
         feed.item(id: id) == nil ? playHighlightedTitle() : play(id: id)

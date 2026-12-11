@@ -571,6 +571,7 @@ final class TabBarController: UITabBarController {
         case .home: select(.home)
         case .discover: select(.discover)
         case .resume(let id): homeScreen?.playLead(id)
+        case .play(let id): homeScreen?.play(id: id)
         case .search: activateSearch()
         case .downloads: openDownloads()
         case .liveTV: _ = openLiveTV()
