@@ -245,7 +245,7 @@ final class TVStatisticsViewController: TVScreenViewController {
         snapshot.appendSections([.controls])
         snapshot.appendItems([.controls], toSection: .controls)
         for section in TVStatsSection.allCases {
-            guard let pageSection = section.pageSection, page.sections.contains(pageSection) else { continue }
+            guard let pageSection = section.pageSection, page.sections.contains(pageSection), !pairs(section) else { continue }
             snapshot.appendSections([section])
             snapshot.appendItems(items(for: section), toSection: section)
         }
@@ -261,6 +261,8 @@ final class TVStatisticsViewController: TVScreenViewController {
             return [.hero(version)]
         case .kpis:
             return page.tiles.map { .tile($0) }
+        case .momentum where pairs(.genres):
+            return [.panel(.momentum, version), .panel(.genres, version)]
         case .heatmap, .clock, .momentum, .libraries, .genres:
             return [.panel(section, version)]
         case .topShows:
@@ -278,6 +280,12 @@ final class TVStatisticsViewController: TVScreenViewController {
         case .superlatives:
             return page.superlatives.map { .wrapped($0) }
         }
+    }
+
+    /// Whether `section` shares a line with Your Momentum instead of taking its own: Your Taste stands beside it, two panels
+    /// that read well at half the page's width.
+    private func pairs(_ section: TVStatsSection) -> Bool {
+        section == .genres && page.sections.contains(.momentum) && page.sections.contains(.genres) && page.momentum != nil
     }
 
     private static func card(for show: StatsPage.ShowRow) -> TVCardItem {
@@ -396,9 +404,12 @@ final class TVStatisticsViewController: TVScreenViewController {
     }
 
     private static func makeLayout(_ source: LayoutSource) -> UICollectionViewCompositionalLayout {
-        UICollectionViewCompositionalLayout { [source] index, _ in
-            guard let section = source.screen?.dataSource.snapshot().sectionIdentifiers[safe: index] else { return nil }
-            return Self.layout(for: section)
+        UICollectionViewCompositionalLayout { [source] index, environment in
+            guard let screen = source.screen, let section = screen.dataSource.snapshot().sectionIdentifiers[safe: index] else { return nil }
+            let items = screen.dataSource.snapshot().itemIdentifiers(inSection: section)
+            guard section == .momentum, items.count == 2 else { return Self.layout(for: section) }
+            let width = (environment.container.effectiveContentSize.width - TVMetrics.gutter) / 2
+            return Self.pair(height: screen.tallest(items, width: width))
         }
     }
 
@@ -433,6 +444,29 @@ final class TVStatisticsViewController: TVScreenViewController {
         let group = NSCollectionLayoutGroup.vertical(layoutSize: size, subitems: [NSCollectionLayoutItem(layoutSize: size)])
         let section = NSCollectionLayoutSection(group: group)
         section.contentInsets = insets
+        return section
+    }
+
+    /// The height the tallest of `items` needs at `width`, so the two panels of a pair stand the same height.
+    private func tallest(_ items: [TVStatsItem], width: CGFloat) -> CGFloat {
+        let heights = items.compactMap { hostedView(for: $0) }.map {
+            $0.systemLayoutSizeFitting(CGSize(width: width, height: 0), withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel).height
+        }
+        guard let tallest = heights.max(), tallest > 0 else { return 500 }
+        return tallest.rounded(.up)
+    }
+
+    /// Two panels side by side, each half the page's width and both as tall as the taller.
+    private static func pair(height: CGFloat) -> NSCollectionLayoutSection {
+        let item = NSCollectionLayoutItem(layoutSize: NSCollectionLayoutSize(widthDimension: .fractionalWidth(0.5), heightDimension: .fractionalHeight(1)))
+        let group = NSCollectionLayoutGroup.horizontal(
+            layoutSize: NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .absolute(height)),
+            repeatingSubitem: item,
+            count: 2
+        )
+        group.interItemSpacing = .fixed(TVMetrics.gutter)
+        let section = NSCollectionLayoutSection(group: group)
+        section.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 0, bottom: 44, trailing: 0)
         return section
     }
 
