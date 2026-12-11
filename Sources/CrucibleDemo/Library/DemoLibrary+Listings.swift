@@ -28,6 +28,7 @@ extension DemoLibrary {
         case "all":
             var selected = filter(keys, genre: request.first("genre"))
             selected = filter(selected, actor: request.first("actor"))
+            selected = filter(selected, crew: request)
             selected = filter(selected, facets: request)
             selected = filter(selected, unwatched: request.flag("unwatched"), inProgress: request.flag("inProgress"))
             selected = ordered(selected, sort: request.first("sort"))
@@ -264,6 +265,14 @@ extension DemoLibrary {
     private func filter(_ keys: [String], actor: String?) -> [String] {
         guard let actor, let id = Int(actor) else { return keys }
         return keys.filter { key in items[key]?.cast.contains { $0.int("id") == id } == true }
+    }
+
+    /// `director=<id>` and `writer=<id>`, as a person's page asks for a director's or writer's titles.
+    private func filter(_ keys: [String], crew request: DemoRequest) -> [String] {
+        [("director", \DemoItem.directors), ("writer", \DemoItem.writers)].reduce(keys) { remaining, facet in
+            guard let wanted = request.first(facet.0).flatMap(Int.init) else { return remaining }
+            return remaining.filter { key in items[key].map { $0[keyPath: facet.1].contains { crewID($0) == wanted } } == true }
+        }
     }
 
     private func filter(_ keys: [String], genre: String?) -> [String] {

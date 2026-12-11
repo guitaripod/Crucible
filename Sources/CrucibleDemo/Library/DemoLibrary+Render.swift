@@ -31,18 +31,18 @@ extension DemoLibrary {
             out["Guid"] = guids
         }
         if !item.directors.isEmpty {
-            out["Director"] = item.directors.enumerated().map { ["id": 7000 + $0.offset, "tag": $0.element] as DemoJSON }
+            out["Director"] = item.directors.map { crewTag($0, field: "director") }
         }
         if !item.writers.isEmpty {
-            out["Writer"] = item.writers.enumerated().map { ["id": 7100 + $0.offset, "tag": $0.element] as DemoJSON }
+            out["Writer"] = item.writers.map { crewTag($0, field: "writer") }
         }
         let collections = collectionTags(of: key)
         if !collections.isEmpty { out["Collection"] = collections }
         switch item.kind {
         case .movie, .show:
-            out["Role"] = item.cast
+            out["Role"] = item.cast.map(Self.personRole)
         case .episode:
-            out["Role"] = Array((item.show.flatMap { items[$0] }?.cast ?? []).prefix(4))
+            out["Role"] = Array((item.show.flatMap { items[$0] }?.cast ?? []).prefix(4)).map(Self.personRole)
         case .season:
             break
         }

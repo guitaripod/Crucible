@@ -1,5 +1,8 @@
 @testable import CrucibleCore
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 import Testing
 @testable import CrucibleDemo
 
@@ -93,6 +96,97 @@ struct DemoPeopleTests {
             #expect(titles.allSatisfy { ["movie", "show"].contains($0.mediaType) })
             let everyone = try await demo.api.requestContainer(.sectionItems(sectionId: "1", size: 100)).totalSize ?? 0
             #expect(titles.count < everyone)
+        }
+    }
+}
+
+/// Plex's person record for the demo's fictional cast and crew, through the stand-in plex.tv.
+@Suite(.serialized)
+@MainActor
+struct DemoPersonProfileTests {
+    /// A store that asks this demo's plex.tv stand-in directly, since other suites move the shared host override.
+    private func store(_ demo: DemoHarness) -> PersonProfileStore {
+        let plexTV = demo.endpoint.plexTVURL.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        return PersonProfileStore(fetch: { endpoint, token in
+            var components = try #require(URLComponents(string: plexTV + endpoint.path))
+            components.queryItems = endpoint.queryItems
+            var request = URLRequest(url: try #require(components.url))
+            request.setValue(token, forHTTPHeaderField: "X-Plex-Token")
+            let (data, response) = try await URLSession.shared.data(for: request)
+            #expect((response as? HTTPURLResponse)?.statusCode == 200)
+            return data
+        }, token: { demo.endpoint.token }, directory: nil)
+    }
+
+    /// A demo on the main actor the person store lives on.
+    private func withPersonDemo(_ body: (DemoHarness) async throws -> Void) async throws {
+        let demo = try await DemoHarness.start()
+        do {
+            try await body(demo)
+        } catch {
+            await demo.stop()
+            throw error
+        }
+        await demo.stop()
+    }
+
+    @Test func castAndCrewCarryTheKeysAndFiltersAPersonPageOpensWith() async throws {
+        try await withPersonDemo { demo in
+            let halcyon = try await demo.metadata("1001")
+            let pilot = try #require(halcyon.cast.first)
+            #expect(pilot.tagKey == "demo-maren-vale")
+            #expect(pilot.filter == "actor=\(pilot.id ?? 0)")
+            let director = try #require(halcyon.Director?.first)
+            #expect(director.tagKey == "demo-ana-reyes")
+            let crew = try #require(MovieDetailModel(item: halcyon).crew.first { $0.tag == "Ana Reyes" })
+            #expect(PersonSeed(role: crew).canOpen)
+            let titles = try await PersonFilmography.titles(of: crew, api: demo.api)
+            #expect(titles.contains { $0.id == "1001" })
+            for title in titles {
+                let full = try await demo.metadata(title.id)
+                #expect(full.Director?.contains { $0.tag == "Ana Reyes" } == true || full.Writer?.contains { $0.tag == "Ana Reyes" } == true)
+            }
+        }
+    }
+
+    @Test func aPersonHasAProfileCreditsAndKnownFor() async throws {
+        try await withPersonDemo { demo in
+            let store = store(demo)
+            let profile = try #require(try await store.profile("demo-maren-vale"))
+            #expect(profile.name == "Maren Vale")
+            #expect(profile.portrait == "/actors/maren-vale.jpg")
+            #expect(profile.bornAt?.count == 10)
+            #expect(profile.birthplace?.isEmpty == false)
+            #expect(profile.biography?.contains("Maren Vale") == true)
+            let groups = try await store.credits("demo-maren-vale")
+            let acting = try #require(groups.first { $0.type == "actor" })
+            #expect(acting.credits.contains { $0.key == "1001" && $0.role == "Pilot" })
+            #expect(try await store.knownFor("demo-maren-vale").isEmpty == false)
+            #expect(try await store.profile("demo-nobody") == nil)
+            let crew = try await store.credits("demo-ana-reyes")
+            #expect(Set(crew.map(\.type)) == ["director", "writer"])
+        }
+    }
+
+    @Test func thePageJoinsTheCreditsToTheServer() async throws {
+        try await withPersonDemo { demo in
+            let halcyon = try await demo.metadata("1001")
+            let seed = PersonSeed(role: try #require(halcyon.cast.first), castmates: halcyon.cast, fromTitle: halcyon.title)
+            var last: PersonPage?
+            for await page in PersonPageLoader.pages(seed, api: demo.api, store: store(demo)) { last = page }
+            let page = try #require(last)
+            #expect(!page.isFallback && !page.isLoading)
+            #expect(page.knownFor.contains { $0.id == "plex://movie/1001" && $0.isOnServer })
+            #expect(page.filmography.first?.type == "actor")
+            #expect(page.libraryTitles.contains { $0.id == "1001" })
+            #expect(page.castmates.count == halcyon.cast.count - 1)
+            #expect(page.facts.isEmpty == false)
+
+            let director = try #require(halcyon.Director?.first)
+            let crewSeed = PersonSeed(role: PlexRole(id: director.id, tag: director.tag, role: nil, thumb: nil, tagKey: director.tagKey, filter: director.filter))
+            var crewPage: PersonPage?
+            for await next in PersonPageLoader.pages(crewSeed, api: demo.api, store: store(demo)) { crewPage = next }
+            #expect(crewPage?.filmography.first?.type == "director")
         }
     }
 }

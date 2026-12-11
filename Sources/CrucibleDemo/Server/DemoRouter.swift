@@ -19,6 +19,9 @@ struct DemoRouter: Sendable {
         if parts.first == Self.plexTVPrefix {
             let rest = Array(parts.dropFirst())
             if let live = await DemoLiveTV.shared.respond(rest, request, viaPlexTV: true, assets: assets) { return live }
+            if rest.count >= 3, rest[0] == "library", rest[1] == "people" {
+                return await library.personResponse(Array(rest.dropFirst(2)))
+            }
             if rest.count == 4, rest[0] == "library", rest[1] == "metadata", rest[3] == "children",
                let catalogue = await library.libraryCatalogueChildren(rest[2]) {
                 return catalogue
