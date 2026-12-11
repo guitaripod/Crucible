@@ -16,7 +16,10 @@ extension ShowDetailViewController {
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refreshRelatedAvailability() }
+            Task { @MainActor [weak self] in
+                await DiscoveryAvailabilityBook.shared.refresh()
+                self?.refreshRelatedAvailability()
+            }
         }
     }
 
