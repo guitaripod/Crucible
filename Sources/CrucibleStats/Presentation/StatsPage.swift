@@ -259,7 +259,7 @@ package struct StatsPage: Equatable, Sendable {
         formatter.locale = Formatters.displayLocale
         formatter.setLocalizedDateFormatFromTemplate("MMMd")
         let date = formatter.string(from: time.date(forDayEpoch: best.dayEpoch))
-        let bestText = best.count == 1 ? String(localized: "\(date) · 1 play") : String(localized: "\(date) · \(best.count) plays")
+        let bestText = String(localized: "\(date) · \(best.count) plays", comment: "Statistics activity map: the busiest day and how many plays it had")
         return Activity(
             summary: String(localized: "\(days.count) days watched · best \(bestText)"),
             bestDayText: bestText

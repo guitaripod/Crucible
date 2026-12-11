@@ -406,7 +406,7 @@ final class DownloadsViewController: UICollectionViewController {
     }
 
     private func confirmDeleteAll() {
-        let alert = UIAlertController(title: String(localized: "Delete All Downloads?"), message: "This removes every downloaded movie and episode from this device.", preferredStyle: .alert)
+        let alert = UIAlertController(title: String(localized: "Delete All Downloads?"), message: String(localized: "This removes every downloaded movie and episode from this device.", comment: "Alert message before deleting every download"), preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: String(localized: "Delete All"), style: .destructive) { _ in
             DownloadManager.shared.deleteAll()
         })

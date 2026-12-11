@@ -133,9 +133,9 @@ package struct StatsJourney: Equatable, Sendable {
         let overview = page.snapshot.overview
         let headline: String
         if overview.currentStreak > 0 {
-            headline = overview.currentStreak == 1 ? String(localized: "1 day streak") : String(localized: "\(overview.currentStreak) day streak")
+            headline = String(localized: "\(overview.currentStreak) day streak", comment: "Statistics path headline: the current run of days with a play")
         } else if overview.daysActive > 0 {
-            headline = overview.daysActive == 1 ? String(localized: "1 day watched") : String(localized: "\(overview.daysActive) days watched")
+            headline = String(localized: "\(overview.daysActive) days watched", comment: "Statistics path headline: how many days had a play")
         } else {
             return nil
         }
