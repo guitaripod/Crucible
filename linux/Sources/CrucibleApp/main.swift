@@ -273,7 +273,7 @@ func scheduleCaptures(_ arguments: [String], window: Window, coordinator: AppCoo
                         MainActor.assumeIsolated {
                             let capture = window.capture()
                             let ok = PNGWriter.write(linear: capture.pixels, width: capture.width, height: capture.height, to: parts[2])
-                            print("capture \(ok ? "wrote" : "FAILED") \(parts[2])")
+                            print("capture \(ok ? "wrote" : "FAILED") \(parts[2]) pages \(pageLengths(in: window.contentView).joined(separator: " "))")
                             if index == specs.count - 1 { done() }
                         }
                     }
@@ -281,6 +281,19 @@ func scheduleCaptures(_ arguments: [String], window: Window, coordinator: AppCoo
             }
         }
     }
+}
+
+/// How many screens of content each page on screen holds (a title page's board has one per column), so a headless capture
+/// says how far a page scrolls.
+@MainActor
+func pageLengths(in view: View?) -> [String] {
+    guard let view, !view.isHidden else { return [] }
+    var found: [String] = []
+    if let page = view as? PageView, page.isVisible, page.frame.height > 0 {
+        found.append(String(format: "%.2f", page.contentLength / page.frame.height))
+    }
+    for subview in view.subviews { found += pageLengths(in: subview) }
+    return found
 }
 
 let status = MainActor.assumeIsolated { runCrucible() }
