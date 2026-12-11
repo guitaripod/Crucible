@@ -223,7 +223,7 @@ enum DiscoveryActions {
         case titleNotFound
 
         var errorDescription: String? {
-            String(localized: "Crucible couldn't find this title on your server yet.", comment: "Shown when Seerr says a Discover title arrived but the server has no page to open it on")
+            String(localized: "Crucible couldn\u{2019}t find this title on your server yet.", comment: "Shown when Seerr says a Discover title arrived but the server has no page to open it on")
         }
     }
 

@@ -64231,6 +64231,102 @@
         }
       }
     },
+    "Crucible couldn’t find this title on your server yet." : {
+      "comment" : "Shown when Seerr says a Discover title arrived but the server has no page to open it on",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible kunne endnu ikke finde denne titel på din server."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible hat diesen Titel noch nicht auf deinem Server gefunden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible aún no encuentra este título en tu servidor."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible ei vielä löytänyt tätä nimikettä palvelimeltasi."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible n’a pas encore trouvé ce titre sur ton serveur."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible fann þennan titil ekki enn á þjóninum þínum."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible non ha ancora trovato questo titolo sul tuo server."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucibleはまだサーバ上でこのタイトルを見つけられません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible가 아직 서버에서 이 작품을 찾지 못했습니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible fant ikke denne tittelen på serveren din ennå."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible nie znalazł jeszcze tego tytułu na twoim serwerze."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Crucible ainda não encontrou este título no seu servidor."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible hittade inte den här titeln på din server än."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible 尚未在你的服务器上找到此作品。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible 尚未在你的伺服器上找到此作品。"
+          }
+        }
+      }
+    },
     "Crucible isn't allowed to use the camera. Allow it in Settings, or type the letters under the code." : {
       "comment" : "Alert when Scan Code is tapped and camera access was denied",
       "localizations" : {
@@ -296562,7 +296658,6 @@
         }
       }
     }
-
   },
   "version" : "1.0"
 }

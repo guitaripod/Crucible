@@ -276,7 +276,7 @@ extension MediaDetailViewController {
             guard case .discoveryAliases(let aliases) = item else { return }
             cell.contentConfiguration = DetailChipsConfiguration(
                 chips: aliases.map(\.title),
-                accessibilityPrefix: String(localized: "Also known as")
+                accessibilityPrefix: DiscoveryCopy.alsoKnownAs
             )
         }
         let factReg = UICollectionView.CellRegistration<UICollectionViewCell, Fact> { cell, _, fact in
