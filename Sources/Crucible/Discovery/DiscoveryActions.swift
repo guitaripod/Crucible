@@ -101,21 +101,60 @@ enum DiscoveryActions {
     /// while a title the library lacks opens the same page filled from Trakt, which asks Seerr for it. A cached answer that
     /// does not name the server is asked again by title before the page is chosen, so a title that landed since the cache
     /// was written never opens the page meant for one the library lacks.
+    ///
+    /// One title opens at a time per navigation stack, so a second tap while the first is being decided does not push the
+    /// page twice, and a page whose screen was left while Seerr answered is not pushed over wherever the viewer went.
     static func open(_ item: DiscoveryItem, api: APIClient, from host: UIViewController) {
+        guard let navigation = host.navigationController else { return }
+        let stack = ObjectIdentifier(navigation)
+        guard !opening.contains(stack) else { return }
+        opening.insert(stack)
         Task { @MainActor [weak host] in
-            let answer: DiscoveryAvailability
-            if let cached = DiscoveryAvailabilityBook.shared.cached(for: item), cached.ratingKey != nil {
-                answer = cached
-            } else {
-                answer = await DiscoveryAvailabilityBook.shared.availability(for: item, api: api, fresh: true)
-            }
-            guard let host else { return }
+            defer { opening.remove(stack) }
+            let answer = await destination(for: item, api: api)
+            guard let host, isFrontmost(host) else { return }
             if let ratingKey = answer.ratingKey {
                 await openInCrucible(item, ratingKey: ratingKey, api: api, from: host)
             } else {
                 host.navigationController?.pushViewController(MediaDetailViewController(api: api, discovery: item), animated: true)
             }
         }
+    }
+
+    /// The navigation stacks with a title being opened right now.
+    private static var opening = Set<ObjectIdentifier>()
+
+    /// How long a tap waits for Seerr to say where a title stands before it opens the Trakt page, which finds the library's
+    /// copy on its own and offers Open in Crucible when Seerr answers late.
+    private static let openPatience = Duration.milliseconds(1500)
+
+    /// Where a tapped title should open: a cached answer naming the server's copy at once, else Seerr asked afresh, else,
+    /// when Seerr is slower than `openPatience`, whatever was known before the tap.
+    private static func destination(for item: DiscoveryItem, api: APIClient) async -> DiscoveryAvailability {
+        let cached = DiscoveryAvailabilityBook.shared.cached(for: item)
+        if let cached, cached.ratingKey != nil { return cached }
+        let race = DiscoveryOpenRace()
+        return await withCheckedContinuation { continuation in
+            race.continuation = continuation
+            race.timer = Task { @MainActor in
+                try? await Task.sleep(for: openPatience)
+                guard !Task.isCancelled else { return }
+                race.finish(cached ?? .unknown)
+            }
+            Task { @MainActor in
+                race.finish(await DiscoveryAvailabilityBook.shared.availability(for: item, api: api, fresh: true))
+            }
+        }
+    }
+
+    /// Whether `host`, or the screen it is part of, is still the top of its navigation stack and on screen.
+    private static func isFrontmost(_ host: UIViewController) -> Bool {
+        guard host.viewIfLoaded?.window != nil, let navigation = host.navigationController else { return false }
+        var screen: UIViewController? = host
+        while let current = screen, current.parent !== navigation {
+            screen = current.parent
+        }
+        return screen != nil && screen === navigation.topViewController && navigation.presentedViewController == nil
     }
 
     private static func openInCrucible(_ item: DiscoveryItem, ratingKey: String, api: APIClient, from host: UIViewController) async {
@@ -321,5 +360,19 @@ enum DiscoveryActions {
     private static func showToast(_ message: String, symbol: String, in host: UIViewController) {
         let container = host.navigationController?.view ?? host.view!
         TraktToast.show(message, symbol: symbol, in: container, belowBar: host.navigationController != nil)
+    }
+}
+
+/// The first of two answers to where a tapped title stands, Seerr's or the patience running out; the later one is dropped.
+@MainActor
+private final class DiscoveryOpenRace {
+    var continuation: CheckedContinuation<DiscoveryAvailability, Never>?
+    var timer: Task<Void, Never>?
+
+    func finish(_ answer: DiscoveryAvailability) {
+        timer?.cancel()
+        timer = nil
+        continuation?.resume(returning: answer)
+        continuation = nil
     }
 }
