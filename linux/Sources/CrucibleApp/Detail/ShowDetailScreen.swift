@@ -37,7 +37,7 @@ final class ShowDetailScreen: DetailScreen {
     private let episodesLoading = SkeletonShelfView(style: .episode)
     private let episodesFailed = SeasonMessageView()
     /// The seasons as a column of their own, and the episode read beside the list, while the page stands on a board.
-    private let seasonList = SeasonListView()
+    private let seasonList = ArtworkListView()
     private let inspector = EpisodeInspectorView()
     /// The episode the inspector shows, kept across rebuilds; nil shows the one to continue or watch next.
     private var inspectedID: String?
@@ -154,12 +154,12 @@ final class ShowDetailScreen: DetailScreen {
     }
 
     /// The seasons as the column lists them: what is watched of each and how far, its poster, the open one lit.
-    private static func seasonRows(_ model: ShowDetailModel) -> [SeasonRowItem] {
+    private static func seasonRows(_ model: ShowDetailModel) -> [ArtworkRowItem] {
         model.seasonChips.map { chip in
             let season = model.seasons.first { $0.id == chip.id }
             let total = season?.leafCount ?? 0
             let progress: Float? = total > 0 ? Float(season?.viewedLeafCount ?? 0) / Float(total) : nil
-            return SeasonRowItem(id: chip.id, title: chip.title, detail: chip.watchedText, progress: progress,
+            return ArtworkRowItem(id: chip.id, title: chip.title, detail: chip.watchedText, progress: progress,
                                  artwork: (season?.thumb).map { .path($0, .poster) }, isSelected: chip.isSelected, isMissing: chip.isMissing)
         }
     }
@@ -269,7 +269,7 @@ final class ShowDetailScreen: DetailScreen {
             switch row {
             case .episode(let episode):
                 let shielded = shield && !episode.isWatched
-                cards.append(card(for: episode, status: model.status(for: episode, shielded: shielded, highlights: highlightKeys), shielded: shielded))
+                cards.append(Self.episodeCard(for: episode, status: model.status(for: episode, shielded: shielded, highlights: highlightKeys), shielded: shielded))
             case .missing(let missing):
                 missingByID[missing.id] = missing
                 cards.append(missingCard(missing, shielded: shield))
@@ -324,7 +324,7 @@ final class ShowDetailScreen: DetailScreen {
 
     /// An episode card as the Apple TV draws it: number and title, runtime or air date, an eyebrow for Continue and Up Next,
     /// progress, and watched or skipped episodes dimmed; under Spoiler Shield an unwatched one is "Episode N" with no still.
-    private func card(for episode: PlexMetadata, status: EpisodeStatus, shielded: Bool) -> CardItem {
+    static func episodeCard(for episode: PlexMetadata, status: EpisodeStatus, shielded: Bool) -> CardItem {
         let number = status.episodeNumber.map { "\($0)  ·  " } ?? ""
         return CardItem(id: "episode.\(episode.id)", artwork: shielded ? nil : episode.thumb.map { .path($0, .backdrop) },
                         title: shielded ? status.title : number + status.title, subtitle: status.metaText.isEmpty ? nil : status.metaText,

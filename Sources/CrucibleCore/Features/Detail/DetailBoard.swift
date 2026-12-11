@@ -3,14 +3,16 @@ import Foundation
 /// How a title page uses a wide screen: a desktop window or an iPad held wide shows the page as columns that scroll on their
 /// own under a header that stays, instead of one long column with room to spare on both sides. A show's seasons, its
 /// episodes and the episode under the pointer stand side by side, so Play, the whole season and the cast are all on the
-/// first screen. Nil from `layout` keeps the single column; every client draws the same answer.
+/// first screen. A movie or an episode on a window wide enough lists its cast and crew in a column of their own between
+/// what it plays and what people say about it. Nil from `layout` keeps the single column; every client draws the same
+/// answer.
 package struct DetailBoard: Equatable, Sendable {
     package enum Page: Sendable {
         case show, title, person
     }
 
     package enum Column: Hashable, Sendable {
-        case seasons, main, aside
+        case seasons, main, people, aside
     }
 
     /// Everything a title page can show below its header.
@@ -34,6 +36,8 @@ package struct DetailBoard: Equatable, Sendable {
     package static let minimumHeight: Double = 620
     /// The width from which a show with more than one season gives its seasons a column of their own.
     package static let seasonsColumnWidth: Double = 1500
+    /// The width from which a movie or an episode lists its cast and crew in a column of their own.
+    package static let peopleColumnWidth: Double = 1700
 
     /// The columns for `page` across a page `width` by `height` points, with `margin` at either edge and `gutter` between
     /// columns; nil when the page is too small for them. `seasons` is how many seasons a show lists.
@@ -42,8 +46,9 @@ package struct DetailBoard: Equatable, Sendable {
         let usable = width - margin * 2
         let aside = min(max(usable * 0.3, 380), 620)
         let seasonsWidth = page == .show && seasons > 1 && width >= seasonsColumnWidth ? min(max(usable * 0.13, 220), 300) : 0
-        let gutters = gutter * (seasonsWidth > 0 ? 2 : 1)
-        let main = usable - aside - seasonsWidth - gutters
+        let peopleWidth = page == .title && width >= peopleColumnWidth ? min(max(usable * 0.16, 280), 400) : 0
+        let gutters = gutter * Double(1 + (seasonsWidth > 0 ? 1 : 0) + (peopleWidth > 0 ? 1 : 0))
+        let main = usable - aside - seasonsWidth - peopleWidth - gutters
         var lanes: [Lane] = []
         var x = margin
         if seasonsWidth > 0 {
@@ -52,6 +57,10 @@ package struct DetailBoard: Equatable, Sendable {
         }
         lanes.append(Lane(column: .main, x: x, width: main))
         x += main + gutter
+        if peopleWidth > 0 {
+            lanes.append(Lane(column: .people, x: x, width: peopleWidth))
+            x += peopleWidth + gutter
+        }
         lanes.append(Lane(column: .aside, x: x, width: aside))
         return DetailBoard(page: page, lanes: lanes)
     }
@@ -60,19 +69,24 @@ package struct DetailBoard: Equatable, Sendable {
         lanes.contains { $0.column == .seasons }
     }
 
+    package var hasPeopleColumn: Bool {
+        lanes.contains { $0.column == .people }
+    }
+
     package func lane(_ column: Column) -> Lane? {
         lanes.first { $0.column == column }
     }
 
     /// The column `slot` stands in: what is chosen from and played on the left, what a viewer reads about it on the right.
     /// A show's seasons go above its episodes when there is no column for them, and its cast goes beside the episode read in
-    /// the aside, which leaves More Like This the width of the main column under the episodes.
+    /// the aside, which leaves More Like This the width of the main column under the episodes. A movie's or an episode's
+    /// cast takes the people column when there is one.
     package func column(for slot: Slot) -> Column {
         switch slot {
         case .seasons: hasSeasonsColumn ? .seasons : .main
         case .episodes, .fightCard, .extras, .related, .knownFor, .filmography, .library: .main
         case .inspector, .information, .community, .portrait, .castmates: .aside
-        case .cast: page == .show ? .aside : .main
+        case .cast: page == .show ? .aside : hasPeopleColumn ? .people : .main
         }
     }
 

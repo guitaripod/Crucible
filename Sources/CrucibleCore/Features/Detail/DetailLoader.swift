@@ -25,8 +25,13 @@ package enum MovieDetailLoader {
 
     /// The episode after `ratingKey` within the season `seasonKey`; nil at the end of the season.
     package static func nextEpisode(after ratingKey: String, inSeason seasonKey: String, api: APIClient) async throws -> PlexMetadata? {
+        MovieDetailModel.nextEpisode(after: ratingKey, in: try await seasonEpisodes(seasonKey, api: api))
+    }
+
+    /// The episodes of the season `seasonKey` that the app can play, in the server's order.
+    package static func seasonEpisodes(_ seasonKey: String, api: APIClient) async throws -> [PlexMetadata] {
         let container = try await api.requestContainer(.children(ratingKey: seasonKey))
-        return MovieDetailModel.nextEpisode(after: ratingKey, in: IncompatibleTitles.shown(container.Metadata ?? []))
+        return IncompatibleTitles.shown(container.Metadata ?? [])
     }
 }
 

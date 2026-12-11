@@ -6,7 +6,9 @@ import MidgarCore
 
 /// A movie or episode page (`TVMediaDetailViewController`): Play or Resume with the progress, Start Over, the watched
 /// toggle, Rate, Add to Playlist, the Audio and Subtitles menus whose choice playback starts with, Part of a collection,
-/// Go to Show and Next Episode for episodes, the watchlist; below, extras, Cast & Crew, More Like This and Information.
+/// Go to Show and Next Episode for episodes, the watchlist; below, extras, Cast & Crew, More Like This and Information. On a
+/// wide window's board an episode lists the rest of its season beside its cast, and a title's cast and crew take a column
+/// of their own.
 @MainActor
 final class MediaDetailScreen: DetailScreen {
     private let ratingKey: String
@@ -25,6 +27,12 @@ final class MediaDetailScreen: DetailScreen {
     private lazy var scores: [TraktScore] = TraktScores.shared.cached(ratingKey: ratingKey)
     private let extras = ShelfView(header: SectionHeader(title: String(localized: "Extras")), style: .episode)
     private let cast = ShelfView(header: SectionHeader(title: String(localized: "Cast & Crew")), style: .person)
+    /// The cast and crew as the board's people column lists them.
+    private let castList = ArtworkListView(shape: .portrait)
+    /// An episode's season on the board, this episode lit, any other one a click away.
+    private let seasonList = EpisodeListView()
+    private var seasonEpisodes: [PlexMetadata] = []
+    private var seasonTask: Task<Void, Never>?
     private lazy var related = DetailRelatedRail(api: api, host: self)
     private let fightCard = FightCardView()
     private var card: SportsCardAnswer?
@@ -48,11 +56,12 @@ final class MediaDetailScreen: DetailScreen {
         }
         cast.wraps = true
         extras.wraps = true
-        cast.onActivate = { [weak self] card in
-            guard let self, let person = self.person(card.id) else { return }
-            self.openPerson(person, castmates: self.model?.castAndCrew ?? [], fromTitle: self.model?.personContextTitle)
-        }
+        cast.onActivate = { [weak self] card in self?.openCast(card.id) }
         cast.onContextMenu = { [weak self] card, point in self?.presentPersonMenu(card, at: point) }
+        castList.header = String(localized: "Cast & Crew")
+        castList.onSelect = { [weak self] row in self?.openCast(row.id) }
+        castList.onContextMenu = { [weak self] row, point in self?.presentPersonMenu(CardItem(id: row.id, title: row.title), at: point) }
+        configureSeasonList()
         extras.onPlay = { [weak self] card in
             guard let self, let extra = self.model?.extras.first(where: { "extra.\($0.id)" == card.id }) else { return false }
             self.rootView?.play(item: extra, api: self.api, from: 0)
@@ -69,8 +78,75 @@ final class MediaDetailScreen: DetailScreen {
 
     override var boardPage: DetailBoard.Page? { .title }
 
+    override func boardDidChange() {
+        rebuild()
+    }
+
+    /// The season list plays this episode and opens any other in this page's place, so Back still leads where the viewer
+    /// came from.
+    private func configureSeasonList() {
+        seasonList.isCompact = true
+        seasonList.selectedID = "episode.\(ratingKey)"
+        seasonList.onActivate = { [weak self] card in
+            guard let self, let episode = self.seasonEpisode(card.id) else { return }
+            guard episode.id != self.ratingKey else { return self.play(from: nil) }
+            self.openSibling(episode)
+        }
+        seasonList.onPlay = { [weak self] card in
+            guard let self, let episode = self.seasonEpisode(card.id) else { return false }
+            if episode.id == self.ratingKey {
+                self.play(from: nil)
+            } else {
+                self.rootView?.play(item: episode, api: self.api)
+            }
+            return true
+        }
+        seasonList.onToggleWatched = { [weak self] card in
+            guard let self, let episode = self.seasonEpisode(card.id) else { return }
+            self.setWatched(!episode.isWatched, ratingKey: episode.id)
+        }
+    }
+
+    private func seasonEpisode(_ cardID: String) -> PlexMetadata? {
+        seasonEpisodes.first { "episode.\($0.id)" == cardID }
+    }
+
+    private func openSibling(_ episode: PlexMetadata) {
+        guard let route = model?.nextEpisodeRoute(episode) else { return }
+        navigation?.replaceTop(with: DetailScreen.make(api: api, route: route, placeholder: episode))
+    }
+
+    /// Loads the episode's season once, for the board's season list.
+    private func loadSeason(of model: MovieDetailModel) {
+        guard model.isEpisode, let seasonKey = model.seasonKey, seasonTask == nil else { return }
+        let api = api
+        seasonTask = Task { [weak self] in
+            do {
+                let episodes = try await MovieDetailLoader.seasonEpisodes(seasonKey, api: api)
+                guard !Task.isCancelled, let self else { return }
+                self.seasonEpisodes = episodes
+                self.rebuild()
+            } catch {
+                MidgarLog.error("Season list failed seasonKey=\(seasonKey): \(error)", category: .networking)
+            }
+        }
+    }
+
+    /// The season's episodes as the show page lists them, under Spoiler Shield as it does there.
+    private func seasonCards(of model: MovieDetailModel) -> [CardItem] {
+        let shield = model.showKey.map { SpoilerShield.isOn($0) } ?? false
+        return seasonEpisodes.map { episode in
+            let shielded = shield && !episode.isWatched
+            var status = EpisodeStatus(episode: episode, isUpNext: false)
+            if shielded { status.title = SpoilerShield.title(for: episode) }
+            return ShowDetailScreen.episodeCard(for: episode, status: status, shielded: shielded)
+        }
+    }
+
     override func screenWillDisappear() {
         related.cancel()
+        seasonTask?.cancel()
+        seasonTask = nil
         super.screenWillDisappear()
     }
 
@@ -108,6 +184,7 @@ final class MediaDetailScreen: DetailScreen {
         loadWatchlistState(for: loaded.item)
         loadCopies(of: loaded.item)
         loadCard(for: loaded.item)
+        loadSeason(of: loaded)
         community.titleName = loaded.item.title
         rebuild()
         community.load(ratingKey: ratingKey)
@@ -122,21 +199,46 @@ final class MediaDetailScreen: DetailScreen {
             CardItem(id: "extra.\($0.id)", artwork: $0.thumb.map { .path($0, .backdrop) }, title: $0.title, subtitle: DetailExtras.subtitle($0),
                      placeholderSymbol: "film")
         })
-        cast.setItems(model.castAndCrew.enumerated().map { DetailMapping.person($1, index: $0) })
+        let people = model.castAndCrew.enumerated().map { DetailMapping.person($1, index: $0) }
+        cast.setItems(people)
         information.facts = DetailMapping.facts(model.facts, genres: item.genres)
+        let board = boardFor(bounds.size)
         var sections: [(DetailBoard.Slot, View)] = []
         if let card {
             fightCard.setModel(FightCardMapping.model(card))
             sections.append((.fightCard, fightCard))
         }
+        if board != nil, !seasonEpisodes.isEmpty {
+            let watched = seasonEpisodes.filter(\.isWatched).count
+            seasonList.header = SectionHeader(title: item.parentIndex.map { String(localized: "Season \($0)") } ?? String(localized: "Episodes"),
+                                              secondaryText: String(localized: "\(watched) of \(seasonEpisodes.count) watched"))
+            seasonList.setItems(seasonCards(of: model))
+            sections.append((.episodes, seasonList))
+        }
         if !model.extras.isEmpty { sections.append((.extras, extras)) }
-        if !model.castAndCrew.isEmpty { sections.append((.cast, cast)) }
-        sections += community.views.map { (.community, $0) }
+        if !people.isEmpty {
+            if board?.hasPeopleColumn == true {
+                castList.setItems(people.map { ArtworkRowItem(id: $0.id, title: $0.title, detail: $0.subtitle, artwork: $0.artwork, monogram: $0.monogram) })
+                sections.append((.cast, castList))
+            } else {
+                sections.append((.cast, cast))
+            }
+        }
+        sections += communitySections(onBoard: board != nil)
         sections.append((.related, related.view))
-        if !information.facts.isEmpty { sections.append((.information, information)) }
+        if !information.facts.isEmpty, board == nil { sections.append((.information, information)) }
         present(hero: DetailMapping.hero(model.heroInfo(trakt: scores), progress: model.hasProgress ? model.progress.fraction : nil), artwork: model.heroArtwork,
                 synopsis: model.hasSummary ? synopsisText(item.summary) : nil, synopsisTitle: item.title, actions: actions(for: model),
                 sections: sections.map(\.1), slots: sections.map(\.0))
+    }
+
+    /// The community's sections; on the board the Information panel goes between its pulse and its comments, so the facts
+    /// stay on the first screen of the aside however many comments follow.
+    private func communitySections(onBoard: Bool) -> [(DetailBoard.Slot, View)] {
+        var views = community.views
+        guard onBoard, !information.facts.isEmpty else { return views.map { (.community, $0) } }
+        let comments = views.count > 1 ? views.removeLast() : nil
+        return views.map { (.community, $0) } + [(.information, information)] + (comments.map { [(.community, $0)] } ?? [])
     }
 
     /// The summary, without the bouts research lists after it once the fight card shows them.
@@ -277,11 +379,16 @@ final class MediaDetailScreen: DetailScreen {
     /// Flips the button the moment it is pressed, then tells the server and reloads; a failure flips it back and says so.
     private func markWatched(_ watched: Bool) {
         guard let model else { return }
-        let key = model.item.id
+        setWatched(watched, ratingKey: model.item.id)
+    }
+
+    /// Marks `key` watched or unwatched, then loads the page and its season again.
+    private func setWatched(_ watched: Bool, ratingKey key: String) {
         Task { [weak self] in
             guard let self else { return }
             do {
                 try await WatchedService.setWatched(watched, ratingKey: key, api: self.api)
+                self.seasonTask = nil
                 self.reload()
             } catch {
                 MidgarLog.error("Watched toggle failed: \(error)", category: .networking)
@@ -295,6 +402,11 @@ final class MediaDetailScreen: DetailScreen {
         let panel = RatingPanelView(title: title, halfStars: current?.halfStars, clearTitle: String(localized: "Clear Rating"))
         panel.onCommit = { [weak self] halfStars in self?.rating.save(halfStars.flatMap(UserRating.init(halfStars:))) }
         panel.present(in: window)
+    }
+
+    private func openCast(_ id: String) {
+        guard let person = person(id) else { return }
+        openPerson(person, castmates: model?.castAndCrew ?? [], fromTitle: model?.personContextTitle)
     }
 
     private func person(_ id: String) -> PlexRole? {

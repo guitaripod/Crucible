@@ -27,6 +27,11 @@ public final class EpisodeListView: View {
         }
     }
 
+    /// The episode whose page the list stands on, lit in the accent and where the keyboard lands.
+    public var selectedID: String? {
+        didSet { if selectedID != oldValue { rows.values.forEach { $0.setNeedsDisplay() } } }
+    }
+
     private var hoverRest: DispatchWorkItem?
     private var rows: [String: EpisodeRowView] = [:]
     private var order: [String] = []
@@ -41,7 +46,7 @@ public final class EpisodeListView: View {
 
     /// The row the keyboard lands on first: the one to continue or watch next, else the first.
     public override var preferredFocusView: View? {
-        order.lazy.compactMap { self.rows[$0] }.first { $0.item.eyebrow != nil } ?? order.first.flatMap { rows[$0] }
+        selectedID.flatMap { rows[$0] } ?? order.lazy.compactMap { self.rows[$0] }.first { $0.item.eyebrow != nil } ?? order.first.flatMap { rows[$0] }
     }
 
     public func setItems(_ newItems: [CardItem]) {
@@ -132,6 +137,8 @@ final class EpisodeRowView: View {
 
     private enum Zone: Equatable { case play, watched, menu }
 
+    private var isSelected: Bool { list?.selectedID == item.id }
+
     private lazy var artwork = ArtworkSlot(owner: self)
     private var hover = Animated(0)
     private var hoveredZone: Zone?
@@ -146,7 +153,10 @@ final class EpisodeRowView: View {
     override var canBecomeFocused: Bool { true }
     override var accessibilityRole: AccessibilityRole { .listItem }
     override var accessibilityLabel: String? { item.spokenLabel }
-    override var accessibilityValue: String? { item.spokenValue }
+    override var accessibilityValue: String? {
+        let parts = [item.spokenValue, isSelected ? Strings.lookup("Selected") : nil].compactMap { $0 }.filter { !$0.isEmpty }
+        return parts.isEmpty ? nil : parts.joined(separator: ", ")
+    }
 
     // MARK: Geometry
 
@@ -307,7 +317,9 @@ final class EpisodeRowView: View {
         }
         let focused = isFocused && window.isFocusVisible
         let lit = max(hover.value, pressedRow ? 1 : 0)
-        if lit > 0.01 || focused {
+        if isSelected {
+            context.fill(bounds, radius: metrics.radiusS, color: palette.accent.withAlpha(0.16 + 0.06 * lit))
+        } else if lit > 0.01 || focused {
             context.fill(bounds, radius: metrics.radiusS, color: palette.label.withAlpha(0.06 + 0.04 * lit))
         }
         if focused { context.stroke(bounds, radius: metrics.radiusS, width: max(metrics.tv(3), 1.5), color: palette.accent) }
