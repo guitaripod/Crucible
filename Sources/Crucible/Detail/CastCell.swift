@@ -24,6 +24,8 @@ final class CastContentView: UIView, UIContentView {
     private static let avatarSize = Theme.Size.castAvatar
 
     private let avatar = UIView()
+    /// The round picture, which the person's page zooms out of.
+    var avatarView: UIView { avatar }
     private let gradient = CAGradientLayer()
     private let initialsLabel = UILabel()
     private let photoView = UIImageView()

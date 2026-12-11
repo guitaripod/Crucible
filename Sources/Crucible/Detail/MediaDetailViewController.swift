@@ -789,7 +789,7 @@ final class MediaDetailViewController: UICollectionViewController {
         switch dataSource.itemIdentifier(for: indexPath) {
         case .related, .extra: return true
         case .bout(let bout): return !bout.tape.isEmpty
-        case .castMember(let role): return PersonFilmography.canOpen(role)
+        case .castMember(let role): return PersonScreens.canOpen(role)
         case .community(let item): return community.canSelect(item)
         case .discoveryScore(let source): return discoveryScoreIsSelectable(source)
         case .discoveryCast(let index): return discoveryCastIsSelectable(index)
@@ -797,6 +797,10 @@ final class MediaDetailViewController: UICollectionViewController {
         case .discoveryRelated: return true
         default: return false
         }
+    }
+
+    override func collectionView(_ collectionView: UICollectionView, didHighlightItemAt indexPath: IndexPath) {
+        if case .castMember(let role) = dataSource.itemIdentifier(for: indexPath) { PersonScreens.prefetch(role) }
     }
 
     override func collectionView(_ collectionView: UICollectionView, canFocusItemAt indexPath: IndexPath) -> Bool {
@@ -809,7 +813,8 @@ final class MediaDetailViewController: UICollectionViewController {
         case .related(let related):
             openRelated(related)
         case .castMember(let role):
-            navigationController?.pushViewController(PersonScreens.filmography(api: api, person: role), animated: true)
+            let page = PersonScreens.page(api: api, person: role, castmates: model?.castAndCrew ?? [], fromTitle: model.map(\.personContextTitle))
+            PersonScreens.push(page, from: self) { [weak self] in PersonScreens.bubble(in: self?.collectionView, at: self?.dataSource.indexPath(for: .castMember(role))) }
         case .extra(let extra):
             playExtra(extra)
         case .bout(let bout):
