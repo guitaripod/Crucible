@@ -227,6 +227,14 @@ package actor APIClient {
         }
     }
 
+    /// The raw body of a plex.tv answer, for one whose shape varies too much to decode as one type.
+    package static func plexTVData(_ endpoint: PlexEndpoint, token: String?) async throws -> Data {
+        let urlRequest = try endpoint.urlRequest(baseURL: PlexEndpoint.plexTVBaseURL, token: token)
+        let (data, httpResponse) = try await performWithRetry { try await send(urlRequest) }
+        try validateStatus(httpResponse.statusCode, data: data)
+        return data
+    }
+
     static func plexTVRequestVoid(_ endpoint: PlexEndpoint, token: String? = nil) async throws {
         let urlRequest = try endpoint.urlRequest(baseURL: PlexEndpoint.plexTVBaseURL, token: token)
         let (data, httpResponse) = try await performWithRetry { try await send(urlRequest) }

@@ -34,6 +34,12 @@ package enum PlexEndpoint: Sendable {
     case watchlist(start: Int = 0, size: Int = 100)
     case catalogMetadata(key: String)
     case catalogChildren(key: String, start: Int = 0)
+    /// A person's profile in Plex's catalogue, by the `tagKey` a cast or crew entry carries.
+    case catalogPerson(key: String)
+    /// A person's whole filmography in Plex's catalogue, grouped by the department of each credit.
+    case catalogPersonCredits(key: String)
+    /// The titles Plex's catalogue leads a person's page with.
+    case catalogPersonKnownFor(key: String)
     case addToWatchlist(guid: String)
     case removeFromWatchlist(guid: String)
     case searchSubtitles(ratingKey: String, language: String, hearingImpaired: Bool, forced: Bool)
@@ -110,7 +116,7 @@ package enum PlexEndpoint: Sendable {
 
     var isPlexTV: Bool {
         switch self {
-        case .requestPin, .checkPin, .resources, .watchlist, .catalogMetadata, .catalogChildren, .addToWatchlist, .removeFromWatchlist, .homeUsers, .switchHomeUser, .account,
+        case .requestPin, .checkPin, .resources, .watchlist, .catalogMetadata, .catalogChildren, .catalogPerson, .catalogPersonCredits, .catalogPersonKnownFor, .addToWatchlist, .removeFromWatchlist, .homeUsers, .switchHomeUser, .account,
              .liveTVProvider, .liveTVChannels, .liveTVGrid: return true
         default: return false
         }
@@ -121,10 +127,19 @@ package enum PlexEndpoint: Sendable {
     /// The most children Plex's catalogue lists in one page; it takes the page only as headers and pages of 20 otherwise.
     static let catalogPageSize = 300
 
+    /// The most titles a person's Known For row asks Plex's catalogue for.
+    static let knownForPageSize = 20
+
+    /// A catalogue id as one path segment: anything but its letters and digits is escaped, so a key can never climb the path.
+    static func pathSegment(_ key: String) -> String {
+        key.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? key
+    }
+
     /// The plex.tv host an account-level endpoint lives on.
     var plexTVHost: URL {
         switch self {
-        case .watchlist, .addToWatchlist, .removeFromWatchlist, .catalogMetadata: return PlexTVHost.discover
+        case .watchlist, .addToWatchlist, .removeFromWatchlist, .catalogMetadata, .catalogPerson, .catalogPersonCredits, .catalogPersonKnownFor:
+            return PlexTVHost.discover
         case .catalogChildren: return PlexTVHost.metadata
         case .account: return PlexTVHost.account
         case .liveTVProvider, .liveTVChannels, .liveTVGrid: return PlexTVHost.liveTV
@@ -220,6 +235,12 @@ package enum PlexEndpoint: Sendable {
             return "/library/metadata/\(key)"
         case .catalogChildren(let key, _):
             return "/library/metadata/\(key)/children"
+        case .catalogPerson(let key):
+            return "/library/people/\(Self.pathSegment(key))"
+        case .catalogPersonCredits(let key):
+            return "/library/people/\(Self.pathSegment(key))/credits"
+        case .catalogPersonKnownFor(let key):
+            return "/library/people/\(Self.pathSegment(key))/person_known_for"
         case .addToWatchlist:
             return "/actions/addToWatchlist"
         case .removeFromWatchlist:
@@ -349,6 +370,8 @@ package enum PlexEndpoint: Sendable {
 
     package var queryItems: [URLQueryItem]? {
         switch self {
+        case .catalogPersonKnownFor:
+            return [URLQueryItem(name: "includeMeta", value: "1")]
         case .metadata:
             return [
                 URLQueryItem(name: "includeGuids", value: "1"),
@@ -553,6 +576,10 @@ package enum PlexEndpoint: Sendable {
         if case .catalogChildren(_, let start) = self {
             request.setValue(String(start), forHTTPHeaderField: "X-Plex-Container-Start")
             request.setValue(String(Self.catalogPageSize), forHTTPHeaderField: "X-Plex-Container-Size")
+        }
+        if case .catalogPersonKnownFor = self {
+            request.setValue("0", forHTTPHeaderField: "X-Plex-Container-Start")
+            request.setValue(String(Self.knownForPageSize), forHTTPHeaderField: "X-Plex-Container-Size")
         }
         if case .switchHomeUser(_, let pin) = self {
             request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")

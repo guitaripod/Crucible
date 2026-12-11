@@ -73,6 +73,7 @@ package enum AccountSessionReset {
         APIClient.forgetMovedRoute()
         DiscoveryStore.shared.forgetAll()
         RelatedTitlesStore.shared.forgetAll()
+        PersonProfileStore.shared.forgetAll()
         DiscoveryAvailabilityBook.shared.forgetAll()
         UserDefaults.standard.removeObject(forKey: "discover.recentSearches")
         ServerStateSync.shared.detach()

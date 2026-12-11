@@ -250,17 +250,30 @@ package struct MovieDetailModel: Sendable {
         }
     }
 
-    /// Up to two directors and two writers as cast-rail entries; a person who does both appears once with both roles.
+    /// Up to two directors and two writers as cast-rail entries; a person who does both appears once with both roles, opening
+    /// the titles of the first credit the server names them by.
     package var crew: [PlexRole] {
         var order = [String]()
         var roles = [String: [String]]()
-        let directors = item.directors.prefix(Self.crewLimit).map { ($0, String(localized: "Director", comment: "Crew role label for a film or episode director")) }
-        let writers = item.writers.prefix(Self.crewLimit).map { ($0, String(localized: "Writer", comment: "Crew role label for a writer")) }
-        for (name, role) in directors + writers {
-            if roles[name] == nil { order.append(name) }
-            roles[name, default: []].append(role)
+        var tags = [String: PlexTag]()
+        let directors = (item.Director ?? []).prefix(Self.crewLimit).map { ($0, String(localized: "Director", comment: "Crew role label for a film or episode director")) }
+        let writers = (item.Writer ?? []).prefix(Self.crewLimit).map { ($0, String(localized: "Writer", comment: "Crew role label for a writer")) }
+        for (tag, role) in directors + writers {
+            if roles[tag.tag] == nil {
+                order.append(tag.tag)
+                tags[tag.tag] = tag
+            }
+            roles[tag.tag, default: []].append(role)
         }
-        return order.map { PlexRole(id: nil, tag: $0, role: roles[$0]?.joined(separator: ", "), thumb: nil) }
+        return order.map { name in
+            let tag = tags[name]
+            return PlexRole(id: tag?.id, tag: name, role: roles[name]?.joined(separator: ", "), thumb: tag?.thumb, tagKey: tag?.tagKey, filter: tag?.filter)
+        }
+    }
+
+    /// The title a person's page names the cast it came from after: an episode's show, else the title itself.
+    package var personContextTitle: String {
+        isEpisode ? item.grandparentTitle ?? item.title : item.title
     }
 
     /// Crew first, then up to twenty cast, without the same person twice.

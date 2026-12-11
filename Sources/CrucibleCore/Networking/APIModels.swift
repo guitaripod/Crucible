@@ -706,20 +706,6 @@ package struct PlexMarker: Decodable, Sendable {
     }
 }
 
-package struct PlexRole: Decodable, Sendable, Hashable {
-    package let id: Int?
-    package let tag: String?
-    package let role: String?
-    package let thumb: String?
-
-    package init(id: Int?, tag: String?, role: String?, thumb: String?) {
-        self.id = id
-        self.tag = tag
-        self.role = role
-        self.thumb = thumb
-    }
-}
-
 package struct PlexExtras: Decodable, Sendable {
     package let Metadata: [PlexMetadata]?
 }
@@ -887,10 +873,6 @@ package struct PlexPart: Decodable, Sendable {
         case id, key, file, size, duration, indexes
         case Stream
     }
-}
-
-package struct PlexTag: Decodable, Sendable {
-    package let tag: String
 }
 
 /// One external id of an item, such as `tvdb://295068`.
