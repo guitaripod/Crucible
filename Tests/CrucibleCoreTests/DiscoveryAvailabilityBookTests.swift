@@ -12,10 +12,24 @@ struct DiscoveryAvailabilityBookTests {
     private final class SeerrReplies: @unchecked Sendable {
         private let lock = NSLock()
         private var status = 5
+        private var held = false
+        private var reached = false
 
         var movieStatus: Int {
             get { lock.withLock { status } }
             set { lock.withLock { status = newValue } }
+        }
+
+        /// Keeps the movie's answer back until it is let go, so a test can act while the lookup is on its way.
+        var holding: Bool {
+            get { lock.withLock { held } }
+            set { lock.withLock { held = newValue } }
+        }
+
+        /// Whether the movie was asked for since the test began.
+        var asked: Bool {
+            get { lock.withLock { reached } }
+            set { lock.withLock { reached = newValue } }
         }
 
         func movie() -> String {
@@ -41,7 +55,10 @@ struct DiscoveryAvailabilityBookTests {
                 let path = request.url?.path ?? ""
                 let body: String
                 switch path {
-                case "/api/v1/movie/38": body = replies.movie()
+                case "/api/v1/movie/38":
+                    replies.asked = true
+                    while replies.holding { await Task.yield() }
+                    body = replies.movie()
                 case "/api/v1/auth/me": body = #"{"id": 1, "displayName": "Test", "permissions": 2}"#
                 default:
                     let response = HTTPURLResponse(url: request.url!, statusCode: 404, httpVersion: "HTTP/1.1", headerFields: nil)!
@@ -128,5 +145,22 @@ struct DiscoveryAvailabilityBookTests {
         let fresh = await world.book.availability(for: world.item, api: world.api, fresh: true)
         #expect(fresh == .onServer(ratingKey: "9345"))
         #expect(world.book.cached(for: world.item) == .onServer(ratingKey: "9345"))
+    }
+
+    @Test func anAnswerOvertakenByAnInvalidationIsNotKept() async {
+        let world = await Book()
+        world.replyWithTheMovie()
+        world.replies.movieStatus = 2
+        world.replies.holding = true
+        let book = world.book
+        let item = world.item
+        let api = world.api
+        let overtaken = Task { await book.availability(for: item, api: api) }
+        while !world.replies.asked { await Task.yield() }
+        book.invalidate(item)
+        world.replies.movieStatus = 5
+        world.replies.holding = false
+        _ = await overtaken.value
+        #expect(book.cached(for: item) == nil)
     }
 }

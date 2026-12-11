@@ -73,16 +73,16 @@ package final class DiscoveryAvailabilityBook {
 
     /// Where `item` stands, from the cache while fresh, else answered by Seerr or the Plex server. Never throws. A `fresh`
     /// ask skips both caches, asks Seerr title by title with its own refresh, and confirms with the server any title Seerr
-    /// does not name a rating key for, which is what a tap on a card deciding which page to open needs.
+    /// does not name a rating key for, which is what a tap on a card deciding which page to open needs. Only the lookup still
+    /// registered for the title when it answers is kept: one overtaken by an invalidation, a forget or a fresher ask is not.
     package func availability(for item: DiscoveryItem, api: APIClient, fresh: Bool = false) async -> DiscoveryAvailability {
         let key = Self.key(for: item)
         if !fresh, let entry = states[key], Date().timeIntervalSince(entry.at) < entry.lifetime { return entry.value }
         if !fresh, let running = tasks[key] { return await running.value.0 }
-        let started = generation
         let task = Task { await self.resolve(item, api: api, fresh: fresh) }
         tasks[key] = task
         let answer = await task.value
-        if started == generation {
+        if tasks[key] == task {
             tasks[key] = nil
             states[key] = (answer.0, Date(), answer.1)
         }
