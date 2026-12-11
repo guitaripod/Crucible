@@ -353,12 +353,11 @@ final class EpisodeRowView: View {
         let x = art.maxX + metrics.tv(36)
         let trailing = zoneRect(.watched).minX - metrics.tv(24)
         let width = max(trailing - x, metrics.tv(200))
+        let eyebrow = eyebrowLayout(maxWidth: width / 2, scale: scale)
+        let eyebrowRoom = eyebrow.map { $0.size.width + metrics.tv(20) } ?? 0
         var lines: [(TextLayout, Color, Float)] = []
-        if let eyebrow = item.eyebrow, !eyebrow.isEmpty {
-            lines.append((TextLayout(eyebrow.uppercased(), font: theme.type.eyebrow, maxWidth: width, maxLines: 1, scale: scale), palette.accentText,
-                          metrics.tv(6)))
-        }
-        lines.append((TextLayout(item.title, font: theme.type.headline, maxWidth: width, maxLines: 1, scale: scale), palette.label, metrics.tv(6)))
+        let title = TextLayout(item.title, font: theme.type.headline, maxWidth: width - eyebrowRoom, maxLines: 1, scale: scale)
+        lines.append((title, palette.label, metrics.tv(6)))
         if let subtitle = item.subtitle, !subtitle.isEmpty {
             lines.append((TextLayout(subtitle, font: theme.type.callout, maxWidth: width, maxLines: 1, scale: scale), palette.labelSecondary, metrics.tv(10)))
         }
@@ -370,10 +369,21 @@ final class EpisodeRowView: View {
         }
         let total = lines.reduce(0) { $0 + $1.0.size.height + $1.2 }
         var y = ((art.midY - total / 2) * scale).rounded() / scale
+        if let eyebrow {
+            let baseline = y + title.size.height - eyebrow.size.height - metrics.tv(4)
+            context.text(eyebrow, at: Point(x: x + title.size.width + metrics.tv(20), y: (baseline * scale).rounded() / scale), color: palette.accentText)
+        }
         for (layout, color, gap) in lines {
             context.text(layout, at: Point(x: x, y: y), color: color)
             y += layout.size.height + gap
         }
+    }
+
+    /// The row's eyebrow ("Up Next", "Continue"), set on the title's line so a row that carries one keeps the same lines
+    /// as every other row of the list.
+    private func eyebrowLayout(maxWidth: Float, scale: Float) -> TextLayout? {
+        guard let eyebrow = item.eyebrow, !eyebrow.isEmpty else { return nil }
+        return TextLayout(eyebrow.uppercased(), font: Theme.current.type.eyebrow, maxWidth: maxWidth, maxLines: 1, scale: scale)
     }
 
     /// The play button on the still and the watched and menu buttons at the row's end, shown under the pointer; the
