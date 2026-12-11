@@ -179,6 +179,7 @@ final class NavigationView: View {
 
     private func finish() {
         guard let outgoing else { return }
+        handFocus(from: outgoing)
         if screens.contains(where: { $0 === outgoing }) {
             outgoing.isHidden = true
         } else {
@@ -187,6 +188,15 @@ final class NavigationView: View {
         outgoing.alpha = 1
         outgoing.translation = .zero
         self.outgoing = nil
+    }
+
+    /// Focus still on the screen a transition leaves (the new one had nothing to focus when it came, as a page opened from a
+    /// link while it loads) goes to what the top screen prefers now, before the old one hides, instead of to whatever of
+    /// the new screen happens to sit nearest the view it held.
+    private func handFocus(from outgoing: ScreenView) {
+        guard let window, let focused = window.focusedView, focused.isDescendant(of: outgoing),
+              let top = screens.last, top !== outgoing else { return }
+        window.focus.focus(top, animated: false)
     }
 
     private func apply() {
