@@ -585,7 +585,7 @@ final class DiscoverRequestScreen: SettingsScaffold {
 /// A title's poster in the request sheet's icon well: a portrait picture centred in the square, cropped to fill its own
 /// frame rather than the well's, with the panel's surface showing beside it.
 @MainActor
-private final class DiscoverRequestPoster: View {
+final class DiscoverRequestPoster: View {
     private let artwork = ArtworkView()
 
     var source: ArtworkSource? {

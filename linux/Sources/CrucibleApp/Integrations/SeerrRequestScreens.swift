@@ -208,6 +208,7 @@ final class SeerrRequestScreen: SettingsScaffold {
         self.missing = missing
         panel = ContextPanel(content: .init(symbol: "plus.circle", title: item.title))
         super.init(title: SeerrCopy.request)
+        if let poster = item.thumb { panel.wellView = DiscoverRequestPoster(source: .path(poster, .poster)) }
         installContext(panel)
         render()
         load()
