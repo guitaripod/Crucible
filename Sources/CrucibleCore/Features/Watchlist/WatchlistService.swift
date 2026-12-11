@@ -7,7 +7,7 @@ package enum WatchlistService {
 
     /// Everything on the watchlist, newest first as the account lists it.
     package static func items(token: String) async throws -> [PlexMetadata] {
-        let token = plexTV(token)
+        let token = accountToken(token)
         var all: [PlexMetadata] = []
         var start = 0
         while true {
@@ -42,15 +42,15 @@ package enum WatchlistService {
     package static let changedGuidKey = "guid"
     package static let changedAddedKey = "added"
 
-    /// The watchlist belongs to whoever is watching: a Home profile's lives behind its own plex.tv token, not the server token
-    /// screens hold.
-    private static func plexTV(_ token: String) -> String {
+    /// The plex.tv token whose watchlist a screen holding `token` reads and writes: the watchlist belongs to whoever is
+    /// watching, and a Home profile's lives behind its own plex.tv token, not the server token screens hold.
+    package static func accountToken(_ token: String) -> String {
         HomeProfiles.activePlexTVToken ?? token
     }
 
     private static func change(_ endpoint: PlexEndpoint, token: String) async throws {
         do {
-            try await APIClient.plexTVRequestVoid(endpoint, token: plexTV(token))
+            try await APIClient.plexTVRequestVoid(endpoint, token: accountToken(token))
         } catch {
             MidgarLog.error("Watchlist change failed: \(error.localizedDescription)", category: .networking)
             throw error
@@ -97,14 +97,23 @@ package enum WatchlistService {
 }
 
 /// Which titles are on the watchlist, kept for a couple of minutes so every menu that opens does not ask the account again,
-/// and corrected the moment a title goes on or comes off it.
+/// and corrected the moment a title goes on or comes off it. What is kept belongs to the account that asked: a Home profile
+/// switch or a sign-in as someone else asks again rather than showing the last viewer's list.
 package actor WatchlistBook {
     package static let shared = WatchlistBook()
 
+    private var owner: String?
     private var guids: Set<String>?
     private var loadedAt = Date.distantPast
-    private var loading: Task<Set<String>?, Never>?
+    private var loading: (owner: String, task: Task<Set<String>?, Never>)?
+    /// Changes made while a read was on its way, laid over its answer, which the account may have given before them.
+    private var edits: [String: Bool] = [:]
     private let lifetime: TimeInterval = 120
+    private let load: @Sendable (String) async -> Set<String>?
+
+    package init(load: @escaping @Sendable (String) async -> Set<String>? = WatchlistBook.listed(token:)) {
+        self.load = load
+    }
 
     /// Whether `guid` is on the watchlist; nil while the account cannot be reached.
     package func contains(_ guid: String, token: String) async -> Bool? {
@@ -114,24 +123,34 @@ package actor WatchlistBook {
 
     /// Every title on the watchlist, asked once while screens ask together and kept for `lifetime`.
     package func all(token: String) async -> Set<String>? {
+        let owner = WatchlistService.accountToken(token)
+        adopt(owner)
         if let guids, Date().timeIntervalSince(loadedAt) < lifetime { return guids }
-        if let loading { return await loading.value }
-        let task = Task<Set<String>?, Never> {
-            let items = try? await WatchlistService.items(token: token)
-            return items.map { Set($0.compactMap(\.guid)) }
+        let task: Task<Set<String>?, Never>
+        if let loading, loading.owner == owner {
+            task = loading.task
+        } else {
+            let load = load
+            task = Task { await load(token) }
+            loading = (owner, task)
+            edits = [:]
         }
-        loading = task
         let loaded = await task.value
-        loading = nil
-        if let loaded {
-            guids = loaded
-            loadedAt = Date()
+        if loading?.task == task {
+            loading = nil
+            if let loaded, self.owner == owner {
+                guids = applyingEdits(to: loaded)
+                loadedAt = Date()
+            }
+            edits = [:]
         }
-        return loaded ?? guids
+        guard self.owner == owner else { return loaded }
+        return guids ?? loaded
     }
 
     /// What a change just made, so a menu opened next already knows.
     package func setListed(_ listed: Bool, guid: String) {
+        if loading != nil { edits[guid] = listed }
         guard var guids else { return }
         if listed {
             guids.insert(guid)
@@ -145,6 +164,30 @@ package actor WatchlistBook {
     package func invalidate() {
         guids = nil
         loadedAt = .distantPast
+    }
+
+    /// Forgets the list kept for another account.
+    private func adopt(_ owner: String) {
+        guard owner != self.owner else { return }
+        self.owner = owner
+        guids = nil
+        loadedAt = .distantPast
+        edits = [:]
+    }
+
+    private func applyingEdits(to loaded: Set<String>) -> Set<String> {
+        var result = loaded
+        for (guid, listed) in edits {
+            if listed { result.insert(guid) } else { result.remove(guid) }
+        }
+        return result
+    }
+
+    /// The account's watchlist as guids, or nil when it cannot be read.
+    @Sendable
+    package static func listed(token: String) async -> Set<String>? {
+        guard let items = try? await WatchlistService.items(token: token) else { return nil }
+        return Set(items.compactMap(\.guid))
     }
 }
 
