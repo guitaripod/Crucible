@@ -9,6 +9,8 @@ import CrucibleDesign
 /// One title as a Discover card draws it: its poster, its place on Trakt's chart, where it stands on the viewer's server and
 /// the way to ask for it without leaving the feed.
 struct DiscoveryCardConfiguration: UIContentConfiguration, Hashable {
+    /// Whether a finger or pointer holds the card down.
+    var isPressed = false
     var item: DiscoveryItem
     var availability: DiscoveryAvailability
     var rank: Int?
@@ -62,7 +64,9 @@ struct DiscoveryCardConfiguration: UIContentConfiguration, Hashable {
     }
 
     func updated(for state: UIConfigurationState) -> DiscoveryCardConfiguration {
-        self
+        var updated = self
+        updated.isPressed = state.isPressed
+        return updated
     }
 }
 
@@ -287,6 +291,7 @@ final class DiscoveryCardContentView: UIView, UIContentView {
 
     private func apply() {
         guard let config = configuration as? DiscoveryCardConfiguration else { return }
+        cardView.showsPress(config.isPressed)
         onQuickRequest = config.onQuickRequest
         shapeCard(config.artworkAspect)
 

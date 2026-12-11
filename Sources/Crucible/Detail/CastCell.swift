@@ -3,6 +3,8 @@ import CrucibleDesign
 import UIKit
 
 struct CastContentConfiguration: UIContentConfiguration, Hashable {
+    /// Whether a finger or pointer holds the card down.
+    var isPressed = false
     var thumbPath: String?
     var name: String = ""
     var role: String?
@@ -12,7 +14,9 @@ struct CastContentConfiguration: UIContentConfiguration, Hashable {
     }
 
     func updated(for state: UIConfigurationState) -> CastContentConfiguration {
-        self
+        var updated = self
+        updated.isPressed = state.isPressed
+        return updated
     }
 }
 
@@ -50,6 +54,7 @@ final class CastContentView: UIView, UIContentView {
     private func setupViews() {
         let size = Self.avatarSize
         avatar.layer.cornerRadius = size / 2
+        avatar.hoverStyle = UIHoverStyle(effect: .lift, shape: .capsule)
         avatar.layer.borderWidth = 1
         avatar.layer.borderColor = Theme.Color.artHairline.cgColor
         avatar.clipsToBounds = true
@@ -121,6 +126,7 @@ final class CastContentView: UIView, UIContentView {
 
     private func apply() {
         guard let config = configuration as? CastContentConfiguration else { return }
+        avatar.showsPress(config.isPressed)
         nameLabel.text = config.name
         roleLabel.text = config.role
         roleLabel.isHidden = (config.role ?? "").isEmpty

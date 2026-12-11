@@ -78,6 +78,8 @@ final class DiscoveryTranslationContentView: UIView, UIContentView {
 
 /// One source's score: its brand, its number and its votes.
 struct DiscoveryScoreConfiguration: UIContentConfiguration {
+    /// Whether a finger or pointer holds the card down.
+    var isPressed = false
     var score: TraktScore
     var highlightsDistribution: Bool
 
@@ -91,7 +93,9 @@ struct DiscoveryScoreConfiguration: UIContentConfiguration {
     }
 
     func updated(for state: UIConfigurationState) -> DiscoveryScoreConfiguration {
-        self
+        var updated = self
+        updated.isPressed = state.isPressed
+        return updated
     }
 }
 
@@ -111,6 +115,7 @@ final class DiscoveryScoreContentView: UIView, UIContentView {
         preferContentHeight()
         card.backgroundColor = Theme.Color.surface
         card.layer.cornerRadius = Theme.Radius.m
+        card.liftsOnHover(cornerRadius: Theme.Radius.m)
         card.layer.cornerCurve = .continuous
         card.layer.borderWidth = 1
         card.layer.borderColor = Theme.Color.separator.cgColor
@@ -157,6 +162,7 @@ final class DiscoveryScoreContentView: UIView, UIContentView {
 
     private func apply() {
         guard let configuration = configuration as? DiscoveryScoreConfiguration else { return }
+        card.showsPress(configuration.isPressed)
         let score = configuration.score
         markView.image = BrandMark(score: score).image
         markView.isHidden = markView.image == nil
@@ -283,6 +289,8 @@ final class DiscoveryDistributionViewController: UIViewController {
 
 /// A person of a title's cast: their headshot, their name and the part they play.
 struct DiscoveryCastConfiguration: UIContentConfiguration {
+    /// Whether a finger or pointer holds the card down.
+    var isPressed = false
     var member: DiscoveryCastMember
 
     func makeContentView() -> UIView & UIContentView {
@@ -290,7 +298,9 @@ struct DiscoveryCastConfiguration: UIContentConfiguration {
     }
 
     func updated(for state: UIConfigurationState) -> DiscoveryCastConfiguration {
-        self
+        var updated = self
+        updated.isPressed = state.isPressed
+        return updated
     }
 }
 
@@ -313,6 +323,7 @@ final class DiscoveryCastContentView: UIView, UIContentView {
         headshot.contentMode = .scaleAspectFill
         headshot.clipsToBounds = true
         headshot.layer.cornerRadius = 32
+        headshot.hoverStyle = UIHoverStyle(effect: .lift, shape: .capsule)
         headshot.layer.cornerCurve = .continuous
         headshot.backgroundColor = Theme.Color.surfaceRaised
         headshot.translatesAutoresizingMaskIntoConstraints = false
@@ -365,6 +376,7 @@ final class DiscoveryCastContentView: UIView, UIContentView {
 
     private func apply() {
         guard let configuration = configuration as? DiscoveryCastConfiguration else { return }
+        headshot.showsPress(configuration.isPressed)
         let member = configuration.member
         nameLabel.text = member.name
         characterLabel.text = member.character
@@ -391,6 +403,8 @@ final class DiscoveryCastContentView: UIView, UIContentView {
 
 /// One service a title streams on, with its mark and the way to open it.
 struct DiscoveryWatchConfiguration: UIContentConfiguration {
+    /// Whether a finger or pointer holds the card down.
+    var isPressed = false
     var watch: DiscoveryWatch
 
     func makeContentView() -> UIView & UIContentView {
@@ -398,7 +412,9 @@ struct DiscoveryWatchConfiguration: UIContentConfiguration {
     }
 
     func updated(for state: UIConfigurationState) -> DiscoveryWatchConfiguration {
-        self
+        var updated = self
+        updated.isPressed = state.isPressed
+        return updated
     }
 }
 
@@ -422,6 +438,7 @@ final class DiscoveryWatchContentView: UIView, UIContentView {
         preferContentHeight()
         card.backgroundColor = Theme.Color.surface
         card.layer.cornerRadius = Theme.Radius.s
+        card.liftsOnHover(cornerRadius: Theme.Radius.s)
         card.layer.cornerCurve = .continuous
         card.layer.borderWidth = 1
         card.layer.borderColor = Theme.Color.separator.cgColor
@@ -500,6 +517,7 @@ final class DiscoveryWatchContentView: UIView, UIContentView {
 
     private func apply() {
         guard let configuration = configuration as? DiscoveryWatchConfiguration else { return }
+        card.showsPress(configuration.isPressed)
         nameLabel.text = configuration.watch.source
         chevron.isHidden = configuration.watch.url == nil
         openLabel.isHidden = configuration.watch.url == nil

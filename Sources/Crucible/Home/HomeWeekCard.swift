@@ -4,6 +4,8 @@ import CrucibleDesign
 
 /// The "This week" watch-time card: total, change against last week and seven daily bars.
 struct HomeWeekConfiguration: UIContentConfiguration, Hashable {
+    /// Whether a finger or pointer holds the card down.
+    var isPressed = false
     var model: HomeWeekCardModel?
 
     func makeContentView() -> UIView & UIContentView {
@@ -11,7 +13,9 @@ struct HomeWeekConfiguration: UIContentConfiguration, Hashable {
     }
 
     func updated(for state: UIConfigurationState) -> HomeWeekConfiguration {
-        self
+        var updated = self
+        updated.isPressed = state.isPressed
+        return updated
     }
 }
 
@@ -49,6 +53,7 @@ final class HomeWeekContentView: UIView, UIContentView {
     private func setupViews() {
         cardView.backgroundColor = Theme.Color.surface
         cardView.layer.cornerRadius = 20
+        cardView.liftsOnHover(cornerRadius: 20)
         cardView.layer.cornerCurve = .continuous
         cardView.layer.borderWidth = 1
         applyBorderColor()
@@ -131,6 +136,7 @@ final class HomeWeekContentView: UIView, UIContentView {
 
     private func apply() {
         guard let config = configuration as? HomeWeekConfiguration, let model = config.model else { return }
+        cardView.showsPress(config.isPressed)
         totalLabel.text = model.total
         deltaLabel.text = model.delta
         deltaLabel.isHidden = model.delta == nil

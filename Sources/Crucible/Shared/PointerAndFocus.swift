@@ -20,6 +20,24 @@ extension UIView {
     }
 }
 
+extension UIView {
+    /// Sinks the view a touch while a finger or pointer holds it and springs it back on release, the quiet sign that a card
+    /// answers taps; under Reduce Motion it stays still.
+    func showsPress(_ pressed: Bool) {
+        let target = pressed && !UIAccessibility.isReduceMotionEnabled ? CGAffineTransform(scaleX: 0.96, y: 0.96) : .identity
+        guard transform != target else { return }
+        UIView.animate(springDuration: pressed ? 0.18 : 0.42, bounce: pressed ? 0 : 0.45, initialSpringVelocity: 0, delay: 0,
+                       options: [.allowUserInteraction, .beginFromCurrentState]) {
+            self.transform = target
+        }
+    }
+}
+
+extension UIConfigurationState {
+    /// Whether a finger or pointer is holding down the cell this state belongs to.
+    var isPressed: Bool { (self as? UICellConfigurationState)?.isHighlighted ?? false }
+}
+
 extension UICollectionView {
     /// Lets a hardware keyboard move through the cells with the arrow and Tab keys and open one with Return or Space, coming back to the
     /// cell it left.

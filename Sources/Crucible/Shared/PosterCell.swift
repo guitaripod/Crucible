@@ -6,6 +6,8 @@ import CrucibleDesign
 /// Overlay chrome is limited to state badges (unwatched dot or count, progress, downloaded) so the artwork
 /// stays legible.
 struct PosterContentConfiguration: UIContentConfiguration, Hashable {
+    /// Whether a finger or pointer holds the card down.
+    var isPressed = false
     var posterPath: String?
     /// Artwork from outside the Plex server (a title only Seerr knows), loaded as is.
     var posterURL: URL?
@@ -72,6 +74,7 @@ struct PosterContentConfiguration: UIContentConfiguration, Hashable {
     func updated(for state: UIConfigurationState) -> PosterContentConfiguration {
         guard let cell = state as? UICellConfigurationState else { return self }
         var updated = self
+        updated.isPressed = cell.isHighlighted
         guard isPickable else {
             if cell.isEditing {
                 updated.isDimmed = true
@@ -304,6 +307,7 @@ final class PosterContentView: UIView, UIContentView {
 
     private func apply() {
         guard let config = configuration as? PosterContentConfiguration else { return }
+        cardView.showsPress(config.isPressed)
         onQuickPlay = config.onQuickPlay
         shapeCard(config.artworkAspect)
 

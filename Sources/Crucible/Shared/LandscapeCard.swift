@@ -3,6 +3,8 @@ import CrucibleDesign
 
 /// A 16:9 backdrop card with its caption underneath, used for Continue Watching and episode rails.
 struct LandscapeContentConfiguration: UIContentConfiguration, Hashable {
+    /// Whether a finger or pointer holds the card down.
+    var isPressed = false
     var imagePath: String?
     var title: String = ""
     var subtitle: String?
@@ -17,7 +19,9 @@ struct LandscapeContentConfiguration: UIContentConfiguration, Hashable {
     }
 
     func updated(for state: UIConfigurationState) -> LandscapeContentConfiguration {
-        self
+        var updated = self
+        updated.isPressed = state.isPressed
+        return updated
     }
 }
 
@@ -186,6 +190,7 @@ final class LandscapeContentView: UIView, UIContentView {
 
     private func apply() {
         guard let config = configuration as? LandscapeContentConfiguration else { return }
+        cardView.showsPress(config.isPressed)
         titleLabel.text = config.title
         subtitleLabel.text = config.subtitle
         subtitleLabel.isHidden = (config.subtitle ?? "").isEmpty

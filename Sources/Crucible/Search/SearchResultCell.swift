@@ -35,13 +35,10 @@ enum SearchDownloadState: Hashable {
 }
 
 enum SearchCellEffects {
-    /// Scales a cell down slightly while it is pressed, unless Reduce Motion is on.
+    /// Sinks a cell slightly while it is pressed, as every tappable card does, unless Reduce Motion is on.
     @MainActor static func installPressEffect(on cell: UICollectionViewCell) {
         cell.configurationUpdateHandler = { cell, state in
-            let pressed = state.isHighlighted && !UIAccessibility.isReduceMotionEnabled
-            UIView.animate(withDuration: 0.12, delay: 0, options: [.allowUserInteraction, .beginFromCurrentState]) {
-                cell.contentView.transform = pressed ? CGAffineTransform(scaleX: 0.97, y: 0.97) : .identity
-            }
+            cell.contentView.showsPress(state.isHighlighted)
         }
     }
 }

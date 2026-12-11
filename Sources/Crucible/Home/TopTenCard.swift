@@ -5,6 +5,8 @@ import CrucibleDesign
 /// A place on Top 10 on Your Server: the rank as a tall outlined numeral with the title's poster standing over its trailing
 /// side, captioned with who watched it and how much this week, and its move since the week before in the poster's corner.
 struct TopTenCardConfiguration: UIContentConfiguration, Hashable {
+    /// Whether a finger or pointer holds the card down.
+    var isPressed = false
     var rank = 1
     var poster = PosterContentConfiguration()
     var spokenLabel = ""
@@ -14,7 +16,9 @@ struct TopTenCardConfiguration: UIContentConfiguration, Hashable {
     }
 
     func updated(for state: UIConfigurationState) -> TopTenCardConfiguration {
-        self
+        var updated = self
+        updated.isPressed = state.isPressed
+        return updated
     }
 }
 
@@ -74,6 +78,7 @@ final class TopTenCardView: UIView, UIContentView {
 
     private func apply() {
         guard let config = configuration as? TopTenCardConfiguration else { return }
+        posterView.showsPress(config.isPressed)
         numeral.rank = config.rank
         posterView.configuration = config.poster
         accessibilityLabel = config.spokenLabel

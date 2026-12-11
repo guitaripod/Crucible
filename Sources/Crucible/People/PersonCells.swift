@@ -5,6 +5,8 @@ import CrucibleDesign
 /// One filmography row: the title's still, its name, the character or job, the year and whether the server has it, read
 /// as one sentence.
 struct PersonCreditRowConfiguration: UIContentConfiguration, Hashable {
+    /// Whether a finger or pointer holds the card down.
+    var isPressed = false
     var imagePath: String?
     var title = ""
     var role: String?
@@ -19,7 +21,9 @@ struct PersonCreditRowConfiguration: UIContentConfiguration, Hashable {
     }
 
     func updated(for state: UIConfigurationState) -> PersonCreditRowConfiguration {
-        self
+        var updated = self
+        updated.isPressed = state.isPressed
+        return updated
     }
 
     init(card: PersonCreditCard) {
@@ -43,6 +47,8 @@ final class PersonCreditRowView: UIView, UIContentView {
 
     private static let imageSize = CGSize(width: 112, height: 63)
     private let still = UIImageView()
+    /// The rounded frame around the still, which sinks while the row is held.
+    private weak var stillFrame: UIView?
     private let placeholder = UIImageView()
     private let progressBar = ProgressBar()
     private let titleLabel = UILabel()
@@ -67,6 +73,8 @@ final class PersonCreditRowView: UIView, UIContentView {
 
     private func setupViews() {
         let frame = UIView()
+        stillFrame = frame
+        frame.liftsOnHover(cornerRadius: Theme.Radius.xs)
         frame.backgroundColor = Theme.Color.surfaceRaised
         frame.layer.cornerRadius = Theme.Radius.xs
         frame.layer.cornerCurve = .continuous
@@ -138,6 +146,7 @@ final class PersonCreditRowView: UIView, UIContentView {
 
     private func apply() {
         guard let config = configuration as? PersonCreditRowConfiguration else { return }
+        stillFrame?.showsPress(config.isPressed)
         titleLabel.text = config.title
         roleLabel.text = config.role
         roleLabel.isHidden = config.role == nil
@@ -167,6 +176,8 @@ final class PersonCreditRowView: UIView, UIContentView {
 
 /// One of the person's photographs as a large rounded 3:4 card, opening full screen.
 struct PersonPortraitConfiguration: UIContentConfiguration, Hashable {
+    /// Whether a finger or pointer holds the card down.
+    var isPressed = false
     var path = ""
     var label = ""
 
@@ -175,7 +186,9 @@ struct PersonPortraitConfiguration: UIContentConfiguration, Hashable {
     }
 
     func updated(for state: UIConfigurationState) -> PersonPortraitConfiguration {
-        self
+        var updated = self
+        updated.isPressed = state.isPressed
+        return updated
     }
 }
 
@@ -220,6 +233,7 @@ final class PersonPortraitView: UIView, UIContentView {
 
     private func apply() {
         guard let config = configuration as? PersonPortraitConfiguration else { return }
+        imageView.showsPress(config.isPressed)
         accessibilityLabel = config.label
         guard config.path != shownPath else { return }
         shownPath = config.path
