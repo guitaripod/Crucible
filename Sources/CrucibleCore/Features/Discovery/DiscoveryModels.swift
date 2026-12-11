@@ -359,6 +359,18 @@ package struct DiscoveryFeed: Sendable {
     }
 
     package var isEmpty: Bool { shelves.isEmpty }
+
+    /// The feed as Not Interested leaves it: `item` gone from the For You shelf, and the shelf itself gone once fewer than
+    /// `minimum` titles are left to fill a rail. The charts keep the title, since hiding a recommendation does not touch them.
+    package func dismissing(_ item: DiscoveryItem, minimum: Int = DiscoveryStore.shelfMinimum) -> DiscoveryFeed {
+        let kept = shelves.compactMap { shelf -> DiscoveryShelf? in
+            guard shelf.kind == .recommendations else { return shelf }
+            let entries = shelf.entries.filter { $0.item.id != item.id }
+            guard entries.count >= minimum else { return nil }
+            return DiscoveryShelf(kind: shelf.kind, title: shelf.title, subtitle: shelf.subtitle, entries: entries)
+        }
+        return DiscoveryFeed(kind: kind, shelves: kept, generatedAt: generatedAt)
+    }
 }
 
 /// One person in a title's cast, with the headshot Trakt carries for them.

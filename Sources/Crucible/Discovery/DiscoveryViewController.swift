@@ -11,7 +11,7 @@ final class DiscoveryViewController: UICollectionViewController {
     var kind: DiscoveryKind = .movie
     private var filters = DiscoveryFilters()
     var feed: DiscoveryFeed?
-    private var caches: [DiscoveryKind: DiscoveryCachedFeed] = [:]
+    var caches: [DiscoveryKind: DiscoveryCachedFeed] = [:]
     private var options: [DiscoveryKind: DiscoveryOptions] = [:]
     var cards: [DiscoveryCardKey: DiscoveryEntry] = [:]
     private var shelves: [String: DiscoveryShelf] = [:]
@@ -513,7 +513,7 @@ final class DiscoveryViewController: UICollectionViewController {
         !(options.genres.isEmpty && options.languages.isEmpty && options.countries.isEmpty && options.networks.isEmpty)
     }
 
-    private func applyFeed(_ newFeed: DiscoveryFeed, animated: Bool) {
+    func applyFeed(_ newFeed: DiscoveryFeed, animated: Bool) {
         let hadFeed = feed != nil
         feed = newFeed
         buildLookups(newFeed)
@@ -894,26 +894,6 @@ final class DiscoveryViewController: UICollectionViewController {
     private func scrollToTop() {
         guard collectionView.numberOfSections > 0 else { return }
         collectionView.setContentOffset(CGPoint(x: 0, y: -collectionView.adjustedContentInset.top), animated: false)
-    }
-
-    private func notInterestedAction(for item: DiscoveryItem) -> UIAction {
-        UIAction(title: DiscoveryCopy.notInterested, image: UIImage(systemName: "eye.slash"), attributes: .destructive) { [weak self] _ in
-            self?.hide(item)
-        }
-    }
-
-    private func hide(_ item: DiscoveryItem) {
-        Task { [weak self] in
-            do {
-                try await DiscoveryStore.shared.notInterested(item)
-                guard let self else { return }
-                self.caches.removeAll()
-                self.load(force: true)
-            } catch {
-                if error is CancellationError { return }
-                self?.presentTraktMessage(error.localizedDescription)
-            }
-        }
     }
 
     private func card(at indexPath: IndexPath) -> (shelf: DiscoveryShelf, entry: DiscoveryEntry)? {

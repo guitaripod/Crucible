@@ -23,7 +23,7 @@ package final class DiscoveryStore {
 
     /// How many titles a shelf keeps, and the fewest it may keep before it is left out.
     package static let shelfLimit = 24
-    package static let shelfMinimum = 4
+    nonisolated package static let shelfMinimum = 4
 
     /// How much of the watchlist is read to answer whether a title is on it.
     static let watchlistPages = 3
@@ -488,7 +488,7 @@ package final class DiscoveryStore {
         try await client.sendVoid(.discovery(.notInterested(item.kind, id: id)))
         MidgarLog.notice("Trakt recommendation dismissed for \(item.id)", category: .trakt)
         generation += 1
-        feeds = [:]
+        feeds = feeds.mapValues { ($0.feed.dismissing(item), $0.at) }
         NotificationCenter.default.post(name: .discoveryChanged, object: item)
     }
 

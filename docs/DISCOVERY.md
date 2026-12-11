@@ -14,7 +14,7 @@ Below it, shelves in this order, each hidden when it has fewer than four titles 
 
 | Shelf | Trakt route | Note |
 | --- | --- | --- |
-| For You | `/recommendations/movies\|shows` | Personal; hide with **Not Interested** |
+| For You | `/recommendations/movies\|shows` | Personal; hide with **Not Interested**, which takes the card off at once and leaves the rest of the feed where it is |
 | Trending This Week | `/movies\|shows/trending` | watchers count |
 | Popular Now | `/movies\|shows/popular` | |
 | The Hot List | `/movies\|shows/hot` | Trakt's hotness |

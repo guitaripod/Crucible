@@ -214,6 +214,33 @@ final class DiscoveryTests: XCTestCase {
     func testDiscoverFiltersAndShows() {
         let app = enterDemo()
         connectTrakt(app)
+    func testNotInterestedTakesTheCardOffForYouInPlace() {
+        let app = enterDemo()
+        connectTrakt(app)
+        IOSTest.tab(app, "Discover").tap()
+        let feed = IOSTest.element(app, "discover.feed")
+        XCTAssertTrue(feed.waitForExistence(timeout: 30), "Discover never showed its feed")
+        let firstPick = feed.cells.element(boundBy: 2)
+        XCTAssertTrue(IOSTest.wait(for: firstPick, "exists == true", timeout: 40), "Discover never filled For You")
+        IOSTest.settle(2)
+        let named = NSPredicate(format: "label != ''")
+        let dismissed = firstPick.descendants(matching: .any).matching(named).firstMatch.label
+        XCTAssertFalse(dismissed.isEmpty, "the first For You card reads nothing")
+        firstPick.press(forDuration: 1.2)
+        let notInterested = app.buttons["Not Interested"].firstMatch
+        XCTAssertTrue(notInterested.waitForExistence(timeout: 10), "a For You card offers no Not Interested")
+        notInterested.tap()
+        let replaced = NSPredicate { _, _ in
+            feed.cells.element(boundBy: 2).descendants(matching: .any).matching(named).firstMatch.label != dismissed
+        }
+        let moved = XCTNSPredicateExpectation(predicate: replaced, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [moved], timeout: 3), .completed, "the dismissed title stayed first in For You")
+        XCTAssertTrue(feed.cells.element(boundBy: 1).exists, "the feed lost its hero while For You changed")
+        XCTAssertTrue(app.buttons["Request"].firstMatch.exists, "the feed redrew as skeletons")
+        IOSTest.settle(1)
+        IOSTest.capture("13-discover-not-interested", in: self)
+    }
+
         connectSeerr(app)
         IOSTest.tab(app, "Discover").tap()
         let feed = IOSTest.element(app, "discover.feed")

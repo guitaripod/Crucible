@@ -238,6 +238,10 @@ struct DiscoveryCopyTests {
 }
 
 struct DiscoveryFeedShapeTests {
+    private func entries(_ prefix: String, _ count: Int) -> [DiscoveryEntry] {
+        (1...count).map { DiscoveryEntry(item: DiscoveryItem(kind: .movie, ids: TraktIDs(trakt: $0), title: "\(prefix) \($0)")) }
+    }
+
     @Test func aShowsMetaLineNamesItsNetworkNotAnEpisodesLength() {
         let show = DiscoveryItem(kind: .show, title: "Stone & Sky", year: 2019, runtime: 54, network: "Meridian", genres: ["history"])
         #expect(show.metaLine == "2019 · Meridian · History")
@@ -245,5 +249,29 @@ struct DiscoveryFeedShapeTests {
         #expect(unnamed.metaLine == "2022 · Drama")
         let movie = DiscoveryItem(kind: .movie, title: "Copper Sky", year: 2019, runtime: 121, network: "Ignored", genres: ["western"])
         #expect(movie.metaLine == "2019 · 2h 1m · Western")
+    }
+
+    @Test func notInterestedTakesTheTitleOffForYouAndLeavesTheChartsAlone() {
+        let picks = entries("Pick", 5)
+        let dismissed = picks[2].item
+        let chart = [DiscoveryEntry(item: dismissed)] + entries("Chart", 4)
+        let feed = DiscoveryFeed(kind: .movie, shelves: [
+            DiscoveryShelf(kind: .chart(.trending), title: "Trending", subtitle: nil, entries: chart),
+            DiscoveryShelf(kind: .recommendations, title: "For You", subtitle: nil, entries: picks),
+        ])
+        let trimmed = feed.dismissing(dismissed)
+        #expect(trimmed.generatedAt == feed.generatedAt)
+        #expect(trimmed.shelves.map(\.id) == ["trending", "recommendations"])
+        #expect(trimmed.shelves[0].entries.map(\.id) == chart.map(\.id))
+        #expect(trimmed.shelves[1].entries.map(\.item.id) == picks.map(\.item.id).filter { $0 != dismissed.id })
+    }
+
+    @Test func aForYouShelfTooShortToFillARailLeavesTheFeed() {
+        let picks = entries("Pick", DiscoveryStore.shelfMinimum)
+        let feed = DiscoveryFeed(kind: .movie, shelves: [
+            DiscoveryShelf(kind: .recommendations, title: "For You", subtitle: nil, entries: picks),
+            DiscoveryShelf(kind: .chart(.popular), title: "Popular", subtitle: nil, entries: entries("Chart", 6)),
+        ])
+        #expect(feed.dismissing(picks[0].item).shelves.map(\.id) == ["popular"])
     }
 }
