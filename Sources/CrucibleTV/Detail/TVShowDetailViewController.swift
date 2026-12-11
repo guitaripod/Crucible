@@ -118,7 +118,10 @@ final class TVShowDetailViewController: TVDetailViewController {
         case .related(let id):
             if let related = relatedByID[id] { push(.related(related)) }
         case .person(let id):
-            if let person = person(withID: id) { TVNavigation.push(TVScreens.filmography(env, person: person), from: self) }
+            if let person = person(withID: id), let model {
+                let cast = MovieDetailModel(item: model.show).castAndCrew
+                TVNavigation.push(TVScreens.person(env, person: person, castmates: cast, fromTitle: model.show.title), from: self)
+            }
         default:
             break
         }
@@ -128,7 +131,7 @@ final class TVShowDetailViewController: TVDetailViewController {
         guard let index = Int(id.dropFirst("cast.".count)), let model else { return nil }
         let roles = MovieDetailModel(item: model.show).castAndCrew
         guard roles.indices.contains(index) else { return nil }
-        return PersonFilmography.canOpen(roles[index]) ? roles[index] : nil
+        return PersonSeed(role: roles[index]).canOpen ? roles[index] : nil
     }
 
     override func retryEpisodes() {

@@ -109,7 +109,9 @@ final class TVMediaDetailViewController: TVDetailViewController {
         case .extra(let id):
             if let extra = extrasByID[id], let title = model?.item { playExtra(extra, of: title) }
         case .person(let id):
-            if let person = person(withID: id) { TVNavigation.push(TVScreens.filmography(env, person: person), from: self) }
+            if let person = person(withID: id), let model {
+                TVNavigation.push(TVScreens.person(env, person: person, castmates: model.castAndCrew, fromTitle: model.personContextTitle), from: self)
+            }
         default:
             break
         }
@@ -237,7 +239,7 @@ final class TVMediaDetailViewController: TVDetailViewController {
 
     private func person(withID id: String) -> PlexRole? {
         guard let index = Int(id.dropFirst("cast.".count)), let roles = model?.castAndCrew, roles.indices.contains(index) else { return nil }
-        return PersonFilmography.canOpen(roles[index]) ? roles[index] : nil
+        return PersonSeed(role: roles[index]).canOpen ? roles[index] : nil
     }
 
     /// The languages last chosen on the episode's show, which the episode starts in.

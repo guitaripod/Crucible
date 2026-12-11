@@ -96,7 +96,7 @@ enum TVDetailMapping {
 
     static func people(_ roles: [PlexRole]) -> [TVDetailPerson] {
         roles.enumerated().map { index, role in
-            TVDetailPerson(id: "cast.\(index)", name: role.tag ?? "", role: role.role, photoPath: role.thumb, isOpenable: PersonFilmography.canOpen(role))
+            TVDetailPerson(id: "cast.\(index)", name: role.tag ?? "", role: role.role, photoPath: role.thumb, isOpenable: PersonSeed(role: role).canOpen)
         }
     }
 
