@@ -444,6 +444,7 @@ struct WatchlistTests {
         #expect(WatchlistService.discoverKey(fromGuid: "plex://") == nil)
     }
 
+    /// Reads and writes live on the discover host that answers them: the metadata host flags both writes with a bare 404.
     @Test func watchlistRequestsUseThePlexTVPathsAndVerbs() throws {
         let list = try PlexEndpoint.watchlist(start: 100, size: 50).urlRequest(baseURL: URL(string: "http://pms:32400")!, token: "t")
         #expect(list.url?.path == "/library/sections/watchlist/all")
@@ -456,7 +457,6 @@ struct WatchlistTests {
         let remove = try PlexEndpoint.removeFromWatchlist(guid: "plex://show/def").urlRequest(baseURL: URL(string: "http://pms:32400")!, token: "t")
         #expect(remove.url?.path == "/actions/removeFromWatchlist")
         #expect(remove.url?.query == "ratingKey=def")
-        // Writes live on the host that answers them: the metadata host flags both with a bare 404.
         #expect(list.url?.host == PlexTVHost.discover.host)
         #expect(add.url?.host == PlexTVHost.discover.host)
         #expect(remove.url?.host == PlexTVHost.discover.host)

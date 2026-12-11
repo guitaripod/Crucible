@@ -66,8 +66,7 @@ final class ArtworkSlot {
             return
         }
         guard let request = source.request(pixelWidth: pixelWidth, pixelHeight: pixelHeight) else {
-            // The app has not installed its pipeline yet: ask again next time rather than forget the picture.
-            if redraw { owner.setNeedsDisplay() }
+            awaitPipeline(redraw: redraw)
             return
         }
         if let resident = store.cached(request) {
@@ -90,6 +89,12 @@ final class ArtworkSlot {
             self.fade.set(1, animation: .timed(duration: Durations.fade, curve: .easeInOut))
             self.owner?.startAnimating()
         }
+    }
+
+    /// The app has not installed its image pipeline yet: the source is kept and the owner drawn again, so the next draw
+    /// asks for the picture rather than forgetting it.
+    private func awaitPipeline(redraw: Bool) {
+        if redraw { owner?.setNeedsDisplay() }
     }
 
     func cancel() {
