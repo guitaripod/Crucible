@@ -62,9 +62,10 @@ package struct ResumePoint: Codable, Sendable, Equatable {
     }
 
     /// The timeline position the server is told: the end of the item for a run that finished it, which ends
-    /// it in Continue Watching and counts it as watched whatever the server's completion rule is.
+    /// it in Continue Watching and counts it as watched whatever the server's completion rule is, and otherwise a
+    /// place held under the server's completion point (`CompletionReporting`), so it never finishes an item early.
     package var reportSecs: Double {
-        finished ? max(positionSecs, durationSecs) : positionSecs
+        finished ? max(positionSecs, durationSecs) : CompletionReporting.capped(positionSecs, durationSecs: durationSecs, creditsStartSecs: nil)
     }
 
     fileprivate var storageKey: String { Self.storageKey(server: server, ratingKey: ratingKey) }

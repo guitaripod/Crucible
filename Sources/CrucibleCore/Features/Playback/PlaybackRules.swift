@@ -1,11 +1,10 @@
 import Foundation
 
-/// When an item counts as watched: at least 92 percent played, or the playhead has reached the credits.
-/// Plex itself finishes an item at the earlier of its completion percentage and its first credits marker
-/// (the default of its "Video play completion behaviour"), so an episode the viewer watched into the
-/// credits is finished even when those credits begin before the percentage.
+/// When an item counts as watched: the playhead has reached the credits, or, for an item without credits
+/// markers, 95 percent played (a minute before the end of a half-hour episode, two and a half of a long one).
+/// The server is held to this rule (`CompletionReporting`), so its own 90 percent never finishes an item first.
 package enum WatchedRule {
-    package static let threshold = 0.92
+    package static let threshold = 0.95
 
     /// How close to the credits start an item counts as finished: a playhead two seconds short of them is
     /// the credits, not the last scene.
@@ -32,22 +31,31 @@ package enum WatchedRule {
     }
 }
 
-/// Where the player may place the server's playhead while an A-B loop repeats. Plex counts a play — a history row, a
-/// higher view count and its scrobble webhooks — from a `playing` report that reaches the point it finishes an item
-/// at (its played threshold, 90% by default, or the first credits marker, whichever comes first), not only from the
-/// stop that ends a session. A loop whose stretch reaches that point would therefore count a view on every pass, so
-/// the reports stay just below it while the loop runs. The stop sent when the player closes is never capped: a
-/// viewing that really reached the end still counts once.
-package enum LoopReporting {
+/// Where a timeline report may place the server's playhead. Plex counts a play (a history row, a higher view count and its
+/// scrobble webhooks) from any report that reaches the point it finishes an item at: its played threshold, 90% by default,
+/// or the first credits marker, whichever comes first. A long episode with no credits markers was therefore marked watched
+/// five minutes before its end. Crucible decides instead: until `WatchedRule` says the viewer finished, every report stays
+/// just under that point, and once it does the real position goes out. While an A-B loop repeats, every playing report
+/// stays under it, so a loop never counts a view on each pass.
+package enum CompletionReporting {
     /// The share of a title Plex finishes an item at, unless its server is set lower.
     package static let playedThreshold = 0.90
 
     /// How far under the point, in seconds, a report stays, so a rounding never lands on it.
     package static let margin = 1.0
 
-    /// The position to report for `positionSecs` while looping: below the item's played threshold and its first
-    /// credits marker, or the position itself when neither is known.
+    /// The position to report for `positionSecs`: the position itself once the viewer finished the item, else held under
+    /// the server's completion point.
     package static func position(_ positionSecs: Double, durationSecs: Double, creditsStartSecs: Double?) -> Double {
+        if WatchedRule.isFinished(positionSecs: positionSecs, durationSecs: durationSecs, creditsStartSecs: creditsStartSecs) {
+            return positionSecs
+        }
+        return capped(positionSecs, durationSecs: durationSecs, creditsStartSecs: creditsStartSecs)
+    }
+
+    /// `positionSecs` held below the item's played threshold and its first credits marker, or the position itself when
+    /// neither is known.
+    package static func capped(_ positionSecs: Double, durationSecs: Double, creditsStartSecs: Double?) -> Double {
         guard positionSecs.isFinite else { return positionSecs }
         var ceiling = Double.infinity
         if durationSecs > 0 { ceiling = durationSecs * playedThreshold - margin }

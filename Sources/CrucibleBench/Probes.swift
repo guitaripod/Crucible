@@ -193,11 +193,11 @@ enum Probes {
 
     private static let threshold = Probe(id: "watched.threshold", group: .watched, title: "past the threshold counts as watched, before it does not") {
         let duration = 2_400.0
-        if !WatchedRule.isWatched(positionMs: Int(2_208 * 1000), durationMs: Int(duration * 1000)) {
-            return "92 percent is not watched"
+        if !WatchedRule.isWatched(positionMs: Int(2_280 * 1000), durationMs: Int(duration * 1000)) {
+            return "95 percent is not watched"
         }
-        if WatchedRule.isWatched(positionMs: Int(2_200 * 1000), durationMs: Int(duration * 1000)) {
-            return "91.7 percent is watched"
+        if WatchedRule.isWatched(positionMs: Int(2_270 * 1000), durationMs: Int(duration * 1000)) {
+            return "94.6 percent is watched"
         }
         return nil
     }

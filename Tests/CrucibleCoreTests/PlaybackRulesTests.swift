@@ -85,9 +85,9 @@ struct PlaybackRulesTests {
         #expect(!TranscodeSeekPolicy.isJump(from: 0, to: 0.5))
     }
 
-    @Test func anItemIsWatchedFromNinetyTwoPercent() {
-        #expect(!WatchedRule.isWatched(positionMs: 919, durationMs: 1_000))
-        #expect(WatchedRule.isWatched(positionMs: 920, durationMs: 1_000))
+    @Test func anItemIsWatchedFromNinetyFivePercent() {
+        #expect(!WatchedRule.isWatched(positionMs: 949, durationMs: 1_000))
+        #expect(WatchedRule.isWatched(positionMs: 950, durationMs: 1_000))
         #expect(WatchedRule.isWatched(positionMs: 1_000, durationMs: 1_000))
     }
 

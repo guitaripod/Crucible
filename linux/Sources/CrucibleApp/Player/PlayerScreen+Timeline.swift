@@ -63,7 +63,7 @@ extension PlayerScreen {
         guard returnCheck == nil, stream != nil, duration > 0, case .plex(let api, let item, _) = source else { return nil }
         lastReportedState = playbackState
         let seconds = place ?? position
-        let reported = playbackState == "stopped" ? seconds : loopReportedPosition(seconds)
+        let reported = reportedPosition(seconds, stopping: playbackState == "stopped")
         let endpoint = PlexEndpoint.timeline(ratingKey: item.id, state: playbackState, timeMs: Int(reported * 1000), durationMs: Int(duration * 1000))
         let server = ServerBootstrap.savedMachineIdentifier
         return Task {
@@ -76,12 +76,14 @@ extension PlayerScreen {
         }
     }
 
-    /// The place a report may carry while an A-B loop repeats (`LoopReporting`): the server counts a play from a playing
-    /// report that reaches its completion point, so a loop that passes it every time would count a view on each pass.
-    private func loopReportedPosition(_ seconds: Double) -> Double {
-        guard loop.b != nil else { return seconds }
+    /// The place a report may carry (`CompletionReporting`): under the server's completion point until the viewer finished
+    /// the title by Crucible's rule, and under it on every playing report while an A-B loop repeats, so a loop that passes it
+    /// every time never counts a view on each pass.
+    private func reportedPosition(_ seconds: Double, stopping: Bool) -> Double {
         let credits = stream.flatMap { PlexMarker.firstCreditsStart(in: $0.markers) }
-        return LoopReporting.position(seconds, durationSecs: duration, creditsStartSecs: credits)
+        let finished = WatchedRule.isFinished(positionSecs: seconds, durationSecs: duration, creditsStartSecs: upNext?.creditsStartSecs)
+        if finished, stopping || loop.b == nil { return seconds }
+        return CompletionReporting.capped(seconds, durationSecs: duration, creditsStartSecs: credits)
     }
 
     /// Stops playback, tells the server where it stopped and leaves. A player closed while the server is still being asked what

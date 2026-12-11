@@ -131,7 +131,7 @@ Multi-episode files (S01E01-E02) post every episode they contain. Specials (seas
 | paused (timeControlStatus) | `POST /scrobble/pause {progress}` |
 | resumed, or a seek that lands while playing | `POST /scrobble/start {progress}` |
 | stopped below the finish rule | `POST /scrobble/pause` (Trakt keeps the resume point, six months) |
-| finished (`WatchedRule.isFinished`: credits marker or 92%) | `POST /scrobble/stop {progress}`; if `progress < 80` because credits came early, also `POST /sync/history {watched_at: now}` |
+| finished (`WatchedRule.isFinished`: credits marker or 95%) | `POST /scrobble/stop {progress}`; if `progress < 80` because credits came early, also `POST /sync/history {watched_at: now}` |
 | app killed mid-play | `PlaybackResumeSync.flush` at next launch sends the stored point as a pause, or the finish as history |
 
 Progress is `absolutePosition / durationSecs` from `PlayheadTracker`, never the player clock. The scrobbler is a `PlaybackObserving` that rides the reporter's serial order, so a stop is never overtaken by an older start. 409 is success (its `expires_at` is remembered); 422 under 1% is ignored.

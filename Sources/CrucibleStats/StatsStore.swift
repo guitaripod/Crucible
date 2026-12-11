@@ -81,7 +81,7 @@ package struct StatsStore: Sendable {
                 let play = PlayedTitle(ratingKey: row["ratingKey"], accountID: row["accountID"])
                 let viewedAt: Int = row["viewedAt"]
                 let durationMs: Int? = row["durationMs"]
-                let completion = durationMs.flatMap { $0 > 0 ? max(Double($0) / 1000 * LoopReporting.playedThreshold, 1) : nil }
+                let completion = durationMs.flatMap { $0 > 0 ? max(Double($0) / 1000 * CompletionReporting.playedThreshold, 1) : nil }
                 if let completion, let last = previous[play], Double(viewedAt - last) < completion {
                     dropped.append(id)
                 }

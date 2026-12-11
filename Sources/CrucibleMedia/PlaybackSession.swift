@@ -417,6 +417,7 @@ package final class PlaybackSession {
             queue: request.queue,
             markers: stream.markers
         )
+        reporter?.credits = .init(closing: PlexMarker.closingCreditsStart(in: stream.markers), first: PlexMarker.firstCreditsStart(in: stream.markers))
         if installsRemoteCommands { configureRemoteCommands() }
         if !stream.isDirectPlay {
             liveness = TranscodeLiveness(confirmedAt: now())

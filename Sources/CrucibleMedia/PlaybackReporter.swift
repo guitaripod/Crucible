@@ -9,7 +9,8 @@ import MidgarCore
 /// of stream only changes the offset of its `PlayheadTracker`, which also decides what position is
 /// true: a report never reads the player's clock directly, so a clock that lost its place cannot
 /// write the start of the stream over the server's record. Every report the server accepts is
-/// noted in the `PlaybackResumeStore`.
+/// noted in the `PlaybackResumeStore`. Every report is held under the server's completion point until the viewer finished
+/// the item by Crucible's rule (`CompletionReporting`), so the server never marks an episode watched minutes before its end.
 ///
 /// Reports leave one at a time, in the order they were made: the observers fire from two places (the
 /// periodic tick and the player's state) and a request takes as long as the network takes, so a report made
@@ -30,6 +31,19 @@ package final class PlaybackReporter {
     /// The tail of the report chain: every report awaits the one before it.
     private var pending: Task<Void, Never>?
     private var isStopped = false
+    /// Where the item's credits begin, once the stream's markers are known: the closing credits finish the item by
+    /// Crucible's rule, the first credits are where the server would finish it.
+    package struct Credits: Sendable {
+        package var closing: Double?
+        package var first: Double?
+
+        package init(closing: Double?, first: Double?) {
+            self.closing = closing
+            self.first = first
+        }
+    }
+
+    package var credits = Credits(closing: nil, first: nil)
     /// Whether reports are held back while the player that came back from an absence asks the server what happened meanwhile.
     private var isHolding = false
 
@@ -95,6 +109,7 @@ package final class PlaybackReporter {
     private func enqueue(state: String, position: Double) {
         guard !isStopped, !isHolding else { return }
         let previous = pending
+        let position = placed(position)
         let api = api
         let ratingKey = ratingKey
         let durationMs = durationMs
@@ -134,7 +149,8 @@ package final class PlaybackReporter {
     /// after every report queued before it: a report made for a player that has since moved (the pause taken on the way back to
     /// the foreground, say) must not land after the one that carries the new position and put the server behind it.
     package func send(state: String, positionSecs: Double? = nil) async {
-        guard !isStopped, let position = positionSecs ?? currentPosition() else { return }
+        guard !isStopped, let tracked = positionSecs ?? currentPosition() else { return }
+        let position = placed(tracked)
         await pending?.value
         guard !isStopped else { return }
         await Self.report(
@@ -168,6 +184,14 @@ package final class PlaybackReporter {
         pending = nil
     }
 
+    /// The place a report carries for `position`: the position itself once the viewer finished the item, else held under
+    /// the server's completion point.
+    private func placed(_ position: Double) -> Double {
+        let duration = Double(durationMs) / 1000
+        if WatchedRule.isFinished(positionSecs: position, durationSecs: duration, creditsStartSecs: credits.closing) { return position }
+        return CompletionReporting.capped(position, durationSecs: duration, creditsStartSecs: credits.first)
+    }
+
     private func currentPosition() -> Double? {
         tracker.position(playerSeconds: player?.currentTime().seconds, isReady: player?.currentItem?.status == .readyToPlay)
     }
@@ -184,7 +208,8 @@ package final class PlaybackReporter {
         statusObservation = nil
         await pending?.value
         pending = nil
-        guard let position = positionSecs ?? currentPosition() else { return }
+        guard let tracked = positionSecs ?? currentPosition() else { return }
+        let position = placed(tracked)
         await Self.report(
             api: api, ratingKey: ratingKey, state: "stopped", position: position,
             durationMs: durationMs, resumeStore: resumeStore, server: server
