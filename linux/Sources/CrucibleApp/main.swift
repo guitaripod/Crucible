@@ -116,6 +116,7 @@ func runCrucible() -> Int32 {
     withExtendedLifetime(gamepads) {}
     PlayerScreen.active?.close()
     coordinator.closeAllPlayers()
+    WebFeedPreview.shutDownAll()
     WebService.shared.library.flush()
     UserDefaults.standard.synchronize()
     window.close()

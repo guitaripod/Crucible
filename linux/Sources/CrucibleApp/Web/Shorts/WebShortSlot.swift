@@ -44,6 +44,8 @@ final class WebShortSlot {
     var repeats = true {
         didSet { player.setLater("loop-file", repeats ? "inf" : "no") }
     }
+    /// Where a clip starts once yt-dlp has read it, in seconds, nil for the live edge; a Short starts at its start.
+    var startPosition: ((WebVideo) -> Double?)?
     /// The phase, the playhead or the pause changed.
     var onChange: ((WebShortSlot) -> Void)?
     /// yt-dlp answered with the clip's facts.
@@ -149,14 +151,15 @@ final class WebShortSlot {
             try? await Task.sleep(for: .milliseconds(Int(wait * 1000) + 200))
             guard !Task.isCancelled, generation == token else { return }
         }
-        start(location: plan.location, userAgent: plan.userAgent ?? WebArtwork.userAgent, headers: plan.headers, caches: true)
+        start(location: plan.location, userAgent: plan.userAgent ?? WebArtwork.userAgent, headers: plan.headers, caches: true,
+              at: startPosition.map { $0(video) } ?? 0)
         MidgarLog.notice("Playing a Short at \(selection.quality?.label ?? "its one quality")\(plays ? "" : ", held at its first frame")", category: .playback)
     }
 
-    private func start(location: String, userAgent: String?, headers: [String: String], caches: Bool) {
+    private func start(location: String, userAgent: String?, headers: [String: String], caches: Bool, at position: Double? = 0) {
         acceptsFrames = false
         hasPicture = false
-        player.loadLater(location: location, headers: headers, userAgent: userAgent, paused: !plays, caches: caches)
+        player.loadLater(location: location, start: position, headers: headers, userAgent: userAgent, paused: !plays, caches: caches)
         set(.opening)
     }
 

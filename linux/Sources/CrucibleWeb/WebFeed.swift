@@ -35,7 +35,8 @@ package struct WebFeed: Sendable, Equatable {
                 channelURL: channelID.map { "https://www.youtube.com/channel/\($0)" },
                 viewCount: Self.attribute("views", of: "media:statistics", in: block).flatMap(Int.init),
                 published: Self.content(of: "published", in: block).flatMap { formatter.date(from: $0) },
-                thumbnail: Self.attribute("url", of: "media:thumbnail", in: block), isShort: link.contains("/shorts/")))
+                thumbnail: Self.attribute("url", of: "media:thumbnail", in: block), isShort: link.contains("/shorts/"),
+                summary: Self.content(of: "media:description", in: block).map { String($0.prefix(YouTubeVideoFacts.summaryLimit)) }))
         }
         channel = feedChannel
         channelID = feedChannelID ?? entries.first?.channelID

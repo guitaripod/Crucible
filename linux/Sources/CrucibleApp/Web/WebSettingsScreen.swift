@@ -15,6 +15,7 @@ final class WebSettingsScreen: SettingsScaffold {
         static let codec = "web.codec"
         static let sponsor = "web.sponsor"
         static let shorts = "web.shorts"
+        static let previews = "web.previews"
         static let destination = "web.destination"
         static let panels = "web.panels"
         static let liveChat = "web.liveChat"
@@ -60,6 +61,8 @@ final class WebSettingsScreen: SettingsScaffold {
             RowItem(id: RowID.sponsor, title: WebSettingsCopy.sponsor, subtitle: WebSettingsCopy.sponsorHint, value: WebSettings.sponsorMode.title,
                     symbol: "forward.end.fill", accessory: .chevron),
             RowItem.onOff(id: RowID.shorts, title: WebSettingsCopy.hideShorts, isOn: WebSettings.hidesShorts, symbol: "eye.slash"),
+            RowItem.onOff(id: RowID.previews, title: WebSettingsCopy.previews, subtitle: WebSettingsCopy.previewsHint, isOn: WebSettings.previewsVideos,
+                          symbol: "play.rectangle.on.rectangle"),
             RowItem.onOff(id: RowID.destination, title: WebSettingsCopy.showDestination, subtitle: WebSettingsCopy.showDestinationHint,
                           isOn: WebSettings.showsDestination, symbol: "play.rectangle"),
             RowItem(id: RowID.panels, title: WebWatchCopy.customize, subtitle: WebWatchCopy.customizeHint, symbol: "sidebar.left", accessory: .chevron),
@@ -115,6 +118,9 @@ final class WebSettingsScreen: SettingsScaffold {
             }
         case RowID.shorts:
             WebSettings.hidesShorts.toggle()
+            render()
+        case RowID.previews:
+            WebSettings.previewsVideos.toggle()
             render()
         case RowID.destination:
             WebSettings.showsDestination.toggle()
@@ -303,6 +309,9 @@ enum WebSettingsCopy {
     static let liveChatHint = String(localized: "Where the chat docks, which side it takes on each screen, and how large it starts.",
                                      comment: "Web video setting: what the Live Chat Layout screen arranges")
     static let hideShorts = String(localized: "Hide Shorts", comment: "Web video setting: leave the shelf of short vertical clips off the YouTube page")
+    static let previews = String(localized: "Preview Videos", comment: "Web video setting: play a muted preview of the video the pointer rests on")
+    static let previewsHint = String(localized: "Resting on a video on the YouTube page plays it muted behind its title, from its most replayed moment.",
+                                     comment: "Web video setting: what Preview Videos does")
     static let showDestination = String(localized: "Show YouTube in the Sidebar", comment: "Web video setting: whether the YouTube destination is listed")
     static let showDestinationHint = String(localized: "Takes effect the next time Crucible opens.", comment: "Web video setting: when the sidebar change applies")
     static let importFile = String(localized: "Import Subscriptions…", comment: "Web video setting: follow the channels listed in a file from another app")

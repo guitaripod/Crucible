@@ -43,7 +43,7 @@ package struct WebVideo: Sendable, Decodable {
     package let extracted: Date?
 
     enum CodingKeys: String, CodingKey {
-        case id, title, description, channel, uploader, duration, timestamp, thumbnail, language, chapters, formats, subtitles, heatmap, comments, url, epoch
+        case id, title, fulltitle, description, channel, uploader, duration, timestamp, thumbnail, language, chapters, formats, subtitles, heatmap, comments, url, epoch
         case pageURL = "webpage_url"
         case originalURL = "original_url"
         case site = "extractor_key"
@@ -69,7 +69,7 @@ package struct WebVideo: Sendable, Decodable {
     package init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(String.self, forKey: .id)
-        title = container.text(.title) ?? id
+        title = container.text(.fulltitle) ?? container.text(.title) ?? id
         summary = container.text(.description)
         let original = container.text(.originalURL)
         pageURL = container.text(.pageURL) ?? original ?? id

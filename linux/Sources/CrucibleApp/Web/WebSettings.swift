@@ -109,6 +109,12 @@ enum WebSettings {
         set { defaults.set(newValue, forKey: "web.hidesShorts") }
     }
 
+    /// Whether resting on a video on the YouTube page plays a muted preview of it behind the hero.
+    static var previewsVideos: Bool {
+        get { defaults.object(forKey: "web.previewsVideos") as? Bool ?? true }
+        set { defaults.set(newValue, forKey: "web.previewsVideos") }
+    }
+
     /// The Shorts player's volume, in percent, which it keeps apart from the player's: clips are mixed louder than films.
     static var shortsVolume: Double {
         get { defaults.object(forKey: "web.shortsVolume") as? Double ?? 100 }

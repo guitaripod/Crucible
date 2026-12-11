@@ -1,0 +1,29 @@
+{
+ "playabilityStatus": {
+  "status": "UNPLAYABLE"
+ },
+ "videoDetails": {
+  "videoId": "2yHlSetOv5w",
+  "title": "Swtorista -  MASTER MODE CHALLENGE! Day 2",
+  "lengthSeconds": "11084",
+  "channelId": "UCkpJlq8u0mOBSAKv1KmTTfQ",
+  "shortDescription": "Made with Restream. Livestream on 30+ platforms at once via https://restream.io\n\nSwtorista is live playin' SWTOR!",
+  "viewCount": "3030",
+  "author": "Swtorista",
+  "isLiveContent": true,
+  "isPostLiveDvr": true
+ },
+ "microformat": {
+  "playerMicroformatRenderer": {
+   "lengthSeconds": "11084",
+   "publishDate": "2026-12-10T23:27:51-08:00",
+   "uploadDate": "2026-12-10T23:27:51-08:00",
+   "category": "Gaming",
+   "liveBroadcastDetails": {
+    "isLiveNow": false,
+    "startTimestamp": "2026-12-10T15:52:42+00:00",
+    "endTimestamp": "2026-12-10T18:57:34+00:00"
+   }
+  }
+ }
+}

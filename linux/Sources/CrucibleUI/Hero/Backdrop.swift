@@ -14,6 +14,12 @@ public final class BackdropView: View {
 
     public var dimming: Float = 0 { didSet { if dimming != oldValue { setNeedsDisplay() } } }
 
+    /// A moving picture over the artwork and under the scrims, such as a muted preview of the focused video: called with
+    /// the backdrop's bounds to draw it there, returning whether it drew. Its owner calls `setNeedsDisplay` for each frame.
+    public var livePicture: ((inout DrawContext, Rect) -> Bool)? { didSet { setNeedsDisplay() } }
+    /// How much of the moving picture shows over the artwork, from 0 to 1.
+    public var livePictureOpacity: Float = 0 { didSet { if livePictureOpacity != oldValue { setNeedsDisplay() } } }
+
     private var layers: [Layer] = []
     private var fadingOut: [Layer] = []
     private var requested: ArtworkSource?
@@ -94,6 +100,10 @@ public final class BackdropView: View {
         context.fill(bounds, color: canvas)
         for layer in fadingOut + layers {
             context.image(layer.texture, in: bounds, opacity: layer.opacity.value)
+        }
+        if livePictureOpacity > 0.001, let livePicture {
+            let opacity = min(livePictureOpacity, 1)
+            context.faded(opacity) { inner in _ = livePicture(&inner, bounds) }
         }
         let textScrim = Rect(x: 0, y: 0, width: bounds.width * 0.78, height: bounds.height)
         context.gradient(textScrim, vertical: false, stops: [

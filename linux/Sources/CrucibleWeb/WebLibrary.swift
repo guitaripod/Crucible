@@ -72,6 +72,8 @@ package final class WebLibrary: @unchecked Sendable {
         var dismissed: [String: Date]?
         /// When the whole history was last cleared, before which the account's history brings nothing back.
         var historyClearedAt: Date?
+        /// Feed videos the viewer said they are not interested in, and when, kept out of the YouTube page's picks.
+        var notInterested: [String: Date]?
     }
 
     private let file: URL
@@ -302,6 +304,27 @@ package final class WebLibrary: @unchecked Sendable {
         let known = Set(previous.map(\.id))
         change { $0.watchLater = $0.watchLater.filter { !known.contains($0.id) } + previous }
     }
+
+    // MARK: Not Interested
+
+    /// The videos kept out of the picks, said within the last ninety days; older ones have left the feed anyway.
+    package var notInterested: Set<String> {
+        let cutoff = Date().addingTimeInterval(-Self.notInterestedLife)
+        return lock.withLock { Set((contents.notInterested ?? [:]).filter { $0.value >= cutoff }.keys) }
+    }
+
+    /// Keeps `id` out of the picks, or lets it back in.
+    package func setNotInterested(_ isNotInterested: Bool, in id: String, at date: Date = Date()) {
+        change { contents in
+            var marks = contents.notInterested ?? [:]
+            let cutoff = date.addingTimeInterval(-Self.notInterestedLife)
+            marks = marks.filter { $0.value >= cutoff }
+            marks[id] = isNotInterested ? date : nil
+            contents.notInterested = marks.isEmpty ? nil : marks
+        }
+    }
+
+    private static let notInterestedLife: TimeInterval = 90 * 24 * 60 * 60
 
     // MARK: Downloads
 

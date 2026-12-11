@@ -101,7 +101,7 @@ enum WebActions {
     /// Copy Link, Open in Browser and Remove from History; what does not apply is left out. `afterChange` runs once the
     /// library changed.
     static func presentMenu(for entry: WebEntry, at point: Point?, in view: View, showsChannel: Bool = true, afterChange: (() -> Void)? = nil,
-                            notification: NotificationMenu? = nil) {
+                            notification: NotificationMenu? = nil, offersNotInterested: Bool = false) {
         guard let window = view.window else { return }
         let library = WebService.shared.library
         var items: [MenuView.Item] = []
@@ -131,6 +131,9 @@ enum WebActions {
                                                              : String(localized: "Mark as Watched", comment: "Web video menu: count the video as watched"),
                                symbol: watched ? "eye.slash" : "eye"))
             items.append(.init(id: "details", title: String(localized: "View Details"), symbol: "info.circle"))
+            if offersNotInterested {
+                items.append(.init(id: "notInterested", title: WebCopy.notInterested, symbol: "hand.thumbsdown"))
+            }
             if WebDownloads.shared.isRunning(entry.id) {
                 items.append(.init(id: "download.cancel", title: WebDownloads.cancelTitle, symbol: "xmark.circle"))
             } else if library.download(of: entry.id) != nil {
@@ -181,6 +184,9 @@ enum WebActions {
                 toggleWatched(entry)
                 afterChange?()
             case "details": view.rootView?.push(WebVideoScreen(entry: entry))
+            case "notInterested":
+                WebFeedPicks.shared.setNotInterested(true, in: entry)
+                afterChange?()
             case "download": WebDownloads.shared.start(entry, in: window)
             case "download.cancel": WebDownloads.shared.cancel(entry.id)
             case "download.copy": WebDownloads.shared.copyFile(entry.id, in: window)

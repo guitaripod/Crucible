@@ -94,8 +94,9 @@ public final class VideoPlayer {
     }
 
     /// `load(location:...)` without waiting for mpv, for a player that changes files while another plays (the Shorts
-    /// feed): a call that waits holds the thread that draws every picture for as long as mpv's core is busy.
-    public func loadLater(location: String, start: Double = 0, headers: [String: String] = [:], userAgent: String? = nil, paused: Bool,
+    /// feed): a call that waits holds the thread that draws every picture for as long as mpv's core is busy. A nil `start`
+    /// leaves the starting point to mpv, which opens a live stream at its live edge.
+    public func loadLater(location: String, start: Double? = 0, headers: [String: String] = [:], userAgent: String? = nil, paused: Bool,
                           caches: Bool = true) {
         let fields = headers.map { "\($0.key): \($0.value)".replacingOccurrences(of: ",", with: "\\,") }.joined(separator: ",")
         setLater("http-header-fields", fields)
@@ -103,7 +104,8 @@ public final class VideoPlayer {
         typicalSeekTime = nil
         seekSent = nil
         pendingSeek = nil
-        var perFile = ["start=\(String(format: "%.3f", max(start, 0)))", "pause=\(paused ? "yes" : "no")"]
+        var perFile = ["pause=\(paused ? "yes" : "no")"]
+        if let start { perFile.insert("start=\(String(format: "%.3f", max(start, 0)))", at: 0) }
         if !caches { perFile.append("cache=no") }
         commandLater(["loadfile", location, "replace", "-1", perFile.joined(separator: ",")])
     }
