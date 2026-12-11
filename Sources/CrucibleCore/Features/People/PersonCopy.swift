@@ -116,7 +116,7 @@ package enum PersonCopy {
     package static func linkSymbol(_ kind: PlexPersonLink.Kind) -> String {
         switch kind {
         case .instagram: "camera"
-        case .x: "xmark"
+        case .x: "at"
         case .facebook: "f.cursive"
         case .tiktok: "music.note"
         case .youtube: "play.rectangle"
