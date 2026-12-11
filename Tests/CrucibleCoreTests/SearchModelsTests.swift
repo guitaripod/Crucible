@@ -238,7 +238,7 @@ struct SearchCardModelTests {
         #expect(!seen.isUnwatched)
     }
 
-    @Test func topResultUsesTheShowForEpisodesAndHidesPlayForShows() throws {
+    @Test func topResultUsesTheShowForEpisodesAndPlaysShows() throws {
         let episode = try SearchFixtures.item("7", "episode", "Low Tide", ["grandparentTitle": "The Show", "grandparentThumb": "/g", "thumb": "/e"])
         let top = SearchTopResultModel(item: episode)
         #expect(top.title == "The Show" && top.posterPath == "/g" && top.canPlay && top.placeholderIcon == "tv")
@@ -246,7 +246,8 @@ struct SearchCardModelTests {
         #expect(top.meta == "Episode · Low Tide")
 
         let show = SearchTopResultModel(item: try SearchFixtures.item("1", "show", "S"))
-        #expect(!show.canPlay && show.placeholderIcon == "tv")
+        #expect(show.canPlay && show.placeholderIcon == "tv")
+        #expect(!SearchTopResultModel(item: try SearchFixtures.item("4", "collection", "C")).canPlay)
         let movie = SearchTopResultModel(item: try SearchFixtures.item("2", "movie", "M", ["thumb": "/m"]))
         #expect(movie.canPlay && movie.placeholderIcon == "film" && movie.posterPath == "/m" && movie.title == "M")
     }

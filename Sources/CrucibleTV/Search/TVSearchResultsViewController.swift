@@ -464,7 +464,7 @@ final class TVSearchResultsViewController: TVScreenViewController, UISearchResul
     override func playFocused(at indexPath: IndexPath) -> Bool {
         guard let item = dataSource.itemIdentifier(for: indexPath),
               let metadata = item.metadata,
-              SearchItemActions.isPlayable(metadata)
+              StartEpisode.canPlay(metadata)
         else { return false }
         if item.isSearchResult {
             session.rememberCurrentQuery()
@@ -491,11 +491,7 @@ final class TVSearchResultsViewController: TVScreenViewController, UISearchResul
     }
 
     private func play(_ item: PlexMetadata, fromBeginning: Bool = false) {
-        TVScreens.play(
-            env,
-            request: TVPlaybackRequest(item: item, resumeSeconds: fromBeginning ? 0 : nil),
-            from: presenter
-        )
+        TVScreens.playTitle(env, item: item, resumeSeconds: fromBeginning ? 0 : nil, from: presenter)
     }
 
     /// Shows the new watched state at once and tells the server; if the server refuses, the card goes

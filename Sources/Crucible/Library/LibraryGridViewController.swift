@@ -782,12 +782,7 @@ class LibraryGridViewController: UIViewController {
 
     private func quickPlay(_ item: PlexMetadata, fromBeginning: Bool = false) {
         Haptics.light()
-        playerCoordinator = Theme.quickPlay(
-            api: api,
-            item: item,
-            from: self,
-            resumePosition: fromBeginning ? 0 : nil
-        )
+        Theme.playTitle(api: api, item: item, from: self, resumePosition: fromBeginning ? 0 : nil) { [weak self] in self?.playerCoordinator = $0 }
     }
 
     private func setWatched(_ item: PlexMetadata, watched: Bool) {

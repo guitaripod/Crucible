@@ -136,14 +136,17 @@ struct HomeTapPolicyTests {
         }
     }
 
-    @Test func playOrDetailFallsBackForUnplayables() {
+    @Test func playOrDetailPlaysShowsAndFallsBackForCollections() {
         #expect(HomeTapPolicy.playOrDetail(for: fresh) == .play)
-        #expect(HomeTapPolicy.playOrDetail(for: series) == .openDetail)
+        #expect(HomeTapPolicy.playOrDetail(for: series) == .play)
+        #expect(HomeTapPolicy.playOrDetail(for: F.item("5", type: "season")) == .play)
+        #expect(HomeTapPolicy.playOrDetail(for: F.item("6", type: "collection")) == .openDetail)
     }
 
-    @Test func playPauseIgnoresUnplayables() {
+    @Test func playPausePlaysShowsAndIgnoresCollections() {
         #expect(HomeTapPolicy.playPauseAction(for: fresh) == .play)
         #expect(HomeTapPolicy.playPauseAction(for: started) == .play)
-        #expect(HomeTapPolicy.playPauseAction(for: series) == nil)
+        #expect(HomeTapPolicy.playPauseAction(for: series) == .play)
+        #expect(HomeTapPolicy.playPauseAction(for: F.item("6", type: "collection")) == nil)
     }
 }

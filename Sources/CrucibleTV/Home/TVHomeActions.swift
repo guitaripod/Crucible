@@ -32,8 +32,7 @@ final class TVHomeActions {
             openDetail(media, from: screen)
             return
         }
-        let request = restarting ? TVPlaybackRequest(item: media, resumeSeconds: 0) : TVPlaybackRequest(item: media)
-        TVScreens.play(env, request: request, from: screen)
+        TVScreens.playTitle(env, item: media, resumeSeconds: restarting ? 0 : nil, from: screen)
     }
 
     /// Plays `media` from `seconds` into it, the way Clips starts a title at the scene that was on screen.

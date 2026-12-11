@@ -633,7 +633,7 @@ final class SearchViewController: UICollectionViewController, UISearchResultsUpd
     }
 
     private func quickPlay(_ item: PlexMetadata, fromBeginning: Bool = false) {
-        playerCoordinator = Theme.quickPlay(api: api, item: item, from: self, resumePosition: fromBeginning ? 0 : nil)
+        Theme.playTitle(api: api, item: item, from: self, resumePosition: fromBeginning ? 0 : nil) { [weak self] in self?.playerCoordinator = $0 }
     }
 }
 

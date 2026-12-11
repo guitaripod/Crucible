@@ -81,11 +81,12 @@ final class TVLibraryItemActions {
         self.setWatched = setWatched
     }
 
-    /// Starts playback of a playable item; returns false for anything else (a show), so Play/Pause can pass the press on.
+    /// Starts playback of a title, a show or season at the episode its page offers; returns false for anything with nothing
+    /// to play (a collection), so Play/Pause can pass the press on.
     @discardableResult
     func play(_ item: PlexMetadata, isRecent: Bool) -> Bool {
-        guard HomeMediaRules.isPlayable(item), let presenter else { return false }
-        TVScreens.play(env, request: TVPlaybackRequest(item: item, resumeSeconds: isRecent ? 0 : nil), from: presenter)
+        guard StartEpisode.canPlay(item), let presenter else { return false }
+        TVScreens.playTitle(env, item: item, resumeSeconds: isRecent ? 0 : nil, from: presenter)
         return true
     }
 

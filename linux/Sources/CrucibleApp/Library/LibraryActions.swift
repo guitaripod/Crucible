@@ -26,11 +26,12 @@ final class LibraryActions {
         self.setWatched = setWatched
     }
 
-    /// Starts a playable item; false for anything else (a show), so the Play key can pass the press on.
+    /// Starts a title, a show or season at the episode its page offers; false for anything with nothing to play (a
+    /// collection), so the Play key can pass the press on.
     @discardableResult
     func play(_ item: PlexMetadata, isRecent: Bool) -> Bool {
-        guard HomeMediaRules.isPlayable(item), let host else { return false }
-        host.rootView?.play(item: item, api: api, from: isRecent ? 0 : nil)
+        guard StartEpisode.canPlay(item), let host else { return false }
+        ItemActions.playTitle(item, from: isRecent ? 0 : nil, api: api, in: host)
         return true
     }
 

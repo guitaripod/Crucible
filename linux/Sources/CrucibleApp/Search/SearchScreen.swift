@@ -412,7 +412,7 @@ final class SearchScreen: ScreenView {
     }
 
     private func playKey(_ id: String, rememberingQuery: Bool) -> Bool {
-        guard let item = items[id], SearchItemActions.isPlayable(item) else { return false }
+        guard let item = items[id], StartEpisode.canPlay(item) else { return false }
         if rememberingQuery { session.rememberCurrentQuery() }
         play(item)
         return true
@@ -432,7 +432,7 @@ final class SearchScreen: ScreenView {
     }
 
     private func play(_ item: PlexMetadata, fromBeginning: Bool = false) {
-        rootView?.play(item: item, api: api, from: fromBeginning ? 0 : nil)
+        ItemActions.playTitle(item, from: fromBeginning ? 0 : nil, api: api, in: self)
     }
 
     /// The menu of a result (`TVSearchMenus`): Resume or Play and Play from Beginning, View Details and Go to Show, and both

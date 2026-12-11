@@ -16,8 +16,8 @@ enum ItemActions {
         }
     }
 
-    /// The Play/Pause key on a card: starts what Home's tap policy lets it start; false for anything else (a show), so the
-    /// key passes on.
+    /// The Play/Pause key and the play button on a card: starts what Home's tap policy lets it start, a show or season at
+    /// the episode its page offers; false for anything with nothing to play (a collection), so the key passes on.
     @discardableResult
     static func playPause(_ media: PlexMetadata, api: APIClient, from view: View) -> Bool {
         guard HomeTapPolicy.playPauseAction(for: media) == .play else { return false }
@@ -25,13 +25,27 @@ enum ItemActions {
         return true
     }
 
-    /// Plays `media`, or opens its page when it cannot play.
+    /// Plays `media`, or opens its page when it has nothing to play.
     static func play(_ media: PlexMetadata, restarting: Bool = false, api: APIClient, from view: View) {
         guard HomeTapPolicy.playOrDetail(for: media) == .play else {
             openDetail(media, api: api, from: view)
             return
         }
-        view.rootView?.play(item: media, api: api, from: restarting ? 0 : nil)
+        playTitle(media, from: restarting ? 0 : nil, api: api, in: view)
+    }
+
+    /// Plays `media` as a Play button does: a show or season starts the episode its page's Play button offers
+    /// (`StartEpisode`), anything else plays itself from `position`, or where it was left.
+    static func playTitle(_ media: PlexMetadata, from position: Double? = nil, api: APIClient, in view: View) {
+        guard let root = view.rootView else { return }
+        guard StartEpisode.applies(to: media) else {
+            root.play(item: media, api: api, from: position)
+            return
+        }
+        Task { @MainActor [weak root] in
+            guard let found = await StartEpisode.find(media, api: api), let root else { return }
+            root.play(item: found.episode, api: api, from: StartEpisode.position(for: found))
+        }
     }
 
     static func openDetail(_ media: PlexMetadata, api: APIClient, from view: View) {

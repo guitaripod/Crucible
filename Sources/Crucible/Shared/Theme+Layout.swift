@@ -168,6 +168,25 @@ extension Theme {
         return coordinator
     }
 
+    /// Plays `item` as a Play button does: a show or season starts the episode its page's Play button offers
+    /// (`StartEpisode`), anything else plays itself. `started` keeps the coordinator once playback is on its way.
+    @MainActor static func playTitle(
+        api: APIClient,
+        item: PlexMetadata,
+        from vc: UIViewController,
+        resumePosition: Double? = nil,
+        started: @escaping @MainActor (PlayerCoordinator) -> Void
+    ) {
+        guard StartEpisode.applies(to: item) else {
+            started(quickPlay(api: api, item: item, from: vc, resumePosition: resumePosition))
+            return
+        }
+        Task { @MainActor [weak vc] in
+            guard let found = await StartEpisode.find(item, api: api), let vc, vc.viewIfLoaded?.window != nil else { return }
+            started(quickPlay(api: api, item: found.episode, from: vc, resumePosition: StartEpisode.position(for: found)))
+        }
+    }
+
     /// Poster grid whose column count follows the library-density preference, so a phone shows three
     /// columns by default and two on request; wider containers add columns on top of that. `aspect` is the
     /// height over width every card's artwork takes, the shape most of the grid's artwork has.

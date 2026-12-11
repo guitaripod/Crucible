@@ -52,7 +52,7 @@ package struct SearchTopResultModel: Equatable, Sendable {
         posterPath = isEpisode ? (item.grandparentThumb ?? item.thumb) : item.thumb
         title = isEpisode ? (item.grandparentTitle ?? item.title) : item.title
         meta = SearchFormat.typeLine(for: item)
-        canPlay = item.mediaType != "show"
+        canPlay = StartEpisode.canPlay(item)
         placeholderIcon = item.mediaType == "movie" ? "film" : "tv"
     }
 }

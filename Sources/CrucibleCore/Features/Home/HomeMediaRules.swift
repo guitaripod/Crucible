@@ -114,13 +114,15 @@ package enum HomeTapPolicy {
         }
     }
 
-    /// Explicit play requests (hero button, menu) fall back to the detail screen for things that cannot play.
+    /// Explicit play requests (hero button, menu) play films, episodes, shows and seasons (through `StartEpisode`) and
+    /// fall back to the detail screen only for what has nothing to play, such as a collection.
     package static func playOrDetail(for item: PlexMetadata) -> HomeTapAction {
-        HomeMediaRules.isPlayable(item) ? .play : .openDetail
+        StartEpisode.canPlay(item) ? .play : .openDetail
     }
 
-    /// The Play/Pause remote button plays any playable card and ignores the rest.
+    /// The Play/Pause remote button plays any card with something to play, a show or season through `StartEpisode`, and
+    /// ignores the rest.
     package static func playPauseAction(for item: PlexMetadata) -> HomeTapAction? {
-        HomeMediaRules.isPlayable(item) ? .play : nil
+        StartEpisode.canPlay(item) ? .play : nil
     }
 }
