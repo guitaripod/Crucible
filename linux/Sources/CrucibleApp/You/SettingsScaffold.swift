@@ -150,12 +150,30 @@ private final class SplitSection: View {
         context == nil || width - Theme.current.metrics.sideMargin * 2 < contextWidth + gap + Theme.current.metrics.tv(800)
     }
 
-    /// The rows' column: never wider than the wide column, so on a big window the titles and their values stay a readable
-    /// distance apart beside the panel instead of running to the far edge.
+    /// The room the rows have: the width between the margins, less the panel's column beside them.
+    private func rowsRoom(_ width: Float) -> Float {
+        let metrics = Theme.current.metrics
+        return isStacked(width) ? width - metrics.sideMargin * 2 : width - metrics.sideMargin * 2 - contextWidth - gap
+    }
+
+    /// Two rows side by side where a desk's window has room for two at nearly the wide column each and the list runs past
+    /// the window in one, so a long list reads in half the scrolling instead of one column beside empty canvas; a list that
+    /// fits keeps one, read straight down.
+    private func rowColumns(_ width: Float) -> Int {
+        guard Theme.current.density == .desk, let rows, !rows.isGrouped else { return 1 }
+        let metrics = Theme.current.metrics
+        let room = rowsRoom(width)
+        let count = CanvasLayout.columns(width: Double(room), minimum: Double(metrics.wideColumn * 0.8), gutter: Double(metrics.tv(40)), maximum: 2)
+        guard count > 1, let viewport = superview?.frame.height, viewport > 0 else { return 1 }
+        return rows.height(width: min(room, metrics.wideColumn), columns: 1) > viewport - frame.y ? count : 1
+    }
+
+    /// The rows' column: never wider than the wide column for each column of rows, so on a big window the titles and their
+    /// values stay a readable distance apart instead of running to the far edge.
     private func rowsWidth(_ width: Float) -> Float {
         let metrics = Theme.current.metrics
-        let room = isStacked(width) ? width - metrics.sideMargin * 2 : width - metrics.sideMargin * 2 - contextWidth - gap
-        return min(room, metrics.wideColumn)
+        let count = Float(rowColumns(width))
+        return min(rowsRoom(width), metrics.wideColumn * count + metrics.tv(40) * (count - 1))
     }
 
     /// The rows' height, or the room of the state or the skeleton in their place while it shows.
@@ -168,6 +186,7 @@ private final class SplitSection: View {
     override func sizeThatFits(_ size: Size) -> Size {
         let metrics = Theme.current.metrics
         rows?.columnWidth = rowsWidth(size.width)
+        rows?.columns = rowColumns(size.width)
         let rowsHeight = listHeight(size.width)
         let contextHeight = context?.sizeThatFits(Size(width: contextWidth, height: 0)).height ?? 0
         let height = isStacked(size.width) ? contextHeight + (contextHeight > 0 ? metrics.tv(40) : 0) + rowsHeight : max(contextHeight, rowsHeight)
@@ -178,6 +197,7 @@ private final class SplitSection: View {
         let metrics = Theme.current.metrics
         let width = rowsWidth(frame.width)
         rows?.columnWidth = width
+        rows?.columns = rowColumns(frame.width)
         let contextHeight = context?.sizeThatFits(Size(width: contextWidth, height: 0)).height ?? 0
         let rowsHeight = listHeight(frame.width)
         rows?.isLeadingAligned = isStacked(frame.width)

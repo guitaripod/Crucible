@@ -510,6 +510,16 @@ public final class RowListView: View {
     public var selectedID: String? { didSet { rows.forEach { $0.value.isSelected = $0.key == selectedID } } }
     /// Starts the column at the screen's margin, in line with a grid below it, instead of centring it.
     public var isLeadingAligned = false { didSet { setNeedsLayout() } }
+    /// How many rows stand side by side in a line, left to right, where the canvas is wide enough for more than one (a
+    /// desk's scaffold); a row that only informs (`isStatic`) starts a line of its own, as a group's heading does. A list on
+    /// one card (`isGrouped`) keeps one.
+    public var columns = 1 {
+        didSet {
+            guard columns != oldValue else { return }
+            superview?.setNeedsLayout()
+            setNeedsLayout()
+        }
+    }
     private var rows: [String: RowView] = [:]
 
     public override var remembersFocus: Bool { true }
@@ -542,8 +552,8 @@ public final class RowListView: View {
 
     private var column: Rect {
         let metrics = Theme.current.metrics
-        let width = min(columnWidth ?? metrics.wideColumn, frame.width - metrics.sideMargin * 2)
-        let x = isLeadingAligned ? metrics.sideMargin : ((frame.width - width) / 2).rounded()
+        let width = min(columnWidth ?? metrics.wideColumn, frame.width - pageSideMargin * 2)
+        let x = isLeadingAligned ? pageSideMargin : ((frame.width - width) / 2).rounded()
         return Rect(x: x, y: 0, width: width, height: frame.height)
     }
 
@@ -553,20 +563,57 @@ public final class RowListView: View {
 
     public override func sizeThatFits(_ size: Size) -> Size {
         let metrics = Theme.current.metrics
-        let width = min(columnWidth ?? metrics.wideColumn, size.width - metrics.sideMargin * 2)
-        let heights = items.compactMap { rows[$0.id]?.sizeThatFits(Size(width: width, height: 0)).height }
-        let total = heights.reduce(0, +) + Float(max(heights.count - 1, 0)) * spacing + cardPadding * 2 + metrics.tv(24)
-        return Size(width: size.width, height: total)
+        let width = min(columnWidth ?? metrics.wideColumn, size.width - pageSideMargin * 2)
+        return Size(width: size.width, height: placement(width: width, columns: columns).height + cardPadding * 2 + metrics.tv(24))
+    }
+
+    /// How tall the rows stand in a column `width` wide, `columns` to a line, without changing how they stand now.
+    public func height(width: Float, columns: Int) -> Float {
+        placement(width: width, columns: columns).height + cardPadding * 2 + Theme.current.metrics.tv(24)
+    }
+
+    private var columnGap: Float { Theme.current.metrics.tv(40) }
+
+    /// Each row's frame across a column `width` wide, from the column's top left, and the height they take: one under
+    /// another, or in lines of `columns` where a static row starts a line of its own and every row of a line is as tall as
+    /// its tallest.
+    private func placement(width: Float, columns: Int) -> (frames: [String: Rect], height: Float) {
+        let count = isGrouped ? 1 : max(columns, 1)
+        let cell = count > 1 ? ((width - columnGap * Float(count - 1)) / Float(count)).rounded(.down) : width
+        var frames: [String: Rect] = [:]
+        var line: [(id: String, height: Float)] = []
+        var y = cardPadding
+        func close() {
+            guard !line.isEmpty else { return }
+            let height = line.map(\.height).max() ?? 0
+            for (index, entry) in line.enumerated() {
+                frames[entry.id] = Rect(x: Float(index) * (cell + columnGap), y: y, width: cell, height: height)
+            }
+            y += height + spacing
+            line = []
+        }
+        for item in items {
+            guard let row = rows[item.id] else { continue }
+            if count == 1 || item.isStatic {
+                close()
+                let height = row.sizeThatFits(Size(width: width, height: 0)).height
+                frames[item.id] = Rect(x: 0, y: y, width: width, height: height)
+                y += height + spacing
+                continue
+            }
+            line.append((item.id, row.sizeThatFits(Size(width: cell, height: 0)).height))
+            if line.count == count { close() }
+        }
+        close()
+        return (frames, max(y - spacing, cardPadding) - cardPadding)
     }
 
     public override func layoutSubviews() {
         let area = column
-        var y = cardPadding
-        for item in items {
-            guard let row = rows[item.id] else { continue }
-            let height = row.sizeThatFits(Size(width: area.width, height: 0)).height
-            row.frame = Rect(x: area.x, y: y, width: area.width, height: height)
-            y += height + spacing
+        let placed = placement(width: area.width, columns: columns).frames
+        for (id, row) in rows {
+            guard let frame = placed[id] else { continue }
+            row.frame = Rect(x: area.x + frame.x, y: frame.y, width: frame.width, height: frame.height)
         }
         if isGrouped { setNeedsDisplay() }
     }

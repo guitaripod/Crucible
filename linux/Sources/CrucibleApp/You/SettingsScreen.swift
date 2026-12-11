@@ -259,6 +259,11 @@ final class SettingsCategoryScreen: ScreenView {
     private var lists: [RowListView] = []
     private let restore = RowListView()
     private var rowsByID: [String: SettingsRow] = [:]
+    /// The title, each section's heading over its rows, and the width the sections were dealt into columns for.
+    private var groups: [[View]] = []
+    private var tail: [View] = []
+    private let packer = SectionPacker()
+    private var packedWidth: Float = 0
     /// Whether the last reload built its rows for the Desktop layout, so a layout switch while the page is open can
     /// rebuild them with the mouse rows, the sidebar's side or without.
     private var wasDesk: Bool?
@@ -343,10 +348,11 @@ final class SettingsCategoryScreen: ScreenView {
                 ? String(localized: "Nothing in Settings matches “\(query)”.", comment: "Linux Settings search with no results, with what was typed")
                 : nil
         }
-        var views: [View] = [title]
+        var groups: [[View]] = []
         var used = 0
         rowsByID = [:]
         for section in sections {
+            var views: [View] = []
             if let heading = section.title {
                 let header = used < headers.count ? headers[used] : ScreenTitleView(title: "")
                 if used >= headers.count { headers.append(header) }
@@ -364,20 +370,37 @@ final class SettingsCategoryScreen: ScreenView {
             list.setItems(section.rows.map(item))
             for row in section.rows { rowsByID[row.id] = row }
             views.append(list)
+            groups.append(views)
         }
         for unused in lists.dropFirst(used) { unused.setItems([]) }
+        var tail: [View] = []
         if case .category = content, changedSettings.count > 0 {
             restore.setItems([RowItem(id: Self.restoreID, title: String(localized: "Restore Defaults", comment: "Button at the end of a settings category that resets its settings"),
                                       symbol: "arrow.counterclockwise")])
             restore.isLeadingAligned = isDesk
             restore.isGrouped = isDesk
             restore.columnWidth = metrics.settingsColumn
-            views.append(restore)
+            tail.append(restore)
         } else if restore.containsFocus, let first = lists.first {
             window?.focus.focus(first, animated: false)
         }
-        page.setSections(views)
+        self.groups = groups
+        self.tail = tail
+        placeSections()
         setNeedsLayout()
+    }
+
+    /// The sections in one column, or on a desk window with room for two, dealt into two so a category reads without
+    /// scrolling past the half of the window it left empty; the focus stays on the row that held it.
+    private func placeSections() {
+        packedWidth = bounds.width
+        let focused = window?.focusedView.flatMap { $0.isDescendant(of: page) ? $0 : nil }
+        let metrics = Theme.current.metrics
+        let body = isDesk && bounds.width > 0
+            ? packer.masonry(groups: groups, width: bounds.width, margin: metrics.sideMargin, minimum: metrics.settingsColumn * 0.72, maximum: 2)
+            : packer.masonry(groups: groups, width: 0, margin: 0, minimum: 1, maximum: 1)
+        page.setSections([title] + body + tail)
+        if let focused, focused.window != nil, window?.focusedView !== focused { window?.focus.focus(focused, animated: false) }
     }
 
     private func makeList() -> RowListView {
@@ -644,6 +667,7 @@ final class SettingsCategoryScreen: ScreenView {
     }
 
     override func layoutSubviews() {
+        if bounds.width != packedWidth { placeSections() }
         page.topInset = Theme.current.metrics.tabBarClearance
         page.bottomInset = Theme.current.metrics.tv(60)
         page.frame = bounds
