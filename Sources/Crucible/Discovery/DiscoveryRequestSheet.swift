@@ -66,10 +66,49 @@ final class DiscoveryRequestSheet: UIViewController, UICollectionViewDelegate {
         let sheet = DiscoveryRequestSheet(item: item, api: api, onChange: onChange)
         let navigation = UINavigationController(rootViewController: sheet)
         navigation.modalPresentationStyle = .pageSheet
-        navigation.sheetPresentationController?.detents = [.medium(), .large()]
-        navigation.sheetPresentationController?.selectedDetentIdentifier = .large
-        navigation.sheetPresentationController?.prefersGrabberVisible = true
+        if let controller = navigation.sheetPresentationController {
+            controller.detents = [
+                .custom(identifier: fittedDetent) { [weak sheet] context in
+                    sheet?.fittedHeight(maximum: context.maximumDetentValue) ?? context.maximumDetentValue
+                },
+                .large(),
+            ]
+            controller.selectedDetentIdentifier = fittedDetent
+            controller.prefersGrabberVisible = true
+        }
         host.present(navigation, animated: true)
+    }
+
+    private static let fittedDetent = UISheetPresentationController.Detent.Identifier("discover.request.fitted")
+
+    /// The least a loading sheet asks for, so it opens at a steady height instead of growing from a sliver.
+    private static let loadingHeight: CGFloat = 360
+
+    private var fittedContentHeight: CGFloat = 0
+    private var contentSizeObservation: NSKeyValueObservation?
+
+    /// The sheet's height for what it holds: the bar, every row and the bottom margin, up to the window's tallest sheet, so a
+    /// movie's short request does not open over half a screen of empty canvas and a long season list still scrolls.
+    private func fittedHeight(maximum: CGFloat) -> CGFloat {
+        guard isViewLoaded, fittedContentHeight > 0 else { return min(Self.loadingHeight, maximum) }
+        let height = collectionView.adjustedContentInset.top + fittedContentHeight + collectionView.contentInset.bottom
+        return min(max(height, Self.loadingHeight), maximum)
+    }
+
+    /// Lets the sheet follow its content as the state, the seasons and the notices arrive.
+    private func refitSheet(to height: CGFloat) {
+        guard abs(height - fittedContentHeight) > 0.5 else { return }
+        fittedContentHeight = height
+        guard let controller = navigationController?.sheetPresentationController else { return }
+        controller.animateChanges { controller.invalidateDetents() }
+    }
+
+    /// Refits the sheet whenever the list's content grows or shrinks, which a new snapshot does without laying the view out.
+    private func observeContentSize() {
+        contentSizeObservation = collectionView.observe(\.contentSize, options: [.new]) { [weak self] _, change in
+            guard let height = change.newValue?.height else { return }
+            MainActor.assumeIsolated { self?.refitSheet(to: height) }
+        }
     }
 
     override func viewDidLoad() {
@@ -101,6 +140,7 @@ final class DiscoveryRequestSheet: UIViewController, UICollectionViewDelegate {
         ])
 
         configureDataSource()
+        observeContentSize()
         accountObserver = SeerrAccount.shared.observe { [weak self] in self?.accountChanged() }
         addToWatchlist = false
         loadPoster()
@@ -309,7 +349,9 @@ final class DiscoveryRequestSheet: UIViewController, UICollectionViewDelegate {
                 year: self.state?.year ?? self.item.year,
                 availability: self.state?.availability,
                 overview: self.state?.overview ?? self.item.overview,
-                poster: self.poster
+                poster: self.poster,
+                stateTint: DiscoveryPalette.accent,
+                stateTextColor: DiscoveryPalette.accentText
             )
             cell.backgroundConfiguration = .clear()
             cell.accessories = []

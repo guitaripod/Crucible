@@ -70,7 +70,7 @@ The page loads in parts: identity and actions first, then the rest as it arrives
 
 ## 5. Requesting
 
-The request sheet is the existing Seerr flow for a title Plex has never seen. It reads `SeerrTitles.state(tmdbID:kind:)` and shows the poster, title, year, overview and state.
+The request sheet is the existing Seerr flow for a title Plex has never seen. It reads `SeerrTitles.state(tmdbID:kind:)` and shows the poster, title, year, overview and state, with the state in Trakt's purple. On a phone it opens at the height of what it holds and follows it as seasons and notices arrive, so a movie's request is not half a screen of empty canvas; a long season list stops at the window's tallest sheet and scrolls.
 
 - A movie: Request, or Requested / Approved / Downloading with progress / On Plex / Declined, and Withdraw for the viewer's own pending request.
 - A show: a season for every season Seerr knows, its episode count and state, with missing seasons selected; **Request N Seasons**; a season the server has is not requestable; a partly available one says so. Partial requests off means all seasons together.

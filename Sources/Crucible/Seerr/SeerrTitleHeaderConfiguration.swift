@@ -9,6 +9,9 @@ struct SeerrTitleHeaderConfiguration: UIContentConfiguration {
     var availability: SeerrAvailability?
     var overview: String?
     var poster: UIImage?
+    /// The colour of the state's mark and words: Crucible's amber, or Trakt's purple on a Discover request.
+    var stateTint: UIColor = Theme.Color.accent
+    var stateTextColor: UIColor = Theme.Color.accentText
 
     func makeContentView() -> UIView & UIContentView {
         SeerrTitleHeaderView(configuration: self)
@@ -99,6 +102,8 @@ final class SeerrTitleHeaderView: UIView, UIContentView {
         let state = configuration.availability
         stateIcon.image = state.map { UIImage(systemName: SeerrCopy.symbol($0)) } ?? nil
         stateLabel.text = state.map(SeerrCopy.label)
+        stateIcon.tintColor = configuration.stateTint
+        stateLabel.textColor = configuration.stateTextColor
         stateIcon.superview?.isHidden = state == nil
         detailLabel.text = state.flatMap { SeerrCopy.detail($0) }
         detailLabel.isHidden = detailLabel.text == nil
