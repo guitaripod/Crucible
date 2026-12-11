@@ -369,9 +369,13 @@ final class HomeScreen: ScreenView {
         ).linked(to: media)
     }
 
+    /// A finished title to rate; its hover button is a star that opens the rating, as selecting it does.
     private func card(for ask: RatingAsk) -> CardItem {
-        CardItem(id: ask.id, artwork: ask.posterPath.map { .path($0, .poster) }, title: ask.title, subtitle: ask.caption(now: Date()),
-                 placeholderSymbol: ask.isShow ? "tv" : "film")
+        var card = CardItem(id: ask.id, artwork: ask.posterPath.map { .path($0, .poster) }, title: ask.title, subtitle: ask.caption(now: Date()),
+                            placeholderSymbol: ask.isShow ? "tv" : "film")
+        card.primarySymbol = "star"
+        card.primaryName = UserRatingCopy.actionTitle(for: nil)
+        return card
     }
 
     /// The next episode of a show the viewer is caught up on that aired and the server lacks: dimmed, "S3 · E5 · Not on your

@@ -43,6 +43,8 @@ public struct CardItem: Hashable, Sendable {
     /// The hover button in the middle of the artwork, and its name: Play by default, Request for a title the server lacks.
     public var primarySymbol: Symbol = "play.fill"
     public var primaryName: String?
+    /// Whether the hover button is Play, which only ever plays: when nothing plays it does nothing rather than open a page.
+    public var isPlayButton: Bool { primarySymbol == "play.fill" }
     /// While titles are being picked, whether this one is (a check in its corner and an accent rim); nil otherwise.
     public var selection: Bool?
     /// A download of this title running now, drawn over the artwork; nil when none is.
@@ -492,7 +494,7 @@ public final class CardView: View {
             guard zone(at: point) == pressed else { return }
             switch pressed {
             case .play:
-                if onPlay?(item) != true { onActivate?(item) }
+                if onPlay?(item) != true, !item.isPlayButton { onActivate?(item) }
             case .watched:
                 onToggleWatched?(item)
             case .menu:

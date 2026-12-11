@@ -30,6 +30,41 @@ enum DiscoverActions {
         }
     }
 
+    /// A card's hover button: plays a title the server holds (a show at its next episode), asks Seerr for one it can still
+    /// get, and opens anything else where it belongs; a title nothing is known about yet is looked up first.
+    static func primary(_ item: DiscoveryItem, api: APIClient, from screen: ScreenView, availability: DiscoveryAvailability) {
+        if availability != .unknown, DiscoverCards.isRequestable(availability) {
+            request(item, api: api, from: screen)
+            return
+        }
+        let api = api
+        Task { [weak screen] in
+            let resolved = availability.ratingKey == nil ? await DiscoveryAvailabilityBook.shared.availability(for: item, api: api) : availability
+            guard !Task.isCancelled, let screen else { return }
+            if let ratingKey = resolved.ratingKey {
+                playOnServer(ratingKey, item: item, api: api, from: screen)
+            } else if DiscoverCards.isRequestable(resolved) {
+                request(item, api: api, from: screen)
+            } else {
+                screen.rootView?.push(DiscoverDetailScreen(item, api: api))
+            }
+        }
+    }
+
+    /// Plays a title the server holds, or opens its page when the server cannot name it after all.
+    private static func playOnServer(_ ratingKey: String, item: DiscoveryItem, api: APIClient, from screen: ScreenView) {
+        let api = api
+        Task { [weak screen] in
+            let metadata = try? await api.requestContainer(.metadata(ratingKey: ratingKey)).Metadata?.first
+            guard !Task.isCancelled, let screen else { return }
+            guard let metadata, StartEpisode.canPlay(metadata) else {
+                openOnServer(ratingKey, item: item, api: api, from: screen)
+                return
+            }
+            ItemActions.playTitle(metadata, api: api, in: screen)
+        }
+    }
+
     /// The Plex page of a title the server holds, or the Discover page when the server cannot name it after all.
     private static func openOnServer(_ ratingKey: String, item: DiscoveryItem, api: APIClient, from screen: ScreenView) {
         let api = api
@@ -159,7 +194,7 @@ enum DiscoverActions {
     }
 
     /// What the request action says for a title's state: Request when Seerr can be asked, the state's own words otherwise.
-    static func requestTitle(_ availability: DiscoveryAvailability) -> String {
+    nonisolated static func requestTitle(_ availability: DiscoveryAvailability) -> String {
         switch availability {
         case .onServer: return DiscoveryCopy.openInCrucible
         case .notAvailable, .unknown: return SeerrCopy.request
@@ -169,7 +204,7 @@ enum DiscoverActions {
     }
 
     /// The symbol that says where a title stands, shared by the cards' menu and the title page's primary action.
-    static func requestSymbol(_ availability: DiscoveryAvailability) -> Symbol {
+    nonisolated static func requestSymbol(_ availability: DiscoveryAvailability) -> Symbol {
         switch availability {
         case .onServer: return "play.circle"
         case .unknown, .notAvailable: return "plus"

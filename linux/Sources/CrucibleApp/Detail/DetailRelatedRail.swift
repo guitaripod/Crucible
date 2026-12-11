@@ -115,17 +115,13 @@ final class DetailRelatedRail {
         }
     }
 
-    /// Space and the poster's corner action: a title Seerr can still be asked for opens the request sheet, anything else
-    /// opens the page it belongs on. A Plex title keeps the Play/Pause it always had.
+    /// Space and the poster's play button: a Plex title plays, a Trakt title takes Discover's hover action
+    /// (`DiscoverActions.primary`).
     private func play(_ card: CardItem) -> Bool {
         guard let entry = entry(for: card.id) else { return false }
         if let item = entry.server { return ItemActions.playPause(item, api: api, from: host) }
         guard let item = entry.trakt else { return false }
-        if DiscoverCards.isRequestable(availability(for: item)) {
-            DiscoverActions.request(item, api: api, from: host)
-        } else {
-            DiscoverActions.open(item, api: api, from: host, availability: availability(for: item))
-        }
+        DiscoverActions.primary(item, api: api, from: host, availability: availability(for: item))
         return true
     }
 

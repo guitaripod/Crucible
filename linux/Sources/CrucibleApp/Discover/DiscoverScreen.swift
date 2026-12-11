@@ -626,25 +626,9 @@ final class DiscoverScreen: ScreenView {
         }
     }
 
-    /// A card's hover button: asks Seerr for a title it can still get, and opens everything else where it belongs.
+    /// A card's hover button (`DiscoverActions.primary`).
     private func primary(_ item: DiscoveryItem) -> Bool {
-        let state = availability.state(for: item.id)
-        if state == .unknown {
-            let api = api
-            Task { [weak self] in
-                let resolved = await DiscoveryAvailabilityBook.shared.availability(for: item, api: api)
-                guard !Task.isCancelled, let self else { return }
-                if resolved.ratingKey != nil {
-                    DiscoverActions.open(item, api: api, from: self, availability: resolved)
-                } else {
-                    DiscoverActions.request(item, api: api, from: self)
-                }
-            }
-        } else if DiscoverCards.isRequestable(state) {
-            DiscoverActions.request(item, api: api, from: self)
-        } else {
-            DiscoverActions.open(item, api: api, from: self, availability: state)
-        }
+        DiscoverActions.primary(item, api: api, from: self, availability: availability.state(for: item.id))
         return true
     }
 

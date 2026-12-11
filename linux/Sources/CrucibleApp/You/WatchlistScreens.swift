@@ -39,6 +39,11 @@ enum WatchlistScreens {
             guard let grid else { return }
             open(entry, api: api, from: grid)
         }
+        grid.onPlay = { [weak grid] entry in
+            guard let grid else { return false }
+            play(entry, api: api, from: grid)
+            return true
+        }
         grid.onMenu = { [weak grid] entry, point in
             guard let grid, let window = grid.window, let guid = entry.guid else { return }
             let frame = window.focusedView?.frameInWindow ?? grid.frameInWindow
@@ -90,6 +95,27 @@ enum WatchlistScreens {
 
     /// Opens the server's copy of a watchlist title, or the request sheet when the server has none.
     private static func open(_ entry: PlexMetadata, api: APIClient, from screen: TitleGridScreen) {
+        withLocalMatch(entry, api: api, from: screen) { local, screen in
+            screen.rootView?.push(DetailScreen.make(api: api, item: local))
+        }
+    }
+
+    /// The card's play button: plays the server's copy, a show at its next episode, or offers a request for a title the
+    /// server lacks.
+    private static func play(_ entry: PlexMetadata, api: APIClient, from screen: TitleGridScreen) {
+        withLocalMatch(entry, api: api, from: screen) { local, screen in
+            guard StartEpisode.canPlay(local) else {
+                screen.rootView?.push(DetailScreen.make(api: api, item: local))
+                return
+            }
+            ItemActions.playTitle(local, api: api, in: screen)
+        }
+    }
+
+    /// Finds the server's copy of a watchlist title and hands it to `found`; a title the server lacks opens the request
+    /// sheet, and a failed lookup says what went wrong.
+    private static func withLocalMatch(_ entry: PlexMetadata, api: APIClient, from screen: TitleGridScreen,
+                                       found: @escaping @MainActor (PlexMetadata, TitleGridScreen) -> Void) {
         Task { @MainActor [weak screen] in
             do {
                 let local = try await WatchlistService.localMatch(for: entry, api: api)
@@ -98,7 +124,7 @@ enum WatchlistScreens {
                     SeerrRequestScreen.open(entry, api: api, isOnServer: false, from: screen)
                     return
                 }
-                screen.rootView?.push(DetailScreen.make(api: api, item: local))
+                found(local, screen)
             } catch {
                 guard let window = screen?.window else { return }
                 AlertView.notice(title: String(localized: "Couldn’t Load"), message: ConnectionError.message(for: error), in: window)

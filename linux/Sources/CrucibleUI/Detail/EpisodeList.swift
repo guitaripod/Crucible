@@ -216,7 +216,7 @@ final class EpisodeRowView: View {
         if let pressed = pressedZone {
             guard zone(at: point) == pressed else { return }
             switch pressed {
-            case .play: if list?.onPlay?(item) != true { list?.onActivate?(item) }
+            case .play: if list?.onPlay?(item) != true, !item.isPlayButton { list?.onActivate?(item) }
             case .watched: list?.onToggleWatched?(item)
             case .menu:
                 let button = transformToWindow.apply(zoneRect(.menu))

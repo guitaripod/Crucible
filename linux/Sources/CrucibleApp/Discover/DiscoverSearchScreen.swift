@@ -594,14 +594,9 @@ final class DiscoverSearchScreen: ScreenView {
         presentMenu(item, at: point)
     }
 
-    /// A card's hover button: asks Seerr for a title it can still get, and opens everything else where it belongs.
+    /// A card's hover button (`DiscoverActions.primary`).
     private func run(primary item: DiscoveryItem) {
-        let state = availability.state(for: item.id)
-        if DiscoverCards.isRequestable(state) {
-            DiscoverActions.request(item, api: api, from: self)
-        } else {
-            DiscoverActions.open(item, api: api, from: self, availability: state)
-        }
+        DiscoverActions.primary(item, api: api, from: self, availability: availability.state(for: item.id))
     }
 
     private func presentMenu(_ item: DiscoveryItem, at point: Point?) {

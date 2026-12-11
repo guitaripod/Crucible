@@ -26,8 +26,11 @@ final class TitleGridScreen: ScreenView {
     var onSelect: ((PlexMetadata) -> Void)?
     /// The menu a right click or the Menu key opens; every poster's menu by default.
     var onMenu: ((PlexMetadata, Point?) -> Void)?
-    /// The Play/Pause key on a card; returns whether it played.
-    var onPlay: ((PlexMetadata) -> Bool)?
+    /// The Play/Pause key and the card's play button; returns whether it played. A title plays by default, a show or season
+    /// at the episode its page offers; nil leaves the cards without a play button, for grids of what cannot play.
+    var onPlay: ((PlexMetadata) -> Bool)? {
+        didSet { installPlay() }
+    }
     /// A key on the focused card that the screen acts on (Delete, Alt with Up or Down); returns whether it took it.
     var onKey: ((PlexMetadata, KeyEvent) -> Bool)?
     /// Every load's titles in their order, for actions that need the whole list (a playlist's queue).
@@ -86,14 +89,22 @@ final class TitleGridScreen: ScreenView {
                 ItemActions.present(for: item, api: self.api, at: point, in: self) { [weak self] in self?.reload() }
             }
         }
-        grid.onPlay = { [weak self] card in
-            guard let self, let item = self.items[card.id] else { return false }
-            return self.onPlay?(item) ?? false
+        onPlay = { [weak self] item in
+            guard let self else { return false }
+            return ItemActions.playPause(item, api: self.api, from: self)
         }
+        installPlay()
         state.isHidden = true
         if let initial, !initial.isEmpty {
             hasLoaded = true
             display(initial)
+        }
+    }
+
+    private func installPlay() {
+        grid.onPlay = onPlay == nil ? nil : { [weak self] card in
+            guard let self, let item = self.items[card.id] else { return false }
+            return self.onPlay?(item) ?? false
         }
     }
 

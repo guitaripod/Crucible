@@ -255,12 +255,7 @@ final class DiscoverGridScreen: ScreenView {
 
     private func play(_ id: String) -> Bool {
         guard let item = entries.first(where: { $0.id == id })?.item else { return false }
-        let state = availability.state(for: item.id)
-        if DiscoverCards.isRequestable(state) {
-            DiscoverActions.request(item, api: api, from: self)
-        } else {
-            DiscoverActions.open(item, api: api, from: self, availability: state)
-        }
+        DiscoverActions.primary(item, api: api, from: self, availability: availability.state(for: item.id))
         return true
     }
 

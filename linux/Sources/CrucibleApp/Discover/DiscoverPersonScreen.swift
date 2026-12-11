@@ -40,8 +40,8 @@ final class DiscoverPersonScreen: ScreenView {
         shows.onActivate = { [weak self] card in self?.open(card) }
         movies.onContextMenu = { [weak self] card, point in self?.menu(card, at: point) }
         shows.onContextMenu = { [weak self] card, point in self?.menu(card, at: point) }
-        movies.onPlay = { [weak self] card in self?.request(card) ?? false }
-        shows.onPlay = { [weak self] card in self?.request(card) ?? false }
+        movies.onPlay = { [weak self] card in self?.primary(card) ?? false }
+        shows.onPlay = { [weak self] card in self?.primary(card) ?? false }
         rebuild()
     }
 
@@ -171,9 +171,9 @@ final class DiscoverPersonScreen: ScreenView {
                              allowsNotInterested: false)
     }
 
-    private func request(_ card: CardItem) -> Bool {
-        guard let item = item(card), DiscoverCards.isRequestable(availability.state(for: item.id)) else { return false }
-        DiscoverActions.request(item, api: api, from: self)
+    private func primary(_ card: CardItem) -> Bool {
+        guard let item = item(card) else { return false }
+        DiscoverActions.primary(item, api: api, from: self, availability: availability.state(for: item.id))
         return true
     }
 

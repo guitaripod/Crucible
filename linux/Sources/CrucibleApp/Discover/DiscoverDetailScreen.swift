@@ -50,7 +50,7 @@ final class DiscoverDetailScreen: DetailScreen {
         cast.onActivate = { [weak self] card in self?.openPerson(card) }
         related.onActivate = { [weak self] card in self?.openRelated(card) }
         related.onContextMenu = { [weak self] card, point in self?.relatedMenu(card, at: point) }
-        related.onPlay = { [weak self] card in self?.requestRelated(card) ?? false }
+        related.onPlay = { [weak self] card in self?.primaryRelated(card) ?? false }
         whereRows.onSelect = { [weak self] row in
             guard let url = self?.watchedWhere[row.id] else { return }
             Browser.open(url)
@@ -273,9 +273,9 @@ final class DiscoverDetailScreen: DetailScreen {
                              allowsNotInterested: false) { [weak self] in self?.refreshRelatedCards() }
     }
 
-    private func requestRelated(_ card: CardItem) -> Bool {
-        guard let related = relatedItem(card.id), DiscoverCards.isRequestable(availability.state(for: related.id)) else { return false }
-        DiscoverActions.request(related, api: api, from: self)
+    private func primaryRelated(_ card: CardItem) -> Bool {
+        guard let related = relatedItem(card.id) else { return false }
+        DiscoverActions.primary(related, api: api, from: self, availability: availability.state(for: related.id))
         return true
     }
 

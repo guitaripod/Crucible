@@ -22,6 +22,7 @@ enum LibraryScreens {
             grid?.rootView?.push(collectionItems(api: api, collection: collection))
         }
         grid.onMenu = { _, _ in }
+        grid.onPlay = nil
         return grid
     }
 

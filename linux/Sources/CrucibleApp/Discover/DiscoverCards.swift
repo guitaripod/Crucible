@@ -65,8 +65,8 @@ enum DiscoverCards {
             availabilityTone: tone(availability),
             spokenExtra: join([requestable ? SeerrCopy.request : nil, badge])
         )
-        card.primarySymbol = requestable ? "plus" : "play.fill"
-        card.primaryName = requestable ? SeerrCopy.request : nil
+        card.primarySymbol = requestable ? "plus" : availability.isOnServer ? "play.fill" : DiscoverActions.requestSymbol(availability)
+        card.primaryName = requestable ? SeerrCopy.request : availability.isOnServer ? nil : DiscoverActions.requestTitle(availability)
         card.canToggleWatched = false
         return card
     }
