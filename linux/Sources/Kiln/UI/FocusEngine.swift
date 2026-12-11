@@ -98,8 +98,33 @@ public final class FocusEngine {
         }
         let area = scope(of: current, in: window)
         area.layoutIfNeeded()
-        guard let target = Self.nearest(from: current, direction: direction, among: candidates(in: area)) else { return false }
+        let views = candidates(in: area)
+        guard let target = Self.nextRow(from: current, direction: direction, among: views) ?? Self.nearest(from: current, direction: direction, among: views)
+        else { return false }
         return focus(entry(into: redirect(target, from: current, moving: direction), from: current), animated: true)
+    }
+
+    /// Up or down inside the innermost container that stacks rows (`View.stacksFocusRows`): the nearest view in that
+    /// direction within the focused view's own row, otherwise the nearest in the closest row beyond that has one. Nil when
+    /// no such container holds the focused view or no row beyond it has anything, leaving the move to `nearest`.
+    static func nextRow(from current: View, direction: Direction, among views: [View]) -> View? {
+        guard !direction.isHorizontal else { return nil }
+        var row: View = current
+        while let stack = row.superview, !stack.stacksFocusRows { row = stack }
+        guard let stack = row.superview else { return nil }
+        let inRow = views.filter { $0.isDescendant(of: row) }
+        if let within = nearest(from: current, direction: direction, among: inRow) { return within }
+        let origin = row.layoutFrameInWindow
+        let beyond = stack.subviews.filter { $0 !== row && !$0.isHidden }.filter { other in
+            let frame = other.layoutFrameInWindow
+            return direction == .down ? frame.minY >= origin.maxY - 1 : frame.maxY <= origin.minY + 1
+        }.sorted { direction == .down ? $0.layoutFrameInWindow.minY < $1.layoutFrameInWindow.minY : $0.layoutFrameInWindow.maxY > $1.layoutFrameInWindow.maxY }
+        for other in beyond {
+            let inside = views.filter { $0.isDescendant(of: other) }
+            guard !inside.isEmpty else { continue }
+            return nearest(from: current, direction: direction, among: inside) ?? readingOrder(inside).first
+        }
+        return nil
     }
 
     /// Lets each container around `target` that focus is entering (innermost first) send it elsewhere inside itself.

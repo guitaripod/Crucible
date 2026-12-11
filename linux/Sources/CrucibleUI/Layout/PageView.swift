@@ -31,6 +31,8 @@ public final class PageView: ScrollView {
         super.init(axis: .vertical)
     }
 
+    public override var stacksFocusRows: Bool { true }
+
     /// Fades the page in where it takes over from a loading or empty state while the screen is up (`TVScreenViewController`'s
     /// 0.25 s dissolve); at once under Reduce Motion or before the page is in a window. It starts just above invisible, so
     /// focus can land in it at once.

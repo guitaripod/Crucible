@@ -31,6 +31,11 @@ final class Row: View {
 }
 
 @MainActor
+final class RowStack: View {
+    override var stacksFocusRows: Bool { true }
+}
+
+@MainActor
 final class Overlay: View {
     override var isFocusScope: Bool { true }
 }
@@ -142,6 +147,31 @@ final class Ticker: View {
         #expect(window.focusedView === tiles[1][1])
         window.handleKey(KeyEvent(key: .up))
         #expect(window.focusedView === tiles[0][3], "back to where focus left the first row, not the nearest tile")
+    }
+
+    @Test func upAndDownInARowStackNeverSkipAShortRow() {
+        let stack = RowStack(frame: Rect(x: 0, y: 0, width: 1000, height: 600))
+        root.addSubview(stack)
+        let widths = [4, 1, 4]
+        let tiles = widths.enumerated().map { row, count in
+            let container = Row(frame: Rect(x: 0, y: Float(row) * 200, width: 1000, height: 180))
+            stack.addSubview(container)
+            return (0..<count).map { column in
+                let tile = Tile("\(row),\(column)", frame: Rect(x: 20 + Float(column) * 240, y: 0, width: 220, height: 180))
+                container.addSubview(tile)
+                return tile
+            }
+        }
+        window.focus.setVisible(true)
+        window.focus.focus(tiles[0][3], animated: false)
+        window.handleKey(KeyEvent(key: .down))
+        #expect(window.focusedView === tiles[1][0], "the short row below, not the long row lined up under the tile")
+        window.handleKey(KeyEvent(key: .down))
+        #expect(window.focusedView === tiles[2][0])
+        window.handleKey(KeyEvent(key: .up))
+        #expect(window.focusedView === tiles[1][0])
+        window.handleKey(KeyEvent(key: .up))
+        #expect(window.focusedView === tiles[0][3], "the first row remembers the tile focus left it from")
     }
 
     @Test func tabWalksReadingOrderAndWraps() {

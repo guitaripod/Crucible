@@ -269,6 +269,10 @@ open class View {
     /// A modal overlay (a menu, an alert): while focus is inside it, arrows and Tab move only among its own views.
     open var isFocusScope: Bool { false }
 
+    /// Whether this container's children are rows stacked top to bottom (a page of shelves): up and down leave a row for
+    /// the next one that has something to focus, never past it to a row lined up better with the focused view.
+    open var stacksFocusRows: Bool { false }
+
     /// Where focus coming into this container from `origin` (outside it), moving `direction`, lands in place of `target`,
     /// the view inside it the engine found nearest; nil keeps `target`. A shelf sends focus arriving from above onto its
     /// cards rather than the See All in its header.
