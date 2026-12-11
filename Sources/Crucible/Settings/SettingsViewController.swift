@@ -187,7 +187,7 @@ final class SettingsViewController: UICollectionViewController {
 
     private func openPro() {
         guard ProAccess.shared.isPro else {
-            PaywallPresenter.showOffer(from: self)
+            PaywallPresenter.showOffer(from: self, placement: .settings)
             return
         }
         navigationController?.pushViewController(ProStatusViewController(), animated: true)

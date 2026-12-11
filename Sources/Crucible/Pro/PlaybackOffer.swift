@@ -6,13 +6,12 @@ extension PlaybackOffer {
     /// Counts a finished item and, a moment after the player has closed, shows over `host` what it led to: the Pro Week's
     /// announcement on the first, the paywall saying the week has ended on the first after it, or the paywall when the offer
     /// policy says it is the moment. A note that could not be shown stays due for the next finish. A finish with no note to show
-    /// may instead be the moment to ask for an App Store rating; the two never share one finish.
+    /// is the peak a rating can be asked at, over `host`; one that leads to a note speaks for that ending, so the two never share one finish.
     static func offerAfterFinishing(over host: UIViewController?) {
         guard let host else { return }
         let outcome = noteFinishedItem()
-        let asksForRating = ReviewMoments.finishedTitle()
         guard outcome != .nothing else {
-            if asksForRating { ReviewRequest.ask(over: host) }
+            ReviewMoments.finishedTitle(over: host)
             return
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
@@ -35,11 +34,11 @@ extension PlaybackOffer {
             access.markProWeekEndNoticeShown()
             recordOffer()
             MidgarLog.info("Pro Week end shown after a finished item", category: .store)
-            PaywallPresenter.showOffer(from: host, followsProWeek: true)
+            PaywallPresenter.showOffer(from: host, followsProWeek: true, placement: .moment)
         case .offer:
             recordOffer()
             MidgarLog.info("Pro offered after a finished item", category: .store)
-            PaywallPresenter.showOffer(from: host)
+            PaywallPresenter.showOffer(from: host, placement: .moment)
         }
     }
 }

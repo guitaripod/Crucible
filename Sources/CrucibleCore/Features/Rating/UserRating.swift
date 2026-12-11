@@ -91,8 +91,19 @@ package enum RatingService {
                 Integrations.ratingChanged(ratingKey, rating: rating, api: api)
             }
         } catch {
-            MidgarLog.error("Rate ratingKey=\(ratingKey) failed: \(error.localizedDescription)", category: .networking)
+            reportFailure(error, ratingKey: ratingKey)
             throw error
         }
+    }
+
+    /// A rating the server would not take, which the viewer sees as the stars going back: a failure they ran into, so no
+    /// rating is asked of them while it stings. A cancelled save is only logged.
+    private static func reportFailure(_ error: any Error, ratingKey: String) {
+        let message = "Rate ratingKey=\(ratingKey) failed: \(error.localizedDescription)"
+        guard let code = MidgarSignal.FaultCode.of(error) else {
+            MidgarLog.error(message, category: .networking)
+            return
+        }
+        MidgarLog.failure(.network, code, message, category: .networking)
     }
 }

@@ -137,7 +137,7 @@ final class WelcomeViewController: DemoSheetViewController {
         guard offersPro else { return }
         let seePro = makeLinkButton(title: WelcomeCopy.seePro) { [weak self] in
             guard let self else { return }
-            PaywallPresenter.showOffer(from: self)
+            PaywallPresenter.showOffer(from: self, placement: .onboarding)
         }
         seePro.accessibilityIdentifier = "welcome.pro"
         proButtonSlot.addArrangedSubview(seePro)

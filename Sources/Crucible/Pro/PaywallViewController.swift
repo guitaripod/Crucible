@@ -100,6 +100,7 @@ final class PaywallViewController: UIViewController, UISheetPresentationControll
         MidgarSignals.noteScreen("paywall")
         guard !didStart else { return }
         didStart = true
+        ReviewMoments.paywallShown(model.request.placement)
         model.start()
     }
 

@@ -6,10 +6,19 @@ package struct PaywallRequest: Equatable, Sendable {
     package var feature: ProFeature?
     /// The paywall opens because the Pro Week just ended, so it says so first.
     package var followsProWeek: Bool
+    /// What brought the paywall up, for `paywall.view`.
+    package var placement: MidgarSignal.Placement
 
-    package init(feature: ProFeature? = nil, followsProWeek: Bool = false) {
+    package init(feature: ProFeature? = nil, followsProWeek: Bool = false, placement: MidgarSignal.Placement? = nil) {
         self.feature = feature
         self.followsProWeek = followsProWeek
+        self.placement = placement ?? Self.placement(feature: feature, followsProWeek: followsProWeek)
+    }
+
+    /// A feature the viewer reached for, the end of the Pro Week, or otherwise the paywall on its own.
+    private static func placement(feature: ProFeature?, followsProWeek: Bool) -> MidgarSignal.Placement {
+        if feature != nil { return .feature }
+        return followsProWeek ? .moment : .paywall
     }
 }
 

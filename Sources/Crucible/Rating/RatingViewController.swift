@@ -30,8 +30,14 @@ final class RatingViewController: UIViewController {
 
     deinit { dismissTask?.cancel() }
 
+    /// Every rating sheet comes up here, so a rating given anywhere is reported as a moment over `host`, the screen the sheet
+    /// closes onto; clearing a rating is not one.
     static func present(from host: UIViewController, source: UIView, title: String, rating: UserRating?, onSet: @escaping (UserRating?) -> Void) {
-        let controller = RatingViewController(title: title, rating: rating, onSet: onSet)
+        let controller = RatingViewController(title: title, rating: rating) { [weak host] chosen in
+            onSet(chosen)
+            guard chosen != nil else { return }
+            ReviewMoments.ratedTitle(over: host)
+        }
         if host.traitCollection.horizontalSizeClass == .regular {
             controller.modalPresentationStyle = .popover
             controller.preferredContentSize = popoverSize

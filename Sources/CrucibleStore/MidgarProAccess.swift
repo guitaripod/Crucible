@@ -1,8 +1,12 @@
 import CrucibleCore
 import Foundation
 import MidgarCommerce
+import MidgarCommerceUI
 import MidgarCore
 import StoreKit
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// Crucible Pro sold through MidgarStore: StoreKit buys and finishes, the Midgar ledger records each purchase
 /// against the person's Midgar ID, and the lifetime and yearly products both grant `pro`. Everything the screens
@@ -66,14 +70,31 @@ package final class MidgarProAccess: ProAccessProviding {
         PlaybackOffer.noteOffered = { policy.noteOffered() }
     }
 
-    /// Gives `ReviewMoments` MidgarKit's review policy and counts this launch as a session of it. Call once per launch.
+    /// Gives `ReviewMoments` MidgarKit's review policy and prompter: a title finished with nothing offered after it is the peak, a
+    /// rating given is a good moment, and the prompter asks a beat later only while the screen the moment ended on is still on top
+    /// with nothing over it or moving. It counts this launch and every return to the app as visits. Call once per launch.
     @MainActor
     package static func installReviewMoments() {
         let policy = MidgarReviewPolicy(appID: appID)
-        policy.beginSession()
-        ReviewMoments.noteSuccess = { policy.noteSuccess() }
-        ReviewMoments.notePrompted = { policy.notePrompted() }
+        let prompter = MidgarReviewPrompter(policy: policy)
+        prompter.start()
+        ReviewMoments.note = { moment, screen in
+            #if canImport(UIKit)
+            prompter.note(reviewMoment(for: moment), from: screen as? UIViewController)
+            #else
+            prompter.note(reviewMoment(for: moment))
+            #endif
+        }
+        ReviewMoments.notePaywallShown = { placement in MidgarPaywallMoments.noteShown(placement: placement) }
         ReviewMoments.notePurchaseFailure = { policy.notePurchaseFailure() }
+    }
+
+    /// What each of Crucible's moments carries for a rating (`docs/review-moments.md` in the Midgar monorepo).
+    package static func reviewMoment(for moment: ReviewMoments.Moment) -> MidgarReviewMoment {
+        switch moment {
+        case .finishedTitle: .peak(.awe)
+        case .ratedTitle: .good(.advocacy)
+        }
     }
 
     #if DEBUG

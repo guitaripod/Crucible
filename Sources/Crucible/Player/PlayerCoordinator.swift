@@ -182,7 +182,7 @@ final class PlayerCoordinator: NSObject {
                 spinnerView?.removeFromSuperview()
                 isPresenting = false
                 guard !Task.isCancelled else { return }
-                MidgarLog.error("Stream resolve failed for ratingKey=\(request.ratingKey): \(error.localizedDescription)", category: .playback)
+                Self.reportFailure(MidgarSignal.FaultCode.of(error), "Stream resolve failed for ratingKey=\(request.ratingKey): \(error.localizedDescription)")
                 let alert = UIAlertController(title: String(localized: "Playback Error"), message: error.localizedDescription, preferredStyle: .alert)
                 alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .default))
                 viewController.present(alert, animated: true)
@@ -325,6 +325,7 @@ final class PlayerCoordinator: NSObject {
             if offer.reason == .requested { viewerActed() }
             presentUpNext(offer)
         case .failed(let message):
+            Self.reportFailure(.unknown, "Playback failed for ratingKey=\(request.ratingKey): \(message)")
             showPlaybackError(message)
         case .pictureTrouble(let trouble):
             showPictureTrouble(trouble)
@@ -370,6 +371,16 @@ final class PlayerCoordinator: NSObject {
         )
     }
 
+    /// A failure the viewer runs into while watching, logged as one so no rating is asked while it stings; a cancelled
+    /// request (no code) is only logged.
+    private static func reportFailure(_ code: MidgarSignal.FaultCode?, _ message: String) {
+        guard let code else {
+            MidgarLog.error(message, category: .playback)
+            return
+        }
+        MidgarLog.failure(.playback, code, message, category: .playback)
+    }
+
     func showPlaybackError(_ message: String) {
         let alert = UIAlertController(title: String(localized: "Playback Error"), message: message, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .default))
@@ -381,6 +392,7 @@ final class PlayerCoordinator: NSObject {
     /// fixes it is an action on the server, so the viewer is told that, once, instead of being shown a green screen in silence.
     /// The title also offered a way out: marking it incompatible leaves it out of the app on every device of the server.
     private func showPictureTrouble(_ trouble: PictureTrouble) {
+        Self.reportFailure(.unsupported, "Picture trouble for ratingKey=\(request.ratingKey): \(trouble.title)")
         guard !isInPiP else { return }
         let alert = UIAlertController(title: trouble.title, message: trouble.explanation, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: IncompatibleCopy.hideThisTitle, style: .default) { [weak self] _ in
@@ -751,7 +763,7 @@ final class PlayerCoordinator: NSObject {
                     abandonAdvance()
                     return
                 }
-                MidgarLog.error("Next episode stream failed ratingKey=\(next.ratingKey): \(error.localizedDescription)", category: .playback)
+                Self.reportFailure(MidgarSignal.FaultCode.of(error), "Next episode stream failed ratingKey=\(next.ratingKey): \(error.localizedDescription)")
                 nextSession.discard()
                 isAdvancing = false
                 indicator?.hide()
