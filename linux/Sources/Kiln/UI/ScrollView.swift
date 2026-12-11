@@ -112,7 +112,7 @@ open class ScrollView: View {
             superview.addSubview(layer)
         }
         let lane = scrollbarStrip
-        layer.frame = Rect(x: lane.minX, y: 0, width: lane.width, height: frame.height)
+        layer.frame = Rect(x: frame.x + lane.minX, y: frame.y, width: lane.width, height: frame.height)
         layer.scale = scale
         layer.translation = translation
     }
