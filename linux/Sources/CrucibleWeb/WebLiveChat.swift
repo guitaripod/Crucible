@@ -358,10 +358,17 @@ package struct YouTubeLiveChat: Sendable {
     private static func run(_ run: [String: Any]) -> String {
         if let text = run["text"] as? String { return text }
         guard let emoji = run["emoji"] as? [String: Any] else { return "" }
-        if let shortcuts = emoji["shortcuts"] as? [Any], let shortcut = shortcuts.compactMap({ $0 as? String }).first {
-            return shortcut
-        }
-        return emoji["emojiId"] as? String ?? ""
+        return emojiText(emoji)
+    }
+
+    /// An emoji as text: a standard one as the character itself, whose id it is, and a channel's own picture, whose id
+    /// names the channel and the image, as its first shortcut (`:wave:`).
+    private static func emojiText(_ emoji: [String: Any]) -> String {
+        let id = emoji["emojiId"] as? String ?? ""
+        let shortcut = (emoji["shortcuts"] as? [Any])?.compactMap { $0 as? String }.first
+        let isCustom = emoji["isCustomEmoji"] as? Bool == true || id.contains("/") || id.unicodeScalars.allSatisfy(\.isASCII)
+        if !isCustom, !id.isEmpty { return id }
+        return shortcut ?? id
     }
 
     private static func firstText(_ values: [Any?]) -> String {

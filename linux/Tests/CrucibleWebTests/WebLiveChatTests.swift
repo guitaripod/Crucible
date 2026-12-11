@@ -133,6 +133,19 @@ import Testing
         #expect(batch.messages.first?.text == "😀 done")
     }
 
+    @Test func drawsAStandardEmojiAsItselfAndAChannelsOwnAsItsShortcut() throws {
+        let runs: [[String: Any]] = [
+            ["emoji": ["emojiId": "😂", "shortcuts": [":face_with_tears_of_joy:", ":joy:"]]],
+            ["text": " "],
+            ["emoji": ["emojiId": "UCkszU2WH9gy1mb0dV-11UJg/CIW60IPp_dYCFcuqTgodEu4IlQ", "shortcuts": [":hand-pink-waving:"],
+                       "isCustomEmoji": true]],
+            ["text": " "],
+            ["emoji": ["emojiId": "UCabc/xyz", "shortcuts": [":yt:"]]],
+        ]
+        let batch = try read([addText("EMOJI_MIX", runs: runs)])
+        #expect(batch.messages.first?.text == "😂 :hand-pink-waving: :yt:")
+    }
+
     @Test func readsAHexAccent() throws {
         let batch = try read([addPaid("PAID_MESSAGE", accent: "#FF8800")])
         #expect(batch.messages.first?.accent == 0xFF8800)
