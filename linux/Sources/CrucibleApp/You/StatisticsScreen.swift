@@ -122,7 +122,7 @@ final class StatisticsScreen: ScreenView {
         let focusedID = window?.focusedView.flatMap { focused in sectionViews.first { focused.isDescendant(of: $0.view) }?.id }
         sectionViews = StatsSections.make(loaded, animate: animate, open: { [weak self] destination in self?.open(destination) })
         sectionViews.append(("share", shareRow))
-        page.setSections([heading, controls] + sectionViews.map(\.view))
+        placeSections()
         if !isShowingContent { page.fadeIn() }
         isShowingContent = true
         page.isHidden = false
@@ -132,6 +132,43 @@ final class StatisticsScreen: ScreenView {
     }
 
     private var sectionViews: [(id: String, view: View)] = []
+    /// The panels that stand side by side on a wide desk window, where each alone leaves half the page empty.
+    private static let pairs: [(String, String)] = [("\(StatsPageSection.clock)", "\(StatsPageSection.libraries)"),
+                                                    ("\(StatsPageSection.momentum)", "\(StatsPageSection.genres)")]
+    private var pairRows: [ColumnsView] = []
+    private var placedWide: Bool?
+
+    /// Whether the page is wide enough for two panels side by side.
+    private var isWide: Bool {
+        let metrics = Theme.current.metrics
+        return Theme.current.density == .desk && bounds.width - metrics.sideMargin * 2 >= metrics.tv(2400)
+    }
+
+    /// The sections down the page, each pair of panels in one row on a wide desk window; the focus stays where it was.
+    private func placeSections() {
+        let wide = isWide
+        placedWide = wide
+        let focused = window?.focusedView.flatMap { $0.isDescendant(of: page) ? $0 : nil }
+        var views: [View] = []
+        var used = 0
+        let byID = Dictionary(sectionViews.map { ($0.id, $0.view) }, uniquingKeysWith: { first, _ in first })
+        let partners = Set(Self.pairs.map(\.1))
+        for (id, view) in sectionViews {
+            if wide, partners.contains(id), Self.pairs.contains(where: { $0.1 == id && byID[$0.0] != nil }) { continue }
+            guard wide, let partner = Self.pairs.first(where: { $0.0 == id }).flatMap({ byID[$0.1] }) else {
+                views.append(view)
+                continue
+            }
+            if used == pairRows.count { pairRows.append(ColumnsView(gutter: Theme.current.metrics.gutter)) }
+            pairRows[used].setColumns([ColumnsView.Column([view]), ColumnsView.Column([partner])])
+            views.append(pairRows[used])
+            used += 1
+        }
+        for row in pairRows[used...] { row.setColumns([]) }
+        pairRows.removeSubrange(used...)
+        page.setSections([heading, controls] + views)
+        if let focused, focused.window != nil, window?.focusedView !== focused { window?.focus.focus(focused, animated: false) }
+    }
     private lazy var shareRow = ShareYearRow { [weak self] in self?.shareYear() }
 
     /// Opens the Year in Review poster for the page shown (`shareWrapped`); free on Linux, as every feature is.
@@ -244,6 +281,7 @@ final class StatisticsScreen: ScreenView {
     }
 
     override func layoutSubviews() {
+        if isShowingContent, let placedWide, placedWide != isWide { placeSections() }
         page.topInset = Theme.current.metrics.tabBarClearance
         page.frame = bounds
         let top = controls.frame.maxY > 0 ? controls.frame.maxY + Theme.current.metrics.tv(40) : Theme.current.metrics.tabBarClearance + Theme.current.metrics.tv(260)
@@ -415,7 +453,7 @@ private final class Margins: View {
     override var preferredFocusView: View? { child }
     override var remembersFocus: Bool { true }
 
-    private var margin: Float { Theme.current.metrics.sideMargin }
+    private var margin: Float { pageSideMargin }
 
     override func sizeThatFits(_ size: Size) -> Size {
         let inner = child.sizeThatFits(Size(width: size.width - margin * 2, height: 0))
@@ -442,7 +480,13 @@ private final class TileGrid: View {
     override var preferredFocusView: View? { tiles.first }
     override var remembersFocus: Bool { true }
 
-    private func columns(_ width: Float) -> Int { width < Theme.current.metrics.tv(1300) ? 2 : 3 }
+    /// Two to a row in a narrow window, three on most, and all six in one row where the page is wide enough for each to
+    /// read at a third of a narrow one.
+    private func columns(_ width: Float) -> Int {
+        let metrics = Theme.current.metrics
+        if width < metrics.tv(1300) { return 2 }
+        return width >= metrics.tv(3300) && tiles.count <= 6 ? max(tiles.count, 3) : 3
+    }
 
     private func tileSize(_ width: Float) -> Size {
         let gutter = Theme.current.metrics.gutter
