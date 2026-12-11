@@ -54,8 +54,9 @@ final class WebLiveCaptions {
         onFailure = nil
     }
 
-    /// One pass: the playlist, every segment it lists, and the document around the playhead. A segment that cannot be
-    /// fetched leaves the pass's other segments and the next pass to carry on.
+    /// One pass: the playlist, every segment it lists, and the document around the playhead. A segment's address may be
+    /// relative to the playlist's, as HLS allows. A segment that cannot be fetched leaves the pass's other segments and the
+    /// next pass to carry on.
     private func read() async {
         guard let address = URL(string: track.url) else {
             noteFailure()
@@ -68,7 +69,8 @@ final class WebLiveCaptions {
         failures = 0
         for segment in feed.playlist(text) {
             guard !Task.isCancelled else { return }
-            guard let address = URL(string: segment.address), let data = try? await WebArtwork.data(from: address, timeout: 5),
+            guard let segmentAddress = URL(string: segment.address, relativeTo: address)?.absoluteURL,
+                  let data = try? await WebArtwork.data(from: segmentAddress, timeout: 5),
                   let text = String(data: data, encoding: .utf8) else { continue }
             feed.segment(text, sequence: segment.sequence)
         }
