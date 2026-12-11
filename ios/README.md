@@ -19,7 +19,7 @@ The generated `ios/CrucibleIOS.xcodeproj`, `ios/Generated/` (Info.plists), `ios/
 
 ## Package name
 
-The sources use the `package` access level. SwiftPM compiles the package's modules with `-package-name <lowercased directory name of the checkout>`, and the app target compiles `Sources/Crucible` itself, so it must pass the same name. `ios/scripts/generate.sh` computes it and feeds it to `project.yml` as `CRUCIBLE_PACKAGE_NAME`; always generate through it (or `ios.sh generate`), never with a bare `xcodegen generate`, and regenerate if the checkout directory is renamed.
+The sources use the `package` access level. SwiftPM compiles the package's modules with `-package-name <lowercased directory name of the checkout>`, every character but a letter, digit or underscore made an underscore (`review-moments` becomes `review_moments`), and the app target compiles `Sources/Crucible` itself, so it must pass the same name. `ios/scripts/generate.sh` computes it and feeds it to `project.yml` as `CRUCIBLE_PACKAGE_NAME`; always generate through it (or `ios.sh generate`), never with a bare `xcodegen generate`, and regenerate if the checkout directory is renamed.
 
 ## Commands
 
