@@ -14,6 +14,8 @@ final class DiscoverDetailScreen: DetailScreen {
     private let ratings = DiscoverRatingsRow()
     private let ratingsSection: DiscoverHeadingStack
     private let cast = ShelfView(header: SectionHeader(title: DiscoveryCopy.cast), style: .person)
+    /// The cast as the board's people column lists them.
+    private let castList = ArtworkListView(shape: .portrait)
     private let whereRows = RowListView()
     private let whereSection: DiscoverHeadingStack
     private let related = ShelfView(header: SectionHeader(title: DiscoveryCopy.relatedOnTrakt), style: .discoverPoster)
@@ -48,6 +50,8 @@ final class DiscoverDetailScreen: DetailScreen {
         community.onReshape = { [weak self] in self?.rebuild() }
         availability.onChange = { [weak self] in self?.updateRelatedCards() }
         cast.onActivate = { [weak self] card in self?.openPerson(card) }
+        castList.header = DiscoveryCopy.cast
+        castList.onSelect = { [weak self] row in self?.openPerson(CardItem(id: row.id, title: row.title)) }
         related.onActivate = { [weak self] card in self?.openRelated(card) }
         related.onContextMenu = { [weak self] card, point in self?.relatedMenu(card, at: point) }
         related.onPlay = { [weak self] card in self?.primaryRelated(card) ?? false }
@@ -55,6 +59,12 @@ final class DiscoverDetailScreen: DetailScreen {
             guard let url = self?.watchedWhere[row.id] else { return }
             Browser.open(url)
         }
+    }
+
+    override var boardPage: DetailBoard.Page? { .title }
+
+    override func boardDidChange() {
+        rebuild()
     }
 
     override func screenDidAppear() {
@@ -313,18 +323,29 @@ final class DiscoverDetailScreen: DetailScreen {
         aliasesSection.isHidden = aliases.text.isEmpty
         information.facts = DiscoverFacts.facts(for: detail, item: target)
         information.isHidden = information.facts.isEmpty
-        let communityViews = community.views
-        var sections: [View] = []
-        if !scores.isEmpty { sections.append(ratingsSection) }
-        sections += communityViews
-        if !cast.items.isEmpty { sections.append(cast) }
-        if !whereRows.items.isEmpty { sections.append(whereSection) }
-        if !related.items.isEmpty { sections.append(related) }
-        if !aliases.text.isEmpty { sections.append(aliasesSection) }
-        if !information.facts.isEmpty { sections.append(information) }
+        let board = boardFor(bounds.size)
+        var facts: [(DetailBoard.Slot, View)] = []
+        if !aliases.text.isEmpty { facts.append((.information, aliasesSection)) }
+        if !information.facts.isEmpty { facts.append((.information, information)) }
+        var sections: [(DetailBoard.Slot, View)] = []
+        if board != nil, !whereRows.items.isEmpty { sections.append((.extras, whereSection)) }
+        if !scores.isEmpty { sections.append((.community, ratingsSection)) }
+        sections += board == nil ? community.views.map { (.community, $0) } : communityAround(Array(facts.reversed()))
+        if !cast.items.isEmpty {
+            if board?.hasPeopleColumn == true {
+                castList.setItems(DetailMapping.personRows(cast.items))
+                sections.append((.cast, castList))
+            } else {
+                sections.append((.cast, cast))
+            }
+        }
+        if board == nil, !whereRows.items.isEmpty { sections.append((.extras, whereSection)) }
+        if !related.items.isEmpty { sections.append((.related, related)) }
+        if board == nil { sections += facts }
         present(hero: heroInfo(for: target, scores: scores),
                 remoteArtwork: DiscoverArt.backdrop(target) ?? DiscoverArt.poster(target),
-                synopsis: target.overview, synopsisTitle: target.title, actions: actionList(for: target), sections: sections)
+                synopsis: target.overview, synopsisTitle: target.title, actions: actionList(for: target),
+                sections: sections.map(\.1), slots: sections.map(\.0))
     }
 
     private func heroInfo(for target: DiscoveryItem, scores: [TraktScore]) -> HeroInfo {

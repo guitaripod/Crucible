@@ -452,6 +452,14 @@ extension DetailScreen {
         setNeedsLayout()
     }
 
+    /// The community's sections with `facts` (Information and the like) between its pulse and its comments, as the board's
+    /// aside reads them: the facts stay on the aside's first screen however many comments follow.
+    func communityAround(_ facts: [(DetailBoard.Slot, View)]) -> [(DetailBoard.Slot, View)] {
+        var views = community.views
+        let comments = views.count > 1 ? views.removeLast() : nil
+        return views.map { (.community, $0) } + facts + (comments.map { [(.community, $0)] } ?? [])
+    }
+
     /// Moving a section between the page and the board's columns takes it out of the window for a moment, which drops the
     /// focus it held: it goes back to the same view in its new place.
     private func keepFocus(on view: View?) {
@@ -573,6 +581,11 @@ enum DetailMapping {
             }
             return HeroRating(mark: mark, text: rating.text, spoken: rating.spoken)
         }
+    }
+
+    /// Cast cards as the board's people column lists them.
+    static func personRows(_ cards: [CardItem]) -> [ArtworkRowItem] {
+        cards.map { ArtworkRowItem(id: $0.id, title: $0.title, detail: $0.subtitle, artwork: $0.artwork, monogram: $0.monogram) }
     }
 
     static func person(_ role: PlexRole, index: Int) -> CardItem {

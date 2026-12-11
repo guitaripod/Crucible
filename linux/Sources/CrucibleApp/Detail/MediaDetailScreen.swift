@@ -218,27 +218,19 @@ final class MediaDetailScreen: DetailScreen {
         if !model.extras.isEmpty { sections.append((.extras, extras)) }
         if !people.isEmpty {
             if board?.hasPeopleColumn == true {
-                castList.setItems(people.map { ArtworkRowItem(id: $0.id, title: $0.title, detail: $0.subtitle, artwork: $0.artwork, monogram: $0.monogram) })
+                castList.setItems(DetailMapping.personRows(people))
                 sections.append((.cast, castList))
             } else {
                 sections.append((.cast, cast))
             }
         }
-        sections += communitySections(onBoard: board != nil)
+        let facts: [(DetailBoard.Slot, View)] = information.facts.isEmpty ? [] : [(.information, information)]
+        sections += board == nil ? community.views.map { (.community, $0) } : communityAround(facts)
         sections.append((.related, related.view))
-        if !information.facts.isEmpty, board == nil { sections.append((.information, information)) }
+        if board == nil { sections += facts }
         present(hero: DetailMapping.hero(model.heroInfo(trakt: scores), progress: model.hasProgress ? model.progress.fraction : nil), artwork: model.heroArtwork,
                 synopsis: model.hasSummary ? synopsisText(item.summary) : nil, synopsisTitle: item.title, actions: actions(for: model),
                 sections: sections.map(\.1), slots: sections.map(\.0))
-    }
-
-    /// The community's sections; on the board the Information panel goes between its pulse and its comments, so the facts
-    /// stay on the first screen of the aside however many comments follow.
-    private func communitySections(onBoard: Bool) -> [(DetailBoard.Slot, View)] {
-        var views = community.views
-        guard onBoard, !information.facts.isEmpty else { return views.map { (.community, $0) } }
-        let comments = views.count > 1 ? views.removeLast() : nil
-        return views.map { (.community, $0) } + [(.information, information)] + (comments.map { [(.community, $0)] } ?? [])
     }
 
     /// The summary, without the bouts research lists after it once the fight card shows them.
