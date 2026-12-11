@@ -36,9 +36,12 @@ final class PersonScreen: DetailScreen {
     }
 
     override var preferredFocusView: View? {
-        guard person.links.isEmpty, hasContent else { return super.preferredFocusView }
-        return firstCard ?? super.preferredFocusView
+        guard hasContent else { return super.preferredFocusView }
+        return startingView ?? super.preferredFocusView
     }
+
+    /// Where the page starts: the person's links when Plex has any, else the first title.
+    private var startingView: View? { person.links.isEmpty ? firstCard : actions }
 
     /// The first card of the first shelf on the page, which the focus starts on when there are no links to begin with.
     private var firstCard: View? {
@@ -70,28 +73,30 @@ final class PersonScreen: DetailScreen {
     }
 
     private func adopt(_ next: PersonPage) {
+        let opening = startingView
         person = next
         if next.isEmpty {
             showUnavailable(next.isFallback ? PersonCopy.signInForProfile : PersonCopy.noProfile)
             return
         }
         portrait.source = next.portraitPath.map { .path($0, .poster) }
-        let opening = firstCard
         rebuild()
         settleFocus(opening: opening)
     }
 
-    /// Puts the focus on the first title as titles arrive, when the page opened with nothing to focus or only the empty row
-    /// of links a person without any has, and again while it rests on the card that was first before (`opening`), so Known
-    /// For arriving after the credits, or the credits reordering, still starts the page on its first title. Focus the
-    /// person moved, here or to the sidebar, stays where they put it.
+    /// Moves the focus to where the page starts as the person's record arrives, while it still rests where the page put it
+    /// before (`opening`), on nothing, or on the empty row of links: the server's titles can come first and the links or
+    /// Known For after them. Focus the person moved, here or to the sidebar, stays where they put it.
     private func settleFocus(opening: View?) {
-        guard person.links.isEmpty, let first = firstCard, let window, window.focusedView !== first else { return }
-        if let focused = window.focusedView, focused.window === window, focused.isVisible, focused !== opening,
+        guard let start = startingView, let window else { return }
+        let focused = window.focusedView
+        if let focused, focused.isDescendant(of: start) { return }
+        if let focused, focused.window === window, focused.isVisible, !(opening.map { focused.isDescendant(of: $0) } ?? false),
            !focused.isDescendant(of: actions), focused.isDescendant(of: page) || !focused.isDescendant(of: self) {
             return
         }
-        window.focus.focus(first, animated: false)
+        window.focus.focus(start, animated: false)
+        page.setOffset(0, animated: true)
     }
 
     private func rebuild() {

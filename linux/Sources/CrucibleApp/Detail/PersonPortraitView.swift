@@ -3,7 +3,7 @@ import Foundation
 import Kiln
 
 /// The person's portrait down the right of their page (`TVPersonPortraitView`), feathered into the canvas on its left and
-/// bottom edges. It recedes while a title's backdrop is up, so the focused card's art reads behind the hero.
+/// bottom edges. It gives way entirely while a title's backdrop is up.
 @MainActor
 final class PersonPortraitView: View {
     private let image = ArtworkView()
@@ -25,9 +25,10 @@ final class PersonPortraitView: View {
         set { image.source = newValue }
     }
 
-    /// Fades the portrait back while something else owns the backdrop, and up again once the hero is the subject.
+    /// Fades the portrait out while a title owns the backdrop, so the two never show at once, and back once the hero is the
+    /// subject.
     func setReceded(_ receded: Bool) {
-        let target: Float = receded ? 0.18 : 1
+        let target: Float = receded ? 0 : 1
         guard visibility.target != target else { return }
         visibility.set(target, animation: .backdrop)
         startAnimating()
