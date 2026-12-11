@@ -1,8 +1,8 @@
 import Foundation
 
 /// The watch bar's panels as the viewer arranged them: which of them the bar carries and in what order, which of them are
-/// open together in the sheet and how much of its height each takes, which side of the picture the sheet stands on, and
-/// how wide it is. The video itself never changes shape for it.
+/// open together in the sheet and how much of its height each takes, which side of the picture the sheet stands on, how
+/// wide it is, and whether the picture moves aside for it or the sheet stands over the picture.
 package struct WebWatchLayout: Codable, Equatable, Sendable {
     package enum Panel: String, Codable, CaseIterable, Sendable, Identifiable {
         case comments, upNext, description, transcript, channel
@@ -74,12 +74,15 @@ package struct WebWatchLayout: Codable, Equatable, Sendable {
     package var side: Side
     package var width: Float
     package var panels: [Placement]
+    /// Whether the picture makes room for an open sheet, standing beside it, instead of the sheet covering its side.
+    package var docksPicture: Bool
     /// The panels open in the sheet, kept while the bar is hidden, the window is full screen or another video plays.
     package var panes: [Pane]
 
     package init(isShown: Bool = true, side: Side = .right, width: Float = WebWatchLayout.defaultWidth,
-                 panels: [Placement] = WebWatchLayout.standardPanels, panes: [Pane] = []) {
+                 panels: [Placement] = WebWatchLayout.standardPanels, panes: [Pane] = [], docksPicture: Bool = true) {
         self.isShown = isShown
+        self.docksPicture = docksPicture
         self.side = side
         self.width = width
         self.panels = panels
@@ -87,7 +90,7 @@ package struct WebWatchLayout: Codable, Equatable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case isShown, side, width, panels, panes
+        case isShown, side, width, panels, panes, docksPicture
     }
 
     package init(from decoder: Decoder) throws {
@@ -97,6 +100,7 @@ package struct WebWatchLayout: Codable, Equatable, Sendable {
         width = (try? container.decodeIfPresent(Float.self, forKey: .width)) ?? Self.defaultWidth
         panels = ((try? container.decodeIfPresent([Placement].self, forKey: .panels)) ?? nil) ?? Self.standardPanels
         panes = (((try? container.decodeIfPresent([SavedPane].self, forKey: .panes)) ?? nil) ?? []).compactMap(\.pane)
+        docksPicture = (try? container.decodeIfPresent(Bool.self, forKey: .docksPicture)) ?? true
         self = sanitized()
     }
 

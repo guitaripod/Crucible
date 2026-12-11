@@ -385,7 +385,9 @@ final class PlayerScreen: View {
     }
 
     override func advanceAnimations(_ dt: Float) -> Bool {
-        let moving = [chrome.advance(dt), miniHover.advance(dt)].contains(true)
+        let docking = pictureDock.advance(dt)
+        if docking { setNeedsLayout() }
+        let moving = [chrome.advance(dt), miniHover.advance(dt), docking].contains(true)
         transport.alpha = isMini ? 0 : chrome.value
         watchRoom?.toolbar.alpha = isMini ? 0 : max(chrome.value, watchRoom?.hasOpenPanels == true ? 1 : 0)
         transport.translation = Point(x: 0, y: (1 - chrome.value) * Theme.current.metrics.tv(40))
@@ -777,8 +779,13 @@ final class PlayerScreen: View {
 
     /// The size the player was last laid out at, to tell a resize from other layouts.
     var laidOutSize: Size?
-    /// The room the picture and its chrome keep in the window, less a live broadcast's docked chat (`liveStage()`).
+    /// The room the picture and its chrome keep in the window, less a live broadcast's docked chat (`liveStage()`) and,
+    /// when the viewer has the picture stand beside them, the open watch panels.
     var pictureStage: Rect = .zero
+    /// The room the watch bar and its sheet keep: the window less a docked live chat, whatever the picture does.
+    var watchStage: Rect = .zero
+    /// How far the picture has moved aside for the watch panels, from 0 (the whole stage) to 1 (beside the sheet).
+    var pictureDock = Animated(0)
 
     override func layoutSubviews() {
         layoutPlayer()

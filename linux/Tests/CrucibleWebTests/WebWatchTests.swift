@@ -55,6 +55,7 @@ import Testing
         layout.side = .left
         layout.setWidth(640)
         layout.move(.transcript, by: -2)
+        layout.docksPicture = false
         let data = try JSONEncoder().encode(layout)
         let read = try JSONDecoder().decode(WebWatchLayout.self, from: data)
         #expect(read == layout.sanitized())
@@ -74,6 +75,7 @@ import Testing
         let layout = try JSONDecoder().decode(WebWatchLayout.self, from: Data(json.utf8))
         #expect(layout.panels.map(\.panel) == [.comments, .upNext, .description, .transcript, .channel])
         #expect(layout.panels.allSatisfy { $0.isShown })
+        #expect(layout.docksPicture)
     }
 }
 

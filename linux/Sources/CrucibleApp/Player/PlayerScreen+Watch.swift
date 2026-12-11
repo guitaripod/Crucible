@@ -233,7 +233,7 @@ extension PlayerScreen {
     func resizeWatchPanel(to x: Float) {
         guard let room = watchRoom, room.hasOpenPanels else { return }
         let margin = Theme.current.metrics.tv(40)
-        let width = room.layout.side == .right ? pictureStage.maxX - margin - x : x - pictureStage.minX - margin
+        let width = room.layout.side == .right ? watchStage.maxX - margin - x : x - watchStage.minX - margin
         room.layout.setWidth(width)
         room.modal.width = room.layout.width
         setNeedsLayout()

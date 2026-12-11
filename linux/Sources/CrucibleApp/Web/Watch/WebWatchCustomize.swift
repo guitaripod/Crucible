@@ -5,7 +5,7 @@ import Foundation
 import Kiln
 
 /// The sheet that arranges the watch room's panels: whether they show at all, which side of the picture they stand on,
-/// how wide the rail is, and every panel's place and whether it is open. A change applies behind the sheet at once.
+/// how wide the rail is, whether the picture moves aside for them, and every panel's place and whether it is open. A change applies behind the sheet at once.
 @MainActor
 final class WebWatchCustomizeSheet: View {
     var onChange: ((WebWatchLayout) -> Void)?
@@ -88,6 +88,10 @@ final class WebWatchCustomizeSheet: View {
         made.append(WebWatchChoiceRow(title: WebWatchCopy.width, options: [WebWatchCopy.narrow, WebWatchCopy.regular, WebWatchCopy.wide],
                                       selected: selected) { [weak self] index in
             self?.change { $0.setWidth(widths[index]) }
+        })
+        made.append(WebWatchChoiceRow(title: WebWatchCopy.placement, options: [WebWatchCopy.besidePicture, WebWatchCopy.underPanels],
+                                      selected: layout.docksPicture ? 0 : 1) { [weak self] index in
+            self?.change { $0.docksPicture = index == 0 }
         })
         made.append(WebWatchSectionTitle(title: WebWatchCopy.title))
         for (index, placement) in layout.panels.enumerated() {
