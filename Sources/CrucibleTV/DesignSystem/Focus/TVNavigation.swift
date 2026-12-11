@@ -19,6 +19,19 @@ enum TVNavigation {
         return true
     }
 
+    /// Puts `controller` in the place of the screen on top of `presenter`'s stack, the way a sibling page replaces the one it
+    /// was opened from, under the same guards as `push`. Returns whether the replacement happened.
+    @discardableResult
+    static func replace(_ presenter: UIViewController, with controller: UIViewController) -> Bool {
+        guard let navigation = presenter.navigationController,
+              isOnTop(presenter, in: navigation),
+              navigation.transitionCoordinator == nil,
+              !blocksPush(presenter.presentedViewController)
+        else { return false }
+        navigation.setViewControllers(navigation.viewControllers.dropLast() + [controller], animated: TVMotion.animationsEnabled)
+        return true
+    }
+
     @discardableResult
     static func pop(from presenter: UIViewController) -> Bool {
         guard let navigation = presenter.navigationController,

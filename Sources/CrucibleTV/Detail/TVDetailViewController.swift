@@ -81,6 +81,8 @@ class TVDetailViewController: TVScreenViewController {
     var shownTraktStatus: TraktAccount.Status?
     /// Where the focus goes once, after the invitation it was on is put away.
     var focusAfterInvite: Item?
+    /// The card a move down onto its shelf lands on in place of the nearest one, for the one focus update that moves there.
+    private weak var focusOnEntry: UIView?
     /// Removed in deinit, which runs off the main actor; NotificationCenter takes removals from any thread.
     nonisolated(unsafe) private var aspectTranslationObserver: (any NSObjectProtocol)?
 
@@ -160,6 +162,9 @@ class TVDetailViewController: TVScreenViewController {
 
     func didSelect(_ item: Item) {}
 
+    /// The card a move down onto its shelf lands on, whatever card is nearest: an episode page's own episode in its season.
+    var shelfEntryItem: Item? { nil }
+
     /// The fight card of the event the page is about, for a page that has one.
     var fightCard: FightCardSheet? { nil }
 
@@ -219,6 +224,33 @@ class TVDetailViewController: TVScreenViewController {
     func play(_ request: TVPlaybackRequest) {
         hasPlayed = true
         TVDetailNavigation.play(request, env: env, from: self)
+    }
+
+    /// Scrolls the shelf that holds `item` until the item stands where the shelf's first card rests, leaving the page where it
+    /// is, so Down onto the shelf lands on it.
+    func scrollShelf(to item: Item) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let target = dataSource.indexPath(for: item), target.item > 0 else { return }
+            collectionView.layoutIfNeeded()
+            let first = IndexPath(item: 0, section: target.section)
+            guard let shelf = collectionView.cellForItem(at: first).flatMap(Self.enclosingShelf),
+                  let start = collectionView.layoutAttributesForItem(at: first)?.frame.minX,
+                  let end = collectionView.layoutAttributesForItem(at: target)?.frame.minX
+            else { return }
+            let rest = -shelf.adjustedContentInset.left
+            let farthest = max(shelf.contentSize.width - shelf.bounds.width + shelf.adjustedContentInset.right, rest)
+            shelf.setContentOffset(CGPoint(x: min(rest + end - start, farthest), y: shelf.contentOffset.y), animated: false)
+        }
+    }
+
+    /// The horizontal scroller a shelf's cell sits in, inside the page's own collection view.
+    private static func enclosingShelf(of cell: UICollectionViewCell) -> UIScrollView? {
+        var view = cell.superview
+        while let candidate = view, !(candidate is UICollectionView) {
+            if let scroller = candidate as? UIScrollView { return scroller }
+            view = candidate.superview
+        }
+        return nil
     }
 
     /// What the page's Play button would start right now, for Instant Start; nil while the page plays nothing.
@@ -562,6 +594,32 @@ class TVDetailViewController: TVScreenViewController {
             return fightCardHeader(part)
         default: return nil
         }
+    }
+
+    override var preferredFocusEnvironments: [UIFocusEnvironment] {
+        if let focusOnEntry { return [focusOnEntry] }
+        return super.preferredFocusEnvironments
+    }
+
+    /// A move down onto the shelf of `shelfEntryItem` from outside it goes to that card instead of the nearest one.
+    func collectionView(_ collectionView: UICollectionView, shouldUpdateFocusIn context: UICollectionViewFocusUpdateContext) -> Bool {
+        guard context.focusHeading == .down,
+              let entry = shelfEntryItem,
+              let target = dataSource.indexPath(for: entry),
+              let next = context.nextFocusedIndexPath,
+              next.section == target.section,
+              next != target,
+              context.previouslyFocusedIndexPath?.section != target.section,
+              let card = collectionView.cellForItem(at: target)
+        else { return true }
+        focusOnEntry = card
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            setNeedsFocusUpdate()
+            updateFocusIfNeeded()
+            focusOnEntry = nil
+        }
+        return false
     }
 
     func collectionView(_ collectionView: UICollectionView, shouldSelectItemAt indexPath: IndexPath) -> Bool {

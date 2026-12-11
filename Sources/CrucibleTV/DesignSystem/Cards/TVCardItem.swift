@@ -19,6 +19,8 @@ struct TVCardItem: Hashable, Sendable {
     var highlight: String?
     /// Artwork from outside the Plex server (a title only Seerr knows), loaded as is.
     var artworkURL: URL?
+    /// The card of the title whose page the shelf stands on, its title lit in the accent.
+    var isCurrent = false
 
     init(
         id: String,
@@ -59,6 +61,11 @@ struct TVCardItem: Hashable, Sendable {
     }
 
     var spokenValue: String? {
+        guard isCurrent else { return watchValue }
+        return [String(localized: "Selected"), watchValue].compactMap { $0 }.joined(separator: ", ")
+    }
+
+    private var watchValue: String? {
         if hasProgress, let progress { return String(localized: "\(Int((progress * 100).rounded())) percent watched") }
         if isWatched { return String(localized: "Watched", comment: "Watch state of an item") }
         if isUnwatched { return String(localized: "Unwatched", comment: "Watch state of an item") }

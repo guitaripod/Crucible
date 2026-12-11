@@ -6,6 +6,8 @@ final class DetailTests: TVTestCase {
     private static let halcyon = "1001"
     private static let deepField = "1002"
     private static let saltRoadEpisode = "4012"
+    private static let saltRoadPenultimate = "4017"
+    private static let saltRoadFinale = "4018"
     private static let saltRoad = "2001"
 
     override func setUp() {
@@ -208,6 +210,29 @@ final class DetailTests: TVTestCase {
         XCTAssertTrue(app.buttons["detail.action.primary"].label.hasPrefix("Resume The Salt Road"), app.buttons["detail.action.primary"].label)
         TVTest.settle(1.0)
         capture("05-go-to-show")
+    }
+
+    /// An episode's page lists its season under the actions: Down lands on the episode itself even at the season's end, where
+    /// the shelf cannot scroll it to the leading edge, and another episode opens in the page's place.
+    func testEpisodeListsItsSeasonAndDownLandsOnItself() {
+        let app = openDetail(Self.saltRoadFinale, type: "episode", style: "dark")
+        XCTAssertTrue(app.descendants(matching: .any)["detail.episode.\(Self.saltRoadFinale)"].waitForExistence(timeout: 15), "the episode page must list its season")
+        TVTest.settle(1.0)
+        TVTest.remote.press(.down)
+        XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "detail.episode.\(Self.saltRoadFinale)"), "Down from the actions must land on the page's own episode")
+        capture("01-own-episode-focused")
+
+        TVTest.remote.press(.left)
+        TVTest.settle(0.6)
+        XCTAssertEqual(focusedEpisodeIdentifier(app), "detail.episode.\(Self.saltRoadPenultimate)")
+        TVTest.remote.press(.select)
+        XCTAssertTrue(heroTitle(app, "Black Ice").waitForExistence(timeout: 10), "another episode opens in the page's place")
+        TVTest.settle(1.0)
+        capture("02-sibling-opened")
+
+        enterContent(app)
+        TVTest.remote.press(.down)
+        XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "detail.episode.\(Self.saltRoadPenultimate)"), "the opened episode is the one Down lands on")
     }
 
     func testSeasonSwitchShowsLoadingInsteadOfTheOldEpisodes() {

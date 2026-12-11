@@ -4,9 +4,9 @@ import MidgarCore
 import UIKit
 
 /// Movie and episode detail: backdrop hero, Play or Resume, Start Over, Mark Watched, the Audio and
-/// Subtitles menus, and for episodes Go to Show and Next Episode; below, Cast & Crew, More Like This
-/// and the Information panel. The screen refreshes every time it appears, so it shows the new
-/// progress after playback.
+/// Subtitles menus, and for episodes Go to Show and Next Episode; below, an episode's whole season with
+/// this episode lit, then Cast & Crew, More Like This and the Information panel. The screen refreshes
+/// every time it appears, so it shows the new progress after playback.
 @MainActor
 final class TVMediaDetailViewController: TVDetailViewController {
     private let ratingKey: String
@@ -29,6 +29,9 @@ final class TVMediaDetailViewController: TVDetailViewController {
     private lazy var watchlistSlot = makeTaskSlot()
     private lazy var subtitleSearchSlot = makeTaskSlot()
     private lazy var nextEpisodeSlot = makeTaskSlot()
+    private lazy var seasonSlot = makeTaskSlot()
+    /// An episode's season, read again each time the page is, so what was just watched shows as watched.
+    private lazy var season = TVSeasonShelf(ratingKey: ratingKey)
     private lazy var rating = RatingSaver(
         api: env.api,
         ratingKey: ratingKey,
@@ -98,8 +101,39 @@ final class TVMediaDetailViewController: TVDetailViewController {
     }
 
     override func playFocused(at indexPath: IndexPath) -> Bool {
+        if case .episode(let id)? = itemIdentifier(at: indexPath), let episode = season.episode(id), episode.id != ratingKey {
+            play(TVPlaybackRequest(item: episode))
+            return true
+        }
         play(startingAt: nil)
         return true
+    }
+
+    override func contextMenu(for item: Item) -> UIMenu? {
+        guard case .episode(let id) = item, let episode = season.episode(id), episode.id != ratingKey else { return nil }
+        return TVSeasonShelf.menu(for: episode, play: { [weak self] in self?.play($0) }, markWatched: { [weak self] in self?.markWatched($0, ratingKey: episode.id) })
+    }
+
+    override var shelfEntryItem: Item? { season.currentItem }
+
+    /// Another episode of the season opens in this page's place, so Menu still leads back to where the viewer came from.
+    private func openSibling(_ episode: PlexMetadata) {
+        guard let route = model?.nextEpisodeRoute(episode) else { return }
+        TVNavigation.replace(self, with: TVScreens.screen(for: route, env: env))
+    }
+
+    /// Reads the episode's season for the shelf under the actions; the first answer scrolls the shelf to this episode, so Down
+    /// from the actions lands on it.
+    private func loadSeason(of loaded: MovieDetailModel) {
+        guard loaded.isEpisode, let seasonKey = loaded.seasonKey else { return }
+        let api = env.api
+        seasonSlot.run { [weak self] in
+            let answer = await TVSeasonShelf.read(seasonKey, api: api)
+            guard !Task.isCancelled, let self else { return }
+            season.apply(answer)
+            rebuild()
+            if let current = season.revealOnce() { scrollShelf(to: current) }
+        }
     }
 
     override func didSelect(_ item: Item) {
@@ -108,6 +142,9 @@ final class TVMediaDetailViewController: TVDetailViewController {
             if let related = relatedByID[id] { push(.related(related)) }
         case .extra(let id):
             if let extra = extrasByID[id], let title = model?.item { playExtra(extra, of: title) }
+        case .episode(let id):
+            guard let episode = season.episode(id) else { return }
+            if episode.id == ratingKey { play(startingAt: nil) } else { openSibling(episode) }
         case .person(let id):
             if let person = person(withID: id), let model {
                 TVNavigation.push(TVScreens.person(env, person: person, castmates: model.castAndCrew, fromTitle: model.personContextTitle), from: self)
@@ -298,6 +335,7 @@ final class TVMediaDetailViewController: TVDetailViewController {
         loadCopies(of: loaded.item)
         loadFightCard(for: loaded.item)
         rebuild()
+        loadSeason(of: loaded)
     }
 
     /// Asks the paired Crucible Server, once, for the fight card of a video that can have one.
@@ -348,12 +386,17 @@ final class TVMediaDetailViewController: TVDetailViewController {
         if !item.genres.isEmpty {
             facts.insert(DetailFact(key: String(localized: "Genres"), value: item.genres.joined(separator: ", ")), at: 0)
         }
+        let listsSeason = model.isEpisode && model.seasonKey != nil && !season.failed
         return TVDetailContent(
             artwork: model.heroArtwork,
             header: TVDetailMapping.heroInfo(model.heroInfo(trakt: scores), progress: model.hasProgress ? model.progress.fraction : nil),
             synopsis: model.hasSummary ? item.summary.map { fightCard == nil ? $0 : SportsCardFormat.synopsis($0) } : nil,
             synopsisTitle: item.title,
             actions: actions(for: model),
+            episodesHeader: listsSeason ? season.header(of: model) : nil,
+            episodes: listsSeason ? season.cards(of: model) : [],
+            showsEpisodes: listsSeason,
+            episodesState: season.episodes == nil ? .loading : .loaded,
             extras: model.extras.map { TVCardItem(id: "extra.\($0.id)", artworkPath: $0.thumb, title: $0.title, subtitle: DetailExtras.subtitle($0), placeholderSymbol: "film") },
             cast: TVDetailMapping.people(model.castAndCrew),
             related: TVDetailMapping.related(related),

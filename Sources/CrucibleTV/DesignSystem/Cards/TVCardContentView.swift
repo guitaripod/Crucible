@@ -174,7 +174,7 @@ final class TVCardContentView: UIView, UIContentView {
         let item = configuration.item
         eyebrowLabel.text = item.eyebrow?.uppercased()
         eyebrowLabel.isHidden = !style.showsEyebrow
-        titleLabel.attributedText = .highlighting(item.title, query: item.highlight, font: TVFont.cardTitle, color: Theme.Color.label)
+        titleLabel.attributedText = .highlighting(item.title, query: item.highlight, font: TVFont.cardTitle, color: item.isCurrent ? Theme.Color.accentText : Theme.Color.label)
         subtitleLabel.attributedText = .highlighting(
             item.subtitle ?? "", query: item.highlight, font: TVFont.cardSubtitle, color: Theme.Color.labelSecondary
         )
