@@ -50,7 +50,7 @@ final class MediaDetailScreen: DetailScreen {
         extras.wraps = true
         cast.onActivate = { [weak self] card in
             guard let self, let person = self.person(card.id) else { return }
-            self.openPerson(person)
+            self.openPerson(person, castmates: self.model?.castAndCrew ?? [], fromTitle: self.model?.personContextTitle)
         }
         cast.onContextMenu = { [weak self] card, point in self?.presentPersonMenu(card, at: point) }
         extras.onPlay = { [weak self] card in
@@ -296,7 +296,7 @@ final class MediaDetailScreen: DetailScreen {
 
     private func person(_ id: String) -> PlexRole? {
         guard let index = Int(id.dropFirst("cast.".count)), let roles = model?.castAndCrew, roles.indices.contains(index) else { return nil }
-        return PersonFilmography.canOpen(roles[index]) ? roles[index] : nil
+        return PersonSeed(role: roles[index]).canOpen ? roles[index] : nil
     }
 
     private func goToNextEpisode() {

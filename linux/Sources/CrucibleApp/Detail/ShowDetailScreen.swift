@@ -85,8 +85,8 @@ final class ShowDetailScreen: DetailScreen {
         episodes.wraps = true
         episodes.collapsedLines = nil
         cast.onActivate = { [weak self] card in
-            guard let self, let person = self.person(card.id) else { return }
-            self.openPerson(person)
+            guard let self, let person = self.person(card.id), let show = self.model?.show else { return }
+            self.openPerson(person, castmates: MovieDetailModel(item: show).castAndCrew, fromTitle: show.title)
         }
         cast.onContextMenu = { [weak self] card, point in self?.presentPersonMenu(card, at: point) }
         episodes.onToggleWatched = { [weak self] card in
@@ -498,7 +498,7 @@ final class ShowDetailScreen: DetailScreen {
         guard let index = Int(id.dropFirst("cast.".count)), let model else { return nil }
         let roles = MovieDetailModel(item: model.show).castAndCrew
         guard roles.indices.contains(index) else { return nil }
-        return PersonFilmography.canOpen(roles[index]) ? roles[index] : nil
+        return PersonSeed(role: roles[index]).canOpen ? roles[index] : nil
     }
 
     /// An episode's menu on right click or the Menu key: play or resume it, play it from the beginning, mark it watched or

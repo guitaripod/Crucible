@@ -317,15 +317,9 @@ class DetailScreen: ScreenView {
         return hero.hitTest(hero.convert(point, from: self)) ?? hit
     }
 
-    /// A cast or crew member's titles in the libraries (`TVScreens.filmography`).
-    func openPerson(_ person: PlexRole) {
-        let api = api
-        let grid = TitleGridScreen(api: api, title: person.tag ?? "", empty: .init(
-            symbol: "person.crop.rectangle.stack",
-            title: String(localized: "Nothing in Your Libraries"),
-            message: String(localized: "None of this person’s titles are on your server.")
-        )) { try await PersonFilmography.titles(of: person, api: api) }
-        rootView?.push(grid)
+    /// A cast or crew member's page (`TVScreens.person`), with the rest of `castmates` from the title named `fromTitle`.
+    func openPerson(_ person: PlexRole, castmates: [PlexRole], fromTitle: String?) {
+        rootView?.push(PersonScreen(api: api, seed: PersonSeed(role: person, castmates: castmates, fromTitle: fromTitle)))
     }
 
     /// The collection a title's tag names, found by name in its library (`TVScreens.openCollection`).

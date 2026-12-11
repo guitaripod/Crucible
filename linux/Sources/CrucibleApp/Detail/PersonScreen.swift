@@ -1,0 +1,274 @@
+import CrucibleCore
+import CrucibleUI
+import Foundation
+import Kiln
+import MidgarCore
+
+/// A cast or crew member's page (`TVPersonViewController`): their portrait down the right over the canvas, name, department
+/// and life line as the hero, the biography as the synopsis, links to their pages as the actions, then Known For, a shelf
+/// per department, their titles on the server, the rest of the title's cast and the facts. Plex's person record fills it
+/// when the account is signed in; without it the page falls back to the server's titles.
+@MainActor
+final class PersonScreen: DetailScreen {
+    private let seed: PersonSeed
+    private var person: PersonPage
+    private let portrait = PersonPortraitView()
+    private let knownFor = ShelfView(header: SectionHeader(title: PersonCopy.knownFor), style: .landscape)
+    private var departments: [String: ShelfView] = [:]
+    private let library = ShelfView(header: SectionHeader(title: PersonCopy.inYourLibrary), style: .poster)
+    private let castmates = ShelfView(header: nil, style: .person)
+
+    init(api: APIClient, seed: PersonSeed) {
+        self.seed = seed
+        person = PersonPage(seed: seed)
+        super.init(api: api, placeholder: nil)
+        insertSubview(portrait, at: 1)
+        portrait.source = seed.role.thumb.map { .path($0, .poster) }
+        let scrolled = page.onScroll
+        page.onScroll = { [weak self] offset in
+            scrolled?(offset)
+            self?.portrait.scrollOffset = offset
+        }
+        configureTitleShelf(knownFor)
+        knownFor.onFocus = { [weak self] _ in self?.showPortrait() }
+        configureLibrary()
+        configureCastmates()
+    }
+
+    override var preferredFocusView: View? {
+        guard person.links.isEmpty, hasContent else { return super.preferredFocusView }
+        return firstCard ?? super.preferredFocusView
+    }
+
+    /// The first card of the first shelf on the page, which the focus starts on when there are no links to begin with.
+    private var firstCard: View? {
+        let shelves = [knownFor] + person.filmography.compactMap { departments[$0.type] } + [library, castmates]
+        for shelf in shelves where !shelf.isHidden && shelf.superview != nil {
+            if let first = shelf.items.first, let card = shelf.card(for: first.id) { return card }
+        }
+        return nil
+    }
+
+    override func fetch() async {
+        for await next in PersonPageLoader.pages(seed, api: api) {
+            guard !Task.isCancelled else { return }
+            adopt(next)
+        }
+    }
+
+    override func playFromKey() {}
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        portrait.frame = bounds
+    }
+
+    override func descendantFocusDidChange(to view: View?) {
+        guard let view else { return }
+        let titleShelves = [library] + Array(departments.values)
+        if !titleShelves.contains(where: { view.isDescendant(of: $0) }) { showPortrait() }
+    }
+
+    private func adopt(_ next: PersonPage) {
+        person = next
+        if next.isEmpty {
+            showUnavailable(next.isFallback ? PersonCopy.signInForProfile : PersonCopy.noProfile)
+            return
+        }
+        portrait.source = next.portraitPath.map { .path($0, .poster) }
+        let opening = firstCard
+        rebuild()
+        settleFocus(opening: opening)
+    }
+
+    /// Puts the focus on the first title as titles arrive, when the page opened with nothing to focus or only the empty row
+    /// of links a person without any has, and again while it rests on the card that was first before (`opening`), so Known
+    /// For arriving after the credits, or the credits reordering, still starts the page on its first title. Focus the
+    /// person moved, here or to the sidebar, stays where they put it.
+    private func settleFocus(opening: View?) {
+        guard person.links.isEmpty, let first = firstCard, let window, window.focusedView !== first else { return }
+        if let focused = window.focusedView, focused.window === window, focused.isVisible, focused !== opening,
+           !focused.isDescendant(of: actions), focused.isDescendant(of: page) || !focused.isDescendant(of: self) {
+            return
+        }
+        window.focus.focus(first, animated: false)
+    }
+
+    private func rebuild() {
+        knownFor.setItems(person.knownFor.map(Self.landscapeCard))
+        var sections: [View] = []
+        if !person.knownFor.isEmpty { sections.append(knownFor) }
+        for section in person.filmography {
+            let shelf = department(section.type)
+            shelf.header = SectionHeader(title: section.title, secondaryText: PersonCopy.credits(section.cards.count))
+            shelf.setItems(section.cards.map(Self.posterCard))
+            sections.append(shelf)
+        }
+        library.header = SectionHeader(title: PersonCopy.inYourLibrary, secondaryText: PersonCopy.titles(person.libraryTitles.count))
+        library.setItems(person.libraryTitles.map(TitleCards.card))
+        if !person.libraryTitles.isEmpty { sections.append(library) }
+        castmates.header = SectionHeader(title: seed.fromTitle.map(PersonCopy.moreFrom) ?? PersonCopy.castAndCrew)
+        castmates.setItems(person.castmates.enumerated().map { DetailMapping.person($1, index: $0) })
+        if !person.castmates.isEmpty, !person.isLoadingProfile, !person.isLoadingCredits { sections.append(castmates) }
+        information.facts = person.facts.map { (key: $0.label, value: $0.value) }
+        if !information.facts.isEmpty { sections.append(information) }
+        present(hero: hero(), remoteArtwork: nil, synopsis: synopsisText, synopsisTitle: person.name, actions: linkActions(), sections: sections)
+    }
+
+    private func hero() -> HeroInfo {
+        HeroInfo(eyebrow: person.eyebrow, title: person.name, metaParts: [person.lifeLine, person.sourceLine].compactMap { $0 },
+                 titleStyle: .title1, spokenText: person.accessibilityLabel)
+    }
+
+    /// The biography with its Wikipedia credit; when Plex has no profile, why the page holds only the server's titles.
+    private var synopsisText: String? {
+        if let body = person.biography { return [body, person.biographyCredit].compactMap { $0 }.joined(separator: "\n\n") }
+        guard !person.isLoading else { return nil }
+        if person.isFallback { return PersonCopy.signInForProfile }
+        return person.libraryTitles.isEmpty ? PersonCopy.noLibraryTitles : nil
+    }
+
+    /// One button per page Plex links the person to, each opening in the browser.
+    private func linkActions() -> [DetailAction] {
+        person.links.map { link in
+            DetailAction(id: "link.\(link.kind)", title: PersonCopy.linkTitle(link.kind), symbol: Symbol(PersonCopy.linkSymbol(link.kind)),
+                         behaviour: .run { Browser.open(link.url) })
+        }
+    }
+
+    private func department(_ type: String) -> ShelfView {
+        if let shelf = departments[type] { return shelf }
+        let shelf = ShelfView(header: nil, style: .poster)
+        configureTitleShelf(shelf)
+        departments[type] = shelf
+        return shelf
+    }
+
+    // MARK: - Cards
+
+    private static func landscapeCard(_ card: PersonCreditCard) -> CardItem {
+        var item = CardItem(id: card.id, artwork: card.backdropPath.map { .path($0, .backdrop) }, title: card.title, subtitle: card.caption,
+                            progress: card.progress, badgeText: card.isOnServer ? PersonCopy.onServer : nil,
+                            placeholderSymbol: card.isShow ? "tv" : "film")
+        if let local = card.local { item = item.linked(to: local) }
+        return item
+    }
+
+    private static func posterCard(_ card: PersonCreditCard) -> CardItem {
+        var item = CardItem(id: card.id, artwork: card.posterPath.map { .path($0, .poster) }, title: card.title, subtitle: card.caption,
+                            progress: card.progress, badgeText: card.isOnServer ? PersonCopy.onServer : nil,
+                            placeholderSymbol: card.isShow ? "tv" : "film")
+        if let local = card.local { item = item.linked(to: local) }
+        return item
+    }
+
+    private func credit(_ id: String) -> PersonCreditCard? {
+        person.knownFor.first { $0.id == id } ?? person.filmography.lazy.flatMap(\.cards).first { $0.id == id }
+    }
+
+    // MARK: - Shelves
+
+    private func configureTitleShelf(_ shelf: ShelfView) {
+        shelf.onActivate = { [weak self] card in
+            guard let self, let credit = self.credit(card.id) else { return }
+            self.open(credit)
+        }
+        shelf.onPlay = { [weak self] card in
+            guard let self, let local = self.credit(card.id)?.local else { return false }
+            return ItemActions.playPause(local, api: self.api, from: self)
+        }
+        shelf.onContextMenu = { [weak self] card, point in
+            guard let self, let credit = self.credit(card.id) else { return }
+            self.presentMenu(for: credit, at: point)
+        }
+        shelf.onFocus = { [weak self] card in self?.showBackdrop(self?.credit(card.id)?.backdropPath) }
+    }
+
+    private func configureLibrary() {
+        library.onActivate = { [weak self] card in
+            guard let self, let title = self.libraryTitle(card.id) else { return }
+            ItemActions.openDetail(title, api: self.api, from: self)
+        }
+        library.onPlay = { [weak self] card in
+            guard let self, let title = self.libraryTitle(card.id) else { return false }
+            return ItemActions.playPause(title, api: self.api, from: self)
+        }
+        library.onContextMenu = { [weak self] card, point in
+            guard let self, let title = self.libraryTitle(card.id) else { return }
+            ItemActions.present(for: title, api: self.api, at: point, in: self) { [weak self] in self?.reload() }
+        }
+        library.onFocus = { [weak self] card in
+            let title = self?.libraryTitle(card.id)
+            self?.showBackdrop(title?.art ?? title?.thumb)
+        }
+    }
+
+    private func configureCastmates() {
+        castmates.onActivate = { [weak self] card in
+            guard let self, let mate = self.castmate(card.id) else { return }
+            self.rootView?.push(PersonScreen(api: self.api, seed: PersonSeed(role: mate, castmates: self.seed.castmates, fromTitle: self.seed.fromTitle)))
+        }
+        castmates.onContextMenu = { [weak self] card, point in self?.presentPersonMenu(card, at: point) }
+    }
+
+    private func libraryTitle(_ id: String) -> PlexMetadata? {
+        person.libraryTitles.first { $0.entryID == id }
+    }
+
+    private func castmate(_ id: String) -> PlexRole? {
+        guard let index = Int(id.dropFirst("cast.".count)), person.castmates.indices.contains(index) else { return nil }
+        let mate = person.castmates[index]
+        return PersonSeed(role: mate).canOpen ? mate : nil
+    }
+
+    // MARK: - Actions
+
+    /// A title the server has opens its page; one it lacks is looked for by name first, then opens the request screen.
+    private func open(_ credit: PersonCreditCard) {
+        if let local = credit.local {
+            ItemActions.openDetail(local, api: api, from: self)
+            return
+        }
+        let api = api
+        Task { [weak self] in
+            do {
+                let local = try await WatchlistService.localMatch(for: credit.target, api: api)
+                guard let self else { return }
+                if let local {
+                    ItemActions.openDetail(local, api: api, from: self)
+                } else {
+                    SeerrRequestScreen.open(credit.target, api: api, isOnServer: false, from: self)
+                }
+            } catch {
+                self?.alert(String(localized: "Couldn’t Load"), message: ConnectionError.message(for: error))
+            }
+        }
+    }
+
+    /// The server's menu for a title it has; Copy Title for one it lacks.
+    private func presentMenu(for credit: PersonCreditCard, at point: Point?) {
+        if let local = credit.local {
+            ItemActions.present(for: local, api: api, at: point, in: self) { [weak self] in self?.reload() }
+            return
+        }
+        guard let window else { return }
+        let frame = window.focusedView?.frameInWindow ?? frameInWindow
+        let anchor = Rect(x: point.map { $0.x } ?? frame.minX, y: point.map { $0.y } ?? frame.maxY, width: 1, height: 1)
+        let menu = MenuView(title: credit.title, items: [.init(id: "copy", title: String(localized: "Copy Title"), symbol: "doc.on.doc")], anchor: anchor)
+        menu.onSelect = { [weak window] _ in window?.copy(credit.title) }
+        menu.present(in: window)
+    }
+
+    // MARK: - Backdrop
+
+    private func showBackdrop(_ path: String?) {
+        guard let path else { return showPortrait() }
+        backdrop.show(.path(path, .backdrop))
+        portrait.setReceded(true)
+    }
+
+    private func showPortrait() {
+        backdrop.show(nil)
+        portrait.setReceded(false)
+    }
+}
