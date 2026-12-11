@@ -179,8 +179,23 @@ final class TabBarController: UITabBarController {
         guard let path = section.artPath else { return }
         Task { @MainActor [weak tab] in
             guard let picture = await ImageLoader.shared.loadIcon(path: path, width: 96) else { return }
-            tab?.image = picture
+            tab?.image = Self.sidebarTile(of: picture)
         }
+    }
+
+    /// Redraws a library's composite as a rounded tile the size of the sidebar's symbols, at the screen's full resolution: the
+    /// sidebar draws a tab's picture at its point size, so the 96-pixel composite stood 96 points tall and blurred.
+    private static func sidebarTile(of picture: UIImage) -> UIImage {
+        let side: CGFloat = 24
+        let format = UIGraphicsImageRendererFormat.preferred()
+        format.scale = max(picture.size.width * picture.scale / side, 2)
+        format.opaque = false
+        let bounds = CGRect(x: 0, y: 0, width: side, height: side)
+        let tile = UIGraphicsImageRenderer(bounds: bounds, format: format).image { _ in
+            UIBezierPath(roundedRect: bounds, cornerRadius: 5.5).addClip()
+            picture.draw(in: bounds)
+        }
+        return tile.withRenderingMode(.alwaysOriginal)
     }
 
     @available(iOS 18.0, *)
