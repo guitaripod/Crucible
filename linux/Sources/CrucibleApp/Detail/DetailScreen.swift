@@ -34,6 +34,8 @@ class DetailScreen: ScreenView {
     private var columns: [DetailBoard.Column: PageView] = [:]
     /// How each shelf the board made wrap was laid out before, put back when the page goes back to one column.
     private var shelvesBeforeBoard: [ObjectIdentifier: (shelf: ShelfView, wraps: Bool, lines: Int?)] = [:]
+    /// The rows of panels the board made wrap, which scroll sideways again on one column.
+    private var panelsOnBoard: [ObjectIdentifier: PanelShelfView] = [:]
 
     /// What the page is on a wide window's board (`DetailBoard`); nil keeps it one column at every size.
     var boardPage: DetailBoard.Page? { nil }
@@ -414,6 +416,7 @@ extension DetailScreen {
                 column.isHidden = true
             }
             restoreShelves()
+            actions.foldsToOneLine = false
             synopsis.leadingInset = nil
             synopsis.maxLines = 4
             var all: [View] = [heroRoom]
@@ -430,6 +433,7 @@ extension DetailScreen {
         page.setOffset(0, animated: false)
         hero.translation = .zero
         for view in [synopsis, actions] where view.superview !== boardView { boardView.addSubview(view) }
+        actions.foldsToOneLine = true
         synopsis.isHidden = !hasSynopsis
         var placed: [DetailBoard.Column: [View]] = [:]
         for (slot, view) in zip(slots, bodySections) { placed[board.column(for: slot), default: []].append(view) }
@@ -464,8 +468,14 @@ extension DetailScreen {
         return column
     }
 
-    /// A shelf on the board wraps into lines instead of scrolling sideways in a column that is narrower than the window.
+    /// A shelf or a row of panels on the board wraps into lines instead of scrolling sideways in a column that is narrower
+    /// than the window.
     private func wrapForBoard(_ view: View) {
+        if let panels = view as? PanelShelfView {
+            panels.wraps = true
+            panelsOnBoard[ObjectIdentifier(panels)] = panels
+            return
+        }
         guard let shelf = view as? ShelfView, !shelf.wraps else { return }
         shelvesBeforeBoard[ObjectIdentifier(shelf)] = (shelf, shelf.wraps, shelf.collapsedLines)
         shelf.wraps = true
@@ -478,6 +488,8 @@ extension DetailScreen {
             shelf.collapsedLines = lines
         }
         shelvesBeforeBoard.removeAll()
+        for panels in panelsOnBoard.values { panels.wraps = false }
+        panelsOnBoard.removeAll()
     }
 
     /// Hides or shows the title's body wherever it stands now: the page, or the board's header and columns.

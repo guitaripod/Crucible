@@ -19,6 +19,15 @@ public final class PanelShelfView: View {
     private let trailingArrow = ShelfArrow(direction: .right)
     private var panels: [View] = []
     private var hovering = false
+    /// Lays the panels out in lines down the page, sharing each line's width, instead of one row that scrolls sideways: a
+    /// narrow column of a title page's board, where a sideways row would show one panel and cut the next.
+    public var wraps = false {
+        didSet {
+            guard wraps != oldValue else { return }
+            superview?.setNeedsLayout()
+            setNeedsLayout()
+        }
+    }
 
     /// `height` is the panels' height; each panel's width is what it asks for at that height.
     public init(title: String, height: Float) {
@@ -48,7 +57,22 @@ public final class PanelShelfView: View {
 
     public override func sizeThatFits(_ size: Size) -> Size {
         let metrics = Theme.current.metrics
-        return Size(width: size.width, height: metrics.shelfHeaderHeight + metrics.shelfTopInset + height + metrics.shelfBottomInset)
+        return Size(width: size.width, height: metrics.shelfHeaderHeight + metrics.shelfTopInset + rowsHeight(width: size.width) + metrics.shelfBottomInset)
+    }
+
+    /// How many panels share a line when the shelf wraps at `width`: as many as fit at the first panel's own width.
+    private func perLine(width: Float) -> Int {
+        let metrics = Theme.current.metrics
+        let available = width - pageSideMargin * 2
+        let natural = panels.first.map { $0.sizeThatFits(Size(width: available, height: height)).width } ?? available
+        return max(Int(((available + metrics.gutter) / (natural + metrics.gutter)).rounded(.down)), 1)
+    }
+
+    /// The height of the panels' row, or of all their lines when the shelf wraps.
+    private func rowsHeight(width: Float) -> Float {
+        guard wraps, !panels.isEmpty else { return height }
+        let lines = Float((panels.count + perLine(width: width) - 1) / perLine(width: width))
+        return lines * height + (lines - 1) * Theme.current.metrics.gutter
     }
 
     public override func layoutSubviews() {
@@ -56,8 +80,13 @@ public final class PanelShelfView: View {
         let margin = pageSideMargin
         let titleSize = headerLabel.sizeThatFits(Size(width: frame.width - margin * 2, height: 100))
         headerLabel.frame = Rect(x: margin, y: metrics.shelfHeaderHeight - metrics.sectionSpacing - titleSize.height, width: titleSize.width, height: titleSize.height)
-        scroller.frame = Rect(x: 0, y: metrics.shelfHeaderHeight, width: frame.width, height: metrics.shelfTopInset + height + metrics.shelfBottomInset)
+        scroller.frame = Rect(x: 0, y: metrics.shelfHeaderHeight, width: frame.width,
+                              height: metrics.shelfTopInset + rowsHeight(width: frame.width) + metrics.shelfBottomInset)
         scroller.revealInsets = EdgeInsets(leading: margin, trailing: margin)
+        if wraps {
+            layoutLines(margin: margin)
+            return
+        }
         var x = margin
         for panel in panels {
             let width = panel.sizeThatFits(Size(width: frame.width, height: height)).width
@@ -72,6 +101,23 @@ public final class PanelShelfView: View {
         updateArrows()
     }
 
+    /// The panels in lines that share the width between the margins, none scrolled out of sight and no arrows.
+    private func layoutLines(margin: Float) {
+        let metrics = Theme.current.metrics
+        let count = perLine(width: frame.width)
+        let width = ((frame.width - margin * 2 - Float(count - 1) * metrics.gutter) / Float(count)).rounded(.down)
+        for (index, panel) in panels.enumerated() {
+            let column = Float(index % count)
+            let line = Float(index / count)
+            panel.frame = Rect(x: margin + column * (width + metrics.gutter), y: metrics.shelfTopInset + line * (height + metrics.gutter),
+                               width: width, height: height)
+        }
+        scroller.setOffset(0, animated: false)
+        scroller.contentLength = frame.width
+        leadingArrow.setShown(false)
+        trailingArrow.setShown(false)
+    }
+
     /// Scrolls about a screen's width sideways (the edge arrows).
     private func page(_ direction: Float) {
         let visible = frame.width - pageSideMargin * 2
@@ -79,6 +125,7 @@ public final class PanelShelfView: View {
     }
 
     private func updateArrows() {
+        guard !wraps else { return }
         leadingArrow.setShown(hovering && scroller.offset > 1)
         trailingArrow.setShown(hovering && scroller.offset < scroller.maximumOffset - 1)
     }

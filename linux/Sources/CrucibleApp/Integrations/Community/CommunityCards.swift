@@ -4,7 +4,9 @@ import Foundation
 import Kiln
 
 /// The pulse of a title's Trakt community (`TVCommunityPulseView`), inside a focusable panel: Trakt's score with how its
-/// voters spread, how many watch, play, list, discuss and love the title, and who is watching right now.
+/// voters spread, how many watch, play, list, discuss and love the title, and who is watching right now. In a narrow panel
+/// (a board's aside) who is watching takes a line of its own under the score and the counts wrap onto more lines, so
+/// nothing overlaps or runs past the panel's edge.
 @MainActor
 final class CommunityPulseContent: View {
     private let mark = BrandMarkView("trakt")
@@ -73,13 +75,72 @@ final class CommunityPulseContent: View {
         return max(score, bars, live)
     }
 
-    private var tilesHeight: Float {
-        stats.isEmpty ? 0 : numberFont.size * 1.3 + Theme.current.type.cardSubtitle.size * 1.4
+    private var tileHeight: Float {
+        numberFont.size * 1.3 + Theme.current.type.cardSubtitle.size * 1.4
     }
 
+    private var tileGap: Float { metrics.tv(48) }
+    private var tileLineGap: Float { metrics.tv(24) }
+
+    /// Where the pulse's parts go across `width`: whether who is watching fits beside the histogram, and each count's
+    /// place in lines under the top.
+    private struct Arrangement {
+        var liveInline: Bool
+        var liveTop: Float
+        var tilesTop: Float
+        var tiles: [Point]
+        var height: Float
+    }
+
+    private func arrangement(width: Float, scale: Float) -> Arrangement {
+        let top = topHeight
+        let hasLive = snapshot?.watching.isEmpty == false
+        let barsEnd = histogram.isHidden ? (snapshot?.score == nil ? 0 : scoreWidth(scale: scale)) : barsX(scale: scale) + barsWidth
+        let liveInline = !hasLive || barsEnd + metrics.tv(48) + liveWidth(scale: scale) <= width
+        var y = top
+        let liveTop = liveInline ? 0 : y + metrics.tv(28)
+        if !liveInline { y = liveTop + faceSide }
+        var tiles: [Point] = []
+        let tilesTop = y + (y > 0 && !stats.isEmpty ? metrics.tv(36) : 0)
+        var x: Float = 0
+        var line: Float = 0
+        for tileWidth in tileWidths(scale: scale) {
+            if x > 0, x + tileWidth > width {
+                x = 0
+                line += 1
+            }
+            tiles.append(Point(x: x, y: tilesTop + line * (tileHeight + tileLineGap)))
+            x += tileWidth + tileGap
+        }
+        let height = stats.isEmpty ? y : tilesTop + (line + 1) * tileHeight + line * tileLineGap
+        return Arrangement(liveInline: liveInline, liveTop: liveTop, tilesTop: tilesTop, tiles: tiles, height: height)
+    }
+
+    private func tileWidths(scale: Float) -> [Float] {
+        let icon = metrics.tv(28)
+        return stats.map { entry in
+            let number = TextLayout(Formatters.compactCount(entry.value), font: numberFont, scale: scale)
+            let caption = TextLayout(entry.label, font: Theme.current.type.cardSubtitle, scale: scale)
+            return max(icon + metrics.tv(12) + number.size.width, caption.size.width)
+        }
+    }
+
+    /// The red dot, "Watching now" and the faces, end to end.
+    private func liveWidth(scale: Float) -> Float {
+        guard let snapshot, !snapshot.watching.isEmpty else { return 0 }
+        let label = TextLayout(TraktCommunityCopy.watchingNow(snapshot.watching.count), font: Theme.current.type.cardTitle, scale: scale)
+        let shown = Float(min(snapshot.watching.count, 5))
+        return metrics.tv(16) + metrics.tv(14) + label.size.width + metrics.tv(14) + shown * faceSide - (shown - 1) * metrics.tv(14)
+    }
+
+    private func barsX(scale: Float) -> Float {
+        snapshot?.score == nil ? 0 : scoreWidth(scale: scale) + metrics.tv(64)
+    }
+
+    private var barsWidth: Float { histogram.sizeThatFits(Size(width: metrics.tv(600), height: 0)).width }
+
     override func sizeThatFits(_ size: Size) -> Size {
-        let gap: Float = topHeight > 0 && tilesHeight > 0 ? metrics.tv(36) : 0
-        return Size(width: size.width, height: topHeight + gap + tilesHeight)
+        Size(width: size.width, height: arrangement(width: size.width, scale: window?.scale ?? 1).height)
     }
 
     /// Where the score block ends, so the histogram starts after it.
@@ -94,13 +155,15 @@ final class CommunityPulseContent: View {
         let scale = window?.scale ?? 1
         let top = topHeight
         mark.frame = Rect(x: 0, y: (top - markSide) / 2 - metrics.tv(14), width: markSide, height: markSide)
-        let barsX = snapshot?.score == nil ? 0 : scoreWidth(scale: scale) + metrics.tv(64)
+        let barsX = barsX(scale: scale)
         let barsSize = histogram.sizeThatFits(Size(width: metrics.tv(600), height: 0))
         histogram.frame = Rect(x: barsX, y: (top - barsSize.height) / 2, width: min(barsSize.width, max(0, frame.width - barsX)), height: barsSize.height)
-        var x = frame.width
+        let placed = arrangement(width: frame.width, scale: scale)
+        let faceTop = placed.liveInline ? (top - faceSide) / 2 : placed.liveTop
+        var x = placed.liveInline ? frame.width : liveWidth(scale: scale)
         for face in faces.reversed() where !face.isHidden {
             x -= faceSide
-            face.frame = Rect(x: x, y: (top - faceSide) / 2, width: faceSide, height: faceSide)
+            face.frame = Rect(x: x, y: faceTop, width: faceSide, height: faceSide)
             x += metrics.tv(14)
         }
     }
@@ -118,26 +181,24 @@ final class CommunityPulseContent: View {
             context.text(value, at: Point(x: markSide + metrics.tv(16), y: y), color: palette.label)
             context.text(votes, at: Point(x: 0, y: y + value.size.height), color: palette.labelSecondary)
         }
+        let placed = arrangement(width: frame.width, scale: scale)
         if !snapshot.watching.isEmpty {
             let label = TextLayout(TraktCommunityCopy.watchingNow(snapshot.watching.count), font: type.cardTitle, scale: scale)
+            let band = placed.liveInline ? Rect(x: 0, y: 0, width: frame.width, height: top) : Rect(x: 0, y: placed.liveTop, width: frame.width, height: faceSide)
             let firstFace = faces.first { !$0.isHidden }?.frame.minX ?? frame.width
             let labelX = firstFace - metrics.tv(14) - label.size.width
-            context.text(label, at: Point(x: labelX, y: ((top - label.size.height) / 2).rounded()), color: palette.label)
+            context.text(label, at: Point(x: labelX, y: (band.midY - label.size.height / 2).rounded()), color: palette.label)
             let dot = metrics.tv(16)
-            context.fill(Rect(x: labelX - metrics.tv(14) - dot, y: (top - dot) / 2, width: dot, height: dot), radius: dot / 2,
+            context.fill(Rect(x: labelX - metrics.tv(14) - dot, y: band.midY - dot / 2, width: dot, height: dot), radius: dot / 2,
                          color: Color(srgbRed: 1, green: 0.23, blue: 0.19))
         }
-        guard !stats.isEmpty else { return }
-        var x: Float = 0
-        let y = top + (top > 0 ? metrics.tv(36) : 0)
-        for entry in stats {
+        for (entry, origin) in zip(stats, placed.tiles) {
             let number = TextLayout(Formatters.compactCount(entry.value), font: numberFont, scale: scale)
             let caption = TextLayout(entry.label, font: type.cardSubtitle, scale: scale)
             let icon = metrics.tv(28)
-            context.symbol(entry.symbol, in: Rect(x: x, y: y + (number.size.height - icon) / 2, width: icon, height: icon), color: palette.accent)
-            context.text(number, at: Point(x: x + icon + metrics.tv(12), y: y), color: palette.label)
-            context.text(caption, at: Point(x: x, y: y + number.size.height + metrics.tv(2)), color: palette.labelSecondary)
-            x += max(icon + metrics.tv(12) + number.size.width, caption.size.width) + metrics.tv(48)
+            context.symbol(entry.symbol, in: Rect(x: origin.x, y: origin.y + (number.size.height - icon) / 2, width: icon, height: icon), color: palette.accent)
+            context.text(number, at: Point(x: origin.x + icon + metrics.tv(12), y: origin.y), color: palette.label)
+            context.text(caption, at: Point(x: origin.x, y: origin.y + number.size.height + metrics.tv(2)), color: palette.labelSecondary)
         }
     }
 }

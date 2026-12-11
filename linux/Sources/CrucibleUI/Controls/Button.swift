@@ -428,19 +428,24 @@ public final class ChipRowView: View {
 
     private var buttonsInOrder: [ButtonView] { chips.compactMap { buttons[$0.id] } }
 
-    /// Each chip's size, which is its own: a chip is as wide as its title.
-    private func chipSizes() -> [Size] {
+    /// Each chip's size, which is its own: a chip is as wide as its title, and one too wide for a line of `width` is cut to
+    /// the line, its title ending in an ellipsis.
+    private func chipSizes(width: Float) -> [Size] {
         let limit = Size(width: 1000, height: Theme.current.metrics.chipHeight)
-        return buttonsInOrder.map { $0.sizeThatFits(limit) }
+        let line = max(width - pageSideMargin * 2, 1)
+        return buttonsInOrder.map {
+            let size = $0.sizeThatFits(limit)
+            return Size(width: min(size.width, line), height: size.height)
+        }
     }
 
     public override func sizeThatFits(_ size: Size) -> Size {
-        let placed = flow(width: size.width).place(chipSizes())
+        let placed = flow(width: size.width).place(chipSizes(width: size.width))
         return Size(width: size.width, height: max(placed.height, Theme.current.metrics.chipHeight) + padding)
     }
 
     public override func layoutSubviews() {
-        let sizes = chipSizes()
+        let sizes = chipSizes(width: frame.width)
         let placed = flow(width: frame.width).place(sizes)
         for (index, button) in buttonsInOrder.enumerated() {
             button.frame = Rect(x: placed.origins[index].x, y: padding / 2 + placed.origins[index].y, width: sizes[index].width, height: sizes[index].height)
