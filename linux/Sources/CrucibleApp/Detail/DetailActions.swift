@@ -76,7 +76,7 @@ final class DetailActionRow: View {
 
     private func flow(width: Float) -> FlowLayout {
         let metrics = Theme.current.metrics
-        return FlowLayout(leading: metrics.sideMargin, width: width - metrics.sideMargin * 2, spacing: metrics.tv(28), lineSpacing: metrics.tv(24))
+        return FlowLayout(leading: pageSideMargin, width: width - pageSideMargin * 2, spacing: metrics.tv(28), lineSpacing: metrics.tv(24))
     }
 
     private var padding: Float { Theme.current.metrics.tv(48) }

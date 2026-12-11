@@ -53,7 +53,7 @@ public final class PanelShelfView: View {
 
     public override func layoutSubviews() {
         let metrics = Theme.current.metrics
-        let margin = metrics.sideMargin
+        let margin = pageSideMargin
         let titleSize = headerLabel.sizeThatFits(Size(width: frame.width - margin * 2, height: 100))
         headerLabel.frame = Rect(x: margin, y: metrics.shelfHeaderHeight - metrics.sectionSpacing - titleSize.height, width: titleSize.width, height: titleSize.height)
         scroller.frame = Rect(x: 0, y: metrics.shelfHeaderHeight, width: frame.width, height: metrics.shelfTopInset + height + metrics.shelfBottomInset)
@@ -74,7 +74,7 @@ public final class PanelShelfView: View {
 
     /// Scrolls about a screen's width sideways (the edge arrows).
     private func page(_ direction: Float) {
-        let visible = frame.width - Theme.current.metrics.sideMargin * 2
+        let visible = frame.width - pageSideMargin * 2
         scroller.setOffset(scroller.offset + direction * visible * 0.8, animated: true)
     }
 

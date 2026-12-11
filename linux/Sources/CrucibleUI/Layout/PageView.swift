@@ -9,6 +9,9 @@ public final class PageView: ScrollView {
     /// Room above the first section (the tab bar's clearance on pushed screens, less under a hero).
     public var topInset: Float = 0 { didSet { setNeedsLayout() } }
     public var bottomInset: Float = 0 { didSet { setNeedsLayout() } }
+    /// The margin the sections keep at either side (`pageSideMargin`): nil keeps the screen's, a column of a title page's
+    /// board sets its own.
+    public var sideMargin: Float? { didSet { if sideMargin != oldValue { sections.forEach { $0.setNeedsLayout(); $0.setNeedsDisplay() }; setNeedsLayout() } } }
 
     /// Whether a layout pass measures only the sections near the viewport, reusing every other section's height from the
     /// last pass. Turn it on for a live resize (dragging a chat's divider): the rows on screen reflow while the hundreds
@@ -110,4 +113,17 @@ public final class SpacerView: View {
     }
 
     public override func sizeThatFits(_ size: Size) -> Size { Size(width: size.width, height: height) }
+}
+
+public extension View {
+    /// The margin a section keeps at either side: the nearest page's own when it sets one (a column of a title page's board),
+    /// else the screen's.
+    var pageSideMargin: Float {
+        var ancestor = superview
+        while let view = ancestor {
+            if let page = view as? PageView, let margin = page.sideMargin { return margin }
+            ancestor = view.superview
+        }
+        return Theme.current.metrics.sideMargin
+    }
 }

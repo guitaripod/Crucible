@@ -67,6 +67,8 @@ final class MediaDetailScreen: DetailScreen {
         play(from: nil)
     }
 
+    override var boardPage: DetailBoard.Page? { .title }
+
     override func screenWillDisappear() {
         related.cancel()
         super.screenWillDisappear()
@@ -122,18 +124,19 @@ final class MediaDetailScreen: DetailScreen {
         })
         cast.setItems(model.castAndCrew.enumerated().map { DetailMapping.person($1, index: $0) })
         information.facts = DetailMapping.facts(model.facts, genres: item.genres)
-        var sections: [View] = []
+        var sections: [(DetailBoard.Slot, View)] = []
         if let card {
             fightCard.setModel(FightCardMapping.model(card))
-            sections.append(fightCard)
+            sections.append((.fightCard, fightCard))
         }
-        if !model.extras.isEmpty { sections.append(extras) }
-        if !model.castAndCrew.isEmpty { sections.append(cast) }
-        sections += community.views
-        sections.append(related.view)
-        if !information.facts.isEmpty { sections.append(information) }
+        if !model.extras.isEmpty { sections.append((.extras, extras)) }
+        if !model.castAndCrew.isEmpty { sections.append((.cast, cast)) }
+        sections += community.views.map { (.community, $0) }
+        sections.append((.related, related.view))
+        if !information.facts.isEmpty { sections.append((.information, information)) }
         present(hero: DetailMapping.hero(model.heroInfo(trakt: scores), progress: model.hasProgress ? model.progress.fraction : nil), artwork: model.heroArtwork,
-                synopsis: model.hasSummary ? synopsisText(item.summary) : nil, synopsisTitle: item.title, actions: actions(for: model), sections: sections)
+                synopsis: model.hasSummary ? synopsisText(item.summary) : nil, synopsisTitle: item.title, actions: actions(for: model),
+                sections: sections.map(\.1), slots: sections.map(\.0))
     }
 
     /// The summary, without the bouts research lists after it once the fight card shows them.

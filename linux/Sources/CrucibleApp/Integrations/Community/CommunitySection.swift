@@ -297,7 +297,7 @@ final class MarginRow: View {
         addSubview(content)
     }
 
-    private var margin: Float { Theme.current.metrics.sideMargin }
+    private var margin: Float { pageSideMargin }
     private var padding: Float { Theme.current.metrics.shelfTopInset }
 
     override func sizeThatFits(_ size: Size) -> Size {

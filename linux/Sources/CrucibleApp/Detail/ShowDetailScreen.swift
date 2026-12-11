@@ -36,6 +36,11 @@ final class ShowDetailScreen: DetailScreen {
     private let episodeList = EpisodeListView()
     private let episodesLoading = SkeletonShelfView(style: .episode)
     private let episodesFailed = SeasonMessageView()
+    /// The seasons as a column of their own, and the episode read beside the list, while the page stands on a board.
+    private let seasonList = SeasonListView()
+    private let inspector = EpisodeInspectorView()
+    /// The episode the inspector shows, kept across rebuilds; nil shows the one to continue or watch next.
+    private var inspectedID: String?
     private let cast = ShelfView(header: SectionHeader(title: String(localized: "Cast & Crew")), style: .person)
     private lazy var related = DetailRelatedRail(api: api, host: self)
     private lazy var rating = RatingSaver(
@@ -100,6 +105,94 @@ final class ShowDetailScreen: DetailScreen {
             return true
         }
         episodeList.onPlay = episodes.onPlay
+        configureBoard()
+    }
+
+    override var boardPage: DetailBoard.Page? { .show }
+    override var boardSeasonCount: Int { model?.seasonChips.count ?? 0 }
+
+    override func boardDidChange() {
+        rebuild()
+    }
+
+    /// The seasons column opens a season as the menu does; the inspector follows the keyboard and a resting pointer in the
+    /// list and offers what the row does.
+    private func configureBoard() {
+        seasonList.header = String(localized: "Seasons")
+        seasonList.onSelect = { [weak self] row in
+            self?.viewerPickedSeason = true
+            self?.selectSeason(row.id)
+        }
+        episodeList.onFocus = { [weak self] card in self?.inspect(card.id) }
+        episodeList.onHover = { [weak self] card in self?.inspect(card.id) }
+        inspector.onPlay = { [weak self] card in self?.episodes.onActivate?(card) }
+        inspector.onToggleWatched = { [weak self] card in self?.episodes.onToggleWatched?(card) }
+        inspector.onDetails = { [weak self] card in
+            guard let self, let episode = self.episode(card.id) else { return }
+            self.push(.item(ratingKey: episode.id, mediaType: "episode", showRatingKey: self.showKey, seasonRatingKey: self.model?.selectedSeasonKey))
+        }
+        inspector.onContextMenu = { [weak self] card, point in self?.episodeList.onContextMenu?(card, point) }
+    }
+
+    private func inspect(_ id: String) {
+        guard inspectedID != id, episodeList.items.contains(where: { $0.id == id }) else { return }
+        inspectedID = id
+        showInspected()
+    }
+
+    /// The episode the inspector shows: the inspected one, or the one to continue or watch next, else the first.
+    private var shownEpisode: CardItem? {
+        let cards = episodeList.items
+        return cards.first { $0.id == inspectedID } ?? cards.first { $0.eyebrow != nil && missingByID[$0.id] == nil } ?? cards.first
+    }
+
+    /// The shown episode, with its facts when it is on the server.
+    private func showInspected() {
+        let card = shownEpisode
+        let facts = card.flatMap { episode($0.id) }.map { DetailMapping.facts(MovieDetailModel(item: $0).facts, genres: []) } ?? []
+        inspector.show(card, facts: facts)
+    }
+
+    /// The seasons as the column lists them: what is watched of each and how far, its poster, the open one lit.
+    private static func seasonRows(_ model: ShowDetailModel) -> [SeasonRowItem] {
+        model.seasonChips.map { chip in
+            let season = model.seasons.first { $0.id == chip.id }
+            let total = season?.leafCount ?? 0
+            let progress: Float? = total > 0 ? Float(season?.viewedLeafCount ?? 0) / Float(total) : nil
+            return SeasonRowItem(id: chip.id, title: chip.title, detail: chip.watchedText, progress: progress,
+                                 artwork: (season?.thumb).map { .path($0, .poster) }, isSelected: chip.isSelected, isMissing: chip.isMissing)
+        }
+    }
+
+    override func keyPressed(_ event: KeyEvent) -> Bool {
+        boardMove(event) || super.keyPressed(event)
+    }
+
+    /// The arrows between the board's columns, which stand side by side rather than in rows the geometry lines up: Left
+    /// and Right go from the seasons to the list (where it was left, else the episode to watch), from the list to the
+    /// inspector's Play and from the inspector's first column back to the episode it shows; Down past the last season
+    /// stays put instead of falling into another column.
+    private func boardMove(_ event: KeyEvent) -> Bool {
+        guard board != nil, event.modifiers.isDisjoint(with: [.control, .alt, .super]), let direction = event.key.direction,
+              let window, window.isFocusVisible, let focused = window.focusedView else { return false }
+        let inSeasons = seasonList.window != nil && focused.isDescendant(of: seasonList)
+        let inList = episodeList.window != nil && focused.isDescendant(of: episodeList)
+        let inInspector = inspector.window != nil && focused.isDescendant(of: inspector)
+        switch direction {
+        case .right where inSeasons && episodeList.window != nil:
+            return window.focus.focus(episodeList)
+        case .right where inList && inspector.window != nil:
+            return window.focus.focus(inspector)
+        case .left where inList && seasonList.window != nil:
+            return window.focus.focus(seasonList)
+        case .left where inInspector && FocusEngine.nearest(from: focused, direction: .left, among: window.focus.candidates(in: inspector)) == nil:
+            guard let id = shownEpisode?.id, let row = episodeList.row(for: id) else { return false }
+            return window.focus.focus(row)
+        case .down where inSeasons:
+            return true
+        default:
+            return false
+        }
     }
 
     /// Play/Pause with no episode under focus plays Up Next, as the show's Play button does.
@@ -191,28 +284,42 @@ final class ShowDetailScreen: DetailScreen {
         episodeList.setItems(cards)
         let roles = MovieDetailModel(item: model.show).castAndCrew
         cast.setItems(roles.enumerated().map { DetailMapping.person($1, index: $0) })
-        var sections: [View] = []
-        if Self.offersSeasonPicker(model) { sections.append(seasons) }
+        let board = boardFor(bounds.size)
+        var sections: [(DetailBoard.Slot, View)] = []
+        if board?.hasSeasonsColumn == true {
+            seasonList.setItems(Self.seasonRows(model))
+            sections.append((.seasons, seasonList))
+        } else if Self.offersSeasonPicker(model) {
+            sections.append((.seasons, seasons))
+        }
+        var listed = false
         if model.selectedSeason != nil || model.selectedMissingSeason != nil {
             if loading {
-                sections.append(episodesLoading)
+                sections.append((.episodes, episodesLoading))
             } else if model.episodesFailed {
                 episodesFailed.message = String(localized: "Couldn’t load this season.")
                 episodesFailed.showsRetry = true
-                sections.append(episodesFailed)
+                sections.append((.episodes, episodesFailed))
             } else if cards.isEmpty {
                 episodesFailed.message = String(localized: "No episodes in this season")
                 episodesFailed.showsRetry = false
-                sections.append(episodesFailed)
+                sections.append((.episodes, episodesFailed))
             } else {
-                sections.append(Theme.current.density == .desk ? episodeList : episodes)
+                sections.append((.episodes, Theme.current.density == .desk ? episodeList : episodes))
+                listed = Theme.current.density == .desk
             }
         }
-        if !roles.isEmpty { sections.append(cast) }
-        sections += community.views
-        sections.append(related.view)
+        episodeList.isCompact = board != nil
+        if board != nil, listed {
+            showInspected()
+            sections.append((.inspector, inspector))
+        }
+        if !roles.isEmpty { sections.append((.cast, cast)) }
+        sections += community.views.map { (.community, $0) }
+        sections.append((.related, related.view))
         present(hero: DetailMapping.hero(model.heroInfo(trakt: scores), progress: nil), artwork: model.heroArtwork,
-                synopsis: model.hasSummary ? model.show.summary : nil, synopsisTitle: model.show.title, actions: actions(for: model), sections: sections)
+                synopsis: model.hasSummary ? model.show.summary : nil, synopsisTitle: model.show.title, actions: actions(for: model),
+                sections: sections.map(\.1), slots: sections.map(\.0))
     }
 
     /// An episode card as the Apple TV draws it: number and title, runtime or air date, an eyebrow for Continue and Up Next,
@@ -651,12 +758,12 @@ final class SeasonMessageView: View {
     override func layoutSubviews() {
         let metrics = Theme.current.metrics
         let size = retry.sizeThatFits(bounds.size)
-        retry.frame = Rect(x: metrics.sideMargin, y: metrics.tv(64), width: size.width, height: size.height)
+        retry.frame = Rect(x: pageSideMargin, y: metrics.tv(64), width: size.width, height: size.height)
     }
 
     override func draw(_ context: inout DrawContext) {
         guard let scale = window?.scale else { return }
-        let layout = TextLayout(message, font: Theme.current.type.callout, maxWidth: bounds.width - Theme.current.metrics.sideMargin * 2, scale: scale)
-        context.text(layout, at: Point(x: Theme.current.metrics.sideMargin, y: Theme.current.metrics.tv(16)), color: Theme.current.palette.labelSecondary)
+        let layout = TextLayout(message, font: Theme.current.type.callout, maxWidth: bounds.width - pageSideMargin * 2, scale: scale)
+        context.text(layout, at: Point(x: pageSideMargin, y: Theme.current.metrics.tv(16)), color: Theme.current.palette.labelSecondary)
     }
 }

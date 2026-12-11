@@ -423,7 +423,7 @@ public final class ChipRowView: View {
 
     private func flow(width: Float) -> FlowLayout {
         let metrics = Theme.current.metrics
-        return FlowLayout(leading: metrics.sideMargin, width: width - metrics.sideMargin * 2, spacing: metrics.tv(24), lineSpacing: metrics.tv(16))
+        return FlowLayout(leading: pageSideMargin, width: width - pageSideMargin * 2, spacing: metrics.tv(24), lineSpacing: metrics.tv(16))
     }
 
     private var buttonsInOrder: [ButtonView] { chips.compactMap { buttons[$0.id] } }

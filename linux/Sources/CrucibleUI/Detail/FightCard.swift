@@ -176,7 +176,7 @@ public final class FightCardView: View {
     /// Where each piece sits for a width: the heading block's height, each segment header's top and each row's frame.
     private func plan(width: Float, scale: Float) -> (headerTops: [Float], rows: [Rect], height: Float) {
         guard let model else { return ([], [], 0) }
-        let column = width - metrics.sideMargin * 2
+        let column = width - pageSideMargin * 2
         var y = topMargin
         if let heading = headingLayout(scale: scale) { y += heading.size.height }
         if let place = placeLayout(width: column, scale: scale) { y += metrics.tv(8) + place.size.height }
@@ -191,7 +191,7 @@ public final class FightCardView: View {
             for _ in segment.bouts {
                 let row = rows[index]
                 let height = row.preferredHeight(in: column, scale: scale)
-                frames.append(Rect(x: metrics.sideMargin, y: y, width: column, height: height))
+                frames.append(Rect(x: pageSideMargin, y: y, width: column, height: height))
                 y += height + rowGap
                 index += 1
             }
@@ -213,8 +213,8 @@ public final class FightCardView: View {
     public override func draw(_ context: inout DrawContext) {
         guard let scale = window?.scale, let model else { return }
         let palette = Theme.current.palette
-        let column = bounds.width - metrics.sideMargin * 2
-        let x = metrics.sideMargin
+        let column = bounds.width - pageSideMargin * 2
+        let x = pageSideMargin
         var y = topMargin
         if let heading = headingLayout(scale: scale) {
             context.text(heading, at: Point(x: x, y: y), color: palette.label)
@@ -604,7 +604,7 @@ public final class TaleOfTheTapeView: View {
     private var photoHeight: Float { metrics.tv(360) }
     private var photoWidth: Float { metrics.tv(300) }
     private var rowHeight: Float { metrics.tv(70) }
-    private var panelWidth: Float { min(metrics.tv(1500), frame.width - metrics.sideMargin * 2) }
+    private var panelWidth: Float { min(metrics.tv(1500), frame.width - pageSideMargin * 2) }
 
     private var panel: Rect {
         let height = inset + photoHeight + metrics.tv(24) + Float(bout.tape.count) * rowHeight + metrics.tv(36) + metrics.primaryControlHeight + inset

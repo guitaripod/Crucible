@@ -17,6 +17,12 @@ final class PersonScreen: DetailScreen {
     private var departments: [String: ShelfView] = [:]
     private let library = ShelfView(header: SectionHeader(title: PersonCopy.inYourLibrary), style: .poster)
     private let castmates = ShelfView(header: nil, style: .person)
+    /// On a board: the portrait at the top of the side column, and the filmography as one grid under a chip per department
+    /// instead of a shelf for each.
+    private let portraitCard = PortraitCardView()
+    private let departmentChips = ChipRowView()
+    private let filmography = ShelfView(header: nil, style: .poster)
+    private var department: String?
 
     init(api: APIClient, seed: PersonSeed) {
         self.seed = seed
@@ -33,6 +39,20 @@ final class PersonScreen: DetailScreen {
         knownFor.onFocus = { [weak self] _ in self?.showPortrait() }
         configureLibrary()
         configureCastmates()
+        configureTitleShelf(filmography)
+        filmography.wraps = true
+        filmography.collapsedLines = nil
+        departmentChips.onSelect = { [weak self] chip in
+            guard let self, self.department != chip.id else { return }
+            self.department = chip.id
+            self.rebuild()
+        }
+    }
+
+    override var boardPage: DetailBoard.Page? { .person }
+
+    override func boardDidChange() {
+        rebuild()
     }
 
     override var preferredFocusView: View? {
@@ -45,7 +65,7 @@ final class PersonScreen: DetailScreen {
 
     /// The first card of the first shelf on the page, which the focus starts on when there are no links to begin with.
     private var firstCard: View? {
-        let shelves = [knownFor] + person.filmography.compactMap { departments[$0.type] } + [library, castmates]
+        let shelves = [knownFor, filmography] + person.filmography.compactMap { departments[$0.type] } + [library, castmates]
         for shelf in shelves where !shelf.isHidden && shelf.superview != nil {
             if let first = shelf.items.first, let card = shelf.card(for: first.id) { return card }
         }
@@ -64,11 +84,12 @@ final class PersonScreen: DetailScreen {
     override func layoutSubviews() {
         super.layoutSubviews()
         portrait.frame = bounds
+        portrait.isHidden = board != nil
     }
 
     override func descendantFocusDidChange(to view: View?) {
         guard let view else { return }
-        let titleShelves = [library] + Array(departments.values)
+        let titleShelves = [library, filmography] + Array(departments.values)
         if !titleShelves.contains(where: { view.isDescendant(of: $0) }) { showPortrait() }
     }
 
@@ -100,24 +121,49 @@ final class PersonScreen: DetailScreen {
     }
 
     private func rebuild() {
+        let board = boardFor(bounds.size)
         knownFor.setItems(person.knownFor.map(Self.landscapeCard))
-        var sections: [View] = []
-        if !person.knownFor.isEmpty { sections.append(knownFor) }
-        for section in person.filmography {
-            let shelf = department(section.type)
-            shelf.header = SectionHeader(title: section.title, secondaryText: PersonCopy.credits(section.cards.count))
-            shelf.setItems(section.cards.map(Self.posterCard))
-            sections.append(shelf)
+        var sections: [(DetailBoard.Slot, View)] = []
+        if board != nil, let path = person.portraitPath {
+            portraitCard.source = .path(path, .poster)
+            sections.append((.portrait, portraitCard))
+        }
+        if !person.knownFor.isEmpty { sections.append((.knownFor, knownFor)) }
+        if board != nil, !person.filmography.isEmpty {
+            sections += boardFilmography()
+        } else {
+            for section in person.filmography {
+                let shelf = department(section.type)
+                shelf.header = SectionHeader(title: section.title, secondaryText: PersonCopy.credits(section.cards.count))
+                shelf.setItems(section.cards.map(Self.posterCard))
+                sections.append((.filmography, shelf))
+            }
         }
         library.header = SectionHeader(title: PersonCopy.inYourLibrary, secondaryText: PersonCopy.titles(person.libraryTitles.count))
         library.setItems(person.libraryTitles.map(TitleCards.card))
-        if !person.libraryTitles.isEmpty { sections.append(library) }
+        if !person.libraryTitles.isEmpty { sections.append((.library, library)) }
         castmates.header = SectionHeader(title: seed.fromTitle.map(PersonCopy.moreFrom) ?? PersonCopy.castAndCrew)
         castmates.setItems(person.castmates.enumerated().map { DetailMapping.person($1, index: $0) })
-        if !person.castmates.isEmpty, !person.isLoadingProfile, !person.isLoadingCredits { sections.append(castmates) }
+        if !person.castmates.isEmpty, !person.isLoadingProfile, !person.isLoadingCredits { sections.append((.castmates, castmates)) }
         information.facts = person.facts.map { (key: $0.label, value: $0.value) }
-        if !information.facts.isEmpty { sections.append(information) }
-        present(hero: hero(), remoteArtwork: nil, synopsis: synopsisText, synopsisTitle: person.name, actions: linkActions(), sections: sections)
+        if !information.facts.isEmpty { sections.append((.information, information)) }
+        present(hero: hero(), remoteArtwork: nil, synopsis: synopsisText, synopsisTitle: person.name, actions: linkActions(),
+                sections: sections.map(\.1), slots: sections.map(\.0))
+    }
+
+    /// The filmography on a board: one grid of the chosen department's titles under a chip per department, so the whole of
+    /// it is one click away rather than a shelf for each further down the page.
+    private func boardFilmography() -> [(DetailBoard.Slot, View)] {
+        let sections = person.filmography
+        let chosen = sections.first { $0.type == department } ?? sections[0]
+        department = chosen.type
+        filmography.header = SectionHeader(title: chosen.title, secondaryText: PersonCopy.credits(chosen.cards.count))
+        filmography.setItems(chosen.cards.map(Self.posterCard))
+        guard sections.count > 1 else { return [(.filmography, filmography)] }
+        departmentChips.setChips(sections.map {
+            ChipRowView.Chip(id: $0.type, title: "\($0.title)  ·  \($0.cards.count)", isSelected: $0.type == chosen.type)
+        })
+        return [(.filmography, departmentChips), (.filmography, filmography)]
     }
 
     private func hero() -> HeroInfo {
@@ -275,5 +321,38 @@ final class PersonScreen: DetailScreen {
     private func showPortrait() {
         backdrop.show(nil)
         portrait.setReceded(false)
+    }
+}
+
+/// The person's portrait as a card at the top of the board's side column, where the page's own portrait down the right
+/// would sit under the column.
+@MainActor
+private final class PortraitCardView: View {
+    private let image = ArtworkView()
+
+    override init(frame: Rect = .zero) {
+        super.init(frame: frame)
+        image.cornerRadius = Theme.current.metrics.radiusM
+        addSubview(image)
+    }
+
+    var source: ArtworkSource? {
+        get { image.source }
+        set { image.source = newValue }
+    }
+
+    private func imageSize(width: Float) -> Size {
+        let metrics = Theme.current.metrics
+        let imageWidth = min(width - pageSideMargin * 2, metrics.tv(620))
+        return Size(width: imageWidth, height: (imageWidth * 4 / 3).rounded())
+    }
+
+    override func sizeThatFits(_ size: Size) -> Size {
+        Size(width: size.width, height: imageSize(width: size.width).height + Theme.current.metrics.tv(24) + Theme.current.metrics.sectionSpacing)
+    }
+
+    override func layoutSubviews() {
+        let size = imageSize(width: bounds.width)
+        image.frame = Rect(x: pageSideMargin, y: Theme.current.metrics.tv(24), width: size.width, height: size.height)
     }
 }

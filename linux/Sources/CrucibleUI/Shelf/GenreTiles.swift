@@ -21,8 +21,8 @@ public final class SectionTitleView: View {
     public override func draw(_ context: inout DrawContext) {
         guard let scale = window?.scale else { return }
         let theme = Theme.current
-        let layout = TextLayout(title, font: theme.type.headline, maxWidth: bounds.width - theme.metrics.sideMargin * 2, scale: scale)
-        context.text(layout, at: Point(x: theme.metrics.sideMargin, y: bounds.height - layout.size.height - theme.metrics.tv(8)), color: theme.palette.label)
+        let layout = TextLayout(title, font: theme.type.headline, maxWidth: bounds.width - pageSideMargin * 2, scale: scale)
+        context.text(layout, at: Point(x: pageSideMargin, y: bounds.height - layout.size.height - theme.metrics.tv(8)), color: theme.palette.label)
     }
 }
 
@@ -75,7 +75,7 @@ public final class GradientTileGridView: View {
     /// The columns that fit across `width` and the tile size that shares the width among them, in the preferred shape.
     private func grid(width: Float) -> (columns: Int, tile: Size) {
         let metrics = Theme.current.metrics
-        let room = max(width - metrics.sideMargin * 2, 1)
+        let room = max(width - pageSideMargin * 2, 1)
         let preferred = preferredTileSize
         let columns = max(1, Int(((room + metrics.gutter) / (preferred.width + metrics.gutter)).rounded(.down)))
         let tileWidth = ((room - metrics.gutter * Float(columns - 1)) / Float(columns)).rounded(.down)
@@ -99,7 +99,7 @@ public final class GradientTileGridView: View {
         for (index, tile) in tiles.enumerated() {
             let line = index / layout.columns
             let column = index % layout.columns
-            views[tile.id]?.frame = Rect(x: metrics.sideMargin + Float(column) * (layout.tile.width + metrics.gutter),
+            views[tile.id]?.frame = Rect(x: pageSideMargin + Float(column) * (layout.tile.width + metrics.gutter),
                                          y: metrics.shelfTopInset + Float(line) * (layout.tile.height + lineSpacing),
                                          width: layout.tile.width, height: layout.tile.height)
         }

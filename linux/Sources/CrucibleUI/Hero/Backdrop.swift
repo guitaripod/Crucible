@@ -266,13 +266,13 @@ public final class HeroInfoView: View, TextSelecting {
         let spacingAfter: Float
     }
 
-    private func blocks(for info: HeroInfo, titleLines: Int, synopsisLines: Int) -> [Block] {
+    private func blocks(for info: HeroInfo, titleLines: Int, synopsisLines: Int, columnWidth: Float? = nil) -> [Block] {
         guard let scale = window?.scale else { return [] }
         let theme = Theme.current
         let type = theme.type
         let palette = theme.palette
         let metrics = theme.metrics
-        let width = min(frame.width, metrics.heroTextColumn)
+        let width = min(columnWidth ?? frame.width, metrics.heroTextColumn)
         let spacing = metrics.heroBlockSpacing
         var result: [Block] = []
         if let eyebrow = info.eyebrow, !eyebrow.isEmpty {
@@ -302,6 +302,14 @@ public final class HeroInfoView: View, TextSelecting {
             result.append(Block(kind: .progress(Float(progress)), height: metrics.progressBarThickness, spacingAfter: 0))
         }
         return result
+    }
+
+    /// The height the text takes across `width` with the title on up to two lines and the synopsis it carries on up to
+    /// three, for a header that sizes itself to the hero rather than the hero to a fixed room.
+    public func fittingHeight(width: Float) -> Float {
+        guard let info else { return 0 }
+        let laidOut = blocks(for: info, titleLines: 2, synopsisLines: 3, columnWidth: width)
+        return laidOut.reduce(0) { $0 + $1.height } + laidOut.dropLast().reduce(0) { $0 + $1.spacingAfter }
     }
 
     private func fitted(_ info: HeroInfo) -> [Block] {

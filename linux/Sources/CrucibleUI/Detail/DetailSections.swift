@@ -41,10 +41,16 @@ public final class SynopsisView: View, TextSelecting {
     public override func pointerDragged(to point: Point) { selector.drag(to: point) }
     public override func pointerReleased(_ button: MouseButton, at point: Point, inside: Bool) { selector.release() }
 
+    /// Where the text starts across the view: the page's side margin, unless a header that places the synopsis beside the
+    /// hero sets it.
+    public var leadingInset: Float? { didSet { if leadingInset != oldValue { setNeedsLayout(); setNeedsDisplay() } } }
+    /// The most lines shown before More.
+    public var maxLines = 4 { didSet { if maxLines != oldValue { superview?.setNeedsLayout(); setNeedsLayout(); setNeedsDisplay() } } }
+    private var leading: Float { leadingInset ?? pageSideMargin }
     private var column: Float { Theme.current.metrics.heroTextColumn }
 
     private func layout(scale: Float) -> TextLayout {
-        TextLayout(text, font: Theme.current.type.body, maxWidth: column, maxLines: 4, scale: scale)
+        TextLayout(text, font: Theme.current.type.body, maxWidth: column, maxLines: maxLines, scale: scale)
     }
 
     private var isTruncated: Bool { layout(scale: window?.scale ?? 1).isTruncated }
@@ -60,14 +66,14 @@ public final class SynopsisView: View, TextSelecting {
         let metrics = Theme.current.metrics
         more.isHidden = !isTruncated
         let size = more.sizeThatFits(bounds.size)
-        more.frame = Rect(x: metrics.sideMargin - metrics.plainControlInset, y: layout(scale: window?.scale ?? 1).size.height + metrics.tv(12),
+        more.frame = Rect(x: leading - metrics.plainControlInset, y: layout(scale: window?.scale ?? 1).size.height + metrics.tv(12),
                           width: size.width, height: size.height)
     }
 
     public override func draw(_ context: inout DrawContext) {
         guard let scale = window?.scale else { return }
         let laidOut = layout(scale: scale)
-        let origin = Point(x: Theme.current.metrics.sideMargin, y: 0)
+        let origin = Point(x: leading, y: 0)
         selector.beginDrawing()
         selector.draw(laidOut, key: "synopsis", at: origin, color: SelectableText.highlight, in: &context)
         context.text(laidOut, at: origin, color: Theme.current.palette.labelSecondary)
@@ -119,7 +125,7 @@ public final class InformationView: View, TextSelecting {
     private var inset: Float { Theme.current.metrics.tv(36) }
     private var columnGap: Float { Theme.current.metrics.tv(48) }
 
-    private func panelWidth(_ width: Float) -> Float { width - Theme.current.metrics.sideMargin * 2 }
+    private func panelWidth(_ width: Float) -> Float { width - pageSideMargin * 2 }
 
     private func cells(width: Float, scale: Float) -> [(key: TextLayout, value: TextLayout)] {
         let type = Theme.current.type
@@ -166,11 +172,11 @@ public final class InformationView: View, TextSelecting {
         let metrics = Theme.current.metrics
         let palette = Theme.current.palette
         let title = headingLayout(scale: scale)
-        context.text(title, at: Point(x: metrics.sideMargin, y: 0), color: palette.label)
+        context.text(title, at: Point(x: pageSideMargin, y: 0), color: palette.label)
         let laid = cells(width: bounds.width, scale: scale)
         let rows = rowHeights(laid)
         let top = title.size.height + metrics.tv(24)
-        let panel = Rect(x: metrics.sideMargin, y: top, width: panelWidth(bounds.width),
+        let panel = Rect(x: pageSideMargin, y: top, width: panelWidth(bounds.width),
                          height: inset * 2 + rows.reduce(0, +) + Float(max(rows.count - 1, 0)) * metrics.tv(28))
         context.fill(panel, radius: metrics.radiusM, color: palette.surface.mixed(with: palette.surfaceRaised, amount: focus.value))
         let column = (panel.width - inset * 2 - columnGap) / 2

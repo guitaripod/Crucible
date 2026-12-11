@@ -24,6 +24,29 @@ class DetailScreen: ScreenView {
     lazy var community = CommunitySection(api: api, host: self)
     private var loadTask: Task<Void, Never>?
     private var synopsisTitle = ""
+    /// The page's sections under its actions, and the board slot each one stands in when the page has columns.
+    private var bodySections: [View] = []
+    private var bodySlots: [DetailBoard.Slot]?
+    private var hasSynopsis = false
+    private var bodyHidden = false
+    /// The header and the columns of the board, over the backdrop, in place of the page while the window has room for them.
+    private let boardView = BoardView()
+    private var columns: [DetailBoard.Column: PageView] = [:]
+    /// How each shelf the board made wrap was laid out before, put back when the page goes back to one column.
+    private var shelvesBeforeBoard: [ObjectIdentifier: (shelf: ShelfView, wraps: Bool, lines: Int?)] = [:]
+
+    /// What the page is on a wide window's board (`DetailBoard`); nil keeps it one column at every size.
+    var boardPage: DetailBoard.Page? { nil }
+    /// How many seasons a show lists, which decides whether they take a column of their own.
+    var boardSeasonCount: Int { 0 }
+    /// The columns the page stands in now; nil while it is one column.
+    fileprivate(set) var board: DetailBoard?
+
+    /// The window crossed into or out of the board, or between its shapes: the sections move to their new places. A page
+    /// whose sections differ by shape (a show's seasons are a column or a chip) builds them again instead.
+    func boardDidChange() {
+        arrange()
+    }
 
     /// The page for a title from a card: shows open the show page, everything else the movie or episode page.
     static func make(api: APIClient, item: PlexMetadata) -> DetailScreen {
@@ -47,7 +70,8 @@ class DetailScreen: ScreenView {
     init(api: APIClient, placeholder: PlexMetadata?) {
         self.api = api
         super.init()
-        [backdrop, hero, page, state, skeleton].forEach(addSubview)
+        [backdrop, hero, page, boardView, state, skeleton].forEach(addSubview)
+        boardView.isHidden = true
         skeleton.isHidden = true
         page.onScroll = { [weak self] offset in
             guard let self else { return }
@@ -99,25 +123,23 @@ class DetailScreen: ScreenView {
     }
 
     /// Puts the loaded page on screen: hero, a backdrop from anywhere (Plex's server or the web), synopsis, actions, then
-    /// `sections`; a nil backdrop leaves the canvas.
+    /// `sections`; a nil backdrop leaves the canvas. `slots` names the board slot of each section, for a page that stands
+    /// in columns on a wide window; without them the page is one column at every size.
     func present(hero info: HeroInfo, remoteArtwork: ArtworkSource?, synopsis text: String?, synopsisTitle: String,
-                 actions list: [DetailAction], sections: [View]) {
+                 actions list: [DetailAction], sections: [View], slots: [DetailBoard.Slot]? = nil) {
         hasContent = true
         let stateHadFocus = state.containsFocus
-        page.isHidden = false
         hero.isHidden = false
         hero.configure(info, animated: true)
         if let remoteArtwork { backdrop.show(remoteArtwork, immediate: true) }
         self.synopsisTitle = synopsisTitle
         actions.setActions(list)
-        var all: [View] = [heroRoom]
-        if let text, !text.isEmpty {
-            synopsis.text = text
-            all.append(synopsis)
-        }
-        all.append(actions)
-        all.append(contentsOf: sections)
-        page.setSections(all)
+        hasSynopsis = !(text ?? "").isEmpty
+        if let text, hasSynopsis { synopsis.text = text }
+        bodySections = sections
+        bodySlots = slots.flatMap { $0.count == sections.count ? $0 : nil }
+        arrange()
+        setBodyHidden(false)
         state.isHidden = true
         revealFromSkeleton()
         if stateHadFocus { window?.focus.focus(actions, animated: false) }
@@ -126,9 +148,9 @@ class DetailScreen: ScreenView {
 
     /// Puts the loaded page on screen with the server's artwork behind it.
     func present(hero info: HeroInfo, artwork: DetailArtwork, synopsis text: String?, synopsisTitle: String, actions list: [DetailAction],
-                 sections: [View]) {
+                 sections: [View], slots: [DetailBoard.Slot]? = nil) {
         present(hero: info, remoteArtwork: artwork.path.map { .path($0, artwork.isBackdrop ? .backdrop : .poster) },
-                synopsis: text, synopsisTitle: synopsisTitle, actions: list, sections: sections)
+                synopsis: text, synopsisTitle: synopsisTitle, actions: list, sections: sections, slots: slots)
     }
 
     /// The skeleton holds the screen while nothing of the title is known.
@@ -137,7 +159,7 @@ class DetailScreen: ScreenView {
         let hadFocus = containsFocus
         skeleton.show()
         if hadFocus { window?.focus.focus(skeleton, animated: false) }
-        page.isHidden = true
+        setBodyHidden(true)
         state.isHidden = true
     }
 
@@ -167,7 +189,7 @@ class DetailScreen: ScreenView {
     func showState(_ content: StateView.State) {
         hasContent = false
         skeleton.isHidden = true
-        page.isHidden = true
+        setBodyHidden(true)
         hero.isHidden = true
         state.isHidden = false
         state.show(content)
@@ -346,8 +368,19 @@ class DetailScreen: ScreenView {
         let metrics = Theme.current.metrics
         backdrop.frame = bounds
         page.frame = bounds
+        boardView.frame = bounds
         state.frame = bounds
         skeleton.frame = bounds
+        let next = bodySlots == nil ? nil : boardFor(bounds.size)
+        if next?.lanes.map(\.column) != board?.lanes.map(\.column) {
+            boardDidChange()
+        } else if next != board {
+            board = next
+        }
+        if let board {
+            layoutBoard(board)
+            return
+        }
         let heroHeight = Theme.current.density == .desk ? max(metrics.heroHeight, frame.height * 0.36) : max(metrics.heroHeight, frame.height * 0.5)
         heroRoom.height = heroHeight
         hero.frame = Rect(x: metrics.sideMargin, y: metrics.heroTopClearance, width: frame.width - metrics.sideMargin * 2,
@@ -355,6 +388,151 @@ class DetailScreen: ScreenView {
         page.setNeedsLayout()
     }
 }
+
+extension DetailScreen {
+    /// The space between two columns of the board.
+    private var boardGutter: Float { Theme.current.metrics.tv(56) }
+
+    /// The board a page of `size` stands in: only on a desk, where a mouse reaches every column, and only for a page that
+    /// says what it is.
+    func boardFor(_ size: Size) -> DetailBoard? {
+        guard let page = boardPage, Theme.current.density == .desk else { return nil }
+        let metrics = Theme.current.metrics
+        return DetailBoard.layout(page, width: Double(size.width), height: Double(size.height), margin: Double(metrics.sideMargin),
+                                  gutter: Double(boardGutter), seasons: boardSeasonCount)
+    }
+
+    /// Puts the sections where the board in force says: into its columns, the header's synopsis and actions above them, or
+    /// all of it into the one page when there is no board.
+    func arrange() {
+        let focused = window?.focusedView.flatMap { $0.isDescendant(of: self) ? $0 : nil }
+        defer { keepFocus(on: focused) }
+        board = bodySlots == nil ? nil : boardFor(bounds.size)
+        guard let board, let slots = bodySlots else {
+            for column in columns.values {
+                column.setSections([])
+                column.isHidden = true
+            }
+            restoreShelves()
+            synopsis.leadingInset = nil
+            synopsis.maxLines = 4
+            var all: [View] = [heroRoom]
+            if hasSynopsis { all.append(synopsis) }
+            all.append(actions)
+            all.append(contentsOf: bodySections)
+            page.setSections(all)
+            backdrop.dimming = 0
+            setBodyHidden(bodyHidden)
+            setNeedsLayout()
+            return
+        }
+        page.setSections([])
+        page.setOffset(0, animated: false)
+        hero.translation = .zero
+        for view in [synopsis, actions] where view.superview !== boardView { boardView.addSubview(view) }
+        synopsis.isHidden = !hasSynopsis
+        var placed: [DetailBoard.Column: [View]] = [:]
+        for (slot, view) in zip(slots, bodySections) { placed[board.column(for: slot), default: []].append(view) }
+        for lane in board.lanes {
+            let column = column(lane.column)
+            column.isHidden = false
+            column.setSections(placed[lane.column] ?? [])
+        }
+        for (key, column) in columns where board.lane(key) == nil {
+            column.setSections([])
+            column.isHidden = true
+        }
+        for view in bodySections { wrapForBoard(view) }
+        backdrop.dimming = 0.55
+        setBodyHidden(bodyHidden)
+        setNeedsLayout()
+    }
+
+    /// Moving a section between the page and the board's columns takes it out of the window for a moment, which drops the
+    /// focus it held: it goes back to the same view in its new place.
+    private func keepFocus(on view: View?) {
+        guard let view, let window, view.window === window, view.isDescendant(of: self), window.focusedView !== view else { return }
+        window.focus.focus(view, animated: false)
+    }
+
+    private func column(_ key: DetailBoard.Column) -> PageView {
+        if let column = columns[key] { return column }
+        let column = PageView()
+        column.sideMargin = boardGutter / 2
+        boardView.addSubview(column)
+        columns[key] = column
+        return column
+    }
+
+    /// A shelf on the board wraps into lines instead of scrolling sideways in a column that is narrower than the window.
+    private func wrapForBoard(_ view: View) {
+        guard let shelf = view as? ShelfView, !shelf.wraps else { return }
+        shelvesBeforeBoard[ObjectIdentifier(shelf)] = (shelf, shelf.wraps, shelf.collapsedLines)
+        shelf.wraps = true
+        shelf.collapsedLines = 2
+    }
+
+    private func restoreShelves() {
+        for (shelf, wraps, lines) in shelvesBeforeBoard.values {
+            shelf.wraps = wraps
+            shelf.collapsedLines = lines
+        }
+        shelvesBeforeBoard.removeAll()
+    }
+
+    /// Hides or shows the title's body wherever it stands now: the page, or the board's header and columns.
+    private func setBodyHidden(_ hidden: Bool) {
+        bodyHidden = hidden
+        page.isHidden = hidden || board != nil
+        boardView.isHidden = hidden || board == nil
+    }
+
+    /// The board's header (hero, with the synopsis beside it when the window is wide enough for both, then the actions)
+    /// and its columns under it, each scrolling on its own.
+    private func layoutBoard(_ board: DetailBoard) {
+        let metrics = Theme.current.metrics
+        let margin = metrics.sideMargin
+        let top = metrics.heroTopClearance
+        let heroWidth = metrics.heroTextColumn
+        let heroHeight = max(hero.fittingHeight(width: heroWidth), metrics.tv(120))
+        let gap = metrics.tv(80)
+        hero.translation = .zero
+        var bottom = top + heroHeight
+        if hasSynopsis, bounds.width - margin * 2 >= heroWidth * 2 + gap {
+            synopsis.leadingInset = 0
+            synopsis.maxLines = 5
+            let x = margin + heroWidth + gap
+            let width = bounds.width - x - margin
+            let synopsisHeight = synopsis.sizeThatFits(Size(width: width, height: 0)).height
+            let block = max(heroHeight, synopsisHeight - metrics.tv(28))
+            hero.frame = Rect(x: margin, y: top, width: heroWidth, height: block)
+            synopsis.frame = Rect(x: x, y: top + block - heroHeight, width: width, height: synopsisHeight)
+            bottom = top + block
+        } else {
+            synopsis.leadingInset = nil
+            synopsis.maxLines = 3
+            hero.frame = Rect(x: margin, y: top, width: bounds.width - margin * 2, height: heroHeight)
+            if hasSynopsis {
+                let height = synopsis.sizeThatFits(Size(width: bounds.width, height: 0)).height
+                synopsis.frame = Rect(x: 0, y: bottom + metrics.tv(20), width: bounds.width, height: height)
+                bottom = synopsis.frame.maxY - metrics.tv(28)
+            }
+        }
+        let actionsHeight = actions.sizeThatFits(Size(width: bounds.width, height: 0)).height
+        actions.frame = Rect(x: 0, y: bottom + metrics.tv(36), width: bounds.width, height: actionsHeight)
+        let columnsTop = actions.frame.maxY + metrics.tv(12)
+        let inner = boardGutter / 2
+        for lane in board.lanes {
+            guard let column = columns[lane.column] else { continue }
+            column.sideMargin = inner
+            column.frame = Rect(x: Float(lane.x) - inner, y: columnsTop, width: Float(lane.width) + inner * 2, height: max(bounds.height - columnsTop, 0))
+        }
+    }
+}
+
+/// The board's own layer: the header's synopsis and actions and the columns, laid out by the screen.
+@MainActor
+private final class BoardView: View {}
 
 /// Core's detail values in the design system's terms.
 @MainActor

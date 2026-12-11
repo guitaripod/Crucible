@@ -171,7 +171,7 @@ public final class ShelfView: View {
 
     private func columns(width: Float) -> Int {
         let metrics = Theme.current.metrics
-        return max(1, Int(((width - metrics.sideMargin * 2 + metrics.gutter) / (style.itemWidth + metrics.gutter)).rounded(.down)))
+        return max(1, Int(((width - pageSideMargin * 2 + metrics.gutter) / (style.itemWidth + metrics.gutter)).rounded(.down)))
     }
 
     /// The lines the cards fill across `width`, as many as show now.
@@ -208,7 +208,7 @@ public final class ShelfView: View {
 
     public override func layoutSubviews() {
         let metrics = Theme.current.metrics
-        let margin = metrics.sideMargin
+        let margin = pageSideMargin
         lastWidth = frame.width
         updateSeeAll()
         headerLabel.font = Theme.current.type.headline
@@ -265,7 +265,7 @@ public final class ShelfView: View {
             guard let card = cards[id] else { continue }
             card.style = style
             card.isHidden = index >= visible
-            card.frame = Rect(x: metrics.sideMargin + Float(index % columns) * (style.itemWidth + metrics.gutter),
+            card.frame = Rect(x: pageSideMargin + Float(index % columns) * (style.itemWidth + metrics.gutter),
                               y: metrics.shelfTopInset + Float(index / columns) * (style.itemSize.height + lineSpacing),
                               width: style.itemWidth, height: style.itemSize.height)
         }
@@ -276,7 +276,7 @@ public final class ShelfView: View {
     private func page(_ direction: Float) {
         let metrics = Theme.current.metrics
         let stride = style.itemWidth + metrics.gutter
-        let visible = max(1, ((frame.width - metrics.sideMargin * 2) / stride).rounded(.down))
+        let visible = max(1, ((frame.width - pageSideMargin * 2) / stride).rounded(.down))
         let target = (scroller.offset / stride).rounded() * stride + direction * visible * stride
         scroller.setOffset(target, animated: true)
     }
@@ -431,7 +431,7 @@ public final class CardGridView: View {
         setNeedsLayout()
     }
 
-    private var margin: Float { Theme.current.metrics.sideMargin }
+    private var margin: Float { pageSideMargin }
 
     /// The cards' geometry: as wide as a poster's area allows, or as `columns` share the width.
     private func gridStyle(width: Float) -> CardStyle {

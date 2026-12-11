@@ -68,7 +68,7 @@ public final class FocusEngine {
     }
 
     /// Every focusable, visible view in `root`.
-    func candidates(in root: View) -> [View] {
+    public func candidates(in root: View) -> [View] {
         var found: [View] = []
         func walk(_ view: View) {
             guard !view.isHidden, view.alpha > 0.001 else { return }

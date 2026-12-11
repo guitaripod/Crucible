@@ -104,7 +104,7 @@ public final class StateView: View {
         let theme = Theme.current
         let metrics = theme.metrics
         let type = theme.type
-        let textWidth = min(metrics.wideColumn, width - metrics.sideMargin * 2)
+        let textWidth = min(metrics.wideColumn, width - pageSideMargin * 2)
         var height: Float = 0
         if symbol != nil || !spinner.isHidden { height += metrics.symbolState + metrics.tv(32) }
         let titleLayout = title.map { TextLayout($0, font: type.title3, maxWidth: textWidth, maxLines: 2, alignment: .center, scale: rasterScale) }
@@ -242,9 +242,9 @@ public final class SkeletonShelfView: View {
         let palette = Theme.current.palette
         let opacity = Animation.reduceMotion ? 1 : 0.775 + 0.225 * cos(pulse * 2 * .pi)
         let headerY = metrics.shelfHeaderHeight - metrics.sectionSpacing - metrics.tv(36)
-        context.fill(Rect(x: metrics.sideMargin, y: headerY, width: metrics.tv(320), height: metrics.tv(36)), radius: metrics.radiusXS,
+        context.fill(Rect(x: pageSideMargin, y: headerY, width: metrics.tv(320), height: metrics.tv(36)), radius: metrics.radiusXS,
                      color: palette.surfaceRaised.multipliedAlpha(opacity))
-        var x = metrics.sideMargin
+        var x = pageSideMargin
         let top = metrics.shelfHeaderHeight + metrics.shelfTopInset
         for _ in 0..<count where x < frame.width {
             let art = Rect(x: x, y: top, width: style.artworkSize.width, height: style.artworkSize.height)
@@ -286,16 +286,16 @@ public final class ScreenTitleView: View {
 
     private var leading: Float {
         let metrics = Theme.current.metrics
-        guard let columnWidth else { return metrics.sideMargin }
-        if isLeadingAligned { return metrics.sideMargin + metrics.rowInset }
-        let width = min(columnWidth, frame.width - metrics.sideMargin * 2)
+        guard let columnWidth else { return pageSideMargin }
+        if isLeadingAligned { return pageSideMargin + metrics.rowInset }
+        let width = min(columnWidth, frame.width - pageSideMargin * 2)
         return ((frame.width - width) / 2).rounded() + metrics.rowInset
     }
 
     private func layouts(width: Float) -> (TextLayout, TextLayout?, TextLayout?) {
         let type = Theme.current.type
         let metrics = Theme.current.metrics
-        let column = width - leading - metrics.sideMargin
+        let column = width - leading - pageSideMargin
         let titleLayout = TextLayout(title, font: type.screenTitle, maxWidth: column, scale: rasterScale)
         let summaryLayout = summary.map { TextLayout($0, font: type.screenSummary, maxWidth: column - titleLayout.size.width - metrics.tv(32), scale: rasterScale) }
         let detailLayout = detail.map { TextLayout($0, font: type.screenDetail, maxWidth: min(column, metrics.messageColumn), maxLines: 3, scale: rasterScale) }

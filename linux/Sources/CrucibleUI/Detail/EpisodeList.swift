@@ -14,7 +14,20 @@ public final class EpisodeListView: View {
     public var onPlay: ((CardItem) -> Bool)?
     public var onContextMenu: ((CardItem, Point?) -> Void)?
     public var onToggleWatched: ((CardItem) -> Void)?
+    /// The pointer rested on a row for a moment (a sweep across the list passes over the rows without it).
+    public var onHover: ((CardItem) -> Void)?
+    /// Shorter rows with one line of summary, for a list that has an inspector beside it to read the rest in, so a whole
+    /// season fits a column.
+    public var isCompact = false {
+        didSet {
+            guard isCompact != oldValue else { return }
+            superview?.setNeedsLayout()
+            setNeedsLayout()
+            rows.values.forEach { $0.setNeedsDisplay() }
+        }
+    }
 
+    private var hoverRest: DispatchWorkItem?
     private var rows: [String: EpisodeRowView] = [:]
     private var order: [String] = []
 
@@ -54,23 +67,23 @@ public final class EpisodeListView: View {
     public func row(for id: String) -> View? { rows[id] }
 
     private var headerHeight: Float { header == nil ? 0 : Theme.current.metrics.shelfHeaderHeight }
-    static var rowHeight: Float { Theme.current.metrics.tv(250) }
+    var rowHeight: Float { Theme.current.metrics.tv(isCompact ? 160 : 250) }
     private static var spacing: Float { Theme.current.metrics.tv(12) }
 
     public override func sizeThatFits(_ size: Size) -> Size {
         let count = Float(order.count)
-        let height = headerHeight + count * Self.rowHeight + max(count - 1, 0) * Self.spacing + Theme.current.metrics.tv(40)
+        let height = headerHeight + count * rowHeight + max(count - 1, 0) * Self.spacing + Theme.current.metrics.tv(40)
         return Size(width: size.width, height: height.rounded(.up))
     }
 
     public override func layoutSubviews() {
         let metrics = Theme.current.metrics
-        let x = metrics.sideMargin - metrics.tv(16)
+        let x = pageSideMargin - metrics.tv(16)
         let width = min(frame.width - x * 2, metrics.tv(2600))
         var y = headerHeight
         for id in order {
-            rows[id]?.frame = Rect(x: x, y: y, width: width, height: Self.rowHeight)
-            y += Self.rowHeight + Self.spacing
+            rows[id]?.frame = Rect(x: x, y: y, width: width, height: rowHeight)
+            y += rowHeight + Self.spacing
         }
     }
 
@@ -79,12 +92,26 @@ public final class EpisodeListView: View {
         let theme = Theme.current
         let title = TextLayout(header.title, font: theme.type.headline, maxLines: 1, scale: scale)
         let top = ((headerHeight - title.size.height) / 2).rounded()
-        context.text(title, at: Point(x: theme.metrics.sideMargin, y: top), color: theme.palette.label)
+        context.text(title, at: Point(x: pageSideMargin, y: top), color: theme.palette.label)
         if let secondary = header.secondaryText, !secondary.isEmpty {
             let layout = TextLayout(secondary, font: theme.type.callout, maxLines: 1, scale: scale)
-            context.text(layout, at: Point(x: theme.metrics.sideMargin + title.size.width + theme.metrics.tv(24),
+            context.text(layout, at: Point(x: pageSideMargin + title.size.width + theme.metrics.tv(24),
                                            y: top + title.size.height - layout.size.height), color: theme.palette.labelSecondary)
         }
+    }
+
+    /// Starts the short rest after which a row under the pointer counts as hovered.
+    fileprivate func pointerEntered(_ row: EpisodeRowView) {
+        hoverRest?.cancel()
+        guard onHover != nil else { return }
+        let rest = DispatchWorkItem { [weak self, weak row] in
+            MainActor.assumeIsolated {
+                guard let self, let row, row.isHovered, row.superview === self else { return }
+                self.onHover?(row.item)
+            }
+        }
+        hoverRest = rest
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: rest)
     }
 
     /// Moves the keyboard to the row after (`step` 1) or before (-1) `row`.
@@ -125,8 +152,9 @@ final class EpisodeRowView: View {
 
     private var thumb: Rect {
         let metrics = Theme.current.metrics
-        let height = bounds.height - metrics.tv(28)
-        return Rect(x: metrics.tv(16), y: metrics.tv(14), width: (height * 16 / 9).rounded(), height: height)
+        let pad = metrics.tv(list?.isCompact == true ? 16 : 14)
+        let height = bounds.height - pad * 2
+        return Rect(x: metrics.tv(16), y: pad, width: (height * 16 / 9).rounded(), height: height)
     }
 
     private func zoneRect(_ zone: Zone) -> Rect {
@@ -159,7 +187,10 @@ final class EpisodeRowView: View {
 
     // MARK: Pointer and keyboard
 
-    override func pointerEntered() { animateHover() }
+    override func pointerEntered() {
+        animateHover()
+        list?.pointerEntered(self)
+    }
 
     override func pointerExited() {
         hoveredZone = nil
@@ -320,7 +351,9 @@ final class EpisodeRowView: View {
             lines.append((TextLayout(subtitle, font: theme.type.callout, maxWidth: width, maxLines: 1, scale: scale), palette.labelSecondary, metrics.tv(10)))
         }
         if let summary = item.summary, !summary.isEmpty {
-            lines.append((TextLayout(summary, font: theme.type.body, maxWidth: min(width, metrics.tv(1700)), maxLines: 2, scale: scale),
+            let compact = list?.isCompact == true
+            lines.append((TextLayout(summary, font: compact ? theme.type.callout : theme.type.body, maxWidth: min(width, metrics.tv(1700)),
+                                     maxLines: compact ? 1 : 2, scale: scale),
                           palette.labelSecondary, 0))
         }
         let total = lines.reduce(0) { $0 + $1.0.size.height + $1.2 }
