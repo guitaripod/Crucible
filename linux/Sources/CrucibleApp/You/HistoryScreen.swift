@@ -6,7 +6,8 @@ import MidgarCore
 
 /// Watch History (`HistoryViewController`): the plays newest first, grouped by day, with All, Movies and TV chips, Refresh,
 /// the weekly summary and a play-again button on every row. Select opens the title's page; the Play/Pause key or the row's
-/// button plays it again. Coming back from a page or the player reloads the list in place.
+/// button plays it again. Coming back from a page or the player reloads the list in place. A wide desk window deals the days
+/// into columns, so a week of plays reads at a glance instead of down one narrow list.
 @MainActor
 final class HistoryScreen: ScreenView {
     private static let refreshID = "refresh"
@@ -26,6 +27,11 @@ final class HistoryScreen: ScreenView {
     private var hasAppeared = false
     private var isRefreshing = false
     private var playTask: Task<Void, Never>?
+    private let packer = SectionPacker()
+    /// What the page shows above the days, the days themselves, and the width they were dealt into columns for.
+    private var lead: [View] = []
+    private var days: [View] = []
+    private var packedWidth: Float = 0
 
     init(api: APIClient) {
         self.api = api
@@ -46,7 +52,7 @@ final class HistoryScreen: ScreenView {
     override var remembersFocus: Bool { true }
 
     private var firstRow: View? {
-        page.sections.lazy.compactMap { ($0 as? HistoryDaySection)?.firstRow }.first
+        days.lazy.compactMap { ($0 as? HistoryDaySection)?.firstRow }.first
     }
 
     override func screenDidAppear() {
@@ -109,6 +115,7 @@ final class HistoryScreen: ScreenView {
                        + [ChipRowView.Chip(id: Self.refreshID, title: isRefreshing ? String(localized: "Refreshing") : String(localized: "Refresh"),
                                            symbol: "arrow.clockwise")])
         var shown: [View] = [heading, chips]
+        days = []
         if current == .populated {
             var next: [String: HistoryDaySection] = [:]
             for group in HistoryDay.groups(of: visible, calendar: .current) {
@@ -116,7 +123,7 @@ final class HistoryScreen: ScreenView {
                 let section = sections[key] ?? makeSection()
                 section.update(title: HistoryDay.title(for: group.day, now: Date(), calendar: .current), items: group.items, busy: busy)
                 next[key] = section
-                shown.append(section)
+                days.append(section)
             }
             sections = next
         } else if let content = HistoryEmptyState.noMatches(filter).content {
@@ -127,7 +134,8 @@ final class HistoryScreen: ScreenView {
         if !state.isHidden { page.fadeIn() }
         state.isHidden = true
         page.isHidden = false
-        page.setSections(shown)
+        lead = shown
+        repackDays()
         if hadFocus, let target = preferredFocusView { window?.focus.focus(target, animated: false) }
         setNeedsLayout()
         feed.loadMoreIfNeeded(visibleCount: visible.count)
@@ -265,7 +273,23 @@ final class HistoryScreen: ScreenView {
         }
     }
 
+    /// The days in columns as wide as a row reads well, on a desk; one column on the couch.
+    private func packedDays() -> [View] {
+        packedWidth = bounds.width
+        guard Theme.current.density == .desk, bounds.width > 0 else { return packer.masonry(days, width: 0, margin: 0, minimum: 1, maximum: 1) }
+        let metrics = Theme.current.metrics
+        return packer.masonry(days, width: bounds.width, margin: metrics.sideMargin, minimum: metrics.tv(1100), maximum: 3)
+    }
+
+    /// Deals the days again for a new width, keeping the focus on the row that held it.
+    private func repackDays() {
+        let focused = window?.focusedView.flatMap { $0.isDescendant(of: page) ? $0 : nil }
+        page.setSections(lead + packedDays())
+        if let focused, focused.window != nil, window?.focusedView !== focused { window?.focus.focus(focused, animated: false) }
+    }
+
     override func layoutSubviews() {
+        if bounds.width != packedWidth, !days.isEmpty { repackDays() }
         page.topInset = Theme.current.metrics.tabBarClearance
         page.frame = bounds
         state.frame = bounds
@@ -343,10 +367,11 @@ private final class HistoryDaySection: View {
 
     override func layoutSubviews() {
         let metrics = Theme.current.metrics
-        let width = min(frame.width - metrics.sideMargin * 2, metrics.tv(Theme.current.density == .desk ? 2200 : 1400))
+        let margin = pageSideMargin
+        let width = min(frame.width - margin * 2, metrics.tv(Theme.current.density == .desk ? 2200 : 1400))
         var y = headerHeight
         for id in order {
-            rows[id]?.frame = Rect(x: metrics.sideMargin, y: y, width: width, height: rowHeight)
+            rows[id]?.frame = Rect(x: margin, y: y, width: width, height: rowHeight)
             y += rowHeight + spacing
         }
     }
@@ -355,7 +380,7 @@ private final class HistoryDaySection: View {
         guard let scale = window?.scale else { return }
         let theme = Theme.current
         let layout = TextLayout(title, font: theme.type.headline, scale: scale)
-        context.text(layout, at: Point(x: theme.metrics.sideMargin, y: headerHeight - layout.size.height - theme.metrics.tv(12)), color: theme.palette.label)
+        context.text(layout, at: Point(x: pageSideMargin, y: headerHeight - layout.size.height - theme.metrics.tv(12)), color: theme.palette.label)
     }
 }
 
