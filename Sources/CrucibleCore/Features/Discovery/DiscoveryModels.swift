@@ -225,6 +225,39 @@ package struct DiscoveryItem: Decodable, Hashable, Sendable, Identifiable {
     }
 }
 
+/// What Trakt credits a person with on one kind of title (`/people/:id/movies` or `/shows`): the parts they played, then
+/// the work they did behind the camera, directing and writing first. Trakt lists them newest first, announced titles
+/// included, so `entries` puts what most people rated first: the work a person is known for.
+package struct DiscoveryCredits: Decodable, Sendable {
+    package let cast: [DiscoveryEntry]
+    package let crew: [String: [DiscoveryEntry]]
+
+    private static let leadingDepartments = ["directing", "writing", "created by", "production"]
+
+    private enum CodingKeys: String, CodingKey {
+        case cast, crew
+    }
+
+    package init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        cast = try container.decodeIfPresent([DiscoveryEntry].self, forKey: .cast) ?? []
+        crew = try container.decodeIfPresent([String: [DiscoveryEntry]].self, forKey: .crew) ?? [:]
+    }
+
+    /// Every credited title once, the most rated first; among titles rated alike, parts played come before each department,
+    /// directing and writing ahead of the rest.
+    package var entries: [DiscoveryEntry] {
+        let departments = Self.leadingDepartments.filter { crew[$0] != nil } + crew.keys.filter { !Self.leadingDepartments.contains($0) }.sorted()
+        var seen = Set<String>()
+        let listed = (cast + departments.flatMap { crew[$0] ?? [] }).filter { seen.insert($0.id).inserted }
+        return listed.enumerated().sorted { lhs, rhs in
+            let left = lhs.element.item.votes ?? 0
+            let right = rhs.element.item.votes ?? 0
+            return left == right ? lhs.offset < rhs.offset : left > right
+        }.map(\.element)
+    }
+}
+
 /// One title of a chart, a search, a watchlist or a person's credits: the title with what Trakt says about its place and its
 /// numbers. Trakt wraps it in its kind and the counts the chart adds, and search hits are read the same way.
 package struct DiscoveryEntry: Decodable, Hashable, Sendable, Identifiable {

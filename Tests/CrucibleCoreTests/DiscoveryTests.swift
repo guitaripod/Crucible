@@ -163,6 +163,26 @@ struct DiscoveryModelTests {
     }
 
 
+    @Test func aPersonsCreditsAreReadFromTraktsCastAndCrewObject() throws {
+        let credits = try decode(DiscoveryCredits.self, """
+        {"cast": [{"character": "Odysseus", "characters": ["Odysseus"], "movie": {"title": "Wine Dark Sea", "year": 2026, "ids": {"trakt": 1}}},
+                  {"character": "", "characters": [], "movie": {"title": "Copper Sky", "year": 2019, "ids": {"trakt": 2}}}],
+         "crew": {"production": [{"jobs": ["Producer"], "movie": {"title": "Copper Sky", "year": 2019, "ids": {"trakt": 2}}}],
+                  "art": [{"jobs": ["Set Dresser"], "movie": {"title": "Paper Moon Lane", "year": 2001, "ids": {"trakt": 5}}}],
+                  "directing": [{"jobs": ["Director"], "movie": {"title": "Low Tide", "year": 2015, "ids": {"trakt": 3}}}]}}
+        """)
+        #expect(credits.entries.map(\.item.title) == ["Wine Dark Sea", "Copper Sky", "Low Tide", "Paper Moon Lane"])
+        let rated = try decode(DiscoveryCredits.self, """
+        {"cast": [{"movie": {"title": "Announced", "ids": {"trakt": 1}}},
+                  {"movie": {"title": "Cult Hit", "votes": 900, "ids": {"trakt": 2}}},
+                  {"movie": {"title": "Blockbuster", "votes": 52000, "ids": {"trakt": 3}}}],
+         "crew": {"directing": [{"movie": {"title": "Debut", "votes": 900, "ids": {"trakt": 4}}}]}}
+        """)
+        #expect(rated.entries.map(\.item.title) == ["Blockbuster", "Cult Hit", "Debut", "Announced"])
+        let empty = try decode(DiscoveryCredits.self, "{}")
+        #expect(empty.entries.isEmpty)
+    }
+
     @Test func realTraktImageArraysAreReadWithoutAScheme() throws {
         let entry = try decode(DiscoveryEntry.self, """
         {"watchers": 9, "movie": {"title": "Clayface", "ids": {"trakt": 1146041},

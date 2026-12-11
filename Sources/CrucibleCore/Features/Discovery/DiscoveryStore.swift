@@ -384,11 +384,11 @@ package final class DiscoveryStore {
     package func person(id: Int) async throws -> DiscoveryPerson {
         guard account.isConnected else { throw TraktError.signedOut }
         async let profile = client.send(.discovery(.person(id: id)), as: DiscoveryPerson.self)
-        async let movies = client.send(.discovery(.personMovies(id: id, limit: 30)), as: [DiscoveryEntry].self)
-        async let shows = client.send(.discovery(.personShows(id: id, limit: 30)), as: [DiscoveryEntry].self)
+        async let movies = client.send(.discovery(.personMovies(id: id, limit: 30)), as: DiscoveryCredits.self)
+        async let shows = client.send(.discovery(.personShows(id: id, limit: 30)), as: DiscoveryCredits.self)
         let person = try await profile
-        let credits = ((try? await movies) ?? []).map { $0.item.withKind(.movie) }
-        let series = ((try? await shows) ?? []).map { $0.item.withKind(.show) }
+        let credits = ((try? await movies)?.entries ?? []).map { $0.item.withKind(.movie) }
+        let series = ((try? await shows)?.entries ?? []).map { $0.item.withKind(.show) }
         return person.withCredits(movies: credits, shows: series)
     }
 
