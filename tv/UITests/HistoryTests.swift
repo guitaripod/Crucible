@@ -73,14 +73,19 @@ final class HistoryTests: TVTestCase {
         XCTAssertTrue(focusedIdentifier(app).hasPrefix(Self.playPrefix), "Right should reach the play button")
         TVTest.capture("02-play-again-focused", in: self)
 
+        TVTest.remote.press(.right)
+        TVTest.settle(0.6)
+        XCTAssertEqual(position(of: focusedIdentifier(app)), 1, "a day's second play stands beside its first")
+
+        TVTest.remote.press(.left)
         TVTest.remote.press(.left)
         TVTest.settle(0.6)
         XCTAssertEqual(focusedIdentifier(app), first)
 
         TVTest.remote.press(.down)
         TVTest.settle(0.6)
-        XCTAssertEqual(position(of: focusedIdentifier(app)), 1)
-        TVTest.capture("03-second-row-focused", in: self)
+        XCTAssertEqual(position(of: focusedIdentifier(app)), 2, "Down goes to the play under the first, two to a line")
+        TVTest.capture("03-second-line-focused", in: self)
     }
 
     func testChipsAndRefreshSitAboveTheListAndFilterIt() {
@@ -149,7 +154,7 @@ final class HistoryTests: TVTestCase {
         TVTest.remote.press(.down)
         TVTest.settle(0.6)
         let row = focusedIdentifier(app)
-        XCTAssertEqual(position(of: row), 2)
+        XCTAssertEqual(position(of: row), 4)
 
         TVTest.remote.press(.select)
         AppNavigation.expectDetail(app)

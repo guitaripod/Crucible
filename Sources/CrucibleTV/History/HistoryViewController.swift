@@ -123,15 +123,18 @@ final class HistoryViewController: TVScreenViewController {
         }
     }
 
+    /// A day's plays two to a line, newest first, so a week of history takes half the scrolling a single column did.
     private static func daySection() -> NSCollectionLayoutSection {
         let item = NSCollectionLayoutItem(layoutSize: NSCollectionLayoutSize(
-            widthDimension: .fractionalWidth(1),
+            widthDimension: .fractionalWidth(1.0 / CGFloat(HistoryMetrics.columns)),
             heightDimension: .absolute(HistoryMetrics.rowHeight)
         ))
-        let group = NSCollectionLayoutGroup.vertical(
+        let group = NSCollectionLayoutGroup.horizontal(
             layoutSize: NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .absolute(HistoryMetrics.rowHeight)),
-            subitems: [item]
+            repeatingSubitem: item,
+            count: HistoryMetrics.columns
         )
+        group.interItemSpacing = .fixed(HistoryMetrics.columnSpacing)
         let section = NSCollectionLayoutSection(group: group)
         section.interGroupSpacing = HistoryMetrics.rowSpacing
         section.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 0, bottom: HistoryMetrics.daySectionBottomInset, trailing: 0)

@@ -8,6 +8,8 @@ enum HistoryMetrics {
     static let posterRadius: CGFloat = Theme.Radius.xs
     static let rowInset: CGFloat = 12
     static let rowSpacing: CGFloat = 12
+    static let columns = 2
+    static let columnSpacing: CGFloat = TVMetrics.gutter
     static let buttonSpacing: CGFloat = Theme.Space.l
     static let dayHeaderHeight: CGFloat = 64
     static let daySectionBottomInset: CGFloat = 40
