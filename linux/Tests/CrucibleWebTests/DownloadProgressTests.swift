@@ -37,4 +37,12 @@ import Testing
         #expect(end.fraction == 1)
         #expect(DownloadProgress(ffmpegLine: "frame=42", duration: 10) == nil)
     }
+
+    @Test func readsOutTimeMsAsTheMicrosecondsFfmpegWritesThere() throws {
+        let micro = try #require(DownloadProgress(ffmpegLine: "out_time_us=2500000", duration: 10))
+        let misnamed = try #require(DownloadProgress(ffmpegLine: "out_time_ms=2500000", duration: 10))
+        #expect(misnamed == micro)
+        #expect(misnamed.fraction == 0.25)
+        #expect(DownloadProgress(ffmpegLine: "out_time_ms=N/A", duration: 10) == nil)
+    }
 }

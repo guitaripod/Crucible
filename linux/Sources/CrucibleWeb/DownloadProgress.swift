@@ -42,14 +42,16 @@ extension DownloadProgress {
         self = progress
     }
 
-    /// The line ffmpeg's progress stream prints after `-progress pipe:1` and how far into the file it is.
+    /// The line ffmpeg's progress stream prints after `-progress pipe:1` and how far into the file it is. ffmpeg writes
+    /// the same position twice, as `out_time_us` and as `out_time_ms`, and both carry microseconds: `out_time_ms` was
+    /// misnamed long ago and kept for the readers that already parse it.
     package init?(ffmpegLine line: String, duration: Double?) {
         let fields = line.split(separator: "=", maxSplits: 1).map(String.init)
         guard fields.count == 2 else { return nil }
         switch fields[0] {
         case "out_time_us", "out_time_ms":
             guard let microseconds = Double(fields[1]), microseconds > 0 else { return nil }
-            let seconds = fields[0] == "out_time_ms" ? microseconds / 1_000_000 : microseconds / 1_000_000
+            let seconds = microseconds / 1_000_000
             let fraction = duration.flatMap { $0 > 0 ? min(max(seconds / $0, 0), 1) : nil }
             self = DownloadProgress(phase: .converting, fraction: fraction)
         case "progress" where fields[1] == "end":
