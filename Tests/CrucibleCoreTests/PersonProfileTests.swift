@@ -234,7 +234,27 @@ struct PersonPageTests {
         #expect(page.coverPath == "https://c.jpg")
         #expect(page.accessibilityLabel.hasPrefix("Harrison Ford, Actor, Born"))
         #expect(page.facts.map(\.label) == ["Born", "Known for", "Credits"])
-        #expect(page.facts.last?.value == "Acting 239")
+        #expect(page.facts.last?.value == "Acting 2", "the credits fact counts the shelves the page shows")
+        #expect(PersonPage(seed: seed(), profile: profile, now: now).facts.last?.value == "Acting 239", "Plex's tally until the credits arrive")
+    }
+
+    @Test func departmentsLeadWithTheirOwnAndShelvesLeadWithRolesThatHavePosters() {
+        let profile = PlexPersonProfile(tagKey: "5d77", name: "John Krasinski", knownFor: "Acting")
+        var artless = credit("n", "Unannounced", year: 2027)
+        artless.thumb = nil
+        let groups = [
+            PlexPersonCreditGroup(type: "self", title: "Self", credits: [credit("s1", "Talk Show", year: 2024, role: "Self"), credit("s2", "Awards", year: 2025, role: "Self"), credit("s3", "News", year: 2023, role: "Self")]),
+            PlexPersonCreditGroup(type: "misc", title: "Additional Credits", credits: [credit("m", "Story", year: 2024)]),
+            PlexPersonCreditGroup(type: "director", title: "Director", credits: [credit("d", "A Quiet Place", year: 2018)]),
+            PlexPersonCreditGroup(type: "actor", title: "Actor", credits: [
+                artless, credit("h", "Late Night", year: 2026, role: "Himself - Guest"), credit("o", "The Office", year: 2005, role: "Jim Halpert"),
+                credit("q", "A Quiet Place", year: 2018, role: "Lee Abbott"),
+            ]),
+        ]
+        let page = PersonPage(seed: seed(), profile: profile, groups: groups, now: now)
+        #expect(page.filmography.map(\.type) == ["actor", "director", "self", "misc"])
+        #expect(page.filmography.first?.cards.map(\.id) == groups[3].credits.map(\.guid).reorder([3, 2, 1, 0]))
+        #expect(page.facts.last?.value == "Acting 4 · Appearances 3 · Directing 1 · Additional Credits 1")
     }
 
     @Test func aLifeThatEndedShowsItsYearsAndTheAgeAtDeath() {
@@ -362,4 +382,9 @@ struct PersonPageLoaderTests {
         #expect(last?.isFallback == true)
         #expect(last?.isEmpty == true)
     }
+}
+
+private extension Array {
+    /// The elements at `indices`, in that order.
+    func reorder(_ indices: [Int]) -> [Element] { indices.map { self[$0] } }
 }

@@ -54,6 +54,12 @@ package struct PersonCreditCard: Sendable, Hashable, Identifiable {
     package var year: Int? { credit.year ?? local?.year }
     package var role: String? { credit.role }
     package var isOnServer: Bool { local != nil }
+    /// Whether the person plays themselves, as on a talk show or in a documentary ("Self", "Himself", "Self - Guest").
+    package var isAppearance: Bool {
+        guard let role = credit.role?.lowercased() else { return false }
+        let lead = role.split(whereSeparator: { $0 == " " || $0 == "-" || $0 == "(" || $0 == "," }).first.map(String.init) ?? ""
+        return ["self", "himself", "herself", "themselves", "themself"].contains(lead)
+    }
     package var isShow: Bool { credit.isShow }
     /// The 2:3 poster: the server's when it holds the title, so it loads from the server's own artwork.
     package var posterPath: String? { local?.thumb ?? credit.thumb }
@@ -229,13 +235,22 @@ package struct PersonPage: Sendable {
         }
         if let place = profile?.birthplace { facts.append(PersonFact(label: PersonCopy.birthplaceLabel, value: place)) }
         if let department { facts.append(PersonFact(label: PersonCopy.knownForLabel, value: department)) }
-        let counts = (profile?.creditTypes ?? []).sorted { $0.count > $1.count }
+        let counts = departmentCounts
         if !counts.isEmpty {
-            let value = counts.map { "\(PersonCopy.departmentPlural($0.type, fallback: $0.title)) \($0.count)" }.joined(separator: " · ")
+            let value = counts.map { "\($0.title) \($0.count)" }.joined(separator: " · ")
             facts.append(PersonFact(label: PersonCopy.creditsLabel, value: value))
         }
         if !library.isEmpty { facts.append(PersonFact(label: PersonCopy.onServerLabel, value: PersonCopy.titles(library.count))) }
         return facts
+    }
+
+    /// Titles per department, most first: the filmography's own shelves once the credits are in, so the facts agree with
+    /// them, else the profile's tallies, which count a series once per episode.
+    private var departmentCounts: [(title: String, count: Int)] {
+        if !groups.isEmpty {
+            return filmography.map { ($0.title, $0.cards.count) }.filter { $0.1 > 0 }.sorted { $0.1 > $1.1 }
+        }
+        return (profile?.creditTypes ?? []).sorted { $0.count > $1.count }.map { (PersonCopy.departmentPlural($0.type, fallback: $0.title), $0.count) }
     }
 
     package var links: [PlexPersonLink] { profile?.links ?? [] }
@@ -251,12 +266,24 @@ package struct PersonPage: Sendable {
         }
     }
 
-    /// The filmography by department, the one the person is known for first, each newest first.
+    /// The filmography by department: the one the person is known for first, then the rest by size, with appearances as
+    /// themselves and Plex's catch-all groups last; each newest first, appearances after the roles and titles without a
+    /// poster at the end.
     package var filmography: [PersonFilmographySection] {
         let main = department
-        let ordered = groups.filter { PersonCopy.department($0.type) == main } + groups.filter { PersonCopy.department($0.type) != main }
+        let ordered = groups.enumerated().sorted { lhs, rhs in
+            let left = Self.departmentRank(lhs.element, main: main)
+            let right = Self.departmentRank(rhs.element, main: main)
+            if left != right { return left < right }
+            if lhs.element.credits.count != rhs.element.credits.count { return lhs.element.credits.count > rhs.element.credits.count }
+            return lhs.offset < rhs.offset
+        }.map(\.element)
         return ordered.map { group in
-            let cards = group.credits.map(card).sorted(by: Self.newestFirst)
+            let cards = group.credits.map(card).sorted { lhs, rhs in
+                let left = Self.shelfRank(lhs)
+                let right = Self.shelfRank(rhs)
+                return left != right ? left < right : Self.newestFirst(lhs, rhs)
+            }
             return PersonFilmographySection(type: group.type, title: PersonCopy.departmentPlural(group.type, fallback: group.title), cards: cards)
         }
     }
@@ -280,6 +307,26 @@ package struct PersonPage: Sendable {
 
     private func card(_ credit: PlexPersonCredit) -> PersonCreditCard {
         PersonCreditCard(credit: credit, local: PersonLibraryMatch.match(credit, in: library))
+    }
+
+    /// Where a department falls on the page: the person's own first, the crafts next, then appearances as themselves and
+    /// whatever Plex files under neither.
+    private static func departmentRank(_ group: PlexPersonCreditGroup, main: String?) -> Int {
+        if PersonCopy.department(group.type) == main { return 0 }
+        switch group.type.lowercased() {
+        case "appeared", "appearances", "self": return 2
+        case "actor", "acting", "cast", "director", "directing", "writer", "writing", "producer", "production", "creator",
+             "composer", "sound", "music":
+            return 1
+        default: return 3
+        }
+    }
+
+    /// Where a credit falls in its shelf: a role first, an appearance as themselves (a talk show, a documentary) next, and a
+    /// title with no poster to show last.
+    private static func shelfRank(_ card: PersonCreditCard) -> Int {
+        if card.posterPath == nil { return 2 }
+        return card.isAppearance ? 1 : 0
     }
 
     private static func newestFirst(_ lhs: PersonCreditCard, _ rhs: PersonCreditCard) -> Bool {
