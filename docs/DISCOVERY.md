@@ -48,7 +48,7 @@ A poster 2:3, hairline, rounded like every Crucible poster. Over it:
 - an availability badge top-right once known: **In Crucible** (Plex gold), **Requested**, **Downloading 62%**, **Ready** (green), **Declined**;
 - a dark glass circle with a white **+** bottom-right when the title is not on the server and Seerr can take a request. It opens the request sheet without leaving the feed.
 
-Below the poster: title in two lines, then `2024 · 2 h 8 m · Drama` or `2024 · 3 seasons`. A long press offers Request (or its state), Add to Watchlist / Remove, Not Interested (For You only), Open on Trakt, Share, and Play on Plex when it is there. VoiceOver reads one sentence: "Dune: Part Two, 2024, 84 percent on Trakt, on your server".
+Below the poster: title in two lines, then `2024 · 2 h 8 m · Drama` for a movie or `2024 · HBO · Drama` for a show, whose network says more than one episode's length would. A long press offers Request (or its state), Add to Watchlist / Remove, Not Interested (For You only), Open on Trakt, Share, and Play on Plex when it is there. VoiceOver reads one sentence: "Dune: Part Two, 2024, 84 percent on Trakt, on your server".
 
 Availability comes from Seerr: the media map when the viewer may read it, then per-title states for what is visible, cached for minutes and never blocking a card. A tap that would choose between the library page and the Trakt page asks Seerr by title again, past that cache, and puts a title Seerr says arrived without naming a rating key to the server's own search, so a title that landed since the cache was written still opens its Plex page. Without Seerr a title's availability is resolved when its detail opens, by matching the server's own TMDB id.
 

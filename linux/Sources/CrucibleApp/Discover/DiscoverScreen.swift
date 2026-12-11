@@ -484,7 +484,7 @@ final class DiscoverScreen: ScreenView {
         let item = entry.item
         var meta = [DiscoveryCopy.rank(entry.rank ?? 1)]
         if let year = item.year { meta.append(String(year)) }
-        if let runtime = item.runtimeText { meta.append(runtime) }
+        if let format = item.formatText { meta.append(format) }
         if let genre = item.displayGenres.first { meta.append(genre) }
         var ratings: [HeroRating] = []
         if let score = DiscoveryCopy.rating(item.rating) {

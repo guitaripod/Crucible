@@ -143,9 +143,18 @@ package struct DiscoveryItem: Decodable, Hashable, Sendable, Identifiable {
         genres.map { $0.replacingOccurrences(of: "-", with: " ").capitalized }
     }
 
-    /// The line under a poster: year, length and the first genre.
+    /// The line under a poster: year, a movie's length or a show's network, and the first genre.
     package var metaLine: String {
-        [year.map(String.init), runtimeText, displayGenres.first].compactMap { $0 }.joined(separator: " · ")
+        [year.map(String.init), formatText, displayGenres.first].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// What a meta line says between the year and the genre: a movie's length, or the network a show airs on, since a show's
+    /// runtime is one episode's and reads as the length of a movie beside a year.
+    package var formatText: String? {
+        switch kind {
+        case .movie: return runtimeText
+        case .show: return network?.trimmedOrNil
+        }
     }
 
     /// How long it runs, in the words a length is said in, such as "2h 8m".

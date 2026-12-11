@@ -497,7 +497,7 @@ final class DiscoveryHeroContentView: UIView, UIContentView {
     private static func metaLine(for item: DiscoveryItem) -> String {
         var parts: [String] = []
         if let year = item.year { parts.append(String(year)) }
-        if let runtime = item.runtimeText { parts.append(runtime) }
+        if let format = item.formatText { parts.append(format) }
         if let genre = item.displayGenres.first { parts.append(genre) }
         if let rating = DiscoveryCopy.rating(item.rating) { parts.append(rating) }
         return parts.joined(separator: " · ")

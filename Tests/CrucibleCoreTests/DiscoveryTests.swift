@@ -236,3 +236,14 @@ struct DiscoveryCopyTests {
         #expect(DiscoveryCopy.rating(0) == nil)
     }
 }
+
+struct DiscoveryFeedShapeTests {
+    @Test func aShowsMetaLineNamesItsNetworkNotAnEpisodesLength() {
+        let show = DiscoveryItem(kind: .show, title: "Stone & Sky", year: 2019, runtime: 54, network: "Meridian", genres: ["history"])
+        #expect(show.metaLine == "2019 · Meridian · History")
+        let unnamed = DiscoveryItem(kind: .show, title: "Static", year: 2022, runtime: 44, network: "  ", genres: ["drama"])
+        #expect(unnamed.metaLine == "2022 · Drama")
+        let movie = DiscoveryItem(kind: .movie, title: "Copper Sky", year: 2019, runtime: 121, network: "Ignored", genres: ["western"])
+        #expect(movie.metaLine == "2019 · 2h 1m · Western")
+    }
+}
