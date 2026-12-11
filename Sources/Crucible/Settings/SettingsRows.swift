@@ -1,6 +1,7 @@
 import CrucibleCore
 import CrucibleDesign
 import MidgarCore
+import MidgarUI
 @preconcurrency import UIKit
 import UserNotifications
 
@@ -149,6 +150,8 @@ final class SettingsNavigator {
             host.navigationController?.pushViewController(AboutViewController(), animated: true)
         case .sourceCode:
             if let url = AppInfo.sourceURL { UIApplication.shared.open(url) }
+        case .rateApp:
+            UIApplication.shared.open(MidgarSettingsRow.writeReviewURL(appStoreID: AppInfo.appStoreID))
         case .diagnostics:
             perform(.shareLogs, source: source)
         }

@@ -9,6 +9,7 @@ package enum AppInfo {
     }
 
     package static let sourceURL = URL(string: "https://github.com/guitaripod/Crucible")
+    package static let appStoreID = "6822066419"
     package static let licenseName = "GPL-3.0"
     package static let supportAddress = "marcus@midgarcorp.cc"
     package static let supportMailURL = URL(string: "mailto:\(supportAddress)?subject=Crucible")

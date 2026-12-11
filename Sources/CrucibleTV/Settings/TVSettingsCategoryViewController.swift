@@ -142,7 +142,7 @@ final class TVSettingsCategoryViewController: TVSettingsScaffold {
         case .liveTV: screen = TVLivePlaylistsViewController(showsDestinationSwitch: true)
         case .diagnostics: screen = TVScreens.settings(env, page: .diagnostics)
         case .about: screen = TVScreens.settings(env, page: .about)
-        case .manageStorage, .notificationPermission, .sourceCode: return
+        case .manageStorage, .notificationPermission, .sourceCode, .rateApp: return
         }
         TVNavigation.push(screen, from: self)
     }

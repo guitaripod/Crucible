@@ -47,6 +47,7 @@ enum SettingsIconStyle {
         case .diagnostics: return .systemOrange
         case .about: return .systemGray
         case .sourceCode: return .systemGray
+        case .rateApp: return .systemYellow
         }
     }
 

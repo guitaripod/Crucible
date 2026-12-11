@@ -25,6 +25,7 @@ package enum SettingsDestination: String, Hashable, Sendable {
     case diagnostics
     case about
     case sourceCode
+    case rateApp
 }
 
 /// Something a setting row does at once, after a confirmation where it cannot be undone.
@@ -280,6 +281,7 @@ package enum SettingsCatalog {
             Spec(item: .action(.shareLogs), category: .help, section: nil, platforms: phone),
             Spec(item: .destination(.diagnostics), category: .help, section: nil, platforms: [.tv, .linux]),
             Spec(item: .destination(.sourceCode), category: .help, section: nil, platforms: phone),
+            Spec(item: .destination(.rateApp), category: .help, section: nil, platforms: phone),
             Spec(item: .destination(.about), category: .help, section: nil, platforms: all),
         ]
     }
@@ -407,6 +409,7 @@ package enum SettingsCatalog {
         case .diagnostics: return String(localized: "Diagnostics")
         case .about: return String(localized: "About Crucible")
         case .sourceCode: return String(localized: "Source Code")
+        case .rateApp: return String(localized: "Rate on the App Store", comment: "Settings row that opens the App Store's Write a Review sheet for Crucible")
         }
     }
 
@@ -426,6 +429,7 @@ package enum SettingsCatalog {
         case .diagnostics: return "doc.text.magnifyingglass"
         case .about: return "info.circle"
         case .sourceCode: return "chevron.left.forwardslash.chevron.right"
+        case .rateApp: return "star"
         }
     }
 
@@ -445,6 +449,7 @@ package enum SettingsCatalog {
         case .diagnostics: return String(localized: "The app's log and what the Top Shelf extension last saw.")
         case .about: return nil
         case .sourceCode: return String(localized: "Crucible is open source under the GPL.")
+        case .rateApp: return nil
         }
     }
 
@@ -537,6 +542,7 @@ package enum SettingsCatalog {
             case .manageStorage: return String(localized: "storage, space, delete, offline", comment: "Search keywords for Manage Storage, comma separated")
             case .notificationPermission: return String(localized: "permission, allow, notifications", comment: "Search keywords for the notification permission row, comma separated")
             case .diagnostics, .about, .sourceCode: return String(localized: "logs, version, help, support, GitHub, license", comment: "Search keywords for help and about rows, comma separated")
+            case .rateApp: return String(localized: "rate, review, stars, App Store, feedback", comment: "Search keywords for the Rate on the App Store row, comma separated")
             }
         case .action(let action):
             switch action {
