@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use crate::brain::{Brain, Listed};
 use crate::claim::{asks_plextv, Listener, NotOwner, Owner, OwnerCheck, Scan, Waiting};
-use crate::config::{Config, Model, Policy, DEFAULT_CONTEXT};
+use crate::config::{Config, Model, Policy, TorrentClient, DEFAULT_CONTEXT};
 use crate::net::{carries_a_key, host_port, model_place, reachable_addresses, ModelPlace};
 use crate::pairing::{Pairings, LIFETIME};
 use crate::paths::{same_address, write_private, Paths};
@@ -17,7 +17,7 @@ use crate::plex::Plex;
 use crate::plextv::{Pin as PlexPin, PlexTv};
 use crate::store::Store;
 use crate::terminal::{ask, confirm, qr};
-use crate::{service, tls, tools};
+use crate::{service, tls, tools, torrents};
 
 /// What `setup` may be told instead of asking.
 #[derive(Clone, Debug, Default)]
@@ -427,6 +427,72 @@ pub async fn model(paths: &Paths, options: ModelOptions, off: bool) -> Result<()
     restart_for_the_change()
 }
 
+/// What the owner may say about qBittorrent: where it is, who signs in, the file holding the password, or to stop or
+/// start reading it.
+#[derive(Clone, Debug, Default)]
+pub struct DownloadsOptions {
+    pub url: Option<String>,
+    pub username: Option<String>,
+    pub password_file: Option<PathBuf>,
+    pub auto: bool,
+    pub off: bool,
+    pub on: bool,
+}
+
+/// `crucible-server downloads`: says what qBittorrent the server finds, or links the one the owner names, checking that
+/// it answers and lets the server in before keeping it.
+pub async fn downloads(paths: &Paths, options: DownloadsOptions) -> Result<(), String> {
+    let mut config = Config::load_set_up(&paths.config())?;
+    let kept = config.torrents.clone();
+    if options.off {
+        config.torrents = Some(TorrentClient { on: false, ..kept.unwrap_or(TorrentClient { on: false, url: String::new(), username: None }) });
+        config.save(&paths.config()).map_err(|error| error.to_string())?;
+        println!("Request downloads: off. Requests show what Seerr says alone.");
+        return restart_for_the_change();
+    }
+    let password_kept = std::fs::read_to_string(paths.torrent_password()).ok().map(|password| password.trim().to_string());
+    if options.url.is_none() && options.username.is_none() && options.password_file.is_none() && !options.auto && !options.on {
+        let (status, _) = torrents::look(kept.as_ref(), password_kept).await;
+        println!("Request downloads: {}", status.line());
+        return Ok(());
+    }
+    let username = options.username.clone().filter(|name| !name.is_empty());
+    let mut client = TorrentClient {
+        on: true,
+        url: if options.auto {
+            String::new()
+        } else {
+            options.url.clone().map(|url| tidy(&url)).or(kept.as_ref().map(|kept| kept.url.clone())).unwrap_or_default()
+        },
+        username: if options.auto { None } else { username.clone().or(kept.as_ref().and_then(|kept| kept.username.clone())) },
+    };
+    if client.username.is_some() && client.url.is_empty() {
+        client.url = PROBED_FIRST.into();
+    }
+    let password = match (&options.password_file, &username) {
+        (Some(file), _) => Some(read_key(file)?),
+        (None, Some(name)) => Some(crate::terminal::secret(&format!("Password for {name}:"))),
+        (None, None) => password_kept.filter(|_| client.username.is_some()),
+    };
+    let (status, _) = torrents::look(Some(&client), password.clone()).await;
+    println!("Request downloads: {}", status.line());
+    if !status.works() {
+        return Err("Nothing was changed.".into());
+    }
+    match (&client.username, &password) {
+        (Some(_), Some(password)) => write_private(&paths.torrent_password(), password.as_bytes()).map_err(|error| error.to_string())?,
+        _ => {
+            let _ = std::fs::remove_file(paths.torrent_password());
+        }
+    }
+    config.torrents = if client.url.is_empty() && client.username.is_none() { None } else { Some(client) };
+    config.save(&paths.config()).map_err(|error| error.to_string())?;
+    restart_for_the_change()
+}
+
+/// Where a qBittorrent named only by its user is looked for: its Web UI's own default port on this computer.
+const PROBED_FIRST: &str = "http://127.0.0.1:8080";
+
 /// Says which model is set and asks it a tiny question, since a server can list a model it cannot run. A model
 /// outside the owner's networks that was never agreed to is named as unused and not asked anything.
 async fn show_model(paths: &Paths, config: &Config) -> Result<(), String> {
@@ -683,6 +749,9 @@ async fn settle_extras(paths: &Paths, config: &mut Config, options: &Options) {
         Some(model) => println!("Model: {}.", described(model, paths.model_key_for(&model.url).is_some())),
         None => println!("Model: none yet. Skips work now; recaps and answers start once a model is set (crucible-server model --url)."),
     }
+    let password = std::fs::read_to_string(paths.torrent_password()).ok().map(|password| password.trim().to_string());
+    let (status, _) = torrents::look(config.torrents.as_ref(), password).await;
+    println!("Request downloads: {}", status.line());
 }
 
 /// Installs the service that keeps Crucible Server running, unless the owner runs `serve` themselves.

@@ -32,6 +32,8 @@ browser and enter it there.
 - Skips that land on the exact frame an intro starts and ends.
 - A Previously On before you press play, once a model is set ([the model](README.md#the-model)).
 - Real titles, posters and fight cards for the videos in your Other Videos libraries.
+- Live download progress on your Seerr requests, when qBittorrent runs on the same computer with its Web UI on
+  ([request downloads](README.md#request-downloads)). Nothing to set up: `crucible-server downloads` says what it found.
 
 It is free, and with a model on your own computer nothing leaves your network.
 
@@ -41,4 +43,4 @@ Crucible on another iPhone, iPad or Apple TV finds the server by itself and offe
 `crucible-server pair` on the computer for a new code.
 
 Want to be asked about every choice (who may use it, which model, the service)? Run `crucible-server setup --ask`.
-Something not working? `crucible-server doctor` checks Plex, the model, ffmpeg, the certificate and the service.
+Something not working? `crucible-server doctor` checks Plex, the model, ffmpeg, qBittorrent, the certificate and the service.

@@ -62,6 +62,24 @@ pub struct Config {
     pub model_agreed: Option<String>,
     #[serde(default)]
     pub sports: Sports,
+    /// The owner's qBittorrent, when it is not the one this machine answers on without a sign-in, or to turn it off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub torrents: Option<TorrentClient>,
+}
+
+/// Where the owner's qBittorrent Web UI is and who signs in to it; its password is kept beside the config.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TorrentClient {
+    #[serde(default = "default_on")]
+    pub on: bool,
+    #[serde(default)]
+    pub url: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub username: Option<String>,
+}
+
+fn default_on() -> bool {
+    true
 }
 
 /// Sports research: whether it runs, the libraries it reads, the search engine it uses, and what the owner agreed
@@ -165,6 +183,7 @@ impl Config {
             model: None,
             model_agreed: None,
             sports: Sports::default(),
+            torrents: None,
         }
     }
 

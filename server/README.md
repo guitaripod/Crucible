@@ -13,6 +13,9 @@ TV pairs with it once and then gets:
 - **Library Research**: for the videos in your Other Videos libraries (sports, adult films or anything else), your model
   searches the web, reads the pages about each file and gives it a real title, date, description, people and poster in
   Plex, without touching the files, and all of it can be taken back ([Library Research](#library-research)).
+- **Request downloads**: a title asked for in Seerr shows how its download is going, live, on Crucible's request and
+  Discover cards (how far, how fast, when it will be ready, or why it is stuck), read from your qBittorrent
+  ([Request downloads](#request-downloads)).
 
 With a model on this machine or on a computer on your own tailnet, nothing leaves your network. No such computer?
 Point it at a hosted model with your own key instead ([The model](#the-model)); it says what would be sent before
@@ -187,6 +190,38 @@ the model is on, lists what it made of each file, and takes back a file or a lib
 llama.cpp a file takes about a minute; the copies of a file and the other parts of a sports event reuse it (each scene
 of a film is its own research, since it has its own title, cast and date), newest files go first, and with a model on
 your own machines four are researched at once.
+
+## Request downloads
+
+Seerr says a title is approved, and then nothing until it is on Plex. With qBittorrent on the same computer, Crucible
+fills the gap: the title's card reads **Downloading 55%** and **13.6 MB/s · Ready in 14 minutes**, or **Stalled at 40%**,
+**Paused**, **Queued**, and **Downloaded** with *Waiting for Plex to add it* once the file is done. It works with Sonarr
+and Radarr too, and without them.
+
+Usually there is nothing to set up. If qBittorrent's Web UI is on (Tools, Options, Web UI) and lets this computer in
+without a sign-in ("Bypass authentication for clients on localhost"), the server finds it on port 8080 or 8090 by
+itself, even when qBittorrent starts later. Check what it finds:
+
+```sh
+crucible-server downloads
+```
+
+Anything else takes one command:
+
+```sh
+crucible-server downloads --username admin                         # it asks for a sign-in: you are asked for the password
+crucible-server downloads --url http://nas.local:8080 --username admin   # qBittorrent on another computer
+crucible-server downloads --off                                      # stop; requests show what Seerr says alone
+```
+
+Each checks that qBittorrent answers and lets the server in before it keeps anything, then restarts the server. The
+password is kept beside the config, readable only by you; in Docker pass it with `--password-file`.
+`crucible-server doctor` says whether it works.
+
+Torrents are matched to requests by name: the title, then the movie's year or the show's season and episode, so
+*Spider-Man: Brand New Day* finds `Spider.Man.Brand.New.Day.2026.2160p…`. Crucible only reads qBittorrent, never
+changes it, and torrent names never leave the server: a device asks about the titles on its screen and hears back only
+how each one's download stands.
 
 ## How it keeps you safe
 

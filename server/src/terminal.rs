@@ -39,6 +39,20 @@ pub fn confirm(question: &str, default: bool) -> bool {
     }
 }
 
+/// Asks for a secret without showing what is typed, when this is a terminal that can hide it.
+pub fn secret(question: &str) -> String {
+    let hidden = std::process::Command::new("stty").arg("-echo").stdin(std::process::Stdio::inherit()).status().is_ok_and(|status| status.success());
+    print!("{question} ");
+    let _ = io::stdout().flush();
+    let mut line = String::new();
+    let _ = io::stdin().lock().read_line(&mut line);
+    if hidden {
+        let _ = std::process::Command::new("stty").arg("echo").stdin(std::process::Stdio::inherit()).status();
+        println!();
+    }
+    line.trim_end_matches(['\r', '\n']).to_string()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

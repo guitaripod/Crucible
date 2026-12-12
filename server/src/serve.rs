@@ -47,6 +47,9 @@ pub async fn run(paths: &Paths) -> Result<(), String> {
         Home::new(PlexTv::new(&client), owner_token, config.machine_identifier.clone()),
     );
     state.sports = Some(sports);
+    let password = std::fs::read_to_string(paths.torrent_password()).ok().map(|password| password.trim().to_string());
+    state.torrents = Arc::new(crate::torrents::TorrentLink::new(config.torrents.clone(), password));
+    tracing::info!("request downloads: {}", state.torrents.status().await.line());
     let state = Arc::new(state);
     let tls = RustlsConfig::from_pem_file(paths.certificate(), paths.private_key()).await.map_err(|error| error.to_string())?;
     let address = SocketAddr::from(([0, 0, 0, 0], config.port));

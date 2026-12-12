@@ -64,6 +64,28 @@ enum Command {
     },
     /// Run the server (what the service runs).
     Serve,
+    /// Show how requested titles download, live on Crucible's request and Discover cards, from your qBittorrent.
+    /// Without options, says what it finds; qBittorrent on this computer that skips sign-in for localhost needs nothing.
+    Downloads {
+        /// qBittorrent's Web UI address, such as http://127.0.0.1:8080 or http://nas.local:8080.
+        #[arg(long)]
+        url: Option<String>,
+        /// The Web UI user, when it asks for a sign-in; the password is asked for, or read from --password-file.
+        #[arg(long)]
+        username: Option<String>,
+        /// A file holding the Web UI password (a Docker secret). It is kept beside the config, readable only by this user.
+        #[arg(long)]
+        password_file: Option<PathBuf>,
+        /// Look for qBittorrent on this computer again instead of at a named address.
+        #[arg(long, conflicts_with_all = ["url", "off"])]
+        auto: bool,
+        /// Stop reading qBittorrent; requests show what Seerr says alone.
+        #[arg(long, conflicts_with_all = ["url", "username", "password_file", "on"])]
+        off: bool,
+        /// Read qBittorrent again after --off.
+        #[arg(long)]
+        on: bool,
+    },
     /// Show a new pairing code for another device.
     Pair,
     /// List paired devices.
@@ -208,6 +230,9 @@ async fn run(command: Command, paths: Paths) -> Result<(), String> {
             setup::model(&paths, setup::ModelOptions { url, name, key_file, context, assume_yes: yes, pick_first: false }, off).await
         }
         Command::Serve => serve::run(&paths).await,
+        Command::Downloads { url, username, password_file, auto, off, on } => {
+            setup::downloads(&paths, setup::DownloadsOptions { url, username, password_file, auto, off, on }).await
+        }
         Command::Sports {
             searxng,
             brave_key_file,

@@ -25,3 +25,4 @@ pub mod store;
 pub mod terminal;
 pub mod tls;
 pub mod tools;
+pub mod torrents;

@@ -88,6 +88,11 @@ impl Paths {
         self.root.join("theporndb-key")
     }
 
+    /// The qBittorrent Web UI password, when the config names a user to sign in as.
+    pub fn torrent_password(&self) -> PathBuf {
+        self.root.join("qbittorrent-password")
+    }
+
     pub fn log(&self) -> PathBuf {
         self.root.join("crucible-server.log")
     }

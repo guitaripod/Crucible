@@ -106,6 +106,10 @@ pub async fn run(paths: &Paths) -> Vec<Check> {
         _ => checks.push(check("ffmpeg", false, "not found: install ffmpeg so skips land exactly and recaps can read subtitles")),
     }
     checks.push(model_check(paths, &config).await);
+    let password = std::fs::read_to_string(paths.torrent_password()).ok().map(|password| password.trim().to_string());
+    let (downloads, _) = crate::torrents::look(config.torrents.as_ref(), password).await;
+    let optional = matches!(downloads, crate::torrents::Status::Off | crate::torrents::Status::Missing);
+    checks.push(check("Request downloads", downloads.works() || optional, downloads.line()));
     match tls::load_or_create(paths, &config.name) {
         Ok(identity) => checks.push(check("Certificate", true, format!("fingerprint {}…", &identity.fingerprint[..16]))),
         Err(error) => checks.push(check("Certificate", false, error.to_string())),

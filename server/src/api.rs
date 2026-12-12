@@ -42,6 +42,7 @@ pub struct AppState {
     pub jobs: Jobs,
     pub home: Home,
     pub sports: Option<Arc<Sports>>,
+    pub torrents: Arc<crate::torrents::TorrentLink>,
     pub started: i64,
     accepted: Mutex<HashMap<String, Instant>>,
 }
@@ -66,6 +67,7 @@ impl AppState {
             jobs: Jobs::default(),
             home,
             sports: None,
+            torrents: Arc::new(crate::torrents::TorrentLink::new(None, None)),
             started: crate::store::now(),
             accepted: Mutex::new(HashMap::new()),
         }
@@ -130,6 +132,7 @@ pub fn router(state: Shared) -> Router {
         .route("/brain", get(brain))
         .route("/overview", get(overview))
         .route("/segments/{rating_key}", get(segments_for))
+        .route("/arrivals", post(arrivals))
         .route("/recaps", post(start_recap))
         .route("/recaps/{id}", get(collect))
         .route("/questions", post(start_question))
@@ -234,6 +237,7 @@ async fn hello(State(state): State<Shared>) -> Json<Value> {
         "brain": state.writer.is_some(),
         "sports": state.sports.is_some(),
         "sportsVersion": 4,
+        "arrivals": !state.torrents.is_off(),
         "plexMachineIdentifier": state.config.machine_identifier,
         "addresses": crate::net::reachable_addresses().into_iter().map(|ip| crate::net::host_port(ip, state.config.port)).collect::<Vec<_>>(),
     }))
@@ -359,6 +363,7 @@ async fn overview(State(state): State<Shared>, headers: HeaderMap) -> Result<Jso
         "events": tallies.events,
         "cards": tallies.cards,
         "port": state.config.port,
+        "downloads": downloads_overview(&state.torrents.status().await),
     })))
 }
 
@@ -372,6 +377,44 @@ async fn segments_for(State(state): State<Shared>, headers: HeaderMap, Path(rati
         None => found,
     };
     Ok(Json(json!({"ratingKey": key, "segments": found})))
+}
+
+/// What the server's page says about request downloads: whether they show, and from which qBittorrent.
+fn downloads_overview(status: &crate::torrents::Status) -> Value {
+    use crate::torrents::Status;
+    match status {
+        Status::Found { version, .. } => json!({"state": "on", "client": format!("qBittorrent {version}")}),
+        Status::Off => json!({"state": "off"}),
+        Status::NeedsSignIn { .. } => json!({"state": "signIn"}),
+        _ => json!({"state": "missing"}),
+    }
+}
+
+#[derive(Deserialize)]
+struct ArrivalsAsk {
+    titles: Vec<crate::torrents::Wanted>,
+}
+
+/// The most titles one ask may name: a screen's worth of cards, several times over.
+const MOST_ARRIVALS: usize = 200;
+
+/// How the downloads stand for the titles a device shows as asked for, by the id it gave each; titles no torrent brings
+/// are left out, and torrent names are never sent.
+async fn arrivals(State(state): State<Shared>, headers: HeaderMap, Json(ask): Json<ArrivalsAsk>) -> Result<Json<Value>, ApiError> {
+    caller(&state, &headers).await?;
+    let torrents = state.torrents.client().await.ok_or_else(|| {
+        ApiError::new(StatusCode::NOT_FOUND, "no_torrent_client", "Crucible Server has no qBittorrent to read.")
+            .hint("Run crucible-server downloads on the Plex computer to see why.")
+    })?;
+    if ask.titles.len() > MOST_ARRIVALS {
+        return Err(ApiError::new(StatusCode::PAYLOAD_TOO_LARGE, "too_many_titles", format!("Ask about at most {MOST_ARRIVALS} titles at once.")));
+    }
+    let list = torrents.list().await.map_err(|error| {
+        ApiError::new(StatusCode::BAD_GATEWAY, "torrent_client_unreachable", error.to_string()).hint("Check that qBittorrent and its Web UI are running.")
+    })?;
+    let found: serde_json::Map<String, Value> =
+        ask.titles.iter().filter_map(|wanted| crate::torrents::arrival(wanted, &list).map(|arrival| (wanted.id.clone(), json!(arrival)))).collect();
+    Ok(Json(json!({"arrivals": found})))
 }
 
 /// Where ffmpeg reads the item's file: on this machine when the path resolves here, else through Plex.
