@@ -107,7 +107,8 @@ package enum DiscoveryCopy {
         case .inSeerr(.notRequested): return nil
         case .inSeerr(.pending): return String(localized: "Requested", comment: "Badge on a Discover title someone asked Seerr for, waiting for approval")
         case .inSeerr(.approved): return SeerrCopy.label(.approved)
-        case .inSeerr(.downloading(let progress, _)):
+        case .inSeerr(.downloading(let progress, _, let transfer)):
+            if let transfer, transfer.phase != .moving { return SeerrCopy.label(.downloading(progress: progress, eta: nil, transfer: transfer)) }
             guard let progress else { return String(localized: "Downloading", comment: "Badge on a Discover title whose download size is not known yet") }
             return "\(Int((progress * 100).rounded()))%"
         case .inSeerr(.partiallyAvailable): return partial

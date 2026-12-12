@@ -7,10 +7,33 @@ package struct SeerrRequestEntry: Equatable, Sendable, Identifiable {
     package let title: String
     package let year: Int?
     package let posterPath: String?
-    package let availability: SeerrAvailability
+    /// Where the title stands, with the torrent client's downloads laid over Seerr's word once `fused()` ran.
+    package private(set) var availability: SeerrAvailability
+    /// Where the title stands as Seerr alone says.
+    package let seerrAvailability: SeerrAvailability
     package let isMine: Bool
 
     package var id: Int { request.id }
+
+    package init(request: SeerrRequest, title: String, year: Int?, posterPath: String?, availability: SeerrAvailability, isMine: Bool) {
+        self.request = request
+        self.title = title
+        self.year = year
+        self.posterPath = posterPath
+        self.availability = availability
+        seerrAvailability = availability
+        self.isMine = isMine
+    }
+
+    /// The entry with the downloads that bring its title, as the torrent client says now.
+    @MainActor
+    package func fused(with arrivals: SeerrArrivals = .shared) -> SeerrRequestEntry {
+        guard let kind = request.kind, let tmdbID = request.media?.tmdbId else { return self }
+        var copy = self
+        let seasons = (request.seasons ?? []).map(\.seasonNumber)
+        copy.availability = arrivals.fuse(seerrAvailability, kind: kind, tmdbID: tmdbID, title: title, year: year, seasons: seasons)
+        return copy
+    }
 
     /// The Plex rating key to play once the title arrived.
     package var ratingKey: String? {
@@ -87,7 +110,7 @@ package final class SeerrRequests {
                 posterPath: details?.posterPath,
                 availability: Self.availability(of: request),
                 isMine: request.requestedBy?.id == viewerID
-            ))
+            ).fused())
         }
         return result
     }

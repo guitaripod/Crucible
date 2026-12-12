@@ -131,7 +131,8 @@ package enum SeerrCopy {
         case .notRequested: return String(localized: "Not Requested", comment: "Seerr state: nobody asked for it")
         case .pending: return String(localized: "Awaiting Approval", comment: "Seerr state: asked for, waiting for approval")
         case .approved: return String(localized: "Approved", comment: "Seerr state: approved, not downloading yet")
-        case .downloading(let progress, _):
+        case .downloading(let progress, _, let transfer):
+            if let transfer, let phased = phaseLabel(transfer.phase, progress: progress) { return phased }
             guard let progress else { return String(localized: "Downloading", comment: "Seerr state: downloading, size unknown") }
             return String(localized: "Downloading \(Int((progress * 100).rounded()))%", comment: "Seerr state: downloading, with percent done")
         case .partiallyAvailable: return String(localized: "Partly on Your Server", comment: "Seerr state: some seasons arrived")
@@ -142,10 +143,49 @@ package enum SeerrCopy {
         }
     }
 
-    /// A line under the state, when there is more to say: when a download should finish.
+    /// A line under the state, when there is more to say: how fast a download moves and when it should finish, or why it
+    /// does not move.
     package static func detail(_ availability: SeerrAvailability, now: Date = Date()) -> String? {
-        guard case .downloading(_, let eta) = availability, let eta, eta > now else { return nil }
-        return String(localized: "Ready \(PortableFormat.relative(eta, to: now, width: .full))", comment: "When a download should finish, e.g. Ready in 2 hours")
+        guard case .downloading(_, let eta, let transfer) = availability else { return nil }
+        let ready = eta.flatMap { $0 > now ? String(localized: "Ready \(PortableFormat.relative($0, to: now, width: .full))", comment: "When a download should finish, e.g. Ready in 2 hours") : nil }
+        guard let transfer else { return ready }
+        switch transfer.phase {
+        case .moving:
+            let parts = [transfer.speed > 0 ? speed(transfer.speed) : nil, ready].compactMap { $0 }
+            return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        case .done: return String(localized: "Waiting for Plex to add it", comment: "Under a request whose download finished, before Plex added the file")
+        case .stalled: return String(localized: "Nobody is sending it right now", comment: "Under a request whose download has no peers sending data")
+        case .metadata: return String(localized: "Looking for peers", comment: "Under a request whose download is still fetching its file list")
+        case .queued: return String(localized: "Waiting its turn to download", comment: "Under a request whose download is queued in the download client")
+        case .paused: return String(localized: "Paused in your download client", comment: "Under a request whose download the owner paused")
+        case .checking: return String(localized: "Checking what is already downloaded", comment: "Under a request whose download is verifying its files")
+        case .error: return String(localized: "Your download client reports a problem", comment: "Under a request whose download stopped with an error")
+        }
+    }
+
+    /// The label for a download that is not simply moving, or nil for one that is.
+    private static func phaseLabel(_ phase: SeerrTransfer.Phase, progress: Double?) -> String? {
+        let percent = progress.map { Int(($0 * 100).rounded()) }
+        switch phase {
+        case .moving: return nil
+        case .done: return String(localized: "Downloaded", comment: "Seerr state: the download finished, Plex has not added it yet")
+        case .stalled:
+            guard let percent else { return String(localized: "Stalled", comment: "Seerr state: the download is not moving") }
+            return String(localized: "Stalled at \(percent)%", comment: "Seerr state: the download is not moving, with percent done")
+        case .paused:
+            guard let percent else { return String(localized: "Paused", comment: "Seerr state: the download is paused") }
+            return String(localized: "Paused at \(percent)%", comment: "Seerr state: the download is paused, with percent done")
+        case .queued: return String(localized: "Queued", comment: "Seerr state: the download waits its turn")
+        case .metadata: return String(localized: "Finding Peers", comment: "Seerr state: the download is fetching its file list")
+        case .checking: return String(localized: "Checking Files", comment: "Seerr state: the download is verifying what it has")
+        case .error: return String(localized: "Download Problem", comment: "Seerr state: the download stopped with an error")
+        }
+    }
+
+    /// A download speed, such as 13.6 MB/s.
+    package static func speed(_ bytesPerSecond: Int64) -> String {
+        let size = ByteCountFormatter.string(fromByteCount: bytesPerSecond, countStyle: .decimal)
+        return String(localized: "\(size)/s", comment: "A download speed: an amount of data per second, e.g. 13.6 MB/s")
     }
 
     /// Where a title stands, short and in sentence case for the line under its poster.

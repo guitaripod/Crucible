@@ -32,6 +32,7 @@ final class SeerrRequestsScreen: SettingsScaffold {
     private var loaded = false
     private var loadTask: Task<Void, Never>?
     private var changeObserver: (any NSObjectProtocol)?
+    private var arrivalsObserver: (any NSObjectProtocol)?
 
     init(api: APIClient) {
         self.api = api
@@ -47,13 +48,26 @@ final class SeerrRequestsScreen: SettingsScaffold {
                 MainActor.assumeIsolated { self?.reload() }
             }
         }
+        if arrivalsObserver == nil {
+            arrivalsObserver = NotificationCenter.default.addObserver(forName: .seerrArrivalsChanged, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.downloadsMoved() }
+            }
+        }
         reload()
     }
 
     override func screenWillDisappear() {
         loadTask?.cancel()
-        if let changeObserver { NotificationCenter.default.removeObserver(changeObserver) }
+        for observer in [changeObserver, arrivalsObserver].compactMap({ $0 }) { NotificationCenter.default.removeObserver(observer) }
         changeObserver = nil
+        arrivalsObserver = nil
+    }
+
+    /// Redraws the list with each request's downloads as the torrent client says now.
+    private func downloadsMoved() {
+        guard loaded else { return }
+        entries = entries.map { $0.fused() }
+        render()
     }
 
     /// Loads the list for the current filter; a newer load cancels an older one, so a slow answer never replaces a newer list.

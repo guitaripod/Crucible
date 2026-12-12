@@ -10,8 +10,10 @@ package struct CompanionOverview: Decodable, Equatable, Sendable {
     package var events: Int
     package var cards: Int
     package var port: Int?
+    /// Whether requests show their downloads, and from which client; a server from before 0.13.0 says nothing.
+    package var downloads: CompanionDownloads?
 
-    package init(started: Int, owner: Bool, device: String, recaps: Int = 0, events: Int = 0, cards: Int = 0, port: Int? = nil) {
+    package init(started: Int, owner: Bool, device: String, recaps: Int = 0, events: Int = 0, cards: Int = 0, port: Int? = nil, downloads: CompanionDownloads? = nil) {
         self.started = started
         self.owner = owner
         self.device = device
@@ -19,6 +21,37 @@ package struct CompanionOverview: Decodable, Equatable, Sendable {
         self.events = events
         self.cards = cards
         self.port = port
+        self.downloads = downloads
+    }
+}
+
+/// Where request downloads stand on the server: read live from a torrent client, waiting for a sign-in, off, or with no
+/// client found.
+package struct CompanionDownloads: Decodable, Equatable, Sendable {
+    package enum State: String, Decodable, Sendable {
+        case on
+        case off
+        case signIn
+        case missing
+    }
+
+    package var state: State
+    /// The client and its version, such as "qBittorrent v5.3.1", while on.
+    package var client: String?
+
+    package init(state: State, client: String? = nil) {
+        self.state = state
+        self.client = client
+    }
+
+    package init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        state = (try? container.decode(State.self, forKey: .state)) ?? .missing
+        client = try container.decodeIfPresent(String.self, forKey: .client)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case state, client
     }
 }
 
@@ -193,6 +226,9 @@ package struct CrucibleServerOverview: Equatable, Sendable {
                                       value: brain.outside ?? ServerOverviewCopy.ownHardware, symbol: brain.outside == nil ? "house" : "cloud"))
             }
         }
+        if let downloads = overview?.downloads {
+            details.append(Detail(id: "downloads", label: ServerOverviewCopy.downloadsFrom, value: ServerOverviewCopy.downloads(downloads), symbol: "arrow.down.circle"))
+        }
         let addresses = hello?.addresses ?? []
         if !addresses.isEmpty {
             details.append(Detail(id: "addresses", label: ServerOverviewCopy.addresses, value: addresses.joined(separator: "\n"), symbol: "network"))
@@ -217,7 +253,7 @@ package struct CrucibleServerOverview: Equatable, Sendable {
             Feature(id: "skips", title: ServerOverviewCopy.exactSkips, isOn: true, symbol: "forward.end"),
             Feature(id: "recaps", title: CompanionCopy.previouslyOn, isOn: hello.brain && brain?.model != nil, symbol: "text.book.closed"),
             Feature(id: "sports", title: SportsCopy.title, isOn: sports?.settings.on ?? false, symbol: "sportscourt"),
-        ]
+        ] + (overview?.downloads.map { [Feature(id: "downloads", title: ServerOverviewCopy.requestDownloads, isOn: $0.state == .on, symbol: "arrow.down.circle")] } ?? [])
     }
 
     /// Library Research in one line: what it is doing now and what waits, or that it is off.
@@ -257,6 +293,19 @@ package enum ServerOverviewCopy {
     package static let ownHardware = String(localized: "The computer with Plex", comment: "Crucible Server overview: the model runs on the owner's own computer")
     package static let addresses = String(localized: "Addresses", comment: "Crucible Server overview: where the server answers on the home network and tailnet")
     package static let fingerprint = String(localized: "Certificate", comment: "Crucible Server overview: the fingerprint of the certificate this device pinned")
+    package static let requestDownloads = String(localized: "Request Downloads", comment: "Crucible Server feature: requested titles show their live download progress")
+    package static let downloadsFrom = String(localized: "Downloads From", comment: "Crucible Server overview: the torrent client request downloads are read from")
+
+    /// Where request downloads come from, or what the owner does to turn them on.
+    package static func downloads(_ downloads: CompanionDownloads) -> String {
+        switch downloads.state {
+        case .on: return downloads.client ?? "qBittorrent"
+        case .off: return String(localized: "Off · turn on with crucible-server downloads --on", comment: "Crucible Server overview: request downloads were turned off; the command turns them on")
+        case .signIn: return String(localized: "qBittorrent asks for a sign-in · run crucible-server downloads --username NAME", comment: "Crucible Server overview: the torrent client needs a user and password; the command gives them")
+        case .missing: return String(localized: "No qBittorrent found · turn on its Web UI, or run crucible-server downloads", comment: "Crucible Server overview: no torrent client found; what to do")
+        }
+    }
+
     package static let exactSkips = String(localized: "Exact Skips", comment: "Crucible Server feature: skips that land on the intro's real cuts")
     package static let features = String(localized: "Features", comment: "Crucible Server overview section of what the server does")
     package static let devices = String(localized: "Paired Devices", comment: "Crucible Server overview section listing the devices paired with it")

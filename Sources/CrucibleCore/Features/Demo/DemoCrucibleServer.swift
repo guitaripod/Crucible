@@ -29,6 +29,22 @@ package enum DemoCrucibleServer {
     /// That name while the stand-in is shown, for a row that names the server set up.
     package static var shownName: String? { isShown ? name : nil }
 
+    /// The demo's torrent client: every title the stand-in Seerr has downloading moves at a steady speed toward its finish.
+    nonisolated package static let arrivals: SeerrArrivals.Fetch = { titles in
+        var found: [String: CompanionArrival] = [:]
+        for title in titles {
+            guard let tmdbID = title.id.split(separator: "/").last.flatMap({ Int($0) }),
+                  let details = try? await SeerrTitles.shared.details(tmdbID: tmdbID, kind: title.kind),
+                  let download = details.mediaInfo?.downloadStatus?.first, let size = download.size, size > 0 else { continue }
+            let left = Int64(max(0, min(size, download.sizeLeft ?? 0)))
+            let speed = Int64(11_400_000 + (tmdbID % 7) * 900_000)
+            found[title.id] = CompanionArrival(
+                progress: 1 - Double(left) / size, size: Int64(size), left: left, speed: speed, eta: Int(left / speed), phase: .moving, torrents: 1
+            )
+        }
+        return found
+    }
+
     /// The fight card the demo keeps for `ratingKey`, read where the real server answers it.
     package static func card(ratingKey: String) async -> SportsCardAnswer? {
         guard isShown, let base = DemoMode.shared.endpoint?.serverURL else { return nil }
@@ -58,7 +74,8 @@ package enum DemoCrucibleServer {
         )
         return CrucibleServerOverview(
             server: server, hello: hello, brain: CompanionBrain(model: model, reachable: true),
-            overview: CompanionOverview(started: time - running, owner: false, device: thisDevice, recaps: recaps, events: fightCards, cards: fightCards),
+            overview: CompanionOverview(started: time - running, owner: false, device: thisDevice, recaps: recaps, events: fightCards, cards: fightCards,
+                                        downloads: CompanionDownloads(state: .on, client: "qBittorrent v5.3.1")),
             devices: devices, sports: research
         )
     }

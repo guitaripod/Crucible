@@ -36,7 +36,7 @@ struct DemoSeerrTests {
             #expect(SeerrAvailability(media: before.mediaInfo) == .notRequested)
             try await client.sendVoid(.createRequest(kind: .movie, tmdbID: 980_001, tvdbID: nil, seasons: nil))
             let after = try await client.send(.movie(tmdbID: 980_001), as: SeerrTitleDetails.self)
-            guard case .downloading(let progress, let eta) = SeerrAvailability(media: after.mediaInfo) else {
+            guard case .downloading(let progress, let eta, _) = SeerrAvailability(media: after.mediaInfo) else {
                 Issue.record("expected a download")
                 return
             }

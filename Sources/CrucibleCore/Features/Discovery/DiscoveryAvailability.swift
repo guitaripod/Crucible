@@ -77,8 +77,8 @@ package final class DiscoveryAvailabilityBook {
     /// registered for the title when it answers is kept: one overtaken by an invalidation, a forget or a fresher ask is not.
     package func availability(for item: DiscoveryItem, api: APIClient, fresh: Bool = false) async -> DiscoveryAvailability {
         let key = Self.key(for: item)
-        if !fresh, let entry = states[key], Date().timeIntervalSince(entry.at) < entry.lifetime { return entry.value }
-        if !fresh, let running = tasks[key] { return await running.value.0 }
+        if !fresh, let entry = states[key], Date().timeIntervalSince(entry.at) < entry.lifetime { return SeerrArrivals.shared.fuse(entry.value, for: item) }
+        if !fresh, let running = tasks[key] { return SeerrArrivals.shared.fuse(await running.value.0, for: item) }
         let task = Task { await self.resolve(item, api: api, fresh: fresh) }
         tasks[key] = task
         let answer = await task.value
@@ -86,13 +86,13 @@ package final class DiscoveryAvailabilityBook {
             tasks[key] = nil
             states[key] = (answer.0, Date(), answer.1)
         }
-        return answer.0
+        return SeerrArrivals.shared.fuse(answer.0, for: item)
     }
 
     /// The answer kept for `item` while it is still fresh, so a card can draw its badge in the first pass.
     package func cached(for item: DiscoveryItem) -> DiscoveryAvailability? {
         guard let entry = states[Self.key(for: item)], Date().timeIntervalSince(entry.at) < entry.lifetime else { return nil }
-        return entry.value
+        return SeerrArrivals.shared.fuse(entry.value, for: item)
     }
 
     /// Forgets one title's answer, so a request it just sent is asked about again instead of the media map's older state.

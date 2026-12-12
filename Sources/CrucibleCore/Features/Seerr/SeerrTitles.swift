@@ -6,7 +6,7 @@ package enum SeerrAvailability: Hashable, Sendable {
     case notRequested
     case pending
     case approved
-    case downloading(progress: Double?, eta: Date?)
+    case downloading(progress: Double?, eta: Date?, transfer: SeerrTransfer? = nil)
     case partiallyAvailable
     case available
     case declined
@@ -121,7 +121,10 @@ package struct SeerrTitleState: Equatable, Sendable {
     package let year: Int?
     package let overview: String?
     package let posterPath: String?
-    package let availability: SeerrAvailability
+    /// Where the title stands, with the torrent client's downloads laid over Seerr's word once `fused()` ran.
+    package private(set) var availability: SeerrAvailability
+    /// Where the title stands as Seerr alone says.
+    package let seerrAvailability: SeerrAvailability
     package let seasons: [SeerrSeasonState]
     /// The Plex rating key Seerr saw the title under once it arrived.
     package let ratingKey: String?
@@ -139,6 +142,7 @@ package struct SeerrTitleState: Equatable, Sendable {
         overview = details.overview
         posterPath = details.posterPath
         availability = SeerrAvailability(media: details.mediaInfo)
+        seerrAvailability = availability
         ratingKey = details.mediaInfo?.ratingKey
         mediaID = details.mediaInfo?.id
         let requests = (details.mediaInfo?.requests ?? []).filter { $0.is4k != true }
@@ -164,6 +168,15 @@ package struct SeerrTitleState: Equatable, Sendable {
             }
             return SeerrSeasonState(number: season.seasonNumber, name: season.name, episodeCount: season.episodeCount, status: status)
         }
+    }
+
+    /// The state with the downloads that bring the title, as the torrent client says now.
+    @MainActor
+    package func fused(with arrivals: SeerrArrivals = .shared) -> SeerrTitleState {
+        var copy = self
+        let asked = seasons.filter { $0.status == .requested || $0.status == .processing }.map(\.number)
+        copy.availability = arrivals.fuse(seerrAvailability, kind: kind, tmdbID: tmdbID, title: title, year: year, seasons: asked)
+        return copy
     }
 
     /// The seasons nobody has asked for that the server does not have.
@@ -256,7 +269,7 @@ package final class SeerrTitles {
 
     package func state(tmdbID: Int, kind: SeerrMediaKind, refresh: Bool = false, now: Date = Date()) async throws -> SeerrTitleState {
         let details = try await self.details(tmdbID: tmdbID, kind: kind, refresh: refresh, now: now)
-        return SeerrTitleState(details: details, kind: kind, viewerID: account.connection?.user?.id)
+        return SeerrTitleState(details: details, kind: kind, viewerID: account.connection?.user?.id).fused()
     }
 
     package func details(tmdbID: Int, kind: SeerrMediaKind, refresh: Bool = false, now: Date = Date()) async throws -> SeerrTitleDetails {
@@ -317,11 +330,12 @@ package final class SeerrTitles {
 
     static func hit(_ result: SeerrSearchResult) -> SeerrSearchHit? {
         guard let kind = SeerrMediaKind(rawValue: result.mediaType), let title = result.title ?? result.name else { return nil }
-        let availability = SeerrAvailability(media: result.mediaInfo)
-        guard availability != .available, availability != .partiallyAvailable, availability != .blocklisted else { return nil }
         let date = result.releaseDate ?? result.firstAirDate
+        let year = date.flatMap { $0.count >= 4 ? Int($0.prefix(4)) : nil }
+        let availability = SeerrArrivals.shared.fuse(SeerrAvailability(media: result.mediaInfo), kind: kind, tmdbID: result.id, title: title, year: year)
+        guard availability != .available, availability != .partiallyAvailable, availability != .blocklisted else { return nil }
         return SeerrSearchHit(
-            tmdbID: result.id, kind: kind, title: title, year: date.flatMap { $0.count >= 4 ? Int($0.prefix(4)) : nil },
+            tmdbID: result.id, kind: kind, title: title, year: year,
             posterPath: result.posterPath, overview: result.overview, availability: availability
         )
     }
@@ -361,6 +375,7 @@ package final class SeerrStateBook {
     private var items: [PlexMetadata] = []
     private var changed: (@MainActor ([String]) -> Void)?
     nonisolated(unsafe) private var observer: (any NSObjectProtocol)?
+    nonisolated(unsafe) private var arrivalsObserver: (any NSObjectProtocol)?
 
     package init() {
         observer = NotificationCenter.default.addObserver(forName: .seerrRequestsChanged, object: nil, queue: .main) { [weak self] _ in
@@ -369,11 +384,28 @@ package final class SeerrStateBook {
                 self.load(self.items, changed: changed)
             }
         }
+        arrivalsObserver = NotificationCenter.default.addObserver(forName: .seerrArrivalsChanged, object: nil, queue: .main) { [weak self] note in
+            let ids = SeerrArrivals.ids(in: note)
+            MainActor.assumeIsolated { self?.downloadsMoved(ids) }
+        }
     }
 
     deinit {
         task?.cancel()
-        if let observer { NotificationCenter.default.removeObserver(observer) }
+        for observer in [observer, arrivalsObserver].compactMap({ $0 }) { NotificationCenter.default.removeObserver(observer) }
+    }
+
+    /// Lays the downloads that moved over the titles they bring and tells the screen which cards changed.
+    private func downloadsMoved(_ ids: Set<String>) {
+        guard let changed else { return }
+        var moved: [String] = []
+        for (key, state) in states where ids.contains(SeerrArrivals.id(kind: state.kind, tmdbID: state.tmdbID)) {
+            let fused = state.fused()
+            guard fused != state else { continue }
+            states[key] = fused
+            moved.append(key)
+        }
+        if !moved.isEmpty { changed(moved) }
     }
 
     /// The line a card shows under its title: where the title stands once Seerr has said, otherwise `fallback`.

@@ -21,15 +21,34 @@ final class DiscoverAvailabilityLoader {
     /// Bumped per title when its answer is forgotten, so an answer already on its way is dropped.
     private var tokens: [String: Int] = [:]
     private var needsRedraw = false
+    private var items: [String: DiscoveryItem] = [:]
+    nonisolated(unsafe) private var arrivalsObserver: (any NSObjectProtocol)?
 
     init(api: APIClient, limit: Int = 4) {
         self.api = api
         self.limit = max(limit, 1)
+        arrivalsObserver = NotificationCenter.default.addObserver(forName: .seerrArrivalsChanged, object: nil, queue: .main) { [weak self] note in
+            let ids = SeerrArrivals.ids(in: note)
+            MainActor.assumeIsolated { self?.downloadsMoved(ids) }
+        }
+    }
+
+    deinit {
+        if let arrivalsObserver { NotificationCenter.default.removeObserver(arrivalsObserver) }
+    }
+
+    /// Redraws once when a title on screen had its downloads move.
+    private func downloadsMoved(_ ids: Set<String>) {
+        let moved = items.values.contains { item in
+            states[item.id] != nil && item.ids.tmdb.map { ids.contains(SeerrArrivals.id(kind: item.kind.seerrKind, tmdbID: $0)) } == true
+        }
+        if moved { redraw() }
     }
 
     /// The first paint: what the book already knows, without asking for anything.
     func seed(_ items: [DiscoveryItem]) {
         for item in items {
+            self.items[item.id] = item
             guard let known = DiscoveryAvailabilityBook.shared.cached(for: item) else { continue }
             states[item.id] = known
         }
@@ -37,6 +56,7 @@ final class DiscoverAvailabilityLoader {
 
     /// Queues `items` for a fresh answer, each once, at most `limit` in flight.
     func load(_ items: [DiscoveryItem]) {
+        for item in items { self.items[item.id] = item }
         for item in items where !queued.contains(item.id) && running[item.id] == nil {
             queued.insert(item.id)
             queue.append(item)
@@ -52,8 +72,11 @@ final class DiscoverAvailabilityLoader {
         start(item)
     }
 
+    /// The title's answer, with the torrent client's downloads laid over a title on its way.
     func state(for id: String) -> DiscoveryAvailability {
-        states[id] ?? .unknown
+        guard let state = states[id] else { return .unknown }
+        guard let item = items[id] else { return state }
+        return SeerrArrivals.shared.fuse(state, for: item)
     }
 
     /// Forgets one title's answer and stops whatever was asked about it, letting the next title in the queue start.
@@ -101,6 +124,7 @@ final class DiscoverAvailabilityLoader {
 
     private func start(_ item: DiscoveryItem) {
         let id = item.id
+        items[id] = item
         guard running[id] == nil else { return }
         let api = api
         let generation = generation

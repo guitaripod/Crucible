@@ -246,22 +246,43 @@ final class DiscoveryCardAvailabilityLoader {
 
     private let api: APIClient
     private var states: [String: DiscoveryAvailability] = [:]
+    private var known: [String: DiscoveryItem] = [:]
     private var queued: [DiscoveryItem] = []
     private var inFlight = Set<String>()
     private var staleAgain = Set<String>()
     private var running = 0
     private var generation = 0
 
+    nonisolated(unsafe) private var arrivalsObserver: (any NSObjectProtocol)?
+
     init(api: APIClient) {
         self.api = api
+        arrivalsObserver = NotificationCenter.default.addObserver(forName: .seerrArrivalsChanged, object: nil, queue: .main) { [weak self] note in
+            let ids = SeerrArrivals.ids(in: note)
+            MainActor.assumeIsolated { self?.downloadsMoved(ids) }
+        }
     }
 
-    /// The answer already known, from the availability book when it has one, or unknown while the lookup runs.
+    deinit {
+        if let arrivalsObserver { NotificationCenter.default.removeObserver(arrivalsObserver) }
+    }
+
+    /// The answer already known, from the availability book when it has one, or unknown while the lookup runs, with the
+    /// torrent client's downloads laid over a title on its way.
     func state(for item: DiscoveryItem) -> DiscoveryAvailability {
-        if let state = states[item.id] { return state }
+        known[item.id] = item
+        if let state = states[item.id] { return SeerrArrivals.shared.fuse(state, for: item) }
         guard let cached = DiscoveryAvailabilityBook.shared.cached(for: item) else { return .unknown }
         states[item.id] = cached
         return cached
+    }
+
+    /// Redraws the cards whose titles' downloads moved.
+    private func downloadsMoved(_ ids: Set<String>) {
+        for item in known.values where states[item.id] != nil {
+            guard let tmdb = item.ids.tmdb, ids.contains(SeerrArrivals.id(kind: item.kind.seerrKind, tmdbID: tmdb)) else { continue }
+            onResolved?(item)
+        }
     }
 
     /// Queues the titles whose answer is not known yet, at most a handful being asked at once.

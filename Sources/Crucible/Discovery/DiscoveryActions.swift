@@ -9,7 +9,7 @@ enum DiscoveryRequestState: Equatable {
     case request
     case pending
     case approved
-    case downloading(progress: Double?)
+    case downloading(progress: Double?, transfer: SeerrTransfer?)
     case onServer
     case partiallyAvailable
     case declined
@@ -27,7 +27,7 @@ enum DiscoveryRequestState: Equatable {
             case .notRequested: self = .request
             case .pending: self = .pending
             case .approved: self = .approved
-            case .downloading(let progress, _): self = .downloading(progress: progress)
+            case .downloading(let progress, _, let transfer): self = .downloading(progress: progress, transfer: transfer)
             case .partiallyAvailable: self = .partiallyAvailable
             case .available: self = .onServer
             case .declined: self = .declined
@@ -42,7 +42,7 @@ enum DiscoveryRequestState: Equatable {
         case .request: return SeerrCopy.request
         case .pending: return SeerrCopy.label(.pending)
         case .approved: return SeerrCopy.label(.approved)
-        case .downloading(let progress): return SeerrCopy.label(.downloading(progress: progress, eta: nil))
+        case .downloading(let progress, let transfer): return SeerrCopy.label(.downloading(progress: progress, eta: nil, transfer: transfer))
         case .onServer: return DiscoveryCopy.openInCrucible
         case .partiallyAvailable: return SeerrCopy.label(.partiallyAvailable)
         case .declined: return SeerrCopy.label(.declined)
@@ -74,7 +74,7 @@ enum DiscoveryRequestState: Equatable {
     }
 
     var progress: Double? {
-        guard case .downloading(let progress) = self else { return nil }
+        guard case .downloading(let progress, _) = self else { return nil }
         return progress
     }
 

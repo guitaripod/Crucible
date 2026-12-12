@@ -35,6 +35,7 @@ final class SeerrRequestsViewController: UICollectionViewController {
     private var arrivedPosters = Set<Int>()
     private var posterFlush: Task<Void, Never>?
     nonisolated(unsafe) private var changeObserver: (any NSObjectProtocol)?
+    nonisolated(unsafe) private var arrivalsObserver: (any NSObjectProtocol)?
 
     init(api: APIClient) {
         self.api = api
@@ -45,7 +46,7 @@ final class SeerrRequestsViewController: UICollectionViewController {
     required init?(coder: NSCoder) { fatalError() }
 
     deinit {
-        if let changeObserver { NotificationCenter.default.removeObserver(changeObserver) }
+        for observer in [changeObserver, arrivalsObserver].compactMap({ $0 }) { NotificationCenter.default.removeObserver(observer) }
     }
 
     override func viewDidLoad() {
@@ -80,6 +81,16 @@ final class SeerrRequestsViewController: UICollectionViewController {
         changeObserver = NotificationCenter.default.addObserver(forName: .seerrRequestsChanged, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.reload() }
         }
+        arrivalsObserver = NotificationCenter.default.addObserver(forName: .seerrArrivalsChanged, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.downloadsMoved() }
+        }
+    }
+
+    /// Redraws the list with each request's downloads as the torrent client says now, while the list is on screen.
+    private func downloadsMoved() {
+        guard loaded, viewIfLoaded?.window != nil else { return }
+        entries = entries.map { $0.fused() }
+        applySnapshot()
     }
 
     override func viewDidAppear(_ animated: Bool) {

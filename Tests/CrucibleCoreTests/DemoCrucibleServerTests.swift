@@ -13,8 +13,8 @@ struct DemoCrucibleServerTests {
     @Test func theStandInAnswersReadyWithEveryFeatureOn() {
         let overview = overview
         #expect(overview.answers)
-        #expect(overview.features.map(\.id) == ["skips", "recaps", "sports"])
-        #expect(overview.features.map(\.isOn) == [true, true, true])
+        #expect(overview.features.map(\.id) == ["skips", "recaps", "sports", "downloads"])
+        #expect(overview.features.map(\.isOn) == [true, true, true, true])
         let card = ServerCard(overview)
         #expect(card.health == .ready)
         #expect(card.status == CompanionCopy.status(CompanionBrain(model: "gemma4-12b", reachable: true)))
@@ -38,7 +38,7 @@ struct DemoCrucibleServerTests {
 
     @Test func itsDetailsNameNoAddressToReach() {
         let details = overview.details(now: now)
-        #expect(details.map(\.id) == ["version", "uptime", "model", "modelPlace", "fingerprint"])
+        #expect(details.map(\.id) == ["version", "uptime", "model", "modelPlace", "downloads", "fingerprint"])
         let uptime = details.first { $0.id == "uptime" }?.value
         #expect(uptime == ServerOverviewCopy.runningFor(since: now.addingTimeInterval(-3 * 86_400 - 5 * 3600), now: now))
     }

@@ -685,6 +685,23 @@ package struct CompanionClient: Sendable {
         return answer.segments
     }
 
+    private struct ArrivalsAsk: Encodable {
+        let titles: [SeerrArrivalTitle]
+    }
+
+    private struct Arrivals: Decodable {
+        let arrivals: [String: CompanionArrival]
+    }
+
+    /// How the downloads stand for requested titles, by their ids; a title no torrent brings is left out. A server without a
+    /// torrent client, or from before 0.13.0, refuses.
+    package func arrivals(for titles: [SeerrArrivalTitle]) async throws(CompanionError) -> [String: CompanionArrival] {
+        let answer: Arrivals = try await onFirstHost(timeout: 10) { connection throws(CompanionError) in
+            try await connection.send("POST", "arrivals", body: ArrivalsAsk(titles: titles), headers: headers)
+        }
+        return answer.arrivals
+    }
+
     package func hello() async throws(CompanionError) -> CompanionHello {
         try await onFirstHost(timeout: 6) { connection throws(CompanionError) in
             try await connection.send("GET", "hello", body: Nothing?.none)

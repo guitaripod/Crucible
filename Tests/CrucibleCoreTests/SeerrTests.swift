@@ -132,7 +132,7 @@ struct SeerrEndpointTests {
 struct SeerrStateTests {
     @Test func availabilityPrefersARunningDownload() {
         let media = SeerrMediaInfo(status: 3, downloadStatus: [SeerrDownload(size: 100, sizeLeft: 25), SeerrDownload(size: 100, sizeLeft: 75)])
-        guard case .downloading(let progress, _) = SeerrAvailability(media: media) else { Issue.record("not downloading"); return }
+        guard case .downloading(let progress, _, _) = SeerrAvailability(media: media) else { Issue.record("not downloading"); return }
         #expect(progress == 0.5)
     }
 
