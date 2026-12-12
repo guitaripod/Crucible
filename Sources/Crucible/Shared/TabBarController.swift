@@ -717,12 +717,37 @@ final class TabBarController: UITabBarController {
         return !presented.isBeingDismissed
     }
 
+    /// Whether Escape can close something in front: a player's own sheet, the player, a presented screen, or the mini player.
+    private var canDismiss: Bool {
+        guard !isEditingText else { return false }
+        guard let presented = presentedViewController, !presented.isBeingDismissed else {
+            return miniPlayer.docked != nil
+        }
+        if let sheet = presented.presentedViewController, !sheet.isBeingDismissed {
+            return !sheet.isModalInPresentation
+        }
+        return !presented.isModalInPresentation
+    }
+
+    /// Whether a text field or text view is taking keys, so Escape belongs to the text system and must not close what is
+    /// behind it.
+    private var isEditingText: Bool {
+        guard let window = view.window else { return false }
+        return Self.containsTextResponder(in: window)
+    }
+
+    private static func containsTextResponder(in view: UIView) -> Bool {
+        if view.isFirstResponder, view is UITextInput { return true }
+        return view.subviews.contains { containsTextResponder(in: $0) }
+    }
+
     private func canPerform(_ command: AppCommand) -> Bool {
         switch command {
         case .newWindow: return UIApplication.shared.supportsMultipleScenes
-        case .skip: return presentedPlayer?.skipTitle != nil
-        case .playNext: return presentedPlayer?.offersNextEpisode == true
+        case .skip: return !isEditingText && presentedPlayer?.skipTitle != nil
+        case .playNext: return !isEditingText && presentedPlayer?.offersNextEpisode == true
         case .closePlayer: return presentedPlayer != nil || miniPlayer.docked != nil
+        case .dismiss: return canDismiss
         case .biggerText: return TextSizeControl.canGrow
         case .smallerText: return TextSizeControl.canShrink
         case .standardText: return TextSizeControl.isAvailable && !TextSizeControl.isStandard
@@ -732,13 +757,18 @@ final class TabBarController: UITabBarController {
         switch command {
         case .home, .discover, .library, .downloads, .you, .search, .browseFolders, .statistics, .history, .surpriseMe, .settings:
             return true
+        case .liveTV:
+            return LiveTVPreferences.showsDestination
         case .back:
             return (currentNavigation?.viewControllers.count ?? 0) > 1
         case .switchServer:
             return !DemoMode.shared.isActive
-        case .refresh, .largerPosters, .smallerPosters, .play, .toggleWatched, .download, .rate:
+        case .refresh, .largerPosters, .smallerPosters, .toggleWatched, .download, .rate:
             return contentHandler?.canPerform(command) ?? false
-        case .newWindow, .skip, .playNext, .closePlayer, .biggerText, .smallerText, .standardText:
+        case .play:
+            guard !isEditingText else { return false }
+            return contentHandler?.canPerform(command) ?? false
+        case .newWindow, .skip, .playNext, .closePlayer, .dismiss, .biggerText, .smallerText, .standardText:
             return false
         }
     }
@@ -748,10 +778,12 @@ final class TabBarController: UITabBarController {
         case .home: select(.home)
         case .discover: select(.discover)
         case .library: select(.library)
+        case .liveTV: _ = openLiveTV()
         case .downloads: openDownloads()
         case .you: select(.you)
         case .search: activateSearch()
         case .back: currentNavigation?.popViewController(animated: true)
+        case .dismiss: dismissTopmost()
         case .browseFolders: browseFolders()
         case .statistics: show(StatisticsViewController(api: api), onTopOf: .you)
         case .history: show(ActivityHistoryViewController(api: api), onTopOf: .you)
@@ -769,6 +801,25 @@ final class TabBarController: UITabBarController {
         case .standardText: TextSizeControl.reset()
         case .refresh, .largerPosters, .smallerPosters, .play, .toggleWatched, .download, .rate:
             contentHandler?.perform(command)
+        }
+    }
+
+    /// Escape closes what is in front, one layer at a time: a sheet the player has open, then the player, a presented screen,
+    /// otherwise the mini player. A sheet that says it must stay (a server connecting, unsaved work) is left alone.
+    private func dismissTopmost() {
+        guard let presented = presentedViewController, !presented.isBeingDismissed else {
+            miniPlayer.docked?.close()
+            return
+        }
+        if let sheet = presented.presentedViewController, !sheet.isBeingDismissed {
+            guard !sheet.isModalInPresentation else { return }
+            sheet.dismiss(animated: true)
+            return
+        }
+        if presentedPlayer != nil {
+            presentedPlayer?.close()
+        } else if !presented.isModalInPresentation {
+            presented.dismiss(animated: true)
         }
     }
 

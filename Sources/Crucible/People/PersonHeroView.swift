@@ -287,6 +287,7 @@ final class PersonHeroContentView: UIView, UIContentView {
             control.accessibilityLabel = PersonCopy.linkTitle(link.kind)
             control.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
             control.widthAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+            control.isPointerInteractionEnabled = true
             control.pointerStyleProvider = { button, _, _ in UIPointerStyle(effect: .highlight(UITargetedPreview(view: button))) }
             linksRow.addArrangedSubview(control)
         }

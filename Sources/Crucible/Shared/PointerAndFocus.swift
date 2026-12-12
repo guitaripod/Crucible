@@ -47,6 +47,24 @@ extension UICollectionView {
     }
 }
 
+/// The hover highlight UIKit gives its own controls, for a custom control that answers a click: standard controls and
+/// collection cells already have theirs, so add this only to a bare custom view and hold one for as long as it lives.
+@MainActor
+final class PointerHighlight: NSObject, UIPointerInteractionDelegate {
+    private weak var view: UIView?
+
+    init(view: UIView) {
+        self.view = view
+        super.init()
+        view.addInteraction(UIPointerInteraction(delegate: self))
+    }
+
+    func pointerInteraction(_ interaction: UIPointerInteraction, styleFor region: UIPointerRegion) -> UIPointerStyle? {
+        guard let view else { return nil }
+        return UIPointerStyle(effect: .highlight(UITargetedPreview(view: view)))
+    }
+}
+
 extension UIView {
     /// The safe area, stepping sideways around an iPad window's controls in the top corner (iPadOS 26) instead of pushing content down.
     var cornerAdaptiveSafeArea: UILayoutGuide {

@@ -78,6 +78,7 @@ final class LiveTVViewController: UIViewController, UICollectionViewDelegate {
         ])
         info.onTap = { [weak self] in self?.playSelection() }
         configureDataSource()
+        collectionView.allowsKeyboardFocus()
         guide.onChange = { [weak self] in self?.render() }
         guide.onPrograms = { [weak self] ids in self?.programsArrived(ids) }
         observers.append(NotificationCenter.default.addObserver(forName: .liveRecordingsChanged, object: nil, queue: .main) { [weak self] _ in
@@ -396,6 +397,15 @@ final class LiveTVViewController: UIViewController, UICollectionViewDelegate {
         info.show(channel: channel, program: program, next: next)
     }
 
+    func collectionView(_ collectionView: UICollectionView, canFocusItemAt indexPath: IndexPath) -> Bool {
+        dataSource.itemIdentifier(for: indexPath).flatMap { programByItem[$0] } != nil
+    }
+
+    /// Tab enters the guide on the airing the info strip shows, not at the row's first programme hours ago.
+    func indexPathForPreferredFocusedView(in collectionView: UICollectionView) -> IndexPath? {
+        selectedItem.flatMap { dataSource.indexPath(for: $0) }
+    }
+
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         collectionView.deselectItem(at: indexPath, animated: true)
         guard let item = dataSource.itemIdentifier(for: indexPath), let channel = channelByItem[item] else { return }
@@ -544,6 +554,7 @@ final class LiveProgramStrip: UIControl {
     private let meta = UILabel()
     private let nextLabel = UILabel()
     private let live = UILabel()
+    private var pointerHighlight: PointerHighlight?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -582,6 +593,7 @@ final class LiveProgramStrip: UIControl {
         isAccessibilityElement = true
         accessibilityTraits = .button
         accessibilityIdentifier = "livetv.info"
+        pointerHighlight = PointerHighlight(view: self)
     }
 
     @available(*, unavailable)
@@ -682,6 +694,26 @@ final class LiveStateView: UIView {
             button.isHidden = action == nil
             button.configuration?.title = action?.0
             self.action = action?.1
+        }
+    }
+}
+
+extension LiveTVViewController: CommandHandling {
+    func canPerform(_ command: AppCommand) -> Bool {
+        switch command {
+        case .play: return selectedItem.flatMap { channelByItem[$0] } != nil
+        case .refresh: return true
+        default: return false
+        }
+    }
+
+    func perform(_ command: AppCommand) {
+        switch command {
+        case .play: playSelection()
+        case .refresh:
+            guide.load(force: true)
+            loadScheduled()
+        default: break
         }
     }
 }

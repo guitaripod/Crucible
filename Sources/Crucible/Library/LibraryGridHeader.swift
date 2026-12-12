@@ -89,6 +89,7 @@ final class ContinueBannerView: UIControl {
     private let playCircle = UIView()
     private var imageTask: Task<Void, Never>?
     private var model: ContinueBannerModel?
+    private var pointerHighlight: PointerHighlight?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -177,6 +178,7 @@ final class ContinueBannerView: UIControl {
         accessibilityTraits = .button
         accessibilityHint = String(localized: "Plays from where you left off.")
         isContextMenuInteractionEnabled = true
+        pointerHighlight = PointerHighlight(view: self)
     }
 
     override func contextMenuInteraction(

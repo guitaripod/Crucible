@@ -58,6 +58,7 @@ final class PersonViewController: UICollectionViewController {
         collectionView.backgroundColor = Theme.Color.canvas
         collectionView.contentInsetAdjustmentBehavior = .never
         collectionView.accessibilityIdentifier = "person.page"
+        collectionView.allowsKeyboardFocus()
         collectionView.collectionViewLayout = makeLayout()
         refresher.addAction(UIAction { [weak self] _ in self?.load(force: true) }, for: .valueChanged)
         collectionView.refreshControl = refresher

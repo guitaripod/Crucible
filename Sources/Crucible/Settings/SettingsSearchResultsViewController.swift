@@ -27,6 +27,7 @@ final class SettingsSearchResultsViewController: UICollectionViewController, UIS
         collectionView.backgroundColor = Theme.Color.canvas
         collectionView.keyboardDismissMode = .onDrag
         collectionView.accessibilityIdentifier = "settings.search.results"
+        collectionView.allowsKeyboardFocus()
         collectionView.collectionViewLayout = UICollectionViewCompositionalLayout { _, environment in
             let section = NSCollectionLayoutSection.list(using: .wellRows(), layoutEnvironment: environment)
             Theme.centerReadable(section, environment)

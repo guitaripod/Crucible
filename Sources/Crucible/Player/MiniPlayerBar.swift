@@ -184,6 +184,7 @@ final class MiniPlayerBar: UIView, UIGestureRecognizerDelegate {
     }
 
     private func configureButtons() {
+        [info, playPause, closeButton].forEach { $0.isPointerInteractionEnabled = true }
         playPause.configuration = Self.buttonConfiguration(symbol: "pause.fill", size: 18)
         playPause.accessibilityIdentifier = "miniPlayer.playPause"
         playPause.accessibilityLabel = String(localized: "Pause")

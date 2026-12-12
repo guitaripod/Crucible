@@ -3,8 +3,8 @@
 /// Everything the keyboard and the iPad menu bar can do. Each command reaches the window's `TabBarController` through the responder
 /// chain; the ones that act on what is on screen are passed on to that screen through `CommandHandling`.
 enum AppCommand: String, CaseIterable {
-    case home, discover, library, downloads, you, search
-    case back
+    case home, discover, library, liveTV, downloads, you, search
+    case back, dismiss
     case browseFolders, statistics, history, surpriseMe
     case refresh, largerPosters, smallerPosters
     case biggerText, smallerText, standardText
@@ -17,10 +17,12 @@ enum AppCommand: String, CaseIterable {
         case .home: return String(localized: "Home")
         case .discover: return String(localized: "Discover")
         case .library: return String(localized: "Library")
+        case .liveTV: return String(localized: "Live TV")
         case .downloads: return String(localized: "Downloads")
         case .you: return String(localized: "You")
         case .search: return String(localized: "Search")
         case .back: return String(localized: "Back")
+        case .dismiss: return String(localized: "Cancel")
         case .browseFolders: return String(localized: "Browse Folders")
         case .statistics: return String(localized: "Statistics")
         case .history: return String(localized: "Watch History")
@@ -49,10 +51,12 @@ enum AppCommand: String, CaseIterable {
         case .home: return "house"
         case .discover: return "binoculars.fill"
         case .library: return "rectangle.stack"
+        case .liveTV: return "antenna.radiowaves.left.and.right"
         case .downloads: return "arrow.down.circle"
         case .you: return "person.crop.circle"
         case .search: return "magnifyingglass"
         case .back: return "chevron.backward"
+        case .dismiss: return "xmark"
         case .browseFolders: return "folder"
         case .statistics: return "chart.bar"
         case .history: return "clock.arrow.circlepath"
@@ -82,10 +86,12 @@ enum AppCommand: String, CaseIterable {
         case .home: return ("1", .command)
         case .discover: return ("5", .command)
         case .library: return ("2", .command)
+        case .liveTV: return ("6", .command)
         case .downloads: return ("3", .command)
         case .you: return ("4", .command)
         case .search: return ("f", .command)
         case .back: return ("[", .command)
+        case .dismiss: return (UIKeyCommand.inputEscape, [])
         case .browseFolders: return ("o", [.command, .shift])
         case .statistics: return ("s", [.command, .shift])
         case .history: return ("y", .command)
@@ -99,10 +105,9 @@ enum AppCommand: String, CaseIterable {
         case .play: return (" ", [])
         case .skip: return ("s", [])
         case .playNext: return ("n", [])
-        case .closePlayer: return (UIKeyCommand.inputEscape, [])
         case .settings: return (",", .command)
         case .newWindow: return ("n", .command)
-        case .toggleWatched, .download, .rate, .switchServer: return nil
+        case .closePlayer, .toggleWatched, .download, .rate, .switchServer: return nil
         }
     }
 
@@ -180,6 +185,12 @@ enum AppMenu {
             builder.insertSibling(go(including: [.refresh, .largerPosters, .smallerPosters]), afterMenu: anchor)
         }
         builder.insertSibling(media, afterMenu: goIdentifier)
+        let cancel = UIMenu(options: .displayInline, children: [AppCommand.dismiss.menuElement()])
+        if builder.menu(for: .file) != nil {
+            builder.insertChild(cancel, atStartOfMenu: .file)
+        } else {
+            builder.insertChild(cancel, atEndOfMenu: mediaIdentifier)
+        }
     }
 
     /// The command overlay on iPadOS before the menu bar has no New Window of its own.
@@ -196,7 +207,7 @@ enum AppMenu {
 
     private static func go(including extras: [AppCommand] = []) -> UIMenu {
         var sections = [
-            UIMenu(options: .displayInline, children: [AppCommand.home, .discover, .library, .downloads, .you, .search].map { $0.menuElement() }),
+            UIMenu(options: .displayInline, children: [AppCommand.home, .discover, .library, .liveTV, .downloads, .you, .search].map { $0.menuElement() }),
             UIMenu(options: .displayInline, children: [AppCommand.back.menuElement()]),
             UIMenu(options: .displayInline, children: [AppCommand.browseFolders, .statistics, .history, .surpriseMe].map { $0.menuElement() }),
         ]

@@ -71,6 +71,7 @@ final class PlayerControlsSheet: UITableViewController {
             let button = UIButton(configuration: .plain())
             button.showsMenuAsPrimaryAction = true
             button.menu = skipMenu(seconds: current, isBack: isBack)
+            button.isPointerInteractionEnabled = true
             button.setTitle(SkipRule.label(for: current), for: .normal)
             button.titleLabel?.font = Theme.Font.body
             button.sizeToFit()

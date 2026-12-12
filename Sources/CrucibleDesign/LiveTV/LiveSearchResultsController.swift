@@ -57,6 +57,8 @@ package final class LiveSearchResultsController: UIViewController, UISearchResul
         collectionView.accessibilityIdentifier = "livetv.search.results"
         #if os(iOS)
         collectionView.keyboardDismissMode = .onDrag
+        collectionView.allowsFocus = true
+        collectionView.remembersLastFocusedIndexPath = true
         #endif
         view.addSubview(collectionView)
         configureDataSource()
@@ -200,12 +202,10 @@ package final class LiveSearchResultsController: UIViewController, UISearchResul
         return true
     }
 
-    #if os(tvOS)
     package func collectionView(_ collectionView: UICollectionView, canFocusItemAt indexPath: IndexPath) -> Bool {
         if case .note = dataSource.itemIdentifier(for: indexPath) { return false }
         return true
     }
-    #endif
 
     package func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         collectionView.deselectItem(at: indexPath, animated: true)
