@@ -2,8 +2,9 @@ import Foundation
 
 /// A scrolling container on one axis: wheel notches glide, a touchpad moves the content under the fingers with rubber
 /// banding past the ends and momentum after the fingers lift, and focus moving inside scrolls the focused view into
-/// view on a spring. An overlay indicator shows while it scrolls and on hover, never as a permanent bar, except on a desk:
-/// there a scrollbar stays in a lane of its own, drawn over whatever the page puts over the scroller's edge.
+/// view on a spring. An overlay indicator shows while it scrolls and on hover, never as a permanent bar; on a desk it is a
+/// scrollbar in a lane of its own, drawn over whatever the page puts over the scroller's edge, that shows while the view
+/// scrolls or the pointer is on its lane and fades away at rest.
 @MainActor
 open class ScrollView: View {
     public enum Axis: Sendable { case vertical, horizontal }
@@ -30,9 +31,9 @@ open class ScrollView: View {
     /// scrollbar instead, whatever this says.
     public var showsIndicator = true
 
-    /// Desktop scrollbars for every vertical scroll view (the app's Desktop layout): a slim thumb that stays while there is
-    /// more to scroll, widens under the pointer, drags, and pages on a click beside it; Page Up, Page Down, Home and End
-    /// scroll too. Off, the indicator only shows while scrolling, as tvOS's does.
+    /// Desktop scrollbars for every vertical scroll view (the app's Desktop layout): a hairline thumb that shows while the
+    /// view scrolls or the pointer is on its lane, fades at rest, widens under the pointer, drags, and pages on a click
+    /// beside it; Page Up, Page Down, Home and End scroll too. Off, the indicator only shows while scrolling, as tvOS's does.
     public static var desktopScrollbars = false
     /// The indicator's colour: light over the dark appearance, dark over the light one.
     public static var indicatorColor = Color.white
@@ -266,7 +267,7 @@ open class ScrollView: View {
             indicatorIdle = 0
         }
         if moving || dragging { apply() }
-        let hovering = isHovered || isScrollbarHovered
+        let hovering = Self.desktopScrollbars ? widen.target > 0 : isHovered || isScrollbarHovered
         if !moving && !dragging && indicator.target > 0 && !hovering {
             indicatorIdle += dt
             if indicatorIdle > 0.8 { indicator.set(0, animation: .timed(duration: 0.3, curve: .easeInOut)) }
@@ -277,8 +278,9 @@ open class ScrollView: View {
         return moving || dragging || fading || widening || (indicator.target > 0 && !hovering)
     }
 
+    /// The pointer came over the content: the tvOS-style indicator shows; a desk's scrollbar waits for its lane.
     open override func pointerEntered() {
-        if maximumOffset > 0 { wake() }
+        if maximumOffset > 0, !Self.desktopScrollbars { wake() }
     }
 
     /// The pointer left: the indicator's idle fade starts counting.
@@ -311,8 +313,9 @@ open class ScrollView: View {
 
     open override func pointerMoved(to point: Point) {
         guard hasScrollbar else { return }
-        setWidened(thumbGrab != nil || scrollbarStrip.contains(point))
-        wake()
+        let onBar = thumbGrab != nil || scrollbarStrip.contains(point)
+        setWidened(onBar)
+        if onBar { wake() }
     }
 
     open override func pointerPressed(_ button: MouseButton, at point: Point) -> Bool {
@@ -388,13 +391,12 @@ open class ScrollView: View {
         DesktopScrollbar.thumb(viewport: viewportLength, content: contentLength, progress: maximumOffset > 0 ? position.value / maximumOffset : 0)
     }
 
-    /// The bar drawn in its own lane, over the page's fades and rails: it stays as a slim thumb while there is more to
-    /// scroll, whatever the tvOS-style indicator is asked to do.
+    /// The bar drawn in its own lane, over the page's fades and rails, as visible as the indicator's fade allows.
     fileprivate func drawDesktopScrollbar(_ context: inout DrawContext) {
-        guard hasScrollbar, isVisible else { return }
+        guard hasScrollbar, isVisible, indicator.value > 0.01 else { return }
         let lane = Rect(x: 0, y: 0, width: DesktopScrollbar.laneWidth, height: frame.height)
         DesktopScrollbar.draw(&context, lane: lane, thumb: thumbSpan, widen: widen.value,
-                              color: Self.indicatorColor.withAlpha(max(indicator.value, 0.55) * alpha))
+                              color: Self.indicatorColor.withAlpha(indicator.value * alpha))
     }
 
     open override func drawOverlay(_ context: inout DrawContext) {

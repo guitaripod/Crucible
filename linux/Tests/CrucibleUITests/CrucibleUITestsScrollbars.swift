@@ -55,9 +55,11 @@ import Testing
         let fade = SolidView(frame: Rect(x: 0, y: 0, width: 400, height: 300))
         window.contentView.addSubview(fade)
         window.render()
+        window.handlePointerMoved(to: Point(x: 396, y: 20))
+        window.settle()
         let capture = window.capture()
         func red(_ x: Int, _ y: Int) -> Float { capture.pixels[(y * capture.width + x) * 4] }
-        #expect(red(394, 20) > 0.1, "the bar stays visible over the view the page draws above the scroller")
+        #expect(red(394, 20) > 0.1, "the bar shows over the view the page draws above the scroller")
         #expect(red(380, 20) < 0.01, "and takes nothing but its own lane")
         scroller.removeFromSuperview()
         fade.removeFromSuperview()
@@ -74,6 +76,8 @@ import Testing
         list.contentLength = 1200
         window.contentView.addSubview(list)
         window.render()
+        window.handlePointerMoved(to: Point(x: 396, y: 20))
+        window.settle()
         let capture = window.capture()
         #expect(capture.pixels[(20 * capture.width + 394) * 4] > 0.1, "the sidebar and a dialog's list get a bar too")
         list.removeFromSuperview()
@@ -90,6 +94,8 @@ import Testing
         scroller.scrollbarInset = 60
         window.contentView.addSubview(scroller)
         window.render()
+        window.handlePointerMoved(to: Point(x: 334, y: 20))
+        window.settle()
         let capture = window.capture()
         func red(_ x: Int, _ y: Int) -> Float { capture.pixels[(y * capture.width + x) * 4] }
         #expect(red(334, 20) > 0.1, "the bar moves in beside what takes the trailing edge")
@@ -113,11 +119,17 @@ import Testing
         window.render()
         func red(_ capture: (width: Int, height: Int, pixels: [Float]), _ x: Int, _ y: Int) -> Float { capture.pixels[(y * capture.width + x) * 4] }
         let rest = window.capture()
-        #expect(red(rest, 794, 60) > red(rest, 780, 60) + 0.1, "the channels have a scrollbar down the guide's trailing edge")
+        window.handlePointerMoved(to: Point(x: 400, y: 200))
+        window.handleScroll(ScrollEvent(dx: 0, dy: 15, notchesY: 1, source: .wheel))
+        window.advance(by: 0.3)
+        let scrolling = window.capture()
+        #expect(red(scrolling, 796, 60) > red(rest, 796, 60) + 0.1, "the channels show a scrollbar down the guide's trailing edge while they scroll")
+        window.advance(by: 2)
+        #expect(red(window.capture(), 796, 60) < red(scrolling, 796, 60) - 0.1, "and it fades at rest")
         window.handlePointerMoved(to: Point(x: 792, y: 300))
         window.settle()
         let hovered = window.capture()
-        #expect(red(hovered, 789, 60) > red(rest, 789, 60) + 0.05, "the bar widens under the pointer")
+        #expect(red(hovered, 792, 60) > red(scrolling, 792, 60) + 0.05, "the bar shows and widens under the pointer")
         window.handlePointerMoved(to: Point(x: 792, y: 380))
         window.handlePointerButton(.primary, pressed: true)
         window.handlePointerButton(.primary, pressed: false)
@@ -127,8 +139,30 @@ import Testing
         #expect(refreshed == (seen.last ?? []), "a manual refresh asks for the airings of the rows on screen again")
         ScrollView.desktopScrollbars = false
         window.render()
-        #expect(red(window.capture(), 794, 60) < red(rest, 794, 60) - 0.1, "the Steam Deck layout keeps no bar")
+        #expect(red(window.capture(), 794, 60) < red(hovered, 794, 60) - 0.1, "the Steam Deck layout keeps no bar")
         guide.removeFromSuperview()
+    }
+
+    @Test func aDesktopScrollbarHidesAtRestAndShowsWhileThePageScrolls() {
+        ScrollView.desktopScrollbars = true
+        ScrollView.indicatorColor = .white
+        defer { ScrollView.desktopScrollbars = false }
+        window.background = .black
+        let scroller = ScrollView(axis: .vertical)
+        scroller.frame = Rect(x: 0, y: 0, width: 400, height: 300)
+        scroller.contentLength = 1200
+        window.contentView.addSubview(scroller)
+        window.handlePointerMoved(to: Point(x: 200, y: 150))
+        window.settle()
+        func red(_ x: Int, _ y: Int) -> Float { let capture = window.capture(); return capture.pixels[(y * capture.width + x) * 4] }
+        #expect(red(396, 60) < 0.01, "no bar at rest, even with the pointer over the page")
+        window.handleScroll(ScrollEvent(dx: 0, dy: 15, notchesY: 1, source: .wheel))
+        window.advance(by: 0.3)
+        #expect(red(396, 60) > 0.1, "the bar shows while the page scrolls")
+        #expect(red(392, 60) < 0.01, "as a hairline away from the pointer")
+        window.advance(by: 2)
+        #expect(red(396, 60) < 0.01, "and fades a moment after it stops")
+        scroller.removeFromSuperview()
     }
 
     @Test func theWheelOverADesktopScrollbarsLaneScrollsThePage() {

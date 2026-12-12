@@ -54,7 +54,8 @@ public struct GuideCell: Equatable, Sendable {
 /// Page Up and Page Down by a screenful, Home back to now. Only the rows on screen are drawn, so a guide of hundreds of
 /// channels scrolls as lightly as a short one. Select opens the focused airing, Play plays its channel, the Menu key or a
 /// right click opens its menu; the wheel scrolls (with Shift, through time), and on a desk the channels have a scrollbar
-/// down the guide's trailing edge that widens under the pointer, drags and pages on a click.
+/// down the guide's trailing edge that shows while they scroll or the pointer is on it, widens under the pointer, drags
+/// and pages on a click.
 @MainActor
 public final class GuideGridView: View {
     public var rows: [GuideRow] = [] {
@@ -110,6 +111,7 @@ public final class GuideGridView: View {
     private var lift = Animated(0)
     /// How far the desktop scrollbar has widened under the pointer, 0 to 1.
     private var widen = Animated(0)
+    private var reveal = ScrollbarReveal()
     /// Where on the bar's thumb a drag took hold, in points from its start, while it is being dragged.
     private var thumbGrab: Float?
     private var hovered: (row: Int, cell: Int?)?
@@ -353,6 +355,7 @@ public final class GuideGridView: View {
             scrollX.reset(max(scrollX.value + step, 0))
         } else {
             scrollY.reset(clampY(scrollY.value + step))
+            showScrollbar()
         }
         hovered = nil
         reportHover()
@@ -364,6 +367,7 @@ public final class GuideGridView: View {
     public override func pointerMoved(to point: Point) {
         if hasScrollbar, scrollbarLane.contains(point) {
             setWidened(true)
+            showScrollbar()
             guard hovered != nil else { return }
             hovered = nil
             setNeedsDisplay()
@@ -446,6 +450,7 @@ public final class GuideGridView: View {
         let thumb = thumbSpan
         let travel = max(rowsHeight - thumb.length - 8, 1)
         scrollY.reset(clampY((point.y - headerHeight - grab - 4) / travel * maximumOffset))
+        showScrollbar()
         hovered = nil
         reportHover()
         reportVisibleRows()
@@ -467,6 +472,7 @@ public final class GuideGridView: View {
         } else {
             let page = rowsHeight * 0.9
             scrollY.set(clampY(scrollY.target + (point.y < top ? -page : page)), animation: .scroll)
+            showScrollbar()
             startAnimating()
             reportVisibleRows()
         }
@@ -476,6 +482,13 @@ public final class GuideGridView: View {
     private func setWidened(_ on: Bool) {
         guard widen.target != (on ? 1 : 0) else { return }
         widen.set(on ? 1 : 0, animation: .timed(duration: 0.12, curve: .easeOut))
+        startAnimating()
+    }
+
+    /// The channels scrolled or the pointer is on the bar's lane: the bar shows until a moment after both stop.
+    private func showScrollbar() {
+        guard hasScrollbar else { return }
+        reveal.show()
         startAnimating()
     }
 
@@ -499,6 +512,7 @@ public final class GuideGridView: View {
         moving = scrollX.advance(dt) || moving
         moving = lift.advance(dt) || moving
         moving = widen.advance(dt) || moving
+        moving = reveal.advance(dt, held: widen.target > 0 || scrollY.isAnimating) || moving
         for slot in logos.values { moving = slot.advance(dt) || moving }
         if moving { reportVisibleRows() }
         setNeedsDisplay()
@@ -559,9 +573,9 @@ public final class GuideGridView: View {
     }
 
     public override func drawOverlay(_ context: inout DrawContext) {
-        guard hasScrollbar else { return }
+        guard hasScrollbar, reveal.value > 0.01 else { return }
         DesktopScrollbar.draw(&context, lane: scrollbarLane, thumb: thumbSpan, widen: widen.value,
-                              color: ScrollView.indicatorColor.withAlpha(0.55))
+                              color: ScrollView.indicatorColor.withAlpha(reveal.value))
     }
 
     private func drawHeader(_ context: inout DrawContext) {
