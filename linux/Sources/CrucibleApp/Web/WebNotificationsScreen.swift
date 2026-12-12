@@ -45,7 +45,9 @@ final class WebNotificationsScreen: ScreenView, Reloadable {
     private let grid = InboxGridView()
     private let state = StateView()
     private var items: [WebInboxItem] = []
-    private var filter: Filter = .all
+    private var filter = ViewChoices.load("notifications.filter", fallback: Filter.all) {
+        didSet { ViewChoices.save(filter, key: "notifications.filter") }
+    }
     private var channelID: String?
     private var limit = WebNotificationsScreen.pageSize
     private var loadTask: Task<Void, Never>?

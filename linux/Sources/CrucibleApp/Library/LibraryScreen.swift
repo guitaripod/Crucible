@@ -59,7 +59,8 @@ final class LibraryScreen: ScreenView {
         self.api = api
         self.directory = directory
         kind = LibraryGridKind(sectionType: directory.type) ?? .movie
-        model = LibraryGridModel(api: api, sectionId: directory.key ?? "", kind: kind, offersContinueBanner: false)
+        model = LibraryGridModel(api: api, sectionId: directory.key ?? "", kind: kind, offersContinueBanner: false,
+                                 store: DefaultsLibraryOptionsStore())
         heading = ScreenTitleView(title: directory.title ?? "")
         super.init()
         [page, rail, state].forEach(addSubview)

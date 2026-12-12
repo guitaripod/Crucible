@@ -28,7 +28,9 @@ final class CommentsScreen: SettingsScaffold {
 
     private let source: Source
     private let titleName: String
-    private var sort = TraktCommentSort.likes
+    private var sort = ViewChoices.load("comments.sort", fallback: TraktCommentSort.likes) {
+        didSet { ViewChoices.save(sort, key: "comments.sort") }
+    }
     private var comments: [TraktComment] = []
     private var page = 0
     private var hasMore = true

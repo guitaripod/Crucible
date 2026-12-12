@@ -132,6 +132,54 @@ package enum LibraryWatchFilter: String, CaseIterable, Sendable {
     }
 }
 
+/// Where a library grid keeps what the viewer chose for it, one entry per section.
+package protocol LibraryOptionsStoring: Sendable {
+    func options(forSection sectionId: String) -> LibraryGridOptions?
+    func save(_ options: LibraryGridOptions, forSection sectionId: String)
+}
+
+/// Keeps each section's choices in `UserDefaults` as a flat string dictionary, so a key this build no longer knows is skipped
+/// instead of failing the read.
+package struct DefaultsLibraryOptionsStore: LibraryOptionsStoring, @unchecked Sendable {
+    private let defaults: UserDefaults
+
+    package init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
+
+    package func options(forSection sectionId: String) -> LibraryGridOptions? {
+        (defaults.dictionary(forKey: Self.key(sectionId)) as? [String: String]).map(LibraryGridOptions.init(stored:))
+    }
+
+    package func save(_ options: LibraryGridOptions, forSection sectionId: String) {
+        defaults.set(options.stored, forKey: Self.key(sectionId))
+    }
+
+    private static func key(_ sectionId: String) -> String { "library.options.\(sectionId)" }
+}
+
+extension LibraryGridOptions {
+    private static let facetPrefix = "facet."
+
+    /// The options as strings; the title sort is the default and is left out with every other unset choice.
+    package var stored: [String: String] {
+        var values: [String: String] = ["sort": sort, "watch": watch.rawValue]
+        if let genre { values["genre"] = genre }
+        for (facet, key) in facets { values[Self.facetPrefix + facet.rawValue] = key }
+        return values
+    }
+
+    package init(stored: [String: String]) {
+        self.init()
+        sort = stored["sort"] ?? Self.titleAscending
+        watch = stored["watch"].flatMap(LibraryWatchFilter.init) ?? .all
+        genre = stored["genre"]
+        for (name, key) in stored where name.hasPrefix(Self.facetPrefix) {
+            if let facet = LibraryFacet(rawValue: String(name.dropFirst(Self.facetPrefix.count))) { facets[facet] = key }
+        }
+    }
+}
+
 /// The single source of truth for what a library grid shows; the chips row and the
 /// navigation-bar options menu both read and write this value.
 package struct LibraryGridOptions: Equatable, Sendable {

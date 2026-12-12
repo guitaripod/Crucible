@@ -74,7 +74,9 @@ final class DiscoverSearchScreen: ScreenView {
     private let retryTitle = String(localized: "Retry", comment: "Button that tries loading Trakt search results again")
 
     private var scope: DiscoverSearchScope = .both
-    private var filters = DiscoveryFilters()
+    private var filters = ViewChoices.loadJSON("discover.search.filters", fallback: DiscoveryFilters()) {
+        didSet { ViewChoices.saveJSON(filters, key: "discover.search.filters") }
+    }
     private var phase = Phase.idle
     private var activeQuery = ""
     private var results: [DiscoveryItem] = []

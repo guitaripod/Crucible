@@ -26,7 +26,9 @@ final class SeerrRequestsScreen: SettingsScaffold {
     private let api: APIClient
     private let panel = ContextPanel(content: .init(symbol: "tray.full", title: SeerrCopy.requests))
     private var entries: [SeerrRequestEntry] = []
-    private var filter = Filter.mine
+    private var filter = ViewChoices.load("seerr.requests.filter", fallback: Filter.mine) {
+        didSet { ViewChoices.save(filter, key: "seerr.requests.filter") }
+    }
     private var loaded = false
     private var loadTask: Task<Void, Never>?
     private var changeObserver: (any NSObjectProtocol)?

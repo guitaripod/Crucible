@@ -508,3 +508,41 @@ final class LibraryGridModelTests {
         try await until { !LibraryStubProtocol.requests(to: "/:/unscrobble").isEmpty }
     }
 }
+
+@Suite
+struct LibraryOptionsStoreTests {
+    private func store() -> DefaultsLibraryOptionsStore {
+        DefaultsLibraryOptionsStore(defaults: UserDefaults(suiteName: "library-options-\(UUID().uuidString)")!)
+    }
+
+    @Test func aSectionComesBackWithItsSortAndFilters() {
+        let store = store()
+        var options = LibraryGridOptions()
+        options.sort = "addedAt:desc"
+        options.watch = .unwatched
+        options.genre = "/library/sections/1/genre/7"
+        options.facets[.decade] = "2010"
+        store.save(options, forSection: "1")
+        #expect(store.options(forSection: "1") == options)
+        #expect(store.options(forSection: "2") == nil)
+    }
+
+    @Test func aFacetThisBuildDoesNotKnowIsSkipped() {
+        let options = LibraryGridOptions(stored: ["sort": "year:desc", "facet.unheardOf": "x", "watch": "bogus"])
+        #expect(options.sort == "year:desc")
+        #expect(options.watch == .all)
+        #expect(options.facets.isEmpty)
+    }
+
+    @Test @MainActor func aGridOpensWithWhatItsSectionLastChose() {
+        let store = store()
+        let api = APIClient(baseURL: URL(string: "http://plex.test:32400")!, token: "token")
+        let first = LibraryGridModel(api: api, sectionId: "1", kind: .movie, store: store)
+        first.setSort("year:desc")
+        first.selectChip(.inProgress)
+        let second = LibraryGridModel(api: api, sectionId: "1", kind: .movie, store: store)
+        #expect(second.options.sort == "year:desc")
+        #expect(second.options.watch == .inProgress)
+        #expect(LibraryGridModel(api: api, sectionId: "2", kind: .movie, store: store).options == LibraryGridOptions())
+    }
+}

@@ -25,8 +25,12 @@ final class DiscoverScreen: ScreenView {
     private let skeletons = [SkeletonShelfView(style: .poster), SkeletonShelfView(style: .poster)]
     private let availability: DiscoverAvailabilityLoader
 
-    private var kind: DiscoveryKind = .movie
-    private var filters = DiscoveryFilters()
+    private var kind = ViewChoices.load("discover.kind", fallback: DiscoveryKind.movie) {
+        didSet { ViewChoices.save(kind, key: "discover.kind") }
+    }
+    private var filters = ViewChoices.loadJSON("discover.filters", fallback: DiscoveryFilters()) {
+        didSet { ViewChoices.saveJSON(filters, key: "discover.filters") }
+    }
     private var feed: DiscoveryFeed?
     private var options: DiscoveryOptions?
     private var requestCount = 0

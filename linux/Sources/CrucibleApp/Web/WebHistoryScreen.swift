@@ -32,7 +32,9 @@ final class WebHistoryScreen: ScreenView, Reloadable {
     private var shelves: [String: ShelfView] = [:]
     private var guide = WebHistoryGuide(history: [])
     private var entries: [String: WebEntry] = [:]
-    private var filter = WebHistoryFilter.all
+    private var filter = ViewChoices.load("history.filter", fallback: WebHistoryFilter.all) {
+        didSet { ViewChoices.save(filter, key: "history.filter") }
+    }
     private var query = ""
     private var undo: [WebWatch] = []
     private var hasRendered = false

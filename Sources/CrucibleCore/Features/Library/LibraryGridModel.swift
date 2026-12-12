@@ -46,6 +46,7 @@ package final class LibraryGridModel {
     package private(set) var alphabet: LibraryAlphabetIndex?
 
     private let api: APIClient
+    private let store: (any LibraryOptionsStoring)?
     private var loadTask: Task<Void, Never>?
     private var hubsTask: Task<Void, Never>?
     private var recentTask: Task<Void, Never>?
@@ -56,8 +57,11 @@ package final class LibraryGridModel {
 
     /// `offersContinueBanner` is false for a screen that draws no Continue banner, so Recently Watched
     /// keeps the in-progress title instead of leaving it out.
-    package init(api: APIClient, sectionId: String, kind: LibraryGridKind, offersContinueBanner: Bool = true) {
+    /// A `store` makes the grid come back with the sort and filters the viewer last chose for this section.
+    package init(api: APIClient, sectionId: String, kind: LibraryGridKind, offersContinueBanner: Bool = true, store: (any LibraryOptionsStoring)? = nil) {
         self.api = api
+        self.store = store
+        if let saved = store?.options(forSection: sectionId) { options = saved }
         self.sectionId = sectionId
         self.kind = kind
         self.offersContinueBanner = offersContinueBanner
@@ -332,6 +336,7 @@ package final class LibraryGridModel {
         change(&next)
         guard next != options else { return }
         options = next
+        store?.save(next, forSection: sectionId)
         MidgarLog.info("\(kind.logName) options sort=\(next.sort) genre=\(next.genre ?? "-") filter=\(next.watch.rawValue)", category: .ui)
         onUpdate?(.optionsChanged)
         loadPage(offset: 0)
