@@ -79,9 +79,44 @@ enum DiscoverActions {
         }
     }
 
-    /// Pushes the request sheet, which is the one home for request state whether or not Seerr is connected.
+    /// Asks Seerr for a title right where it was pressed: a movie, or a show with one season to ask for (or a server that
+    /// takes whole shows only), goes in at once and its card turns to Requested. A show with seasons to choose between, a
+    /// title Seerr cannot name, or Seerr not set up opens the request sheet instead.
     static func request(_ item: DiscoveryItem, api: APIClient, from screen: ScreenView) {
-        DiscoverRequestScreen.open(item: item, api: api, from: screen)
+        guard !requesting.contains(item.id) else { return }
+        guard SeerrAccount.shared.isConnected, let tmdb = item.ids.tmdb else {
+            DiscoverRequestScreen.open(item: item, api: api, from: screen)
+            return
+        }
+        requesting.insert(item.id)
+        Task { [weak screen] in
+            defer { requesting.remove(item.id) }
+            do {
+                let state = try await SeerrTitles.shared.state(tmdbID: tmdb, kind: item.seerrKind, refresh: true)
+                guard sendsAtOnce(state) else {
+                    if let screen { DiscoverRequestScreen.open(item: item, api: api, from: screen) }
+                    return
+                }
+                _ = try await SeerrTitles.shared.request(state)
+                DiscoveryAvailabilityBook.shared.invalidate(item)
+            } catch SeerrError.alreadyRequested {
+                DiscoveryAvailabilityBook.shared.invalidate(item)
+            } catch {
+                MidgarLog.error("Seerr request failed: \(error)", category: .seerr)
+                guard let window = screen?.window else { return }
+                AlertView.notice(title: DiscoveryCopy.requestFailed, message: error.localizedDescription, in: window)
+            }
+        }
+    }
+
+    private static var requesting = Set<String>()
+
+    /// Whether pressing Request leaves nothing to choose: the viewer may ask, and it is a movie, a show missing one season, or
+    /// a Seerr that takes whole shows only.
+    private static func sendsAtOnce(_ state: SeerrTitleState) -> Bool {
+        guard state.canRequest(with: SeerrAccount.shared.permissions) else { return false }
+        let partial = SeerrAccount.shared.connection?.partialRequests ?? true
+        return state.kind == .movie || state.requestableSeasons.count == 1 || !partial
     }
 
     /// Puts a title on the viewer's Trakt watchlist or takes it off. `onChange` hears the state the account now holds, the

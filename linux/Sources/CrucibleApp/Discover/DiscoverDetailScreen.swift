@@ -196,6 +196,8 @@ final class DiscoverDetailScreen: DetailScreen {
     private func openPrimary() {
         if let ratingKey = serverState.ratingKey {
             openOnServer(ratingKey)
+        } else if DiscoverCards.isRequestable(serverState) {
+            DiscoverActions.request(detail?.item ?? item, api: api, from: self)
         } else {
             DiscoverRequestScreen.open(item: detail?.item ?? item, api: api, from: self)
         }
