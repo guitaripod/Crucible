@@ -8,9 +8,11 @@ import MidgarCore
 /// (`TVHomeActions`): open its page, play it as Home's tap policy says, and the menu a right click or the Menu key opens.
 @MainActor
 enum ItemActions {
-    /// Selecting a card: Continue Watching plays, Up Next plays what was started, everything else opens the page.
+    /// Selecting a card: on a desk its page opens, since the card's Play button plays; elsewhere Continue Watching plays,
+    /// Up Next plays what was started, and everything else opens the page.
     static func select(_ media: PlexMetadata, in bucket: HomeBucket, api: APIClient, from view: View) {
-        switch HomeTapPolicy.action(for: media, in: bucket) {
+        let action = Theme.current.density == .desk ? HomeTapAction.openDetail : HomeTapPolicy.action(for: media, in: bucket)
+        switch action {
         case .play: play(media, api: api, from: view)
         case .openDetail: openDetail(media, api: api, from: view)
         }
