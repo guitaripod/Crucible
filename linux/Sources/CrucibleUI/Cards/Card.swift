@@ -165,6 +165,9 @@ public struct CardStyle: Hashable, Sendable {
     public var showsEyebrow: Bool
     public var centersCaption: Bool
     public var scrimsArtwork: Bool
+    /// How much larger than a card's usual caption this one's eyebrow, title and subtitle are, for cards big enough to
+    /// carry a headline.
+    public var captionScale: Float = 1
 
     @MainActor public static var poster: CardStyle {
         let metrics = Theme.current.metrics
@@ -222,13 +225,21 @@ public struct CardStyle: Hashable, Sendable {
         let type = Theme.current.type
         let metrics = Theme.current.metrics
         let spacing = metrics.captionLabelSpacing
-        var height = lineHeight(type.cardTitle) * Float(titleLines) + spacing + lineHeight(type.cardSubtitle)
-        if showsEyebrow { height += lineHeight(type.eyebrow) + spacing }
+        var height = lineHeight(caption(type.cardTitle)) * Float(titleLines) + spacing + lineHeight(caption(type.cardSubtitle))
+        if showsEyebrow { height += lineHeight(caption(type.eyebrow)) + spacing }
         return height.rounded(.up)
     }
 
     @MainActor public var itemSize: Size {
         Size(width: itemWidth, height: artworkSize.height + Theme.current.metrics.captionSpacing + captionHeight)
+    }
+
+    /// `font` at this card's caption size.
+    public func caption(_ font: Font) -> Font {
+        guard captionScale != 1 else { return font }
+        var scaled = font
+        scaled.size = (font.size * captionScale * 2).rounded() / 2
+        return scaled
     }
 
     /// A line of `font`'s height, measured once per font: grids ask for every card's size on every layout.
@@ -425,7 +436,7 @@ public final class CardView: View {
         case .menu: return Strings.lookup("More")
         case nil:
             guard Theme.current.density == .desk, let scale = window?.scale else { return nil }
-            let full = TextLayout(item.title, font: Theme.current.type.cardTitle, scale: scale).size.width
+            let full = TextLayout(item.title, font: style.caption(Theme.current.type.cardTitle), scale: scale).size.width
             guard full > frame.width * Float(style.titleLines) else { return nil }
             return [item.title, item.subtitle].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
         }
@@ -862,18 +873,18 @@ public final class CardView: View {
             style.centersCaption ? ((width - layout.size.width) / 2 * scale).rounded() / scale : 0
         }
         if style.showsEyebrow, let eyebrow = item.eyebrow, !eyebrow.isEmpty {
-            let layout = TextLayout(eyebrow.uppercased(), font: type.eyebrow, maxWidth: width, alignment: alignment, scale: scale)
+            let layout = TextLayout(eyebrow.uppercased(), font: style.caption(type.eyebrow), maxWidth: width, alignment: alignment, scale: scale)
             context.text(layout, at: Point(x: place(layout), y: y), color: palette.accentText)
             y += layout.size.height + metrics.captionLabelSpacing
         }
-        let title = TextLayout(item.title, font: type.cardTitle, maxWidth: width, maxLines: style.titleLines, alignment: alignment, scale: scale)
+        let title = TextLayout(item.title, font: style.caption(type.cardTitle), maxWidth: width, maxLines: style.titleLines, alignment: alignment, scale: scale)
         context.text(title, at: Point(x: place(title), y: y), color: palette.label)
         if let match = title.showingOnly(utf16: item.titleHighlights.map { (location: $0.lowerBound, length: $0.count) }) {
             context.text(match, at: Point(x: place(title), y: y), color: palette.accentText)
         }
         y += title.size.height + metrics.captionLabelSpacing
         if let subtitle = item.subtitle, !subtitle.isEmpty {
-            let layout = TextLayout(subtitle, font: type.cardSubtitle, maxWidth: width, alignment: alignment, scale: scale)
+            let layout = TextLayout(subtitle, font: style.caption(type.cardSubtitle), maxWidth: width, alignment: alignment, scale: scale)
             context.text(layout, at: Point(x: place(layout), y: y), color: palette.labelSecondary)
         }
     }

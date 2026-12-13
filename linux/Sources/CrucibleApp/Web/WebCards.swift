@@ -76,17 +76,19 @@ enum WebCards {
     }
 
     /// The YouTube page's lead rows: thumbnails 2.6 times an episode's width, so about five fill a 4K screen and each
-    /// sells itself, with why it was picked above the title.
+    /// sells itself, with why it was picked above a headline-sized title.
     static var spotlightStyle: CardStyle {
         var style = scaled(.episode, by: 2.6)
         style.showsEyebrow = true
+        style.captionScale = 1.5
         return style
     }
 
-    /// The YouTube page's other video rows: thumbnails 1.6 times an episode's width, title on two lines, no eyebrow.
+    /// The YouTube page's other video rows: thumbnails 1.6 times an episode's width, a fifth larger caption on two lines, no eyebrow.
     static var videoStyle: CardStyle {
         var style = scaled(.episode, by: 1.6)
         style.showsEyebrow = false
+        style.captionScale = 1.2
         return style
     }
 
