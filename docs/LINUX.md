@@ -485,6 +485,8 @@ The History (`WebHistoryScreen`, Ctrl+H, YouTube's own place in the sidebar and 
 | `www.youtube.com/youtubei/v1/browse` | The browser's YouTube cookies, and a request for the account's watch history | Only with Sync Account History on and a browser signed in: when the app opens, when the YouTube page or the History is shown, every half minute the History is open and every ten minutes otherwise. Nothing is written back by it |
 | `www.youtube.com/live_chat`, then `www.youtube.com/youtubei/v1/live_chat/get_live_chat` | The video's ID, then the chat's continuation and client context (`WEB`, its version, `hl: en`, `gl: US`); none of the viewer's cookies and nothing of the account, since the panel only reads | While a live video is open in the player, whether its chat is docked or hidden: once as it opens, then every one to ten seconds as the chat asks (three by default), and it stops when the player closes or the video is no longer live |
 | SponsorBlock | Four characters of a hash | Per video, unless Sponsor Segments is off |
+| The person's own model (Settings › Your Own Model) | The custom feed's sentence, and each search result's title, channel, length, views and the first words of its description; never the library | When a custom feed is made or refreshed (§14.12). Midgar's hosted model is never asked |
+| `www.youtube.com/results` (through yt-dlp) | The search words the person's own model wrote for the custom feed | When a custom feed is made or refreshed (§14.12); the same as Search YouTube |
 
 ### 14.6 Testing
 
@@ -589,3 +591,26 @@ The YouTube page leads with what the viewer is most likely to watch, not with wh
 **The facts.** A channel's public feed gives no length and does not say a video is a broadcast. `WebFeedPicks` asks the site's player endpoint anonymously (`YouTubeVideoFacts`, no cookies) about the videos the page is about to show, eight at a time and at most 90 a refresh: the best picks, anything new enough to be a broadcast that began since the feed was read, Continue Watching and Watch Later. A length is asked once a video and a broadcast's state every four minutes; they are kept in `web/facts.json` among the caches, at most 4,000.
 
 **The preview.** With Settings › Web Video › Preview Videos on (the default), resting on a card for 0.9 seconds, or the page simply opening on its hero, plays the video muted behind the hero (`WebFeedPreview`, through the Shorts player's `WebShortSlot` at most 1080p), from the moment its viewers replay most (`WebPreviewMoment`: the heatmap's peak between 5 and 85 per cent of the video, two seconds early; else 15 per cent in, between 20 seconds and 2 minutes; a broadcast from its live edge). It fades in over the artwork under the scrims, plays for 40 seconds and fades back, and stops the moment the pointer moves on, the hero scrolls away or something opens. The player is made on the first preview and freed as the app quits, before the GPU it draws on.
+
+### 14.12 Custom feeds
+
+A custom feed is a sentence that becomes a row of videos on the YouTube page, as YouTube's own custom feeds do. The chip "+ Custom Feed" takes the sentence, and each saved feed is a chip beside it. The feed's videos open like any other, and each card carries the sentence the person's model wrote about why it fits.
+
+| Step | What happens | Where |
+| --- | --- | --- |
+| Plan | The person's own model reads the sentence and writes up to four search queries, an optional length limit, whether Shorts or broadcasts are wanted, and a feed name, as one JSON object (`youtube.feed.plan`) | `WebFeedPlan.parse`, `Resources/AI/youtube.feed.plan.txt` |
+| Search | Each query runs through yt-dlp for 40 results. A length limit searches inside YouTube's own band (under 4, 4 to 20, or over 20 minutes, the `sp` filter of the results page) | `WebFeedPlan.searchAddress`, `WebService.listing` |
+| Keep | The limits are applied in code: a length inside the limit (three hours when the request names none), no broadcasts or Shorts unless asked, each video once, at most four from one channel in the pool of 60 | `WebFeedPool` |
+| Choose | The model picks at most 12 of the pool, best fit first, with one sentence of at most 14 words on each, and never more than two from one channel (`youtube.feed.pick`) | `WebFeedChoice` |
+
+**Why bands.** Relevance-ranked results for "ambient space documentary" held none of 60 results under 15 minutes. The same query in the 4 to 20 minute band held 441 of 496 under 15 minutes, measured with yt-dlp on arch on 2026-12-13. A length limit therefore searches inside its band, and the code then applies the exact limit.
+
+**Where it lives.** `CrucibleWeb/WebCustomFeed.swift` holds the pure parts (plan, bands, pool, choice, the record and the prompt lines), `WebLibrary` keeps the feeds in `web/library.json` under `customFeeds` in the order they were made, `CrucibleApp/AI/WebFeedMaker.swift` runs the calls, and `CrucibleApp/Web/WebCustomFeedScreens.swift` holds the ask screen and the feed's screen. Its two aliases are Linux-only, in `Resources/AI/youtube-feeds.json`, and are not in `tools/ai`, which the hosted features share.
+
+**Model and timing.** It runs only on the person's own model (`OwnModel`), never on Midgar's hosted one, with thinking off, as What to Watch runs. With `pennyroyal` on arch a plan takes about a second, the searches about five seconds together, and the choice three to five seconds. A saved feed keeps its picks for six hours and refreshes itself when it is opened after that, or when Refresh is pressed; its plan is kept, so a refresh asks the model only to choose.
+
+**Traps.** Length filters on plain search results return almost nothing for ambient and long-form queries, so use the bands and never filter a plain search. A model's `n` may come as a number, a decimal or text, and its plan's limits as text, so both are read leniently; a missing search is refused. The model may pick a channel's uploads one after another, which is why the limit per channel is in code, not in the prompt alone.
+
+**Live.** A model can read "live" in "live concert clips" as a broadcast, and a live pool keeps only broadcasts, so the pool came out empty and the feed reported nothing found. `youtube.feed.plan` says that "live" beside a performance is a recording, and sets `live` only for a broadcast on now.
+
+**Tests.** `WebCustomFeedTests` covers the bands and their search addresses, reading the model's plan and choice, the pool's filters and order, the feed's record, and a library file that holds feeds.
