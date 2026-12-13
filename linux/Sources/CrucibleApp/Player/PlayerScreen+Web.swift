@@ -130,6 +130,9 @@ extension PlayerScreen {
                 let video = try await WebService.shared.video(address, fresh: fresh)
                 guard let self, !Task.isCancelled, !self.closed else { return }
                 self.openWeb(video, at: position, paused: paused)
+            } catch YtDlpError.upcoming(let wait) {
+                guard let self, !Task.isCancelled, !self.closed else { return }
+                self.presentUpcoming(web.playback.entry, startsAt: wait.map { Date().addingTimeInterval($0) })
             } catch {
                 guard let self, !Task.isCancelled, !self.closed else { return }
                 MidgarLog.error("Reading a web video failed: \(error)", category: .playback)
@@ -143,6 +146,11 @@ extension PlayerScreen {
     /// quality or language, a retry) keep those.
     func openWeb(_ video: WebVideo, at requested: Double?, paused: Bool) {
         guard let web else { return }
+        if video.liveStatus == .upcoming {
+            presentUpcoming(WebEntry(video), startsAt: video.scheduledStart)
+            return
+        }
+        dismissUpcoming()
         let differentVideo = web.video?.id != video.id
         let changed = differentVideo || web.video?.liveStatus != video.liveStatus
         if differentVideo { stopLiveSubtitle() }

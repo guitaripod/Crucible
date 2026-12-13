@@ -75,11 +75,19 @@ final class WebVideoScreen: ScreenView, Reloadable {
         let address = entry.url
         videoTask?.cancel()
         videoTask = Task { [weak self] in
-            guard let loaded = try? await WebService.shared.video(address, fresh: fresh) else { return }
-            guard let self, !Task.isCancelled else { return }
-            self.video = loaded
-            self.entry = WebEntry(loaded)
-            self.render()
+            do {
+                let loaded = try await WebService.shared.video(address, fresh: fresh)
+                guard let self, !Task.isCancelled else { return }
+                self.video = loaded
+                self.entry = WebEntry(loaded)
+            } catch YtDlpError.upcoming(let wait) {
+                guard let self, !Task.isCancelled else { return }
+                self.entry.isUpcoming = true
+                self.entry.startsAt = wait.map { Date().addingTimeInterval($0) } ?? self.entry.startsAt
+            } catch {
+                return
+            }
+            self?.render()
         }
         commentsTask?.cancel()
         commentsState.show(String(localized: "Loading comments…", comment: "A web video's page while its comments are read"), busy: true)
@@ -111,7 +119,9 @@ final class WebVideoScreen: ScreenView, Reloadable {
         }].compactMap { $0 }.joined(separator: " · ")
         header.facts = [WebFormatting.facts(entry), entry.duration.flatMap { $0 > 0 ? Formatters.timestamp($0) : nil }].compactMap { $0 }.joined(separator: " · ")
         let resumes = library.resumePosition(of: entry.id) > 0
-        var chips: [ChipRowView.Chip] = [.init(id: "play", title: resumes ? String(localized: "Resume") : String(localized: "Play"), symbol: "play.fill", isSelected: true)]
+        let playTitle = entry.isUpcoming ? String(localized: "Watch When It Starts", comment: "Button on a scheduled web video's page that opens it to wait for its start")
+            : resumes ? String(localized: "Resume") : String(localized: "Play")
+        var chips: [ChipRowView.Chip] = [.init(id: "play", title: playTitle, symbol: entry.isUpcoming ? "clock" : "play.fill", isSelected: true)]
         if resumes { chips.append(.init(id: "restart", title: String(localized: "Play from Beginning"), symbol: "gobackward")) }
         let saved = library.isSavedForLater(entry.id)
         chips.append(.init(id: "later", title: saved ? String(localized: "Remove from Watch Later", comment: "Web video menu") : WebCopy.watchLater,

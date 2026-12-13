@@ -102,6 +102,7 @@ extension PlayerScreen {
         heartbeatTask?.cancel()
         pingTask?.cancel()
         revealTask?.cancel()
+        waitingTask?.cancel()
         metadataTask?.cancel()
         hideTask?.cancel()
         offerTask?.cancel()

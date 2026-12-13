@@ -55,6 +55,11 @@ extension PlayerScreen {
             card.frame = Rect(x: stage.maxX - metrics.sideMargin - cardSize.width, y: above - cardSize.height - metrics.tv(32),
                               width: cardSize.width, height: cardSize.height)
         }
+        if let waiting {
+            let waitingSize = waiting.sizeThatFits(stage.size)
+            waiting.frame = Rect(x: (stage.midX - waitingSize.width / 2).rounded(), y: (stage.midY - waitingSize.height / 2).rounded(),
+                                 width: waitingSize.width, height: waitingSize.height)
+        }
     }
 
     /// Whether the watch bar is the player's to show: a web video, in a window, with the bar turned on.

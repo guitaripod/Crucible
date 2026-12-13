@@ -91,6 +91,7 @@ final class PlayerScreen: View {
     /// What Up Next found after this title, once it asked: the next episode, or that there is nothing next.
     var nextKnown: NextKnown?
     var card: UpNextCard?
+    var waiting: UpcomingCard?
     var offerTask: Task<Void, Never>?
     var player: VideoPlayer?
     var videoView: VideoView?
@@ -186,6 +187,7 @@ final class PlayerScreen: View {
     var reportTask: Task<Void, Never>?
     var heartbeatTask: Task<Void, Never>?
     var revealTask: Task<Void, Never>?
+    var waitingTask: Task<Void, Never>?
     var metadataTask: Task<Void, Never>?
     var lastReportedState: String?
     /// The server being asked what happened while the machine slept (`ReturnRule`); nothing is reported or kept until it answers.
