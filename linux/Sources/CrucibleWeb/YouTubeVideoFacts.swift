@@ -58,6 +58,7 @@ package struct YouTubeVideoFacts: Sendable, Codable, Equatable {
         if let duration, (entry.duration ?? 0) <= 0 { entry.duration = duration }
         entry.isLive = isLive
         entry.isUpcoming = isUpcoming
+        if isUpcoming, let startsAt { entry.startsAt = startsAt }
         if entry.summary == nil { entry.summary = summary }
         return entry
     }

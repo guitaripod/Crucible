@@ -193,7 +193,22 @@ package enum YtDlpError: Error, Equatable, Sendable {
     case network(String)
     case timedOut
     case malformed
+    /// The broadcast or premiere has not begun; `startsIn` is how long yt-dlp said it has to wait, when it said.
+    case upcoming(startsIn: TimeInterval?)
     case failed(String)
+
+    /// How long yt-dlp says until a broadcast begins ("This live event will begin in 2 hours and 5 minutes."), or nil when it
+    /// names no time.
+    package static func untilStart(in text: String) -> TimeInterval? {
+        let units: [(name: String, seconds: TimeInterval)] = [("second", 1), ("minute", 60), ("hour", 3_600), ("day", 86_400), ("week", 604_800)]
+        let words = text.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
+        var total: TimeInterval = 0
+        for index in words.indices.dropLast() {
+            guard let count = Double(words[index]), let unit = units.first(where: { words[index + 1].hasPrefix($0.name) }) else { continue }
+            total += count * unit.seconds
+        }
+        return total > 0 ? total : nil
+    }
 
     /// Reads the reason from what yt-dlp wrote before it gave up: its last line that starts with "ERROR:", without the
     /// extractor's name before it and the Python exception after it.
@@ -211,7 +226,10 @@ package enum YtDlpError: Error, Equatable, Sendable {
         }
         if let cause = message.range(of: " (caused by ") { message = String(message[..<cause.lowerBound]) }
         let lowered = message.lowercased()
-        if lowered.contains("cookies database") || lowered.contains("failed to decrypt") || (lowered.contains("could not copy") && lowered.contains("cookie")) {
+        if lowered.contains("will begin in") || lowered.contains("premieres in") || lowered.contains("will premiere") || lowered.contains("hasn’t started")
+            || lowered.contains("hasn't started") || lowered.contains("has not started") {
+            self = .upcoming(startsIn: Self.untilStart(in: message))
+        } else if lowered.contains("cookies database") || lowered.contains("failed to decrypt") || (lowered.contains("could not copy") && lowered.contains("cookie")) {
             self = .cookiesUnreadable(message)
         } else if lowered.contains("not a bot") {
             self = .botCheck

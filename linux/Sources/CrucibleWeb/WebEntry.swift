@@ -20,6 +20,8 @@ package struct WebEntry: Sendable, Codable, Hashable, Identifiable {
     package var thumbnail: String?
     package var isLive: Bool
     package var isUpcoming: Bool
+    /// When a broadcast or premiere that has not begun is scheduled to start, where the list or the site says.
+    package var startsAt: Date?
     /// A vertical clip of a minute or so, which the site keeps on a shelf of its own.
     package var isShort: Bool
     /// The start of what the publisher wrote about it, where the list that named it carries that.
@@ -27,7 +29,7 @@ package struct WebEntry: Sendable, Codable, Hashable, Identifiable {
 
     package init(id: String, url: String, kind: Kind = .video, title: String, channel: String? = nil, channelID: String? = nil, channelURL: String? = nil,
                  duration: Double? = nil, viewCount: Int? = nil, published: Date? = nil, thumbnail: String? = nil, isLive: Bool = false,
-                 isUpcoming: Bool = false, isShort: Bool = false, summary: String? = nil) {
+                 isUpcoming: Bool = false, isShort: Bool = false, summary: String? = nil, startsAt: Date? = nil) {
         self.id = id
         self.url = url
         self.kind = kind
@@ -43,13 +45,15 @@ package struct WebEntry: Sendable, Codable, Hashable, Identifiable {
         self.isUpcoming = isUpcoming
         self.isShort = isShort
         self.summary = summary
+        self.startsAt = startsAt
     }
 
     /// The card of a video that was opened in full.
     package init(_ video: WebVideo) {
         self.init(id: video.id, url: video.pageURL, title: video.title, channel: video.channel, channelID: video.channelID, channelURL: video.channelURL,
                   duration: video.duration, viewCount: video.viewCount, published: video.published, thumbnail: video.thumbnail,
-                  isLive: video.liveStatus == .live, isUpcoming: video.liveStatus == .upcoming, isShort: video.pageURL.contains("/shorts/"))
+                  isLive: video.liveStatus == .live, isUpcoming: video.liveStatus == .upcoming, isShort: video.pageURL.contains("/shorts/"),
+                  startsAt: video.scheduledStart)
     }
 
     /// The thumbnail addresses to try, sharpest first. YouTube keeps a 1280 pixel picture for most videos and a 320 pixel

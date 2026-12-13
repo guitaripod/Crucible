@@ -23,6 +23,8 @@ package struct WebVideo: Sendable, Decodable {
     package let published: Date?
     package let thumbnail: String?
     package let liveStatus: WebLiveStatus
+    /// When a broadcast or premiere that has not begun is scheduled to start, as the site says.
+    package let scheduledStart: Date?
     /// The live chat page the site named for a broadcast, when it did.
     package let liveChatURL: String?
     /// How many people are watching a broadcast now.
@@ -84,11 +86,12 @@ package struct WebVideo: Sendable, Decodable {
         viewCount = container.number(.viewCount).map { Int($0) }
         likeCount = container.number(.likeCount).map { Int($0) }
         commentCount = container.number(.commentCount).map { Int($0) }
-        published = WebDates.published(timestamp: container.number(.timestamp) ?? container.number(.releaseTimestamp),
-                                       uploadDate: container.text(.uploadDate))
-        thumbnail = container.text(.thumbnail)
         let live = (try? container.decodeIfPresent(Bool.self, forKey: .isLive)) ?? false
         liveStatus = WebLiveStatus(container.text(.liveStatus), isLive: live)
+        scheduledStart = liveStatus == .upcoming ? container.number(.releaseTimestamp).map { Date(timeIntervalSince1970: $0) } : nil
+        published = WebDates.published(timestamp: container.number(.timestamp) ?? (scheduledStart == nil ? container.number(.releaseTimestamp) : nil),
+                                       uploadDate: container.text(.uploadDate))
+        thumbnail = container.text(.thumbnail)
         liveChatURL = container.text(.liveChatURL)
         concurrentViewCount = container.number(.concurrentViewCount).map { Int($0) }
         ageLimit = container.number(.ageLimit).map { Int($0) } ?? 0

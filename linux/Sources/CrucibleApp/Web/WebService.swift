@@ -456,6 +456,8 @@ final class WebService {
             return String(localized: "yt-dlp doesn’t know how to play this link.", comment: "Web video error: unsupported site or address")
         case .network(let reason):
             return reason.isEmpty ? String(localized: "The site didn’t answer.", comment: "Web video error: network failure") : reason
+        case .upcoming:
+            return String(localized: "This video hasn’t started yet.", comment: "Web video error: a scheduled broadcast or premiere that has not begun")
         case .timedOut:
             return String(localized: "The site took too long to answer.", comment: "Web video error: yt-dlp ran out of time")
         case .malformed:
