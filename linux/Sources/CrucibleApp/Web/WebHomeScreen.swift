@@ -91,15 +91,15 @@ final class WebHomeScreen: ScreenView, Reloadable {
     private func makeShelf(_ row: Row) -> ShelfView {
         let shelf: ShelfView
         switch row {
-        case .live: shelf = ShelfView(header: SectionHeader(title: WebCopy.liveNow), style: .episode)
-        case .continueWatching: shelf = ShelfView(header: SectionHeader(title: String(localized: "Continue Watching")), style: .episode)
-        case .forYou: shelf = ShelfView(header: SectionHeader(title: WebCopy.forYou, hasSeeAll: true), style: .episode)
-        case .quick: shelf = ShelfView(header: SectionHeader(title: WebCopy.quickWatches, hasSeeAll: true), style: .episode)
+        case .live: shelf = ShelfView(header: SectionHeader(title: WebCopy.liveNow), style: WebCards.spotlightStyle)
+        case .continueWatching: shelf = ShelfView(header: SectionHeader(title: String(localized: "Continue Watching")), style: WebCards.videoStyle)
+        case .forYou: shelf = ShelfView(header: SectionHeader(title: WebCopy.forYou, hasSeeAll: true), style: WebCards.spotlightStyle)
+        case .quick: shelf = ShelfView(header: SectionHeader(title: WebCopy.quickWatches, hasSeeAll: true), style: WebCards.videoStyle)
         case .shorts: shelf = ShelfView(header: SectionHeader(title: WebShortsCopy.title), style: WebCards.shortStyle)
-        case .recommended: shelf = ShelfView(header: SectionHeader(title: WebCopy.recommended, hasSeeAll: true), style: .episode)
-        case .latest: shelf = ShelfView(header: SectionHeader(title: WebCopy.feed, hasSeeAll: true), style: .episode)
-        case .later: shelf = ShelfView(header: SectionHeader(title: WebCopy.watchLater, hasSeeAll: true), style: .episode)
-        case .history: shelf = ShelfView(header: SectionHeader(title: WebHistoryCopy.recent, hasSeeAll: true), style: .episode)
+        case .recommended: shelf = ShelfView(header: SectionHeader(title: WebCopy.recommended, hasSeeAll: true), style: WebCards.videoStyle)
+        case .latest: shelf = ShelfView(header: SectionHeader(title: WebCopy.feed, hasSeeAll: true), style: WebCards.videoStyle)
+        case .later: shelf = ShelfView(header: SectionHeader(title: WebCopy.watchLater, hasSeeAll: true), style: WebCards.videoStyle)
+        case .history: shelf = ShelfView(header: SectionHeader(title: WebHistoryCopy.recent, hasSeeAll: true), style: WebCards.videoStyle)
         case .channels: shelf = ShelfView(header: SectionHeader(title: WebCopy.channels), style: .person)
         }
         if row == .channels {
@@ -302,6 +302,7 @@ final class WebHomeScreen: ScreenView, Reloadable {
         entries = [:]
         reasons = [:]
         rows = [:]
+        var cardEyebrows = Dictionary(ranked.prefix(200).map { ($0.entry.id, WebFeedPicks.cardEyebrow(for: $0)) }) { first, _ in first }
         func fill(_ row: Row, _ listed: [WebEntry], reason: (WebEntry) -> String?, togglesWatched: Bool = false, upright: Bool = false) {
             rows[row] = listed
             for entry in listed {
@@ -311,10 +312,15 @@ final class WebHomeScreen: ScreenView, Reloadable {
                     reasons[id] = reason(entry)
                 }
             }
-            shelves[row]?.setItems(listed.map { WebCards.card($0, upright: upright, togglesWatched: togglesWatched) })
+            shelves[row]?.setItems(listed.map { entry in
+                var card = WebCards.card(entry, upright: upright, togglesWatched: togglesWatched)
+                card.eyebrow = cardEyebrows[entry.id]
+                return card
+            })
         }
         let pickReasons = Dictionary(ranked.prefix(200).map { ($0.entry.id, WebFeedPicks.eyebrow(for: $0)) }) { first, _ in first }
         let live = picks.liveNow
+        for entry in live { cardEyebrows[entry.id] = Self.liveEyebrow(entry) }
         fill(.live, Array(live.prefix(20))) { _ in WebCopy.liveNow.uppercased() }
         fill(.continueWatching, library.continueWatching.prefix(20).map { picks.applied($0.entry) }, reason: { _ in
             String(localized: "Continue Watching").uppercased()
@@ -448,6 +454,14 @@ final class WebHomeScreen: ScreenView, Reloadable {
         if let published = entry.published, let age = Formatters.unixRelativeDate(Int(published.timeIntervalSince1970)) { parts.append(age) }
         if let views = entry.viewCount, views > 0 { parts.append(WebFormatting.views(views)) }
         return parts
+    }
+
+    /// A broadcast's eyebrow: how long it has run when known, else that it is on now.
+    private static func liveEyebrow(_ entry: WebEntry) -> String {
+        guard let started = entry.published, let age = Formatters.unixRelativeDate(Int(started.timeIntervalSince1970)) else {
+            return WebCopy.liveNow
+        }
+        return String(localized: "Live · Started \(age)", comment: "YouTube card eyebrow: a broadcast on now and when it began, as in \"Live · Started 2 hours ago\"")
     }
 
     /// The opening of what the publisher wrote, without its links, hashtags and sponsor lines, for three lines of the hero.
