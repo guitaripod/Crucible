@@ -74,6 +74,8 @@ package final class WebLibrary: @unchecked Sendable {
         var historyClearedAt: Date?
         /// Feed videos the viewer said they are not interested in, and when, kept out of the YouTube page's picks.
         var notInterested: [String: Date]?
+        /// The custom feeds the viewer made from a sentence, in the order they were made.
+        var customFeeds: [WebCustomFeed]?
     }
 
     private let file: URL
@@ -91,6 +93,35 @@ package final class WebLibrary: @unchecked Sendable {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         contents = (try? Data(contentsOf: file)).flatMap { try? decoder.decode(Contents.self, from: $0) } ?? Contents()
+    }
+
+    // MARK: Custom feeds
+
+    package var customFeeds: [WebCustomFeed] {
+        lock.withLock { contents.customFeeds ?? [] }
+    }
+
+    package func customFeed(_ id: String) -> WebCustomFeed? {
+        lock.withLock { contents.customFeeds?.first { $0.id == id } }
+    }
+
+    /// Adds a feed, or replaces the one with its ID, keeping the order the feeds were made in.
+    package func saveCustomFeed(_ feed: WebCustomFeed) {
+        change { contents in
+            var feeds = contents.customFeeds ?? []
+            if let index = feeds.firstIndex(where: { $0.id == feed.id }) {
+                feeds[index] = feed
+            } else {
+                feeds.append(feed)
+            }
+            contents.customFeeds = feeds
+        }
+    }
+
+    package func removeCustomFeed(_ id: String) {
+        change { contents in
+            contents.customFeeds?.removeAll { $0.id == id }
+        }
     }
 
     // MARK: Channels
