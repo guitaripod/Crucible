@@ -438,7 +438,7 @@ final class WebHomeScreen: ScreenView, Reloadable {
     }
 
     /// The channel, the length or how long a broadcast has run, the age and the views.
-    private static func meta(_ entry: WebEntry, watch: WebWatch?) -> [String] {
+    static func meta(_ entry: WebEntry, watch: WebWatch?) -> [String] {
         var parts: [String] = []
         if let channel = entry.channel?.trimmingCharacters(in: .whitespaces), !channel.isEmpty { parts.append(channel) }
         if entry.isLive {
@@ -457,7 +457,7 @@ final class WebHomeScreen: ScreenView, Reloadable {
     }
 
     /// A broadcast's eyebrow: how long it has run when known, else that it is on now.
-    private static func liveEyebrow(_ entry: WebEntry) -> String {
+    static func liveEyebrow(_ entry: WebEntry) -> String {
         guard let started = entry.published, let age = Formatters.unixRelativeDate(Int(started.timeIntervalSince1970)) else {
             return WebCopy.liveNow
         }
@@ -477,7 +477,7 @@ final class WebHomeScreen: ScreenView, Reloadable {
     }
 
     /// The video's sharpest still, the largest first.
-    private static func backdropSource(_ entry: WebEntry) -> ArtworkSource? {
+    static func backdropSource(_ entry: WebEntry) -> ArtworkSource? {
         guard let video = WebLink.youTubeVideoID(in: entry.url) ?? (entry.id.count == 11 ? entry.id : nil) else { return WebArtwork.source(for: entry) }
         let name = entry.isLive ? "maxresdefault_live" : "maxresdefault"
         return WebArtwork.url(["https://i.ytimg.com/vi/\(video)/\(name).jpg", "https://i.ytimg.com/vi/\(video)/maxresdefault.jpg",

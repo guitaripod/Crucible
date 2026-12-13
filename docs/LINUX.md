@@ -614,3 +614,7 @@ A custom feed is a sentence that becomes a row of videos on the YouTube page, as
 **Live.** A model can read "live" in "live concert clips" as a broadcast, and a live pool keeps only broadcasts, so the pool came out empty and the feed reported nothing found. `youtube.feed.plan` says that "live" beside a performance is a recording, and sets `live` only for a broadcast on now.
 
 **Tests.** `WebCustomFeedTests` covers the bands and their search addresses, reading the model's plan and choice, the pool's filters and order, the feed's record, and a library file that holds feeds.
+
+### 14.13 YouTube on Home
+
+Home carries one YouTube row, YouTube for You, right after Continue Watching and Up Next (`Home/HomeWebShelf.swift`): the followed channels' broadcasts on now, up to four videos begun and not finished, then For You's best picks, eighteen tiles at most, each video once and no Shorts. Its tiles are the YouTube page's spotlight tiles (`WebCards.spotlightStyle`: 2.6 times an episode card, headline captions), each saying why it is there. Resting on one puts the video in Home's hero and backdrop; choosing it opens its page, Play plays it with the rest of the row queued, the menu is the YouTube page's, and See All opens the YouTube page. The row shows while yt-dlp is installed, the YouTube destination is on and Settings › Web Video › Show YouTube on Home is on (`WebSettings.showsOnHome`, default on). It reads nothing new: the same channel feeds and library as the YouTube page.

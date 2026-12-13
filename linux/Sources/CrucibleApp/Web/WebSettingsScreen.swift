@@ -17,6 +17,7 @@ final class WebSettingsScreen: SettingsScaffold {
         static let shorts = "web.shorts"
         static let previews = "web.previews"
         static let destination = "web.destination"
+        static let onHome = "web.onHome"
         static let panels = "web.panels"
         static let liveChat = "web.liveChat"
         static let importFile = "web.import"
@@ -65,6 +66,7 @@ final class WebSettingsScreen: SettingsScaffold {
                           symbol: "play.rectangle.on.rectangle"),
             RowItem.onOff(id: RowID.destination, title: WebSettingsCopy.showDestination, subtitle: WebSettingsCopy.showDestinationHint,
                           isOn: WebSettings.showsDestination, symbol: "play.rectangle"),
+            RowItem.onOff(id: RowID.onHome, title: WebSettingsCopy.showOnHome, isOn: WebSettings.showsOnHome, symbol: "house"),
             RowItem(id: RowID.panels, title: WebWatchCopy.customize, subtitle: WebWatchCopy.customizeHint, symbol: "sidebar.left", accessory: .chevron),
             RowItem(id: RowID.liveChat, title: WebSettingsCopy.liveChat, subtitle: WebSettingsCopy.liveChatHint,
                     value: LiveChatSettingsScreen.summary(WebSettings.liveChatSettings), symbol: "bubble.left", accessory: .chevron),
@@ -124,6 +126,10 @@ final class WebSettingsScreen: SettingsScaffold {
             render()
         case RowID.destination:
             WebSettings.showsDestination.toggle()
+            render()
+        case RowID.onHome:
+            WebSettings.showsOnHome.toggle()
+            NotificationCenter.default.post(name: WebLibrary.didChange, object: nil)
             render()
         case RowID.importFile:
             askForFile()
@@ -313,6 +319,7 @@ enum WebSettingsCopy {
     static let previewsHint = String(localized: "Resting on a video on the YouTube page plays it muted behind its title, from its most replayed moment.",
                                      comment: "Web video setting: what Preview Videos does")
     static let showDestination = String(localized: "Show YouTube in the Sidebar", comment: "Web video setting: whether the YouTube destination is listed")
+    static let showOnHome = String(localized: "Show YouTube on Home", comment: "Web video setting: whether Home carries the YouTube for You row")
     static let showDestinationHint = String(localized: "Takes effect the next time Crucible opens.", comment: "Web video setting: when the sidebar change applies")
     static let importFile = String(localized: "Import Subscriptions…", comment: "Web video setting: follow the channels listed in a file from another app")
     static let importFileHint = String(localized: "Google Takeout’s subscriptions.csv, an OPML list, or an export from NewPipe, FreeTube or Invidious.",

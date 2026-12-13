@@ -42,6 +42,7 @@ final class HomeScreen: ScreenView {
     private var missingNext: [MissingNext] = []
     private var missingNextTask: Task<Void, Never>?
     private let week = HomeWeekSection()
+    private let web = HomeWebShelf()
     private let topEdge = SoftTopEdgeView()
     private var weekSummary: HomeWeekSummary?
     private var weekTask: Task<Void, Never>?
@@ -65,6 +66,17 @@ final class HomeScreen: ScreenView {
         week.onSelect = { [weak self] in
             guard let self else { return }
             self.rootView?.push(StatisticsScreen(api: self.payload.api))
+        }
+        web.onFeature = { [weak self] info, backdrop in
+            guard let self else { return }
+            self.restWatch.moved(onto: nil)
+            self.hero.configure(info, animated: true)
+            self.backdrop.show(backdrop, immediate: false)
+        }
+        web.onChange = { [weak self] in self?.render() }
+        web.shelf.onFocus = { [weak self, previous = web.shelf.onFocus] card in
+            if let self { self.bringHeroBack(focusing: self.web.shelf) }
+            previous?(card)
         }
         observe()
         render()
@@ -109,6 +121,7 @@ final class HomeScreen: ScreenView {
         loadAsks()
         loadReleases()
         loadMissingNext()
+        web.refresh()
         if skipNextAppearanceLoad {
             skipNextAppearanceLoad = false
         } else {
@@ -261,6 +274,11 @@ final class HomeScreen: ScreenView {
             default:
                 break
             }
+        }
+        if web.hasItems {
+            let anchor = [shelves[.upNext], shelves[.continueWatching]].compactMap { $0 }
+                .compactMap { shelf in sections.firstIndex { $0 === shelf } }.max() ?? 0
+            sections.insert(web.shelf, at: anchor + 1)
         }
         for (row, shelf) in shelves where !used.contains(row) {
             shelf.removeFromSuperview()

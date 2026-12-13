@@ -171,6 +171,12 @@ enum WebSettings {
         set { defaults.set(newValue, forKey: "web.showsDestination") }
     }
 
+    /// Whether Home carries the YouTube for You row.
+    static var showsOnHome: Bool {
+        get { defaults.object(forKey: "web.showsOnHome") as? Bool ?? true }
+        set { defaults.set(newValue, forKey: "web.showsOnHome") }
+    }
+
     static func codecTitle(_ codec: WebPlaybackPreferences.Codec) -> String {
         switch codec {
         case .automatic: String(localized: "Automatic", comment: "Web video codec setting: Crucible picks")
