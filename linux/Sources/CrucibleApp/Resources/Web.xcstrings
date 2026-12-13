@@ -1337,6 +1337,102 @@
         }
       }
     },
+    "Choosing videos…" : {
+      "comment" : "Custom feed: while the person's model chooses among the results",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vælger videoer…"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Videos werden ausgewählt…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eligiendo vídeos…"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valitaan videoita…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choix des vidéos…"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vel myndskeið…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scelta dei video…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "動画を選んでいます…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "영상을 고르는 중…"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Velger videoer…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybieranie filmów…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolhendo vídeos…"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Väljer videor…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在选择视频…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在選擇影片…"
+          }
+        }
+      }
+    },
     "Check Now" : {
       "comment" : "Button that asks the site whether a scheduled web video has begun",
       "extractionState" : "manual",
@@ -2773,6 +2869,198 @@
         }
       }
     },
+    "Custom Feed" : {
+      "comment" : "YouTube: a feed the viewer describes in a sentence; the name of its chip and of its screen",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Egen feed"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eigener Feed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Feed personalizado"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oma syöte"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flux personnalisé"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sérsniðinn straumur"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Feed personalizzato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カスタムフィード"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "맞춤 피드"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Egen feed"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Własny feed"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Feed personalizado"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eget flöde"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自定义信息流"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自訂資訊流"
+          }
+        }
+      }
+    },
+    "Create Feed" : {
+      "comment" : "Button that makes a custom feed from the sentence the viewer typed",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opret feed"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Feed erstellen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear feed"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Luo syöte"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créer le flux"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Búa til straum"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea feed"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フィードを作成"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "피드 만들기"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lag feed"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utwórz feed"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Criar feed"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skapa flöde"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "创建信息流"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建立資訊流"
+          }
+        }
+      }
+    },
     "Delete Comment?" : {
       "comment" : "Alert title before deleting the viewer's comment",
       "localizations" : {
@@ -2864,6 +3152,198 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "刪除留言？"
+          }
+        }
+      }
+    },
+    "Describe what you want to see and Crucible searches YouTube for it. Your words and what the search finds (titles, channels, lengths, views and descriptions) go to your own model, which chooses among them. Only the search words go to YouTube." : {
+      "comment" : "Custom feed on Linux: what is sent and where",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beskriv, hvad du vil se, og Crucible søger efter det på YouTube. Dine ord og det, søgningen finder (titler, kanaler, længder, visninger og beskrivelser), sendes til din egen model, som vælger blandt dem. Kun søgeordene sendes til YouTube."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beschreibe, was du sehen willst, und Crucible sucht dafür auf YouTube. Deine Worte und das, was die Suche findet (Titel, Kanäle, Längen, Aufrufe und Beschreibungen), gehen an dein eigenes Modell, das unter ihnen auswählt. Nur die Suchbegriffe gehen an YouTube."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Describe lo que quieres ver y Crucible lo busca en YouTube. Tus palabras y lo que encuentra la búsqueda (títulos, canales, duraciones, visualizaciones y descripciones) van a tu propio modelo, que elige entre ellos. Solo las palabras de búsqueda van a YouTube."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kuvaile, mitä haluat nähdä, niin Crucible etsii sitä YouTubesta. Sanasi ja se, mitä haku löytää (otsikot, kanavat, kestot, katselukerrat ja kuvaukset), menevät omalle mallillesi, joka valitsee niistä. YouTubeen menevät vain hakusanat."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Décrivez ce que vous voulez voir, et Crucible le cherche sur YouTube. Vos mots et ce que la recherche trouve (titres, chaînes, durées, vues et descriptions) sont envoyés à votre propre modèle, qui choisit parmi eux. Seuls les mots de recherche sont envoyés à YouTube."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lýstu því sem þú vilt sjá og Crucible leitar að því á YouTube. Orðin þín og það sem leitin finnur (titlar, rásir, lengdir, áhorf og lýsingar) fara til þíns eigin líkans, sem velur úr þeim. Aðeins leitarorðin fara til YouTube."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descrivi cosa vuoi vedere e Crucible lo cerca su YouTube. Le tue parole e ciò che trova la ricerca (titoli, canali, durate, visualizzazioni e descrizioni) vanno al tuo modello, che sceglie tra questi. Solo le parole di ricerca vanno a YouTube."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "見たいものを説明すると、Crucibleが YouTube で検索します。入力した言葉と検索結果（タイトル、チャンネル、長さ、再生回数、説明文）は、あなたのモデルに送られ、そこから選ばれます。YouTube に送られるのは検索語だけです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보고 싶은 것을 설명하면 Crucible이 YouTube에서 찾아봅니다. 입력한 내용과 검색으로 찾은 정보(제목, 채널, 길이, 조회수, 설명)는 사용자의 모델로 전달되어 그중에서 고릅니다. YouTube에는 검색어만 전달됩니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beskriv hva du vil se, så søker Crucible etter det på YouTube. Ordene dine og det søket finner (titler, kanaler, lengder, visninger og beskrivelser) sendes til din egen modell, som velger blant dem. Bare søkeordene sendes til YouTube."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opisz, co chcesz oglądać, a Crucible wyszuka to na YouTube. Twoje słowa oraz to, co znajdzie wyszukiwanie (tytuły, kanały, długości, wyświetlenia i opisy), trafiają do Twojego własnego modelu, który wybiera spośród nich. Do YouTube trafiają tylko słowa wyszukiwania."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descreva o que você quer ver e o Crucible busca no YouTube. Suas palavras e o que a busca encontra (títulos, canais, durações, visualizações e descrições) vão para o seu próprio modelo, que escolhe entre eles. Só as palavras da busca vão para o YouTube."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beskriv vad du vill se, så söker Crucible efter det på YouTube. Dina ord och det sökningen hittar (titlar, kanaler, längder, visningar och beskrivningar) skickas till din egen modell, som väljer bland dem. Bara sökorden skickas till YouTube."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "描述你想看的内容，Crucible 会在 YouTube 上搜索。你输入的文字和搜索结果（标题、频道、时长、观看次数和简介）会发送给你自己的模型，由它从中挑选。只有搜索词会发送到 YouTube。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "描述你想看的內容，Crucible 會在 YouTube 上搜尋。你輸入的文字和搜尋結果（標題、頻道、長度、觀看次數與說明）會傳送給你自己的模型，由它從中挑選。只有搜尋字詞會傳送到 YouTube。"
+          }
+        }
+      }
+    },
+    "Describe what you want to see" : {
+      "comment" : "Placeholder of the custom feed's sentence field",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beskriv, hvad du vil se"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beschreibe, was du sehen willst"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Describe lo que quieres ver"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kuvaile, mitä haluat nähdä"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Décrivez ce que vous voulez voir"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lýstu því sem þú vilt sjá"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descrivi cosa vuoi vedere"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "見たいものを説明してください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보고 싶은 것을 설명하세요"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beskriv hva du vil se"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opisz, co chcesz oglądać"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descreva o que você quer ver"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beskriv vad du vill se"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "描述你想看的内容"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "描述你想看的內容"
           }
         }
       }
@@ -3437,6 +3917,390 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "為你推薦 · 你看過 %2$@ 的 %1$lld 部影片"
+          }
+        }
+      }
+    },
+    "High-energy heavy metal drumming and live concert clips, under 12 minutes" : {
+      "comment" : "Custom feed example: a sentence the viewer can press to make a feed",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energisk heavy metal-trommespil og livekoncertklip, under 12 minutter"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energiegeladenes Heavy-Metal-Schlagzeug und Live-Konzertausschnitte, unter 12 Minuten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Batería de heavy metal de alta energía y clips de conciertos en directo, de menos de 12 minutos"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energistä heavy metal -rumputusta ja live-konserttileikkeitä, alle 12 minuuttia"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Batterie heavy metal très énergique et extraits de concerts en direct, moins de 12 minutes"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kraftmikill þungarokkstrommuleikur og tónleikabrot í beinni, undir 12 mínútum"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Batteria heavy metal ad alta energia e clip di concerti dal vivo, sotto i 12 minuti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エネルギッシュなヘビーメタルのドラミングとライブコンサートの映像、12分以内"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "에너지 넘치는 헤비메탈 드럼 연주와 라이브 공연 영상, 12분 이하"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energisk heavy metal-trommespill og live-konsertklipp, under 12 minutter"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energetyczna perkusja heavy metal i nagrania z koncertów na żywo, poniżej 12 minut"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bateria de heavy metal de alta energia e trechos de shows ao vivo, com menos de 12 minutos"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energisk heavy metal-trummande och livekonsertklipp, under 12 minuter"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "充满活力的重金属鼓点和现场演唱会片段，12 分钟以内"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "充滿活力的重金屬鼓點與現場演唱會片段，12 分鐘以內"
+          }
+        }
+      }
+    },
+    "I want to explore weird internet subcultures beyond my usual gaming feed" : {
+      "comment" : "Custom feed example: a sentence the viewer can press to make a feed",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeg vil udforske underlige internetsubkulturer ud over mit sædvanlige gamingfeed"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich möchte seltsame Internet-Subkulturen entdecken, abseits meines üblichen Gaming-Feeds"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quiero explorar subculturas raras de internet más allá de mi feed habitual de videojuegos"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haluan tutustua outoihin internetin alakulttuureihin tavallisen pelisyötteeni ulkopuolella"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je veux explorer des sous-cultures bizarres d’internet, au-delà de mon fil habituel de jeux vidéo"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mig langar að kanna skrítna netkúltúra utan við venjulega leikjastrauminn minn"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voglio esplorare strane sottoculture di internet oltre al mio solito feed di giochi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "いつものゲーム動画の外にある、風変わりなネット文化を見てみたい"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "평소 보는 게임 피드 밖의 이상한 인터넷 하위문화를 찾아보고 싶습니다"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeg vil utforske merkelige internettsubkulturer utenfor den vanlige spillfeeden min"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chcę poznać dziwne subkultury internetu, poza moim zwykłym feedem z grami"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quero explorar subculturas estranhas da internet, além do meu feed habitual de jogos"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jag vill utforska konstiga internetsubkulturer utöver mitt vanliga spelflöde"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我想探索常规游戏信息流之外的奇特网络亚文化"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我想探索常規遊戲資訊流以外的奇特網路次文化"
+          }
+        }
+      }
+    },
+    "Help me wind down at dawn with ambient space docs under 15 minutes" : {
+      "comment" : "Custom feed example: a sentence the viewer can press to make a feed",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hjælp mig med at slappe af ved solopgang med ambient rumdokumentarer under 15 minutter"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hilf mir, bei Sonnenaufgang abzuschalten, mit Ambient-Weltraum-Dokus unter 15 Minuten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayúdame a relajarme al amanecer con documentales ambient sobre el espacio de menos de 15 minutos"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auta minua rauhoittumaan aamunkoitteessa ambient-avaruusdokumenteilla, alle 15 minuuttia"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aidez-moi à me détendre à l’aube avec des documentaires ambient sur l’espace, moins de 15 minutes"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hjálpaðu mér að slaka á í dögun með ambient geimheimildarmyndum undir 15 mínútum"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aiutami a rilassarmi all’alba con documentari ambient sullo spazio sotto i 15 minuti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "夜明けに落ち着けるよう、15分以内の宇宙のアンビエント・ドキュメンタリーを選んで"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새벽에 마음을 가라앉힐 수 있도록 15분 이하의 우주 앰비언트 다큐멘터리를 보여 주세요"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hjelp meg å roe ned ved daggry med ambient romdokumentarer under 15 minutter"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pomóż mi wyciszyć się o świcie dzięki dokumentom ambient o kosmosie, poniżej 15 minut"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Me ajude a relaxar ao amanhecer com documentários ambient sobre o espaço, com menos de 15 minutos"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hjälp mig att varva ner vid gryningen med ambientdokumentärer om rymden under 15 minuter"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帮我在黎明时放松，看 15 分钟以内的太空氛围纪录片"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "幫我在黎明時放鬆，看 15 分鐘以內的太空氛圍紀錄片"
+          }
+        }
+      }
+    },
+    "I want a dark cyber-goth vibe: industrial beats, neon, and tech" : {
+      "comment" : "Custom feed example: a sentence the viewer can press to make a feed",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeg vil have en mørk cyber-goth-stemning: industrielle beats, neon og tech"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich will einen dunklen Cyber-Goth-Vibe: Industrial-Beats, Neon und Technik"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quiero un ambiente cyber-goth oscuro: ritmos industriales, neón y tecnología"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haluan tumman cyber-goth-tunnelman: teollisia rytmejä, neonia ja teknologiaa"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je veux une ambiance cyber-goth sombre : beats industriels, néons et technologie"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mig langar í dökka cyber-goth stemningu: iðnaðartakta, neon og tækni"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voglio un’atmosfera cyber-goth cupa: beat industriali, neon e tecnologia"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ダークなサイバーゴスの雰囲気がほしい。インダストリアルなビート、ネオン、テクノロジー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "어둡고 사이버고스한 분위기를 원합니다. 인더스트리얼 비트, 네온, 기술"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeg vil ha en mørk cyber-goth-stemning: industrielle beats, neon og teknologi"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chcę mroczny klimat cyber-goth: industrialne bity, neon i technologię"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quero um clima cyber-goth sombrio: batidas industriais, neon e tecnologia"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jag vill ha en mörk cyber-goth-känsla: industriella beats, neon och teknik"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我想要暗黑赛博哥特风格：工业节拍、霓虹和科技感"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我想要暗黑賽博哥德風格：工業節拍、霓虹與科技感"
           }
         }
       }
@@ -4879,6 +5743,198 @@
         }
       }
     },
+    "None of the videos YouTube found fits that yet. Try other words or another length." : {
+      "comment" : "Custom feed: the model found nothing that fits the request",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingen af de videoer, YouTube fandt, passer endnu. Prøv andre ord eller en anden længde."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keines der Videos, die YouTube gefunden hat, passt bisher. Probier andere Worte oder eine andere Länge."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ninguno de los vídeos que encontró YouTube encaja todavía. Prueba con otras palabras u otra duración."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mikään YouTuben löytämistä videoista ei vielä sovi. Kokeile muita sanoja tai toista pituutta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune des vidéos trouvées par YouTube ne convient encore. Essayez d’autres mots ou une autre durée."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ekkert af myndskeiðunum sem YouTube fann passar enn. Prófaðu önnur orð eða aðra lengd."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuno dei video trovati da YouTube va ancora bene. Prova con altre parole o un’altra durata."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube が見つけた動画に、まだ合うものはありません。別の言葉か別の長さで試してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube가 찾은 영상 중 아직 맞는 것이 없습니다. 다른 단어나 다른 길이로 다시 시도하세요."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingen av videoene YouTube fant passer ennå. Prøv andre ord eller en annen lengde."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Żaden z filmów znalezionych przez YouTube jeszcze nie pasuje. Spróbuj innych słów albo innej długości."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum dos vídeos encontrados pelo YouTube combina com isso ainda. Tente outras palavras ou outra duração."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inga av videorna som YouTube hittade passar ännu. Prova andra ord eller en annan längd."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube 找到的视频里还没有符合的。请换个词或换个时长再试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube 找到的影片中還沒有符合的。請換個詞或換個長度再試。"
+          }
+        }
+      }
+    },
+    "No Videos Fit This Feed" : {
+      "comment" : "Empty custom feed",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingen videoer passer til denne feed"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Videos passen zu diesem Feed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ningún vídeo encaja con este feed"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mikään video ei sovi tähän syötteeseen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune vidéo ne correspond à ce flux"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engin myndskeið passa í þennan straum"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun video corrisponde a questo feed"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このフィードに合う動画はありません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 피드에 맞는 영상이 없습니다"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingen videoer passer til denne feeden"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Żaden film nie pasuje do tego feedu"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum vídeo combina com este feed"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inga videor passar i det här flödet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有符合此信息流的视频"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有符合此資訊流的影片"
+          }
+        }
+      }
+    },
     "Nothing in your history fits this filter yet." : {
       "comment" : "The History filter shows nothing",
       "extractionState" : "manual",
@@ -5449,6 +6505,102 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打開面板"
+          }
+        }
+      }
+    },
+    "Open Your Own Model" : {
+      "comment" : "Button that opens the settings of the person's own model",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Åbn din egen model"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein eigenes Modell öffnen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir tu propio modelo"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avaa oma malli"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir votre propre modèle"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opna þitt eigið líkan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri il tuo modello"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自分のモデルを開く"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "나만의 모델 열기"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Åpne din egen modell"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otwórz własny model"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir seu próprio modelo"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öppna din egen modell"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开你自己的模型"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟你自己的模型"
           }
         }
       }
@@ -6307,6 +7459,294 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在讀取你的播放清單…"
+          }
+        }
+      }
+    },
+    "Refreshing…" : {
+      "comment" : "Under a custom feed's title while its videos are asked for again",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opdaterer…"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird aktualisiert…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizando…"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Päivitetään…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualisation…"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Endurnýjar…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiornamento…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새로 고치는 중…"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oppdaterer…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odświeżanie…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atualizando…"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uppdaterar…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在刷新…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在重新整理…"
+          }
+        }
+      }
+    },
+    "Remove Feed" : {
+      "comment" : "Button that deletes a custom feed from the viewer's library",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fjern feed"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Feed entfernen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar feed"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poista syöte"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer le flux"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fjarlægja straum"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimuovi feed"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フィードを削除"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "피드 제거"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fjern feed"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usuń feed"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover feed"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta bort flöde"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除信息流"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除資訊流"
+          }
+        }
+      }
+    },
+    "Refresh it, or make a new feed with other words." : {
+      "comment" : "Empty custom feed: what to do next",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opdater den, eller lav en ny feed med andre ord."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktualisiere ihn oder erstelle einen neuen Feed mit anderen Worten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualízalo o crea un feed nuevo con otras palabras."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Päivitä se tai luo uusi syöte toisilla sanoilla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualisez-le ou créez un nouveau flux avec d’autres mots."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Endurnýjaðu hann eða búðu til nýjan straum með öðrum orðum."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiornalo o crea un nuovo feed con altre parole."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新するか、別の言葉で新しいフィードを作成してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새로 고치거나 다른 단어로 새 피드를 만드세요."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oppdater den, eller lag en ny feed med andre ord."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odśwież go albo utwórz nowy feed innymi słowami."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atualize-o ou crie um feed novo com outras palavras."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uppdatera det, eller skapa ett nytt flöde med andra ord."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刷新它，或用其他词语创建新的信息流。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新整理它，或用其他詞語建立新的資訊流。"
           }
         }
       }
@@ -7266,6 +8706,102 @@
         }
       }
     },
+    "Searching YouTube…" : {
+      "comment" : "Custom feed: while YouTube's search runs",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Søger på YouTube…"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube wird durchsucht…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscando en YouTube…"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haetaan YouTubesta…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recherche sur YouTube…"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leita á YouTube…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ricerca su YouTube…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube を検索しています…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube에서 검색하는 중…"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Søker på YouTube…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyszukiwanie w YouTube…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscando no YouTube…"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Söker på YouTube…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在搜索 YouTube…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在搜尋 YouTube…"
+          }
+        }
+      }
+    },
     "Sending…" : {
       "comment" : "A comment on its way to the site",
       "localizations" : {
@@ -7357,6 +8893,102 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在傳送…"
+          }
+        }
+      }
+    },
+    "Set up Your Own Model in Settings to make custom feeds. They run on your model, never on Midgar's." : {
+      "comment" : "Custom feed on Linux before the person's own model is set up",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opsæt Din egen model i Indstillinger for at lave egne feeds. De kører på din model, aldrig på Midgars."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Richte Dein eigenes Modell in den Einstellungen ein, um eigene Feeds zu erstellen. Sie laufen auf deinem Modell, nie auf dem von Midgar."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configura Tu propio modelo en Ajustes para crear feeds personalizados. Funcionan con tu modelo, nunca con el de Midgar."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Määritä Oma malli Asetuksissa, jotta voit luoda omia syötteitä. Ne toimivat omalla mallillasi, eivät koskaan Midgarin mallilla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configurez Votre propre modèle dans Réglages pour créer des flux personnalisés. Ils fonctionnent sur votre modèle, jamais sur celui de Midgar."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settu upp Þitt eigið líkan í Stillingum til að búa til sérsniðna strauma. Þeir keyra á þínu líkani, aldrei á líkani Midgar."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configura Il tuo modello in Impostazioni per creare feed personalizzati. Funzionano sul tuo modello, mai su quello di Midgar."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カスタムフィードを作るには、設定で「自分のモデル」を設定してください。フィードは自分のモデルで動き、Midgarのモデルでは動きません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "맞춤 피드를 만들려면 설정에서 나만의 모델을 설정하세요. 피드는 사용자의 모델에서 실행되며 Midgar의 모델에서는 실행되지 않습니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sett opp Din egen modell i Innstillinger for å lage egne feeder. De kjører på din modell, aldri på Midgars."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skonfiguruj Własny model w Ustawieniach, aby tworzyć własne feedy. Działają na Twoim modelu, nigdy na modelu Midgar."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configure Seu próprio modelo em Ajustes para criar feeds personalizados. Eles rodam no seu modelo, nunca no da Midgar."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ställ in Din egen modell i Inställningar för att skapa egna flöden. De körs på din modell, aldrig på Midgars."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要创建自定义信息流，请先在设置中配置“你自己的模型”。它们在你的模型上运行，绝不会在 Midgar 的模型上运行。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要建立自訂資訊流，請先在設定中設定「你自己的模型」。它們會在你的模型上執行，絕不會在 Midgar 的模型上執行。"
           }
         }
       }
@@ -9370,6 +11002,102 @@
         }
       }
     },
+    "This feed is no longer in your library." : {
+      "comment" : "A custom feed that was removed while it was open",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dette feed er ikke længere i dit bibliotek."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Feed ist nicht mehr in deiner Bibliothek."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este feed ya no está en tu biblioteca."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tämä syöte ei ole enää kirjastossasi."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce flux n’est plus dans votre bibliothèque."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Þessi straumur er ekki lengur í safninu þínu."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo feed non è più nella tua libreria."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このフィードはライブラリにもうありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 피드는 더 이상 보관함에 없습니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Denne feeden er ikke lenger i biblioteket ditt."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tego feedu nie ma już w Twojej bibliotece."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este feed não está mais na sua biblioteca."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det här flödet finns inte längre i ditt bibliotek."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此信息流已不在你的资料库中。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此資訊流已不在你的資料庫中。"
+          }
+        }
+      }
+    },
     "This forgets every web video you watched and where you stopped in it. You can undo it until you leave the page." : {
       "comment" : "History: what clearing everything does",
       "extractionState" : "manual",
@@ -9749,6 +11477,102 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在面板下"
+          }
+        }
+      }
+    },
+    "Understanding your request…" : {
+      "comment" : "Custom feed: the first step, while the person's model reads the sentence",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forstår din anmodning…"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Anfrage wird verstanden…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entendiendo tu petición…"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ymmärretään pyyntöäsi…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analyse de votre demande…"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skil beiðnina þína…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprensione della richiesta…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リクエストを理解しています…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "요청을 이해하는 중…"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forstår forespørselen din…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rozumienie Twojej prośby…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entendendo seu pedido…"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Förstår din begäran…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在理解你的请求…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在理解你的要求…"
           }
         }
       }
@@ -23044,6 +24868,102 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "網路"
+          }
+        }
+      }
+    },
+    "YouTube's search found no video of that length or kind. Try other words or another length." : {
+      "comment" : "Custom feed: the searches found nothing inside the limits",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube-søgningen fandt ingen video af den længde eller type. Prøv andre ord eller en anden længde."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die YouTube-Suche hat kein Video dieser Länge oder Art gefunden. Probier andere Worte oder eine andere Länge."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La búsqueda de YouTube no encontró ningún vídeo de esa duración o tipo. Prueba con otras palabras u otra duración."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTuben haku ei löytänyt videoita tuolta pituudelta tai tyypiltä. Kokeile muita sanoja tai toista pituutta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La recherche YouTube n’a trouvé aucune vidéo de cette durée ou de ce type. Essayez d’autres mots ou une autre durée."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leit á YouTube fann ekkert myndskeið af þeirri lengd eða gerð. Prófaðu önnur orð eða aðra lengd."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ricerca su YouTube non ha trovato video di quella durata o di quel tipo. Prova con altre parole o un’altra durata."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube の検索で、その長さや種類の動画は見つかりませんでした。別の言葉か別の長さで試してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube 검색에서 그 길이나 종류의 영상을 찾지 못했습니다. 다른 단어나 다른 길이로 다시 시도하세요."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube-søket fant ingen video med den lengden eller typen. Prøv andre ord eller en annen lengde."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyszukiwanie w YouTube nie znalazło filmu o tej długości lub typie. Spróbuj innych słów albo innej długości."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A busca do YouTube não encontrou nenhum vídeo nessa duração ou tipo. Tente outras palavras ou outra duração."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube-sökningen hittade ingen video med den längden eller typen. Prova andra ord eller en annan längd."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube 搜索没有找到该时长或类型的视频。请换个词或换个时长再试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube 搜尋沒有找到該長度或類型的影片。請換個詞或換個長度再試。"
           }
         }
       }

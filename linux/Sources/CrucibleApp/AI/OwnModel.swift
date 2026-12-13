@@ -71,7 +71,13 @@ enum OwnModel {
 
     /// The configured model as a brain, or nil when the address or the model is missing.
     static var brain: OpenAICompatibleBrain? {
-        guard let address, let model, let prompts = OwnModelPrompts.bundled else { return nil }
+        guard let prompts = OwnModelPrompts.bundled else { return nil }
+        return brain(prompts: prompts)
+    }
+
+    /// The configured model as a brain answering with `prompts`' aliases, or nil when the address or the model is missing.
+    static func brain(prompts: OpenAICompatiblePrompts) -> OpenAICompatibleBrain? {
+        guard let address, let model else { return nil }
         return OpenAICompatibleBrain(address: address, model: model, key: KeychainHelper.load(key: secretKey), prompts: prompts)
     }
 }

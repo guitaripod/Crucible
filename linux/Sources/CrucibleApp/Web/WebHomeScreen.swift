@@ -367,7 +367,8 @@ final class WebHomeScreen: ScreenView, Reloadable {
     /// not already list.
     private func chipList(library: WebLibrary) -> [ChipRowView.Chip] {
         let desk = Theme.current.density == .desk
-        var listed: [ChipRowView.Chip] = []
+        var listed: [ChipRowView.Chip] = [.init(id: WebFeedChip.new, title: WebFeedCopy.title, symbol: "plus")]
+        listed += library.customFeeds.map { ChipRowView.Chip(id: WebFeedChip.prefix + $0.id, title: $0.title, symbol: "sparkles") }
         if !desk {
             let unread = WebService.shared.notificationUnreadCount
             listed.append(.init(id: "notifications", title: notificationsChipTitle(unread: unread), symbol: "bell"))
@@ -509,7 +510,11 @@ final class WebHomeScreen: ScreenView, Reloadable {
             for entry in hidden { WebFeedPicks.shared.setNotInterested(false, in: entry) }
             hidden = []
             render()
-        default: break
+        case WebFeedChip.new: rootView?.push(WebFeedAskScreen())
+        default:
+            if id.hasPrefix(WebFeedChip.prefix) {
+                rootView?.push(WebFeedScreen(feedID: String(id.dropFirst(WebFeedChip.prefix.count))))
+            }
         }
     }
 

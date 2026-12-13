@@ -1,0 +1,39 @@
+{
+  "aliases": [
+    {
+      "alias": "youtube.feed.plan",
+      "max_tokens": 400,
+      "response_schema": {
+        "type": "object",
+        "properties": {
+          "queries": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 4},
+          "max_minutes": {"type": ["number", "null"]},
+          "min_minutes": {"type": ["number", "null"]},
+          "shorts": {"type": "boolean"},
+          "live": {"type": "boolean"},
+          "title": {"type": "string"}
+        },
+        "required": ["queries", "max_minutes", "min_minutes", "shorts", "live", "title"]
+      }
+    },
+    {
+      "alias": "youtube.feed.pick",
+      "max_tokens": 900,
+      "response_schema": {
+        "type": "object",
+        "properties": {
+          "picks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"n": {"type": "integer"}, "why": {"type": "string"}},
+              "required": ["n", "why"]
+            }
+          },
+          "note": {"type": "string"}
+        },
+        "required": ["picks", "note"]
+      }
+    }
+  ]
+}
