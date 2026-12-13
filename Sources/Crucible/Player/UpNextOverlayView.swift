@@ -165,9 +165,10 @@ final class UpNextOverlayView: UIView {
     /// Anchors the card bottom-right in landscape and bottom-center in portrait, following the
     /// host's shape as the device rotates.
     /// Pins the card above the deck when the player has one, so the card and the controls never sit on each other.
-    func present(in host: UIView, above anchor: UIView? = nil) {
+    func present(in host: UIView, above deck: UIView? = nil) {
         translatesAutoresizingMaskIntoConstraints = false
         host.addSubview(self)
+        let anchor = Self.anchor(deck, sharingTreeWith: host)
         let guide = host.safeAreaLayoutGuide
         let preferredWidth = widthAnchor.constraint(equalToConstant: Self.cardWidth)
         preferredWidth.priority = Self.cardWidthPriority
@@ -193,6 +194,17 @@ final class UpNextOverlayView: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         applyHostShape()
+    }
+
+    /// The deck only when it shares a view tree with the host: a phone without a fold makes a deck it never shows, and pinning the
+    /// card to a view in no common tree raises and ends the app.
+    private static func anchor(_ deck: UIView?, sharingTreeWith host: UIView) -> UIView? {
+        var ancestor = deck?.superview
+        while let view = ancestor {
+            if host.isDescendant(of: view) { return deck }
+            ancestor = view.superview
+        }
+        return nil
     }
 
     private func applyHostShape() {
