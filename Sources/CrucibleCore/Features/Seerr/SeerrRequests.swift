@@ -43,6 +43,14 @@ package struct SeerrRequestEntry: Equatable, Sendable, Identifiable {
         }
     }
 
+    /// When a request approved over an hour ago, with no download under way and nothing on the server, was approved: the
+    /// moment to warn that nothing is fetching it. Nil while it waits, downloads or has arrived.
+    package func unfetchedSince(now: Date = Date()) -> Date? {
+        guard availability == .approved, let stamp = request.updatedAt ?? request.createdAt, let since = SeerrDate.parse(stamp),
+              now.timeIntervalSince(since) >= SeerrFetchWatch.grace else { return nil }
+        return since
+    }
+
     /// The seasons a show's request asked for, as "Seasons 1–3" or "Season 2", nil for a movie.
     package var seasonsLabel: String? {
         let numbers = (request.seasons ?? []).map(\.seasonNumber).sorted()

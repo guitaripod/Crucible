@@ -8,6 +8,12 @@ package struct SeerrIssue: Decodable, Sendable, Equatable {
     package let problemEpisode: Int?
     package let media: SeerrMediaInfo?
     package let createdBy: SeerrUser?
+    package let createdAt: String?
+}
+
+/// How long a request or report may sit with nothing downloading it before the Requests screen warns.
+package enum SeerrFetchWatch {
+    package static let grace: TimeInterval = 3600
 }
 
 /// A season reported as missing episodes and still open, as the Requests screen lists it under its requests: the show,
@@ -20,8 +26,16 @@ package struct SeerrMissingReportEntry: Equatable, Sendable, Identifiable {
     package let year: Int?
     package let posterPath: String?
     package let ratingKey: String?
+    /// When the season was first reported missing.
+    package let reportedAt: Date?
 
     package var id: String { "\(tmdbID).\(season)" }
+
+    /// When to warn that nothing is fetching what was reported: an hour after the report, while it stays open.
+    package func unfetchedSince(now: Date = Date()) -> Date? {
+        guard let reportedAt, now.timeIntervalSince(reportedAt) >= SeerrFetchWatch.grace else { return nil }
+        return reportedAt
+    }
 
     /// "Season 1 · Episode 10" or "Season 1 · 3 episodes", or the season alone when no episode was named.
     package var detail: String {
@@ -36,13 +50,16 @@ package struct SeerrMissingReportEntry: Equatable, Sendable, Identifiable {
     /// The open issues for missing episodes grouped by show and season, newest first, with the titles `details` names.
     package static func entries(from issues: [SeerrIssue], details: [Int: SeerrTitleDetails]) -> [SeerrMissingReportEntry] {
         var order: [String] = []
-        var grouped: [String: (tmdb: Int, season: Int, episodes: Set<Int>, ratingKey: String?)] = [:]
+        var grouped: [String: (tmdb: Int, season: Int, episodes: Set<Int>, ratingKey: String?, reportedAt: Date?)] = [:]
         for issue in issues where issue.issueType == SeerrIssueKind.other {
             guard let season = issue.problemSeason, season > 0, let media = issue.media, media.mediaType == "tv", let tmdb = media.tmdbId else { continue }
             let key = "\(tmdb).\(season)"
             if grouped[key] == nil {
                 order.append(key)
-                grouped[key] = (tmdb, season, [], media.ratingKey)
+                grouped[key] = (tmdb, season, [], media.ratingKey, nil)
+            }
+            if let reported = issue.createdAt.flatMap(SeerrDate.parse), grouped[key]?.reportedAt.map({ reported < $0 }) ?? true {
+                grouped[key]?.reportedAt = reported
             }
             if let episode = issue.problemEpisode, episode > 0 { grouped[key]?.episodes.insert(episode) }
         }
@@ -52,7 +69,7 @@ package struct SeerrMissingReportEntry: Equatable, Sendable, Identifiable {
             return SeerrMissingReportEntry(
                 tmdbID: group.tmdb, season: group.season, episodes: group.episodes.sorted(),
                 title: found?.displayTitle ?? String(localized: "Untitled", comment: "A Seerr request whose title could not be loaded"),
-                year: found?.year, posterPath: found?.posterPath, ratingKey: group.ratingKey
+                year: found?.year, posterPath: found?.posterPath, ratingKey: group.ratingKey, reportedAt: group.reportedAt
             )
         }
     }

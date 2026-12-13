@@ -199,24 +199,28 @@ final class SeerrRequestsViewController: UICollectionViewController {
             content.textProperties.font = Theme.Font.headline
             var lines = [[SeerrCopy.label(entry.availability), entry.seasonsLabel].compactMap { $0 }.joined(separator: " · ")]
             if let detail = SeerrCopy.detail(entry.availability) { lines.append(detail) }
+            let unfetched = entry.unfetchedSince()
+            if let unfetched { lines.append(SeerrCopy.notFetched(since: unfetched)) }
             if !entry.isMine, let name = entry.request.requestedBy?.name { lines.append(SeerrCopy.requestedBy(name)) }
             content.secondaryText = lines.joined(separator: "\n")
             content.secondaryTextProperties.color = Theme.Color.labelSecondary
             content.secondaryTextProperties.font = Theme.Font.footnote
             cell.contentConfiguration = content
-            let icon = UIImageView(image: UIImage(systemName: SeerrCopy.symbol(entry.availability)))
-            icon.tintColor = entry.availability == .available ? Theme.Color.accent : Theme.Color.labelSecondary
+            let icon = UIImageView(image: UIImage(systemName: unfetched != nil ? "exclamationmark.triangle.fill" : SeerrCopy.symbol(entry.availability)))
+            icon.tintColor = unfetched != nil ? .systemOrange : entry.availability == .available ? Theme.Color.accent : Theme.Color.labelSecondary
             cell.accessories = [.customView(configuration: .init(customView: icon, placement: .trailing()))]
             cell.accessibilityIdentifier = "seerr.requests.\(id)"
             cell.accessibilityTraits = entry.ratingKey != nil ? .button : .staticText
         case .report(let id):
             guard let report = reports.first(where: { $0.id == id }) else { return }
             var content = UIListContentConfiguration.subtitleCell().textSized()
-            content.image = UIImage(systemName: "exclamationmark.bubble")
-            content.imageProperties.tintColor = Theme.Color.labelSecondary
+            let unfetched = report.unfetchedSince()
+            content.image = UIImage(systemName: unfetched != nil ? "exclamationmark.triangle.fill" : "exclamationmark.bubble")
+            content.imageProperties.tintColor = unfetched != nil ? .systemOrange : Theme.Color.labelSecondary
             content.text = [report.title, report.year.map(String.init)].compactMap { $0 }.joined(separator: " · ")
             content.textProperties.font = Theme.Font.headline
-            content.secondaryText = SeerrCopy.reportedMissing + " · " + report.detail
+            content.secondaryText = ([SeerrCopy.reportedMissing + " · " + report.detail] + [unfetched.map { SeerrCopy.notFetched(since: $0) }].compactMap { $0 })
+                .joined(separator: "\n")
             content.secondaryTextProperties.color = Theme.Color.labelSecondary
             content.secondaryTextProperties.font = Theme.Font.footnote
             cell.contentConfiguration = content

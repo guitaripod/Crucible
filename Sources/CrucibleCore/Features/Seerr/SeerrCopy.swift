@@ -146,6 +146,12 @@ package enum SeerrCopy {
 
     /// A line under the state, when there is more to say: how fast a download moves and when it should finish, or why it
     /// does not move.
+    /// The warning under a request or report that nothing has started fetching an hour after it went in.
+    package static func notFetched(since: Date, now: Date = Date()) -> String {
+        String(localized: "Nothing is downloading it yet · asked \(PortableFormat.relative(since, to: now, width: .full))",
+               comment: "Warning under a Seerr request or missing-episode report that no download has started for, e.g. Nothing is downloading it yet · asked 2 days ago")
+    }
+
     package static func detail(_ availability: SeerrAvailability, now: Date = Date()) -> String? {
         guard case .downloading(_, let eta, let transfer) = availability else { return nil }
         let ready = eta.flatMap { $0 > now ? String(localized: "Ready \(PortableFormat.relative($0, to: now, width: .full))", comment: "When a download should finish, e.g. Ready in 2 hours") : nil }

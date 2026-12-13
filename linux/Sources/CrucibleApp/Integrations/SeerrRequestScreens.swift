@@ -114,15 +114,20 @@ final class SeerrRequestsScreen: SettingsScaffold {
         for entry in entries {
             var lines = [[SeerrCopy.label(entry.availability), entry.seasonsLabel].compactMap { $0 }.joined(separator: " · ")]
             if let detail = SeerrCopy.detail(entry.availability) { lines.append(detail) }
+            let unfetched = entry.unfetchedSince()
+            if let unfetched { lines.append(SeerrCopy.notFetched(since: unfetched)) }
             if !entry.isMine, let name = entry.request.requestedBy?.name { lines.append(SeerrCopy.requestedBy(name)) }
             let hasActions = entry.ratingKey != nil || !actions(for: entry).isEmpty
             items.append(RowItem(id: Self.prefix + String(entry.id), title: [entry.title, entry.year.map(String.init)].compactMap { $0 }.joined(separator: " · "),
-                                 subtitle: lines.joined(separator: " · "), symbol: Symbol(SeerrCopy.symbol(entry.availability)),
+                                 subtitle: lines.joined(separator: " · "),
+                                 symbol: unfetched != nil ? "exclamationmark.triangle" : Symbol(SeerrCopy.symbol(entry.availability)),
                                  accessory: hasActions ? .chevron : .none, isStatic: !hasActions))
         }
         for report in reports {
             items.append(RowItem(id: Self.reportPrefix + report.id, title: [report.title, report.year.map(String.init)].compactMap { $0 }.joined(separator: " · "),
-                                 subtitle: SeerrCopy.reportedMissing + " · " + report.detail, symbol: "exclamationmark.bubble",
+                                 subtitle: ([SeerrCopy.reportedMissing, report.detail] + [report.unfetchedSince().map { SeerrCopy.notFetched(since: $0) }].compactMap { $0 })
+                                    .joined(separator: " · "),
+                                 symbol: report.unfetchedSince() != nil ? "exclamationmark.triangle" : "exclamationmark.bubble",
                                  accessory: report.ratingKey != nil ? .chevron : .none, isStatic: report.ratingKey == nil))
         }
         setRows(items)

@@ -34,3 +34,20 @@ struct SeerrMissingReportTests {
         #expect(url?.absoluteString.contains("/api/v1/issue?take=100&skip=0&filter=open&sort=added") == true)
     }
 }
+
+struct SeerrFetchWatchTests {
+    private func issue(_ id: Int, created: String) throws -> SeerrIssue {
+        let json = """
+        {"id": \(id), "issueType": 4, "problemSeason": 1, "problemEpisode": 10, "createdAt": "\(created)", "media": {"tmdbId": 9, "mediaType": "tv"}}
+        """
+        return try JSONDecoder().decode(SeerrIssue.self, from: Data(json.utf8))
+    }
+
+    @Test func aReportWarnsAnHourAfterItsFirstIssue() throws {
+        let entry = SeerrMissingReportEntry.entries(from: [try issue(2, created: "2026-12-13T09:30:00.000Z"), try issue(1, created: "2026-12-13T08:00:00.000Z")], details: [:])[0]
+        let first = SeerrDate.parse("2026-12-13T08:00:00.000Z")!
+        #expect(entry.reportedAt == first)
+        #expect(entry.unfetchedSince(now: first.addingTimeInterval(1800)) == nil)
+        #expect(entry.unfetchedSince(now: first.addingTimeInterval(3600)) == first)
+    }
+}
