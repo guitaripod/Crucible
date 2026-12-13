@@ -79,9 +79,9 @@ enum DiscoverActions {
         }
     }
 
-    /// Asks Seerr for a title right where it was pressed: a movie, or a show with one season to ask for (or a server that
-    /// takes whole shows only), goes in at once and its card turns to Requested. A show with seasons to choose between, a
-    /// title Seerr cannot name, or Seerr not set up opens the request sheet instead.
+    /// Asks Seerr for a title right where it was pressed: a movie, or every season a show is missing, goes in at once, its
+    /// card turns to Requested and a toast says so. A title with nothing left to ask for says where it stands; only a title
+    /// Seerr cannot name, or Seerr not set up, opens the request sheet.
     static func request(_ item: DiscoveryItem, api: APIClient, from screen: ScreenView) {
         guard !requesting.contains(item.id) else { return }
         guard SeerrAccount.shared.isConnected, let tmdb = item.ids.tmdb else {
@@ -93,14 +93,16 @@ enum DiscoverActions {
             defer { requesting.remove(item.id) }
             do {
                 let state = try await SeerrTitles.shared.state(tmdbID: tmdb, kind: item.seerrKind, refresh: true)
-                guard sendsAtOnce(state) else {
-                    if let screen { DiscoverRequestScreen.open(item: item, api: api, from: screen) }
+                guard state.canRequest(with: SeerrAccount.shared.permissions) else {
+                    if let window = screen?.window { PlayerToast.flash(SeerrCopy.label(state.availability), symbol: "info.circle", in: window) }
                     return
                 }
                 _ = try await SeerrTitles.shared.request(state)
                 DiscoveryAvailabilityBook.shared.invalidate(item)
+                if let window = screen?.window { PlayerToast.flash(SeerrCopy.requested, symbol: "checkmark.circle", in: window) }
             } catch SeerrError.alreadyRequested {
                 DiscoveryAvailabilityBook.shared.invalidate(item)
+                if let window = screen?.window { PlayerToast.flash(SeerrCopy.requested, symbol: "checkmark.circle", in: window) }
             } catch {
                 MidgarLog.error("Seerr request failed: \(error)", category: .seerr)
                 guard let window = screen?.window else { return }
@@ -110,14 +112,6 @@ enum DiscoverActions {
     }
 
     private static var requesting = Set<String>()
-
-    /// Whether pressing Request leaves nothing to choose: the viewer may ask, and it is a movie, a show missing one season, or
-    /// a Seerr that takes whole shows only.
-    private static func sendsAtOnce(_ state: SeerrTitleState) -> Bool {
-        guard state.canRequest(with: SeerrAccount.shared.permissions) else { return false }
-        let partial = SeerrAccount.shared.connection?.partialRequests ?? true
-        return state.kind == .movie || state.requestableSeasons.count == 1 || !partial
-    }
 
     /// Puts a title on the viewer's Trakt watchlist or takes it off. `onChange` hears the state the account now holds, the
     /// title's state before the change when it failed.

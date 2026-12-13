@@ -187,306 +187,90 @@ final class SeerrRequestsScreen: SettingsScaffold {
     }
 }
 
-/// Request (`TVSeerrRequestViewController`): a title the server does not have, or a show missing seasons, where it stands
-/// in Seerr, the seasons to ask for and the Request button. Requesting a title the server does not have also puts it on
-/// the Plex watchlist.
+/// Request, the plus on a title the server lacks or a show missing episodes: sent the moment it is pressed, with no sheet.
+/// Every missing season goes in, a title the server does not have also joins the Plex watchlist, and when nothing is left to
+/// ask for the missing episodes are reported as Seerr issues instead. A short toast says what happened; only a failure, or
+/// Seerr not set up, asks anything of the viewer.
 @MainActor
-final class SeerrRequestScreen: SettingsScaffold {
-    private enum RowID {
-        static let submit = "seerr.request.submit"
-        static let withdraw = "seerr.request.withdraw"
-        static let play = "seerr.request.play"
-        static let requests = "seerr.request.requests"
-        static let report = "seerr.request.report"
-        static let seasonPrefix = "seerr.season."
-    }
+enum SeerrQuickRequest {
+    private static var sending = Set<String>()
 
-    private let api: APIClient
-    private let item: PlexMetadata
-    private let isOnServer: Bool
-    /// The episodes the page that opened the sheet knows the server lacks, named in a report of missing episodes.
-    private let missing: [SeerrMissingEpisode]
-    private let panel: ContextPanel
-    private var state: SeerrTitleState?
-    private var failure: String?
-    private var selected = Set<Int>()
-    private var isWorking = false
-    private var addedToWatchlist = false
-    private var hasRequested = false
-    private var isReporting = false
-    private var hasReported = false
-    private var loadTask: Task<Void, Never>?
-
-    init(api: APIClient, item: PlexMetadata, isOnServer: Bool, missing: [SeerrMissingEpisode] = []) {
-        self.api = api
-        self.item = item
-        self.isOnServer = isOnServer
-        self.missing = missing
-        panel = ContextPanel(content: .init(symbol: "plus.circle", title: item.title))
-        super.init(title: SeerrCopy.request)
-        if let poster = item.thumb { panel.wellView = DiscoverRequestPoster(source: .path(poster, .poster)) }
-        installContext(panel)
-        render()
-        load()
-    }
-
-    /// Opens Request for `item` over `screen`, or says how to set requests up when Seerr is not connected; `missing` names
-    /// the episodes the server lacks, for a season Seerr takes no request for.
-    static func open(_ item: PlexMetadata, api: APIClient, isOnServer: Bool, missing: [SeerrMissingEpisode] = [], from screen: ScreenView) {
+    /// Asks Seerr for `item` at once, or says how to set requests up when Seerr is not connected; `missing` names the
+    /// episodes the server lacks, reported for a season Seerr takes no request for.
+    static func send(_ item: PlexMetadata, api: APIClient, isOnServer: Bool, missing: [SeerrMissingEpisode] = [], from screen: ScreenView) {
         guard SeerrAccount.shared.isConnected else {
-            guard let window = screen.window else { return }
-            let message = isOnServer ? SeerrCopy.notConnectedMessage : WatchlistService.notInLibraryText + "\n\n" + SeerrCopy.notConnectedMessage
-            AlertView(title: isOnServer ? SeerrCopy.notConnectedTitle : WatchlistService.notInLibraryTitle, message: message, actions: [
-                AlertView.Action(SeerrCopy.setUp) { [weak screen] in screen?.rootView?.push(SeerrSettingsScreen(api: api)) },
-                AlertView.Action(String(localized: "OK"), role: .cancel),
-            ]).present(in: window)
+            presentSetUp(isOnServer: isOnServer, api: api, from: screen)
             return
         }
-        screen.rootView?.push(SeerrRequestScreen(api: api, item: item, isOnServer: isOnServer, missing: missing))
+        let key = item.guid ?? item.ratingKey ?? item.title
+        guard sending.insert(key).inserted else { return }
+        Task { [weak screen] in
+            defer { sending.remove(key) }
+            do {
+                let outcome = try await perform(item, api: api, isOnServer: isOnServer, missing: missing)
+                guard let window = screen?.window else { return }
+                PlayerToast.flash(outcome.message, symbol: outcome.symbol, in: window)
+            } catch SeerrError.alreadyRequested {
+                guard let window = screen?.window else { return }
+                PlayerToast.flash(SeerrCopy.requested, symbol: "checkmark.circle", in: window)
+            } catch {
+                MidgarLog.error("Seerr request failed: \(error)", category: .seerr)
+                guard let window = screen?.window else { return }
+                AlertView.notice(title: SeerrCopy.connectFailed, message: error.localizedDescription, in: window)
+            }
+        }
     }
 
-    override var preferredFocusView: View? {
-        guard let state, let focus = focusRowID(for: state), let row = rows.row(id: focus) else { return super.preferredFocusView }
-        return row
+    private struct Outcome {
+        var message: String
+        var symbol: Symbol
     }
 
-    /// The row the screen opens on: Request while it can, Withdraw while the viewer's request waits, Report Missing
-    /// Episodes when only that is left, Play once it is here.
-    private func focusRowID(for state: SeerrTitleState) -> String? {
-        if hasRequested { return showsPlay ? RowID.play : RowID.requests }
-        if state.canRequest(with: SeerrAccount.shared.permissions) { return RowID.submit }
-        if state.ownPendingRequest != nil { return RowID.withdraw }
-        if offersReport(state) { return RowID.report }
-        return showsPlay ? RowID.play : nil
+    /// Requests what can be requested, else reports what is missing, else says where the title already stands.
+    private static func perform(_ item: PlexMetadata, api: APIClient, isOnServer: Bool, missing: [SeerrMissingEpisode]) async throws -> Outcome {
+        guard let state = try await SeerrTitles.shared.state(for: item, api: isOnServer ? api : nil, refresh: true) else {
+            return Outcome(message: SeerrCopy.notIdentified, symbol: "info.circle")
+        }
+        let permissions = SeerrAccount.shared.permissions
+        if state.canRequest(with: permissions) {
+            _ = try await SeerrTitles.shared.request(state)
+            if !isOnServer, let guid = item.guid { await addToWatchlist(guid, token: api.token) }
+            return Outcome(message: SeerrCopy.requested, symbol: "checkmark.circle")
+        }
+        if offersReport(state, missing: missing) {
+            let requestable = Set(state.requestableSeasons)
+            try await SeerrTitles.shared.reportMissing(state, episodes: missing.filter { !requestable.contains($0.season) })
+            return Outcome(message: SeerrCopy.reported, symbol: "checkmark.circle")
+        }
+        if !permissions.canRequest(state.kind), state.availability == .notRequested {
+            return Outcome(message: SeerrError.notAllowed.localizedDescription, symbol: "info.circle")
+        }
+        return Outcome(message: SeerrCopy.label(state.availability), symbol: "info.circle")
     }
 
-    /// Whether the sheet offers Report Missing Episodes: nothing is left to request, yet the server lacks episodes of a
-    /// season Seerr has seen (the page that opened the sheet named them, or Seerr has the season only in part).
-    private func offersReport(_ state: SeerrTitleState) -> Bool {
-        guard state.canReportMissing(with: SeerrAccount.shared.permissions), !state.canRequest(with: SeerrAccount.shared.permissions) else { return false }
+    /// Whether missing episodes can be reported: nothing is left to request, yet the server lacks episodes of a season
+    /// Seerr has seen (the page named them, or Seerr has the season only in part).
+    private static func offersReport(_ state: SeerrTitleState, missing: [SeerrMissingEpisode]) -> Bool {
+        guard state.canReportMissing(with: SeerrAccount.shared.permissions) else { return false }
         let requestable = Set(state.requestableSeasons)
         return missing.contains { !requestable.contains($0.season) } || !state.partlyAvailableSeasons.isEmpty
     }
 
-    override func screenWillDisappear() {
-        loadTask?.cancel()
-    }
-
-    private func load(refresh: Bool = false) {
-        if state == nil { presentState(.loading(title: nil)) }
-        let item = item, api = isOnServer ? api : nil
-        loadTask?.cancel()
-        loadTask = Task { [weak self] in
-            do {
-                let found = try await SeerrTitles.shared.state(for: item, api: api, refresh: refresh)
-                guard !Task.isCancelled, let self else { return }
-                guard let found else {
-                    self.failure = SeerrCopy.notIdentified
-                    self.render()
-                    self.presentState(nil)
-                    return
-                }
-                self.state = found
-                self.failure = nil
-                self.selected = Set(found.requestableSeasons)
-                self.render()
-                self.presentState(nil)
-                if self.containsFocus, let focus = self.preferredFocusView { self.window?.focus.focus(focus, animated: false) }
-            } catch {
-                guard !Task.isCancelled, let self else { return }
-                guard self.state == nil else {
-                    self.alert(String(localized: "Couldn’t Load"), message: error.localizedDescription)
-                    return
-                }
-                self.presentState(.error(title: String(localized: "Couldn’t Load"), message: error.localizedDescription,
-                                         retryTitle: String(localized: "Try Again"), retry: { [weak self] in self?.load(refresh: true) }))
-            }
-        }
-    }
-
-    private var partial: Bool { SeerrAccount.shared.connection?.partialRequests ?? true }
-
-    private var showsPlay: Bool {
-        guard let state, let ratingKey = state.ratingKey, ratingKey != item.ratingKey else { return false }
-        return state.availability == .available || state.availability == .partiallyAvailable
-    }
-
-    private func render() {
-        var bodyParts: [String] = []
-        let year = state?.year ?? item.year
-        if let state {
-            bodyParts.append([year.map(String.init), SeerrCopy.label(state.availability), SeerrCopy.detail(state.availability)].compactMap { $0 }
-                .joined(separator: " · "))
-        } else if let year {
-            bodyParts.append(String(year))
-        }
-        if let overview = state?.overview ?? item.summary, !overview.isEmpty { bodyParts.append(overview) }
-        panel.content = .init(symbol: "plus.circle", title: item.title, body: bodyParts.joined(separator: "\n\n"))
-        setRows(rowItems())
-    }
-
-    private func rowItems() -> [RowItem] {
-        if let failure { return [RowItem(id: "seerr.request.message", title: failure, symbol: "info.circle", isStatic: true)] }
-        guard let state else { return [] }
-        var items: [RowItem] = []
-        let permissions = SeerrAccount.shared.permissions
-        if showsPlay { items.append(RowItem(id: RowID.play, title: SeerrCopy.play, symbol: "play.fill", accessory: .chevron)) }
-        if state.canRequest(with: permissions) {
-            items.append(RowItem(id: RowID.submit, title: isWorking ? SeerrCopy.requesting : requestTitle, symbol: "plus.circle", isEnabled: canSubmit))
-        } else if !permissions.canRequest(state.kind), state.availability == .notRequested {
-            items.append(RowItem(id: "seerr.request.message", title: SeerrError.notAllowed.localizedDescription, symbol: "info.circle", isStatic: true))
-        }
-        if state.ownPendingRequest != nil {
-            items.append(RowItem(id: RowID.withdraw, title: SeerrCopy.withdraw, symbol: "xmark.circle", isDestructive: true))
-        }
-        if hasReported {
-            items.append(RowItem(id: "seerr.request.reported", title: SeerrCopy.reported, symbol: "checkmark.circle", isStatic: true))
-        } else if offersReport(state) {
-            items.append(RowItem(id: RowID.report, title: isReporting ? SeerrCopy.reporting : SeerrCopy.reportMissing, subtitle: SeerrCopy.missingNote,
-                                 symbol: "exclamationmark.bubble", isEnabled: !isReporting))
-        }
-        if hasRequested { items.append(RowItem(id: RowID.requests, title: SeerrCopy.seeRequests, symbol: "tray.full", accessory: .chevron)) }
-        if addedToWatchlist { items.append(RowItem(id: "seerr.request.watchlisted", title: SeerrCopy.alsoWatchlist, symbol: "bookmark", isStatic: true)) }
-        if state.kind == .tv, !partial, !state.requestableSeasons.isEmpty {
-            items.append(RowItem(id: "seerr.request.allSeasons", title: SeerrCopy.onlyAllSeasons, symbol: "info.circle", isStatic: true))
-        }
-        for season in state.seasons {
-            let requestable = season.status == .missing
-            let chosen = requestable && (selected.contains(season.number) || !partial)
-            let episodes = season.episodeCount.map { String(localized: "\($0) episodes", comment: "Number of episodes in a season") }
-            let symbol = requestable ? (chosen ? "checkmark.circle.fill" : "circle") : (season.status == .available ? "play.circle" : "arrow.down.circle")
-            items.append(RowItem(id: RowID.seasonPrefix + String(season.number), title: SeerrCopy.seasonName(season),
-                                 subtitle: [SeerrCopy.seasonStatus(season.status), episodes].compactMap { $0 }.joined(separator: " · "),
-                                 symbol: Symbol(symbol), accessory: chosen ? .checkmark : .none, isStatic: !requestable || !partial))
-        }
-        return items
-    }
-
-    private var requestTitle: String {
-        guard let state, state.kind == .tv else { return SeerrCopy.request }
-        let count = partial ? selected.count : state.requestableSeasons.count
-        guard count > 0, count != state.seasons.count else { return SeerrCopy.request }
-        return SeerrCopy.requestSeasons(count)
-    }
-
-    private var canSubmit: Bool {
-        guard let state, !isWorking else { return false }
-        if state.kind == .tv, partial { return !selected.isEmpty }
-        return true
-    }
-
-    override func rowSelected(_ id: String) {
-        switch id {
-        case RowID.submit: submit()
-        case RowID.withdraw: withdraw()
-        case RowID.play: play()
-        case RowID.requests: navigation?.push(SeerrRequestsScreen(api: api))
-        case RowID.report: report()
-        default:
-            guard id.hasPrefix(RowID.seasonPrefix), partial, let number = Int(id.dropFirst(RowID.seasonPrefix.count)),
-                  state?.requestableSeasons.contains(number) == true else { return }
-            if selected.contains(number) { selected.remove(number) } else { selected.insert(number) }
-            render()
-        }
-    }
-
-    private func submit() {
-        guard let state, canSubmit else { return }
-        isWorking = true
-        render()
-        let seasons = state.kind == .tv ? Array(selected).sorted() : nil
-        Task { [weak self] in
-            do {
-                let requested = try await SeerrTitles.shared.request(state, seasons: seasons)
-                guard let self else { return }
-                self.state = requested
-                self.selected = Set(requested.requestableSeasons)
-                self.hasRequested = true
-                self.isWorking = false
-                self.render()
-                if let focus = self.rows.row(id: self.focusRowID(for: requested) ?? ""), self.containsFocus {
-                    self.window?.focus.focus(focus, animated: false)
-                }
-                if !self.isOnServer, let guid = self.item.guid {
-                    await self.addToWatchlist(guid)
-                    self.render()
-                }
-            } catch {
-                guard let self else { return }
-                MidgarLog.error("Seerr request failed: \(error)", category: .seerr)
-                self.isWorking = false
-                self.render()
-                self.alert(SeerrCopy.connectFailed, message: error.localizedDescription)
-            }
-        }
-    }
-
-    /// Reports the missing episodes the sheet knows of (those of seasons nobody can request) as Seerr issues.
-    private func report() {
-        guard let state, !isReporting, !hasReported else { return }
-        let requestable = Set(state.requestableSeasons)
-        let episodes = missing.filter { !requestable.contains($0.season) }
-        isReporting = true
-        render()
-        Task { [weak self] in
-            do {
-                try await SeerrTitles.shared.reportMissing(state, episodes: episodes)
-                self?.hasReported = true
-            } catch {
-                MidgarLog.error("Seerr issue failed: \(error)", category: .seerr)
-                self?.alert(SeerrCopy.connectFailed, message: error.localizedDescription)
-            }
-            self?.isReporting = false
-            self?.render()
-        }
-    }
-
-    private func addToWatchlist(_ guid: String) async {
-        let token = api.token
-        if let listed = try? await WatchlistService.items(token: token), WatchlistService.contains(guid: guid, in: listed) {
-            addedToWatchlist = true
-            return
-        }
+    private static func addToWatchlist(_ guid: String, token: String) async {
+        if let listed = try? await WatchlistService.items(token: token), WatchlistService.contains(guid: guid, in: listed) { return }
         do {
             try await WatchlistService.add(guid: guid, token: token)
-            addedToWatchlist = true
         } catch {
             MidgarLog.notice("Requested title not added to the watchlist: \(error.localizedDescription)", category: .seerr)
         }
     }
 
-    private func withdraw() {
-        guard let state, let request = state.ownPendingRequest else { return }
-        isWorking = true
-        render()
-        Task { [weak self] in
-            do {
-                let withdrawn = try await SeerrTitles.shared.withdraw(request, of: state)
-                self?.state = withdrawn
-                self?.selected = Set(withdrawn.requestableSeasons)
-            } catch {
-                self?.alert(SeerrCopy.connectFailed, message: error.localizedDescription)
-            }
-            self?.isWorking = false
-            self?.render()
-        }
-    }
-
-    private func play() {
-        guard let ratingKey = state?.ratingKey else { return }
-        let api = api
-        Task { [weak self] in
-            do {
-                guard let local = try await api.requestContainer(.metadata(ratingKey: ratingKey)).Metadata?.first else { return }
-                self?.rootView?.push(DetailScreen.make(api: api, item: local))
-            } catch {
-                self?.alert(String(localized: "Couldn’t Load"), message: ConnectionError.message(for: error))
-            }
-        }
-    }
-
-    private func alert(_ title: String, message: String?) {
-        guard let window else { return }
-        AlertView.notice(title: title, message: message, in: window)
+    private static func presentSetUp(isOnServer: Bool, api: APIClient, from screen: ScreenView) {
+        guard let window = screen.window else { return }
+        let message = isOnServer ? SeerrCopy.notConnectedMessage : WatchlistService.notInLibraryText + "\n\n" + SeerrCopy.notConnectedMessage
+        AlertView(title: isOnServer ? SeerrCopy.notConnectedTitle : WatchlistService.notInLibraryTitle, message: message, actions: [
+            AlertView.Action(SeerrCopy.setUp) { [weak screen] in screen?.rootView?.push(SeerrSettingsScreen(api: api)) },
+            AlertView.Action(String(localized: "OK"), role: .cancel),
+        ]).present(in: window)
     }
 }

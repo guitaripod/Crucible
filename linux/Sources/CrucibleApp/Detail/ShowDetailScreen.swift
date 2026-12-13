@@ -369,7 +369,7 @@ final class ShowDetailScreen: DetailScreen {
     private func requestMissing() {
         guard let model else { return }
         let missing = model.gaps.episodes.values.joined().map { SeerrMissingEpisode(season: $0.season, episode: $0.episode, title: $0.title) }
-        SeerrRequestScreen.open(model.show, api: api, isOnServer: true, missing: missing, from: self)
+        SeerrQuickRequest.send(model.show, api: api, isOnServer: true, missing: missing, from: self)
     }
 
     /// Asks Seerr whether the show is missing seasons nobody asked for, which adds Request More Seasons; the page never
@@ -425,7 +425,7 @@ final class ShowDetailScreen: DetailScreen {
         if offersRequest {
             list.append(DetailAction(id: "request", title: SeerrCopy.requestMore, symbol: "plus.rectangle.on.rectangle", behaviour: .run { [weak self] in
                 guard let self else { return }
-                SeerrRequestScreen.open(show, api: self.api, isOnServer: true, from: self)
+                SeerrQuickRequest.send(show, api: self.api, isOnServer: true, from: self)
             }))
         }
         list.append(DetailAction(id: "playlist", title: PlaylistFormat.addToPlaylist, symbol: "text.badge.plus", behaviour: .run { [weak self] in

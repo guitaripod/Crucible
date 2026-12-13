@@ -93,7 +93,7 @@ enum WatchlistScreens {
         }
     }
 
-    /// Opens the server's copy of a watchlist title, or the request sheet when the server has none.
+    /// Opens the server's copy of a watchlist title, or requests it from Seerr when the server has none.
     private static func open(_ entry: PlexMetadata, api: APIClient, from screen: TitleGridScreen) {
         withLocalMatch(entry, api: api, from: screen) { local, screen in
             screen.rootView?.push(DetailScreen.make(api: api, item: local))
@@ -112,8 +112,8 @@ enum WatchlistScreens {
         }
     }
 
-    /// Finds the server's copy of a watchlist title and hands it to `found`; a title the server lacks opens the request
-    /// sheet, and a failed lookup says what went wrong.
+    /// Finds the server’s copy of a watchlist title and hands it to `found`; a title the server lacks is requested at once
+    /// from Seerr, and a failed lookup says what went wrong.
     private static func withLocalMatch(_ entry: PlexMetadata, api: APIClient, from screen: TitleGridScreen,
                                        found: @escaping @MainActor (PlexMetadata, TitleGridScreen) -> Void) {
         Task { @MainActor [weak screen] in
@@ -121,7 +121,7 @@ enum WatchlistScreens {
                 let local = try await WatchlistService.localMatch(for: entry, api: api)
                 guard let screen else { return }
                 guard let local else {
-                    SeerrRequestScreen.open(entry, api: api, isOnServer: false, from: screen)
+                    SeerrQuickRequest.send(entry, api: api, isOnServer: false, from: screen)
                     return
                 }
                 found(local, screen)

@@ -274,7 +274,7 @@ final class PersonScreen: DetailScreen {
 
     // MARK: - Actions
 
-    /// A title the server has opens its page; one it lacks is looked for by name first, then opens the request screen.
+    /// A title the server has opens its page; one it lacks is looked for by name first, then requested from Seerr at once.
     private func open(_ credit: PersonCreditCard) {
         if let local = credit.local {
             ItemActions.openDetail(local, api: api, from: self)
@@ -288,7 +288,7 @@ final class PersonScreen: DetailScreen {
                 if let local {
                     ItemActions.openDetail(local, api: api, from: self)
                 } else {
-                    SeerrRequestScreen.open(credit.target, api: api, isOnServer: false, from: self)
+                    SeerrQuickRequest.send(credit.target, api: api, isOnServer: false, from: self)
                 }
             } catch {
                 self?.alert(String(localized: "Couldn’t Load"), message: ConnectionError.message(for: error))

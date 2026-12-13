@@ -293,7 +293,7 @@ final class HomeScreen: ScreenView {
             guard let self, Self.bucket(row) != nil else { return false }
             if let entry = self.missingNext.first(where: { $0.id == item.id }) {
                 guard SeerrAccount.shared.isConnected else { return false }
-                SeerrRequestScreen.open(entry.showMetadata, api: self.payload.api, isOnServer: true, missing: [entry.seerrMissing], from: self)
+                SeerrQuickRequest.send(entry.showMetadata, api: self.payload.api, isOnServer: true, missing: [entry.seerrMissing], from: self)
                 return true
             }
             guard let media = self.feed.item(id: item.id) else { return false }
@@ -330,7 +330,7 @@ final class HomeScreen: ScreenView {
         case .rate:
             if let ask = asks.first(where: { $0.id == id }) { rate(ask) }
         case .releases:
-            if let release = releases.first(where: { $0.id == id }) { SeerrRequestScreen.open(release.asMetadata, api: api, isOnServer: false, from: self) }
+            if let release = releases.first(where: { $0.id == id }) { SeerrQuickRequest.send(release.asMetadata, api: api, isOnServer: false, from: self) }
         default:
             if let entry = missingNext.first(where: { $0.id == id }) {
                 rootView?.push(DetailScreen.make(api: api, route: .show(ratingKey: entry.showRatingKey, initialSeasonKey: entry.initialSeasonKey)))
@@ -394,7 +394,7 @@ final class HomeScreen: ScreenView {
         return card
     }
 
-    /// A watchlist title that came out and the server lacks; it opens the request sheet, as its hover button says.
+    /// A watchlist title that came out and the server lacks; choosing it requests it from Seerr, as its hover button says.
     private func card(for release: WatchlistRelease) -> CardItem {
         var card = CardItem(id: release.id, artwork: release.posterPath.map { .path($0, .poster) }, title: release.title,
                             subtitle: release.caption(now: Date()), badgeText: release.news.badge.uppercased(), placeholderSymbol: "tv")
@@ -551,7 +551,7 @@ final class HomeScreen: ScreenView {
         menu.onSelect = { [weak self] chosen in
             guard let self else { return }
             guard chosen.id == "remove" else {
-                SeerrRequestScreen.open(release.asMetadata, api: api, isOnServer: false, from: self)
+                SeerrQuickRequest.send(release.asMetadata, api: api, isOnServer: false, from: self)
                 return
             }
             Task { [weak self] in
@@ -598,7 +598,7 @@ final class HomeScreen: ScreenView {
                 self.rootView?.push(DetailScreen.make(api: api, route: .show(ratingKey: entry.showRatingKey, initialSeasonKey: entry.initialSeasonKey)))
                 return
             }
-            SeerrRequestScreen.open(entry.showMetadata, api: api, isOnServer: true, missing: [entry.seerrMissing], from: self)
+            SeerrQuickRequest.send(entry.showMetadata, api: api, isOnServer: true, missing: [entry.seerrMissing], from: self)
         }
         menu.present(in: window)
     }

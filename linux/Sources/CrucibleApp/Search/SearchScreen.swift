@@ -403,7 +403,7 @@ final class SearchScreen: ScreenView {
     private func activate(_ id: String, rememberingQuery: Bool) {
         if let hit = hits[id] {
             if rememberingQuery { session.rememberCurrentQuery() }
-            SeerrRequestScreen.open(hit.asMetadata, api: api, isOnServer: false, from: self)
+            SeerrQuickRequest.send(hit.asMetadata, api: api, isOnServer: false, from: self)
             return
         }
         guard let item = items[id] else { return }
@@ -444,7 +444,7 @@ final class SearchScreen: ScreenView {
                                 anchor: Rect(x: point?.x ?? frame.minX, y: point?.y ?? frame.maxY, width: 1, height: 1))
             menu.onSelect = { [weak self] _ in
                 guard let self else { return }
-                SeerrRequestScreen.open(hit.asMetadata, api: self.api, isOnServer: false, from: self)
+                SeerrQuickRequest.send(hit.asMetadata, api: self.api, isOnServer: false, from: self)
             }
             menu.present(in: window)
             return

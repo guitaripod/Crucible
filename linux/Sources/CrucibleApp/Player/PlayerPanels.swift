@@ -540,6 +540,9 @@ final class PlayerToast: View {
 
     override var accessibilityLabel: String? { message }
 
+    /// Whether the capsule is on screen or on its way there.
+    var isShowing: Bool { shown.target > 0 }
+
     func preferredSize(scale: Float) -> Size {
         let metrics = Theme.current.metrics
         let text = TextLayout(message, font: Theme.current.type.callout, maxLines: 1, scale: scale).size
