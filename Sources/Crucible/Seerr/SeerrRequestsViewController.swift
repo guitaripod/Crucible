@@ -20,6 +20,7 @@ final class SeerrRequestsViewController: UICollectionViewController {
 
     private enum Row: Hashable {
         case entry(Int)
+        case report(String)
         case empty
         case message(String)
     }
@@ -29,6 +30,8 @@ final class SeerrRequestsViewController: UICollectionViewController {
     private var entries: [SeerrRequestEntry] = []
     private var posters: [Int: UIImage] = [:]
     private var filter = Filter.mine
+    /// Seasons reported missing that are still open, listed after the requests.
+    private var reports: [SeerrMissingReportEntry] = []
     private var failure: String?
     private var loaded = false
     private var loadTask: Task<Void, Never>?
@@ -105,9 +108,12 @@ final class SeerrRequestsViewController: UICollectionViewController {
         loadTask?.cancel()
         loadTask = Task { [weak self] in
             do {
+                async let reports = pendingOnly ? [] : SeerrRequests.shared.missingReports()
                 let entries = try await SeerrRequests.shared.load(scope: scope, pendingOnly: pendingOnly)
+                let found = await reports
                 guard !Task.isCancelled, let self else { return }
                 self.entries = entries
+                self.reports = found
                 failure = nil
             } catch {
                 guard !Task.isCancelled else { return }
@@ -155,10 +161,10 @@ final class SeerrRequestsViewController: UICollectionViewController {
         snapshot.appendSections([0])
         if let failure {
             snapshot.appendItems([.message(failure)])
-        } else if loaded, entries.isEmpty {
+        } else if loaded, entries.isEmpty, reports.isEmpty {
             snapshot.appendItems([.empty])
         } else {
-            snapshot.appendItems(entries.map { .entry($0.id) })
+            snapshot.appendItems(entries.map { .entry($0.id) } + reports.map { .report($0.id) })
         }
         snapshot.reconfigureItems(snapshot.itemIdentifiers)
         dataSource.apply(snapshot, animatingDifferences: false)
@@ -203,6 +209,19 @@ final class SeerrRequestsViewController: UICollectionViewController {
             cell.accessories = [.customView(configuration: .init(customView: icon, placement: .trailing()))]
             cell.accessibilityIdentifier = "seerr.requests.\(id)"
             cell.accessibilityTraits = entry.ratingKey != nil ? .button : .staticText
+        case .report(let id):
+            guard let report = reports.first(where: { $0.id == id }) else { return }
+            var content = UIListContentConfiguration.subtitleCell().textSized()
+            content.image = UIImage(systemName: "exclamationmark.bubble")
+            content.imageProperties.tintColor = Theme.Color.labelSecondary
+            content.text = [report.title, report.year.map(String.init)].compactMap { $0 }.joined(separator: " · ")
+            content.textProperties.font = Theme.Font.headline
+            content.secondaryText = SeerrCopy.reportedMissing + " · " + report.detail
+            content.secondaryTextProperties.color = Theme.Color.labelSecondary
+            content.secondaryTextProperties.font = Theme.Font.footnote
+            cell.contentConfiguration = content
+            cell.accessibilityIdentifier = "seerr.reports.\(id)"
+            cell.accessibilityTraits = report.ratingKey != nil ? .button : .staticText
         case .empty:
             var content = IconRowContentConfiguration(symbol: "tray", title: SeerrCopy.noRequestsTitle, subtitle: SeerrCopy.noRequestsText)
             content.exposesToAccessibility = true
@@ -266,13 +285,22 @@ final class SeerrRequestsViewController: UICollectionViewController {
     }
 
     override func collectionView(_ collectionView: UICollectionView, shouldSelectItemAt indexPath: IndexPath) -> Bool {
-        guard case .entry(let id) = dataSource.itemIdentifier(for: indexPath) else { return false }
-        return entry(id)?.ratingKey != nil
+        switch dataSource.itemIdentifier(for: indexPath) {
+        case .entry(let id): return entry(id)?.ratingKey != nil
+        case .report(let id): return reports.first { $0.id == id }?.ratingKey != nil
+        default: return false
+        }
     }
 
     override func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         collectionView.deselectItem(at: indexPath, animated: true)
-        guard case .entry(let id) = dataSource.itemIdentifier(for: indexPath), let ratingKey = entry(id)?.ratingKey else { return }
+        let ratingKey: String?
+        switch dataSource.itemIdentifier(for: indexPath) {
+        case .entry(let id): ratingKey = entry(id)?.ratingKey
+        case .report(let id): ratingKey = reports.first { $0.id == id }?.ratingKey
+        default: ratingKey = nil
+        }
+        guard let ratingKey else { return }
         Task { [weak self] in
             guard let self else { return }
             do {

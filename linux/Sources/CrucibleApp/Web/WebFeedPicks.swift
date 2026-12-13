@@ -93,18 +93,6 @@ final class WebFeedPicks {
         }
     }
 
-    /// The short reason a spotlight card carries above its title, its channel being on the line under it.
-    static func cardEyebrow(for pick: WebFeedRanker.Pick) -> String {
-        switch pick.reason {
-        case .live:
-            WebCopy.liveNow
-        case .favorite(let watched):
-            String(localized: "You’ve watched \(watched) from them", comment: "YouTube card eyebrow: how many of this channel's videos the viewer watched")
-        case .new:
-            String(localized: "New", comment: "YouTube card eyebrow: a new video from a followed channel")
-        }
-    }
-
     /// `entry` with what is known of it.
     func applied(_ entry: WebEntry) -> WebEntry {
         facts[entry.id].map { $0.applied(to: entry) } ?? entry

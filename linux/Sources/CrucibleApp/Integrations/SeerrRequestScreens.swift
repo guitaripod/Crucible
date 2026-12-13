@@ -22,10 +22,13 @@ final class SeerrRequestsScreen: SettingsScaffold {
 
     private static let filterID = "seerr.requests.filter"
     private static let prefix = "seerr.requests."
+    private static let reportPrefix = "seerr.reports."
 
     private let api: APIClient
     private let panel = ContextPanel(content: .init(symbol: "tray.full", title: SeerrCopy.requests))
     private var entries: [SeerrRequestEntry] = []
+    /// Seasons reported missing that are still open, listed after the requests.
+    private var reports: [SeerrMissingReportEntry] = []
     private var filter = ViewChoices.load("seerr.requests.filter", fallback: Filter.mine) {
         didSet { ViewChoices.save(filter, key: "seerr.requests.filter") }
     }
@@ -78,9 +81,12 @@ final class SeerrRequestsScreen: SettingsScaffold {
         loadTask?.cancel()
         loadTask = Task { [weak self] in
             do {
+                async let reports = pendingOnly ? [] : SeerrRequests.shared.missingReports()
                 let entries = try await SeerrRequests.shared.load(scope: scope, pendingOnly: pendingOnly)
+                let found = await reports
                 guard !Task.isCancelled, let self else { return }
                 self.entries = entries
+                self.reports = found
                 self.loaded = true
                 self.render()
                 self.presentState(nil)
@@ -102,7 +108,7 @@ final class SeerrRequestsScreen: SettingsScaffold {
             items.append(RowItem(id: Self.filterID, title: String(localized: "Show", comment: "Apple TV row that switches which Seerr requests are listed"),
                                  value: filter.title, symbol: "line.3.horizontal.decrease.circle", accessory: .chevron))
         }
-        if loaded, entries.isEmpty {
+        if loaded, entries.isEmpty, reports.isEmpty {
             items.append(RowItem(id: "seerr.requests.empty", title: SeerrCopy.noRequestsTitle, subtitle: SeerrCopy.noRequestsText, symbol: "tray", isStatic: true))
         }
         for entry in entries {
@@ -113,6 +119,11 @@ final class SeerrRequestsScreen: SettingsScaffold {
             items.append(RowItem(id: Self.prefix + String(entry.id), title: [entry.title, entry.year.map(String.init)].compactMap { $0 }.joined(separator: " · "),
                                  subtitle: lines.joined(separator: " · "), symbol: Symbol(SeerrCopy.symbol(entry.availability)),
                                  accessory: hasActions ? .chevron : .none, isStatic: !hasActions))
+        }
+        for report in reports {
+            items.append(RowItem(id: Self.reportPrefix + report.id, title: [report.title, report.year.map(String.init)].compactMap { $0 }.joined(separator: " · "),
+                                 subtitle: SeerrCopy.reportedMissing + " · " + report.detail, symbol: "exclamationmark.bubble",
+                                 accessory: report.ratingKey != nil ? .chevron : .none, isStatic: report.ratingKey == nil))
         }
         setRows(items)
     }
@@ -145,6 +156,10 @@ final class SeerrRequestsScreen: SettingsScaffold {
             loaded = false
             render()
             reload()
+            return
+        }
+        if id.hasPrefix(Self.reportPrefix) {
+            if let report = reports.first(where: { Self.reportPrefix + $0.id == id }), let ratingKey = report.ratingKey { open(ratingKey) }
             return
         }
         guard id.hasPrefix(Self.prefix), let number = Int(id.dropFirst(Self.prefix.count)),

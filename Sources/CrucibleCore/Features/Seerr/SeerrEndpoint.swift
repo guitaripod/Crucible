@@ -21,6 +21,8 @@ package enum SeerrEndpoint: Sendable, Equatable {
     /// A Seerr issue on the title Seerr knows as `mediaID` (its own media id, not TMDB's): `season` and `episode` 0 mean
     /// the whole title or season.
     case reportIssue(mediaID: Int, season: Int, episode: Int, message: String)
+    /// The open issues, newest first, a page of `take`.
+    case openIssues(take: Int)
 
     package var method: String {
         switch self {
@@ -46,7 +48,7 @@ package enum SeerrEndpoint: Sendable, Equatable {
         case .quota(let id): return "user/\(id)/quota"
         case .search: return "search"
         case .media: return "media"
-        case .reportIssue: return "issue"
+        case .reportIssue, .openIssues: return "issue"
         }
     }
 
@@ -71,6 +73,9 @@ package enum SeerrEndpoint: Sendable, Equatable {
             return items
         case .status:
             return [URLQueryItem(name: "checkUpdateAvailable", value: "false")]
+        case .openIssues(let take):
+            return [URLQueryItem(name: "take", value: "\(take)"), URLQueryItem(name: "skip", value: "0"),
+                    URLQueryItem(name: "filter", value: "open"), URLQueryItem(name: "sort", value: "added")]
         case .search(let query):
             return [URLQueryItem(name: "query", value: query), URLQueryItem(name: "page", value: "1")]
         case .media(let take, let skip, let filter):

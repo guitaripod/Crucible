@@ -11,6 +11,8 @@ package struct SidebarOutline: Equatable, Sendable {
         /// Plays a title of Continue Watching, named by its id.
         case play(String)
         case home, discover, search, downloads, liveTV
+        /// The Seerr request queue, while Seerr is connected.
+        case requests
         case allLibraries
         case library(String)
         case you(YouShortcut)
@@ -31,6 +33,7 @@ package struct SidebarOutline: Equatable, Sendable {
             case .search: "search"
             case .downloads: "downloads"
             case .liveTV: "livetv"
+            case .requests: "seerr.requests"
             case .allLibraries: "library"
             case .library(let id): "library.\(id)"
             case .you(let shortcut): shortcut.identifier
@@ -119,7 +122,7 @@ package struct SidebarOutline: Equatable, Sendable {
 
     /// The colours that mark a row as the service it stands for, as Plex's gold marks a library.
     package enum Brand: String, Hashable, Sendable {
-        case plex, youtube, live, downloads, trakt
+        case plex, youtube, live, downloads, trakt, seerr
     }
 
     package struct Row: Hashable, Sendable {
@@ -159,6 +162,8 @@ package struct SidebarOutline: Equatable, Sendable {
         package var continuing: [Poster]
         package var libraries: [LibrarySection]
         package var showsLiveTV: Bool
+        /// Whether Seerr is connected, which adds its request queue to the places.
+        package var showsRequests: Bool
         /// Crucible Server's card, or nil where it is not offered at all, as in the demo.
         package var server: Server?
         package var activeDownloads: Int
@@ -168,12 +173,13 @@ package struct SidebarOutline: Equatable, Sendable {
         /// Whether a paired server's Library Research has a row: not in the demo, whose stand-in has none to open.
         package var offersResearch: Bool
 
-        package init(lead: Lead? = nil, continuing: [Poster] = [], libraries: [LibrarySection] = [], showsLiveTV: Bool = false, server: Server? = nil, activeDownloads: Int = 0, newOnWatchlist: Int = 0, hasShortcuts: Bool = true,
+        package init(lead: Lead? = nil, continuing: [Poster] = [], libraries: [LibrarySection] = [], showsLiveTV: Bool = false, showsRequests: Bool = false, server: Server? = nil, activeDownloads: Int = 0, newOnWatchlist: Int = 0, hasShortcuts: Bool = true,
                      offersResearch: Bool = true) {
             self.lead = lead
             self.continuing = continuing
             self.libraries = libraries
             self.showsLiveTV = showsLiveTV
+            self.showsRequests = showsRequests
             self.server = server
             self.activeDownloads = activeDownloads
             self.newOnWatchlist = newOnWatchlist
@@ -199,6 +205,9 @@ package struct SidebarOutline: Equatable, Sendable {
             Row(destination: .downloads, title: String(localized: "Downloads"), symbol: "arrow.down.circle",
                 badge: state.activeDownloads > 0 ? "\(state.activeDownloads)" : nil, brand: .downloads, isLive: state.activeDownloads > 0),
         ]
+        if state.showsRequests {
+            places.append(Row(destination: .requests, title: SeerrCopy.requests, symbol: "tray.full", brand: .seerr))
+        }
         if state.showsLiveTV {
             places.append(Row(destination: .liveTV, title: LiveTVCopy.title, symbol: "antenna.radiowaves.left.and.right", badge: LiveTVCopy.beta, brand: .live))
         }

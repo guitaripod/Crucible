@@ -152,6 +152,7 @@ extension CrucibleSidebar: MidgarSidebarDelegate {
             continuing: host.homeScreen?.sidebarContinuing ?? [],
             libraries: libraries,
             showsLiveTV: LiveTVPreferences.showsDestination,
+            showsRequests: SeerrAccount.shared.isConnected,
             server: server,
             activeDownloads: DownloadManager.shared.items.filter { $0.state != .completed && $0.state != .failed }.count,
             newOnWatchlist: WatchlistReleases.shared.releases().count,
@@ -238,6 +239,7 @@ extension CrucibleSidebar: MidgarSidebarDelegate {
         case .live: live
         case .downloads: downloads
         case .trakt: trakt
+        case .seerr: seerr
         }
     }
 
@@ -246,6 +248,7 @@ extension CrucibleSidebar: MidgarSidebarDelegate {
     private static let live = MidgarColor(hex: 0xE50914)
     private static let downloads = MidgarColor(hex: 0x30D158)
     private static let trakt = MidgarColor(hex: 0x6438D0)
+    private static let seerr = MidgarColor(hex: 0x6366F1)
 
     /// The pages of You and Settings stand on tiles as Settings marks its rows, in the colours Settings gives the same
     /// things: the watchlist purple as its arrivals, Settings grey.

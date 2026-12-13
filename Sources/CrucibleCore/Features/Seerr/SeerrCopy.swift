@@ -75,6 +75,7 @@ package enum SeerrCopy {
     package static let reportMissing = String(localized: "Report Missing Episodes", comment: "Button that files a Seerr issue for episodes the server lacks")
     package static let reporting = String(localized: "Reporting…", comment: "Report Missing Episodes button while the issue is being sent to Seerr")
     package static let reported = String(localized: "Reported to Seerr", comment: "Shown once the missing episodes were reported as a Seerr issue")
+    package static let reportedMissing = String(localized: "Reported missing", comment: "Requests list: a season whose missing episodes were reported to Seerr and are not on the server yet")
     package static let missingNote = String(localized: "Seerr won't take a request for a season it already has some of.",
                                             comment: "Request sheet, under Report Missing Episodes: why a season the server has part of cannot be requested")
 

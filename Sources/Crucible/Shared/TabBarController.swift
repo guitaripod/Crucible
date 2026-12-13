@@ -234,6 +234,11 @@ final class TabBarController: UITabBarController {
         discoverTab.allowsHiding = true
         let downloadsTab = UITab(title: String(localized: "Downloads"), image: UIImage(systemName: "arrow.down.circle"), identifier: Tab.downloads.identifier) { _ in downloads }
         downloadsTab.preferredPlacement = .sidebarOnly
+        let requestsNavigation = ContentNavigationController(rootViewController: SeerrRequestsViewController(api: api))
+        let requestsTab = UITab(title: SeerrCopy.requests, image: UIImage(systemName: "tray.full"),
+                                identifier: SidebarOutline.Destination.requests.identifier) { _ in requestsNavigation }
+        requestsTab.preferredPlacement = .sidebarOnly
+        let showsRequestsTab = showsTabSidebar && SeerrAccount.shared.isConnected
         let youTab = youGroup()
         let searchTab = UISearchTab { _ in search }
         searchTab.title = String(localized: "Search")
@@ -241,7 +246,7 @@ final class TabBarController: UITabBarController {
         self.searchTab = searchTab
         let live = liveNavigationTab()
         self.liveTab = live
-        tabs = [homeTab, discoverTab, libraryTab] + (showsLiveTab ? [live] : []) + [youTab, searchTab] + (showsTabSidebar ? [downloadsTab] : []) + (showsServerGroup ? [crucibleServerGroup()] : [])
+        tabs = [homeTab, discoverTab, libraryTab] + (showsLiveTab ? [live] : []) + [youTab, searchTab] + (showsTabSidebar ? [downloadsTab] : []) + (showsRequestsTab ? [requestsTab] : []) + (showsServerGroup ? [crucibleServerGroup()] : [])
         customizationIdentifier = "com.guitaripod.crucible.tabs"
         updateTabsForWidth()
         if #available(iOS 26.0, *) {
@@ -575,6 +580,7 @@ final class TabBarController: UITabBarController {
         case .search: activateSearch()
         case .downloads: openDownloads()
         case .liveTV: _ = openLiveTV()
+        case .requests: front.pushViewController(SeerrRequestsViewController(api: api), animated: true)
         case .allLibraries: select(.library)
         case .library(let id): showLibrary(id)
         case .you(let shortcut): front.pushViewController(shortcut.makeScreen(api: api), animated: true)

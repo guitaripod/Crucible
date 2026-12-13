@@ -65,36 +65,12 @@ enum WebCards {
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
-    /// The card of a Short on a shelf: upright, nine by sixteen, a third wider than a poster, its title on two lines.
+    /// The card of a Short on a shelf: upright, nine by sixteen, as wide as a poster, its title on two lines.
     static var shortStyle: CardStyle {
         var style = CardStyle.poster
-        style.itemWidth = (style.itemWidth * 1.3).rounded()
         style.artworkSize = Size(width: style.itemWidth, height: (style.itemWidth * 16 / 9).rounded())
         style.titleLines = 2
         style.scrimsArtwork = true
-        return style
-    }
-
-    /// The YouTube page's lead rows: thumbnails 2.6 times an episode's width, so about five fill a 4K screen and each
-    /// sells itself, with why it was picked above the title.
-    static var spotlightStyle: CardStyle {
-        var style = scaled(.episode, by: 2.6)
-        style.showsEyebrow = true
-        return style
-    }
-
-    /// The YouTube page's other video rows: thumbnails 1.6 times an episode's width, title on two lines, no eyebrow.
-    static var videoStyle: CardStyle {
-        var style = scaled(.episode, by: 1.6)
-        style.showsEyebrow = false
-        return style
-    }
-
-    /// `base` with its artwork and width grown by `factor`.
-    private static func scaled(_ base: CardStyle, by factor: Float) -> CardStyle {
-        var style = base
-        style.itemWidth = (base.itemWidth * factor).rounded()
-        style.artworkSize = Size(width: style.itemWidth, height: (base.artworkSize.height * factor).rounded())
         return style
     }
 

@@ -101,6 +101,7 @@ final class RootView: View, WindowRestoration.Restorable {
 
     /// The Discover destination's name among the tabs.
     static let discoverID = "discover"
+    static let requestsID = SidebarOutline.Destination.requests.identifier
 
     /// Live TV's name among the tabs.
     static let liveID = "livetv"
@@ -147,7 +148,11 @@ final class RootView: View, WindowRestoration.Restorable {
                   symbol: "sparkles", tint: Brand.trakt),
             .init(id: "search", title: String(localized: "Search"), symbol: "magnifyingglass"),
         ]
-        var sections = [SidebarView.Section(items: top)]
+        var places = top
+        if SeerrAccount.shared.isConnected {
+            places.append(.init(id: Self.requestsID, title: SeerrCopy.requests, symbol: "tray.full", tint: Brand.seerr))
+        }
+        var sections = [SidebarView.Section(items: places)]
         if !libraries.isEmpty { sections.append(.init(title: String(localized: "Libraries"), items: libraries)) }
         if Self.showsLiveTV {
             sections.append(.init(title: LiveTVCopy.title, items: [.init(id: Self.liveID, title: LiveTVCopy.guide, symbol: "antenna.radiowaves.left.and.right", tint: Brand.live)]))
@@ -175,6 +180,7 @@ final class RootView: View, WindowRestoration.Restorable {
         notificationObservers.append(NotificationCenter.default.addObserver(forName: .companionChanged, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.applySidebarSections() }
         })
+        _ = SeerrAccount.shared.observe { [weak self] in self?.applySidebarSections() }
         installSidebarFooter()
     }
 
@@ -310,6 +316,8 @@ final class RootView: View, WindowRestoration.Restorable {
             screen = DiscoverScreen(api: payload.api)
         } else if id == "search" {
             screen = SearchScreen(api: payload.api)
+        } else if id == Self.requestsID {
+            screen = SeerrRequestsScreen(api: payload.api)
         } else if let shortcut = YouShortcut(identifier: id) {
             screen = shortcut.makeScreen(api: payload.api)
         } else if id == Self.serverID {

@@ -14,6 +14,12 @@ struct SidebarOutlineTests {
         #expect(outline.sections[2].rows.map(\.destination) == YouShortcut.allCases.map { .you($0) } + [.settings])
     }
 
+    @Test func aConnectedSeerrAddsItsRequestQueueAfterDownloads() {
+        let outline = SidebarOutline(.init(libraries: libraries, showsRequests: true))
+        #expect(outline.sections[0].rows.map(\.destination) == [.home, .discover, .search, .downloads, .requests])
+        #expect(outline.row("seerr.requests")?.brand == .seerr)
+    }
+
     @Test func aServerWithoutLibrariesKeepsOneLibraryRow() {
         let outline = SidebarOutline(.init())
         #expect(outline.sections.map(\.kind) == [.places, .you])
