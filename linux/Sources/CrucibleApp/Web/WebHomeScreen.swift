@@ -28,6 +28,11 @@ final class WebHomeScreen: ScreenView, Reloadable {
     private let undoChips = ChipRowView()
     private let preview = WebFeedPreview()
     private let state = StateView()
+    private let playButton = ButtonView(style: .primary, title: String(localized: "Play"), symbol: "play.fill")
+    private let laterButton = ButtonView(style: .glass, title: WebCopy.watchLater, symbol: "clock")
+    private let detailsButton = ButtonView(style: .glass, title: String(localized: "Details"), symbol: "info.circle")
+    private var actionButtons: [ButtonView] { [playButton, laterButton, detailsButton] }
+    private var actionsTop: Float = 0
     private var shelves: [Row: ShelfView] = [:]
     private var entries: [String: WebEntry] = [:]
     private var reasons: [String: String] = [:]
@@ -50,6 +55,10 @@ final class WebHomeScreen: ScreenView, Reloadable {
     override init(frame: Rect = .zero) {
         super.init(frame: frame)
         [backdrop, hero, page, topEdge, state].forEach(addSubview)
+        actionButtons.forEach { insertSubview($0, below: topEdge) }
+        playButton.onPress = { [weak self] in self?.playFeatured() }
+        laterButton.onPress = { [weak self] in self?.toggleFeaturedLater() }
+        detailsButton.onPress = { [weak self] in self?.openFeatured() }
         state.isHidden = true
         page.onScroll = { [weak self] offset in self?.scrolled(offset) }
         chips.onSelect = { [weak self] chip in self?.choose(chip.id) }
@@ -361,6 +370,7 @@ final class WebHomeScreen: ScreenView, Reloadable {
         page.setSections(sections)
         hero.isHidden = isNew
         backdrop.isHidden = isNew
+        placeActions(offset: page.offset)
         if featuredID.map({ entries[$0] == nil }) ?? true || window?.focusedView?.isDescendant(of: page) != true {
             featureDefault()
         } else if let featuredID {
@@ -418,8 +428,10 @@ final class WebHomeScreen: ScreenView, Reloadable {
         featuredID = id
         let watch = WebService.shared.library.watch(of: entry.id)
         hero.configure(HeroInfo(eyebrow: reasons[id] ?? nil, title: entry.title, metaParts: Self.meta(entry, watch: watch),
-                                synopsis: Self.synopsis(entry.summary), progress: watch.flatMap { $0.isFinished ? nil : $0.progress }),
+                                synopsis: Self.synopsis(entry.summary), progress: watch.flatMap { $0.isFinished ? nil : $0.progress },
+                                titleStyle: .title1),
                        animated: animated)
+        updateActions(entry, watch: watch)
         backdrop.show(Self.backdropSource(entry), immediate: !animated)
         if rests { restPreview(on: id) }
     }
@@ -491,6 +503,7 @@ final class WebHomeScreen: ScreenView, Reloadable {
 
     private func scrolled(_ offset: Float) {
         hero.translation = Point(x: 0, y: -offset)
+        placeActions(offset: offset)
         backdrop.dimming = min(max(offset / max(heroRoom.height * 0.8, 1), 0), 1)
         topEdge.alpha = min(max(offset / Theme.current.metrics.tv(160), 0), 1)
         rootView?.contentScrolled(offset: offset)
@@ -505,6 +518,66 @@ final class WebHomeScreen: ScreenView, Reloadable {
         let moving = preview.advance(dt)
         backdrop.livePictureOpacity = preview.opacity.value
         return moving
+    }
+
+    // MARK: The hero's buttons
+
+    /// Play (Resume for a begun video, Watch Live for a broadcast), Watch Later or Saved, and Details, for the featured video.
+    private func updateActions(_ entry: WebEntry, watch: WebWatch?) {
+        if entry.isLive {
+            playButton.title = String(localized: "Watch Live")
+        } else if let watch, !watch.isFinished, watch.position >= WebLibrary.worthResuming {
+            playButton.title = String(localized: "Resume")
+        } else {
+            playButton.title = String(localized: "Play")
+        }
+        let saved = WebService.shared.library.watchLater.contains { $0.id == entry.id }
+        laterButton.title = saved ? String(localized: "Saved") : WebCopy.watchLater
+        laterButton.symbol = saved ? "checkmark" : "clock"
+        laterButton.spokenTitle = saved ? String(localized: "Remove from Watch Later") : nil
+        playButton.isEnabled = entry.kind == .video
+        laterButton.isEnabled = entry.kind == .video
+        setNeedsLayout()
+    }
+
+    /// The buttons in a line under the hero's text, moving up with it as the page scrolls.
+    private func placeActions(offset: Float) {
+        let metrics = Theme.current.metrics
+        var x = metrics.sideMargin
+        for button in actionButtons {
+            let size = button.sizeThatFits(Size(width: 600, height: 200))
+            button.frame = Rect(x: x, y: actionsTop - offset, width: size.width, height: size.height)
+            x += size.width + metrics.gutter * 0.6
+        }
+        let fade = 1 - min(max(offset / max(heroRoom.height * 0.4, 1), 0), 1)
+        for button in actionButtons {
+            button.alpha = fade
+            button.isHidden = hero.isHidden || fade < 0.05
+        }
+    }
+
+    private var featuredEntry: WebEntry? { featuredID.flatMap { entries[$0] } }
+
+    private func playFeatured() {
+        guard let entry = featuredEntry, entry.kind == .video else { return }
+        let row = Row.allCases.first { row in rows[row]?.contains { $0.id == entry.id } == true }
+        WebActions.play(entry, queue: row.map { queue(after: entry, in: $0) } ?? [], from: self)
+    }
+
+    private func toggleFeaturedLater() {
+        guard let entry = featuredEntry else { return }
+        let library = WebService.shared.library
+        if library.watchLater.contains(where: { $0.id == entry.id }) {
+            library.removeFromWatchLater(entry.id)
+        } else {
+            library.saveForLater(entry)
+        }
+        updateActions(entry, watch: library.watch(of: entry.id))
+    }
+
+    private func openFeatured() {
+        guard let entry = featuredEntry else { return }
+        WebActions.open(entry, from: self)
     }
 
     // MARK: Chips and menus
@@ -581,10 +654,15 @@ final class WebHomeScreen: ScreenView, Reloadable {
         page.frame = bounds
         state.frame = bounds
         topEdge.frame = Rect(x: 0, y: 0, width: bounds.width, height: SoftTopEdgeView.height)
-        let heroHeight = max(metrics.heroHeight, min(frame.height * 0.52, frame.width * 0.3))
+        let heroHeight = max(metrics.heroHeight, min(frame.height * 0.6, frame.width * 0.34))
         heroRoom.height = heroHeight
+        let buttonHeight = playButton.sizeThatFits(Size(width: 600, height: 200)).height
+        let actionsGap = metrics.heroBlockSpacing * 2
+        actionsTop = heroHeight - metrics.heroBottomClearance - buttonHeight
+        hero.textColumn = min((frame.width - metrics.sideMargin * 2) * 0.55, metrics.tv(1500))
         hero.frame = Rect(x: metrics.sideMargin, y: metrics.heroTopClearance, width: frame.width - metrics.sideMargin * 2,
-                          height: heroHeight - metrics.heroTopClearance - metrics.heroBottomClearance)
+                          height: actionsTop - actionsGap - metrics.heroTopClearance)
+        placeActions(offset: page.offset)
         page.topInset = heading.superview === page ? metrics.tabBarClearance : 0
         page.setNeedsLayout()
         if preview.entry == nil, let featuredID, window != nil, page.offset <= 0 { restPreview(on: featuredID) }

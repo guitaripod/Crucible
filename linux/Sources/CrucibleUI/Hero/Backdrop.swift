@@ -185,6 +185,9 @@ public final class HeroInfoView: View, TextSelecting {
 
     /// The eyebrow's colour, which a feature with its own identity sets (Discover uses Trakt's on-art purple); nil keeps
     /// the app's accent.
+    /// How wide the text may run; nil keeps the theme's hero column.
+    public var textColumn: Float? { didSet { if textColumn != oldValue { setNeedsDisplay() } } }
+
     public var eyebrowColor: Color? {
         didSet { if eyebrowColor != oldValue { setNeedsDisplay() } }
     }
@@ -272,7 +275,7 @@ public final class HeroInfoView: View, TextSelecting {
         let type = theme.type
         let palette = theme.palette
         let metrics = theme.metrics
-        let width = min(columnWidth ?? frame.width, metrics.heroTextColumn)
+        let width = min(columnWidth ?? frame.width, textColumn ?? metrics.heroTextColumn)
         let spacing = metrics.heroBlockSpacing
         var result: [Block] = []
         if let eyebrow = info.eyebrow, !eyebrow.isEmpty {
@@ -370,7 +373,7 @@ public final class HeroInfoView: View, TextSelecting {
     private func drawMeta(_ layout: TextLayout?, ratings: [(HeroRating.Mark?, TextLayout)], font: Font, at y: Float, context: inout DrawContext) {
         guard let scale = window?.scale else { return }
         let palette = Theme.current.palette
-        let column = min(frame.width, Theme.current.metrics.heroTextColumn)
+        let column = min(frame.width, textColumn ?? Theme.current.metrics.heroTextColumn)
         let separator = TextLayout("  ·  ", font: font, scale: scale)
         let capHeight = font.size * 0.727
         var x: Float = 0
