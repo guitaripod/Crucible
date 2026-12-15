@@ -18,9 +18,11 @@ final class TVYouViewController: TVSettingsScaffold {
         static let history = "you.history"
         static let statistics = "you.statistics"
         static let pro = "you.pro"
+        static let searchSettings = "you.searchSettings"
         static let playback = "you.playback"
         static let remote = "you.remote"
         static let homeRows = "you.homeRows"
+        static let appearance = "you.appearance"
         static let privacy = "you.privacy"
         static let translation = "you.translation"
         static let libraries = "you.libraries"
@@ -113,9 +115,11 @@ final class TVYouViewController: TVSettingsScaffold {
         case RowID.history: push(TVScreens.history(env))
         case RowID.statistics: push(TVScreens.statistics(env))
         case RowID.pro: openPro()
+        case RowID.searchSettings: push(TVSettingsSearchViewController(env: env))
         case RowID.playback: push(TVScreens.settings(env, page: .playback))
         case RowID.remote: push(TVScreens.settings(env, page: .remote))
         case RowID.homeRows: push(TVScreens.settings(env, page: .homeRows))
+        case RowID.appearance: push(TVScreens.settings(env, page: .appearance))
         case RowID.privacy: push(TVScreens.settings(env, page: .privacy))
         case RowID.translation: push(TVScreens.settings(env, page: .translation))
         case RowID.libraries: push(TVScreens.settings(env, page: .libraries))
@@ -230,9 +234,11 @@ final class TVYouViewController: TVSettingsScaffold {
             TVRowItem(id: RowID.playlists, title: String(localized: "Playlists"), symbol: "list.bullet.rectangle", accessory: .chevron),
             TVRowItem(id: RowID.watchlist, title: WatchlistService.title, value: watchlistNews, symbol: "bookmark", accessory: .chevron),
             TVRowItem(id: RowID.activity, title: ServerActivity.title, symbol: "dot.radiowaves.left.and.right", accessory: .chevron),
+            TVRowItem(id: RowID.searchSettings, title: String(localized: "Search Settings", comment: "Placeholder of the Settings search field"), symbol: "magnifyingglass", accessory: .chevron),
             TVRowItem(id: RowID.playback, title: SettingsCategory.playback.title(on: .tv), value: SettingsCatalog.summary(of: .playback, on: .tv), symbol: SettingsCategory.playback.symbol, accessory: .chevron),
             TVRowItem(id: RowID.remote, title: SettingsCategory.controls.title(on: .tv), symbol: "appletvremote.gen4", accessory: .chevron),
             TVRowItem(id: RowID.homeRows, title: SettingsCatalog.title(.homeRows), value: String(localized: "\(HomeLayout.visibleRows().count) rows", comment: "How many Home rows are on, e.g. 5 rows"), symbol: SettingsCatalog.symbol(.homeRows), accessory: .chevron),
+            TVRowItem(id: RowID.appearance, title: SettingsCategory.appearance.title(on: .tv), value: SettingsCatalog.summary(of: .appearance, on: .tv), symbol: SettingsCategory.appearance.symbol, accessory: .chevron),
             TVRowItem(id: RowID.libraries, title: String(localized: "Libraries"), value: LibrariesSettings.summary, symbol: "rectangle.stack", accessory: .chevron),
             TVRowItem(id: RowID.server, title: String(localized: "Server & Connection"), value: state.routeSummary, symbol: "server.rack", accessory: .chevron),
             TVRowItem(id: RowID.crucibleServer, title: CompanionCopy.title, value: CompanionStore.current()?.name ?? CompanionCopy.notSetUp, symbol: SettingsCatalog.symbol(.crucibleServer), accessory: .chevron),

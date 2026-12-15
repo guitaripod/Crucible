@@ -32,18 +32,24 @@ extension TVScreens {
         }
         grid.contextMenu = { [weak grid] entry in
             guard let guid = entry.guid, let grid else { return nil }
-            return UIMenu(children: [
-                UIAction(title: WatchlistService.remove, image: UIImage(systemName: "bookmark.slash"), attributes: .destructive) { _ in
-                    Task { @MainActor in
-                        do {
-                            try await WatchlistService.remove(guid: guid, token: token)
-                            grid.reload()
-                        } catch {
-                            grid.presentAlert(title: String(localized: "Couldn\u{2019}t Update"), message: error.localizedDescription)
-                        }
+            var children: [UIMenuElement] = []
+            if SeerrAccount.shared.isConnected {
+                children.append(UIAction(title: SeerrCopy.request, image: UIImage(systemName: "plus.circle")) { [weak grid] _ in
+                    guard let grid else { return }
+                    TVSeerrRequestViewController.open(entry, env: env, isOnServer: false, from: grid)
+                })
+            }
+            children.append(UIAction(title: WatchlistService.remove, image: UIImage(systemName: "bookmark.slash"), attributes: .destructive) { _ in
+                Task { @MainActor in
+                    do {
+                        try await WatchlistService.remove(guid: guid, token: token)
+                        grid.reload()
+                    } catch {
+                        grid.presentAlert(title: String(localized: "Couldn\u{2019}t Update"), message: error.localizedDescription)
                     }
-                },
-            ])
+                }
+            })
+            return UIMenu(children: children)
         }
         return grid
     }

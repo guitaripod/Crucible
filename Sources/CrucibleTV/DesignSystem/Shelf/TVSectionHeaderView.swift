@@ -14,12 +14,14 @@ struct TVSectionHeader: Hashable {
     var secondaryText: String?
     var seeAllAction: (@MainActor () -> Void)?
     var choice: Choice?
+    var usesTraktAccent = false
 
-    init(title: String, secondaryText: String? = nil, seeAllAction: (@MainActor () -> Void)? = nil, choice: Choice? = nil) {
+    init(title: String, secondaryText: String? = nil, seeAllAction: (@MainActor () -> Void)? = nil, choice: Choice? = nil, usesTraktAccent: Bool = false) {
         self.title = title
         self.secondaryText = secondaryText
         self.seeAllAction = seeAllAction
         self.choice = choice
+        self.usesTraktAccent = usesTraktAccent
     }
 
     static func == (lhs: TVSectionHeader, rhs: TVSectionHeader) -> Bool {
@@ -93,6 +95,11 @@ final class TVSectionHeaderView: UICollectionReusableView {
         secondaryLabel.text = header?.secondaryText
         secondaryLabel.isHidden = (header?.secondaryText ?? "").isEmpty
         seeAllButton.isHidden = header?.seeAllAction == nil
+        if let header {
+            var configuration = TVButton.configuration(.plain, title: String(localized: "See All"), symbol: "chevron.right", symbolTrailing: true)
+            if header.usesTraktAccent { configuration.baseForegroundColor = TVColor.traktText }
+            seeAllButton.configuration = configuration
+        }
         if let identifier = seeAllActionIdentifier {
             seeAllButton.removeAction(identifiedBy: identifier, for: .primaryActionTriggered)
             seeAllActionIdentifier = nil

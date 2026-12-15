@@ -98,7 +98,7 @@ final class TVDetailPersonCell: UICollectionViewCell {
         roleLabel.isHidden = (person.role ?? "").isEmpty
         accessibilityLabel = [person.name, person.role].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
         accessibilityTraits = person.isOpenable ? .button : .staticText
-        accessibilityHint = person.isOpenable ? String(localized: "Shows their titles in your libraries") : nil
+        accessibilityHint = person.isOpenable ? String(localized: "Opens details") : nil
 
         let hasPhoto = !(person.photoPath ?? "").isEmpty
         photo.isHidden = !hasPhoto

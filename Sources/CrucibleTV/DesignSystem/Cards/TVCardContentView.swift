@@ -34,6 +34,10 @@ final class TVCardContentView: UIView, UIContentView {
     private let unwatchedDot = UIView()
     private let watchedBadge = UIImageView()
     private let badgeLabel = TVBadgeLabel()
+    private let ratingLabel = TVBadgeLabel()
+    private let rankLabel = UILabel()
+    private var badgeLeading: NSLayoutConstraint!
+    private var badgeTrailing: NSLayoutConstraint!
 
     init(configuration: TVCardConfiguration) {
         self.configuration = configuration
@@ -143,6 +147,23 @@ final class TVCardContentView: UIView, UIContentView {
         badgeLabel.translatesAutoresizingMaskIntoConstraints = false
         overlay.addSubview(badgeLabel)
 
+        ratingLabel.tint = .neutral
+        ratingLabel.translatesAutoresizingMaskIntoConstraints = false
+        overlay.addSubview(ratingLabel)
+
+        rankLabel.font = UIFont.systemFont(ofSize: 44, weight: .heavy).withSystemDesign(.rounded)
+        rankLabel.textColor = .white
+        rankLabel.layer.shadowColor = UIColor(hex: 0x6438D0).cgColor
+        rankLabel.layer.shadowOpacity = 0.95
+        rankLabel.layer.shadowRadius = 3
+        rankLabel.layer.shadowOffset = .zero
+        rankLabel.isAccessibilityElement = false
+        rankLabel.translatesAutoresizingMaskIntoConstraints = false
+        overlay.addSubview(rankLabel)
+
+        badgeLeading = badgeLabel.leadingAnchor.constraint(equalTo: overlay.leadingAnchor, constant: inset)
+        badgeTrailing = badgeLabel.trailingAnchor.constraint(equalTo: overlay.trailingAnchor, constant: -inset)
+
         NSLayoutConstraint.activate([
             scrim.leadingAnchor.constraint(equalTo: overlay.leadingAnchor),
             scrim.trailingAnchor.constraint(equalTo: overlay.trailingAnchor),
@@ -164,8 +185,16 @@ final class TVCardContentView: UIView, UIContentView {
             watchedBadge.heightAnchor.constraint(equalToConstant: TVMetrics.Card.checkDiameter),
 
             badgeLabel.topAnchor.constraint(equalTo: overlay.topAnchor, constant: inset),
-            badgeLabel.leadingAnchor.constraint(equalTo: overlay.leadingAnchor, constant: inset),
+            badgeLeading,
             badgeLabel.trailingAnchor.constraint(lessThanOrEqualTo: overlay.trailingAnchor, constant: -inset),
+
+            ratingLabel.leadingAnchor.constraint(equalTo: overlay.leadingAnchor, constant: inset),
+            ratingLabel.bottomAnchor.constraint(equalTo: overlay.bottomAnchor, constant: -inset),
+            ratingLabel.trailingAnchor.constraint(lessThanOrEqualTo: overlay.trailingAnchor, constant: -inset),
+
+            rankLabel.topAnchor.constraint(equalTo: overlay.topAnchor, constant: inset),
+            rankLabel.leadingAnchor.constraint(equalTo: overlay.leadingAnchor, constant: inset),
+            rankLabel.trailingAnchor.constraint(lessThanOrEqualTo: overlay.trailingAnchor, constant: -inset),
         ])
     }
 
@@ -188,7 +217,15 @@ final class TVCardContentView: UIView, UIContentView {
         unwatchedDot.isHidden = !(item.isUnwatched && !showsProgress && !item.isWatched)
         watchedBadge.isHidden = !item.isWatched || showsProgress
         badgeLabel.text = item.badgeText
+        badgeLabel.tint = item.badgeTint
         badgeLabel.isHidden = (item.badgeText ?? "").isEmpty
+        let trailing = item.badgeTrailing || item.rankText != nil
+        badgeLeading.isActive = !trailing
+        badgeTrailing.isActive = trailing
+        rankLabel.text = item.rankText
+        rankLabel.isHidden = (item.rankText ?? "").isEmpty
+        ratingLabel.text = item.ratingText
+        ratingLabel.isHidden = (item.ratingText ?? "").isEmpty
 
         if let url = item.artworkURL {
             artwork.setArtwork(url: url, placeholderSymbol: item.placeholderSymbol)

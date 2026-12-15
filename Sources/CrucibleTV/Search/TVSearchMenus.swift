@@ -12,7 +12,8 @@ enum TVSearchMenus {
         playFromBeginning: @escaping @MainActor () -> Void,
         openDetails: @escaping @MainActor () -> Void,
         goToShow: @escaping @MainActor (String) -> Void,
-        setWatched: @escaping @MainActor (Bool) -> Void
+        setWatched: @escaping @MainActor (Bool) -> Void,
+        watchlist: UIMenuElement? = nil
     ) -> UIMenu? {
         var groups = [UIMenuElement]()
         if SearchItemActions.isPlayable(item) {
@@ -33,6 +34,9 @@ enum TVSearchMenus {
             details.append(UIAction(title: String(localized: "Go to Show"), image: UIImage(systemName: "tv")) { _ in goToShow(showKey) })
         }
         groups.append(UIMenu(title: "", options: .displayInline, children: details))
+        if let watchlist {
+            groups.append(UIMenu(title: "", options: .displayInline, children: [watchlist]))
+        }
         groups.append(UIMenu(title: String(localized: "Watched"), image: UIImage(systemName: "eye"), children: [
             UIAction(title: String(localized: "Mark Watched"), image: UIImage(systemName: "checkmark.circle"), state: watched ? .on : .off) { _ in
                 setWatched(true)

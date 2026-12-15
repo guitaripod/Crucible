@@ -19,7 +19,9 @@ final class LibraryTests: TVTestCase {
         TVTest.settle(1.5)
         let titles = app.tabBars.firstMatch.buttons.allElementsBoundByIndex.map(\.label)
         TVTest.capture("01-tab-bar-with-a-library-hidden-from-home", in: self)
-        XCTAssertTrue(titles.contains("Documentaries"), "a library Plex hides from Home keeps its tab, tabs are \(titles)")
+        XCTAssertTrue(titles.contains("More"), "overflow libraries live behind More, tabs are \(titles)")
+        AppNavigation.selectTab("More", in: app)
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "tv.more.library.3").firstMatch.waitForExistence(timeout: 20), "a library Plex hides from Home stays in More")
     }
 
     func testMovieLibraryLoadedFiltersAndMenus() {
@@ -289,7 +291,7 @@ final class LibraryTests: TVTestCase {
     }
 
     func testFailedLoadOffersTryAgain() {
-        let app = openTab("Documentaries", mock: ["MOCK_FAIL_SECTIONS": "3"])
+        let app = openTab("Movies", mock: ["MOCK_FAIL_SECTIONS": "1"])
         let retry = app.buttons["Try Again"]
         XCTAssertTrue(retry.waitForExistence(timeout: 20), "a failed first page should show the error state")
         enterContent(app)
@@ -303,6 +305,13 @@ final class LibraryTests: TVTestCase {
         let tile = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'tv.more.library.'")).firstMatch
         XCTAssertTrue(tile.waitForExistence(timeout: 20), "More should list the libraries that did not fit the tab bar")
         enterContent(app)
+        let anime = app.descendants(matching: .any).matching(identifier: "tv.more.library.4").firstMatch
+        XCTAssertTrue(anime.waitForExistence(timeout: 15), "More has no Anime tile")
+        for _ in 0..<4 where AppNavigation.focusedIdentifier(app) != "tv.more.library.4" {
+            TVTest.remote.press(.right)
+            TVTest.settle(0.3)
+        }
+        XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "tv.more.library.4", timeout: 10))
         TVTest.settle(2.0)
         TVTest.capture("21-more-tiles", in: self)
         TVTest.remote.press(.select)

@@ -7,6 +7,7 @@ struct TVChipItem: Hashable, Sendable {
     var isSelected: Bool
     /// Drawn faint while not selected, for something listed that is not there, such as a season the server lacks.
     var isDimmed = false
+    var isTrakt = false
     var accessibilityLabel: String?
     var accessibilityHint: String?
 
@@ -16,6 +17,7 @@ struct TVChipItem: Hashable, Sendable {
         symbol: String? = nil,
         isSelected: Bool = false,
         isDimmed: Bool = false,
+        isTrakt: Bool = false,
         accessibilityLabel: String? = nil,
         accessibilityHint: String? = nil
     ) {
@@ -24,6 +26,7 @@ struct TVChipItem: Hashable, Sendable {
         self.symbol = symbol
         self.isSelected = isSelected
         self.isDimmed = isDimmed
+        self.isTrakt = isTrakt
         self.accessibilityLabel = accessibilityLabel
         self.accessibilityHint = accessibilityHint
     }
@@ -32,7 +35,7 @@ struct TVChipItem: Hashable, Sendable {
 /// A chip in a `TVShelf.chips` row. The chip is a real `UIButton`, so it gets the system focus and
 /// press behaviour; the cell itself is not focusable. Selection is explicit (press), never focus.
 final class TVChipCell: UICollectionViewCell {
-    private let button = UIButton(type: .system)
+    private let button = TVTraktButton(type: .system)
     private var item: TVChipItem?
     private var onSelect: (@MainActor (TVChipItem) -> Void)?
     private var actionIdentifier: UIAction.Identifier?
@@ -75,7 +78,13 @@ final class TVChipCell: UICollectionViewCell {
         self.item = item
         self.onSelect = onSelect
         button.menu = menu?(item)
-        button.configuration = TVButton.configuration(.chip(selected: item.isSelected), title: item.title, symbol: item.symbol)
+        let style: TVButton.Style = item.isTrakt ? .traktChip(selected: item.isSelected) : .chip(selected: item.isSelected)
+        button.configuration = TVButton.configuration(style, title: item.title, symbol: item.symbol)
+        if item.isTrakt, item.isSelected {
+            TVButton.applyTraktHighlight(to: button)
+        } else {
+            TVButton.clearTraktHighlight(on: button)
+        }
         button.alpha = item.isDimmed && !item.isSelected ? 0.5 : 1
         button.accessibilityLabel = item.accessibilityLabel ?? item.title
         button.accessibilityHint = item.accessibilityHint

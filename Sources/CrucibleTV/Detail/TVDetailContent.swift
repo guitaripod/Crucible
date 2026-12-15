@@ -115,6 +115,48 @@ enum TVDetailMapping {
         }
     }
 
+    /// The merged related rail: server titles keep their Plex cards, Trakt titles wear the availability badge and score.
+    static func related(
+        _ titles: [RelatedTitle],
+        availability: (DiscoveryItem) -> DiscoveryAvailability
+    ) -> [TVCardItem] {
+        titles.map { relatedCard($0, availability: availability) }
+    }
+
+    static func relatedCard(
+        _ title: RelatedTitle,
+        availability: (DiscoveryItem) -> DiscoveryAvailability
+    ) -> TVCardItem {
+        switch title.source {
+        case .server:
+            let card = title.card
+            return TVCardItem(
+                id: title.cardID,
+                artworkPath: card.posterPath,
+                title: card.title,
+                subtitle: card.subtitle,
+                progress: card.progress,
+                isUnwatched: card.isUnwatched,
+                placeholderSymbol: card.isShow ? "tv" : "film"
+            )
+        case .trakt(let item):
+            let card = title.card
+            let state = availability(item)
+            var cardItem = TVCardItem(
+                id: title.cardID,
+                title: card.title,
+                subtitle: card.subtitle,
+                badgeText: DiscoveryCopy.badge(state),
+                placeholderSymbol: item.kind == .show ? "tv" : "film"
+            )
+            cardItem.artworkURL = card.posterURL ?? item.posterURL ?? item.backdropURL
+            cardItem.badgeTint = state.isOnServer ? .gold : .trakt
+            cardItem.badgeTrailing = true
+            cardItem.ratingText = DiscoveryCopy.rating(item.rating)
+            return cardItem
+        }
+    }
+
     private static func eyebrow(for marker: EpisodeStatus.Marker) -> String? {
         switch marker {
         case .inProgress: String(localized: "Continue", comment: "Action title that resumes a partly watched item")

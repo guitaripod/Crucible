@@ -11,10 +11,10 @@ final class TourTests: TVTestCase {
 
     private static let tabs = [
         Tab(title: "Home", marker: AppNavigation.homeCardPrefix),
+        Tab(title: "Discover", marker: ""),
         Tab(title: "Movies", marker: "tv.chip.all"),
-        Tab(title: "TV Shows", marker: "tv.chip.all"),
-        Tab(title: "Documentaries", marker: "tv.chip.all"),
         Tab(title: "More", marker: "tv.more.library."),
+        Tab(title: "Live TV", marker: "livetv."),
         Tab(title: "Search", marker: ""),
         Tab(title: "You", marker: "you.history"),
     ]
@@ -40,6 +40,12 @@ final class TourTests: TVTestCase {
     private func waitForMarker(_ tab: Tab, in app: XCUIApplication) -> Bool {
         if tab.title == "Search" {
             return app.searchFields.firstMatch.waitForExistence(timeout: 20)
+        }
+        if tab.title == "Discover" {
+            return app.buttons["Connect Trakt"].waitForExistence(timeout: 30)
+        }
+        if tab.title == "Live TV" {
+            return app.staticTexts["Live TV"].waitForExistence(timeout: 30)
         }
         if tab.marker.hasSuffix(".") {
             return AppNavigation.firstElement(app, prefix: tab.marker).waitForExistence(timeout: 30)

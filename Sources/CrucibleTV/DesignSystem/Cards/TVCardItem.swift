@@ -2,6 +2,10 @@ import UIKit
 
 /// View data for every card in the family. Screens map their Plex models onto it; the cells never
 /// see a model, so the same card works for movies, episodes, people, genres and libraries.
+enum TVBadgeTint: String, Hashable, Sendable {
+    case neutral, trakt, gold, ok
+}
+
 struct TVCardItem: Hashable, Sendable {
     var id: String
     var artworkPath: String?
@@ -14,6 +18,13 @@ struct TVCardItem: Hashable, Sendable {
     var isWatched = false
     var isDimmed = false
     var badgeText: String?
+    var badgeTint: TVBadgeTint?
+    /// Draws the availability badge on the art's top-right corner, leaving the top-left for a chart rank.
+    var badgeTrailing = false
+    /// A chart place drawn large in purple over the front of a Discover card.
+    var rankText: String?
+    /// A Trakt score pill in the art's bottom-left corner.
+    var ratingText: String?
     var placeholderSymbol = "film"
     var accessibilityHint: String?
     var highlight: String?
@@ -57,7 +68,7 @@ struct TVCardItem: Hashable, Sendable {
     var hasProgress: Bool { (progress ?? 0) > 0 && (progress ?? 0) < 1 }
 
     var spokenLabel: String {
-        [eyebrow, title, subtitle, detail].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
+        [eyebrow, rankText, title, subtitle, detail, ratingText, badgeText].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
     var spokenValue: String? {

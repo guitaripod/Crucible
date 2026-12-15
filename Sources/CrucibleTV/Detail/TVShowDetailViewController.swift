@@ -26,7 +26,9 @@ final class TVShowDetailViewController: TVDetailViewController {
     private var viewerPickedSeason = false
     private var showsSkipped = false
     private var highlightsOnly = false
-    private var relatedByID: [String: PlexMetadata] = [:]
+    private var isOnWatchlist: Bool?
+    private var watchlistPending = false
+    private lazy var watchlistSlot = makeTaskSlot()
     private lazy var rating = RatingSaver(
         api: env.api,
         ratingKey: showKey,
@@ -67,6 +69,7 @@ final class TVShowDetailViewController: TVDetailViewController {
     override func fetch() async {
         let isFirst = model == nil
         let scoresTask = isFirst ? startScores() : nil
+        let watchlistTask = isFirst && isOnWatchlist == nil ? startWatchlist() : nil
         pendingRequestTask = nil
         do {
             let loaded = try await ShowDetailLoader.load(
@@ -85,13 +88,21 @@ final class TVShowDetailViewController: TVDetailViewController {
             }
             seasonSlot.cancel()
             loadingSeasonKey = nil
+            let (kept, follow) = Self.keepingGaps(of: model, in: loaded)
+            seedRelated(for: kept.show, server: kept.related)
+            let relatedTask = startRelated(for: kept.show)
             let requestTask = pendingRequestTask
             async let settledScores = settle(scoresTask)
             async let settledRequest = settle(requestTask)
-            let (scoresIn, requestIn) = await (settledScores, settledRequest)
+            async let settledRelated = settleRelated(relatedTask)
+            async let settledWatchlist = settle(watchlistTask)
+            let (scoresIn, requestIn, relatedIn, watchlistIn) = await (settledScores, settledRequest, settledRelated, settledWatchlist)
+            guard !Task.isCancelled else { return }
             if let scoresIn { scores = scoresIn }
             if let requestIn { offersRequest = requestIn }
-            let (kept, follow) = Self.keepingGaps(of: model, in: loaded)
+            if let relatedIn { applyRelatedTitles(relatedIn) }
+            if let watchlistIn { isOnWatchlist = Self.contains(kept.show, in: watchlistIn) }
+            watchlistPending = watchlistIn == nil && watchlistTask != nil
             model = kept
             rating.loaded()
             rebuild()
@@ -99,6 +110,16 @@ final class TVShowDetailViewController: TVDetailViewController {
             loadGaps()
             if scoresIn == nil, let scoresTask { finish(scoresTask) { $0.scores = $1 } }
             if requestIn == nil, let requestTask { finish(requestTask) { $0.offersRequest = $1 } }
+            if relatedIn == nil, let relatedTask {
+                finishRelated(relatedTask) { [weak self] in self?.rebuild() }
+            }
+            if watchlistIn == nil, let watchlistTask {
+                let show = kept.show
+                finish(watchlistTask) { screen, watchlist in
+                    screen.watchlistPending = false
+                    screen.isOnWatchlist = Self.contains(show, in: watchlist)
+                }
+            }
             if !isFirst { loadRequestState() }
         } catch {
             guard !Task.isCancelled else { return }
@@ -116,7 +137,7 @@ final class TVShowDetailViewController: TVDetailViewController {
             if let episode = episodesByID[id] { play(TVPlaybackRequest(item: episode)) }
             if missingByID[id] != nil { requestMissing() }
         case .related(let id):
-            if let related = relatedByID[id] { push(.related(related)) }
+            openRelated(id)
         case .person(let id):
             if let person = person(withID: id), let model {
                 let cast = MovieDetailModel(item: model.show).castAndCrew
@@ -140,6 +161,7 @@ final class TVShowDetailViewController: TVDetailViewController {
     }
 
     override func playFocused(at indexPath: IndexPath) -> Bool {
+        if declinesRelatedPlay(itemIdentifier(at: indexPath)) { return false }
         if case .episode(let id)? = itemIdentifier(at: indexPath), let episode = episodesByID[id] {
             play(TVPlaybackRequest(item: episode))
             return true
@@ -151,6 +173,7 @@ final class TVShowDetailViewController: TVDetailViewController {
     }
 
     override func contextMenu(for item: Item) -> UIMenu? {
+        if case .related(let id) = item { return relatedContextMenu(for: id) }
         guard case .episode(let id) = item, let model, let episode = episodesByID[id] else { return nil }
         let status = model.status(for: episode)
         var children: [UIMenuElement] = [
@@ -214,9 +237,6 @@ final class TVShowDetailViewController: TVDetailViewController {
                 episodeCards.append(card)
             }
         }
-        let related = model.related
-        let relatedCards = TVDetailMapping.related(related)
-        relatedByID = Dictionary(zip(relatedCards.map(\.id), related), uniquingKeysWith: { first, _ in first })
         let episodesState: TVDetailContent.EpisodesState = model.episodesFailed ? .failed : (loadingSeasonKey == nil ? .loaded : .loading)
 
         present(TVDetailContent(
@@ -236,7 +256,7 @@ final class TVShowDetailViewController: TVDetailViewController {
             showsEpisodes: model.selectedSeason != nil || model.selectedMissingSeason != nil,
             episodesState: episodesState,
             cast: TVDetailMapping.people(MovieDetailModel(item: model.show).castAndCrew),
-            related: relatedCards
+            related: currentRelatedCards()
         ))
     }
 
@@ -338,6 +358,35 @@ final class TVShowDetailViewController: TVDetailViewController {
         return Task {
             guard let state = try? await SeerrTitles.shared.state(for: show, api: api) else { return false }
             return state.canRequest(with: SeerrAccount.shared.permissions)
+        }
+    }
+
+    private func startWatchlist() -> Task<[PlexMetadata]?, Never> {
+        let token = env.api.token
+        return Task { try? await WatchlistService.items(token: token) }
+    }
+
+    private static func contains(_ item: PlexMetadata, in watchlist: [PlexMetadata]?) -> Bool? {
+        guard let watchlist, let guid = item.guid, ["movie", "show"].contains(item.mediaType) else { return nil }
+        return WatchlistService.contains(guid: guid, in: watchlist)
+    }
+
+    private func setOnWatchlist(_ wanted: Bool, guid: String) {
+        let token = env.api.token
+        isOnWatchlist = wanted
+        rebuild()
+        watchlistSlot.run(.keepAlive) { [weak self] in
+            do {
+                if wanted {
+                    try await WatchlistService.add(guid: guid, token: token)
+                } else {
+                    try await WatchlistService.remove(guid: guid, token: token)
+                }
+            } catch {
+                self?.isOnWatchlist = !wanted
+                self?.rebuild()
+                self?.presentAlert(title: String(localized: "Couldn\u{2019}t Update"), message: error.localizedDescription)
+            }
         }
     }
 
@@ -520,6 +569,14 @@ final class TVShowDetailViewController: TVDetailViewController {
                 presentRating(title: model.show.title, rating: current) { self.rating.save($0) }
             }
         ))
+        if let onWatchlist = isOnWatchlist, let guid = model.show.guid {
+            actions.append(TVDetailAction(
+                kind: .watchlist,
+                title: onWatchlist ? WatchlistService.remove : WatchlistService.add,
+                symbol: onWatchlist ? "bookmark.slash" : "bookmark",
+                handler: { [weak self] in self?.setOnWatchlist(!onWatchlist, guid: guid) }
+            ))
+        }
         let show = model.show
         if offersRequest {
             actions.append(TVDetailAction(kind: .request, title: SeerrCopy.requestMore, symbol: "plus.rectangle.on.rectangle", handler: { [weak self] in

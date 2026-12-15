@@ -6,4 +6,9 @@ extension TVScreens {
     static func person(_ env: TVAppEnvironment, person: PlexRole, castmates: [PlexRole], fromTitle: String?) -> UIViewController {
         TVPersonViewController(env: env, seed: PersonSeed(role: person, castmates: castmates, fromTitle: fromTitle))
     }
+
+    /// A person Trakt knows: their headshot, life story and the movies and shows they are known for.
+    static func traktPerson(_ env: TVAppEnvironment, person: DiscoveryPerson) -> UIViewController {
+        TVTraktPersonViewController(env: env, person: person)
+    }
 }

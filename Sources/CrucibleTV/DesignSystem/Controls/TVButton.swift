@@ -17,6 +17,8 @@ enum TVButton {
         case glass
         case plain
         case chip(selected: Bool)
+        case traktPrimary
+        case traktChip(selected: Bool)
     }
 
     static func configuration(
@@ -107,8 +109,12 @@ enum TVButton {
         switch style {
         case .primary:
             return ember()
+        case .traktPrimary:
+            return trakt()
         case .chip(let selected):
             return selected ? ember() : Glass.glassButton { .gray() }
+        case .traktChip(let selected):
+            return selected ? trakt() : Glass.glassButton { .gray() }
         case .glass:
             return Glass.glassButton { .gray() }
         case .plain:
@@ -126,26 +132,67 @@ enum TVButton {
         return configuration
     }
 
+    private static func trakt() -> UIButton.Configuration {
+        var configuration = Glass.prominentButton { .filled() }
+        configuration.baseBackgroundColor = TVColor.trakt
+        configuration.baseForegroundColor = .white
+        return configuration
+    }
+
+    /// Keeps a filled Trakt control legible through the system focus treatment: purple with white words at rest, the
+    /// light focused pill with dark words when focused.
+    static func applyTraktHighlight(to button: UIButton) {
+        guard let button = button as? TVTraktButton else { return }
+        button.usesTraktHighlight = true
+        button.refreshTraktHighlight()
+    }
+
+    static func clearTraktHighlight(on button: UIButton) {
+        guard let button = button as? TVTraktButton else { return }
+        button.usesTraktHighlight = false
+    }
+
     static func labelFont(_ style: Style) -> UIFont {
         switch style {
-        case .primary, .glass, .plain: TVFont.control
-        case .chip: TVFont.cardTitle
+        case .primary, .glass, .plain, .traktPrimary: TVFont.control
+        case .chip, .traktChip: TVFont.cardTitle
         }
     }
 
     private static func height(_ style: Style) -> CGFloat {
         switch style {
-        case .primary, .glass: TVMetrics.Control.primaryHeight
-        case .chip: TVMetrics.Control.chipHeight
+        case .primary, .glass, .traktPrimary: TVMetrics.Control.primaryHeight
+        case .chip, .traktChip: TVMetrics.Control.chipHeight
         case .plain: TVMetrics.Control.plainHeight
         }
     }
 
     private static func horizontalInset(_ style: Style) -> CGFloat {
         switch style {
-        case .primary, .glass: TVMetrics.Control.horizontalInset
-        case .chip: TVMetrics.Control.chipHorizontalInset
+        case .primary, .glass, .traktPrimary: TVMetrics.Control.horizontalInset
+        case .chip, .traktChip: TVMetrics.Control.chipHorizontalInset
         case .plain: TVMetrics.Control.plainHorizontalInset
         }
+    }
+}
+
+
+/// A button whose label switches to dark words when the system focus turns its filled pill light, so a Trakt purple control
+/// keeps its white words at rest and stays readable under focus.
+final class TVTraktButton: UIButton {
+    var usesTraktHighlight = false
+
+    override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
+        super.didUpdateFocus(in: context, with: coordinator)
+        refreshTraktHighlight()
+    }
+
+    func refreshTraktHighlight() {
+        guard usesTraktHighlight, let existing = configuration else { return }
+        let wanted: UIColor = isFocused ? Theme.Color.onAccent : .white
+        guard existing.baseForegroundColor != wanted else { return }
+        var current = existing
+        current.baseForegroundColor = wanted
+        configuration = current
     }
 }

@@ -4,29 +4,50 @@ import MidgarCore
 import UIKit
 
 /// Request on Apple TV: a title the server does not have, or a show missing seasons, where it stands in Seerr, the seasons
-/// to ask for and the Request button. Requesting a title the server does not have also puts it on the Plex watchlist.
+/// to ask for and the Request button. Requesting a Plex title the server does not have also puts it on the Plex watchlist;
+/// requesting a Discover title can also save it to the viewer's Trakt watchlist.
 final class TVSeerrRequestViewController: TVSettingsScaffold {
     private let env: TVAppEnvironment
-    private let item: PlexMetadata
+    private let item: PlexMetadata?
+    private let discovery: DiscoveryItem?
     private let isOnServer: Bool
     private let heading: TVSettingsHeading
+    private let onChange: (@MainActor () -> Void)?
     private var state: SeerrTitleState?
     private var failure: String?
     private var selected = Set<Int>()
     private var isWorking = false
     private var addedToWatchlist = false
+    private var addedToTraktWatchlist = false
     private var hasRequested = false
+    private var traktObserver: UUID?
 
     init(env: TVAppEnvironment, item: PlexMetadata, isOnServer: Bool) {
         self.env = env
         self.item = item
+        discovery = nil
         self.isOnServer = isOnServer
+        onChange = nil
         heading = TVSettingsHeading(title: item.title)
+        super.init()
+    }
+
+    init(env: TVAppEnvironment, discovery: DiscoveryItem, onChange: (@MainActor () -> Void)? = nil) {
+        self.env = env
+        item = nil
+        self.discovery = discovery
+        isOnServer = false
+        self.onChange = onChange
+        heading = TVSettingsHeading(title: discovery.title)
         super.init()
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
+
+    deinit {
+        if let traktObserver { Task { @MainActor in TraktAccount.shared.stopObserving(traktObserver) } }
+    }
 
     /// Opens Request for `item`, or says how to set requests up when Seerr is not connected.
     static func open(_ item: PlexMetadata, env: TVAppEnvironment, isOnServer: Bool, from screen: UIViewController) {
@@ -45,11 +66,35 @@ final class TVSeerrRequestViewController: TVSettingsScaffold {
         TVNavigation.push(TVSeerrRequestViewController(env: env, item: item, isOnServer: isOnServer), from: screen)
     }
 
+    /// Opens Request for a Discover title, or says how to set requests up when Seerr is not connected.
+    static func openDiscovery(
+        _ item: DiscoveryItem,
+        env: TVAppEnvironment,
+        from screen: UIViewController,
+        onChange: (@MainActor () -> Void)? = nil
+    ) {
+        guard SeerrAccount.shared.isConnected else {
+            guard screen.presentedViewController == nil else { return }
+            let alert = UIAlertController(title: SeerrCopy.notConnectedTitle, message: SeerrCopy.notConnectedMessage, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: SeerrCopy.setUp, style: .default) { [weak screen] _ in
+                guard let screen else { return }
+                TVNavigation.push(TVSeerrSettingsViewController(env: env), from: screen)
+            })
+            alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .cancel))
+            screen.present(alert, animated: TVMotion.animationsEnabled)
+            return
+        }
+        TVNavigation.push(TVSeerrRequestViewController(env: env, discovery: item, onChange: onChange), from: screen)
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         installHeading(heading)
         render()
         load()
+        if discovery != nil {
+            traktObserver = TraktAccount.shared.observe { [weak self] in self?.render() }
+        }
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -70,7 +115,20 @@ final class TVSeerrRequestViewController: TVSettingsScaffold {
         Task { [weak self] in
             guard let self else { return }
             do {
-                guard let found = try await SeerrTitles.shared.state(for: item, api: isOnServer ? env.api : nil, refresh: refresh) else {
+                let found: SeerrTitleState?
+                if let item {
+                    found = try await SeerrTitles.shared.state(for: item, api: isOnServer ? env.api : nil, refresh: refresh)
+                } else if let discovery {
+                    guard let tmdb = await tmdbID(for: discovery) else {
+                        failure = SeerrCopy.notIdentified
+                        presentState(nil)
+                        return render()
+                    }
+                    found = try await SeerrTitles.shared.state(tmdbID: tmdb, kind: discovery.seerrKind, refresh: refresh)
+                } else {
+                    found = nil
+                }
+                guard let found else {
                     failure = SeerrCopy.notIdentified
                     presentState(nil)
                     return render()
@@ -95,22 +153,30 @@ final class TVSeerrRequestViewController: TVSettingsScaffold {
         }
     }
 
+    private func tmdbID(for item: DiscoveryItem) async -> Int? {
+        if let tmdb = item.ids.tmdb { return tmdb }
+        let hits = await SeerrTitles.shared.search(item.title, limit: 12)
+        return hits.first { hit in
+            hit.kind == item.seerrKind && (item.year == nil || hit.year == item.year)
+        }?.tmdbID
+    }
+
     private var partial: Bool { SeerrAccount.shared.connection?.partialRequests ?? true }
 
     private var showsPlay: Bool {
-        guard let state, let ratingKey = state.ratingKey, ratingKey != item.ratingKey else { return false }
+        guard let state, let ratingKey = state.ratingKey, ratingKey != item?.ratingKey else { return false }
         return state.availability == .available || state.availability == .partiallyAvailable
     }
 
     private func render() {
         var bodyParts: [String] = []
-        let year = state?.year ?? item.year
+        let year = state?.year ?? discovery?.year ?? item?.year
         if let state {
             bodyParts.append([year.map(String.init), SeerrCopy.label(state.availability), SeerrCopy.detail(state.availability)].compactMap { $0 }.joined(separator: " · "))
         } else if let year {
             bodyParts.append(String(year))
         }
-        if let overview = state?.overview ?? item.summary, !overview.isEmpty { bodyParts.append(overview) }
+        if let overview = state?.overview ?? discovery?.overview ?? item?.summary, !overview.isEmpty { bodyParts.append(overview) }
         heading.setBody(bodyParts.joined(separator: "\n\n"))
 
         var rows: [TVRowItem] = []
@@ -129,7 +195,7 @@ final class TVSeerrRequestViewController: TVSettingsScaffold {
             if hasRequested {
                 rows.append(TVRowItem(id: "seerr.request.requests", title: SeerrCopy.seeRequests, symbol: "tray.full", accessory: .chevron))
             }
-            if addedToWatchlist {
+            if addedToWatchlist, discovery == nil {
                 rows.append(TVRowItem(id: "seerr.request.watchlisted", title: SeerrCopy.alsoWatchlist, symbol: "bookmark", isStatic: true))
             }
             if state.kind == .tv, !partial, !state.requestableSeasons.isEmpty {
@@ -148,7 +214,36 @@ final class TVSeerrRequestViewController: TVSettingsScaffold {
                 ))
             }
         }
+        if discovery != nil {
+            appendTraktWatchlistRows(to: &rows)
+        }
         setRows(rows)
+    }
+
+    private func appendTraktWatchlistRows(to rows: inout [TVRowItem]) {
+        let on = String(localized: "On")
+        let off = String(localized: "Off")
+        if TraktAccount.shared.isConnected {
+            rows.append(TVRowItem(
+                id: "seerr.request.watchlist",
+                title: DiscoveryCopy.addToTraktWatchlist,
+                subtitle: DiscoveryCopy.traktWatchlistNote,
+                value: addedToTraktWatchlist ? on : off,
+                symbol: addedToTraktWatchlist ? "bookmark.fill" : "bookmark",
+                accessory: addedToTraktWatchlist ? .checkmark : .none
+            ))
+        } else {
+            rows.append(TVRowItem(
+                id: "seerr.request.watchlist",
+                title: DiscoveryCopy.addToTraktWatchlist,
+                subtitle: DiscoveryCopy.noTraktWatchlist,
+                symbol: "bookmark",
+                isStatic: true
+            ))
+        }
+        if addedToWatchlist {
+            rows.append(TVRowItem(id: "seerr.request.watchlisted", title: SeerrCopy.alsoWatchlist, symbol: "bookmark", isStatic: true))
+        }
     }
 
     private var requestTitle: String {
@@ -170,6 +265,10 @@ final class TVSeerrRequestViewController: TVSettingsScaffold {
         case "seerr.request.withdraw": withdraw()
         case "seerr.request.play": play()
         case "seerr.request.requests": TVNavigation.push(TVSeerrRequestsViewController(env: env), from: self)
+        case "seerr.request.watchlist":
+            guard discovery != nil, TraktAccount.shared.isConnected else { return }
+            addedToTraktWatchlist.toggle()
+            render()
         default:
             guard id.hasPrefix("seerr.season."), partial, let number = Int(id.dropFirst("seerr.season.".count)),
                   state?.requestableSeasons.contains(number) == true else { return }
@@ -183,6 +282,7 @@ final class TVSeerrRequestViewController: TVSettingsScaffold {
         isWorking = true
         render()
         let seasons = state.kind == .tv ? Array(selected).sorted() : nil
+        let wantsTraktWatchlist = addedToTraktWatchlist
         Task { [weak self] in
             guard let self else { return }
             do {
@@ -191,7 +291,9 @@ final class TVSeerrRequestViewController: TVSettingsScaffold {
                 hasRequested = true
                 isWorking = false
                 render()
-                if !isOnServer, let guid = item.guid {
+                if let discovery {
+                    await finishDiscoveryRequest(discovery, wantsTraktWatchlist: wantsTraktWatchlist)
+                } else if !isOnServer, let guid = item?.guid {
                     await addToWatchlist(guid)
                     render()
                 }
@@ -201,6 +303,21 @@ final class TVSeerrRequestViewController: TVSettingsScaffold {
                 presentAlert(title: SeerrCopy.connectFailed, message: error.localizedDescription)
             }
         }
+    }
+
+    private func finishDiscoveryRequest(_ discovery: DiscoveryItem, wantsTraktWatchlist: Bool) async {
+        if wantsTraktWatchlist, TraktAccount.shared.isConnected {
+            do {
+                try await DiscoveryStore.shared.setWatchlist(true, for: discovery)
+                addedToWatchlist = true
+            } catch {
+                presentAlert(title: TraktCopy.name, message: error.localizedDescription)
+            }
+        }
+        render()
+        DiscoveryAvailabilityBook.shared.invalidate(discovery)
+        await DiscoveryAvailabilityBook.shared.refresh()
+        onChange?()
     }
 
     private func addToWatchlist(_ guid: String) async {
@@ -226,6 +343,11 @@ final class TVSeerrRequestViewController: TVSettingsScaffold {
             do {
                 self.state = try await SeerrTitles.shared.withdraw(request, of: state)
                 selected = Set(self.state?.requestableSeasons ?? [])
+                if let discovery {
+                    DiscoveryAvailabilityBook.shared.invalidate(discovery)
+                    await DiscoveryAvailabilityBook.shared.refresh()
+                    onChange?()
+                }
             } catch {
                 presentAlert(title: SeerrCopy.connectFailed, message: error.localizedDescription)
             }

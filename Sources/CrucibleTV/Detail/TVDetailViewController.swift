@@ -70,6 +70,17 @@ class TVDetailViewController: TVScreenViewController {
     private lazy var loadSlot = makeTaskSlot()
     /// The title's Trakt community, once Trakt answered; the page shows it after Cast & Crew.
     private(set) var community: TraktCommunity.Snapshot?
+    /// The page's "More Like This" rail: the server's own related titles woven with Trakt's.
+    var relatedTitles: [RelatedTitle] = []
+    /// Each related card's identifier to the title it draws, so selection and the context menu find its source.
+    var relatedByID: [String: RelatedTitle] = [:]
+    /// Where each Trakt related title stands for the viewer's server, drawn on its card as an availability badge.
+    lazy var relatedAvailability = TVDiscoveryAvailabilityLoader(api: env.api)
+    lazy var relatedActions = TVHomeActions(env: env, onChange: { [weak self] in self?.reload() })
+    var relatedTask: Task<[RelatedTitle]?, Never>?
+    lazy var relatedSlot = makeTaskSlot()
+    /// Removed in deinit, which runs off the main actor; NotificationCenter takes removals from any thread.
+    nonisolated(unsafe) var relatedObserver: (any NSObjectProtocol)?
     private var revealedComments = Set<Int>()
     private var communityBarsAnimated = false
     private lazy var communitySlot = makeTaskSlot()
@@ -135,10 +146,12 @@ class TVDetailViewController: TVScreenViewController {
                 self.reconfigureCommunity(sentiments.good.indices.map { Item.communityAspect("good.\($0)") } + sentiments.bad.indices.map { Item.communityAspect("bad.\($0)") })
             }
         }
+        configureRelated()
     }
 
     deinit {
         if let communityObserver { NotificationCenter.default.removeObserver(communityObserver) }
+        if let relatedObserver { NotificationCenter.default.removeObserver(relatedObserver) }
         if let aspectTranslationObserver { NotificationCenter.default.removeObserver(aspectTranslationObserver) }
         if let communityProObserver { Task { @MainActor in ProAccess.shared.stopObserving(communityProObserver) } }
         if let traktAccountObserver { Task { @MainActor in TraktAccount.shared.stopObserving(traktAccountObserver) } }
@@ -265,6 +278,7 @@ class TVDetailViewController: TVScreenViewController {
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        cancelRelatedLoad()
         TVInstantStart.cool(poisedRequest?.ratingKey)
     }
 
@@ -306,7 +320,22 @@ class TVDetailViewController: TVScreenViewController {
         backdrop.show(path: content.artwork.path, kind: content.artwork.isBackdrop ? .backdrop : .poster, immediate: true)
         applySnapshot(for: content)
         showContent()
+        resolveRelatedAvailability()
         warmPlay()
+    }
+
+    /// Replaces the related shelf's cards without rebuilding the rest of the page, reconfiguring only the cells that changed,
+    /// so an availability answer updated elsewhere never moves the focus.
+    func updateRelatedCards(_ cards: [TVCardItem], reconfiguring ids: [String]) {
+        guard var content else { return }
+        content.related = cards
+        self.content = content
+        guard !ids.isEmpty else { return }
+        var snapshot = dataSource.snapshot()
+        let present = ids.map { Item.related($0) }.filter { snapshot.indexOfItem($0) != nil }
+        guard !present.isEmpty else { return }
+        snapshot.reconfigureItems(present)
+        dataSource.apply(snapshot, animatingDifferences: false)
     }
 
     /// Fades the loading skeleton out under the first content, the way tvOS dissolves a placeholder into the page.
@@ -633,6 +662,11 @@ class TVDetailViewController: TVScreenViewController {
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         guard let item = dataSource.itemIdentifier(for: indexPath) else { return }
         didSelect(item)
+    }
+
+    func collectionView(_ collectionView: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
+        guard case .related(let id)? = dataSource.itemIdentifier(for: indexPath), let trakt = relatedByID[id]?.trakt else { return }
+        relatedAvailability.resolve([trakt])
     }
 
     func collectionView(

@@ -9,6 +9,11 @@ struct TVHeroInfo: Equatable, Sendable {
         case title1
     }
 
+    enum Accent: Sendable {
+        case `default`
+        case trakt
+    }
+
     var eyebrow: String?
     var title: String
     var metaParts: [String]
@@ -18,6 +23,7 @@ struct TVHeroInfo: Equatable, Sendable {
     var synopsis: String?
     var progress: Double?
     var titleStyle: TitleStyle
+    var accent: Accent = .default
     var accessibilityText: String?
 
     /// `accessibilityText` is what VoiceOver reads for the whole block; when nil it is built from
@@ -31,6 +37,7 @@ struct TVHeroInfo: Equatable, Sendable {
         synopsis: String? = nil,
         progress: Double? = nil,
         titleStyle: TitleStyle = .title2,
+        accent: Accent = .default,
         accessibilityText: String? = nil
     ) {
         self.eyebrow = eyebrow
@@ -41,6 +48,7 @@ struct TVHeroInfo: Equatable, Sendable {
         self.synopsis = synopsis
         self.progress = progress
         self.titleStyle = titleStyle
+        self.accent = accent
         self.accessibilityText = accessibilityText
     }
 
@@ -138,6 +146,7 @@ final class TVHeroInfoView: UIView {
         titleLabel.font = info.titleStyle == .title1 ? Theme.Font.title1 : Theme.Font.title2
         accessibilityLabel = info.spokenText
         accessibilityValue = info.spokenProgress
+        eyebrowLabel.textColor = info.accent == .trakt ? TVColor.traktText : Theme.Color.accentText
         eyebrowLabel.text = info.eyebrow?.uppercased()
         eyebrowLabel.isHidden = (info.eyebrow ?? "").isEmpty
         titleLabel.text = info.title

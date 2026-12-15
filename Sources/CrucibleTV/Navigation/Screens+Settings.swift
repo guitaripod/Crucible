@@ -8,6 +8,7 @@ extension TVScreens {
         case .homeRows: TVHomeRowsViewController()
         case .privacy: TVSettingsCategoryViewController(env: env, category: .privacy)
         case .translation: TVSettingsCategoryViewController(env: env, category: .translation)
+        case .appearance: TVSettingsCategoryViewController(env: env, category: .appearance)
         case .libraries: TVLibrariesSettingsViewController(api: env.api)
         case .server: TVServerSettingsViewController(env: env)
         case .diagnostics: TVDiagnosticsViewController()

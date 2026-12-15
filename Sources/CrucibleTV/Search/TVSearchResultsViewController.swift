@@ -455,7 +455,8 @@ final class TVSearchResultsViewController: TVScreenViewController, UISearchResul
                 playFromBeginning: { [weak self] in self?.play(metadata, fromBeginning: true) },
                 openDetails: { [weak self] in self?.open(metadata) },
                 goToShow: { [weak self] showKey in self?.openShow(showKey) },
-                setWatched: { [weak self] watched in self?.setWatched(watched, item: metadata) }
+                setWatched: { [weak self] watched in self?.setWatched(watched, item: metadata) },
+                watchlist: TVWatchlistMenu.element(for: metadata, api: env.api, host: self, onChange: { [weak self] in self?.refreshFromServer() })
               )
         else { return nil }
         return TVContextMenu.configuration(menu: menu)

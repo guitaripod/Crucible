@@ -2,7 +2,7 @@ import CrucibleCore
 import CrucibleDesign
 import UIKit
 
-/// `Home | one tab per library (or three plus More) | Search | You`. Each tab hosts its own
+/// `Home | Discover | one tab per library (or a few plus More) | Live TV when shown | Search | You`. Each tab hosts its own
 /// navigation controller with the bar hidden. Every movie and show library gets a tab, whether or
 /// not it counts toward Home and Statistics.
 @MainActor
@@ -15,6 +15,7 @@ final class TVRootTabBarController: UITabBarController {
     }
 
     private static let homeIdentifier = "home"
+    private static let discoverIdentifier = "discover"
     private static let searchIdentifier = "search"
     private static let youIdentifier = "you"
     private static let liveIdentifier = "livetv"
@@ -56,6 +57,7 @@ final class TVRootTabBarController: UITabBarController {
 
     private static func matches(_ identifier: String, _ destination: TVTabDestination) -> Bool {
         switch destination {
+        case .discover: identifier == discoverIdentifier
         case .library: identifier.hasPrefix("library.") || identifier == "more"
         case .search: identifier == searchIdentifier
         case .you: identifier == youIdentifier
@@ -77,7 +79,8 @@ final class TVRootTabBarController: UITabBarController {
         let env = environment
         let layout = env.libraryLayout
         var result = [
-            Entry(identifier: Self.homeIdentifier, title: String(localized: "Home", comment: "Tab bar title"), symbol: "house") { TVScreens.home(env) }
+            Entry(identifier: Self.homeIdentifier, title: String(localized: "Home", comment: "Tab bar title"), symbol: "house") { TVScreens.home(env) },
+            Entry(identifier: Self.discoverIdentifier, title: String(localized: "Discover", comment: "Tab bar title"), symbol: "binoculars.fill") { TVScreens.discover(env) },
         ]
         for section in layout.tabs {
             result.append(

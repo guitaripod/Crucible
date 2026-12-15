@@ -82,7 +82,7 @@ final class TVTraktSettingsViewController: TVSettingsScaffold {
             }
             let unmatched = TraktResolver.shared.unmatchedTitles
             if !unmatched.isEmpty {
-                rows.append(TVRowItem(id: "trakt.unmatched", title: TraktCopy.unmatched, subtitle: unmatched.prefix(3).joined(separator: ", "), value: "\(unmatched.count)", symbol: "questionmark.circle", isStatic: true))
+                rows.append(TVRowItem(id: "trakt.unmatched", title: TraktCopy.unmatched, subtitle: unmatched.prefix(3).joined(separator: ", "), value: "\(unmatched.count)", symbol: "questionmark.circle", accessory: .chevron))
             }
         }
         if account.isConnected {
@@ -100,6 +100,8 @@ final class TVTraktSettingsViewController: TVSettingsScaffold {
         case "trakt.sendChanges": TraktAccount.shared.update { $0.sendsChanges.toggle() }
         case "trakt.removeOnUnwatch": TraktAccount.shared.update { $0.removesPlaysOnUnwatch.toggle() }
         case "trakt.anotherApp": TraktAccount.shared.update { $0.anotherAppScrobbles.toggle() }
+        case "trakt.unmatched":
+            TVNavigation.push(TVTraktUnmatchedViewController(), from: self)
         case "trakt.disconnect":
             presentConfirmation(title: TraktCopy.disconnectTitle, message: TraktCopy.disconnectMessage, confirmTitle: TraktCopy.disconnect) {
                 Task { await TraktAccount.shared.disconnect() }

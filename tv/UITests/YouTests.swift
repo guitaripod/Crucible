@@ -26,7 +26,7 @@ enum YouNavigation {
     }
 
     /// Presses Down until the row with `identifier` has focus (at most `limit` presses).
-    static func moveFocus(_ app: XCUIApplication, to identifier: String, limit: Int = 16) {
+    static func moveFocus(_ app: XCUIApplication, to identifier: String, limit: Int = 24) {
         for _ in 0..<limit {
             let target = row(app, identifier)
             if target.exists, target.hasFocus { return }
@@ -37,7 +37,7 @@ enum YouNavigation {
     }
 
     /// Presses Up until the row with `identifier` has focus (at most `limit` presses).
-    static func moveFocusUp(_ app: XCUIApplication, to identifier: String, limit: Int = 16) {
+    static func moveFocusUp(_ app: XCUIApplication, to identifier: String, limit: Int = 24) {
         for _ in 0..<limit {
             let target = row(app, identifier)
             if target.exists, target.hasFocus { return }
@@ -66,6 +66,11 @@ final class YouTests: TVTestCase {
         TVTest.settle(2)
         AppNavigation.selectTab("You", in: app)
         XCTAssertTrue(YouNavigation.row(app, "you.history").waitForExistence(timeout: 15))
+        TVTest.settle(1)
+        if AppNavigation.focusedIdentifier(app) == "you.switchProfile" {
+            TVTest.remote.press(.down)
+            TVTest.settle(0.5)
+        }
         XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "you.history"))
         TVTest.settle(2)
         TVTest.capture("01-you-tab-first-row-focused", in: self)

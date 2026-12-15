@@ -15,6 +15,7 @@ enum TVNavigation {
               navigation.transitionCoordinator == nil,
               !blocksPush(presenter.presentedViewController)
         else { return false }
+        navigation.setNavigationBarHidden(true, animated: false)
         navigation.pushViewController(controller, animated: TVMotion.animationsEnabled)
         return true
     }
@@ -28,6 +29,7 @@ enum TVNavigation {
               navigation.transitionCoordinator == nil,
               !blocksPush(presenter.presentedViewController)
         else { return false }
+        navigation.setNavigationBarHidden(true, animated: false)
         navigation.setViewControllers(navigation.viewControllers.dropLast() + [controller], animated: TVMotion.animationsEnabled)
         return true
     }
@@ -38,6 +40,7 @@ enum TVNavigation {
               isOnTop(presenter, in: navigation),
               navigation.transitionCoordinator == nil
         else { return false }
+        navigation.setNavigationBarHidden(true, animated: false)
         navigation.popViewController(animated: TVMotion.animationsEnabled)
         return true
     }

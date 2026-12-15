@@ -21,7 +21,20 @@ public final class TVAppDelegate: UIResponder, UIApplicationDelegate {
         ServerRouteMonitor.shared.start()
         MidgarHeroRenderer.prepare()
         Self.followAppActivity()
+        PreferenceSetting.didChange = { setting in Self.preferenceChanged(setting) }
         return true
+    }
+
+    /// Carries a change made in Settings to the part of the app that owns it.
+    @MainActor
+    private static func preferenceChanged(_ setting: PreferenceSetting) {
+        guard setting == .appearance else { return }
+        for window in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).flatMap(\.windows) {
+            let duration = UIAccessibility.isReduceMotionEnabled ? 0 : 0.25
+            UIView.transition(with: window, duration: duration, options: .transitionCrossDissolve) {
+                TVAppearanceController.apply(to: window)
+            }
+        }
     }
 
     /// The route monitor looks again when the app comes back to the front, and rests while it is away.

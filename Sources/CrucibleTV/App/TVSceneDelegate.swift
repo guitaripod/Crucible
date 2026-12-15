@@ -14,10 +14,8 @@ final class TVSceneDelegate: UIResponder, UIWindowSceneDelegate {
         guard let windowScene = scene as? UIWindowScene else { return }
         let window = UIWindow(windowScene: windowScene)
         window.tintColor = Theme.Color.accent
-        window.backgroundColor = CrystalGlyphView.canvas
-        #if DEBUG
-        TVDebugSession.applyAppearance(to: window)
-        #endif
+        window.backgroundColor = Theme.Color.canvas
+        TVAppearanceController.apply(to: window)
         self.window = window
         window.makeKeyAndVisible()
 

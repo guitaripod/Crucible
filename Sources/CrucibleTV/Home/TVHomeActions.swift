@@ -91,6 +91,9 @@ final class TVHomeActions {
             })
         }
         actions.append(watchedAction(for: media))
+        if let watchlist = TVWatchlistMenu.element(for: media, api: env.api, host: screen, onChange: { [weak self] in self?.onChange() }) {
+            actions.append(watchlist)
+        }
         if let bucket, ContinueWatchingRemoval.applies(to: media, in: bucket) {
             actions.append(removalAction(for: media, in: bucket, from: screen))
         }

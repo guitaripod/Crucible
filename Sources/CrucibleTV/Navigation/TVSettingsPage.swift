@@ -5,6 +5,7 @@ enum TVSettingsPage: CaseIterable, Sendable {
     case homeRows
     case privacy
     case translation
+    case appearance
     case libraries
     case server
     case diagnostics

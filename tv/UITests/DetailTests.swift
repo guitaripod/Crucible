@@ -352,7 +352,7 @@ final class DetailTests: TVTestCase {
         capture("01-show-primary-focused")
 
         TVTest.remote.press(.right)
-        XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "detail.action.watched"))
+        XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "detail.action.watched"), "focus is on \(AppNavigation.focusedIdentifier(app))")
         TVTest.remote.press(.select)
         TVTest.settle(1.0)
         capture("02-mark-watched-menu")

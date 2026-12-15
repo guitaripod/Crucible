@@ -56,6 +56,11 @@ class TVScreenViewController: UIViewController, UICollectionViewDelegate {
     /// of the screen. Search answers no: the search controller collapses its own field over its results.
     var hidesBarsWhileScrolling: Bool { true }
 
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        navigationController?.setNavigationBarHidden(true, animated: false)
+    }
+
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         slots.forEach { $0.cancelUnlessKeptAlive() }

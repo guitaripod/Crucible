@@ -5,9 +5,10 @@ import MidgarCore
 import UIKit
 
 extension TVPlayerCoordinator {
-    /// Audio and Subtitles menus in the transport bar for the streams the server lists, then the sleep timer. Off and the
-    /// subtitle travelling with the stream switch at once; another subtitle or audio track resolves the stream again at the
-    /// playhead, like choosing it on the detail screen before pressing Play. Image-based subtitles are listed but disabled.
+    /// Audio, Subtitles and Quality menus in the transport bar for the streams the server lists, then the sleep timer. Off
+    /// and the subtitle travelling with the stream switch at once; another subtitle or audio track resolves the stream again
+    /// at the playhead, like choosing it on the detail screen before pressing Play. Image-based subtitles are listed but
+    /// disabled. A new quality re-resolves the stream at the playhead so the change is what plays.
     func refreshTrackMenus() {
         guard let session, let stream = session.stream else {
             playerVC.transportBarCustomMenuItems = []
@@ -26,6 +27,7 @@ extension TVPlayerCoordinator {
                 self?.selectStreams(subtitleId: id, audioId: session.selectedAudioStreamId)
             })
         }
+        menus.append(qualityMenu(for: stream))
         menus.append(sleepMenu(session))
         playerVC.transportBarCustomMenuItems = menus
         playerVC.customInfoViewControllers = [TVStreamInfoViewController(lines: StreamInfo.lines(
@@ -98,6 +100,39 @@ extension TVPlayerCoordinator {
             ).disabling(!option.isEnabled)
         }
         return UIMenu(title: title, image: UIImage(systemName: symbol), children: actions)
+    }
+
+    /// The quality the server sends from now on, marked with the one the current route is using.
+    private func qualityMenu(for stream: ResolvedStream) -> UIMenu {
+        let current = QualityPolicy.current(for: stream.url)
+        let actions = Preferences.Quality.allCases.map { quality in
+            UIAction(title: quality.title, state: quality == current ? .on : .off) { [weak self] _ in
+                self?.setQuality(quality)
+            }
+        }
+        return UIMenu(title: String(localized: "Quality"), image: UIImage(systemName: "4k.tv"), children: actions)
+    }
+
+    private func setQuality(_ quality: Preferences.Quality) {
+        guard Preferences.streamingQuality != quality else { return }
+        Preferences.streamingQuality = quality
+        MidgarLog.notice("Streaming quality \(quality.rawValue) ratingKey=\(request.ratingKey)", category: .playback)
+        reloadStreamForQuality(quality)
+    }
+
+    private func reloadStreamForQuality(_ quality: Preferences.Quality) {
+        guard let session else { return }
+        Task { [weak self] in
+            do {
+                try await session.reloadStream()
+            } catch {
+                guard !Task.isCancelled else { return }
+                self?.refreshTrackMenus()
+                self?.presentFailure(error.localizedDescription, retry: { [weak self] in self?.reloadStreamForQuality(quality) })
+                return
+            }
+            self?.refreshTrackMenus()
+        }
     }
 
     private func selectStreams(subtitleId: Int?, audioId: Int?) {

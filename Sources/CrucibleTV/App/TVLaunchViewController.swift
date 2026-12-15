@@ -16,6 +16,7 @@ final class TVLaunchViewController: UIViewController {
     private let statusRow = TVStatusRow()
     private let loadingStack = UIStackView()
     private let stateView = TVStateView()
+    private let vignette = CAGradientLayer()
     private var isShowingFailure = false
 
     override var preferredFocusEnvironments: [any UIFocusEnvironment] {
@@ -24,8 +25,8 @@ final class TVLaunchViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        overrideUserInterfaceStyle = .dark
-        view.backgroundColor = CrystalGlyphView.canvas
+        overrideUserInterfaceStyle = TVAppearanceController.style
+        view.backgroundColor = Theme.Color.canvas
         installBackdrop()
         installContent()
         showLoading(status: String(localized: "Connecting…"))
@@ -113,12 +114,11 @@ final class TVLaunchViewController: UIViewController {
     }
 
     private func installBackdrop() {
-        let vignette = CAGradientLayer()
         vignette.type = .radial
-        vignette.colors = [UIColor(red: 0.16, green: 0.10, blue: 0.05, alpha: 1).cgColor, CrystalGlyphView.canvas.cgColor]
         vignette.locations = [0, 1]
         vignette.startPoint = CGPoint(x: 0.5, y: 0.42)
         vignette.endPoint = CGPoint(x: 1.1, y: 1.1)
+        applyBackdropColors()
         let backdrop = GradientHostView(layer: vignette)
         backdrop.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(backdrop)
@@ -128,6 +128,17 @@ final class TVLaunchViewController: UIViewController {
             backdrop.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             backdrop.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (controller: TVLaunchViewController, _: UITraitCollection) in
+            controller.applyBackdropColors()
+        }
+    }
+
+    /// The ember glow over the canvas, warm in Dark and softer in Light so the status line keeps its contrast.
+    private func applyBackdropColors() {
+        let glow = traitCollection.userInterfaceStyle == .dark
+            ? UIColor(red: 0.16, green: 0.10, blue: 0.05, alpha: 1)
+            : UIColor(red: 0.98, green: 0.92, blue: 0.84, alpha: 1)
+        vignette.colors = [glow.cgColor, Theme.Color.canvas.resolvedColor(with: traitCollection).cgColor]
     }
 
     private func installContent() {

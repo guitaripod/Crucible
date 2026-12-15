@@ -16,7 +16,6 @@ final class TVMediaDetailViewController: TVDetailViewController {
     private var subtitleID: Int?
     /// Whether the viewer picked audio or subtitles here; until then the screen shows the tracks playback would start with.
     private var tracksPicked = false
-    private var relatedByID: [String: PlexMetadata] = [:]
     private var extrasByID: [String: PlexMetadata] = [:]
     private var subtitlesBeforeSearch: Set<Int>?
     private var isOnWatchlist: Bool?
@@ -79,14 +78,22 @@ final class TVMediaDetailViewController: TVDetailViewController {
                 if !hasContent { showUnavailable(DetailMessage.itemUnavailable) }
                 return
             }
+            seedRelated(for: loaded.item, server: loaded.related)
+            let relatedTask = startRelated(for: loaded.item)
             async let settledScores = settle(scoresTask)
             async let settledWatchlist = settle(watchlistTask)
-            let (scoresIn, watchlistIn) = await (settledScores, settledWatchlist)
+            async let settledRelated = settleRelated(relatedTask)
+            let (scoresIn, watchlistIn, relatedIn) = await (settledScores, settledWatchlist, settledRelated)
+            guard !Task.isCancelled else { return }
             if let scoresIn { scores = scoresIn }
             if let watchlistIn { isOnWatchlist = Self.contains(loaded.item, in: watchlistIn) }
+            if let relatedIn { applyRelatedTitles(relatedIn) }
             watchlistPending = watchlistIn == nil && watchlistTask != nil
             adopt(loaded)
             if scoresIn == nil, let scoresTask { finish(scoresTask) { $0.scores = $1 } }
+            if relatedIn == nil, let relatedTask {
+                finishRelated(relatedTask) { [weak self] in self?.rebuild() }
+            }
             if watchlistIn == nil, let watchlistTask {
                 finish(watchlistTask) { screen, watchlist in
                     screen.watchlistPending = false
@@ -101,6 +108,7 @@ final class TVMediaDetailViewController: TVDetailViewController {
     }
 
     override func playFocused(at indexPath: IndexPath) -> Bool {
+        if declinesRelatedPlay(itemIdentifier(at: indexPath)) { return false }
         if case .episode(let id)? = itemIdentifier(at: indexPath), let episode = season.episode(id), episode.id != ratingKey {
             play(TVPlaybackRequest(item: episode))
             return true
@@ -110,6 +118,7 @@ final class TVMediaDetailViewController: TVDetailViewController {
     }
 
     override func contextMenu(for item: Item) -> UIMenu? {
+        if case .related(let id) = item { return relatedContextMenu(for: id) }
         guard case .episode(let id) = item, let episode = season.episode(id), episode.id != ratingKey else { return nil }
         return TVSeasonShelf.menu(for: episode, play: { [weak self] in self?.play($0) }, markWatched: { [weak self] in self?.markWatched($0, ratingKey: episode.id) })
     }
@@ -139,7 +148,7 @@ final class TVMediaDetailViewController: TVDetailViewController {
     override func didSelect(_ item: Item) {
         switch item {
         case .related(let id):
-            if let related = relatedByID[id] { push(.related(related)) }
+            openRelated(id)
         case .extra(let id):
             if let extra = extrasByID[id], let title = model?.item { playExtra(extra, of: title) }
         case .episode(let id):
@@ -373,14 +382,12 @@ final class TVMediaDetailViewController: TVDetailViewController {
 
     private func rebuild() {
         guard let model else { return }
-        let related = model.related
         let extras = model.extras
         extrasByID = Dictionary(extras.map { ("extra.\($0.id)", $0) }, uniquingKeysWith: { first, _ in first })
-        relatedByID = Dictionary(zip(TVDetailMapping.related(related).map(\.id), related), uniquingKeysWith: { first, _ in first })
-        present(content(for: model, related: related))
+        present(content(for: model))
     }
 
-    private func content(for model: MovieDetailModel, related: [PlexMetadata]) -> TVDetailContent {
+    private func content(for model: MovieDetailModel) -> TVDetailContent {
         let item = model.item
         var facts = model.facts
         if !item.genres.isEmpty {
@@ -399,7 +406,7 @@ final class TVMediaDetailViewController: TVDetailViewController {
             episodesState: season.episodes == nil ? .loading : .loaded,
             extras: model.extras.map { TVCardItem(id: "extra.\($0.id)", artworkPath: $0.thumb, title: $0.title, subtitle: DetailExtras.subtitle($0), placeholderSymbol: "film") },
             cast: TVDetailMapping.people(model.castAndCrew),
-            related: TVDetailMapping.related(related),
+            related: currentRelatedCards(),
             facts: facts
         )
     }
