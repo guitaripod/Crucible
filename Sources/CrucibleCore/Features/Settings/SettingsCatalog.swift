@@ -138,8 +138,11 @@ package enum SettingsCategory: String, CaseIterable, Sendable {
         case .integrations: return TraktCopy.integrationsExplanation
         case .translation: return TranslationCopy.categoryExplanation
         case .appearance:
-            guard platform == .linux else { return String(localized: "Light or dark, and poster size.") }
-            return String(localized: "Light or dark, layout and poster size.", comment: "Linux Settings: what the appearance category holds")
+            switch platform {
+            case .phone: return String(localized: "Light or dark, and poster size.")
+            case .tv: return String(localized: "Light, Dark, or the same as the rest of your device.")
+            case .linux: return String(localized: "Light or dark, layout and poster size.", comment: "Linux Settings: what the appearance category holds")
+            }
         case .connection: return String(localized: "How Crucible reaches your Plex server.")
         case .privacy: return String(localized: "What is kept on this device, and how to clear it.")
         case .help: return String(localized: "Diagnostics, the source code and the version you are running.")
@@ -267,7 +270,7 @@ package enum SettingsCatalog {
             Spec(item: .destination(.liveTV), category: .home, section: nil, platforms: all),
             Spec(item: .preference(.translateAutomatically), category: .translation, section: nil, platforms: both),
             Spec(item: .preference(.translationLanguage), category: .translation, section: nil, platforms: both),
-            Spec(item: .preference(.appearance), category: .appearance, section: nil, platforms: phone),
+            Spec(item: .preference(.appearance), category: .appearance, section: nil, platforms: both),
             Spec(item: .preference(.libraryGrid), category: .appearance, section: nil, platforms: phone),
             Spec(item: .destination(.serverConnection), category: .connection, section: nil, platforms: all),
             Spec(item: .destination(.crucibleServer), category: .connection, section: nil, platforms: both),

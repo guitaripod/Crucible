@@ -239,6 +239,11 @@ package struct DiscoveryCredits: Decodable, Sendable {
     }
 
     package init(from decoder: Decoder) throws {
+        if let list = try? decoder.singleValueContainer().decode([DiscoveryEntry].self) {
+            cast = list
+            crew = [:]
+            return
+        }
         let container = try decoder.container(keyedBy: CodingKeys.self)
         cast = try container.decodeIfPresent([DiscoveryEntry].self, forKey: .cast) ?? []
         crew = try container.decodeIfPresent([String: [DiscoveryEntry]].self, forKey: .crew) ?? [:]

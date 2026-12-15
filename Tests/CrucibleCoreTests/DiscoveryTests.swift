@@ -181,6 +181,11 @@ struct DiscoveryModelTests {
         #expect(rated.entries.map(\.item.title) == ["Blockbuster", "Cult Hit", "Debut", "Announced"])
         let empty = try decode(DiscoveryCredits.self, "{}")
         #expect(empty.entries.isEmpty)
+        let listed = try decode(DiscoveryCredits.self, """
+        [{"title": "One", "year": 2020, "ids": {"trakt": 1}},
+         {"title": "Two", "year": 2021, "ids": {"trakt": 2}}]
+        """)
+        #expect(listed.entries.map(\.item.title) == ["One", "Two"])
     }
 
     @Test func realTraktImageArraysAreReadWithoutAScheme() throws {
