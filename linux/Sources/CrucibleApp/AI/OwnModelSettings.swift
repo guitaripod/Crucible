@@ -21,6 +21,15 @@ enum OwnModelCopy {
     static let addressPlaceholder = "http://192.168.1.20:8080/v1"
     static let modelPlaceholder = String(localized: "The model's name, e.g. qwen3", comment: "Placeholder of the model name field")
     static let keyPlaceholder = String(localized: "Leave empty when the server needs none", comment: "Placeholder of the API key field")
+    static let warmedUpModel = String(localized: "Warmed Up Model", comment: "Own model: the automatic choice, whichever model the server has loaded")
+    static let warmedUpModelDetail = String(localized: "Always uses whichever model your server has loaded right now.", comment: "Own model: what choosing the warmed up model does")
+    static let warmedUp = String(localized: "Warmed Up", comment: "Own model: the model is loaded on the server now")
+    static let pickerDetail = String(localized: "Choose a model your server lists, or let Crucible use whichever one is warmed up right now.", comment: "Own model picker: what the screen chooses between")
+    static let typeModel = String(localized: "Type Model…", comment: "Own model picker: row that opens a field for a model name")
+    static let couldNotList = String(localized: "Couldn’t List Models", comment: "Own model picker: the server's model list could not be read")
+    static let listingFailed = String(localized: "Check that the model server is running, then try again.", comment: "Own model picker: why the model list could not be read")
+    static let addressFirstTitle = String(localized: "Set Up the Address First", comment: "Own model settings: tapping Model before an address is set")
+    static let addressFirstDetail = String(localized: "Type your model server's address, then choose a model.", comment: "Own model settings: what to do before choosing a model")
     static let askExplanation = String(localized: "Say what you feel like and Crucible picks from your own library. Your words and the titles, years, genres, lengths, ratings and watched state of your films and series go to your model to choose. Nothing else leaves this computer.", comment: "What to Watch on Linux: what is sent to the person's own model")
 
     /// Why the person's model gave no answer, in place of the hosted model's reasons.
@@ -79,6 +88,9 @@ final class OwnModelSettingsScreen: SettingsScaffold {
     /// Whether a key is saved, read from the keyring off the main thread (a locked or slow keyring must not hold up the
     /// screen); nil until the first read answers.
     private var keySaved: Bool?
+    /// The warmed-up model's shown name while no model is named, read from the server so the row says which one runs.
+    private var warmedName: String?
+    private var warmedTask: Task<Void, Never>?
 
     init() {
         super.init(title: OwnModelCopy.title)
@@ -88,6 +100,7 @@ final class OwnModelSettingsScreen: SettingsScaffold {
 
     override func screenDidAppear() {
         render()
+        refreshWarmed()
         Task { [weak self] in
             let saved = await Task.detached { OwnModel.hasKey }.value
             guard let self, self.keySaved != saved else { return }
@@ -96,10 +109,23 @@ final class OwnModelSettingsScreen: SettingsScaffold {
         }
     }
 
+    override func screenWillDisappear() {
+        warmedTask?.cancel()
+        warmedTask = nil
+    }
+
     private func render() {
+        let modelValue: String
+        if let model = OwnModel.model {
+            modelValue = model
+        } else if let warmedName {
+            modelValue = String(localized: "Warmed Up · \(warmedName)", comment: "Own model: the model chosen automatically, e.g. Warmed Up · Pennyroyal")
+        } else {
+            modelValue = OwnModelCopy.warmedUp
+        }
         var items = [
             RowItem(id: RowID.address, title: OwnModelCopy.address, value: OwnModel.address.map(Self.shortAddress) ?? OwnModelCopy.notSet, symbol: "link", accessory: .chevron),
-            RowItem(id: RowID.model, title: OwnModelCopy.model, value: OwnModel.model ?? OwnModelCopy.notSet, symbol: "sparkles", accessory: .chevron),
+            RowItem(id: RowID.model, title: OwnModelCopy.model, value: modelValue, symbol: "sparkles", accessory: .chevron),
             RowItem(id: RowID.key, title: OwnModelCopy.key, value: keySaved.map { $0 ? OwnModelCopy.saved : OwnModelCopy.notSet } ?? "",
                     symbol: "key", accessory: .chevron),
         ]
@@ -108,6 +134,26 @@ final class OwnModelSettingsScreen: SettingsScaffold {
             items.append(RowItem(id: RowID.remove, title: OwnModelCopy.remove, symbol: "trash", isDestructive: true))
         }
         setRows(items)
+    }
+
+    /// Reads which model the server has warmed up, to name it in the Model row while no model is chosen by hand.
+    private func refreshWarmed() {
+        warmedTask?.cancel()
+        guard OwnModel.address != nil, OwnModel.usesWarmedModel else {
+            warmedTask = nil
+            guard warmedName != nil else { return }
+            warmedName = nil
+            render()
+            return
+        }
+        warmedTask = Task { [weak self] in
+            let models = try? await OwnModel.listedModels()
+            guard !Task.isCancelled, let self else { return }
+            let name = models.flatMap { OpenAICompatibleBrain.warmed(in: $0) }?.displayName
+            guard self.warmedName != name else { return }
+            self.warmedName = name
+            self.render()
+        }
     }
 
     /// "192.168.1.20:8080/v1" for the row: the address without its scheme.
@@ -127,12 +173,14 @@ final class OwnModelSettingsScreen: SettingsScaffold {
                     return
                 }
                 self?.render()
+                self?.refreshWarmed()
             }
         case RowID.model:
-            ask(OwnModelCopy.model, placeholder: OwnModelCopy.modelPlaceholder, text: OwnModel.model ?? "") { [weak self] typed in
-                OwnModel.setModel(typed)
-                self?.render()
+            guard OwnModel.address != nil else {
+                AlertView.notice(title: OwnModelCopy.addressFirstTitle, message: OwnModelCopy.addressFirstDetail, in: window)
+                return
             }
+            navigation?.push(OwnModelPickerScreen())
         case RowID.key:
             ask(OwnModelCopy.key, placeholder: OwnModelCopy.keyPlaceholder, text: "", secure: true) { [weak self] typed in
                 OwnModel.setKey(typed)
@@ -189,5 +237,93 @@ final class OwnModelSettingsScreen: SettingsScaffold {
             guard let window = self.window else { return }
             AlertView.notice(title: title, message: message.isEmpty ? nil : message, in: window)
         }
+    }
+}
+
+/// Settings › Your Own Model › Model: the warmed-up model without naming one, every model the address lists with the
+/// loaded ones first, and a field for a server that lists none.
+@MainActor
+final class OwnModelPickerScreen: SettingsScaffold {
+    private enum RowID {
+        static let warmed = "ownModel.picker.warmed"
+        static let model = "ownModel.picker.model."
+        static let typed = "ownModel.picker.typed"
+    }
+
+    private var models: [OpenAICompatibleModel] = []
+    private var loadTask: Task<Void, Never>?
+
+    init() {
+        super.init(title: OwnModelCopy.model, detail: OwnModelCopy.pickerDetail)
+        presentState(.loading(title: OwnModelCopy.model))
+    }
+
+    override func screenDidAppear() {
+        load()
+    }
+
+    override func screenWillDisappear() {
+        loadTask?.cancel()
+        loadTask = nil
+    }
+
+    private func load() {
+        loadTask?.cancel()
+        presentState(.loading(title: OwnModelCopy.model))
+        loadTask = Task { [weak self] in
+            do throws(HostedBrainError) {
+                let listed = try await OwnModel.listedModels()
+                guard !Task.isCancelled, let self else { return }
+                self.models = listed
+                self.presentState(nil)
+                self.render()
+            } catch {
+                guard !Task.isCancelled, let self else { return }
+                self.presentState(.error(title: OwnModelCopy.couldNotList, message: OwnModelCopy.listingFailed,
+                                         retryTitle: String(localized: "Try Again"), retry: { [weak self] in self?.load() }))
+            }
+        }
+    }
+
+    private func render() {
+        var items = [
+            RowItem(id: RowID.warmed, title: OwnModelCopy.warmedUpModel, subtitle: OwnModelCopy.warmedUpModelDetail,
+                    symbol: "flame.fill", accessory: OwnModel.usesWarmedModel ? .checkmark : .none),
+        ]
+        for model in OpenAICompatibleBrain.offered(models) {
+            let detail = [model.name == nil ? nil : model.id, model.detail].compactMap { $0 }.joined(separator: " · ")
+            items.append(RowItem(id: RowID.model + model.id, title: model.displayName, subtitle: detail.isEmpty ? nil : detail,
+                                 value: model.isLoaded ? OwnModelCopy.warmedUp : nil, symbol: model.isLoaded ? "flame.fill" : "cpu",
+                                 accessory: OwnModel.model == model.id ? .checkmark : .none))
+        }
+        items.append(RowItem(id: RowID.typed, title: OwnModelCopy.typeModel, subtitle: OwnModel.model ?? OwnModelCopy.warmedUpModel,
+                             symbol: "square.and.pencil", accessory: .chevron))
+        setRows(items)
+    }
+
+    override func rowSelected(_ id: String) {
+        if id == RowID.warmed {
+            OwnModel.setModel("")
+            _ = navigation?.pop()
+        } else if id == RowID.typed {
+            askForModel()
+        } else if id.hasPrefix(RowID.model) {
+            OwnModel.setModel(String(id.dropFirst(RowID.model.count)))
+            _ = navigation?.pop()
+        }
+    }
+
+    private func askForModel() {
+        guard let window else { return }
+        weak var alert: AlertView?
+        let shown = AlertView(title: OwnModelCopy.model, actions: [
+            AlertView.Action(String(localized: "Save")) { [weak self] in
+                OwnModel.setModel(alert?.text ?? "")
+                _ = self?.navigation?.pop()
+            },
+            AlertView.Action(String(localized: "Cancel"), role: .cancel),
+        ], fieldPlaceholder: OwnModelCopy.modelPlaceholder, fieldText: OwnModel.model ?? "")
+        alert = shown
+        shown.present(in: window)
     }
 }

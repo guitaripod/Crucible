@@ -51,6 +51,66 @@ struct OpenAICompatibleBrainTests {
         #expect(OpenAICompatibleBrain.endpoint(for: URL(string: address)!).absoluteString == endpoint)
     }
 
+    @Test(arguments: [
+        ("http://192.168.1.20:8080", "http://192.168.1.20:8080/v1/models"),
+        ("http://localhost:8081/v1", "http://localhost:8081/v1/models"),
+        ("http://localhost:8081/v1/", "http://localhost:8081/v1/models"),
+        ("https://api.example.com/v1/chat/completions", "https://api.example.com/v1/models"),
+        ("http://host/openai/v1", "http://host/openai/v1/models"),
+    ])
+    func theModelListIsBesideTheChatEndpoint(address: String, endpoint: String) {
+        #expect(OpenAICompatibleBrain.modelsEndpoint(for: URL(string: address)!).absoluteString == endpoint)
+    }
+
+    @Test func aListingReadsLlamaSwaPsNamesWindowsAndLoadedState() throws {
+        let data = Data(#"""
+        {"data": [
+          {"id": "optimus-crime", "name": "Optimus Crime", "description": "Qwen4-35B-A3B-Optimus-Crime · qwengine · NVFP4 · MTP · 512K",
+           "meta": {"llamaswap": {"agent": {"context": 524288}}}, "status": {"value": "unloaded"}},
+          {"id": "pennyroyal", "name": "Pennyroyal", "description": "Qwen3.8-27B-Uncensored · SGLang · FP8 · 256K",
+           "meta": {"llamaswap": {"agent": {"context": 262144}}}, "status": {"value": "loaded"}},
+          {"id": "unrager-4b-gguf", "name": "Unrager Live", "description": "Unrager 4B · llama.cpp · Q8_0 · 32K",
+           "meta": {"llamaswap": {"type": "model"}}, "status": {"value": "loaded"}},
+          {"id": "plain"}
+        ]}
+        """#.utf8)
+        let models = try #require(OpenAICompatibleBrain.listed(from: data))
+        #expect(models.count == 4)
+        #expect(models[0].id == "optimus-crime")
+        #expect(models[0].name == "Optimus Crime")
+        #expect(models[0].context == 524_288)
+        #expect(!models[0].isLoaded)
+        #expect(models[1].isLoaded && models[1].isAgent)
+        #expect(models[2].isLoaded && !models[2].isAgent)
+        #expect(models[2].context == 32_768)
+        #expect(models[3].displayName == "plain")
+    }
+
+    @Test func theWarmedModelIsTheLoadedAssistantModelWithTheLargestWindow() {
+        let models = [
+            OpenAICompatibleModel(id: "helper", context: 4_096, isLoaded: true, isAgent: false),
+            OpenAICompatibleModel(id: "small", context: 32_768, isLoaded: true, isAgent: true),
+            OpenAICompatibleModel(id: "main", context: 262_144, isLoaded: true, isAgent: true),
+            OpenAICompatibleModel(id: "cold", context: 524_288, isLoaded: false, isAgent: true),
+        ]
+        #expect(OpenAICompatibleBrain.warmed(in: models)?.id == "main")
+        #expect(OpenAICompatibleBrain.offered(models).map(\.id) == ["main", "small", "helper", "cold"])
+        #expect(OpenAICompatibleBrain.warmed(in: [OpenAICompatibleModel(id: "cold", context: 524_288)]) == nil)
+    }
+
+    @Test func aWarmedBrainAsksWhicheverModelTheServerHasLoaded() async throws {
+        let server = DetailStubServer()
+        server.reply(path: "/v1/models", body: ["data": [
+            ["id": "cold", "status": ["value": "unloaded"]],
+            ["id": "warm", "status": ["value": "loaded"]],
+        ]])
+        server.reply(path: "/v1/chat/completions", body: ["choices": [["message": ["content": #"{"kind":"film"}"#]]]])
+        let warmed = OpenAICompatibleBrain(address: URL(string: "http://\(server.host)/v1")!, key: nil, prompts: Self.prompts)
+        let answer = try await warmed.ask(alias: "watch.plan.v1", input: "x", language: "English")
+        #expect(answer == #"{"kind":"film"}"#)
+        #expect(server.requests == ["/v1/models", "/v1/chat/completions"])
+    }
+
     @Test func theRequestCarriesTheAliasInstructionsInTheLanguageAndTheSchema() throws {
         let alias = try #require(Self.prompts.aliases["watch.plan.v1"])
         let request = brain("http://localhost:8081/v1", key: "secret").request(for: alias, alias: "watch.plan.v1", input: "something funny", language: "Finnish", shaped: true)

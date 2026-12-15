@@ -21,7 +21,17 @@ enum OwnModel {
     /// Whether a key is saved; it asks the keyring, so screens read it off the main thread.
     nonisolated static var hasKey: Bool { KeychainHelper.load(key: secretKey)?.isEmpty == false }
 
-    static var isConfigured: Bool { address != nil && model != nil }
+    /// Whether the address is set: a model left empty means the warmed-up one, chosen at each request.
+    static var isConfigured: Bool { address != nil }
+
+    /// Whether the model is chosen automatically among the ones the server has loaded.
+    static var usesWarmedModel: Bool { model == nil }
+
+    /// The models the address lists, for the picker.
+    static func listedModels() async throws(HostedBrainError) -> [OpenAICompatibleModel] {
+        guard let address else { throw .unavailable }
+        return try await OpenAICompatibleBrain.listing(at: address, key: KeychainHelper.load(key: secretKey))
+    }
 
     /// Saves the address a person typed, reading a bare host as http on its own port ("192.168.1.20:8080").
     static func setAddress(_ typed: String) -> Bool {
@@ -69,16 +79,19 @@ enum OwnModel {
         HostedBrain.install(brain)
     }
 
-    /// The configured model as a brain, or nil when the address or the model is missing.
+    /// The configured model as a brain, or nil when the address is missing.
     static var brain: OpenAICompatibleBrain? {
         guard let prompts = OwnModelPrompts.bundled else { return nil }
         return brain(prompts: prompts)
     }
 
-    /// The configured model as a brain answering with `prompts`' aliases, or nil when the address or the model is missing.
+    /// The configured model as a brain answering with `prompts`' aliases, or nil when the address is missing. Without a
+    /// named model it follows whichever model the server has warmed up at the time of the request.
     static func brain(prompts: OpenAICompatiblePrompts) -> OpenAICompatibleBrain? {
-        guard let address, let model else { return nil }
-        return OpenAICompatibleBrain(address: address, model: model, key: KeychainHelper.load(key: secretKey), prompts: prompts)
+        guard let address else { return nil }
+        let key = KeychainHelper.load(key: secretKey)
+        if let model { return OpenAICompatibleBrain(address: address, model: model, key: key, prompts: prompts) }
+        return OpenAICompatibleBrain(address: address, key: key, prompts: prompts)
     }
 }
 

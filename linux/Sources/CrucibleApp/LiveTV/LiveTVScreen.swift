@@ -301,7 +301,7 @@ final class LiveTVScreen: ScreenView, Reloadable {
     private func presentHover(row: GuideRow, cell: GuideCell, rect: Rect) {
         guard let channel = guide.channel(id: row.id), let program = guide.programs(of: row.id).first(where: { $0.id == cell.id }) else { return }
         hoverCard.show(channel: channel, program: program)
-        hoverCard.modelName = OwnModel.model
+        hoverCard.modelName = OwnModel.model ?? OwnModelCopy.warmedUp
         aboutTask?.cancel()
         if LiveProgramAbout.isAvailable {
             hoverCard.about = .thinking

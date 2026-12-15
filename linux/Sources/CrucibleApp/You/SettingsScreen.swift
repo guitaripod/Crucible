@@ -166,7 +166,7 @@ final class SettingsScreen: ScreenView {
                     symbol: Symbol(category.symbol), accessory: .chevron)
         }
         let ownModel = RowItem(id: Self.ownModelID, title: OwnModelCopy.title, subtitle: WatchCopy.title,
-                               value: OwnModel.model ?? OwnModelCopy.notSet, symbol: "sparkles", accessory: .chevron)
+                               value: OwnModel.model ?? OwnModelCopy.warmedUp, symbol: "sparkles", accessory: .chevron)
         let after = items.firstIndex { $0.id == SettingsCategory.integrations.rawValue }.map { $0 + 1 } ?? items.count
         items.insert(ownModel, at: after)
         let webVideo = RowItem(id: Self.webVideoID, title: WebSettingsCopy.title, subtitle: WebSettingsCopy.pitch, value: WebSettings.quality.title,
