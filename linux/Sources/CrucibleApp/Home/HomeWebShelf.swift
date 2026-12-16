@@ -4,10 +4,10 @@ import CrucibleWeb
 import Foundation
 import Kiln
 
-/// YouTube on Home: one row of the followed channels' broadcasts on now, the videos begun and not finished, then For
-/// You's best picks, each tile saying why it is there, at the same tile size as Home's other rows. Resting on a tile
-/// puts the video in Home's hero; choosing one opens it, Play plays it with the rest of the row queued after it. The row
-/// shows while yt-dlp is installed, the YouTube destination is on and `WebSettings.showsOnHome` holds.
+/// YouTube on Home: one row of the followed channels' broadcasts on now, then their fresh videos, each tile saying why
+/// it is there, at the same tile size as Home's other rows. Resting on a tile puts the video in Home's hero; choosing
+/// one opens it, Play plays it with the rest of the row queued after it. The row shows while yt-dlp is installed, the
+/// YouTube destination is on and `WebSettings.showsOnHome` holds.
 @MainActor
 final class HomeWebShelf {
     let shelf = ShelfView(header: SectionHeader(title: HomeWebShelf.title, hasSeeAll: true), style: .episode)
@@ -21,7 +21,7 @@ final class HomeWebShelf {
     private var observers: [NSObjectProtocol] = []
     private var loadTask: Task<Void, Never>?
 
-    static let title = String(localized: "YouTube for You", comment: "Home row: the viewer's YouTube picks, broadcasts on now and videos begun")
+    static let title = String(localized: "YouTube for You", comment: "Home row: the viewer's YouTube picks, broadcasts on now and the followed channels' fresh videos")
 
     /// Whether Home shows the row at all.
     static var isOn: Bool { RootView.showsWeb && WebSettings.showsOnHome && WebService.shared.isAvailable }
@@ -73,14 +73,13 @@ final class HomeWebShelf {
     /// Whether the row has anything to show.
     var hasItems: Bool { Self.isOn && !listed.isEmpty }
 
-    /// Broadcasts first, then up to four begun videos, then For You, eighteen tiles at most, each video once.
+    /// Broadcasts on now first, then the followed channels' fresh videos, eighteen tiles at most, each video once.
     private func rebuild() {
         guard Self.isOn else {
             setListed([])
             return
         }
         let picks = WebFeedPicks.shared
-        let library = WebService.shared.library
         var seen = Set<String>()
         var listed: [WebEntry] = []
         var eyebrows: [String: String] = [:]
@@ -90,9 +89,6 @@ final class HomeWebShelf {
             eyebrows[entry.id] = eyebrow
         }
         for entry in picks.liveNow.prefix(4) { take(entry, eyebrow: WebHomeScreen.liveEyebrow(entry)) }
-        for watch in library.continueWatching.prefix(4) {
-            take(picks.applied(watch.entry), eyebrow: String(localized: "Continue Watching"))
-        }
         for pick in picks.picks.prefix(40) where !pick.entry.isShort {
             take(pick.entry, eyebrow: WebFeedPicks.cardEyebrow(for: pick))
         }
@@ -107,6 +103,7 @@ final class HomeWebShelf {
         shelf.setItems(listed.map { entry in
             var card = WebCards.card(entry)
             card.eyebrow = eyebrows[entry.id]
+            if entry.isLive { card.eyebrowColor = Brand.live }
             return card
         })
         if changed { onChange?() }

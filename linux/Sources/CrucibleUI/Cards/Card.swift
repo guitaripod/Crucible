@@ -10,6 +10,8 @@ public struct CardItem: Hashable, Sendable {
     public var subtitle: String?
     public var detail: String?
     public var eyebrow: String?
+    /// The colour the eyebrow carries for its meaning, as a broadcast's live red; the palette's accent when nil.
+    public var eyebrowColor: Color? = nil
     public var progress: Double?
     public var isUnwatched = false
     public var isWatched = false
@@ -874,7 +876,7 @@ public final class CardView: View {
         }
         if style.showsEyebrow, let eyebrow = item.eyebrow, !eyebrow.isEmpty {
             let layout = TextLayout(eyebrow.uppercased(), font: style.caption(type.eyebrow), maxWidth: width, alignment: alignment, scale: scale)
-            context.text(layout, at: Point(x: place(layout), y: y), color: palette.accentText)
+            context.text(layout, at: Point(x: place(layout), y: y), color: item.eyebrowColor ?? palette.accentText)
             y += layout.size.height + metrics.captionLabelSpacing
         }
         let title = TextLayout(item.title, font: style.caption(type.cardTitle), maxWidth: width, maxLines: style.titleLines, alignment: alignment, scale: scale)
