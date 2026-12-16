@@ -59,4 +59,16 @@ import Testing
         #expect(handed.isEmpty)
         #expect(closed, "with nothing queued and Autoplay off, the player closes")
     }
+
+    @Test func playNextPutsASelectionAheadOfTheQueueInItsOrder() {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("queue-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let queue = WebPlayQueue(file: file)
+        queue.append(entry("old1"))
+        queue.append(entry("old2"))
+        WebActions.lineUp([entry("b"), entry("c"), entry("d")], next: true, in: queue)
+        #expect(queue.entries.map(\.id) == ["b", "c", "d", "old1", "old2"])
+        WebActions.lineUp([entry("z"), entry("y")], next: false, in: queue)
+        #expect(queue.entries.map(\.id) == ["b", "c", "d", "old1", "old2", "z", "y"])
+    }
 }
