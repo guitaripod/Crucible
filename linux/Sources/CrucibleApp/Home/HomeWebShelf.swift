@@ -6,11 +6,14 @@ import Kiln
 
 /// YouTube on Home: one row of the followed channels' broadcasts on now, then their fresh videos, each tile saying why
 /// it is there, at the same tile size as Home's other rows. Resting on a tile puts the video in Home's hero; choosing
-/// one opens it, Play plays it with the rest of the row queued after it. The row shows while yt-dlp is installed, the
-/// YouTube destination is on and `WebSettings.showsOnHome` holds.
+/// one opens it, Play plays it with the rest of the row queued after it. The header's small refresh button reads the
+/// feeds again, however recently they were read. The row shows while yt-dlp is installed, the YouTube destination is on
+/// and `WebSettings.showsOnHome` holds.
 @MainActor
 final class HomeWebShelf {
     let shelf = ShelfView(header: SectionHeader(title: HomeWebShelf.title, hasSeeAll: true), style: .episode)
+    /// The header's refresh: a small arrow that reads the followed channels' feeds again.
+    private let refreshButton = ButtonView(style: .plain, title: nil, symbol: "arrow.clockwise")
     /// The hero shows a video: its eyebrow, title, facts, opening lines and backdrop.
     var onFeature: ((HeroInfo, ArtworkSource?) -> Void)?
     /// The row's videos changed; Home lays its rows out again.
@@ -43,6 +46,9 @@ final class HomeWebShelf {
             WebActions.presentMenu(for: entry, at: point, in: self.shelf, afterChange: { [weak self] in self?.rebuild() }, offersNotInterested: true)
         }
         shelf.onSeeAll = { [weak self] in self?.shelf.rootView?.select(RootView.webID) }
+        shelf.headerButton = refreshButton
+        refreshButton.spokenTitle = String(localized: "Refresh", comment: "Button that reads Home's YouTube row's feeds again")
+        refreshButton.onPress = { [weak self] in self?.refresh(fresh: true) }
         let center = NotificationCenter.default
         for name in [WebLibrary.didChange, WebFeedPicks.didChange, WebDownloads.didChange] {
             observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
@@ -57,13 +63,14 @@ final class HomeWebShelf {
         loadTask?.cancel()
     }
 
-    /// Home appeared: reads the channels' feed when it is not at hand yet and asks how long the picks run.
-    func refresh() {
+    /// Home appeared: reads the channels' feed when it is not at hand yet and asks how long the picks run. The header's
+    /// refresh button asks again with `fresh`, reading the feeds however recently they were read.
+    func refresh(fresh: Bool = false) {
         if !WebService.shared.isAvailable { WebService.shared.locateTool() }
         guard Self.isOn else { return }
         loadTask?.cancel()
         loadTask = Task { [weak self] in
-            _ = await WebService.shared.subscriptionsFeed(fresh: false)
+            _ = await WebService.shared.subscriptionsFeed(fresh: fresh)
             guard !Task.isCancelled else { return }
             WebFeedPicks.shared.refresh()
             self?.rebuild()

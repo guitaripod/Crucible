@@ -43,6 +43,15 @@ public final class ShelfView: View, NaturalWidthProviding {
     public var seeAllTint: Color? {
         didSet { seeAll.tint = seeAllTint }
     }
+    /// A small button that follows See All in the header (Home's YouTube row refreshes its feed from here); nil shows none.
+    public var headerButton: ButtonView? {
+        didSet {
+            guard headerButton !== oldValue else { return }
+            oldValue?.removeFromSuperview()
+            if let headerButton { addSubview(headerButton) }
+            setNeedsLayout()
+        }
+    }
 
     public let scroller = ScrollView(axis: .horizontal)
     private var cards: [String: CardView] = [:]
@@ -73,10 +82,10 @@ public final class ShelfView: View, NaturalWidthProviding {
     public override var remembersFocus: Bool { true }
     public override var preferredFocusView: View? { order.first.flatMap { cards[$0] } }
 
-    /// Focus coming down from the row above lands on the card below it, not on See All, which sits closer in the header
-    /// and is reached by going up from the cards.
+    /// Focus coming down from the row above lands on the card below it, not on the header's buttons — See All or a row's
+    /// own — which sit closer in the header and are reached by going up from the cards.
     public override func redirectedFocus(_ target: View, from origin: View, moving direction: Direction) -> View? {
-        guard direction == .down, target === seeAll else { return nil }
+        guard direction == .down, target === seeAll || target === headerButton else { return nil }
         return FocusEngine.nearest(from: origin, direction: .down, among: order.compactMap { cards[$0] })
     }
 
@@ -216,6 +225,7 @@ public final class ShelfView: View, NaturalWidthProviding {
                 header += metrics.tv(32) + TextLayout(secondary, font: Theme.current.type.callout, scale: scale).size.width
             }
             if title.hasSeeAll { header += metrics.tv(32) + seeAll.sizeThatFits(Size(width: 400, height: 100)).width }
+            if let headerButton { header += metrics.tv(32) + headerButton.sizeThatFits(Size(width: 400, height: 100)).width }
         }
         return (max(cards, header) + margin * 2).rounded(.up)
     }
@@ -243,10 +253,15 @@ public final class ShelfView: View, NaturalWidthProviding {
             secondaryLabel.frame = Rect(x: x, y: headerLabel.frame.midY - size.height / 2, width: size.width, height: size.height)
             x = secondaryLabel.frame.maxX + metrics.tv(32)
         }
+        var actionX = x - min(metrics.plainControlInset, metrics.tv(16))
         if seeAll.superview != nil {
             let size = seeAll.sizeThatFits(Size(width: 400, height: 100))
-            seeAll.frame = Rect(x: x - min(metrics.plainControlInset, metrics.tv(16)), y: headerLabel.frame.midY - size.height / 2, width: size.width,
-                                height: size.height)
+            seeAll.frame = Rect(x: actionX, y: headerLabel.frame.midY - size.height / 2, width: size.width, height: size.height)
+            actionX = seeAll.frame.maxX + metrics.tv(16)
+        }
+        if let headerButton, headerButton.superview != nil {
+            let size = headerButton.sizeThatFits(Size(width: 400, height: 100))
+            headerButton.frame = Rect(x: actionX, y: headerLabel.frame.midY - size.height / 2, width: size.width, height: size.height)
         }
         let cardsTop = headerHeight
         let rowHeight = height(for: frame.width) - headerHeight

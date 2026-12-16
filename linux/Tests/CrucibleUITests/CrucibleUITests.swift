@@ -235,6 +235,26 @@ final class SolidView: View {
         shelf.removeFromSuperview()
     }
 
+    @Test func aShelfHeaderButtonSitsAfterSeeAllInsideTheHeader() throws {
+        let shelf = ShelfView(header: SectionHeader(title: "YouTube for You", hasSeeAll: true), style: .episode)
+        let button = ButtonView(style: .plain, title: nil, symbol: "arrow.clockwise")
+        shelf.headerButton = button
+        shelf.setItems((0..<4).map { CardItem(id: "\($0)", title: "Title \($0)") })
+        window.contentView.addSubview(shelf)
+        shelf.frame = Rect(x: 0, y: 0, width: 1280, height: shelf.preferredHeight)
+        window.render()
+        let metrics = Theme.current.metrics
+        let seeAll = try #require(shelf.seeAllButton as? ButtonView)
+        #expect(button.superview === shelf)
+        #expect(button.frame.minX > seeAll.frame.maxX)
+        #expect(button.frame.maxY <= metrics.shelfHeaderHeight)
+        #expect(button.frame.midY == seeAll.frame.midY)
+        shelf.headerButton = nil
+        window.render()
+        #expect(button.superview == nil)
+        shelf.removeFromSuperview()
+    }
+
     @Test func aMoreLikeThisShelfKeepsItsFocusedCardWhenTraktTitlesArrive() throws {
         let shelf = ShelfView(header: SectionHeader(title: "More Like This"), style: .discoverPoster)
         shelf.wraps = true
