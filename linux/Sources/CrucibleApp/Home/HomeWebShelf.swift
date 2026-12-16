@@ -4,13 +4,13 @@ import CrucibleWeb
 import Foundation
 import Kiln
 
-/// YouTube on Home: one spotlight row of the followed channels' broadcasts on now, the videos begun and not finished, then
-/// For You's best picks, each tile saying why it is there, as the YouTube page's own lead row draws them. Resting on a tile
+/// YouTube on Home: one row of the followed channels' broadcasts on now, the videos begun and not finished, then For
+/// You's best picks, each tile saying why it is there, at the same tile size as Home's other rows. Resting on a tile
 /// puts the video in Home's hero; choosing one opens it, Play plays it with the rest of the row queued after it. The row
 /// shows while yt-dlp is installed, the YouTube destination is on and `WebSettings.showsOnHome` holds.
 @MainActor
 final class HomeWebShelf {
-    let shelf = ShelfView(header: SectionHeader(title: HomeWebShelf.title, hasSeeAll: true), style: WebCards.spotlightStyle)
+    let shelf = ShelfView(header: SectionHeader(title: HomeWebShelf.title, hasSeeAll: true), style: .episode)
     /// The hero shows a video: its eyebrow, title, facts, opening lines and backdrop.
     var onFeature: ((HeroInfo, ArtworkSource?) -> Void)?
     /// The row's videos changed; Home lays its rows out again.
