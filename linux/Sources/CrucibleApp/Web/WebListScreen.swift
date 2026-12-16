@@ -7,7 +7,8 @@ import MidgarCore
 
 /// A screen of web videos in a grid: a playlist, a search, the whole subscriptions feed, Watch Later, the history. It
 /// loads when it appears, keeps what it showed while a reload runs, plays a video on select and offers every card's
-/// menu on a right click.
+/// menu on a right click. A marquee drag picks the cards the box covers and offers the card menu's actions over the
+/// picks (`CardGridView.onMarqueePicks`).
 @MainActor
 final class WebListScreen: ScreenView, Reloadable {
     struct Empty {
@@ -57,6 +58,7 @@ final class WebListScreen: ScreenView, Reloadable {
             guard let self, let entry = self.shown.first(where: { WebCards.prefix + $0.id == card.id }) else { return }
             WebActions.presentMenu(for: entry, at: point, in: self, showsChannel: self.showsChannel) { [weak self] in self?.reload() }
         }
+        grid.onMarqueePicks = { [weak self] picks, point in self?.presentBulkMenu(for: picks, at: point) }
         state.show(.loading(title: nil))
         if !initial.isEmpty {
             hasLoaded = true
@@ -83,6 +85,56 @@ final class WebListScreen: ScreenView, Reloadable {
         }
         screen.playsOn = true
         return screen
+    }
+
+    /// The menu a marquee box's picks offer: what the card menu offers a video, run over every pick. The picks stay lit
+    /// on their cards until the menu closes.
+    private func presentBulkMenu(for picks: [CardItem], at point: Point) {
+        guard let window else { return }
+        let byID = Dictionary(shown.map { (WebCards.prefix + $0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let entries = picks.compactMap { byID[$0.id] }
+        guard !entries.isEmpty else { return }
+        let videos = entries.filter { $0.kind == .video }
+        let library = WebService.shared.library
+        let downloadable = videos.filter { !$0.isLive && !$0.isUpcoming }
+        let unsaved = videos.filter { !library.isSavedForLater($0.id) }
+        var items: [MenuView.Item] = []
+        if !videos.isEmpty {
+            items.append(.init(id: "queue.next", title: WebCopy.playNext, symbol: "text.insert"))
+            items.append(.init(id: "queue.add", title: WebCopy.addToQueue, symbol: "text.append"))
+        }
+        if !downloadable.isEmpty {
+            items.append(.init(id: "download", title: WebDownloads.downloadTitle, symbol: "arrow.down.circle"))
+        }
+        if !videos.isEmpty {
+            items.append(.init(id: "later", title: unsaved.isEmpty ? String(localized: "Remove from Watch Later", comment: "Web video menu")
+                                                                : String(localized: "Watch Later", comment: "Web video menu: save the video for later"),
+                               symbol: unsaved.isEmpty ? "minus.circle" : "clock"))
+            items.append(.init(id: "notInterested", title: WebCopy.notInterested, symbol: "hand.thumbsdown"))
+        }
+        let menu = MenuView(title: entries.count == 1 ? String(localized: "1 video", comment: "Count under a web list's title")
+                                                       : String(localized: "\(entries.count) videos", comment: "Count under a web list's title"),
+                            items: items, anchor: Rect(x: point.x, y: point.y, width: 1, height: 1))
+        menu.onSelect = { [weak self] item in
+            guard let self else { return }
+            switch item.id {
+            case "queue.next": WebActions.enqueueAll(entries, next: true, from: self)
+            case "queue.add": WebActions.enqueueAll(entries, next: false, from: self)
+            case "download":
+                for entry in downloadable { WebDownloads.shared.start(entry, in: window) }
+            case "later":
+                if unsaved.isEmpty {
+                    for entry in videos { library.removeFromWatchLater(entry.id) }
+                } else {
+                    for entry in unsaved { library.saveForLater(entry) }
+                }
+            case "notInterested":
+                for entry in entries { WebFeedPicks.shared.setNotInterested(true, in: entry) }
+            default: break
+            }
+        }
+        menu.onDismiss = { [weak self] in self?.grid.clearMarquee() }
+        menu.present(in: window)
     }
 
     override var preferredFocusView: View? { state.isHidden ? grid : state }

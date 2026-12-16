@@ -287,6 +287,14 @@ public final class CardView: View {
     public var onHover: ((CardItem) -> Void)?
     /// Which hover actions the card offers now; its shelf or grid says, from the callbacks its screen set.
     public var hoverActions: () -> CardHoverActions = { [] }
+    /// A press that turned into a drag, in the card's points: where the drag began, where it has moved and where it
+    /// let go. A grid with a marquee takes the drag over from here; a card without the hook never hands it over.
+    public enum DragPhase {
+        case began(Point)
+        case moved(Point)
+        case ended(Point)
+    }
+    public var onDrag: ((DragPhase) -> Void)?
 
     /// One of the hover buttons.
     enum Zone: Equatable {
@@ -307,6 +315,11 @@ public final class CardView: View {
     private var tiltX = Animated(0)
     private var tiltY = Animated(0)
     private var pressedByPointer = false
+    /// Where a primary press began and whether a drag past `dragThreshold` handed it to the grid.
+    private var dragStart: Point?
+    private var dragHandedOff = false
+    /// How far a press must travel to become a drag rather than a click.
+    static let dragThreshold: Float = 8
 
     public init(item: CardItem, style: CardStyle) {
         self.item = item
@@ -475,9 +488,22 @@ public final class CardView: View {
         startAnimating()
     }
 
+    public override func pointerDragged(to point: Point) {
+        guard let start = dragStart, let onDrag else { return }
+        if !dragHandedOff {
+            guard abs(point.x - start.x) + abs(point.y - start.y) > Self.dragThreshold else { return }
+            dragHandedOff = true
+            pressedZone = nil
+            onDrag(.began(start))
+        }
+        onDrag(.moved(point))
+    }
+
     public override func pointerPressed(_ button: MouseButton, at point: Point) -> Bool {
         switch button {
         case .primary:
+            dragStart = point
+            dragHandedOff = false
             if let zone = zone(at: point) {
                 pressedZone = zone
                 setNeedsDisplay()
@@ -501,6 +527,15 @@ public final class CardView: View {
 
     public override func pointerReleased(_ button: MouseButton, at point: Point, inside: Bool) {
         guard button == .primary else { return }
+        if dragHandedOff {
+            dragHandedOff = false
+            dragStart = nil
+            press.set(0, animation: .press)
+            startAnimating()
+            onDrag?(.ended(point))
+            return
+        }
+        dragStart = nil
         if let pressed = pressedZone {
             pressedZone = nil
             setNeedsDisplay()

@@ -255,6 +255,63 @@ final class SolidView: View {
         shelf.removeFromSuperview()
     }
 
+    @Test func aCardHandsItsPressToTheMarqueeOnceADragPassesTheThreshold() {
+        let card = CardView(item: CardItem(id: "a", title: "Title A"), style: .episode)
+        var phases: [String] = []
+        card.onDrag = { phase in
+            switch phase {
+            case .began: phases.append("began")
+            case .moved: phases.append("moved")
+            case .ended: phases.append("ended")
+            }
+        }
+        var activated = 0
+        card.onActivate = { _ in activated += 1 }
+        window.contentView.addSubview(card)
+        card.frame = Rect(x: 0, y: 0, width: 200, height: 300)
+        window.render()
+        #expect(card.pointerPressed(.primary, at: Point(x: 100, y: 150)))
+        card.pointerDragged(to: Point(x: 103, y: 152))
+        #expect(phases.isEmpty, "a jiggle below the threshold is still a click")
+        card.pointerDragged(to: Point(x: 120, y: 160))
+        #expect(phases == ["began", "moved"])
+        card.pointerDragged(to: Point(x: 130, y: 170))
+        #expect(phases == ["began", "moved", "moved"])
+        card.pointerReleased(.primary, at: Point(x: 130, y: 170), inside: true)
+        #expect(phases == ["began", "moved", "moved", "ended"], "the press hands over, the release ends the box")
+        #expect(activated == 0, "a handed-over drag does not pick the card")
+        card.pointerPressed(.primary, at: Point(x: 100, y: 150))
+        card.pointerReleased(.primary, at: Point(x: 100, y: 150), inside: true)
+        #expect(activated == 1, "a plain click still picks the card")
+        card.removeFromSuperview()
+    }
+
+    @Test func aMarqueeBoxPicksTheCardsItCoversInOrder() throws {
+        let grid = CardGridView()
+        var picks: [CardItem] = []
+        grid.onMarqueePicks = { picked, _ in picks = picked }
+        grid.setItems((0..<6).map { CardItem(id: "\($0)", title: "Title \($0)") })
+        window.contentView.addSubview(grid)
+        grid.frame = Rect(x: 0, y: 0, width: 1280, height: grid.height(for: 1280))
+        window.render()
+        let first = try #require(grid.card(at: 0))
+        let last = try #require(grid.card(at: 2))
+        let origin = Point(x: first.frame.maxX + 1, y: first.frame.midY)
+        #expect(grid.pointerPressed(.primary, at: origin))
+        grid.pointerDragged(to: Point(x: origin.x + 10, y: origin.y))
+        #expect(grid.card(at: 1)?.item.selection == false, "the box opens with every card choosable")
+        grid.pointerDragged(to: Point(x: last.frame.maxX, y: last.frame.maxY))
+        #expect(grid.card(at: 0)?.item.selection == false)
+        #expect(grid.card(at: 1)?.item.selection == true)
+        #expect(grid.card(at: 2)?.item.selection == true)
+        #expect(grid.card(at: 3)?.item.selection == false)
+        grid.pointerReleased(.primary, at: Point(x: last.frame.maxX, y: last.frame.maxY), inside: true)
+        #expect(picks.map(\.id) == ["1", "2"], "the picks arrive in the grid's order")
+        grid.clearMarquee()
+        #expect((0..<6).allSatisfy { grid.card(at: $0)?.item.selection == nil })
+        grid.removeFromSuperview()
+    }
+
     @Test func aMoreLikeThisShelfKeepsItsFocusedCardWhenTraktTitlesArrive() throws {
         let shelf = ShelfView(header: SectionHeader(title: "More Like This"), style: .discoverPoster)
         shelf.wraps = true

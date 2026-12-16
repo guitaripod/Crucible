@@ -48,6 +48,26 @@ enum WebActions {
         root.minimizePlayer()
     }
 
+    /// Lines every video up after the one playing, first (`next`) or last; with nothing playing the first starts at once
+    /// in the mini player, as the site's queue does, and the rest follow it.
+    static func enqueueAll(_ entries: [WebEntry], next: Bool, from view: View) {
+        let videos = entries.filter { $0.kind == .video }
+        guard !videos.isEmpty, let root = view.rootView else { return }
+        if let player = root.player, player.web != nil {
+            for entry in next ? videos.reversed() : videos {
+                if next { WebPlayQueue.shared.playNext(entry) } else { WebPlayQueue.shared.append(entry) }
+            }
+            player.say(next ? WebCopy.playsNext : WebCopy.addedToQueue, symbol: "list.and.film")
+            return
+        }
+        guard isReady(in: view) else { return }
+        _ = WebPlayQueue.shared.take(videos[0].id)
+        root.closePlayer()
+        root.playWeb(WebPlayback(entry: videos[0], localPath: WebService.shared.library.download(of: videos[0].id)?.path))
+        root.minimizePlayer()
+        for entry in videos.dropFirst() { WebPlayQueue.shared.append(entry) }
+    }
+
     /// Opens the Shorts player on `feed`.
     static func playShorts(_ feed: WebShortsFeed, from view: View) {
         guard let root = view.rootView, !feed.entries.isEmpty, isReady(in: view) else { return }

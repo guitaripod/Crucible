@@ -406,6 +406,23 @@ final class ShelfArrow: View {
     }
 }
 
+/// The translucent box a marquee drag draws over the cards it picks.
+@MainActor
+final class MarqueeBoxView: View {
+    var rect: Rect? { didSet { if rect != oldValue { setNeedsDisplay() } } }
+
+    override var isPointerInteractive: Bool { false }
+    override func hitTest(_ point: Point) -> View? { nil }
+
+    override func draw(_ context: inout DrawContext) {
+        guard let rect else { return }
+        let metrics = Theme.current.metrics
+        let radius = metrics.cardCornerRadius
+        context.fill(rect, radius: radius, color: Theme.current.palette.accent.withAlpha(0.16))
+        context.stroke(rect, radius: radius, width: metrics.tv(2), color: Theme.current.palette.accent)
+    }
+}
+
 /// A vertical grid of cards (a library, search results): as many columns as fit, rows spaced by the tvOS grid rhythm.
 @MainActor
 public final class CardGridView: View {
@@ -426,6 +443,13 @@ public final class CardGridView: View {
     private var cards: [String: CardView] = [:]
     private var order: [String] = []
     public private(set) var style: CardStyle = .poster
+    /// The marquee box let go with these picks and where in window points: the screen offers a bulk action on them.
+    public var onMarqueePicks: (([CardItem], Point) -> Void)?
+    private var marqueeOrigin: Point?
+    private var marqueePicked: Set<String> = []
+    private let marqueeBox = MarqueeBoxView()
+    private var gridDragStart: Point?
+    private var gridDragHandedOff = false
 
     /// What its cards offer on hover, from the callbacks the screen set.
     private var hoverActions: CardHoverActions {
@@ -445,6 +469,7 @@ public final class CardGridView: View {
         for item in newItems {
             if let card = cards[item.id] {
                 card.item = item
+                wireMarquee(card)
                 next[item.id] = card
             } else {
                 let card = CardView(item: item, style: style)
@@ -455,6 +480,7 @@ public final class CardGridView: View {
                 card.onToggleWatched = { [weak self] item in self?.onToggleWatched?(item) }
                 card.onHover = { [weak self] item in self?.onHover?(item) }
                 card.hoverActions = { [weak self] in self?.hoverActions ?? [] }
+                wireMarquee(card)
                 addSubview(card)
                 next[item.id] = card
             }
@@ -463,6 +489,96 @@ public final class CardGridView: View {
         cards = next
         order = newItems.map(\.id)
         setNeedsLayout()
+    }
+
+    /// A press on the grid's own room begins a marquee drag like a card's does.
+    public override func pointerPressed(_ button: MouseButton, at point: Point) -> Bool {
+        guard button == .primary, onMarqueePicks != nil else { return false }
+        gridDragStart = point
+        gridDragHandedOff = false
+        return true
+    }
+
+    public override func pointerDragged(to point: Point) {
+        guard let start = gridDragStart else { return }
+        if !gridDragHandedOff {
+            guard abs(point.x - start.x) + abs(point.y - start.y) > CardView.dragThreshold else { return }
+            gridDragHandedOff = true
+            beginMarquee(at: start)
+        }
+        updateMarquee(to: point)
+    }
+
+    public override func pointerReleased(_ button: MouseButton, at point: Point, inside: Bool) {
+        guard button == .primary, gridDragStart != nil else { return }
+        gridDragStart = nil
+        guard gridDragHandedOff else { return }
+        gridDragHandedOff = false
+        endMarquee(at: point)
+    }
+
+    /// A card's drags, in the card's points, become the grid's: the box begins on a card or on the grid's room alike.
+    private func wireMarquee(_ card: CardView) {
+        card.onDrag = onMarqueePicks == nil ? nil : { [weak self, weak card] phase in
+            guard let self, let card else { return }
+            switch phase {
+            case .began(let point): self.beginMarquee(at: self.gridPoint(point, from: card))
+            case .moved(let point): self.updateMarquee(to: self.gridPoint(point, from: card))
+            case .ended(let point): self.endMarquee(at: self.gridPoint(point, from: card))
+            }
+        }
+    }
+
+    private func gridPoint(_ point: Point, from card: CardView) -> Point {
+        Point(x: point.x + card.frame.minX, y: point.y + card.frame.minY)
+    }
+
+    /// The box begins: every card shows as choosable, none picked yet.
+    private func beginMarquee(at point: Point) {
+        marqueeOrigin = point
+        marqueePicked = []
+        for card in cards.values { mark(card, selected: false) }
+        marqueeBox.frame = bounds
+        addSubview(marqueeBox)
+        marqueeBox.rect = nil
+    }
+
+    /// The box follows the pointer; the cards it covers are picked and the rest drop.
+    private func updateMarquee(to point: Point) {
+        guard let origin = marqueeOrigin else { return }
+        let rect = Rect(x: min(origin.x, point.x), y: min(origin.y, point.y), width: abs(point.x - origin.x), height: abs(point.y - origin.y))
+        marqueeBox.rect = rect
+        var next: Set<String> = []
+        for (id, card) in cards {
+            let frame = card.frame
+            let covered = frame.minX < rect.maxX && frame.maxX > rect.minX && frame.minY < rect.maxY && frame.maxY > rect.minY
+            if covered { next.insert(id) }
+            mark(card, selected: covered)
+        }
+        marqueePicked = next
+    }
+
+    /// The box ends: the picks, in the grid's order, go to the screen with where the pointer let go in window points.
+    private func endMarquee(at point: Point) {
+        guard marqueeOrigin != nil else { return }
+        marqueeOrigin = nil
+        let picks = order.compactMap { cards[$0] }.filter { marqueePicked.contains($0.item.id) }.map(\.item)
+        marqueeBox.rect = nil
+        if picks.isEmpty { clearMarquee() } else { onMarqueePicks?(picks, transformToWindow.apply(point)) }
+    }
+
+    /// The picks leave the cards, as the screen's bulk menu closes.
+    public func clearMarquee() {
+        for card in cards.values { mark(card, selected: nil) }
+        marqueePicked = []
+        marqueeBox.rect = nil
+    }
+
+    private func mark(_ card: CardView, selected: Bool?) {
+        guard card.item.selection != selected else { return }
+        var item = card.item
+        item.selection = selected
+        card.item = item
     }
 
     private var margin: Float { pageSideMargin }
@@ -519,5 +635,6 @@ public final class CardGridView: View {
                               y: metrics.shelfTopInset + Float(row) * (style.itemSize.height + metrics.gridRowSpacing),
                               width: style.itemWidth, height: style.itemSize.height)
         }
+        if marqueeBox.superview != nil { marqueeBox.frame = bounds }
     }
 }
