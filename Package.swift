@@ -100,6 +100,7 @@ func linuxClient() -> (products: [Product], targets: [Target]) {
                                                                         .copy("Resources/AI/youtube-feeds.json"), .copy("Resources/AI/youtube.feed.plan.txt"), .copy("Resources/AI/youtube.feed.pick.txt")]),
         .testTarget(name: "KilnTests", dependencies: ["Kiln"], path: "linux/Tests/KilnTests", exclude: ["Fixtures"]),
         .testTarget(name: "CrucibleUITests", dependencies: ["CrucibleUI", "Kiln"], path: "linux/Tests/CrucibleUITests"),
+        .testTarget(name: "CrucibleAppTests", dependencies: ["CrucibleApp", "CrucibleWeb", "CrucibleUI", "Kiln"], path: "linux/Tests/CrucibleAppTests"),
     ]
     return (products, targets)
 }
