@@ -115,7 +115,7 @@ struct WatchCardTests {
 
     // MARK: - Episode
 
-    @Test func episodeNamesItsShowAndUsesTheSeasonPoster() {
+    @Test func episodeNamesItsShowAndUsesTheEpisodePoster() {
         let item = F.item([
             "ratingKey": "4001", "type": "episode", "title": "The Wreck at Gannet Point", "index": 1, "parentIndex": 1,
             "grandparentTitle": "The Salt Road", "thumb": "/e/still", "parentThumb": "/season/thumb",
@@ -125,7 +125,7 @@ struct WatchCardTests {
         #expect(result.eyebrow == "S1 · E1")
         #expect(result.title == "The Wreck at Gannet Point")
         #expect(result.context == "The Salt Road")
-        #expect(result.posterPath == "/season/thumb")
+        #expect(result.posterPath == "/e/still")
         #expect(result.backdropPath == "/e/still")
         #expect(result.genres == ["Drama", "Thriller"])
         #expect(result.facts.contains("45 min"))

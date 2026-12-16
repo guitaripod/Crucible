@@ -97,7 +97,7 @@ package struct WatchCardFacts: Equatable, Sendable {
             credit = WatchCardCopy.directed(by: item.Director)
             watched = Self.watched(single: item, calendar: calendar, locale: locale)
             progress = nil
-            posterPath = item.parentThumb ?? item.grandparentThumb ?? show?.thumb ?? item.thumb
+            posterPath = item.thumb
             backdropPath = item.thumb ?? item.art ?? item.grandparentArt ?? show?.art
             shareTitle = [item.title, context].compactMap { $0 }.joined(separator: " · ")
         case .season:
