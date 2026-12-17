@@ -268,6 +268,10 @@ final class MediaDetailScreen: DetailScreen {
         let current = rating.shown(served: model.userRating)
         list.append(DetailAction(id: "rate", title: UserRatingCopy.actionTitle(for: current), symbol: current == nil ? "star" : "star.fill",
                                  behaviour: .run { [weak self] in self?.presentRating(title: item.title, current: current) }))
+        if let origin = WatchCardOrigin(item: item) {
+            list.append(DetailAction(id: "shareCard", title: WatchCardScreen.title, symbol: "square.and.arrow.up",
+                                     behaviour: .run { [weak self] in self?.openWatchCard(origin, rated: current) }))
+        }
         if let checkIn = checkInAction(for: item, done: { [weak self] in self?.rebuild() }) { list.append(checkIn) }
         if item.isPlaylistable {
             list.append(DetailAction(id: "playlist", title: PlaylistFormat.addToPlaylist, symbol: "text.badge.plus", behaviour: .run { [weak self] in
@@ -387,6 +391,11 @@ final class MediaDetailScreen: DetailScreen {
                 self.alert(String(localized: "Couldn’t Update"), message: ConnectionError.message(for: error))
             }
         }
+    }
+
+    /// Opens the watch card screen for this title, carrying the rating the viewer has just given when there is one.
+    private func openWatchCard(_ origin: WatchCardOrigin, rated: UserRating?) {
+        rootView?.push(WatchCardScreen(api: api, origin: origin, rated: rated.map { (ratingKey, $0) }))
     }
 
     private func presentRating(title: String, current: UserRating?) {

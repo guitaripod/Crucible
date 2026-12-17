@@ -421,6 +421,9 @@ final class ShowDetailScreen: DetailScreen {
         let current = rating.shown(served: model.userRating)
         list.append(DetailAction(id: "rate", title: UserRatingCopy.actionTitle(for: current), symbol: current == nil ? "star" : "star.fill",
                                  behaviour: .run { [weak self] in self?.presentRating(title: model.show.title, current: current) }))
+        let shareOrigin = WatchCardOrigin(show: model.show, selectedSeason: model.selectedSeason)
+        list.append(DetailAction(id: "shareCard", title: WatchCardScreen.title, symbol: "square.and.arrow.up",
+                                 behaviour: .run { [weak self] in self?.openWatchCard(shareOrigin, rated: current) }))
         let show = model.show
         if offersRequest {
             list.append(DetailAction(id: "request", title: SeerrCopy.requestMore, symbol: "plus.rectangle.on.rectangle", behaviour: .run { [weak self] in
@@ -660,6 +663,11 @@ final class ShowDetailScreen: DetailScreen {
                 self.alert(String(localized: "Couldn’t Update"), message: ConnectionError.message(for: error))
             }
         }
+    }
+
+    /// Opens the watch card screen for this show, carrying the rating the viewer has just given when there is one.
+    private func openWatchCard(_ origin: WatchCardOrigin, rated: UserRating?) {
+        rootView?.push(WatchCardScreen(api: api, origin: origin, rated: rated.map { (showKey, $0) }))
     }
 
     private func presentRating(title: String, current: UserRating?) {
