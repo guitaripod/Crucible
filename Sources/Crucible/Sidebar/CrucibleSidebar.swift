@@ -178,7 +178,8 @@ extension CrucibleSidebar: MidgarSidebarDelegate {
             footer: MidgarSidebarFooter(
                 text: "Crucible \(AppInfo.versionSummary)", art: Self.crystalArt,
                 spokenLabel: String(localized: "About Crucible"), spokenValue: AppInfo.versionSummary
-            )
+            ),
+            floor: ownedFloor
         )
     }
 
@@ -323,7 +324,13 @@ extension CrucibleSidebar: MidgarSidebarDelegate {
         )
     }
 
-    /// The sections with Crucible Pro on the paywall's stage under the places, for a free install of the App Store build.
+    /// Crucible Pro's light at the sidebar's floor, for someone who bought it in the App Store build.
+    private var ownedFloor: MidgarHeroLook? {
+        ProAccess.shared.isStoreBacked && ProAccess.shared.hasFullAccess ? PaywallStage.look : nil
+    }
+
+    /// The sections with Crucible Pro on the paywall's stage, which the sidebar fuses into its top, for a free install of
+    /// the App Store build.
     private func withProStage(_ sections: [MidgarSidebarSection]) -> [MidgarSidebarSection] {
         guard ProAccess.shared.showsLocks else { return sections }
         findPosters()
