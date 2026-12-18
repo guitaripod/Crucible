@@ -195,31 +195,10 @@ extension PlayerScreen {
 
 /// The words of the per-title rules, shared by the player's menus and Settings.
 extension TitleRulesCopy {
-    /// The show's own countdown, or "Default (10 Seconds)" while it follows Settings.
-    static func countdownDetail(_ seconds: Int?) -> String {
-        seconds.map(PreferenceSetting.upNextCountdownTitle) ?? followingSettings(PreferenceSetting.upNextCountdownTitle(UpNextOffer.countdownSeconds))
-    }
-
-    static func onOff(_ isOn: Bool) -> String { isOn ? String(localized: "On") : String(localized: "Off") }
-
-    /// "Intros: Skip Automatically", with the language's own punctuation.
-    static func labelled(_ label: String, _ value: String) -> String { String(localized: "\(label): \(value)") }
-
-    /// Settings' row and screen for the shows and movies with settings of their own.
-    static var listTitle: String { String(localized: "Shows & Movies", comment: "Linux Settings: the shows and movies with skip and Up Next settings of their own") }
-
-    static var listExplanation: String {
+    /// What Settings' Shows & Movies lists on Linux, where a title also keeps its sound and Match Content.
+    static var desktopListExplanation: String {
         String(localized: "Shows and movies that skip, play on, sound or match the screen their own way. Set them in the player's menu, on the title's page, or here.",
                comment: "Linux Settings: what the Shows & Movies row lists")
-    }
-
-    static var listKeywords: String {
-        String(localized: "per show, per movie, override, exception, series", comment: "Search keywords for the shows and movies with settings of their own, comma separated")
-    }
-
-    static func listValue(_ count: Int) -> String {
-        count == 0 ? String(localized: "None", comment: "Linux Settings: no show or movie has settings of its own")
-            : String(localized: "\(count) Titles", comment: "Linux Settings: how many shows and movies have settings of their own, e.g. 3 Titles")
     }
 
     static var matchContentExplanation: String {
@@ -230,16 +209,9 @@ extension TitleRulesCopy {
     static var keyboardSection: String { String(localized: "Keyboard", comment: "Linux Settings section: what the keys do while a video plays") }
     static var mouseSection: String { String(localized: "Mouse", comment: "Linux Settings section: what the mouse does over the playing picture") }
 
-    /// The page for one show's or movie's settings, and the action that opens it.
-    static var pageTitle: String { String(localized: "Playback Settings", comment: "Title page action and screen: how this show or movie skips, plays on and matches the screen") }
-
     static var rememberedSection: String { String(localized: "Remembered", comment: "Linux Settings section: what the player kept for this show on its own (volume, languages)") }
 
     static var forgetAll: String { String(localized: "Forget This Title's Settings", comment: "Linux Settings action: a show or movie goes back to Settings and forgets its volume and languages") }
-
-    static var noneYet: String {
-        String(localized: "No show or movie has settings of its own yet.", comment: "Linux Settings: the empty Shows & Movies list")
-    }
 
     static var matchContentForTitle: String {
         String(localized: "While the player fills the screen, it switches to a refresh rate that suits this title, and to HDR when the title is HDR.",
@@ -307,9 +279,7 @@ extension TitleRulesCopy {
     /// What a title does its own way, for its row: "Intros: Skip Automatically · Dialogue: Clear Speech · Match Content".
     @MainActor
     static func summary(of rules: TitlePlaybackRules) -> String {
-        var parts = SkipKind.allCases.compactMap { kind in rules[kind].map { labelled(kind.title, $0.title) } }
-        if let autoplay = rules.autoplay { parts.append(labelled(PreferenceSetting.autoplayNextEpisode.title, onOff(autoplay))) }
-        if let seconds = rules.upNextCountdown { parts.append(labelled(PreferenceSetting.upNextCountdown.title, PreferenceSetting.upNextCountdownTitle(seconds))) }
+        var parts = summaryParts(of: rules)
         if rules.matchContent { parts.append(PreferenceSetting.matchContent.title) }
         if let sound = rules.sound {
             if let dialogue = sound.dialogue { parts.append(labelled(LinuxSetting.dialogue.title, PlayerScreen.dialogueTitle(dialogue))) }

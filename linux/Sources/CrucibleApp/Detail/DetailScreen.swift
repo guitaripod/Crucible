@@ -201,13 +201,9 @@ class DetailScreen: ScreenView {
     /// Playback Settings for a show, a movie or an episode's show: how it skips, plays on and matches the screen its own
     /// way, and what the player remembered for it (`TitleRulesScreen`).
     func playbackSettingsAction(for item: PlexMetadata) -> DetailAction? {
-        let isShow = item.mediaType == "show" || item.mediaType == "episode"
-        guard isShow || item.mediaType == "movie" else { return nil }
-        let ratingKey = item.mediaType == "episode" ? item.grandparentRatingKey : item.id
-        guard let ratingKey else { return nil }
-        let name = item.mediaType == "episode" ? item.grandparentTitle ?? item.title : item.title
+        guard let owner = TitleRulesStore.owner(of: item) else { return nil }
         return DetailAction(id: "playbackSettings", title: TitleRulesCopy.pageTitle, symbol: "slider.horizontal.3", behaviour: .run { [weak self] in
-            self?.rootView?.push(TitleRulesScreen(ratingKey: ratingKey, name: name, isShow: isShow))
+            self?.rootView?.push(TitleRulesScreen(ratingKey: owner.ratingKey, name: owner.name, isShow: owner.isShow))
         })
     }
 

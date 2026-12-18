@@ -11138,7 +11138,7 @@
       }
     },
     "%lld Titles" : {
-      "comment" : "Linux Settings: how many shows and movies have settings of their own, e.g. 3 Titles",
+      "comment" : "Settings: how many shows and movies have settings of their own, e.g. 3 Titles",
       "extractionState" : "manual",
       "localizations" : {
         "da" : {
@@ -142747,7 +142747,7 @@
       }
     },
     "No show or movie has settings of its own yet." : {
-      "comment" : "Linux Settings: the empty Shows & Movies list",
+      "comment" : "Settings: the empty Shows & Movies list",
       "extractionState" : "manual",
       "localizations" : {
         "da" : {
@@ -192426,6 +192426,101 @@
         }
       }
     },
+    "Shows and movies that skip or play on their own way. Set them in the player's menu, on the title's page, or here." : {
+      "comment" : "Settings: what the Shows & Movies row lists on iPhone, iPad and Apple TV",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serier og film, der springer over eller spiller videre på deres egen måde. Angiv dem i afspillerens menu, på titlens side eller her."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serien und Filme, die auf eigene Weise überspringen oder weiterspielen. Lege sie im Menü des Players, auf der Seite des Titels oder hier fest."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Series y películas que saltan o continúan a su manera. Configúralas en el menú del reproductor, en la página del título o aquí."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sarjat ja elokuvat, jotka ohittavat tai jatkavat omalla tavallaan. Aseta ne soittimen valikosta, nimen sivulta tai täältä."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Séries et films qui passent ou enchaînent à leur façon. Réglez-les dans le menu du lecteur, sur la page du titre ou ici."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Þættir og kvikmyndir sem sleppa eða spila áfram á sinn hátt. Stilltu þá í valmynd spilarans, á síðu titilsins eða hér."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serie e film che saltano o proseguono a modo loro. Impostali nel menu del player, nella pagina del titolo o qui."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "独自にスキップや自動再生を設定した番組と映画。プレーヤーのメニュー、タイトルのページ、またはここで設定します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "자체적으로 건너뛰기나 다음 재생을 설정한 프로그램과 영화입니다. 플레이어 메뉴, 제목 페이지 또는 여기에서 설정하세요."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serier og filmer som hopper over eller spiller videre på sin egen måte. Still dem inn i spillerens meny, på tittelens side eller her."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seriale i filmy, które pomijają lub odtwarzają dalej po swojemu. Ustaw je w menu odtwarzacza, na stronie tytułu lub tutaj."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Séries e filmes que pulam ou avançam do seu jeito. Configure-os no menu do player, na página do título ou aqui."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serier och filmer som hoppar över eller spelar vidare på sitt eget sätt. Ställ in dem i spelarens meny, på titelsidan eller här."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以自己的方式跳过或自动播放的剧集和电影。可在播放器菜单、标题页面或此处设置。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以自己的方式跳過或自動播放的劇集與電影。可在播放器選單、標題頁面或此處設定。"
+          }
+        }
+      }
+    },
     "Sidebar Shortcuts" : {
       "comment" : "Pro feature: the sidebar's direct rows to each library and to the pages of You",
       "localizations" : {
@@ -210403,7 +210498,7 @@
       }
     },
     "Shows & Movies" : {
-      "comment" : "Linux Settings: the shows and movies with skip and Up Next settings of their own",
+      "comment" : "Settings: the shows and movies with skip and Up Next settings of their own",
       "extractionState" : "manual",
       "localizations" : {
         "da" : {
@@ -286296,101 +286391,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未看"
-          }
-        }
-      }
-    },
-    "Up Next: %@" : {
-      "comment" : "Show page menu: the show's own Up Next countdown, e.g. Up Next: Instant",
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Næste: %@"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Als Nächstes: %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A continuación: %@"
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seuraavana: %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "À suivre : %@"
-          }
-        },
-        "is" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Næst: %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prossimo: %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "次に見る: %@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "다음 재생: %@"
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Neste: %@"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Następne: %@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A seguir: %@"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nästa: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "接下来播放：%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "接著播放：%@"
           }
         }
       }

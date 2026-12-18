@@ -561,7 +561,7 @@ final class ShowDetailViewController: UICollectionViewController {
                         PreviouslyOnViewController.present(for: model, from: self)
                     })
                 }
-                watches.append(self.upNextCountdownMenu())
+                if let owner = TitleRulesStore.owner(of: show) { watches.append(TitleRulesViewController.action(for: owner, host: self)) }
                 if await offersSeasons { watches.append(SeerrPhoneActions.requestMoreSeasonsAction(for: show, api: api, host: self)) }
                 var manage = [UIMenuElement]()
                 manage.append(IncompatibleMenuAction.action(for: show, api: api, host: self) { [weak self] in self?.loadData() })
@@ -571,18 +571,6 @@ final class ShowDetailViewController: UICollectionViewController {
                 completion(MenuSections.sections([goes, saves, watches, manage]))
             }
         }])
-    }
-
-    /// The Up Next countdown this show keeps over Settings, Instant included; the menu names the show's own choice.
-    private func upNextCountdownMenu() -> UIMenu {
-        let server = ServerBootstrap.savedMachineIdentifier
-        let showKey = showRatingKey
-        let choices = ShowUpNextCountdown.choices(forShow: showKey, server: server).map { choice in
-            UIAction(title: choice.title, state: choice.isSelected ? .on : .off) { _ in
-                ShowUpNextCountdown.set(choice.seconds, forShow: showKey, server: server)
-            }
-        }
-        return UIMenu(title: ShowUpNextCountdown.menuTitle(forShow: showKey, server: server), image: UIImage(systemName: "timer"), children: choices)
     }
 
     func rate(from source: UIView? = nil) {

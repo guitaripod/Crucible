@@ -622,7 +622,7 @@ final class PlayerCoordinator: NSObject {
 
     /// How long the Up Next card counts down for this show: its own choice, or Settings'.
     private var upNextCountdown: Int {
-        ShowUpNextCountdown.effective(forShow: request.showRatingKey, server: ServerBootstrap.savedMachineIdentifier)
+        session.titleRules.countdown(settings: UpNextOffer.countdownSeconds)
     }
 
     /// Whether the countdown is set to Instant and the card would count, so the next episode starts without it.

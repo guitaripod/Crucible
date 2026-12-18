@@ -128,6 +128,8 @@ final class SettingsNavigator {
             host.navigationController?.pushViewController(ServerDetailViewController(api: api), animated: true)
         case .crucibleServer, .exactSkips:
             host.navigationController?.pushViewController(CompanionViewController.entry(), animated: true)
+        case .titleRules:
+            host.navigationController?.pushViewController(TitleRulesListViewController(api: api), animated: true)
         case .trakt:
             host.navigationController?.pushViewController(TraktSettingsViewController(api: api), animated: true)
         case .seerr:
@@ -230,6 +232,8 @@ final class SettingsNavigator {
             return LibrariesSettings.summary
         case .destination(.incompatibleTitles):
             return IncompatibleTitles.count == 0 ? nil : IncompatibleCopy.count(IncompatibleTitles.count)
+        case .destination(.titleRules):
+            return TitleRulesCopy.listValue(TitleRulesStore.all().count)
         case .destination(.crucibleServer):
             return CompanionStore.current()?.name ?? DemoCrucibleServer.shownName ?? CompanionCopy.notSetUp
         case .destination(.trakt):

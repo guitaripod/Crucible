@@ -355,7 +355,7 @@ final class TitleRulesListScreen: GroupedSettingsPage {
 
     init(api: APIClient) {
         self.api = api
-        super.init(title: TitleRulesCopy.listTitle, detail: TitleRulesCopy.listExplanation)
+        super.init(title: TitleRulesCopy.listTitle, detail: TitleRulesCopy.desktopListExplanation)
     }
 
     override func screenDidAppear() {
@@ -382,17 +382,12 @@ final class TitleRulesListScreen: GroupedSettingsPage {
 
     /// Asks the server for the names of titles kept without one, and keeps them.
     private func nameUnnamed() {
-        let unnamed = entries.filter { $0.rules.name == nil }
-        guard !unnamed.isEmpty else { return }
+        guard entries.contains(where: { $0.rules.name == nil }) else { return }
         naming?.cancel()
         let api = api
         naming = Task { [weak self] in
-            for entry in unnamed {
-                guard let ratingKey = entry.ratingKey,
-                      let item = try? await api.requestContainer(.metadata(ratingKey: ratingKey)).Metadata?.first else { continue }
-                guard !Task.isCancelled else { return }
-                TitleRulesStore.name(entry.key, item.title, isShow: item.mediaType == "show")
-            }
+            await TitleRulesStore.nameUnnamed(api: api)
+            guard !Task.isCancelled else { return }
             self?.render()
         }
     }

@@ -16,19 +16,52 @@ struct TitlePlaybackRulesTests {
         #expect(old.countdown(settings: 5) == 5)
     }
 
-    @Test func aShowOnAppleDevicesKeepsItsOwnCountdownPerServer() throws {
+    @MainActor @Test func aShowsCountdownKeptOnAppleDevicesBeforeMovesIntoItsRulesOnce() throws {
         let defaults = try #require(UserDefaults(suiteName: "show-countdown-\(UUID().uuidString)"))
-        #expect(ShowUpNextCountdown.seconds(forShow: "42", server: "a", defaults: defaults) == nil)
-        #expect(ShowUpNextCountdown.choices(forShow: "42", server: "a", defaults: defaults).first?.isSelected == true)
-        ShowUpNextCountdown.set(0, forShow: "42", server: "a", defaults: defaults)
-        #expect(ShowUpNextCountdown.effective(forShow: "42", server: "a", defaults: defaults) == 0)
-        #expect(ShowUpNextCountdown.seconds(forShow: "42", server: "b", defaults: defaults) == nil)
-        #expect(ShowUpNextCountdown.choices(forShow: "42", server: "a", defaults: defaults).first { $0.isSelected }?.seconds == 0)
-        #expect(ShowUpNextCountdown.menuTitle(forShow: "42", server: "a", defaults: defaults) == "Up Next: Instant")
-        ShowUpNextCountdown.set(7, forShow: "42", server: "a", defaults: defaults)
-        #expect(ShowUpNextCountdown.seconds(forShow: "42", server: "a", defaults: defaults) == nil)
-        ShowUpNextCountdown.set(nil, forShow: "42", server: "a", defaults: defaults)
-        #expect(ShowUpNextCountdown.seconds(forShow: "42", server: "a", defaults: defaults) == nil)
+        defaults.set(["a|42": 0, "b|42": 15, "a|": 5, "broken": 5], forKey: "showUpNextCountdown.v1")
+        TitleRulesStore.update("a/7", in: defaults) { $0[.intro] = .off }
+        #expect(TitleRulesStore.rules(for: "a/42", in: defaults).countdown(settings: 10) == 0)
+        #expect(TitleRulesStore.rules(for: "a/42", in: defaults).isShow == true)
+        #expect(TitleRulesStore.rules(for: "b/42", in: defaults).upNextCountdown == 15)
+        #expect(TitleRulesStore.rules(for: "a/7", in: defaults)[.intro] == .off)
+        #expect(Set(TitleRulesStore.all(in: defaults).map(\.key)) == ["a/7", "a/42", "b/42"])
+        #expect(defaults.object(forKey: "showUpNextCountdown.v1") == nil)
+        TitleRulesStore.update("a/42", in: defaults) { $0.upNextCountdown = nil }
+        #expect(Set(TitleRulesStore.all(in: defaults).map(\.key)) == ["a/7", "b/42"])
+    }
+
+    @MainActor @Test func aShowOffersEveryKindItSkipsAndItsUpNextWhileAMovieOffersItsCredits() throws {
+        var rules = TitlePlaybackRules()
+        rules[.commercial] = .off
+        rules.autoplay = false
+        let show = TitleRule.all(for: rules, isShow: true)
+        #expect(show.map(\.id) == [.skip(.intro), .skip(.recap), .skip(.credits), .skip(.preview), .skip(.commercial), .autoplay, .countdown])
+        let movie = TitleRule.all(for: TitlePlaybackRules(), isShow: false, present: [.intro])
+        #expect(movie.map(\.id) == [.skip(.intro), .skip(.credits)])
+        let intro = try #require(show.first)
+        #expect(intro.choices.map(\.title).dropFirst() == ["Show Button", "Skip Automatically", "After the First Episode", "Off"])
+        #expect(intro.choices.first?.isSelected == true)
+        #expect(!intro.isOwn)
+        let credits = show[2]
+        #expect(!credits.choices.contains { $0.title == SkipMode.afterFirstEpisode.title })
+        let autoplay = show[5]
+        #expect(autoplay.isOwn)
+        #expect(autoplay.value == "Off")
+        var changed = rules
+        intro.choices[2].apply(&changed)
+        #expect(changed[.intro] == .automatic)
+        show[6].choices[1].apply(&changed)
+        #expect(changed.upNextCountdown == 0)
+        show[4].choices[0].apply(&changed)
+        #expect(changed[.commercial] == nil)
+    }
+
+    @MainActor @Test func aRowSumsUpWhatTheTitleDoesItsOwnWay() {
+        var rules = TitlePlaybackRules()
+        rules[.intro] = .automatic
+        rules.autoplay = false
+        rules.upNextCountdown = 0
+        #expect(TitleRulesCopy.summaryParts(of: rules) == ["Intros: Skip Automatically", "Autoplay Next Episode: Off", "Up Next Countdown: Instant"])
     }
 
     @MainActor @Test func aShowsRulesAreKeptPerServerAndDroppedOnceTheyFollowSettingsAgain() throws {
@@ -41,6 +74,29 @@ struct TitlePlaybackRulesTests {
         #expect(TitleRulesStore.all(in: defaults).map(\.ratingKey) == ["3052"])
         TitleRulesStore.update(show, in: defaults) { $0[.intro] = nil }
         #expect(TitleRulesStore.all(in: defaults).isEmpty)
+    }
+
+    @MainActor @Test func forgettingEveryTitleLeavesNothingToReadInAgain() throws {
+        let defaults = try #require(UserDefaults(suiteName: "title-rules-\(UUID().uuidString)"))
+        TitleRulesStore.update("server-a/3052", name: "The Office (US)", isShow: true, in: defaults) { $0[.intro] = .off }
+        defaults.set(["server-a/1"], forKey: "player.matchContentTitles")
+        defaults.set(["server-a|2": 0], forKey: "showUpNextCountdown.v1")
+        TitleRulesStore.forgetAll(in: defaults)
+        #expect(TitleRulesStore.all(in: defaults).isEmpty)
+    }
+
+    @MainActor @Test func anEpisodesPageSetsItsShowsRulesAndAClipsSetsNone() throws {
+        func item(_ json: String) throws -> PlexMetadata { try JSONDecoder().decode(PlexMetadata.self, from: Data(json.utf8)) }
+        let episode = try item(#"{"ratingKey":"3100","type":"episode","title":"Diversity Day","grandparentRatingKey":"3052","grandparentTitle":"The Office (US)"}"#)
+        #expect(TitleRulesStore.owner(of: episode) == TitleRulesStore.Owner(ratingKey: "3052", name: "The Office (US)", isShow: true))
+        let show = try item(#"{"ratingKey":"3052","type":"show","title":"The Office (US)"}"#)
+        #expect(TitleRulesStore.owner(of: show) == TitleRulesStore.Owner(ratingKey: "3052", name: "The Office (US)", isShow: true))
+        let movie = try item(#"{"ratingKey":"77","type":"movie","title":"Heat"}"#)
+        #expect(TitleRulesStore.owner(of: movie) == TitleRulesStore.Owner(ratingKey: "77", name: "Heat", isShow: false))
+        let orphan = try item(#"{"ratingKey":"3101","type":"episode","title":"Lost"}"#)
+        #expect(TitleRulesStore.owner(of: orphan) == nil)
+        let clip = try item(#"{"ratingKey":"9","type":"clip","title":"Trailer"}"#)
+        #expect(TitleRulesStore.owner(of: clip) == nil)
     }
 
     @Test func theMenuIsNamedForTheKindOfTitle() {

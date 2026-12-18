@@ -115,6 +115,7 @@ final class TVSettingsCategoryViewController: TVSettingsScaffold {
         case .destination(.libraries): return LibrariesSettings.summary
         case .destination(.homeRows): return String(localized: "\(HomeLayout.visibleRows().count) rows", comment: "How many Home rows are on, e.g. 5 rows")
         case .destination(.about): return AppInfo.versionSummary
+        case .destination(.titleRules): return TitleRulesCopy.listValue(TitleRulesStore.all().count)
         case .destination(.trakt): return TraktAccount.shared.rowStatus
         case .destination(.seerr): return SeerrAccount.shared.connection?.displayName ?? String(localized: "Off", comment: "Integrations summary when nothing is connected")
         default: return nil
@@ -137,6 +138,7 @@ final class TVSettingsCategoryViewController: TVSettingsScaffold {
         case .incompatibleTitles: screen = TVIncompatibleTitlesViewController(api: env.api)
         case .serverConnection: screen = TVScreens.settings(env, page: .server)
         case .crucibleServer, .exactSkips: screen = TVCompanionViewController()
+        case .titleRules: screen = TVTitleRulesListViewController(api: env.api)
         case .trakt: screen = TVTraktSettingsViewController()
         case .seerr: screen = TVSeerrSettingsViewController(env: env)
         case .liveTV: screen = TVLivePlaylistsViewController(showsDestinationSwitch: true)

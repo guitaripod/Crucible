@@ -41,6 +41,7 @@ enum SettingsIconStyle {
         case .incompatibleTitles: return .systemOrange
         case .serverConnection: return .systemGray
         case .crucibleServer, .exactSkips: return .systemPurple
+        case .titleRules: return .systemIndigo
         case .liveTV: return .systemRed
         case .manageStorage: return .systemBlue
         case .notificationPermission: return .systemRed

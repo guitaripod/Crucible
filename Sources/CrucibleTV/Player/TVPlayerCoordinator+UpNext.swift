@@ -49,7 +49,7 @@ extension TVPlayerCoordinator {
             offer: offer,
             hasCredits: hasCredits,
             autoplaysAtEnd: AutoplayRule.autoplays(reason: .playbackEnded, isQueue: offer.queue != nil),
-            countdown: ShowUpNextCountdown.effective(forShow: request.showRatingKey, server: ServerBootstrap.savedMachineIdentifier)
+            countdown: session.titleRules.countdown(settings: UpNextOffer.countdownSeconds)
         )
         card.onDeferred = { [weak self] in self?.upNextCardWasDeferred() }
         card.isAtEndOfItem = { [weak self] in self?.isItemNearEnd ?? false }

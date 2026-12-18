@@ -17,6 +17,8 @@ package enum SettingsDestination: String, Hashable, Sendable {
     case crucibleServer
     /// Crucible Server offered beside the skip settings, until one is paired.
     case exactSkips
+    /// The shows and movies that skip or play on their own way (`TitleRulesStore`); Linux has its own row for them.
+    case titleRules
     case trakt
     case seerr
     case liveTV
@@ -239,6 +241,7 @@ package enum SettingsCatalog {
             Spec(item: .preference(.rewindAfterBreak), category: .playback, section: upNext, platforms: all),
             Spec(item: .preference(.skipIntro), category: .playback, section: skipping, platforms: all),
             Spec(item: .preference(.skipOutro), category: .playback, section: skipping, platforms: all),
+            Spec(item: .destination(.titleRules), category: .playback, section: skipping, platforms: [.phone, .tv]),
             Spec(item: .destination(.exactSkips), category: .playback, section: skipping, platforms: all),
             Spec(item: .preference(.subtitleSize), category: .playback, section: subtitles, platforms: all),
             Spec(item: .preference(.matchContent), category: .playback, section: video, platforms: [.linux]),
@@ -404,6 +407,7 @@ package enum SettingsCatalog {
         case .serverConnection: return String(localized: "Server & Connection")
         case .crucibleServer: return CompanionCopy.title
         case .exactSkips: return CompanionCopy.exactSkipsTitle
+        case .titleRules: return TitleRulesCopy.listTitle
         case .trakt: return TraktCopy.name
         case .seerr: return SeerrCopy.name
         case .liveTV: return LiveTVCopy.title
@@ -424,6 +428,7 @@ package enum SettingsCatalog {
         case .serverConnection: return "server.rack"
         case .crucibleServer: return "sparkles.tv"
         case .exactSkips: return "sparkles.tv"
+        case .titleRules: return "slider.horizontal.3"
         case .trakt: return "checkmark.rectangle.stack"
         case .seerr: return "tray.and.arrow.down"
         case .liveTV: return "antenna.radiowaves.left.and.right"
@@ -444,6 +449,7 @@ package enum SettingsCatalog {
         case .serverConnection: return String(localized: "Which server Crucible uses, every route to it and how fast each one answers.")
         case .crucibleServer: return CompanionCopy.pitch
         case .exactSkips: return CompanionCopy.exactSkipsPitch
+        case .titleRules: return TitleRulesCopy.listExplanation
         case .trakt: return TraktCopy.tagline
         case .seerr: return SeerrCopy.tagline
         case .liveTV: return LiveTVCopy.settingsSummary
@@ -539,6 +545,7 @@ package enum SettingsCatalog {
             case .serverConnection: return String(localized: "server, switch, address, IP, Tailscale, relay", comment: "Search keywords for Server & Connection, comma separated")
             case .crucibleServer: return String(localized: "companion, previously on, recap, pair, model, AI", comment: "Search keywords for Crucible Server, comma separated")
             case .exactSkips: return String(localized: "skip intro, exact, early, late, title card, cold open, Crucible Server", comment: "Search keywords for the row offering Crucible Server's exact skips, comma separated")
+            case .titleRules: return TitleRulesCopy.listKeywords
             case .trakt: return String(localized: "trakt, scrobble, sync, history, ratings, check in, integration, plugin", comment: "Search keywords for Trakt, comma separated")
             case .seerr: return String(localized: "seerr, overseerr, jellyseerr, request, requests, missing, sonarr, radarr, integration, plugin", comment: "Search keywords for Seerr, comma separated")
             case .liveTV: return String(localized: "live, tv, iptv, m3u, playlist, channels, guide, epg, xmltv, dvr, tuner, antenna, record, recording", comment: "Search keywords for Live TV, comma separated")

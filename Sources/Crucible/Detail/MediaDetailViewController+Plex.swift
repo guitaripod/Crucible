@@ -124,6 +124,7 @@ extension MediaDetailViewController {
                 if let checkIn = TraktPhoneActions.checkInAction(ratingKey: ratingKey, mediaType: mediaType, durationSecs: item.durationSecs, api: api, host: self) {
                     watches.append(checkIn)
                 }
+                if let owner = TitleRulesStore.owner(of: item) { watches.append(TitleRulesViewController.action(for: owner, host: self)) }
                 var manage = [UIMenuElement]()
                 manage.append(IncompatibleMenuAction.action(for: item, api: api, host: self) { [weak self] in self?.loadData() })
                 if let menu = ManageMenus.itemMenu(for: item, api: api, host: self, reload: { [weak self] in self?.loadData() }) {

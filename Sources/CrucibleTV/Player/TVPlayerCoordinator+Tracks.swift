@@ -42,15 +42,15 @@ extension TVPlayerCoordinator {
         ))]
     }
 
-    /// This Show (or This Movie): how each kind of stretch is skipped for this title over Settings, taken up at once.
+    /// This Show (or This Movie): how this title skips each kind of stretch, plays on and counts down over Settings, taken
+    /// up at once.
     private func titleRulesMenu(_ session: PlaybackSession) -> UIMenu? {
         guard session.titleRulesKey != nil else { return nil }
         return TitleRulesMenu.menu(
             mediaType: request.mediaType,
             rules: session.titleRules,
             presentKinds: Set(session.stream?.segments.map { SkipKind($0.kind) } ?? []),
-            set: { [weak self] kind, mode in self?.changeTitleRules { $0[kind] = mode } },
-            reset: { [weak self] in self?.changeTitleRules { $0 = TitlePlaybackRules() } }
+            change: { [weak self] edit in self?.changeTitleRules(edit) }
         )
     }
 

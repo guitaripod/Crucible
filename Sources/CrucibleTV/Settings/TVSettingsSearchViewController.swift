@@ -125,6 +125,7 @@ final class TVSettingsSearchViewController: TVSettingsScaffold {
         case .incompatibleTitles: screen = TVIncompatibleTitlesViewController(api: env.api)
         case .serverConnection: screen = TVScreens.settings(env, page: .server)
         case .crucibleServer, .exactSkips: screen = TVCompanionViewController()
+        case .titleRules: screen = TVTitleRulesListViewController(api: env.api)
         case .trakt: screen = TVTraktSettingsViewController()
         case .seerr: screen = TVSeerrSettingsViewController(env: env)
         case .liveTV: screen = TVLivePlaylistsViewController(showsDestinationSwitch: true)

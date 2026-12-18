@@ -517,6 +517,12 @@ final class TVMediaDetailViewController: TVDetailViewController {
                 handler: { [weak self] in self?.setOnWatchlist(!onWatchlist, guid: guid) }
             ))
         }
+        if let owner = TitleRulesStore.owner(of: item) {
+            actions.append(TVDetailAction(kind: .titleRules, title: TitleRulesCopy.pageTitle, symbol: "slider.horizontal.3", handler: { [weak self] in
+                guard let self else { return }
+                TVNavigation.push(TVTitleRulesViewController(ratingKey: owner.ratingKey, name: owner.name, isShow: owner.isShow), from: self)
+            }))
+        }
         actions.append(TVIncompatibleAction.button(for: item, env: env, host: self, reload: { [weak self] in self?.reload() }))
         if let manage = TVManageMenus.itemMenu(for: item, env: env, host: self, leavesScreenWhenDeleted: true, reload: { [weak self] in self?.reload() }) {
             actions.append(TVDetailAction(kind: .manage, title: ManageCopy.menuTitle, symbol: "wrench.and.screwdriver", menu: manage))

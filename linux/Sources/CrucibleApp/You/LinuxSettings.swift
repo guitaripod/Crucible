@@ -349,7 +349,7 @@ enum SettingsRow {
             default: return entry.explanation
             }
         case .linux(let setting): return setting.explanation
-        case .titleRules: return TitleRulesCopy.listExplanation
+        case .titleRules: return TitleRulesCopy.desktopListExplanation
         }
     }
 
