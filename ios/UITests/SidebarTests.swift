@@ -45,6 +45,16 @@ final class SidebarTests: XCTestCase {
         head(app).waitForNonExistence(timeout: 3)
     }
 
+    /// The sidebar's row `identifier`, with the list scrolled until it is on screen: a phone's panel holds Continue
+    /// Watching and Crucible Pro above You, so You starts below the fold.
+    private func reveal(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
+        let row = IOSTest.element(app, identifier)
+        let list = IOSTest.element(app, "sidebar.list")
+        for _ in 0..<6 where !(row.exists && row.isHittable) { list.swipeUp(velocity: .slow) }
+        for _ in 0..<6 where !(row.exists && row.isHittable) { list.swipeDown(velocity: .slow) }
+        return row
+    }
+
     /// Drags a finger across the screen at `height`, both ends as shares of the screen.
     private func drag(_ app: XCUIApplication, from start: CGFloat, to end: CGFloat, height: CGFloat) {
         let window = app.windows.firstMatch
@@ -119,7 +129,7 @@ final class SidebarTests: XCTestCase {
         let button = IOSTest.element(app, "home.sidebar")
         button.tap()
         XCTAssertTrue(isOpen(app))
-        IOSTest.element(app, "sidebar.you.watchlist").tap()
+        reveal(app, "sidebar.you.watchlist").tap()
         XCTAssertTrue(app.navigationBars["Watchlist"].waitForExistence(timeout: 10), "the Watchlist row opens the watchlist")
         XCTAssertTrue(isShut(app), "following a row shuts the sidebar")
 
@@ -132,7 +142,7 @@ final class SidebarTests: XCTestCase {
 
         button.tap()
         XCTAssertTrue(isOpen(app))
-        IOSTest.element(app, "sidebar.section.you").tap()
+        reveal(app, "sidebar.section.you").tap()
         XCTAssertTrue(IOSTest.element(app, "sidebar.you.watchlist").waitForNonExistence(timeout: 5), "the You heading folds its rows away")
         IOSTest.capture("02-folded", in: self)
         drag(app, from: 0.6, to: 0.05, height: 0.5)
@@ -140,10 +150,10 @@ final class SidebarTests: XCTestCase {
         button.tap()
         XCTAssertTrue(isOpen(app))
         XCTAssertFalse(IOSTest.element(app, "sidebar.you.watchlist").exists, "a folded heading stays folded")
-        IOSTest.element(app, "sidebar.section.you").tap()
+        reveal(app, "sidebar.section.you").tap()
         XCTAssertTrue(IOSTest.element(app, "sidebar.you.watchlist").waitForExistence(timeout: 5), "and unfolds again")
 
-        IOSTest.element(app, "sidebar.downloads").tap()
+        reveal(app, "sidebar.downloads").tap()
         XCTAssertTrue(app.navigationBars["Downloads"].waitForExistence(timeout: 10), "the Downloads row shows the Downloads tab")
         XCTAssertTrue(isShut(app))
     }
@@ -170,7 +180,7 @@ final class SidebarTests: XCTestCase {
         drag(app, from: 0.005, to: 0.7, height: 0.5)
         XCTAssertTrue(isOpen(app), "and over You")
         IOSTest.capture("13-over-you", in: self)
-        IOSTest.element(app, "sidebar.you.watchlist").tap()
+        reveal(app, "sidebar.you.watchlist").tap()
         XCTAssertTrue(app.navigationBars["Watchlist"].waitForExistence(timeout: 10), "a row opens its page on the tab in front")
         XCTAssertTrue(isShut(app))
         drag(app, from: 0.3, to: 0.9, height: 0.6)
@@ -182,7 +192,7 @@ final class SidebarTests: XCTestCase {
 
         drag(app, from: 0.005, to: 0.7, height: 0.5)
         XCTAssertTrue(isOpen(app))
-        IOSTest.element(app, "sidebar.home").tap()
+        reveal(app, "sidebar.home").tap()
         XCTAssertTrue(card(app, "hero").waitForExistence(timeout: 10), "its Home row goes Home")
         XCTAssertTrue(isShut(app))
 
@@ -247,18 +257,18 @@ final class SidebarTests: XCTestCase {
         XCTAssertTrue(button.waitForExistence(timeout: 10))
         button.tap()
         XCTAssertTrue(isOpen(app))
-        let watchlist = IOSTest.element(app, "sidebar.you.watchlist")
+        let watchlist = reveal(app, "sidebar.you.watchlist")
         XCTAssertTrue(watchlist.waitForExistence(timeout: 5))
         XCTAssertTrue(watchlist.label.contains("Crucible Pro"), "a locked shortcut says what unlocks it, and read \(watchlist.label)")
         IOSTest.settle(1)
         IOSTest.capture("05-locked", in: self)
 
-        IOSTest.element(app, "sidebar.downloads").tap()
+        reveal(app, "sidebar.downloads").tap()
         XCTAssertTrue(app.navigationBars["Downloads"].waitForExistence(timeout: 10), "the places a tab already reaches stay free")
         IOSTest.tab(app, "Home").tap()
         button.tap()
         XCTAssertTrue(isOpen(app))
-        IOSTest.element(app, "sidebar.you.watchlist").tap()
+        reveal(app, "sidebar.you.watchlist").tap()
         XCTAssertTrue(IOSTest.element(app, "paywall.offer.annual").waitForExistence(timeout: 30), "a locked shortcut offers Crucible Pro")
         IOSTest.settle(1.5)
         IOSTest.capture("06-paywall", in: self)
