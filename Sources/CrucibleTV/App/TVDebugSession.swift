@@ -54,7 +54,7 @@ enum TVDebugSession {
     /// that walk a title page are not changed by it. `CRUCIBLE_FIGHT_CARD` and `CRUCIBLE_SERVER_INVITE` stage a fight card and the
     /// invitations to Crucible Server (`CompanionStaging`). With `CRUCIBLE_MOCK=<url>` replaces the
     /// stored connection with the mock Plex server, signed in as Marcus, exactly like the
-    /// marketing capture harness, and forgets the languages remembered per show and whether the
+    /// marketing capture harness, and forgets the languages remembered per show, every show's own playback rules and whether the
     /// account owns the server, so no test inherits another's; the launch learns ownership again
     /// from plex.tv when `CRUCIBLE_PLEXTV` points at the mock. The real launch pipeline then runs against it.
     @MainActor
@@ -74,6 +74,7 @@ enum TVDebugSession {
         CompanionStaging.apply(environment)
         guard let value = environment["CRUCIBLE_MOCK"], let base = URL(string: value) else { return }
         forgetDemo()
+        TitleRulesStore.forgetAll()
         ServerBootstrap.clear()
         ServerBootstrap.saveToken("mock-token")
         ServerBootstrap.saveServer(uri: base, name: "Marcus-PC", machineIdentifier: mockMachineIdentifier)

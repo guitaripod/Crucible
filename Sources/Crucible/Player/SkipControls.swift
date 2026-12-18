@@ -145,7 +145,7 @@ final class SkipPillView: UIView {
         let clamped = CGFloat(min(max(newProgress, 0), 1))
         guard clamped != progress else { return }
         progress = clamped
-        if UIAccessibility.isReduceMotionEnabled || window == nil {
+        if UIAccessibility.isReduceMotionEnabled || window == nil || PhoneDebugSession.stepsSkipFill {
             applyFill()
         } else {
             UIView.animate(withDuration: 1, delay: 0, options: [.curveLinear, .beginFromCurrentState, .allowUserInteraction]) {

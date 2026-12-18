@@ -19,10 +19,21 @@ enum PhoneDebugSession {
         #endif
     }
 
+    /// True under `CRUCIBLE_UITEST=1`: the skip button's fill steps each second instead of sweeping, so XCUITest can reach idle
+    /// while the button shows. Always false outside DEBUG builds.
+    static var stepsSkipFill: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.environment["CRUCIBLE_UITEST"] == "1"
+        #else
+        false
+        #endif
+    }
+
     #if DEBUG
     private static let mockMachineIdentifier = "9c1f0e2a7b3d4e5f8a6b1c2d3e4f5a6b"
 
-    /// With `CRUCIBLE_FRESH=1` first forgets the account, the server, the demo and its tour, so every launch starts as a new install;
+    /// With `CRUCIBLE_FRESH=1` first forgets the account, the server, the demo, its tour and every show's own playback rules, so
+    /// every launch starts as a new install;
     /// the welcome is owed only with `CRUCIBLE_WELCOME=1`, which also stages it on its own over a saved session.
     /// `CRUCIBLE_FIGHT_CARD` and `CRUCIBLE_SERVER_INVITE` stage a fight card and the invitations to Crucible Server (`CompanionStaging`).
     /// With `CRUCIBLE_PHONE_MOCK=<url>` then signs in to the mock Plex server as Marcus, the way the Apple TV tests do, for what the
@@ -37,6 +48,7 @@ enum PhoneDebugSession {
             AccountSessionReset.signOut(.phone)
             forgetDemo()
             CrucibleSidebar.forgetFirstLook()
+            TitleRulesStore.forgetAll()
             MidgarLog.notice("Debug session: fresh install state", category: .lifecycle)
         }
         CompanionStaging.apply(environment)
