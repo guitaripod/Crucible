@@ -134,7 +134,15 @@ struct PlaybackUpNextTests {
         #expect(request.metadata?.posterPath == "/show/thumb")
         #expect(request.metadata?.duration == 2_400)
         #expect(request.offline == nil)
+        #expect(request.titlesBefore == 0)
         #expect(offer.playbackEnded)
+    }
+
+    @Test func theNextRequestCountsTheTitlesOfTheSittingAndARetryKeepsTheCount() throws {
+        let offer = UpNextOffer(episode: try episode("302", index: 2), seasonRatingKey: "200", reason: .playbackEnded, autoplays: true)
+        let request = offer.nextRequest(showRatingKey: "100", titlesBefore: 2)
+        #expect(request.titlesBefore == 2)
+        #expect(request.resuming(at: 300).titlesBefore == 2)
     }
 
     @Test func theOfferAttachesAnOfflineCopyWhenGiven() throws {

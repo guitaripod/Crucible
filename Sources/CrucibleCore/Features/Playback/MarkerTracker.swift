@@ -114,16 +114,18 @@ package struct MarkerTracker: Sendable {
 
     /// `rule` gives each kind's treatment, asked only for the kind of a marker the playhead is in. `upNextVisible` hides
     /// the control and holds automatic skips back; `undoVisible` only hides the control while the "skipped, undo"
-    /// confirmation is on screen.
+    /// confirmation is on screen. `titlesBefore` counts the titles of the sitting that played before this one, for After
+    /// the First Episode.
     package mutating func evaluate(
         absolute: Double,
         upNextVisible: Bool,
         undoVisible: Bool,
+        titlesBefore: Int = 0,
         rule: (SkipKind) -> Rule
     ) -> MarkerAction {
         let active = markers.first { absolute >= $0.startSecs && absolute < $0.endSecs - 1 }
         guard let active, !upNextVisible else { return hide() }
-        switch Self.decision(for: active, rule: rule(SkipKind(active.kind))) {
+        switch Self.decision(for: active, rule: rule(SkipKind(active.kind)), titlesBefore: titlesBefore) {
         case .ignore:
             return hide()
         case .skip where !autoSkipped.contains(active.startSecs):
@@ -137,9 +139,9 @@ package struct MarkerTracker: Sendable {
         }
     }
 
-    /// What `rule` means for `marker`. The apps play one title per session, so After the First Episode offers the button.
-    private static func decision(for marker: SkipMarker, rule: Rule) -> SkipDecision {
-        let decision = SkipDecision.decide(rule.mode, for: marker, titlesBefore: 0)
+    /// What `rule` means for `marker`, `titlesBefore` titles into the sitting.
+    private static func decision(for marker: SkipMarker, rule: Rule, titlesBefore: Int) -> SkipDecision {
+        let decision = SkipDecision.decide(rule.mode, for: marker, titlesBefore: titlesBefore)
         let serverSkippable = !marker.fromChapter && (marker.kind == .intro || marker.kind == .commercial)
         return decision == .skip && !rule.isTitlesOwn && !serverSkippable ? .offer : decision
     }

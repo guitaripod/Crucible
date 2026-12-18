@@ -96,6 +96,8 @@ package struct PlaybackRequest: Sendable {
     /// Set when `resumePosition` is only what the caller's copy of the title said: the session reads the title again before
     /// it starts and begins where the server has it now, so a title another device moved on since starts in the right place.
     package let serverStart: ServerStart?
+    /// How many titles of the sitting played before this one (0 for the one the viewer started), for After the First Episode.
+    package let titlesBefore: Int
 
     package init(
         ratingKey: String,
@@ -109,9 +111,11 @@ package struct PlaybackRequest: Sendable {
         trackLanguages: TrackLanguages? = nil,
         offline: OfflinePlaybackSource? = nil,
         queue: PlaybackQueue? = nil,
-        serverStart: ServerStart? = nil
+        serverStart: ServerStart? = nil,
+        titlesBefore: Int = 0
     ) {
         self.serverStart = serverStart
+        self.titlesBefore = titlesBefore
         self.trackLanguages = trackLanguages
         self.ratingKey = ratingKey
         self.mediaType = mediaType
@@ -170,7 +174,8 @@ package struct PlaybackRequest: Sendable {
             selectedAudioStreamId: selectedAudioStreamId ?? self.selectedAudioStreamId,
             trackLanguages: trackLanguages,
             offline: offline,
-            queue: queue
+            queue: queue,
+            titlesBefore: titlesBefore
         )
     }
 

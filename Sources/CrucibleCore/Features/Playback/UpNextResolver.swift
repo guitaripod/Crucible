@@ -34,11 +34,13 @@ package struct UpNextOffer: Sendable {
     }
 
     /// The request that plays this episode from its start, keeping the show it belongs to, the languages the
-    /// viewer chose on the episode before, and the resume point of a downloaded copy.
+    /// viewer chose on the episode before, the resume point of a downloaded copy, and how many titles of the sitting
+    /// played before it.
     package func nextRequest(
         showRatingKey: String?,
         offline: OfflinePlaybackSource? = nil,
-        trackLanguages: TrackLanguages? = nil
+        trackLanguages: TrackLanguages? = nil,
+        titlesBefore: Int = 0
     ) -> PlaybackRequest {
         PlaybackRequest(
             ratingKey: episode.id,
@@ -58,7 +60,8 @@ package struct UpNextOffer: Sendable {
             ),
             trackLanguages: trackLanguages,
             offline: offline,
-            queue: queue
+            queue: queue,
+            titlesBefore: titlesBefore
         )
     }
 }

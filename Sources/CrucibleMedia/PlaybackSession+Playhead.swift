@@ -327,7 +327,8 @@ extension PlaybackSession {
 
     func evaluateMarkers(at absolute: Double) {
         let rules = titleRules
-        let action = markerTracker.evaluate(absolute: absolute, upNextVisible: isUpNextVisible, undoVisible: isUndoVisible) { kind in
+        let action = markerTracker.evaluate(absolute: absolute, upNextVisible: isUpNextVisible, undoVisible: isUndoVisible,
+                                            titlesBefore: request.titlesBefore) { kind in
             Self.skipRule(for: kind, in: rules)
         }
         switch action {

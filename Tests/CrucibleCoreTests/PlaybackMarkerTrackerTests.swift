@@ -159,9 +159,22 @@ struct PlaybackMarkerTrackerTests {
         }
     }
 
-    @Test func afterTheFirstEpisodeOffersTheIntroInAPlayerThatStartsEachEpisodeAfresh() {
-        var tracker = makeTracker()
-        #expect(tracker.evaluate(absolute: 12, upNextVisible: false, undoVisible: false) { _ in MarkerTracker.Rule(.afterFirstEpisode, isTitlesOwn: true) } == .showSkip(introMarker(), progress: 0))
+    @Test func afterTheFirstEpisodeOffersTheIntroInTheEpisodeStartedAndSkipsItInTheOnesThatPlayOn() {
+        let rule: (SkipKind) -> MarkerTracker.Rule = { _ in MarkerTracker.Rule(.afterFirstEpisode, isTitlesOwn: true) }
+        var first = makeTracker()
+        #expect(first.evaluate(absolute: 12, upNextVisible: false, undoVisible: false, titlesBefore: 0, rule: rule) == .showSkip(introMarker(), progress: 0))
+        var second = makeTracker()
+        #expect(second.evaluate(absolute: 12, upNextVisible: false, undoVisible: false, titlesBefore: 1, rule: rule) == .autoSkip(introMarker()))
+        let credits = SkipMarker(kind: .credits, startSecs: 2000, endSecs: 2100)
+        var closing = MarkerTracker(segments: [credits])
+        #expect(closing.evaluate(absolute: 2010, upNextVisible: false, undoVisible: false, titlesBefore: 3, rule: rule) == .showSkip(credits, progress: 0.1))
+    }
+
+    @Test func afterTheFirstEpisodeUnderSettingsAloneOffersARecapEvenInALaterEpisode() {
+        let recap = SkipMarker(kind: .recap, startSecs: 85, endSecs: 134, fromChapter: true)
+        var tracker = MarkerTracker(segments: [recap])
+        #expect(tracker.evaluate(absolute: 90, upNextVisible: false, undoVisible: false, titlesBefore: 2) { _ in MarkerTracker.Rule(.afterFirstEpisode) }
+            == .showSkip(recap, progress: 5.0 / 49.0))
     }
 
     @Test func storedTypesRoundTripThroughADownload() {

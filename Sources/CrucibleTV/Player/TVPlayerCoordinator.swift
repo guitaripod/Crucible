@@ -514,7 +514,8 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
         isUpNextCardVisible = false
         request = offer.nextRequest(
             showRatingKey: request.showRatingKey,
-            trackLanguages: session?.trackLanguages
+            trackLanguages: session?.trackLanguages,
+            titlesBefore: request.titlesBefore + 1
         )
         restartSession()
     }

@@ -684,7 +684,8 @@ final class PlayerCoordinator: NSObject {
         let next = offer.nextRequest(
             showRatingKey: request.showRatingKey,
             offline: offline,
-            trackLanguages: session.trackLanguages
+            trackLanguages: session.trackLanguages,
+            titlesBefore: request.titlesBefore + 1
         )
         advance(to: next, announcing: Self.indicatorTitle(for: offer))
     }
