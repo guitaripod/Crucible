@@ -35,6 +35,14 @@ extension PlayerCoordinator {
         refreshDeck()
     }
 
+    /// The system player's floating skip and More give way once a fold hands the picture to the screen, whose deck carries both.
+    func handControlsToDeck() {
+        floatingSkip?.dismiss(animated: false)
+        floatingSkip = nil
+        moreButton?.remove()
+        moreButton = nil
+    }
+
     /// Follows the picture and the playhead while the player is on screen, and lets go of the deck when it closes.
     func startDeck() {
         deckLink?.invalidate()

@@ -117,7 +117,10 @@ extension PlayerCoordinator {
         isDocked = false
         dock.expanding(self)
         playerVC.player = session.player
-        if presented !== playerVC { startDeck() }
+        if presented !== playerVC {
+            handControlsToDeck()
+            startDeck()
+        }
         MidgarLog.notice("Player expanded ratingKey=\(request.ratingKey)", category: .playback)
         host.present(presented, animated: !UIAccessibility.isReduceMotionEnabled) { [weak self] in
             MidgarSignals.noteScreen("player", feature: true)
@@ -139,6 +142,7 @@ extension PlayerCoordinator {
             guard let self, !self.isFinishing else { return }
             host.present(presented, animated: false) { [weak self] in
                 self?.isChangingPresentation = false
+                self?.handControlsToDeck()
                 self?.startDeck()
                 self?.flushPendingUpNext()
             }

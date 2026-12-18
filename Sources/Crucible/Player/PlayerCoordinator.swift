@@ -46,6 +46,7 @@ final class PlayerCoordinator: NSObject {
     weak var dock: MiniPlayerDock?
     private var lastOfflineWrite: Double = 0
     var moreButton: PlayerMoreButton?
+    var floatingSkip: SkipPillView?
     var deck: PlayerDeck?
     var screen: PlayerScreenViewController?
     var deckLink: CADisplayLink?
@@ -239,8 +240,6 @@ final class PlayerCoordinator: NSObject {
         self.playerVC = playerVC
         if playerVC.traitCollection.userInterfaceIdiom == .phone {
             installDeck(on: playerVC)
-        } else {
-            installMoreButton(on: playerVC)
         }
         installScrubPreview(on: playerVC)
 
@@ -256,6 +255,7 @@ final class PlayerCoordinator: NSObject {
         let presented = presentation(of: playerVC, in: viewController)
         if presented === playerVC, screen == nil {
             stopDeckClock()
+            installMoreButton(on: playerVC)
         }
         viewController.present(presented, animated: true) {
             DemoTour.shared.record(.play)
@@ -531,6 +531,23 @@ final class PlayerCoordinator: NSObject {
             compactTitle: Self.compactSkipTitle(marker.title),
             progress: progress
         ))
+        showFloatingSkip(title: marker.title, progress: progress)
+    }
+
+    /// Where no deck is on screen, on an iPad and on an iPhone held flat, the skip floats over the system player above its
+    /// transport, as it did before the deck: the deck is only laid out under a fold.
+    private func showFloatingSkip(title: String, progress: Double) {
+        guard screen == nil, let host = playerVC?.contentOverlayView else { return }
+        let pill: SkipPillView
+        if let floatingSkip {
+            pill = floatingSkip
+        } else {
+            pill = SkipPillView()
+            pill.onTap = { [weak self] in self?.performShownSkip() }
+            pill.present(in: host)
+            floatingSkip = pill
+        }
+        pill.update(title: title, accessibilityTitle: title, progress: progress)
     }
 
     /// The short word the skip falls back to on a narrow deck: "Skip Intro" becomes "Skip".
@@ -546,6 +563,8 @@ final class PlayerCoordinator: NSObject {
     private func removeSkipButton() {
         shownSkip = nil
         deck?.show(skip: nil)
+        floatingSkip?.dismiss(animated: true)
+        floatingSkip = nil
     }
 
     private func presentUpNext(_ offer: UpNextOffer) {
@@ -910,6 +929,8 @@ final class PlayerCoordinator: NSObject {
         pipController = nil
         moreButton?.remove()
         moreButton = nil
+        floatingSkip?.dismiss(animated: false)
+        floatingSkip = nil
         scrubPreview?.remove()
         scrubPreview = nil
         shownSkip = nil
