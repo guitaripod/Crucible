@@ -25,6 +25,8 @@ final class FilterChipsView: UIView {
 
     private let scrollView = UIScrollView()
     private let stack = UIStackView()
+    private var shownIDs: [String] = []
+    private var shownMenus: [Bool] = []
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -69,11 +71,25 @@ final class FilterChipsView: UIView {
         )
     }
 
+    /// Shows `chips`. The same row again, as a recycled header is set up every time it scrolls back into view, updates the buttons it
+    /// has: building each chip's button anew took 60 ms, a dropped frame on every scroll back to the top.
     func setChips(_ chips: [Chip]) {
+        guard shownIDs == chips.map(\.id), shownMenus == chips.map({ $0.menu != nil }) else {
+            rebuild(chips)
+            return
+        }
+        for (button, chip) in zip(stack.arrangedSubviews.compactMap { $0 as? UIButton }, chips) {
+            style(button, for: chip)
+        }
+    }
+
+    private func rebuild(_ chips: [Chip]) {
         stack.arrangedSubviews.forEach {
             stack.removeArrangedSubview($0)
             $0.removeFromSuperview()
         }
+        shownIDs = chips.map(\.id)
+        shownMenus = chips.map { $0.menu != nil }
         for chip in chips {
             stack.addArrangedSubview(makeButton(for: chip))
         }
@@ -107,18 +123,9 @@ final class FilterChipsView: UIView {
     }
 
     private func makeButton(for chip: Chip) -> UIButton {
-        var config = Self.chipConfiguration(title: chip.title, isSelected: chip.isSelected, tint: chip.tint)
-        if chip.menu != nil {
-            config.image = UIImage(systemName: "chevron.down", withConfiguration: UIImage.SymbolConfiguration(pointSize: 10, weight: .bold))
-            config.imagePlacement = .trailing
-            config.imagePadding = 6
-        }
-
-        let button = UIButton(configuration: config)
+        let button = UIButton(configuration: Self.chipConfiguration(title: chip.title, isSelected: chip.isSelected, tint: chip.tint))
         button.isPointerInteractionEnabled = true
-        button.accessibilityTraits = chip.isSelected ? [.button, .selected] : .button
-        if let menu = chip.menu {
-            button.menu = menu
+        if chip.menu != nil {
             button.showsMenuAsPrimaryAction = true
         } else {
             let id = chip.id
@@ -128,6 +135,20 @@ final class FilterChipsView: UIView {
             }, for: .primaryActionTriggered)
         }
         button.heightAnchor.constraint(greaterThanOrEqualToConstant: Self.height).isActive = true
+        style(button, for: chip)
         return button
+    }
+
+    /// What a chip shows: its capsule, the chevron of a chip that opens a menu, and the menu itself.
+    private func style(_ button: UIButton, for chip: Chip) {
+        var config = Self.chipConfiguration(title: chip.title, isSelected: chip.isSelected, tint: chip.tint)
+        if chip.menu != nil {
+            config.image = UIImage(systemName: "chevron.down", withConfiguration: UIImage.SymbolConfiguration(pointSize: 10, weight: .bold))
+            config.imagePlacement = .trailing
+            config.imagePadding = 6
+        }
+        button.configuration = config
+        button.menu = chip.menu
+        button.accessibilityTraits = chip.isSelected ? [.button, .selected] : .button
     }
 }
