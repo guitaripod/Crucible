@@ -258,13 +258,40 @@ final class SidebarTests: XCTestCase {
         IOSTest.tab(app, "Home").tap()
         button.tap()
         XCTAssertTrue(isOpen(app))
-        watchlist.tap()
+        IOSTest.element(app, "sidebar.you.watchlist").tap()
         XCTAssertTrue(IOSTest.element(app, "paywall.offer.annual").waitForExistence(timeout: 30), "a locked shortcut offers Crucible Pro")
         IOSTest.settle(1.5)
         IOSTest.capture("06-paywall", in: self)
         let named = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Sidebar Shortcuts'")).firstMatch
         XCTAssertTrue(named.waitForExistence(timeout: 5), "and the paywall names what was reached for")
         XCTAssertFalse(app.navigationBars["Watchlist"].exists, "without going where the row leads")
+    }
+
+    func testAFreeInstallFindsCrucibleProOnItsStageAndItOpensTheOffer() {
+        let app = enterDemo()
+        let button = IOSTest.element(app, "home.sidebar")
+        XCTAssertTrue(button.waitForExistence(timeout: 10))
+        button.tap()
+        XCTAssertTrue(isOpen(app))
+        XCTAssertFalse(IOSTest.element(app, "sidebar.crucible.pro").exists, "the demo has everything, so nothing is offered")
+        drag(app, from: 0.6, to: 0.02, height: 0.5)
+        XCTAssertTrue(isShut(app))
+
+        IOSTest.tab(app, "You").tap()
+        let preview = IOSTest.element(app, "you.demoFreePreview")
+        XCTAssertTrue(preview.waitForExistence(timeout: 20), "the demo offers Preview Free Version")
+        preview.tap()
+        IOSTest.tab(app, "Home").tap()
+        XCTAssertTrue(button.waitForExistence(timeout: 10))
+        button.tap()
+        XCTAssertTrue(isOpen(app))
+        let stage = IOSTest.element(app, "sidebar.crucible.pro")
+        XCTAssertTrue(stage.waitForExistence(timeout: 5), "a free install finds Crucible Pro on its stage under the places")
+        XCTAssertTrue(stage.label.contains("Crucible Pro"), "the stage says what it sells, and read \(stage.label)")
+        IOSTest.settle(2)
+        IOSTest.capture("07-pro-stage", in: self)
+        stage.tap()
+        XCTAssertTrue(IOSTest.element(app, "paywall.offer.annual").waitForExistence(timeout: 30), "the stage opens the Crucible Pro sheet")
     }
 
     func testCrucibleServersCardInvitesAndOpensTheGuidedSetup() {

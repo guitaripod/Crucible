@@ -1,6 +1,8 @@
 import CrucibleCore
 import CrucibleDesign
+import CrucibleStats
 import MidgarCore
+import MidgarStage
 import MidgarUI
 import UIKit
 
@@ -23,6 +25,9 @@ final class CrucibleSidebar: NSObject {
     private var serverCard: ServerCard?
     private var serverAsked = Date.distantPast
     private var asking: Task<Void, Never>?
+    private var stagePosters: [String] = []
+    private var postersAsked = Date.distantPast
+    private var findingPosters: Task<Void, Never>?
     private var proObserver: ProObservation?
     nonisolated(unsafe) private var companionObserver: (any NSObjectProtocol)?
 
@@ -169,7 +174,7 @@ extension CrucibleSidebar: MidgarSidebarDelegate {
                 name: PlexAccountName.stored, subtitle: server,
                 spokenLabel: String(localized: "Profile & Settings", comment: "Sidebar row that opens the You page")
             ),
-            sections: outline.sections.map(section),
+            sections: withProStage(outline.sections.map(section)),
             footer: MidgarSidebarFooter(
                 text: "Crucible \(AppInfo.versionSummary)", art: Self.crystalArt,
                 spokenLabel: String(localized: "About Crucible"), spokenValue: AppInfo.versionSummary
@@ -189,6 +194,10 @@ extension CrucibleSidebar: MidgarSidebarDelegate {
     }
 
     func sidebar(_ sidebar: MidgarSidebar, didSelect item: MidgarSidebarItem) {
+        if item.id == Self.proStageID {
+            PaywallPresenter.showOffer(from: host, placement: .sidebar)
+            return
+        }
         guard let destination = outline.row(item.id)?.destination else { return }
         host.go(to: destination)
     }
@@ -221,6 +230,7 @@ extension CrucibleSidebar: MidgarSidebarDelegate {
 
     func sidebar(_ sidebar: MidgarSidebar, imageFor art: MidgarSidebarArt) async -> UIImage? {
         if art == Self.crystalArt { return Self.crystal }
+        if art == Self.stageCrystalArt { return Self.stageCrystal }
         if art.key.hasPrefix(Self.artPrefix) {
             return await ImageLoader.shared.loadIcon(path: String(art.key.dropFirst(Self.artPrefix.count)), width: 96)
         }
@@ -312,6 +322,53 @@ extension CrucibleSidebar: MidgarSidebarDelegate {
             access: access, tint: row.brand.map(Self.tint), isLive: row.isLive
         )
     }
+
+    /// The sections with Crucible Pro on the paywall's stage under the places, for a free install of the App Store build.
+    private func withProStage(_ sections: [MidgarSidebarSection]) -> [MidgarSidebarSection] {
+        guard ProAccess.shared.showsLocks else { return sections }
+        findPosters()
+        let stage = MidgarSidebarSection(id: Self.proStageID, items: [MidgarSidebarItem(id: Self.proStageID, kind: .premium(proStage))])
+        var listed = sections
+        let places = listed.firstIndex { $0.id == SidebarOutline.Section.Kind.places.rawValue }.map { $0 + 1 } ?? listed.endIndex
+        listed.insert(stage, at: places)
+        return listed
+    }
+
+    /// Crucible Pro as its sheet opens: the posters of the titles watched last fanned in the crucible's molten light, each
+    /// naming one thing Pro adds as it comes to the front, or the crystal alone over what Pro unlocks before any is known.
+    private var proStage: MidgarSidebarPremium {
+        let features = ProFeature.listedHere()
+        let cards = stagePosters.enumerated().map { index, path in
+            MidgarSidebarPremium.Card(MidgarSidebarArt(Self.posterPrefix + path, shape: .poster), caption: features.isEmpty ? nil : features[index % features.count].title)
+        }
+        return MidgarSidebarPremium(
+            name: String(localized: "Crucible Pro"), symbol: "flame.fill",
+            title: ProPersonalDetails.headline(ProViewerFacts.live) ?? String(localized: "Go further with Crucible Pro"),
+            body: String(localized: "Unlock downloads, full Statistics and the poster"), action: WelcomeCopy.seePro,
+            look: PaywallStage.look, cards: cards.isEmpty ? [MidgarSidebarPremium.Card(Self.stageCrystalArt, isCutout: true)] : cards
+        )
+    }
+
+    /// Reads the posters of the titles watched last, as the sheet's stage does, at most once a minute, and shows them on
+    /// the stage when they differ from the ones it hangs.
+    private func findPosters() {
+        guard findingPosters == nil, Date().timeIntervalSince(postersAsked) > 60, let store = StatsManager.shared.store else { return }
+        postersAsked = Date()
+        findingPosters = Task { [weak self] in
+            let paths = await store.lastWatchedPostersOrEmpty(limit: Self.stagePosterCount)
+            guard let self else { return }
+            findingPosters = nil
+            guard paths != stagePosters else { return }
+            stagePosters = paths
+            sidebar?.reload()
+        }
+    }
+
+    private static let proStageID = "crucible.pro"
+    private static let stagePosterCount = 5
+    /// The crystal that hangs alone on Crucible Pro's stage until a poster is known.
+    private static let stageCrystalArt = MidgarSidebarArt("stage.crystal")
+    private static let stageCrystal: UIImage? = CrystalGlyphView.picture().map { UIImage(cgImage: $0) }
 
     private static func health(_ health: ServerCard.Health) -> MidgarSidebarStatus.Health {
         switch health {
