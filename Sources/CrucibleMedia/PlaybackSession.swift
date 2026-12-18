@@ -62,6 +62,7 @@ package final class PlaybackSession {
     var hasReportedPictureTrouble = false
     var playheadObserver: Any?
     var interruptionObserver: (any NSObjectProtocol)?
+    var titleRulesObserver: (any NSObjectProtocol)?
     var restartItemObserver: NSKeyValueObservation?
     var offlineResumeObserver: NSKeyValueObservation?
     var markerTracker = MarkerTracker(markers: [])
@@ -427,6 +428,7 @@ package final class PlaybackSession {
             startPing(session: stream.sessionId)
         }
         observeInterruptions()
+        observeTitleRules()
         observePlayhead(of: player)
         observeRate(of: player)
         expectPicture()
@@ -629,6 +631,10 @@ package final class PlaybackSession {
             NotificationCenter.default.removeObserver(interruptionObserver)
         }
         interruptionObserver = nil
+        if let titleRulesObserver {
+            NotificationCenter.default.removeObserver(titleRulesObserver)
+        }
+        titleRulesObserver = nil
         if let playheadObserver {
             player?.removeTimeObserver(playheadObserver)
         }
