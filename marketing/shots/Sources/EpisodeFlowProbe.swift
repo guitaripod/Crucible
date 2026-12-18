@@ -5,7 +5,10 @@ import UIKit
 
 /// Proves on the iPhone simulator that the next episode starts in the player already on screen (no
 /// dismissal, no reload of the screen underneath), that the episode left at its credits is reported as
-/// finished, and that the swap lands on the next episode. Writes its findings beside the captures.
+/// finished, that the swap lands on the next episode and that its stream outlives the report that ended the
+/// episode before, which Plex lets end the client's newest transcode. `CRUCIBLE_FLOW_TRANSCODE=1` streams both
+/// episodes through the transcoder instead of playing the files, `CRUCIBLE_FLOW_LANDSCAPE=1` turns the phone sideways
+/// first. Writes its findings beside the captures.
 @MainActor
 enum EpisodeFlowProbe {
     private static let episode = "4013"
@@ -18,9 +21,11 @@ enum EpisodeFlowProbe {
         }
 
         guard let tabBar = await ShotHarness.waitForTabBar() else { return }
+        let environment = ProcessInfo.processInfo.environment
+        let landscape = environment["CRUCIBLE_FLOW_LANDSCAPE"] == "1"
         let base = ServerBootstrap.connection()!.serverURI
         let api = APIClient(baseURL: base, token: "mock-token")
-        Preferences.streamingQuality = .original
+        Preferences.streamingQuality = environment["CRUCIBLE_FLOW_TRANSCODE"] == "1" ? .high : .original
         Preferences.autoplayNextEpisode = true
         Preferences.stillWatchingAfter = 0
 
@@ -42,6 +47,10 @@ enum EpisodeFlowProbe {
             return await finish(findings)
         }
         record("the player opens", true)
+        if landscape {
+            DemoShotScript.rotate(to: .landscapeRight)
+            try? await Task.sleep(for: .seconds(2))
+        }
         await ShotHarness.capture("01-playing")
 
         var offered = false
@@ -79,6 +88,14 @@ enum EpisodeFlowProbe {
             record("the next episode starts from the beginning", request.resumePosition == 0, "\(Int(request.resumePosition)) s")
         }
 
+        try? await Task.sleep(for: .seconds(8))
+        let session = coordinator.session.stream?.sessionId ?? ""
+        let reaped = await reapedSessions(base)
+        record("the next episode's stream outlives the stop of the one before", !session.isEmpty && !reaped.contains(session), session)
+        let position = playerVC.player?.currentTime().seconds ?? 0
+        record("the next episode plays on", position > 8 && (playerVC.player?.rate ?? 0) > 0, "\(Int(position)) s")
+        await ShotHarness.capture("04-playing-on")
+
         await finish(findings)
     }
 
@@ -103,6 +120,13 @@ enum EpisodeFlowProbe {
             .compactMap { $0 as? UIWindowScene }
             .first { $0.activationState == .foregroundActive }?
             .title
+    }
+
+    private static func reapedSessions(_ base: URL) async -> Set<String> {
+        guard let url = URL(string: "/mock/reap", relativeTo: base),
+              let (data, _) = try? await URLSession.shared.data(from: url),
+              let answer = try? JSONSerialization.jsonObject(with: data) as? [String: [String]] else { return [] }
+        return Set(answer["reaped"] ?? [])
     }
 
     private static func http(_ base: URL, _ path: String) async {

@@ -104,6 +104,7 @@ apply_flags()
 REQUEST_LOG = collections.deque(maxlen=3000)
 REAPED_SESSIONS = set()
 SESSION_TIMELINES = {}
+CLIENT_TRANSCODES = {}
 PATH_LOG = collections.deque(maxlen=3000)
 HLS_TYPES = {".m3u8": "application/vnd.apple.mpegurl", ".m4s": "video/iso.segment", ".mp4": "video/mp4"}
 MOCK_TOKEN = "mock-token"
@@ -175,6 +176,7 @@ def reset_state():
         OVERRIDES.clear()
         REQUEST_LOG.clear()
         REAPED_SESSIONS.clear()
+        CLIENT_TRANSCODES.clear()
         PATH_LOG.clear()
         SCANS.clear()
         SERVER_TOKENS.clear()
@@ -1239,7 +1241,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def transcode(self, p, q):
         """The universal transcoder: start.m3u8 opens a session whose segments live under session/<id>/, like a real server's,
-        so a session reaped with /mock/reap answers 404 for its segments and pings, as a server answers for a session it dropped."""
+        so a session reaped with /mock/reap answers 404 for its segments and pings, as a server answers for a session it dropped.
+        The newest session a client started is the one a stopped timeline report from that client ends, as Plex ends it."""
         rest = p[len("/video/:/transcode/universal/"):]
         session = (q.get("session") or [""])[0]
         if rest.startswith("session/"):
@@ -1258,6 +1261,9 @@ class Handler(BaseHTTPRequestHandler):
             if FLAGS["fail_transcode"]:
                 return self.send_json(container(size=0, error="mock transcode failure"), 500)
             REAPED_SESSIONS.discard(session)
+            client = (q.get("X-Plex-Client-Identifier") or [self.headers.get("X-Plex-Client-Identifier", "")])[0]
+            if client:
+                CLIENT_TRANSCODES[client] = session
             path = (q.get("path") or [""])[0]
             if FLAGS["plex_timeline"]:
                 SESSION_TIMELINES[session] = (path.rsplit("/", 1)[-1], int((q.get("offset") or ["0"])[0] or 0))
@@ -1597,6 +1603,8 @@ class Handler(BaseHTTPRequestHandler):
         elif p == "/:/timeline":
             LIB.set_progress(one("ratingKey", ""), int(one("time", "0")), int(one("duration", "0")), one("state", ""))
             rk = one("ratingKey", "")
+            if one("state", "") == "stopped":
+                self.end_client_transcode()
             publish("playing", {"PlaySessionStateNotification": [{
                 "sessionKey": "1", "clientIdentifier": self.headers.get("X-Plex-Client-Identifier", ""), "ratingKey": rk,
                 "key": f"/library/metadata/{rk}", "viewOffset": int(one("time", "0")), "state": one("state", "")}]})
@@ -1605,6 +1613,13 @@ class Handler(BaseHTTPRequestHandler):
             it = LIB.items.get(rk)
             if it:
                 LIB.set_progress(rk, int(one("time", "0")), it.get("duration", 0), "playing")
+
+    def end_client_transcode(self):
+        """Plex keeps one streaming session per client and a stopped report ends it, whichever item the report names: the
+        transcode the client started last is stopped even when it plays another item than the one reported stopped."""
+        session = CLIENT_TRANSCODES.pop(self.headers.get("X-Plex-Client-Identifier", ""), None)
+        if session:
+            REAPED_SESSIONS.add(session)
 
     def section(self, sid, what, bucket, q):
         title, kind = library.SECTIONS[sid]
