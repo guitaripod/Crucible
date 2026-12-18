@@ -31,6 +31,24 @@ struct TitlePlaybackRulesTests {
         #expect(ShowUpNextCountdown.seconds(forShow: "42", server: "a", defaults: defaults) == nil)
     }
 
+    @MainActor @Test func aShowsRulesAreKeptPerServerAndDroppedOnceTheyFollowSettingsAgain() throws {
+        let defaults = try #require(UserDefaults(suiteName: "title-rules-\(UUID().uuidString)"))
+        let show = "server-a/3052"
+        #expect(TitleRulesStore.rules(for: show, in: defaults) == TitlePlaybackRules())
+        TitleRulesStore.update(show, name: "The Office (US)", isShow: true, in: defaults) { $0[.intro] = .off }
+        #expect(TitleRulesStore.rules(for: show, in: defaults)[.intro] == .off)
+        #expect(TitleRulesStore.rules(for: "server-b/3052", in: defaults) == TitlePlaybackRules())
+        #expect(TitleRulesStore.all(in: defaults).map(\.ratingKey) == ["3052"])
+        TitleRulesStore.update(show, in: defaults) { $0[.intro] = nil }
+        #expect(TitleRulesStore.all(in: defaults).isEmpty)
+    }
+
+    @Test func theMenuIsNamedForTheKindOfTitle() {
+        #expect(TitleRulesCopy.menuTitle(mediaType: "episode") == "This Show")
+        #expect(TitleRulesCopy.menuTitle(mediaType: "movie") == "This Movie")
+        #expect(TitleRulesCopy.menuTitle(mediaType: "clip") == "This Title")
+    }
+
     @Test func everyMarkerKindHasASetting() {
         #expect(SkipKind(.intro) == .intro)
         #expect(SkipKind(.recap) == .recap)

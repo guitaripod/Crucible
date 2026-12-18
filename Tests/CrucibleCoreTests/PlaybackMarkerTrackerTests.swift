@@ -132,6 +132,38 @@ struct PlaybackMarkerTrackerTests {
         #expect(recap.title == "Skip Recap")
     }
 
+    @Test func aShowsOwnOffLeavesAServerIntroThatSettingsWouldSkip() {
+        var tracker = makeTracker()
+        let own = tracker.evaluate(absolute: 20, upNextVisible: false, undoVisible: false) { kind in
+            kind == .intro ? MarkerTracker.Rule(.off, isTitlesOwn: true) : MarkerTracker.Rule(.automatic)
+        }
+        #expect(own == .none)
+        var following = makeTracker()
+        #expect(following.evaluate(absolute: 20, upNextVisible: false, undoVisible: false) { _ in MarkerTracker.Rule(.automatic) } == .autoSkip(introMarker()))
+    }
+
+    @Test func aShowsOwnSkipAutomaticallyTakesChapterStretchesSettingsOnlyOffer() {
+        let recap = SkipMarker(kind: .recap, startSecs: 85, endSecs: 134, fromChapter: true)
+        var tracker = MarkerTracker(segments: [recap])
+        #expect(tracker.evaluate(absolute: 90, upNextVisible: false, undoVisible: false) { _ in MarkerTracker.Rule(.automatic) } == .showSkip(recap, progress: 5.0 / 49.0))
+        #expect(tracker.evaluate(absolute: 90, upNextVisible: false, undoVisible: false) { _ in MarkerTracker.Rule(.automatic, isTitlesOwn: true) } == .autoSkip(recap))
+        #expect(tracker.evaluate(absolute: 91, upNextVisible: false, undoVisible: false) { _ in MarkerTracker.Rule(.automatic, isTitlesOwn: true) } == .showSkip(recap, progress: 6.0 / 49.0))
+    }
+
+    @Test func creditsAreOfferedUnderEveryOwnModeButOff() {
+        let credits = SkipMarker(kind: .credits, startSecs: 2000, endSecs: 2100)
+        for mode in SkipMode.allCases {
+            var tracker = MarkerTracker(segments: [credits])
+            let action = tracker.evaluate(absolute: 2010, upNextVisible: false, undoVisible: false) { _ in MarkerTracker.Rule(mode, isTitlesOwn: true) }
+            #expect(action == (mode == .off ? .none : .showSkip(credits, progress: 0.1)))
+        }
+    }
+
+    @Test func afterTheFirstEpisodeOffersTheIntroInAPlayerThatStartsEachEpisodeAfresh() {
+        var tracker = makeTracker()
+        #expect(tracker.evaluate(absolute: 12, upNextVisible: false, undoVisible: false) { _ in MarkerTracker.Rule(.afterFirstEpisode, isTitlesOwn: true) } == .showSkip(introMarker(), progress: 0))
+    }
+
     @Test func storedTypesRoundTripThroughADownload() {
         for segment in [SkipMarker(kind: .preview, startSecs: 1, endSecs: 2, fromChapter: true), SkipMarker(kind: .credits, startSecs: 3, endSecs: 4)] {
             let stored = PlexMarker(type: segment.storedType, startTimeOffset: 1000 * Int(segment.startSecs), endTimeOffset: 1000 * Int(segment.endSecs), final: nil)

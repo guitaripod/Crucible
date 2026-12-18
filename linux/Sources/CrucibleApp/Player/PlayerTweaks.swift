@@ -118,7 +118,7 @@ enum PlayerTweakStore {
 
     /// The key a title's settings are kept under: the server it is on and its rating key.
     static func key(ratingKey: String) -> String {
-        "\(ServerBootstrap.savedMachineIdentifier ?? "")/\(ratingKey)"
+        TitleRulesStore.key(ratingKey: ratingKey)
     }
 
     private static func titles(in defaults: UserDefaults) -> [String: Kept] {

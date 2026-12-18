@@ -1,14 +1,16 @@
 import AVKit
 import CrucibleCore
+import CrucibleDesign
 import CrucibleMedia
 import MidgarCore
 import UIKit
 
 extension TVPlayerCoordinator {
-    /// Audio, Subtitles and Quality menus in the transport bar for the streams the server lists, then the sleep timer. Off
-    /// and the subtitle travelling with the stream switch at once; another subtitle or audio track resolves the stream again
-    /// at the playhead, like choosing it on the detail screen before pressing Play. Image-based subtitles are listed but
-    /// disabled. A new quality re-resolves the stream at the playhead so the change is what plays.
+    /// Audio, Subtitles and Quality menus in the transport bar for the streams the server lists, This Show (or This Movie),
+    /// then the sleep timer. Off and the subtitle travelling with the stream switch at once; another subtitle or audio
+    /// track resolves the stream again at the playhead, like choosing it on the detail screen before pressing Play.
+    /// Image-based subtitles are listed but disabled. A new quality re-resolves the stream at the playhead so the change is
+    /// what plays.
     func refreshTrackMenus() {
         guard let session, let stream = session.stream else {
             playerVC.transportBarCustomMenuItems = []
@@ -28,6 +30,7 @@ extension TVPlayerCoordinator {
             })
         }
         menus.append(qualityMenu(for: stream))
+        if let rules = titleRulesMenu(session) { menus.append(rules) }
         menus.append(sleepMenu(session))
         playerVC.transportBarCustomMenuItems = menus
         playerVC.customInfoViewControllers = [TVStreamInfoViewController(lines: StreamInfo.lines(
@@ -37,6 +40,23 @@ extension TVPlayerCoordinator {
             audioId: session.selectedAudioStreamId,
             subtitleId: session.selectedSubtitleId
         ))]
+    }
+
+    /// This Show (or This Movie): how each kind of stretch is skipped for this title over Settings, taken up at once.
+    private func titleRulesMenu(_ session: PlaybackSession) -> UIMenu? {
+        guard session.titleRulesKey != nil else { return nil }
+        return TitleRulesMenu.menu(
+            mediaType: request.mediaType,
+            rules: session.titleRules,
+            presentKinds: Set(session.stream?.segments.map { SkipKind($0.kind) } ?? []),
+            set: { [weak self] kind, mode in self?.changeTitleRules { $0[kind] = mode } },
+            reset: { [weak self] in self?.changeTitleRules { $0 = TitlePlaybackRules() } }
+        )
+    }
+
+    private func changeTitleRules(_ change: (inout TitlePlaybackRules) -> Void) {
+        session?.changeTitleRules(change)
+        refreshTrackMenus()
     }
 
     /// The sleep timer: a few lengths of time or the end of what is playing, with the time left in the menu's title, which is

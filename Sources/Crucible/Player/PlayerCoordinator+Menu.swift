@@ -20,6 +20,7 @@ extension PlayerCoordinator {
         var children: [UIMenuElement] = trackMenus()
         if let speed = menu(for: .speed) { children.append(speed) }
         if let quality = menu(for: .quality) { children.append(quality) }
+        if let rules = titleRulesMenu() { children.append(rules) }
         if pictureInPictureLayer() != nil, !isInPiP {
             children.append(UIAction(title: PlayerDeckControl.pictureInPicture.title, image: UIImage(systemName: "pip.enter")) { [weak self] _ in
                 self?.startPictureInPicture()
@@ -50,6 +51,24 @@ extension PlayerCoordinator {
             customizeControls(from: host)
         })
         return UIMenu(children: children)
+    }
+
+    /// This Show (or This Movie): how each kind of stretch is skipped for this title over Settings, taken up at once.
+    private func titleRulesMenu() -> UIMenu? {
+        guard session.titleRulesKey != nil else { return nil }
+        return TitleRulesMenu.menu(
+            mediaType: request.mediaType,
+            rules: session.titleRules,
+            presentKinds: Set(session.stream?.segments.map { SkipKind($0.kind) } ?? []),
+            set: { [weak self] kind, mode in self?.changeTitleRules { $0[kind] = mode } },
+            reset: { [weak self] in self?.changeTitleRules { $0 = TitlePlaybackRules() } }
+        )
+    }
+
+    private func changeTitleRules(_ change: (inout TitlePlaybackRules) -> Void) {
+        viewerActed()
+        session.changeTitleRules(change)
+        moreButton?.refreshMenu()
     }
 
     /// Subtitles and Audio for the streams the server lists. Showing or hiding the subtitle already in the stream is instant;

@@ -75,13 +75,7 @@ extension PlayerScreen {
     /// This Show, This Movie or This Title in the right-click menu, for a title from the server.
     func titleRulesSubmenu() -> ContextMenuView.Entry? {
         guard case .plex(_, let item, _) = source else { return nil }
-        let title: String
-        switch item.mediaType {
-        case "episode": title = TitleRulesCopy.thisShow
-        case "movie": title = TitleRulesCopy.thisMovie
-        default: title = TitleRulesCopy.thisTitle
-        }
-        return .submenu(title, detail: titleRules.hasRules ? TitleRulesCopy.ownRules : nil, symbol: "slider.horizontal.3") { [weak self] in
+        return .submenu(TitleRulesCopy.menuTitle(mediaType: item.mediaType), detail: titleRules.hasRules ? TitleRulesCopy.ownRules : nil, symbol: "slider.horizontal.3") { [weak self] in
             self?.titleRulesEntries() ?? []
         }
     }
@@ -200,20 +194,7 @@ extension PlayerScreen {
 }
 
 /// The words of the per-title rules, shared by the player's menus and Settings.
-enum TitleRulesCopy {
-    static var thisShow: String { String(localized: "This Show", comment: "Player menu: the settings kept for the show playing") }
-    static var thisMovie: String { String(localized: "This Movie", comment: "Player menu: the settings kept for the movie playing") }
-    static var thisTitle: String { String(localized: "This Title", comment: "Player menu: the settings kept for the title playing, neither a show nor a movie") }
-    static var ownRules: String { String(localized: "Own Settings", comment: "Detail of the player's This Show menu while the show has settings of its own") }
-    static var useSettingsForAll: String {
-        String(localized: "Use Settings for Everything", comment: "Menu action: a show or movie goes back to following Settings for every rule it had of its own")
-    }
-
-    /// "Default (Show Button)": the choice that follows Settings, naming what Settings say.
-    static func followingSettings(_ value: String) -> String {
-        String(localized: "Default (\(value))", comment: "Choice that follows Settings, with what Settings say, e.g. Default (Show Button)")
-    }
-
+extension TitleRulesCopy {
     /// The show's own countdown, or "Default (10 Seconds)" while it follows Settings.
     static func countdownDetail(_ seconds: Int?) -> String {
         seconds.map(PreferenceSetting.upNextCountdownTitle) ?? followingSettings(PreferenceSetting.upNextCountdownTitle(UpNextOffer.countdownSeconds))

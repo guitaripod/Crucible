@@ -70,12 +70,23 @@ package enum MarkerAction: Equatable, Sendable {
     case hideSkip
 }
 
-/// Decides, once per playhead update, whether a skip control is offered, a marker is skipped on its
-/// own, or the control goes away. A marker is active from its start until one second before its end;
-/// credits are only ever offered, and only while Skip Outro allows it; each automatic intro skip
-/// happens once per marker start, and only for an intro the server marked: a recap, preview, ending
-/// or anything read from a chapter name is offered under Skip Intro's setting and never skipped by itself.
+/// Decides, once per playhead update, whether a skip control is offered, a marker is skipped on its own, or the control
+/// goes away. A marker is active from its start until one second before its end and is treated as its kind's mode says
+/// (`SkipDecision`); closing credits are only ever offered, and each automatic skip happens once per marker start. Under
+/// Settings alone only an intro or commercial break the server marked is skipped on its own: a recap, preview, ending or
+/// anything read from a chapter name is offered, and skipped by itself only for a show or movie whose own rule says so.
 package struct MarkerTracker: Sendable {
+    /// How one kind of stretch is treated for the title playing: its mode, and whether the title chose it over Settings.
+    package struct Rule: Equatable, Sendable {
+        package let mode: SkipMode
+        package let isTitlesOwn: Bool
+
+        package init(_ mode: SkipMode, isTitlesOwn: Bool = false) {
+            self.mode = mode
+            self.isTitlesOwn = isTitlesOwn
+        }
+    }
+
     private let markers: [SkipMarker]
     private var autoSkipped: Set<Double> = []
     private var isSkipShown = false
@@ -88,8 +99,7 @@ package struct MarkerTracker: Sendable {
         self.markers = segments
     }
 
-    /// `upNextVisible` hides the control and holds automatic skips back; `undoVisible` only hides the
-    /// control while the "skipped, undo" confirmation is on screen.
+    /// Settings' Skip Intro for every kind but the credits, which follow Skip Credits.
     package mutating func evaluate(
         absolute: Double,
         mode: Preferences.SkipIntroMode,
@@ -97,22 +107,41 @@ package struct MarkerTracker: Sendable {
         upNextVisible: Bool,
         undoVisible: Bool
     ) -> MarkerAction {
+        evaluate(absolute: absolute, upNextVisible: upNextVisible, undoVisible: undoVisible) { kind in
+            Rule(kind == .credits ? SkipMode(outroMode) : SkipMode(mode))
+        }
+    }
+
+    /// `rule` gives each kind's treatment, asked only for the kind of a marker the playhead is in. `upNextVisible` hides
+    /// the control and holds automatic skips back; `undoVisible` only hides the control while the "skipped, undo"
+    /// confirmation is on screen.
+    package mutating func evaluate(
+        absolute: Double,
+        upNextVisible: Bool,
+        undoVisible: Bool,
+        rule: (SkipKind) -> Rule
+    ) -> MarkerAction {
         let active = markers.first { absolute >= $0.startSecs && absolute < $0.endSecs - 1 }
         guard let active, !upNextVisible else { return hide() }
-        if active.isCredits {
-            guard outroMode != .off, !undoVisible else { return hide() }
-            isSkipShown = true
-            return .showSkip(active, progress: active.progress(at: absolute))
-        }
-        guard mode != .off else { return hide() }
-        if mode == .automatic, active.kind == .intro || active.kind == .commercial, !active.fromChapter, !autoSkipped.contains(active.startSecs) {
+        switch Self.decision(for: active, rule: rule(SkipKind(active.kind))) {
+        case .ignore:
+            return hide()
+        case .skip where !autoSkipped.contains(active.startSecs):
             autoSkipped.insert(active.startSecs)
             isSkipShown = false
             return .autoSkip(active)
+        case .skip, .offer:
+            guard !undoVisible else { return hide() }
+            isSkipShown = true
+            return .showSkip(active, progress: active.progress(at: absolute))
         }
-        guard !undoVisible else { return hide() }
-        isSkipShown = true
-        return .showSkip(active, progress: active.progress(at: absolute))
+    }
+
+    /// What `rule` means for `marker`. The apps play one title per session, so After the First Episode offers the button.
+    private static func decision(for marker: SkipMarker, rule: Rule) -> SkipDecision {
+        let decision = SkipDecision.decide(rule.mode, for: marker, titlesBefore: 0)
+        let serverSkippable = !marker.fromChapter && (marker.kind == .intro || marker.kind == .commercial)
+        return decision == .skip && !rule.isTitlesOwn && !serverSkippable ? .offer : decision
     }
 
     private mutating func hide() -> MarkerAction {

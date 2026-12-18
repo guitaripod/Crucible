@@ -15,7 +15,7 @@ hosted model.
 
 ## What it does
 
-- **Playback**: direct play or HLS transcoding, Skip Intro and Credits, Up Next at the credits, chapters, languages
+- **Playback**: direct play or HLS transcoding, Skip Intro and Credits (each show can skip its own way), Up Next at the credits, chapters, languages
   remembered per show, a sleep timer, Rewind After a Break, and a place kept through sleep and dropped streams.
 - **Downloads**: movies and episodes (whole seasons with Pro) at five qualities, a real background HLS engine with a Live Activity,
   Wi-Fi only by default, and full offline playback with skips and resume.

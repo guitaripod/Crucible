@@ -325,14 +325,11 @@ extension PlaybackSession {
         emit(.clockRemapped)
     }
 
-    private func evaluateMarkers(at absolute: Double) {
-        let action = markerTracker.evaluate(
-            absolute: absolute,
-            mode: Preferences.skipIntroMode,
-            outroMode: Preferences.skipOutroMode,
-            upNextVisible: isUpNextVisible,
-            undoVisible: isUndoVisible
-        )
+    func evaluateMarkers(at absolute: Double) {
+        let rules = titleRules
+        let action = markerTracker.evaluate(absolute: absolute, upNextVisible: isUpNextVisible, undoVisible: isUndoVisible) { kind in
+            Self.skipRule(for: kind, in: rules)
+        }
         switch action {
         case .none:
             break

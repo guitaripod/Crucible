@@ -65,6 +65,8 @@ package final class PlaybackSession {
     var restartItemObserver: NSKeyValueObservation?
     var offlineResumeObserver: NSKeyValueObservation?
     var markerTracker = MarkerTracker(markers: [])
+    /// This show's or movie's own rules as last read (`titleRules`), dropped whenever they change.
+    var keptTitleRules: TitlePlaybackRules?
     var upNext: UpNextResolver
     var failurePolicy = PlaybackFailurePolicy()
     var lastPlayhead: Double = 0
@@ -417,6 +419,7 @@ package final class PlaybackSession {
             queue: request.queue,
             markers: stream.markers
         )
+        applyTitleRules()
         reporter?.credits = .init(closing: PlexMarker.closingCreditsStart(in: stream.markers), first: PlexMarker.firstCreditsStart(in: stream.markers))
         if installsRemoteCommands { configureRemoteCommands() }
         if !stream.isDirectPlay {
