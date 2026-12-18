@@ -64,6 +64,12 @@ final class SkipPillView: UIView {
     private var compactTitle = ""
     var onTap: (() -> Void)?
 
+    /// What a long press offers, built as the menu opens: how the title skips the stretch the pill offers. Nil, or nothing
+    /// to offer, leaves the pill a plain button.
+    var menuElements: (@MainActor () -> [UIMenuElement])? {
+        didSet { button.menu = menuElements == nil ? nil : UIMenu(children: [deferredMenu()]) }
+    }
+
     /// Whether the pill has only room for its short word ("Skip" rather than "Skip Intro").
     var showsCompactTitle = false {
         didSet {
@@ -150,6 +156,13 @@ final class SkipPillView: UIView {
 
     private func applyTitle() {
         button.configuration?.title = showsCompactTitle ? compactTitle : title
+    }
+
+    /// The long press's choices, read when the menu opens so they match the title's rules then.
+    private func deferredMenu() -> UIDeferredMenuElement {
+        UIDeferredMenuElement.uncached { [weak self] completion in
+            completion(self?.menuElements?() ?? [])
+        }
     }
 
     private func applyFill() {

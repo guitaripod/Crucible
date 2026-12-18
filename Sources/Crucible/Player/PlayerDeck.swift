@@ -39,6 +39,11 @@ final class PlayerDeck: UIView {
     var onClose: (() -> Void)?
     var onMinimize: (() -> Void)?
     var onSkipShown: (() -> Void)?
+    /// What a long press on the skip offers (`SkipPillView.menuElements`).
+    var skipMenuElements: (@MainActor () -> [UIMenuElement])? {
+        get { skipPill.menuElements }
+        set { skipPill.menuElements = newValue }
+    }
     var onControl: ((PlayerDeckControl) -> Void)?
     var onVolume: ((Float) -> Void)?
     var onMute: (() -> Void)?

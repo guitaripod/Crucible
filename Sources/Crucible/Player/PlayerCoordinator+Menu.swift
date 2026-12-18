@@ -65,6 +65,15 @@ extension PlayerCoordinator {
         )
     }
 
+    /// The skip button's long press: how this show or movie skips the stretch the button offers, under the title's name.
+    func skipRuleMenu() -> [UIMenuElement] {
+        guard session.titleRulesKey != nil, let kind = shownSkip?.kind,
+              let rule = TitleRule.all(for: session.titleRules, isShow: request.isEpisode, present: [kind]).first(where: { $0.id == .skip(kind) }) else { return [] }
+        let name = request.isEpisode ? request.metadata?.showName : request.metadata?.title
+        let heading = [name, rule.title].compactMap { $0 }.joined(separator: " · ")
+        return [UIMenu(title: heading, options: .displayInline, children: TitleRulesMenu.actions(for: rule) { [weak self] edit in self?.changeTitleRules(edit) })]
+    }
+
     private func changeTitleRules(_ change: (inout TitlePlaybackRules) -> Void) {
         viewerActed()
         session.changeTitleRules(change)

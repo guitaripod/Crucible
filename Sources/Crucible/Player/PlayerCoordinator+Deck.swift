@@ -21,6 +21,7 @@ extension PlayerCoordinator {
         deck.onClose = { [weak self] in Haptics.light(); self?.close() }
         deck.onMinimize = { [weak self] in self?.minimize() }
         deck.onSkipShown = { [weak self] in self?.performShownSkip() }
+        deck.skipMenuElements = { [weak self] in self?.skipRuleMenu() ?? [] }
         deck.onControl = { [weak self] control in self?.handle(control) }
         deck.onVolume = { [weak self] level in self?.setVolume(level) }
         deck.onMute = { [weak self] in self?.toggleMute() }

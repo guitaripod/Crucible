@@ -52,7 +52,7 @@ final class PlayerCoordinator: NSObject {
     var deckLink: CADisplayLink?
     var pipController: AVPictureInPictureController?
     var scrubPreview: ScrubPreview?
-    var shownSkip: (title: String, target: Double)?
+    var shownSkip: (title: String, target: Double, kind: SkipKind)?
     var shownUpNext: UpNextOffer?
     private var skipToast: SkipToastView?
     private var advanceIndicator: AdvanceIndicator?
@@ -525,7 +525,7 @@ final class PlayerCoordinator: NSObject {
 
     private func showSkipButton(for marker: SkipMarker, progress: Double) {
         let target = marker.endSecs
-        shownSkip = (marker.title, target)
+        shownSkip = (marker.title, target, SkipKind(marker.kind))
         deck?.show(skip: PlayerDeck.Skip(
             title: marker.title,
             compactTitle: Self.compactSkipTitle(marker.title),
@@ -544,6 +544,7 @@ final class PlayerCoordinator: NSObject {
         } else {
             pill = SkipPillView()
             pill.onTap = { [weak self] in self?.performShownSkip() }
+            pill.menuElements = { [weak self] in self?.skipRuleMenu() ?? [] }
             pill.present(in: host)
             floatingSkip = pill
         }
