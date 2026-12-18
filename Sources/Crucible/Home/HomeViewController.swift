@@ -74,6 +74,7 @@ final class HomeViewController: UICollectionViewController {
     private lazy var mediaDrag = MediaDragSource { [weak self] indexPath in self?.media(at: indexPath) }
     weak var sectionGrid: HomeSectionGridViewController?
     var heroHeight: CGFloat = 0
+    private var sideSafeArea = SideSafeAreaWatch()
     lazy var rateFeed = RatingAsksFeed(api: api)
     var asks: [RatingAsk] = []
     var pendingRated = Set<String>()
@@ -224,10 +225,9 @@ final class HomeViewController: UICollectionViewController {
         leadRest.moved(onto: nil)
     }
 
-    /// A bar that moves to the other edge on the fold changes the room beside it, so the rails are measured again.
     override func viewSafeAreaInsetsDidChange() {
         super.viewSafeAreaInsetsDidChange()
-        collectionView.collectionViewLayout.invalidateLayout()
+        if sideSafeArea.moved(in: view) { collectionView.collectionViewLayout.invalidateLayout() }
     }
 
     /// Anything that moves Continue Watching, Up Next or Recently Added, here or on another device, reloads Home while it or its

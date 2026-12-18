@@ -29,6 +29,7 @@ final class DiscoveryBrowseViewController: UICollectionViewController {
     private let chart: DiscoveryChart
     private let kind: DiscoveryKind
     private var dataSource: DataSource!
+    private var sideSafeArea = SideSafeAreaWatch()
     private lazy var availability = DiscoveryCardAvailabilityLoader(api: api)
     private var rows: [RankedEntry] = []
     private var page = 0
@@ -80,7 +81,7 @@ final class DiscoveryBrowseViewController: UICollectionViewController {
 
     override func viewSafeAreaInsetsDidChange() {
         super.viewSafeAreaInsetsDidChange()
-        collectionView.collectionViewLayout.invalidateLayout()
+        if sideSafeArea.moved(in: view) { collectionView.collectionViewLayout.invalidateLayout() }
     }
 
     private func makeLayout() -> UICollectionViewCompositionalLayout {

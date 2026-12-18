@@ -10,6 +10,7 @@ final class DiscoveryViewController: UICollectionViewController {
     let api: APIClient
     var kind: DiscoveryKind = .movie
     private var filters = DiscoveryFilters()
+    private var sideSafeArea = SideSafeAreaWatch()
     var feed: DiscoveryFeed?
     var caches: [DiscoveryKind: DiscoveryCachedFeed] = [:]
     private var options: [DiscoveryKind: DiscoveryOptions] = [:]
@@ -135,7 +136,7 @@ final class DiscoveryViewController: UICollectionViewController {
 
     override func viewSafeAreaInsetsDidChange() {
         super.viewSafeAreaInsetsDidChange()
-        collectionView.collectionViewLayout.invalidateLayout()
+        if sideSafeArea.moved(in: view) { collectionView.collectionViewLayout.invalidateLayout() }
     }
 
     private func configureNavigation() {

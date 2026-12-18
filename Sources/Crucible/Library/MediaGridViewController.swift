@@ -13,6 +13,7 @@ final class MediaGridViewController: UICollectionViewController {
     }
 
     var onSelect: ((PlexMetadata) -> Void)?
+    private var sideSafeArea = SideSafeAreaWatch()
     var onLoaded: (([PlexMetadata]) -> Void)?
     var refreshInterval: Duration?
     /// Reloads as soon as the server announces an event that matters to this list, besides the regular refresh.
@@ -81,7 +82,7 @@ final class MediaGridViewController: UICollectionViewController {
     /// A bar that moves to the other edge on the fold changes the room beside it, so the grid is laid out again.
     override func viewSafeAreaInsetsDidChange() {
         super.viewSafeAreaInsetsDidChange()
-        collectionView.collectionViewLayout.invalidateLayout()
+        if sideSafeArea.moved(in: view) { collectionView.collectionViewLayout.invalidateLayout() }
     }
 
     override func viewIsAppearing(_ animated: Bool) {
