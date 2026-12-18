@@ -338,7 +338,7 @@ final class PlayerCoordinator: NSObject {
             presentUpNext(offer)
         case .failed(let message):
             Self.reportFailure(.unknown, "Playback failed for ratingKey=\(request.ratingKey): \(message)")
-            showPlaybackError(message)
+            showPlaybackError(message, endsPlayback: true)
         case .pictureTrouble(let trouble):
             showPictureTrouble(trouble)
         case .finished(let finish):
@@ -393,9 +393,15 @@ final class PlayerCoordinator: NSObject {
         MidgarLog.failure(.playback, code, message, category: .playback)
     }
 
-    func showPlaybackError(_ message: String) {
+    /// Tells the viewer what went wrong. A failure that `endsPlayback` leaves nothing to play, so its only answer closes the
+    /// player rather than leaving a dead picture whose own controls may be out of reach.
+    func showPlaybackError(_ message: String, endsPlayback: Bool = false) {
         let alert = UIAlertController(title: String(localized: "Playback Error"), message: message, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .default))
+        if endsPlayback {
+            alert.addAction(UIAlertAction(title: String(localized: "Close Player"), style: .default) { [weak self] _ in self?.close() })
+        } else {
+            alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .default))
+        }
         let host = isDocked ? dock?.presentationHost : (playerVC ?? presentingVC)
         host?.present(alert, animated: true)
     }
