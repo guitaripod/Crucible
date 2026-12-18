@@ -21,6 +21,8 @@ import UIKit
 /// - `pro` has Crucible Pro arrive for this launch, as after a purchase, so a sealed answer opens where it stands.
 /// - `light` and `dark` pin the appearance for this launch without touching the viewer's setting.
 /// - `scroll` runs the front screen's list to its end and back, and `scroll=<0 to 1>` takes it that far down and stays.
+/// - `flick` flings the front screen's list down and back to the top as a thumb does, three times, and `flick=<0 to 1>:<times>` sets
+///   how far down and how many times; the frame watch reports each leg (`flick up 2`).
 /// - `clips` opens Clips from Home, `clipnext` moves to the next clip and `clipplay` plays the whole title from the clip's moment.
 /// - `pack` opens Pack for a Trip from Downloads, `packfor=<hours>` chooses how long (3, 6, 12 or 24), `packgo` presses Pack and
 ///   `unpack` deletes every download, so a walk can pack again from empty.
@@ -204,6 +206,10 @@ enum PhoneDebugWalk {
             player.close()
         case "scroll":
             return scroll(front, to: step.argument.flatMap(Double.init))
+        case "flick":
+            guard let list = lists(in: front.view).max(by: { $0.bounds.height < $1.bounds.height }) else { return false }
+            let parts = (step.argument ?? "0.7:3").split(separator: ":")
+            PhoneDebugFlick.run(on: list, to: parts.first.flatMap { Double($0) } ?? 0.7, rounds: parts.last.flatMap { Int($0) } ?? 3)
         case "clips":
             guard tabBar.open(.home) != nil, let home = tabBar.homeScreen else { return false }
             home.openClips()
