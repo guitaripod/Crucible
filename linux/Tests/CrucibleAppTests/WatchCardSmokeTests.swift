@@ -9,6 +9,10 @@ import XCTest
 /// a control that never gets a frame, or a capture of the wrong size fails here.
 @MainActor
 final class WatchCardSmokeTests: XCTestCase {
+    /// The three format chips, the look chips, the four option chips, rate, words, the two exports
+    /// and the card.
+    private static let leastControls = 12
+
     private static let movieJSON = """
     {"title": "Blade Runner 2049", "type": "movie", "ratingKey": "12", "year": 2017, "userRating": 9.0,
      "contentRating": "R", "duration": 9900000, "lastViewedAt": 1765000000, "viewCount": 2,
@@ -55,8 +59,7 @@ final class WatchCardSmokeTests: XCTestCase {
         let gpu = try GPU()
         let window = try Window(offscreen: Size(width: 1280, height: 800), scale: 1, gpu: gpu, contentView: screen)
         window.render()
-        // The three format chips, the look chips, the four option chips, rate, words, the two exports and the card.
-        XCTAssertGreaterThanOrEqual(screen.subviews.count, 12, "controls missing from the screen")
+        XCTAssertGreaterThanOrEqual(screen.subviews.count, Self.leastControls, "controls missing from the screen")
         XCTAssertTrue(screen.subviews.contains { $0 is WatchCardView && $0.isHidden }, "the card must stay hidden until it loads")
         for sub in screen.subviews where sub !== window.contentView {
             XCTAssertGreaterThanOrEqual(sub.frame.width, 0)
