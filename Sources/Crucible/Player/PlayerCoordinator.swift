@@ -177,6 +177,8 @@ final class PlayerCoordinator: NSObject {
             do {
                 let stream = try await session.prepare()
                 MidgarLog.notice("Stream resolved directPlay=\(stream.isDirectPlay) subs=\(stream.subtitles.count) audio=\(stream.audioTracks.count)", category: .playback)
+                await endOtherPlayback(before: viewController)
+                guard !Task.isCancelled else { return session.discard() }
                 startPlayback(from: viewController)
             } catch {
                 spinnerView?.removeFromSuperview()
@@ -199,6 +201,16 @@ final class PlayerCoordinator: NSObject {
         spinnerView?.removeFromSuperview()
         isPresenting = false
         if Self.resolvingCoordinator === self { Self.resolvingCoordinator = nil }
+    }
+
+    /// Ends a title still playing in the bar or in Picture in Picture before this one's stream starts. Plex keeps one stream per
+    /// device and ends it on any stop report the device sends, so the title before, stopped once this one played, would take
+    /// this one's stream down with it. A title shown full screen is left alone: this one could not be presented over it anyway.
+    private func endOtherPlayback(before viewController: UIViewController) async {
+        guard viewController.presentedViewController == nil, viewController.view.window != nil else { return }
+        for other in [Self.playingCoordinator, MiniPlayerDock.of(viewController)?.active] where other !== self {
+            await other?.dismissPlayer()
+        }
     }
 
     private func startPlayback(from viewController: UIViewController) {
@@ -741,51 +753,54 @@ final class PlayerCoordinator: NSObject {
         postPlay = nil
     }
 
+    /// Swaps `next` in for the item on screen. The item before is stopped first, its last frame kept under the advance card:
+    /// Plex keeps one stream per device and ends it on any stop report the device sends, so a stop that landed after the next
+    /// item's stream had started would end that stream instead, leaving the next episode frozen after its first seconds.
     private func advance(to next: PlaybackRequest, announcing title: String) {
         guard !isFinishing, !isAdvancing else { return }
         isAdvancing = true
         removeSkipToast(animated: false)
         removeSkipButton()
         let previous = session
-        previous.player?.pause()
+        let previousPlayer = previous.player
+        previousPlayer?.pause()
         let indicator = showAdvanceIndicator(title: title)
         MidgarLog.notice("Advancing ratingKey=\(previous.request.ratingKey) -> \(next.ratingKey) byViewer=\(viewerActedThisEpisode)", category: .playback)
 
         advanceTask?.cancel()
         advanceTask = Task { [weak self] in
             guard let self else { return }
+            await previous.stop(keepsLastFrame: true)
+            guard !Task.isCancelled, !isFinishing else { return await abandonAdvance() }
             let nextSession = Self.makeSession(api: api, request: next)
             do {
                 _ = try await nextSession.prepare()
             } catch {
+                nextSession.discard()
                 guard !Task.isCancelled else {
-                    nextSession.discard()
-                    abandonAdvance()
+                    await abandonAdvance()
                     return
                 }
                 Self.reportFailure(MidgarSignal.FaultCode.of(error), "Next episode stream failed ratingKey=\(next.ratingKey): \(error.localizedDescription)")
-                nextSession.discard()
-                isAdvancing = false
-                indicator?.hide()
-                await dismissPlayer()
+                await abandonAdvance()
                 return
             }
             guard !Task.isCancelled, !isFinishing, let player = nextSession.begin(autoplay: false) else {
                 await nextSession.stop()
-                abandonAdvance()
+                await abandonAdvance()
                 return
             }
             await Self.waitUntilReady(player.currentItem)
             guard !Task.isCancelled, !isFinishing else {
                 await nextSession.stop()
-                abandonAdvance()
+                await abandonAdvance()
                 return
             }
             attach(nextSession, player: player, request: next)
             indicator?.hide()
             advanceIndicator = nil
             nextSession.startWhenResumed()
-            await previous.stop()
+            previousPlayer?.replaceCurrentItem(with: nil)
         }
     }
 
@@ -837,13 +852,14 @@ final class PlayerCoordinator: NSObject {
         return [code, offer.episode.title].compactMap { $0 }.joined(separator: " · ")
     }
 
-    /// Gives up on an advance that never reached the screen, so the player the viewer is still looking at
-    /// keeps answering. A dismissal already under way owns the teardown and needs nothing from here.
-    private func abandonAdvance() {
+    /// Gives up on an advance that never reached the screen. The item before has already stopped, so all that is left on screen
+    /// is its last frame and the player closes. A dismissal already under way owns the teardown and needs nothing from here.
+    private func abandonAdvance() async {
         guard !isFinishing else { return }
         isAdvancing = false
         advanceIndicator?.hide()
         advanceIndicator = nil
+        await dismissPlayer()
     }
 
     func dismissPlayer() async {
