@@ -10,18 +10,12 @@ extension PictureFirstSurface {
 
     /// Where along the title a pointer at `location` reads, when it rests at the hairline.
     func peekPlace(at location: CGPoint) -> Double? {
-        guard duration > 0, glide == nil else { return nil }
-        let picture = video.isEmpty ? bounds : video
-        let line = timelineLine
+        guard duration > 0, !isScrubbing else { return nil }
+        let picture = stage.picture
+        let line = stage.lineY
         guard location.y >= line - Self.peekReach, location.y <= max(line + Self.peekReach, picture.maxY),
               location.x >= picture.minX, location.x <= picture.maxX else { return nil }
         return Double((location.x - picture.minX) / max(picture.width, 1))
-    }
-
-    private var timelineLine: CGFloat {
-        if let base { return base.minY + base.height * 0.42 }
-        let spot = QuietReadout.spot(room: Self.box(bounds), picture: Self.box(video.isEmpty ? bounds : video), bottomInset: Double(safeAreaInsets.bottom))
-        return CGFloat(spot.line)
     }
 
     @objc func hovered(_ gesture: UIHoverGestureRecognizer) {
@@ -30,14 +24,13 @@ extension PictureFirstSurface {
         guard gesture.state == .began || gesture.state == .changed, let place = peekPlace(at: location) else {
             guard peek != nil else { return }
             peek = nil
-            if isPlaying { lingerReadout() } else { showResting() }
+            if isPlaying { stage.lingerReadout() } else { stage.showResting() }
             return
         }
         peek = place
-        lingerTask?.cancel()
         let seconds = place * duration
-        timeline.show(place: place, time: Formatters.timestamp(seconds), detail: PictureFirst.shift(seconds - position), origin: position / duration)
-        timeline.setShown(true)
+        stage.timeline.show(place: place, time: Formatters.timestamp(seconds), detail: PictureFirst.shift(seconds - position), origin: position / duration)
+        stage.timeline.setShown(true)
     }
 
     func pointerInteraction(_ interaction: UIPointerInteraction, styleFor region: UIPointerRegion) -> UIPointerStyle? {
@@ -63,7 +56,7 @@ extension PictureFirstSurface {
 
     nonisolated func contextMenuInteraction(_ interaction: UIContextMenuInteraction, configurationForMenuAtLocation location: CGPoint) -> UIContextMenuConfiguration? {
         MainActor.assumeIsolated {
-            guard glide == nil, let menu else { return nil }
+            guard !isScrubbing, let menu else { return nil }
             menuAnchor.center = location
             return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { _ in menu() }
         }
@@ -144,7 +137,7 @@ extension PictureFirstSurface {
             setFills(!fills)
         default:
             guard let tenth = Self.tenth(key.keyCode) else { return false }
-            land(at: Double(tenth) / 10 * duration)
+            stage.land(at: Double(tenth) / 10 * duration)
         }
         return true
     }
@@ -159,9 +152,7 @@ extension PictureFirstSurface {
         onSkip?(direction)
         let seconds = direction == .back ? -Preferences.skipBackSeconds : Preferences.skipForwardSeconds
         showFlash(PictureFirst.skipped(seconds), in: direction == .back ? .back : .ahead)
-        timeline.setShown(true)
-        showResting()
-        lingerReadout()
+        stage.showBriefly()
     }
 
     /// J or L held: the scrub runs on its own, slowly at first and then faster, until the key comes up and it lands.
@@ -175,25 +166,28 @@ extension PictureFirstSurface {
     }
 
     @objc private func keyScanTicked(_ link: CADisplayLink) {
-        guard let heldKey, var glide else { return stopKeyScan() }
+        guard let heldKey, let target = stage.glide?.target else { return stopKeyScan() }
         let held = CACurrentMediaTime() - heldKey.began
         let speed = ScrubGlide.holdSpeed(held: held, duration: duration)
-        glide.place(at: glide.target + (heldKey.forward ? speed : -speed) * (link.targetTimestamp - link.timestamp))
-        self.glide = glide
-        render()
+        stage.placeScrub(at: target + (heldKey.forward ? speed : -speed) * (link.targetTimestamp - link.timestamp))
     }
 
     private func stopKeyScan() {
         keyLink?.invalidate()
         keyLink = nil
         heldKey = nil
-        endScrub(landing: true)
+        stage.endScrub(landing: true)
     }
 
     // MARK: - VoiceOver
 
     override var accessibilityLabel: String? {
         get { PictureFirst.title }
+        set {}
+    }
+
+    override var accessibilityValue: String? {
+        get { duration > 0 ? Formatters.timestamp(stage.scrubTarget ?? position) : nil }
         set {}
     }
 
@@ -239,20 +233,19 @@ extension PictureFirstSurface {
         beginScrub()
         let steps = max(Int(seconds * 60), 1)
         for _ in 0..<steps {
-            moveScrub(by: points / Double(steps), over: seconds / Double(steps))
+            stage.moveScrub(by: points / Double(steps), over: seconds / Double(steps))
             try? await Task.sleep(for: .milliseconds(16))
         }
-        endScrub(landing: true)
+        stage.endScrub(landing: true)
     }
 
     /// A tap at `along` the picture's width (0 to 1), for a debug walk.
     func debugTap(along: Double) {
-        let area = video.isEmpty ? bounds : video
+        let area = stage.picture
         let zone = PictureTaps.zone(x: along * Double(area.width), width: Double(area.width))
         act(on: taps.tap(zone, at: CACurrentMediaTime()), zone: zone)
     }
 
-    var debugIsScrubbing: Bool { glide != nil }
 }
 #endif
 

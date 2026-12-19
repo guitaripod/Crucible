@@ -161,8 +161,8 @@ package final class QuietTimeline: UIView {
         }
         let group = time.width + (detail.width > 0 ? style.gap + detail.width : 0)
         let head = line.minX + line.width * place
-        let lower = bounds.minX + style.gap
-        let upper = bounds.maxX - style.gap - group
+        let lower = line.minX
+        let upper = line.maxX - group
         let x = min(max(head - group / 2, lower), max(lower, upper))
         let below = base != nil || isUnder
         let y = below ? line.maxY + style.gap : line.minY - style.gap - time.height
@@ -180,7 +180,7 @@ package final class QuietTimeline: UIView {
     /// The hint sits in the black under the picture when there is room there, else just above the hairline.
     private func layoutHint() {
         guard hintLabel.alpha > 0 || hintTask != nil else { return }
-        let width = min(bounds.width - style.inset * 2, 560)
+        let width = min(bounds.width - style.inset * 2, style.hint * 43)
         let size = hintLabel.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
         let room = bounds.maxY - picture.maxY
         let y: CGFloat

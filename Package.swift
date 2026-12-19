@@ -131,7 +131,7 @@ if coreOnly {
         .target(name: "CrucibleActivity"),
         intelligence,
         .target(name: "CrucibleMedia", dependencies: ["CrucibleCore", midgarCore]),
-        .target(name: "CrucibleDesign", dependencies: ["CrucibleCore"], resources: [.process("Resources")]),
+        .target(name: "CrucibleDesign", dependencies: ["CrucibleCore", midgarCore], resources: [.process("Resources")]),
         .target(name: "CrucibleStatsUI", dependencies: ["CrucibleStats", "CrucibleDesign"]),
         .target(
             name: "Crucible",
