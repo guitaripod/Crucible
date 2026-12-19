@@ -32,6 +32,7 @@ extension PlayerScreen {
             sessionWatch = SessionWatch(loop: loop)
             sessionWatch?.onEvent = { [weak self] event in self?.sessionChanged(event) }
             checkAudioOutput()
+            installPictureFirstIfWanted()
         } catch {
             presentFailure(String(describing: error), retry: nil)
             return
@@ -186,6 +187,7 @@ extension PlayerScreen {
         } else if !playerState.isPaused, wasPaused, chromeShown {
             showChrome(autoHide: true)
         }
+        pictureFirstStateChanged(paused: playerState.isPaused, wasPaused: wasPaused)
         wasPaused = playerState.isPaused
         followBorrowedSubtitle(muted: playerState.isMuted)
         updateWatchPlayhead()

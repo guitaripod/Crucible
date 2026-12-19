@@ -205,6 +205,8 @@ final class PlayerScreen: View {
     var controls: MediaControls?
     var artworkFile: URL?
     var alert: AlertView?
+    /// Picture First's readout and hand while the mode is on (`PlayerScreen+PictureFirst`).
+    var pictureFirst: PictureFirstHand?
 
     init(source: Source) {
         self.source = source
@@ -333,6 +335,7 @@ final class PlayerScreen: View {
     /// playback and the info panel keep it up.
     func showChrome(autoHide: Bool, rest: Duration? = nil) {
         guard preroll == nil, !isMini else { return }
+        if keepsPictureClear { return showReadoutInstead() }
         chrome.set(1, animation: .fade)
         pacePlayheadReports()
         transport.hidesPointer = false
@@ -359,6 +362,7 @@ final class PlayerScreen: View {
     /// redrawn.
     private func hideChrome(animated: Bool = true) {
         restingPointer = window?.pointerLocation
+        pictureFirst?.summoned = false
         if animated {
             chrome.set(0, animation: .timed(duration: 0.25, curve: .easeInOut))
         } else {
@@ -379,7 +383,7 @@ final class PlayerScreen: View {
     /// with it hidden, four a second do for the skip button, the credits and the session controls, and the window is not
     /// drawn again for each frame's report besides the picture.
     func pacePlayheadReports() {
-        player?.progressInterval = chromeShown || isMini ? 0 : 0.25
+        player?.progressInterval = chromeShown || isMini || pictureFirst?.readout.isShown == true ? 0 : 0.25
     }
 
     func holdChrome() {
@@ -510,6 +514,8 @@ final class PlayerScreen: View {
             }
         case Key.character("n"):
             offerNext(.requested)
+        case .gamepadWest:
+            return pictureFirstSummon()
         default:
             return false
         }
@@ -559,6 +565,7 @@ final class PlayerScreen: View {
             holdOrigin = playhead
             holdHandled = false
             seek(to: playhead + step)
+            noteQuietSkip(forward: forward)
             return
         }
         let action = forward ? Preferences.holdRightAction : Preferences.holdLeftAction
@@ -606,6 +613,7 @@ final class PlayerScreen: View {
         let previous = lastPointer
         lastPointer = location
         if location == previous { return }
+        if pictureFirstPointerMoved(overBar: overBar) { return }
         if chrome.target < 0.5, let rest = restingPointer, abs(location.x - rest.x) + abs(location.y - rest.y) < Theme.current.metrics.tv(24) { return }
         restingPointer = nil
         stills?.prepare()
@@ -615,15 +623,17 @@ final class PlayerScreen: View {
     /// The pointer stays hidden with the chrome over the playing picture, so a nudge too small to bring the chrome back
     /// does not show it either; over the pre-roll, the post-play suggestions and the mini player it always shows.
     override func cursor(at point: Point) -> Cursor {
-        !isMini && chrome.target < 0.5 && preroll == nil && postPlay == nil ? .hidden : .default
+        !isMini && chrome.target < 0.5 && preroll == nil && postPlay == nil && pictureFirst?.pointerAwake != true ? .hidden : .default
     }
 
     override func pointerDragged(to point: Point) {
-        if isMini { miniPointerDragged(to: point) }
+        if isMini { return miniPointerDragged(to: point) }
+        _ = pictureFirstDragged(to: point)
     }
 
     override func pointerReleased(_ button: MouseButton, at point: Point, inside: Bool) {
-        if isMini { miniReleased(button, at: point) }
+        if isMini { return miniReleased(button, at: point) }
+        if button == .primary { _ = pictureFirstReleased() }
     }
 
     override func drawOverlay(_ context: inout DrawContext) {
@@ -667,6 +677,10 @@ final class PlayerScreen: View {
 
     /// The gamepad's triggers scan (`PlayerScan`): the right one forward and the left one back, faster the further they are
     /// pulled, up to a minute and a half of the title each second, until both are let go.
+    override func gamepadTilted(x: Float, y: Float) -> Bool {
+        pictureFirstTilted(x: x, y: y)
+    }
+
     override func gamepadTriggered(left: Float, right: Float) -> Bool {
         guard player != nil else { return false }
         let pull = right - left
@@ -684,9 +698,11 @@ final class PlayerScreen: View {
         switch button {
         case .primary:
             if chrome.target < 0.5, transport.frame.contains(point) {
+                pictureFirst?.summoned = true
                 showChrome(autoHide: true, rest: Self.chromeRestOnBar)
                 return true
             }
+            if pictureFirstPressed(at: point) { return true }
             clickedPicture()
             return true
         case .middle:
@@ -706,7 +722,7 @@ final class PlayerScreen: View {
     }
 
     /// One click on the picture, or the second of a double click, as Settings › Controls › Mouse has them.
-    private func clickedPicture() {
+    func clickedPicture() {
         let now = Date()
         if let lastClick, now.timeIntervalSince(lastClick) < 0.35, PlayerMouse.doubleClick == .fullScreen, let window {
             window.setFullscreen(!window.isFullscreen)

@@ -15,6 +15,9 @@ final class PlayerScan {
         case hold(forward: Bool)
         case triggers
         case wheel
+        /// A drag across the picture, or the right stick turned as a jog wheel (Picture First).
+        case glide
+        case jog
     }
 
     let source: Source
@@ -44,8 +47,9 @@ final class PlayerScan {
     var patience: Double {
         switch source {
         case .hold: 0.26
-        case .triggers: .infinity
+        case .triggers, .glide: .infinity
         case .wheel: 0.4
+        case .jog: 0.5
         }
     }
 }
@@ -95,7 +99,7 @@ extension PlayerScreen {
                 return
             }
             scan.move(to: scan.target + pull * abs(pull) * 90 * dt, duration: duration)
-        case .wheel:
+        case .wheel, .glide, .jog:
             return
         }
         showScanTarget(scan)
@@ -111,9 +115,13 @@ extension PlayerScreen {
 
     /// Shows where the scan is and lets the picture follow when this file seeks quickly enough to keep up, else covers it
     /// with the still for that moment.
-    private func showScanTarget(_ scan: PlayerScan) {
-        transport.showScan(at: Float(scan.target / duration))
-        showChrome(autoHide: false)
+    func showScanTarget(_ scan: PlayerScan) {
+        if pictureFirst != nil, keepsPictureClear {
+            showScanInReadout(scan)
+        } else {
+            transport.showScan(at: Float(scan.target / duration))
+            showChrome(autoHide: false)
+        }
         if dragMovesPicture {
             guard abs((scan.seekedTo ?? -1) - scan.target) >= 0.04 else { return }
             scan.seekedTo = scan.target

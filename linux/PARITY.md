@@ -9,14 +9,14 @@ Each row: `[x]` done, `[ ]` open; **partial** rows say what is missing. Size: S 
 | Sign in, launch, tabs and navigation | 57 | 0 | 0 | 1 |
 | Home and libraries | 78 | 0 | 0 | 0 |
 | Title pages, collections, playlists and server activity | 81 | 0 | 0 | 1 |
-| Player and What to Watch | 68 | 0 | 0 | 1 |
+| Player and What to Watch | 69 | 0 | 0 | 1 |
 | Search, Pro features (free on Linux) and demo | 55 | 0 | 0 | 8 |
 | You, profiles, history, statistics and manage | 84 | 0 | 0 | 3 |
 | Settings and integrations | 69 | 0 | 0 | 2 |
 | Design system | 97 | 0 | 0 | 0 |
 | Linux-only requirements (docs/LINUX.md) | 104 | 1 | 0 | 0 |
 | Live TV (Beta) | 9 | 0 | 0 | 0 |
-| **All** | 702 | 1 | 0 | 16 |
+| **All** | 703 | 1 | 0 | 16 |
 
 ## Sign in, launch, tabs and navigation
 
@@ -305,6 +305,7 @@ Each row: `[x]` done, `[ ]` open; **partial** rows say what is missing. Size: S 
 - [x] `player-match-content` (L) Match the display to the content while the player is full screen (refresh rate and range), restored afterwards _Apple TV: Sources/CrucibleTV/Player/TVPlayerCoordinator.swift:117 (appliesPreferredDisplayCriteriaAutomatically)_
 - [x] `player-playlist-queue` (M) Play a playlist from the player: Play or Shuffle the playlist, the next entry plays in the same player, and the queue ends where the playlist ends _Apple TV: Sources/CrucibleTV/Navigation/Screens+Playlists.swift:56, 86-97 (Play, Shuffle, play one entry)_
 - [x] `player-return-refresh` (S) After playback ends, the screen underneath reloads its watched and resume state, so Continue Watching and the title's progress are current _Apple TV: Sources/CrucibleTV/Player/TVPlayerCoordinator.swift:380-388 (finish dismisses so the screen beneath reloads fresh watched state)_
+- [x] `player-picture-first` (M) Picture First (Beta), from Settings or the player's menu: nothing over the picture while it plays; a scrub, a skip or a pause shows only a hairline and the time in the black around the picture (on its foot when it fills the window), a run of skips adds up in one word over it, and the first three plays say how the hand moves _Apple TV: Sources/CrucibleTV/Player/TVPictureFirst.swift:20 (a clickpad swipe glides, a side click skips, a swipe down lends the remote to the system's controls); Linux: linux/Sources/CrucibleApp/Player/PlayerScreen+PictureFirst.swift (a drag across the picture or the wheel scrubs, the arrows and the d-pad skip, the right stick turned in circles jogs, the pointer on the transport's band or X brings the transport)_
 - [x] `watch-entry-home-tile` (M) What to Watch tile on Home, shown only when the AI is available _Apple TV: Sources/CrucibleTV/Home/TVHomeViewController.swift:288-293 (tile with WatchCopy.tileSubtitle)_
 - [x] `watch-ask-screen` (M) Ask screen: heading, one-paragraph explanation of what is sent and where, four example requests, and Say or Type Your Own when a free request is allowed _Apple TV: Sources/CrucibleTV/Watch/TVWhatToWatchViewController.swift:113-172 (TVWhatToWatchAskViewController; the auditor's file TVWhatToWatchAskViewController.swift does not exist)_
 - [x] `watch-typed-request` (M) Typed or dictated request in a text alert with Suggest and Cancel; an empty request does nothing _Apple TV: Sources/CrucibleTV/Watch/TVWhatToWatchViewController.swift:174-203 (presentField, askOnceUncovered; in the Ask class)_

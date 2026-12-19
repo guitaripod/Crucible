@@ -121,6 +121,7 @@ extension PlayerScreen {
         entries.append(.action(Action(String(localized: "Info", comment: "Player menu: the info panel"), shortcut: "I", isChecked: infoPanel != nil) {
             [weak self] in self?.toggleInfo()
         }))
+        if let pictureFirst = pictureFirstMenuEntry() { entries.append(pictureFirst) }
         entries.append(.separator)
         entries.append(.action(Action(String(localized: "Close Player", comment: "Player menu"), shortcut: KeyName.esc) { [weak self] in self?.close() }))
         return entries

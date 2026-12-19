@@ -20,6 +20,7 @@ extension PlayerScreen {
             web?.liveChat?.isHidden = true
             followFullscreen()
             for layer in [videoView, web?.poster, seekVeil, calibration, preroll, postPlay] as [View?] { layer?.frame = bounds }
+            pictureFirst?.readout.alpha = 0
             closeWatchPanelIfCovered()
             return
         }
@@ -46,6 +47,7 @@ extension PlayerScreen {
         }
         layoutToast()
         placeSubtitles()
+        layoutPictureFirst()
         let above = infoPanel?.frame.y ?? transport.frame.y
         let size = skip.sizeThatFits(Size(width: 600, height: 200))
         skip.frame = Rect(x: stage.maxX - metrics.sideMargin - size.width, y: above - size.height - metrics.tv(32),

@@ -160,8 +160,9 @@ enum CapturePad {
 }
 
 /// Presses the virtual pad's button for a `~` capture letter: a lowercase one taps it, an uppercase direction holds it a
-/// second and a quarter; `t` tilts the right stick and `f` and `F` pull the right and left trigger for a second (a virtual
-/// trigger rests at -1, the bottom of SDL's axis range, which a gamepad reads as not pulled).
+/// second and a quarter; `t` tilts the right stick, `o` turns it once round clockwise near its edge over a second (a jog
+/// wheel's turn), and `f` and `F` pull the right and left trigger for a second (a virtual trigger rests at -1, the bottom
+/// of SDL's axis range, which a gamepad reads as not pulled).
 @MainActor
 func pressCapturePad(_ letter: Character) {
     guard let pad = CapturePad.pad else { return }
@@ -174,6 +175,18 @@ func pressCapturePad(_ letter: Character) {
     case "t":
         pad.moveVirtual(axis: 2, to: 1)
         release(after: 0.6) { pad.moveVirtual(axis: 2, to: 0) }
+    case "o":
+        for step in 0...30 {
+            let angle = Double(step) / 30 * 2 * .pi - .pi / 2
+            release(after: Double(step) / 30) {
+                pad.moveVirtual(axis: 2, to: Float(cos(angle) * 0.9))
+                pad.moveVirtual(axis: 3, to: Float(sin(angle) * 0.9))
+            }
+        }
+        release(after: 1.1) {
+            pad.moveVirtual(axis: 2, to: 0)
+            pad.moveVirtual(axis: 3, to: 0)
+        }
     case "f", "F":
         let axis = letter == "f" ? 5 : 4
         pad.moveVirtual(axis: axis, to: 1)

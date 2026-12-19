@@ -35,6 +35,7 @@ package enum PictureFirst {
         case touch
         case remote
         case desk
+        case pad
 
         package var text: String {
             switch self {
@@ -44,6 +45,8 @@ package enum PictureFirst {
                 return String(localized: "Swipe the clickpad to scrub · Click a side to skip · Swipe down for the controls", comment: "Picture First hint on Apple TV")
             case .desk:
                 return String(localized: "Scroll or drag to scrub · Arrows skip · Right-click for the menu", comment: "Picture First hint on the Linux desktop")
+            case .pad:
+                return String(localized: "Turn the right stick to scrub · The d-pad skips · X for the controls", comment: "Picture First hint on the Steam Deck and other gamepads")
             }
         }
     }
