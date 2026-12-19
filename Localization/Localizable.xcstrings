@@ -10529,6 +10529,101 @@
         }
       }
     },
+    "%lld s" : {
+      "comment" : "A skip of some seconds in the Picture First player, as in “+10 s”",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld sek."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Sek."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld seg"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld sek"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld sec"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld sek."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld sec"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld秒"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld초"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld sek."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld sek."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld seg"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld sek"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 秒"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 秒"
+          }
+        }
+      }
+    },
     "%lld Seasons" : {
       "localizations" : {
         "da" : {
@@ -29998,6 +30093,196 @@
         }
       }
     },
+    "After the Intro" : {
+      "comment" : "Picture First: the scrub rests where the intro ends",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Efter intro"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach dem Intro"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tras la intro"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intron jälkeen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Après l’intro"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eftir upphafið"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dopo l’intro"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "イントロの後"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인트로 이후"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Etter introen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Po czołówce"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depois da introdução"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Efter intron"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "片头之后"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "片頭之後"
+          }
+        }
+      }
+    },
+    "After the Recap" : {
+      "comment" : "Picture First: the scrub rests where the recap ends",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Efter resumeet"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach dem Rückblick"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tras el resumen"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kertauksen jälkeen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Après le récap"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eftir samantektina"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dopo il riassunto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あらすじの後"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지난 이야기 이후"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Etter rekapen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Po streszczeniu"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depois do resumo"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Efter sammanfattningen"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前情提要之后"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前情提要之後"
+          }
+        }
+      }
+    },
     "ALL TIME" : {
       "localizations" : {
         "da" : {
@@ -44360,6 +44645,101 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最佳一天 %@"
+          }
+        }
+      }
+    },
+    "Beta" : {
+      "comment" : "Settings section holding features still being tried out, and a mark on a player mode still being tried out",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beta"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beta"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beta"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bêta"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beta"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beta"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ベータ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "베타"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beta"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beta"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beta"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beta"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "测试版"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "測試版"
           }
         }
       }
@@ -95960,6 +96340,101 @@
         }
       }
     },
+    "Fit to Screen" : {
+      "comment" : "Picture First menu item that shows the whole picture again",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilpas til skærm"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An Bildschirm anpassen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajustar a pantalla"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sovita näyttöön"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajuster à l’écran"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passa á skjáinn"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adatta allo schermo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画面に合わせる"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "화면에 맞추기"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilpass til skjermen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dopasuj do ekranu"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajustar à tela"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anpassa till skärmen"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "适应屏幕"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "適應螢幕"
+          }
+        }
+      }
+    },
     "Fix Match" : {
       "comment" : "Title of the Fix Match screen",
       "localizations" : {
@@ -126841,6 +127316,101 @@
         }
       }
     },
+    "minimal, clean, immersive, fullscreen, gestures, swipe, scrub, seek, no controls, overlay, beta, experimental" : {
+      "comment" : "Search keywords for the Picture First player setting, comma separated",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "minimalistisk, ren, fordybende, fuld skærm, bevægelser, stryg, søg, spring, ingen betjening, overlay, beta, eksperimentel"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "minimal, sauber, immersiv, Vollbild, Gesten, wischen, spulen, springen, ohne Steuerung, Overlay, beta, experimentell"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "minimalista, limpio, inmersivo, pantalla completa, gestos, deslizar, avanzar, buscar, sin controles, superposición, beta, experimental"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "minimalistinen, puhdas, immersiivinen, koko näyttö, eleet, pyyhkäisy, haku, hyppy, ei ohjausta, peittokuva, beta, kokeellinen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "minimal, épuré, immersif, plein écran, gestes, glisser, parcourir, rechercher, sans commandes, superposition, bêta, expérimental"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "lágmarks, hreint, sökkvandi, fullur skjár, bendingar, strjúka, fletta, leita, engin stýring, yfirlögn, beta, tilraunir"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "minimale, pulito, immersivo, schermo intero, gesti, scorrere, cercare, posizione, senza comandi, sovrapposizione, beta, sperimentale"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ミニマル, クリーン, 没入, 全画面, ジェスチャー, スワイプ, 移動, シーク, コントロールなし, オーバーレイ, beta, 実験的"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "미니멀, 깔끔함, 몰입, 전체 화면, 제스처, 스와이프, 탐색, 찾기, 조작 없음, 오버레이, beta, 실험적"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "minimalistisk, ren, oppslukende, fullskjerm, bevegelser, sveip, søk, hopp, ingen kontroller, overlegg, beta, eksperimentell"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "minimalny, czysty, immersyjny, pełny ekran, gesty, przesuwanie, przewijanie, przeskok, bez sterowania, nakładka, beta, eksperymentalny"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "minimalista, limpo, imersivo, tela cheia, gestos, deslizar, navegar, buscar, sem controles, sobreposição, beta, experimental"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "minimalistisk, ren, uppslukande, helskärm, gester, svepa, söka, hoppa, inga kontroller, överlägg, beta, experimentell"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "极简, 简洁, 沉浸, 全屏, 手势, 滑动, 拖动, 快进, 无控件, 叠加, beta, 实验性"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "極簡, 簡潔, 沉浸, 全螢幕, 手勢, 滑動, 拖移, 快進, 無控制項, 疊加, beta, 實驗性"
+          }
+        }
+      }
+    },
     "MOST WATCHED" : {
       "localizations" : {
         "da" : {
@@ -146444,6 +147014,101 @@
         }
       }
     },
+    "Nothing covers the picture while it plays. Scrubbing shows only a thin line and the time, and the player’s menu waits until you ask for it." : {
+      "comment" : "Explanation of the Picture First player setting",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intet dækker billedet, mens det spiller. Når du søger, vises kun en tynd linje og tiden, og afspillerens menu venter, til du beder om den."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Während der Wiedergabe liegt nichts über dem Bild. Beim Spulen erscheinen nur eine dünne Linie und die Zeit, und das Menü des Players wartet, bis du es öffnest."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada cubre la imagen mientras se reproduce. Al avanzar solo aparecen una línea fina y la hora, y el menú del reproductor espera hasta que lo pidas."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mikään ei peitä kuvaa toiston aikana. Hakiessa näkyy vain ohut viiva ja aika, ja soittimen valikko odottaa, kunnes pyydät sitä."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien ne recouvre l’image pendant la lecture. Pendant le défilement, seuls un fin trait et l’heure apparaissent, et le menu du lecteur attend que vous le demandiez."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ekkert hylur myndina meðan hún spilast. Við flettingu sést aðeins þunn lína og tíminn og valmynd spilarans bíður þar til þú biður um hana."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niente copre l’immagine durante la riproduzione. Durante la ricerca compaiono solo una linea sottile e l’orario, e il menu del lettore attende che tu lo richieda."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再生中、映像の上には何も表示されません。移動中は細い線と時間だけが表示され、プレーヤーのメニューは開くまで待機します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "재생 중에는 화면 위에 아무것도 표시되지 않습니다. 탐색할 때는 얇은 선과 시간만 보이고, 플레이어 메뉴는 직접 열 때까지 나타나지 않습니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingenting dekker bildet mens det spilles av. Ved søking vises bare en tynn linje og tiden, og spillerens meny venter til du ber om den."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Podczas odtwarzania nic nie zasłania obrazu. Przewijaniu towarzyszy tylko cienka linia i czas, a menu odtwarzacza czeka, aż o nie poprosisz."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada cobre a imagem durante a reprodução. Ao navegar, aparecem apenas uma linha fina e o tempo, e o menu do player só aparece quando você pedir."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inget täcker bilden under uppspelningen. Vid sökning visas bara en tunn linje och tiden, och spelarens meny väntar tills du begär den."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "播放时画面上没有任何遮挡。拖动进度时只显示一条细线和时间，播放器菜单要等你主动调出才会出现。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "播放時畫面上沒有任何遮擋。拖移進度時只顯示一條細線和時間，播放器選單要等你主動叫出才會出現。"
+          }
+        }
+      }
+    },
     "Nothing From These Libraries" : {
       "localizations" : {
         "da" : {
@@ -158102,6 +158767,196 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "配對此裝置"
+          }
+        }
+      }
+    },
+    "Picture First" : {
+      "comment" : "Player mode with no controls over the picture, scrubbed by sliding across it",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Billede først"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bild zuerst"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Primero la imagen"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kuva ensin"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’image d’abord"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mynd fyrst"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prima l’immagine"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "映像優先"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "화면 우선"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bildet først"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Najpierw obraz"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imagem primeiro"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bild först"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画面优先"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "畫面優先"
+          }
+        }
+      }
+    },
+    "Picture First (Beta)" : {
+      "comment" : "Player menu item that switches to Picture First, the player with nothing over the picture",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Billede først (beta)"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bild zuerst (Beta)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Primero la imagen (beta)"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kuva ensin (beta)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’image d’abord (bêta)"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mynd fyrst (Beta)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prima l’immagine (beta)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "映像優先（ベータ）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "화면 우선(베타)"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bildet først (beta)"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Najpierw obraz (beta)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imagem primeiro (Beta)"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bild först (Beta)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画面优先（测试版）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "畫面優先（測試版）"
           }
         }
       }
@@ -191664,6 +192519,101 @@
         }
       }
     },
+    "Scroll or drag to scrub · Arrows skip · Right-click for the menu" : {
+      "comment" : "Picture First hint on the Linux desktop",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rul eller træk for at søge · Piletasterne springer · Højreklik for menuen"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scrollen oder ziehen zum Spulen · Pfeiltasten springen · Rechtsklick für das Menü"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desplaza o arrastra para avanzar · Las flechas saltan · Clic derecho para el menú"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vieritä tai vedä hakeaksesi · Nuolinäppäimet hyppäävät · Valikko hiiren oikealla"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faites défiler ou glissez pour parcourir · Les flèches sautent · Clic droit pour le menu"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skrollaðu eða dragðu til að fletta · Örvarnar stökkva · Hægrismelltu fyrir valmyndina"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scorri o trascina per scorrere · Le frecce saltano · Clic destro per il menu"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スクロールかドラッグで移動 · 矢印キーでスキップ · 右クリックでメニュー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스크롤 또는 드래그로 탐색 · 화살표로 건너뛰기 · 우클릭으로 메뉴"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rull eller dra for å søke · Piltastene hopper · Høyreklikk for menyen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przewijaj lub przeciągaj, by przewijać · Strzałki pomijają · Prawy przycisk myszy otwiera menu"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Role ou arraste para navegar · As setas pulam · Clique com o botão direito para o menu"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scrolla eller dra för att söka · Piltangenterna hoppar · Högerklicka för menyn"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "滚动或拖动来快进快退 · 方向键跳转 · 右键打开菜单"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "捲動或拖移來快進快退 · 方向鍵跳轉 · 右鍵開啟選單"
+          }
+        }
+      }
+    },
     "SDH" : {
       "comment" : "Subtitles for the deaf and hard of hearing",
       "localizations" : {
@@ -192517,6 +193467,101 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "電腦上的設定會以一組代碼結束。掃描它，或輸入其下方的字母。"
+          }
+        }
+      }
+    },
+    "Show Controls" : {
+      "comment" : "Player menu item that leaves Picture First for the player with controls",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vis betjening"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Steuerung einblenden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar controles"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Näytä ohjaus"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher les commandes"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sýna stýringu"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra comandi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "操作を表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "조작 표시"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vis kontroller"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pokaż sterowanie"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar controles"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visa kontroller"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示控制"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示控制"
           }
         }
       }
@@ -193468,6 +194513,101 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "精確跳過"
+          }
+        }
+      }
+    },
+    "Slide to scrub · Double-tap a side to skip · Touch and hold for the menu" : {
+      "comment" : "Picture First hint on iPhone and iPad",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stryg for at søge · Dobbelttryk på en side for at springe over · Hold fingeren nede for menuen"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zum Spulen wischen · Auf eine Seite doppeltippen zum Springen · Gedrückt halten für das Menü"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desliza para avanzar · Toca dos veces un lado para saltar · Mantén pulsado para el menú"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pyyhkäise hakeaksesi · Kaksoisnapauta reunaa hypätäksesi · Pidä painettuna valikon avaamiseksi"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glissez pour parcourir · Tapotez deux fois sur un côté pour sauter · Maintenez pour le menu"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strjúktu til að fletta · Tvítaktu á hlið til að sleppa · Haltu inni fyrir valmyndina"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scorri per cercare · Tocca due volte un lato per saltare · Tieni premuto per il menu"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スライドで移動 · 左右をダブルタップでスキップ · 長押しでメニュー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "밀어서 탐색 · 양쪽 가장자리를 두 번 탭하여 건너뛰기 · 길게 눌러 메뉴"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dra for å søke · Dobbelttrykk på en side for å hoppe · Hold inne for menyen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przesuń palcem, by przewijać · Dwukrotne stuknięcie z boku pomija · Przytrzymaj, by otworzyć menu"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deslize para navegar · Toque duas vezes em um lado para pular · Toque e segure para o menu"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dra för att söka · Dubbeltryck på en sida för att hoppa · Håll intryckt för menyn"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "滑动以拖动进度 · 双击两侧跳转 · 长按打开菜单"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "滑動來快進快退 · 雙擊兩側跳轉 · 長按開啟選單"
           }
         }
       }
@@ -225299,6 +226439,196 @@
         }
       }
     },
+    "Swipe the clickpad to scrub · Click a side to skip · Swipe down for the controls" : {
+      "comment" : "Picture First hint on Apple TV",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stryg på clickpadden for at søge · Klik på en side for at springe over · Stryg nedad for betjeningen"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit dem Clickpad wischen zum Spulen · Auf eine Seite klicken zum Springen · Nach unten wischen für die Steuerung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desliza el clickpad para avanzar · Haz clic en un lado para saltar · Desliza hacia abajo para los controles"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pyyhkäise clickpadilla hakeaksesi · Napsauta reunaa hypätäksesi · Pyyhkäise alas ohjaimiin"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glissez sur le clickpad pour parcourir · Cliquez sur un côté pour sauter · Glissez vers le bas pour les commandes"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strjúktu á smellupúðanum til að fletta · Smelltu á hlið til að sleppa · Strjúktu niður fyrir stýringuna"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scorri il clickpad per cercare · Clicca su un lato per saltare · Scorri verso il basso per i comandi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クリックパッドをスワイプして移動 · 左右をクリックでスキップ · 下にスワイプで操作"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "클릭패드를 밀어서 탐색 · 양쪽 가장자리를 클릭하여 건너뛰기 · 아래로 밀어서 조작"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sveip på clickpaden for å søke · Klikk på en side for å hoppe · Sveip ned for kontrollene"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przesuń po clickpadzie, by przewijać · Kliknij bok, by pominąć · Przesuń w dół, by pokazać sterowanie"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deslize no clickpad para navegar · Clique em um lado para pular · Deslize para baixo para os controles"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Svep på clickpaden för att söka · Klicka på en sida för att hoppa · Svep nedåt för kontrollerna"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在触控板上滑动以拖动进度 · 点击两侧跳转 · 向下滑动显示控制"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在觸控板上滑動來快進快退 · 點按兩側跳轉 · 向下滑動顯示控制"
+          }
+        }
+      }
+    },
+    "Swipe up or down to skip. Double-tap to play or pause." : {
+      "comment" : "VoiceOver hint of the Picture First player",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stryg op eller ned for at springe over. Dobbelttryk for at afspille eller sætte på pause."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach oben oder unten wischen zum Springen. Doppeltippen zum Abspielen oder Pausieren."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desliza hacia arriba o abajo para saltar. Toca dos veces para reproducir o pausar."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hyppää pyyhkäisemällä ylös tai alas. Toista tai keskeytä kaksoisnapauttamalla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glissez vers le haut ou le bas pour sauter. Tapotez deux fois pour lire ou mettre en pause."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strjúktu upp eða niður til að sleppa. Tvítaktu til að spila eða setja á bið."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scorri verso l’alto o il basso per saltare. Tocca due volte per riprodurre o mettere in pausa."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上下にスワイプでスキップします。ダブルタップで再生または一時停止します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "위아래로 밀어서 건너뜁니다. 두 번 탭하여 재생 또는 일시 정지합니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sveip opp eller ned for å hoppe. Dobbelttrykk for å spille av eller pause."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przesuń w górę lub w dół, by pominąć. Dwukrotnie stuknij, by odtworzyć lub wstrzymać."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deslize para cima ou para baixo para pular. Toque duas vezes para reproduzir ou pausar."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Svep uppåt eller nedåt för att hoppa. Dubbeltryck för att spela upp eller pausa."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "向上或向下滑动以跳转。双击以播放或暂停。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "向上或向下滑動以跳轉。雙擊以播放或暫停。"
+          }
+        }
+      }
+    },
     "Switch" : {
       "comment" : "Button that switches to a Plex Home profile",
       "localizations" : {
@@ -227192,6 +228522,101 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最佳結果"
+          }
+        }
+      }
+    },
+    "Turn the right stick to scrub · The d-pad skips · X for the controls" : {
+      "comment" : "Picture First hint on the Steam Deck and other gamepads",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drej højre stick for at søge · Retningsknappen springer over · X for betjeningen"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechten Stick kreisen zum Spulen · Das Steuerkreuz springt · X für die Steuerung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gira el stick derecho para avanzar · La cruceta salta · X para los controles"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kierrä oikeaa tattia hakeaksesi · Suuntapainikkeet hyppäävät · X avaa ohjaimet"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tournez le stick droit pour parcourir · La croix directionnelle saute · X pour les commandes"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snúðu hægri stikkanum til að fletta · Stefnukrossinn sleppir · X fyrir stýringuna"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ruota lo stick destro per cercare · La croce direzionale salta · X per i comandi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "右スティックを回して移動 · 十字ボタンでスキップ · 操作はXボタン"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오른쪽 스틱을 돌려 탐색 · 방향패드로 건너뛰기 · 조작은 X"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snu høyre spak for å søke · Retningskorset hopper · X for kontrollene"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obracaj prawym drążkiem, by przewijać · Krzyżak pomija · X otwiera sterowanie"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gire o analógico direito para navegar · O direcional pula · X para os controles"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vrid höger spak för att söka · Styrkorset hoppar · X för kontrollerna"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "转动右摇杆以拖动进度 · 方向键跳转 · X 键显示控制"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轉動右搖桿來快進快退 · 方向鍵跳轉 · X 鍵顯示控制"
           }
         }
       }
@@ -266541,6 +267966,101 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "上次播放時的音量。"
+          }
+        }
+      }
+    },
+    "Where You Were" : {
+      "comment" : "Picture First: the scrub came back to where it began",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hvor du var"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wo du warst"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Donde lo dejaste"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Missä olit"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Là où vous étiez"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Þar sem þú varst"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dove eri rimasto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中断した場所"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보던 위치"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der du var"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tam, gdzie byłeś"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Onde você parou"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Där du var"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上次位置"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上次位置"
           }
         }
       }
