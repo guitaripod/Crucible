@@ -36,12 +36,14 @@ extension PlayerCoordinator {
         refreshDeck()
     }
 
-    /// The system player's floating skip and More give way once a fold hands the picture to the screen, whose deck carries both.
+    /// The system player's floating skip and More give way once a fold hands the picture to the screen, whose deck carries both;
+    /// Picture First keeps the floating skip, its one control over the picture.
     func handControlsToDeck() {
-        floatingSkip?.dismiss(animated: false)
-        floatingSkip = nil
         moreButton?.remove()
         moreButton = nil
+        guard surface == nil else { return }
+        floatingSkip?.dismiss(animated: false)
+        floatingSkip = nil
     }
 
     /// Follows the picture and the playhead while the player is on screen, and lets go of the deck when it closes.
@@ -67,6 +69,7 @@ extension PlayerCoordinator {
     }
 
     @objc private func deckTicked() {
+        if let surface { return tickSurface(surface) }
         guard let deck, let playerVC, deck.window != nil else { return }
         if deck.isHidden {
             deck.isHidden = false
@@ -130,7 +133,7 @@ extension PlayerCoordinator {
 
     // MARK: - Transport
 
-    private func togglePlayback() {
+    func togglePlayback() {
         guard let player = session.player else { return }
         Haptics.light()
         if player.rate > 0 || player.timeControlStatus == .waitingToPlayAtSpecifiedRate {

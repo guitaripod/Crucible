@@ -16,7 +16,9 @@ extension PlayerCoordinator {
         moreButton = button
     }
 
-    func playerMenu() -> UIMenu {
+    /// Everything the player offers besides the transport; `customizing` adds the sheet that chooses the deck's controls, which
+    /// Picture First has none of.
+    func playerMenu(customizing: Bool = true) -> UIMenu {
         var children: [UIMenuElement] = trackMenus()
         if let speed = menu(for: .speed) { children.append(speed) }
         if let quality = menu(for: .quality) { children.append(quality) }
@@ -43,6 +45,10 @@ extension PlayerCoordinator {
                 self?.showStreamInfo()
             })
         }
+        guard customizing else { return UIMenu(children: children) }
+        children.append(UIAction(title: PictureFirst.enter, image: UIImage(systemName: "arrow.up.left.and.arrow.down.right")) { [weak self] _ in
+            self?.setPictureFirst(true)
+        })
         children.append(UIAction(
             title: String(localized: "Customize controls", comment: "Player menu row that opens the sheet choosing the deck's controls"),
             image: UIImage(systemName: "slider.horizontal.3")

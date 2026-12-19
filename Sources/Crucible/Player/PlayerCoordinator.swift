@@ -48,6 +48,7 @@ final class PlayerCoordinator: NSObject {
     var moreButton: PlayerMoreButton?
     var floatingSkip: SkipPillView?
     var deck: PlayerDeck?
+    var surface: PictureFirstSurface?
     var screen: PlayerScreenViewController?
     var deckLink: CADisplayLink?
     var pipController: AVPictureInPictureController?
@@ -238,10 +239,7 @@ final class PlayerCoordinator: NSObject {
 
         let playerVC = makePlayerController(for: player)
         self.playerVC = playerVC
-        if playerVC.traitCollection.userInterfaceIdiom == .phone {
-            installDeck(on: playerVC)
-        }
-        installScrubPreview(on: playerVC)
+        installControls(on: playerVC)
 
         updateNowPlaying()
         windowScene = viewController.view.window?.windowScene
@@ -319,7 +317,7 @@ final class PlayerCoordinator: NSObject {
             nowPlaying?.updateElapsed(absolute, rate: rate)
             recordOfflineProgress(at: absolute)
             dock?.showPosition(of: self, at: absolute)
-            scrubPreview?.stills?.playheadMoved(to: absolute)
+            (scrubPreview?.stills ?? surface?.stills)?.playheadMoved(to: absolute)
         case .viewerActed:
             viewerActed()
             removePostPlay()
@@ -537,7 +535,7 @@ final class PlayerCoordinator: NSObject {
     /// Where no deck is on screen, on an iPad and on an iPhone held flat, the skip floats over the system player above its
     /// transport, as it did before the deck: the deck is only laid out under a fold.
     private func showFloatingSkip(title: String, progress: Double) {
-        guard screen == nil, let host = playerVC?.contentOverlayView else { return }
+        guard screen == nil || surface != nil, let host = playerVC?.contentOverlayView else { return }
         let pill: SkipPillView
         if let floatingSkip {
             pill = floatingSkip
@@ -935,6 +933,8 @@ final class PlayerCoordinator: NSObject {
         floatingSkip = nil
         scrubPreview?.remove()
         scrubPreview = nil
+        surface?.tearDown()
+        surface = nil
         shownSkip = nil
         removeSkipToast(animated: false)
         advanceIndicator?.hide()

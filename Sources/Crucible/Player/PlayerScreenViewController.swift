@@ -23,20 +23,28 @@ final class PlayerScreenViewController: UIViewController, UIGestureRecognizerDel
     var onGone: () -> Void = {}
 
     private let deck: UIView
+    /// Picture First: the controls are a clear surface over the whole picture, so the status bar and the home indicator keep
+    /// out of the way and a downward drag may start anywhere on the picture.
+    private let isQuiet: Bool
     private let drag = UIPanGestureRecognizer()
     /// How far the picture travels before letting go shrinks the player, and the flick that does it sooner.
     private static let minimizeDistance: CGFloat = 120
     private static let minimizeVelocity: CGFloat = 800
 
-    init(player: AVPlayerViewController, deck: UIView) {
+    init(player: AVPlayerViewController, deck: UIView, quiet: Bool = false) {
         self.playerController = player
         self.deck = deck
+        isQuiet = quiet
         super.init(nibName: nil, bundle: nil)
         modalPresentationStyle = .fullScreen
         view.backgroundColor = .black
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+    override var prefersStatusBarHidden: Bool { isQuiet }
+
+    override var prefersHomeIndicatorAutoHidden: Bool { isQuiet }
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
@@ -114,7 +122,7 @@ final class PlayerScreenViewController: UIViewController, UIGestureRecognizerDel
 
     /// The region the picture letterboxes in, which is the only place a drag can start.
     private func pictureRegion(in bounds: CGRect) -> CGRect {
-        CGRect(x: 0, y: 0, width: bounds.width, height: topRegion(in: bounds) ?? bounds.height * 0.45)
+        CGRect(x: 0, y: 0, width: bounds.width, height: topRegion(in: bounds) ?? bounds.height * (isQuiet ? 1 : 0.45))
     }
 
     @objc private func pictureDragged(_ gesture: UIPanGestureRecognizer) {

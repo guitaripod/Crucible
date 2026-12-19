@@ -47,6 +47,9 @@ import UIKit
 ///   the player. With the log's "ms after Play" lines these time a start; `CRUCIBLE_INSTANT=0` times it without Instant Start.
 /// - `scrub=<from>-<to>:<seconds>` drags the player's scrubber between two places along it (0 to 1), as a finger would, and
 ///   `point=<place>` rests a pointer on it there.
+/// - `picturefirst=on|off` switches Picture First for the player on screen (or the next one), `glide=<points>:<seconds>` slides
+///   across its picture that far (negative goes back) and lets go, and `tapat=<0 to 1>` taps that far across the picture.
+/// - `turn=landscape|portrait` turns the screen as a hand turning the phone would, where the screen in front allows it.
 ///
 /// A step that cannot run where the walk stands says so in the log instead of doing something else.
 ///
@@ -204,6 +207,30 @@ enum PhoneDebugWalk {
         case "close":
             guard let player = PlayerCoordinator.current else { return false }
             player.close()
+        case "picturefirst":
+            let on = step.argument != "off"
+            guard let player = PlayerCoordinator.current else {
+                PictureFirst.isEnabled = on
+                return true
+            }
+            player.setPictureFirst(on)
+        case "glide":
+            let parts = (step.argument ?? "").split(separator: ":").compactMap { Double($0) }
+            guard parts.count == 2, let surface = PlayerCoordinator.current?.surface else { return false }
+            PhoneFrameWatch.shared.report("until the glide")
+            Task {
+                await surface.debugSlide(points: parts[0], over: parts[1])
+                PhoneFrameWatch.shared.report("the glide")
+            }
+        case "tapat":
+            guard let along = step.argument.flatMap(Double.init), let surface = PlayerCoordinator.current?.surface else { return false }
+            surface.debugTap(along: along)
+        case "turn":
+            guard let scene = front.view.window?.windowScene else { return false }
+            let mask: UIInterfaceOrientationMask = step.argument == "portrait" ? .portrait : .landscapeRight
+            scene.requestGeometryUpdate(.iOS(interfaceOrientations: mask)) { error in
+                MidgarLog.notice("Debug walk: turn refused \(error.localizedDescription)", category: .lifecycle)
+            }
         case "scroll":
             return scroll(front, to: step.argument.flatMap(Double.init))
         case "flick":

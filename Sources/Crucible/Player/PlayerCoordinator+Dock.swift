@@ -152,19 +152,27 @@ extension PlayerCoordinator {
     /// The screen left the window without the app asking it to, which the system player's own controls can do. Playback ends cleanly
     /// rather than leaving sound playing over nothing, and the window finds its bar again.
     func screenWentAway() {
-        guard !isFinishing, !isDocked else { return }
+        guard !isFinishing, !isDocked, !isChangingPresentation else { return }
         MidgarLog.notice("Player screen went away ratingKey=\(request.ratingKey)", category: .playback)
         Task { @MainActor in await self.finishAfterDismissal() }
     }
 
-    /// What carries the player in `host`: the screen that lays the deck under a fold when the window is a phone with a crease to
-    /// lay it under, and the system player on its own everywhere else, where UIKit's own swipe down and close button shrink it
+    /// What carries the player in `host`: the screen under Picture First's surface whenever the viewer chose it, the screen that
+    /// lays the deck under a fold when the window is a phone with a crease to lay it under, and the system player on its own
+    /// everywhere else, where UIKit's own swipe down and close button shrink it
     /// into the bar. A screen made once keeps the player for the rest of its life, so a window that folds back flat hands the
     /// picture back to the deck inside the same screen rather than moving it between two.
     func presentation(of playerVC: AVPlayerViewController, in host: UIViewController) -> UIViewController {
         if let screen { return screen }
+        if let surface { return makeScreen(for: playerVC, over: surface, quiet: true) }
         guard playerVC.traitCollection.userInterfaceIdiom == .phone, let deck, hasFold(host) else { return playerVC }
-        let screen = PlayerScreenViewController(player: playerVC, deck: deck)
+        return makeScreen(for: playerVC, over: deck, quiet: false)
+    }
+
+    /// The screen of the app's own that carries the player with `controls` over it: the deck under a fold, or Picture First's
+    /// surface, which takes the whole screen and lets a downward drag anywhere on the picture shrink the player.
+    private func makeScreen(for playerVC: AVPlayerViewController, over controls: UIView, quiet: Bool) -> PlayerScreenViewController {
+        let screen = PlayerScreenViewController(player: playerVC, deck: controls, quiet: quiet)
         screen.canMinimize = { [weak self] in self?.canMinimize ?? false }
         screen.onMinimize = { [weak self] in self?.minimize(animated: false) ?? false }
         screen.onGone = { [weak self] in self?.screenWentAway() }
