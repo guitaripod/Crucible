@@ -74,7 +74,7 @@ extension TVHomeViewController {
         if SeerrAccount.shared.isConnected {
             children.append(UIAction(title: SeerrCopy.request, image: UIImage(systemName: "plus.circle")) { [weak self] _ in
                 guard let self else { return }
-                TVSeerrRequestViewController.open(entry, env: env, isOnServer: false, from: self)
+                TVSeerrQuickRequest.send(entry, env: env, isOnServer: false, from: self)
             })
         }
         children.append(UIAction(title: WatchlistService.remove, image: UIImage(systemName: "bookmark.slash"), attributes: .destructive) { [weak self] _ in

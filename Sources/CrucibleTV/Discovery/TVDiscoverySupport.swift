@@ -189,6 +189,11 @@ enum TVDiscoveryRequestState: Equatable {
         self == .onServer
     }
 
+    /// Whether Seerr can still be asked for the title, so its card wears a plus and Play/Pause requests it at once.
+    var canRequestQuickly: Bool {
+        self == .request || self == .declined
+    }
+
     var tint: TVBadgeTint? {
         switch self {
         case .onServer: return .gold
@@ -235,7 +240,7 @@ enum TVDiscoveryActions {
         from host: UIViewController,
         onChange: (@MainActor () -> Void)? = nil
     ) {
-        TVSeerrRequestViewController.openDiscovery(item, env: env, from: host, onChange: onChange)
+        TVSeerrQuickRequest.send(item, env: env, from: host, onChange: onChange)
     }
 
     static func menu(
@@ -507,6 +512,10 @@ enum TVDiscoverCards {
         card.badgeTrailing = true
         card.rankText = rank.map { DiscoveryCopy.rank($0) }
         card.ratingText = DiscoveryCopy.rating(item.rating)
+        if TVDiscoveryRequestState(availability).canRequestQuickly {
+            card.quickActionSymbol = "plus"
+            card.quickActionLabel = SeerrCopy.request
+        }
         return card
     }
 

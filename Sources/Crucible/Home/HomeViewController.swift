@@ -558,8 +558,7 @@ final class HomeViewController: UICollectionViewController {
                 guard let self else { return nil }
                 return UIMenu(title: entry.showTitle, children: [
                     UIAction(title: SeerrCopy.request, image: UIImage(systemName: "plus.circle")) { [weak self] _ in
-                        guard let self else { return }
-                        SeerrRequestViewController.present(for: entry.showMetadata, api: api, isOnServer: true, from: self)
+                        self?.requestMissingNext(entry)
                     },
                 ])
             })

@@ -101,11 +101,10 @@ final class DiscoveryTests: XCTestCase {
         let request = app.buttons.matching(NSPredicate(format: "label == 'Request'")).firstMatch
         XCTAssertTrue(request.waitForExistence(timeout: 20), "the title offers no Request")
         request.tap()
-        let sheet = IOSTest.element(app, "discover.request")
-        XCTAssertTrue(sheet.waitForExistence(timeout: 20), "the request sheet never opened")
+        XCTAssertTrue(app.staticTexts["Requested"].waitForExistence(timeout: 20), "Request did not send at once")
+        XCTAssertTrue(IOSTest.wait(for: request, "exists == false", timeout: 20), "the page still offers Request after asking")
         IOSTest.settle(2)
-        IOSTest.capture("03-discover-request", in: self)
-        IOSTest.element(app, "discover.request.close").tap()
+        IOSTest.capture("03-discover-requested", in: self)
 
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(feed.waitForExistence(timeout: 20), "back never returned to the feed")
@@ -149,16 +148,9 @@ final class DiscoveryTests: XCTestCase {
         let request = app.buttons.matching(NSPredicate(format: "label == 'Request'")).firstMatch
         XCTAssertTrue(request.waitForExistence(timeout: 20), "the show offers no Request")
         request.tap()
-        XCTAssertTrue(IOSTest.element(app, "discover.request").waitForExistence(timeout: 20), "the request sheet never opened")
-        XCTAssertTrue(IOSTest.element(app, "discover.request.season.1").waitForExistence(timeout: 20), "the request sheet lists no seasons")
-        IOSTest.capture("07-discover-seasons", in: self)
-        IOSTest.element(app, "discover.request.season.3").tap()
-        IOSTest.settle(1)
-        IOSTest.capture("08-discover-seasons-picked", in: self)
-        IOSTest.element(app, "discover.request.submit").tap()
-        IOSTest.settle(4)
+        XCTAssertTrue(app.staticTexts["Requested"].waitForExistence(timeout: 20), "Request did not send at once")
+        IOSTest.settle(2)
         IOSTest.capture("09-discover-seasons-requested", in: self)
-        IOSTest.element(app, "discover.request.close").tap()
         let page = app.collectionViews["discover.detail"]
         XCTAssertTrue(IOSTest.wait(for: page.buttons["Request"], "exists == false", timeout: 20), "the page still offers Request after asking")
         let person = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Elin Ferreira'")).firstMatch

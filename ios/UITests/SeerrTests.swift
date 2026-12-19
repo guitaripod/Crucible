@@ -115,15 +115,8 @@ final class SeerrTests: XCTestCase {
         XCTAssertTrue(labelled.waitForExistence(timeout: 30), "the watchlist card does not say the server lacks the title")
         IOSTest.capture("03a-watchlist-states", in: self)
         missing.tap()
-        let submit = IOSTest.element(app, "seerr.request.submit")
-        XCTAssertTrue(submit.waitForExistence(timeout: 30), "the Request sheet offers no Request")
-        IOSTest.capture("03-request-sheet", in: self)
-        submit.tap()
-        let header = IOSTest.element(app, "seerr.header")
-        XCTAssertTrue(IOSTest.wait(for: header, "label CONTAINS 'Downloading 35%'", timeout: 30), "the requested title does not show its download")
-        XCTAssertTrue(IOSTest.element(app, "seerr.request.watchlisted").waitForExistence(timeout: 10), "the sheet does not say the title stays on the watchlist")
-        IOSTest.capture("04-requested-downloading", in: self)
-        IOSTest.element(app, "seerr.request.close").tap()
+        XCTAssertTrue(app.staticTexts["Requested"].waitForExistence(timeout: 30), "requesting from a watchlist card did not confirm")
+        IOSTest.capture("04-requested-from-watchlist", in: self)
 
         IOSTest.tab(app, "You").tap()
         IOSTest.tab(app, "You").tap()
@@ -165,10 +158,8 @@ final class SeerrTests: XCTestCase {
         }
         IOSTest.capture("09-search-elsewhere", in: self)
         elsewhere.tap()
-        let submit = IOSTest.element(app, "seerr.request.submit")
-        XCTAssertTrue(submit.waitForExistence(timeout: 30), "a Seerr result opens no Request sheet")
-        XCTAssertTrue(IOSTest.element(app, "seerr.season.3").waitForExistence(timeout: 10), "the show's seasons are not listed")
-        IOSTest.capture("10-search-request-sheet", in: self)
+        XCTAssertTrue(app.staticTexts["Requested"].waitForExistence(timeout: 30), "a Seerr result did not request at once")
+        IOSTest.capture("10-search-requested", in: self)
     }
 
     func testAShowMissingASeasonOffersRequestMoreSeasons() {
@@ -188,13 +179,7 @@ final class SeerrTests: XCTestCase {
         let request = app.buttons["Request More Seasons"]
         XCTAssertTrue(request.waitForExistence(timeout: 20), "More has no Request More Seasons")
         request.tap()
-        let season = IOSTest.element(app, "seerr.season.5")
-        XCTAssertTrue(season.waitForExistence(timeout: 30), "the sheet does not list the missing season")
-        XCTAssertTrue(IOSTest.element(app, "seerr.season.1").exists, "the sheet does not list the seasons on the server")
-        IOSTest.capture("07-request-more-seasons", in: self)
-        IOSTest.element(app, "seerr.request.submit").tap()
-        XCTAssertTrue(IOSTest.wait(for: IOSTest.element(app, "seerr.request.submit"), "exists == false", timeout: 30), "requesting the last missing season still offers Request")
-        XCTAssertTrue(IOSTest.wait(for: season, "label CONTAINS 'On its way'", timeout: 20), "the requested season does not say it is on its way")
+        XCTAssertTrue(app.staticTexts["Requested"].waitForExistence(timeout: 30), "Request More Seasons did not request at once")
         IOSTest.capture("08-season-requested", in: self)
     }
 }

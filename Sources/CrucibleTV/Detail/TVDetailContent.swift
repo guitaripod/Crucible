@@ -153,6 +153,10 @@ enum TVDetailMapping {
             cardItem.badgeTint = state.isOnServer ? .gold : .trakt
             cardItem.badgeTrailing = true
             cardItem.ratingText = DiscoveryCopy.rating(item.rating)
+            if TVDiscoveryRequestState(state).canRequestQuickly {
+                cardItem.quickActionSymbol = "plus"
+                cardItem.quickActionLabel = SeerrCopy.request
+            }
             return cardItem
         }
     }
@@ -169,7 +173,7 @@ enum TVDetailMapping {
     /// An episode that aired and the server lacks: dimmed, with when it aired, and a press asks Seerr for it.
     static func missingEpisode(_ missing: MissingEpisode, shielded: Bool = false) -> TVCardItem {
         let status = EpisodeStatus(missing: missing, shielded: shielded)
-        return TVCardItem(
+        var card = TVCardItem(
             id: missing.id,
             artworkPath: shielded ? nil : missing.thumb,
             title: shielded ? status.title : "\(missing.episode)  ·  " + status.title,
@@ -179,6 +183,11 @@ enum TVDetailMapping {
             placeholderSymbol: "tv",
             accessibilityHint: SeerrAccount.shared.isConnected ? SeerrCopy.request : nil
         )
+        if SeerrAccount.shared.isConnected {
+            card.quickActionSymbol = "plus"
+            card.quickActionLabel = SeerrCopy.request
+        }
+        return card
     }
 
     static func episode(_ episode: PlexMetadata, status: EpisodeStatus, shielded: Bool = false) -> TVCardItem {

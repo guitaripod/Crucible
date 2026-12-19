@@ -481,6 +481,7 @@ final class DiscoveryCardContentView: UIView, UIContentView {
             return false
         case .inSeerr(let state):
             return !state.isOnItsWay && state != .available && state != .partiallyAvailable
+                && state != .failed && state != .blocklisted
         case .notAvailable, .unknown:
             return true
         }

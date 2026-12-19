@@ -32,6 +32,9 @@ struct TVCardItem: Hashable, Sendable {
     var artworkURL: URL?
     /// The card of the title whose page the shelf stands on, its title lit in the accent.
     var isCurrent = false
+    /// A plus on the artwork for a one-press action, such as requesting a title the server lacks, and what it does.
+    var quickActionSymbol: String?
+    var quickActionLabel: String?
 
     init(
         id: String,
@@ -68,7 +71,7 @@ struct TVCardItem: Hashable, Sendable {
     var hasProgress: Bool { (progress ?? 0) > 0 && (progress ?? 0) < 1 }
 
     var spokenLabel: String {
-        [eyebrow, rankText, title, subtitle, detail, ratingText, badgeText].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
+        [eyebrow, rankText, title, subtitle, detail, ratingText, badgeText, quickActionLabel].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
     var spokenValue: String? {

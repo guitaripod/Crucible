@@ -21,11 +21,17 @@ extension ShowDetailViewController {
         return config
     }
 
-    /// Asks Seerr for what the server lacks of the show, or says how to connect Seerr when it is not.
+    /// Asks Seerr for what the server lacks of the show at once, or reports the missing episodes when no season can be
+    /// requested, or says how to connect Seerr when it is not.
     func requestMissing() {
-        guard let show = model?.show else { return }
+        guard let model else { return }
+        let missing = model.gaps.episodes.values.joined().map {
+            SeerrMissingEpisode(season: $0.season, episode: $0.episode, title: $0.title)
+        }
         Haptics.selection()
-        SeerrRequestViewController.present(for: show, api: api, isOnServer: true, from: self)
+        SeerrPhoneQuickRequest.send(
+            model.show, api: api, isOnServer: true, missing: Array(missing), from: self
+        )
     }
 
     /// A reload keeps what the catalogue said, and a season the server lacks stays open, until the next look answers; once the

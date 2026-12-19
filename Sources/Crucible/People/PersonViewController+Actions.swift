@@ -66,7 +66,7 @@ extension PersonViewController {
     }
 
     /// A title the server has opens its page; one it lacks is looked for by name first, since an older agent's copy carries
-    /// no Plex id, and otherwise opens the request sheet as a watchlist title does.
+    /// no Plex id, and otherwise is requested from Seerr at once as a watchlist title is.
     func open(_ card: PersonCreditCard) {
         Haptics.selection()
         if let local = card.local {
@@ -78,7 +78,7 @@ extension PersonViewController {
             do {
                 guard let local = try await WatchlistService.localMatch(for: card.target, api: api) else {
                     guard let self else { return }
-                    SeerrRequestViewController.present(for: card.target, api: api, isOnServer: false, from: self)
+                    SeerrPhoneQuickRequest.send(card.target, api: api, isOnServer: false, from: self)
                     return
                 }
                 HomeMediaActions.openDetail(local, api: api, from: self?.navigationController)
@@ -135,7 +135,7 @@ extension PersonViewController {
         if SeerrAccount.shared.isConnected {
             actions.append(UIAction(title: SeerrCopy.request, image: UIImage(systemName: "plus.circle")) { [weak self] _ in
                 guard let self else { return }
-                SeerrRequestViewController.present(for: card.target, api: self.api, isOnServer: false, from: self)
+                SeerrPhoneQuickRequest.send(card.target, api: self.api, isOnServer: false, from: self)
             })
         }
         if let watchlist = WatchlistMenu.element(for: card.target, api: api, host: self, onChange: nil) {

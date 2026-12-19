@@ -89,7 +89,7 @@ enum DiscoveryRequestState: Equatable {
 @MainActor
 enum DiscoveryActions {
     static func request(_ item: DiscoveryItem, api: APIClient, from host: UIViewController, onChange: (() -> Void)? = nil) {
-        DiscoveryRequestSheet.present(for: item, api: api, from: host, onChange: onChange)
+        SeerrPhoneQuickRequest.send(item, api: api, from: host, onChange: onChange)
     }
 
     /// The same request, named for the screens that read it as `request(item:)`.

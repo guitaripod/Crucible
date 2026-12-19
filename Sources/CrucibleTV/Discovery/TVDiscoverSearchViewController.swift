@@ -104,6 +104,16 @@ final class TVDiscoverSearchViewController: TVScreenViewController, UISearchResu
 
     override var hidesBarsWhileScrolling: Bool { false }
 
+    override func playFocused(at indexPath: IndexPath) -> Bool {
+        guard let item = dataSource.itemIdentifier(for: indexPath),
+              let discoveryItem = discoveryItem(from: item),
+              TVDiscoveryRequestState(availability.state(for: discoveryItem)).canRequestQuickly else { return false }
+        TVDiscoveryActions.request(discoveryItem, env: env, from: navigator, onChange: { [weak self] in
+            self?.refreshAvailability()
+        })
+        return true
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .clear

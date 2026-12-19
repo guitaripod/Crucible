@@ -125,6 +125,16 @@ final class TVDiscoverViewController: TVScreenViewController {
         ])
     }
 
+    override func playFocused(at indexPath: IndexPath) -> Bool {
+        guard case .card(let key)? = dataSource.itemIdentifier(for: indexPath),
+              let entry = cards[key],
+              TVDiscoveryRequestState(availability.state(for: entry.entry.item)).canRequestQuickly else { return false }
+        TVDiscoveryActions.request(entry.entry.item, env: env, from: self, onChange: { [weak self] in
+            self?.requestDidChange(entry.entry.item)
+        })
+        return true
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         collectionView.accessibilityIdentifier = "discover.feed"

@@ -18,7 +18,7 @@ enum SeerrPhoneActions {
 
     static func requestMoreSeasonsAction(for show: PlexMetadata, api: APIClient, host: UIViewController?) -> UIAction {
         UIAction(title: SeerrCopy.requestMore, image: UIImage(systemName: "plus.rectangle.on.rectangle")) { [weak host] _ in
-            SeerrRequestViewController.present(for: show, api: api, isOnServer: true, from: host)
+            SeerrPhoneQuickRequest.send(show, api: api, isOnServer: true, from: host)
         }
     }
 }

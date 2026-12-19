@@ -34,14 +34,26 @@ extension HomeViewController {
         }
 
         let missingNextReg = UICollectionView.CellRegistration<UICollectionViewCell, String> { [weak self] cell, _, id in
-            guard let entry = self?.missingNext.first(where: { $0.id == id }) else { return }
-            cell.contentConfiguration = HomeMediaActions.posterConfiguration(for: entry)
+            guard let self, let entry = self.missingNext.first(where: { $0.id == id }) else { return }
+            var config = HomeMediaActions.posterConfiguration(for: entry)
+            if SeerrAccount.shared.isConnected {
+                config.showPlayButton = true
+                config.quickActionSymbol = "plus"
+                config.quickActionLabel = SeerrCopy.request
+                config.onQuickPlay = { [weak self] in self?.requestMissingNext(entry) }
+            }
+            cell.contentConfiguration = config
             cell.accessibilityIdentifier = "home.missingNext.\(entry.showRatingKey)"
         }
 
         let releaseReg = UICollectionView.CellRegistration<UICollectionViewCell, String> { [weak self] cell, _, id in
-            guard let release = self?.releases.first(where: { $0.id == id }) else { return }
-            cell.contentConfiguration = WatchlistReleaseActions.posterConfiguration(for: release)
+            guard let self, let release = self.releases.first(where: { $0.id == id }) else { return }
+            var config = WatchlistReleaseActions.posterConfiguration(for: release)
+            config.onQuickPlay = { [weak self] in
+                guard let self else { return }
+                WatchlistReleaseActions.open(release, api: self.api, from: self)
+            }
+            cell.contentConfiguration = config
             cell.accessibilityIdentifier = "home.release.\(release.discoverKey)"
         }
 
@@ -163,5 +175,16 @@ extension HomeViewController {
         config.onPrimaryTouch = { [weak self] in self?.warm(id: id, intent: .poised) }
         config.onDetails = { [weak self] in self?.openDetail(id: id) }
         return config
+    }
+}
+
+
+extension HomeViewController {
+    /// Requests the aired episode the server lacks at once, reporting it to Seerr when no season can be requested.
+    func requestMissingNext(_ entry: MissingNext) {
+        Haptics.selection()
+        SeerrPhoneQuickRequest.send(
+            entry.showMetadata, api: api, isOnServer: true, missing: [entry.seerrMissing], from: self
+        )
     }
 }

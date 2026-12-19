@@ -75,7 +75,7 @@ enum TVHomeContent {
 
     /// The dimmed card Up Next ends with for a show the viewer is caught up on whose next episode the server lacks.
     static func card(for entry: MissingNext) -> TVCardItem {
-        TVCardItem(
+        var card = TVCardItem(
             id: entry.id,
             artworkPath: entry.artPath ?? entry.posterPath,
             title: entry.showTitle,
@@ -83,10 +83,15 @@ enum TVHomeContent {
             isDimmed: true,
             placeholderSymbol: "tv"
         )
+        if SeerrAccount.shared.isConnected {
+            card.quickActionSymbol = "plus"
+            card.quickActionLabel = SeerrCopy.request
+        }
+        return card
     }
 
     static func card(for release: WatchlistRelease, now: Date = Date()) -> TVCardItem {
-        TVCardItem(
+        var card = TVCardItem(
             id: release.id,
             artworkPath: release.posterPath,
             title: release.title,
@@ -94,6 +99,9 @@ enum TVHomeContent {
             badgeText: release.news.badge.localizedUppercase,
             placeholderSymbol: "tv"
         )
+        card.quickActionSymbol = "plus"
+        card.quickActionLabel = SeerrCopy.request
+        return card
     }
 
     /// A place on Top 10 on Your Server: the title's poster, who watched it this week and its move since the week before.

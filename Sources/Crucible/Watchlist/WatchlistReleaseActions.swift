@@ -12,13 +12,16 @@ enum WatchlistReleaseActions {
         config.posterPath = release.posterPath
         config.placeholderIcon = "tv"
         config.badgeText = release.news.badge
+        config.showPlayButton = true
+        config.quickActionSymbol = "plus"
+        config.quickActionLabel = SeerrCopy.request
         return config
     }
 
-    /// The request sheet, which asks Seerr for the new season, or says how to connect Seerr when it is not.
+    /// Requests the new season at once, or says how to connect Seerr when it is not.
     static func open(_ release: WatchlistRelease, api: APIClient, from host: UIViewController) {
         Haptics.selection()
-        SeerrRequestViewController.present(for: release.asMetadata, api: api, isOnServer: false, from: host)
+        SeerrPhoneQuickRequest.send(release.asMetadata, api: api, isOnServer: false, from: host)
     }
 
     static func menu(for release: WatchlistRelease, api: APIClient, host: UIViewController) -> UIMenu {
@@ -27,7 +30,7 @@ enum WatchlistReleaseActions {
         if SeerrAccount.shared.isConnected {
             actions.append(UIAction(title: SeerrCopy.request, image: UIImage(systemName: "plus.circle")) { [weak host] _ in
                 guard let host else { return }
-                open(release, api: api, from: host)
+                SeerrPhoneQuickRequest.send(entry, api: api, isOnServer: false, from: host)
             })
         }
         if let remove = WatchlistScreen.toggleAction(for: entry, isListed: true, api: api, host: host) {

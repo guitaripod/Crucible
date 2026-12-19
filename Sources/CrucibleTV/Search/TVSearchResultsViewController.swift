@@ -342,6 +342,8 @@ final class TVSearchResultsViewController: TVScreenViewController, UISearchResul
             placeholderSymbol: hit.kind == .tv ? "tv" : "film"
         )
         card.artworkURL = SeerrAccount.shared.connection.flatMap { SeerrImage.poster(hit.posterPath, base: $0.address) }
+        card.quickActionSymbol = "plus"
+        card.quickActionLabel = SeerrCopy.request
         return card
     }
 
@@ -435,7 +437,7 @@ final class TVSearchResultsViewController: TVScreenViewController, UISearchResul
             open(metadata)
         case .elsewhere(let hit):
             session.rememberCurrentQuery()
-            TVSeerrRequestViewController.open(hit.asMetadata, env: env, isOnServer: false, from: navigator)
+            TVSeerrQuickRequest.send(hit.asMetadata, env: env, isOnServer: false, from: navigator)
         case .scope, .recent, .clearRecents, .top:
             break
         }
@@ -446,8 +448,18 @@ final class TVSearchResultsViewController: TVScreenViewController, UISearchResul
         contextMenuConfigurationForItemsAt indexPaths: [IndexPath],
         point: CGPoint
     ) -> UIContextMenuConfiguration? {
-        guard let indexPath = indexPaths.first,
-              let metadata = dataSource.itemIdentifier(for: indexPath)?.metadata,
+        guard let indexPath = indexPaths.first else { return nil }
+        if case .elsewhere(let hit) = dataSource.itemIdentifier(for: indexPath) {
+            let menu = UIMenu(title: hit.title, children: [
+                UIAction(title: SeerrCopy.request, image: UIImage(systemName: "plus.circle")) { [weak self] _ in
+                    guard let self else { return }
+                    self.session.rememberCurrentQuery()
+                    TVSeerrQuickRequest.send(hit.asMetadata, env: self.env, isOnServer: false, from: self.navigator)
+                },
+            ])
+            return TVContextMenu.configuration(menu: menu)
+        }
+        guard let metadata = dataSource.itemIdentifier(for: indexPath)?.metadata,
               let menu = TVSearchMenus.menu(
                 for: metadata,
                 watched: watchedOverrides[metadata.id] ?? metadata.isWatched,
@@ -463,8 +475,13 @@ final class TVSearchResultsViewController: TVScreenViewController, UISearchResul
     }
 
     override func playFocused(at indexPath: IndexPath) -> Bool {
-        guard let item = dataSource.itemIdentifier(for: indexPath),
-              let metadata = item.metadata,
+        guard let item = dataSource.itemIdentifier(for: indexPath) else { return false }
+        if case .elsewhere(let hit) = item {
+            session.rememberCurrentQuery()
+            TVSeerrQuickRequest.send(hit.asMetadata, env: env, isOnServer: false, from: navigator)
+            return true
+        }
+        guard let metadata = item.metadata,
               StartEpisode.canPlay(metadata)
         else { return false }
         if item.isSearchResult {

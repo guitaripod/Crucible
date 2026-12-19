@@ -101,6 +101,7 @@ final class PosterContentView: UIView, UIContentView {
     private let countLabel = UILabel()
     private let downloadChip = Glass.effectView(fallback: .systemThinMaterialDark)
     private let playChip = UIButton()
+    private let summary = UIView()
     private let selectionMark = UIImageView()
     private let titleLabel = UILabel()
     private let subtitleLabel = UILabel()
@@ -201,6 +202,12 @@ final class PosterContentView: UIView, UIContentView {
             $0.translatesAutoresizingMaskIntoConstraints = false
             cardView.addSubview($0)
         }
+        summary.isAccessibilityElement = true
+        summary.accessibilityTraits = .button
+        summary.isUserInteractionEnabled = false
+        summary.backgroundColor = .clear
+        summary.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(summary)
         countLabel.translatesAutoresizingMaskIntoConstraints = false
         countPill.addSubview(countLabel)
         cardView.translatesAutoresizingMaskIntoConstraints = false
@@ -256,10 +263,15 @@ final class PosterContentView: UIView, UIContentView {
             playChip.bottomAnchor.constraint(equalTo: cardView.bottomAnchor, constant: -10),
             playChip.widthAnchor.constraint(equalToConstant: 28),
             playChip.heightAnchor.constraint(equalToConstant: 28),
+
+            summary.topAnchor.constraint(equalTo: topAnchor),
+            summary.leadingAnchor.constraint(equalTo: leadingAnchor),
+            summary.trailingAnchor.constraint(equalTo: trailingAnchor),
+            summary.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])
 
-        isAccessibilityElement = true
-        accessibilityTraits = .button
+        isAccessibilityElement = false
+        accessibilityElements = [summary]
         updateLineLimits()
     }
 
@@ -331,11 +343,14 @@ final class PosterContentView: UIView, UIContentView {
         chip?.image = UIImage(systemName: config.quickActionSymbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .bold))
         playChip.configuration = chip
         playChip.accessibilityLabel = config.quickActionLabel
+        playChip.accessibilityIdentifier = "poster.quickAction"
         cardView.alpha = config.isDimmed ? 0.4 : 1
         titleLabel.alpha = config.isDimmed ? 0.65 : 1
         applySelection(config.selection)
 
-        accessibilityLabel = Self.spokenDescription(for: config)
+        summary.accessibilityLabel = Self.spokenDescription(for: config)
+        summary.accessibilityIdentifier = "poster.summary"
+        accessibilityElements = config.showPlayButton && !playChip.isHidden ? [summary, playChip] : [summary]
 
         let newPath = config.posterURL?.absoluteString ?? config.posterPath
         guard newPath != currentPosterPath else { return }
@@ -368,7 +383,7 @@ final class PosterContentView: UIView, UIContentView {
         selectionMark.isHidden = selection == nil
         cardView.layer.borderWidth = selection == true ? 3 : 1
         cardView.layer.borderColor = (selection == true ? Theme.Color.accent : Theme.Color.artHairline).cgColor
-        accessibilityTraits = selection == true ? [.button, .selected] : .button
+        summary.accessibilityTraits = selection == true ? [.button, .selected] : .button
         guard let selection else { return }
         unwatchedDot.isHidden = true
         countPill.isHidden = true

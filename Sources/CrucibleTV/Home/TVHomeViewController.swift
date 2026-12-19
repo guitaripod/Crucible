@@ -188,6 +188,18 @@ final class TVHomeViewController: TVScreenViewController {
     }
 
     override func playFocused(at indexPath: IndexPath) -> Bool {
+        if let release = release(at: indexPath) {
+            TVSeerrQuickRequest.send(release.asMetadata, env: env, isOnServer: false, from: self)
+            return true
+        }
+        if case .missingNext(let id)? = dataSource.itemIdentifier(for: indexPath),
+           let entry = missingNext.first(where: { $0.id == id }) {
+            guard SeerrAccount.shared.isConnected else { return false }
+            TVSeerrQuickRequest.send(
+                entry.showMetadata, env: env, isOnServer: true, missing: [entry.seerrMissing], from: self
+            )
+            return true
+        }
         if let media = topTenItem(at: indexPath) {
             actions.playPause(media, from: self)
             return true
@@ -444,7 +456,7 @@ final class TVHomeViewController: TVScreenViewController {
             return
         }
         if let release = release(at: indexPath) {
-            TVSeerrRequestViewController.open(release.asMetadata, env: env, isOnServer: false, from: self)
+            TVSeerrQuickRequest.send(release.asMetadata, env: env, isOnServer: false, from: self)
             return
         }
         if let media = topTenItem(at: indexPath) {
@@ -529,7 +541,9 @@ final class TVHomeViewController: TVScreenViewController {
             return TVContextMenu.configuration(menu: UIMenu(title: entry.showTitle, children: [
                 UIAction(title: SeerrCopy.request, image: UIImage(systemName: "plus.circle")) { [weak self] _ in
                     guard let self else { return }
-                    TVSeerrRequestViewController.open(entry.showMetadata, env: env, isOnServer: true, from: self)
+                    TVSeerrQuickRequest.send(
+                        entry.showMetadata, env: env, isOnServer: true, missing: [entry.seerrMissing], from: self
+                    )
                 },
             ]))
         }

@@ -643,6 +643,10 @@ final class TVDiscoveryDetailViewController: TVScreenViewController {
         if let rating = DiscoveryCopy.rating(entry.rating) {
             card.ratingText = rating
         }
+        if TVDiscoveryRequestState(state).canRequestQuickly {
+            card.quickActionSymbol = "plus"
+            card.quickActionLabel = SeerrCopy.request
+        }
         return card
     }
 

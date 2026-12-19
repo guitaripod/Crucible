@@ -324,10 +324,16 @@ final class TVShowDetailViewController: TVDetailViewController {
         easeIn { self.rebuild() }
     }
 
-    /// Asks Seerr for what the server lacks of the show, or says how to connect Seerr when it is not.
+    /// Asks Seerr for what the server lacks of the show at once, or reports the missing episodes when no season can be
+    /// requested, or says how to connect Seerr when it is not.
     private func requestMissing() {
-        guard let show = model?.show else { return }
-        TVSeerrRequestViewController.open(show, env: env, isOnServer: true, from: self)
+        guard let model else { return }
+        let missing = model.gaps.episodes.values.joined().map {
+            SeerrMissingEpisode(season: $0.season, episode: $0.episode, title: $0.title)
+        }
+        TVSeerrQuickRequest.send(
+            model.show, env: env, isOnServer: true, missing: Array(missing), from: self
+        )
     }
 
     /// Asks Seerr whether the show is missing seasons nobody asked for, which adds Request More Seasons; the page never waits.
@@ -581,7 +587,7 @@ final class TVShowDetailViewController: TVDetailViewController {
         if offersRequest {
             actions.append(TVDetailAction(kind: .request, title: SeerrCopy.requestMore, symbol: "plus.rectangle.on.rectangle", handler: { [weak self] in
                 guard let self else { return }
-                TVSeerrRequestViewController.open(show, env: env, isOnServer: true, from: self)
+                TVSeerrQuickRequest.send(show, env: env, isOnServer: true, from: self)
             }))
         }
         actions.append(TVDetailAction(

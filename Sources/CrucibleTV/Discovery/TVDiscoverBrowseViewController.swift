@@ -53,6 +53,16 @@ final class TVDiscoverBrowseViewController: TVScreenViewController {
         if let requestsObserver { NotificationCenter.default.removeObserver(requestsObserver) }
     }
 
+    override func playFocused(at indexPath: IndexPath) -> Bool {
+        guard let row = dataSource.itemIdentifier(for: indexPath) else { return false }
+        let item = row.entry.item
+        guard TVDiscoveryRequestState(availability.state(for: item)).canRequestQuickly else { return false }
+        TVDiscoveryActions.request(item, env: env, from: self, onChange: { [weak self] in
+            self?.refreshAvailability()
+        })
+        return true
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         collectionView.accessibilityIdentifier = "discover.browse"

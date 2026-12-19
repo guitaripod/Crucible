@@ -616,7 +616,7 @@ final class TVPersonViewController: TVScreenViewController {
                 if let local {
                     self.actions.openDetail(local, from: self)
                 } else {
-                    TVSeerrRequestViewController.open(card.target, env: env, isOnServer: false, from: self)
+                    TVSeerrQuickRequest.send(card.target, env: env, isOnServer: false, from: self)
                 }
             } catch {
                 self?.presentAlert(title: String(localized: "Couldn\u{2019}t Load"), message: error.localizedDescription)
@@ -632,7 +632,7 @@ final class TVPersonViewController: TVScreenViewController {
             if SeerrAccount.shared.isConnected {
                 elements.append(UIAction(title: SeerrCopy.request, image: UIImage(systemName: "plus.circle")) { [weak self] _ in
                     guard let self else { return }
-                    TVSeerrRequestViewController.open(target, env: self.env, isOnServer: false, from: self)
+                    TVSeerrQuickRequest.send(target, env: self.env, isOnServer: false, from: self)
                 })
             }
             if let guid = target.guid, ["movie", "show"].contains(target.mediaType) {

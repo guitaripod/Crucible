@@ -250,8 +250,13 @@ final class SearchViewController: UICollectionViewController, UISearchResultsUpd
             cell.contentConfiguration = PosterContentConfiguration.search(item)
             SearchCellEffects.installPressEffect(on: cell)
         }
-        let elsewhereReg = UICollectionView.CellRegistration<UICollectionViewCell, SeerrSearchHit> { cell, _, hit in
-            cell.contentConfiguration = PosterContentConfiguration.elsewhere(hit)
+        let elsewhereReg = UICollectionView.CellRegistration<UICollectionViewCell, SeerrSearchHit> { [weak self] cell, _, hit in
+            var config = PosterContentConfiguration.elsewhere(hit)
+            config.onQuickPlay = { [weak self] in
+                guard let self else { return }
+                self.requestElsewhere(hit)
+            }
+            cell.contentConfiguration = config
             SearchCellEffects.installPressEffect(on: cell)
         }
         let topReg = UICollectionView.CellRegistration<UICollectionViewCell, PlexMetadata> { [weak self] cell, _, item in
@@ -515,8 +520,15 @@ final class SearchViewController: UICollectionViewController, UISearchResultsUpd
             open(metadata)
         case .elsewhere(let hit):
             session.rememberCurrentQuery()
-            SeerrRequestViewController.present(for: hit.asMetadata, api: api, isOnServer: false, posterURL: Self.posterURL(hit), from: self)
+            requestElsewhere(hit)
         }
+    }
+
+    /// Requests a title only Seerr found at once, as its plus does, with the viewer's watchlist to follow.
+    private func requestElsewhere(_ hit: SeerrSearchHit) {
+        SeerrPhoneQuickRequest.send(
+            hit.asMetadata, api: api, isOnServer: false, posterURL: Self.posterURL(hit), from: self
+        )
     }
 
     private func apply(recentQuery query: String) {
@@ -553,6 +565,13 @@ final class SearchViewController: UICollectionViewController, UISearchResultsUpd
         guard let indexPath = indexPaths.first, let item = dataSource.itemIdentifier(for: indexPath) else { return nil }
         if case .recent(let query) = item {
             return recentMenu(for: query)
+        }
+        if case .elsewhere(let hit) = item {
+            return UIContextMenuConfiguration(actionProvider: { [weak self] _ in
+                UIMenu(children: [UIAction(title: SeerrCopy.request, image: UIImage(systemName: "plus.circle")) { [weak self] _ in
+                    self?.requestElsewhere(hit)
+                }])
+            })
         }
         guard let metadata = item.metadata else { return nil }
         return UIContextMenuConfiguration(actionProvider: { [weak self] _ in
@@ -652,6 +671,9 @@ extension PosterContentConfiguration {
         config.title = hit.title
         config.subtitle = [hit.year.map(String.init), hit.availability == .notRequested ? nil : SeerrCopy.cardLabel(hit.availability)].compactMap { $0 }.joined(separator: " · ")
         config.placeholderIcon = hit.kind == .tv ? "tv" : "film"
+        config.showPlayButton = true
+        config.quickActionSymbol = "plus"
+        config.quickActionLabel = SeerrCopy.request
         return config
     }
 }

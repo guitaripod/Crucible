@@ -33,6 +33,7 @@ final class TVCardContentView: UIView, UIContentView {
     private let scrim = TVGradientView.bottomScrim()
     private let unwatchedDot = UIView()
     private let watchedBadge = UIImageView()
+    private let quickBadge = UIImageView()
     private let badgeLabel = TVBadgeLabel()
     private let ratingLabel = TVBadgeLabel()
     private let rankLabel = UILabel()
@@ -144,6 +145,14 @@ final class TVCardContentView: UIView, UIContentView {
         watchedBadge.translatesAutoresizingMaskIntoConstraints = false
         overlay.addSubview(watchedBadge)
 
+        quickBadge.contentMode = .center
+        quickBadge.tintColor = .white
+        quickBadge.backgroundColor = UIColor.black.withAlphaComponent(0.58)
+        quickBadge.layer.cornerRadius = 16
+        quickBadge.layer.cornerCurve = .continuous
+        quickBadge.translatesAutoresizingMaskIntoConstraints = false
+        overlay.addSubview(quickBadge)
+
         badgeLabel.translatesAutoresizingMaskIntoConstraints = false
         overlay.addSubview(badgeLabel)
 
@@ -184,6 +193,11 @@ final class TVCardContentView: UIView, UIContentView {
             watchedBadge.widthAnchor.constraint(equalToConstant: TVMetrics.Card.checkDiameter),
             watchedBadge.heightAnchor.constraint(equalToConstant: TVMetrics.Card.checkDiameter),
 
+            quickBadge.trailingAnchor.constraint(equalTo: overlay.trailingAnchor, constant: -inset),
+            quickBadge.bottomAnchor.constraint(equalTo: overlay.bottomAnchor, constant: -inset),
+            quickBadge.widthAnchor.constraint(equalToConstant: 32),
+            quickBadge.heightAnchor.constraint(equalToConstant: 32),
+
             badgeLabel.topAnchor.constraint(equalTo: overlay.topAnchor, constant: inset),
             badgeLeading,
             badgeLabel.trailingAnchor.constraint(lessThanOrEqualTo: overlay.trailingAnchor, constant: -inset),
@@ -214,8 +228,15 @@ final class TVCardContentView: UIView, UIContentView {
         artCaptionLabel.text = item.detail
         artCaptionLabel.isHidden = !style.scrimsArtwork || (item.detail ?? "").isEmpty
         if let progress = item.progress, showsProgress { progressBar.progress = progress }
-        unwatchedDot.isHidden = !(item.isUnwatched && !showsProgress && !item.isWatched)
-        watchedBadge.isHidden = !item.isWatched || showsProgress
+        let hasQuickAction = !(item.quickActionSymbol ?? "").isEmpty
+        unwatchedDot.isHidden = !(item.isUnwatched && !showsProgress && !item.isWatched) || hasQuickAction
+        watchedBadge.isHidden = !item.isWatched || showsProgress || hasQuickAction
+        quickBadge.isHidden = !hasQuickAction
+        if let symbol = item.quickActionSymbol {
+            quickBadge.image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .bold))
+        } else {
+            quickBadge.image = nil
+        }
         badgeLabel.text = item.badgeText
         badgeLabel.tint = item.badgeTint
         badgeLabel.isHidden = (item.badgeText ?? "").isEmpty

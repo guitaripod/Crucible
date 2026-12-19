@@ -17,13 +17,24 @@ enum WatchlistScreen {
         }
         let releases = WatchlistReleaseWatcher()
         releases.changed = { [weak grid] ids in grid?.reconfigure(ids) }
-        grid.configuration = { item in
+        grid.configuration = { [weak grid] item in
             var config = DetailLayout.posterConfiguration(for: item)
+            let state = book.states[item.entryID]
             let card = releases.card(
-                for: item, seerr: book.states[item.entryID], seerrLabel: book.cardSubtitle(for: item, fallback: nil), fallback: config.subtitle
+                for: item, seerr: state, seerrLabel: book.cardSubtitle(for: item, fallback: nil), fallback: config.subtitle
             )
             config.subtitle = card.subtitle
             config.badgeText = card.badge
+            if let state, state.availability != .available, state.availability != .partiallyAvailable,
+               state.canRequest(with: SeerrAccount.shared.permissions) {
+                config.showPlayButton = true
+                config.quickActionSymbol = "plus"
+                config.quickActionLabel = SeerrCopy.request
+                config.onQuickPlay = { [weak grid] in
+                    guard let grid else { return }
+                    SeerrPhoneQuickRequest.send(item, api: api, isOnServer: false, from: grid)
+                }
+            }
             return config
         }
         grid.onLoaded = { [weak grid] items in
@@ -36,10 +47,13 @@ enum WatchlistScreen {
         grid.contextMenu = { [weak grid] entry in
             guard let guid = entry.guid else { return nil }
             var request: [UIMenuElement] = []
-            if let state = book.states[entry.entryID], state.availability != .available, state.canRequest(with: SeerrAccount.shared.permissions) {
-                request.append(UIAction(title: SeerrCopy.request, image: UIImage(systemName: "plus.circle")) { _ in
-                    SeerrRequestViewController.present(for: entry, api: api, isOnServer: false, from: grid)
-                })
+            if SeerrAccount.shared.isConnected {
+                let state = book.states[entry.entryID]
+                if state?.availability != .available, state?.availability != .partiallyAvailable {
+                    request.append(UIAction(title: SeerrCopy.request, image: UIImage(systemName: "plus.circle")) { [weak grid] _ in
+                        SeerrPhoneQuickRequest.send(entry, api: api, isOnServer: false, from: grid)
+                    })
+                }
             }
             return UIMenu(children: request + [
                 UIAction(title: WatchlistService.remove, image: UIImage(systemName: "bookmark.slash"), attributes: .destructive) { _ in
@@ -63,7 +77,7 @@ enum WatchlistScreen {
         Task { @MainActor in
             do {
                 guard let local = try await WatchlistService.localMatch(for: entry, api: api) else {
-                    SeerrRequestViewController.present(for: entry, api: api, isOnServer: false, from: grid)
+                    SeerrPhoneQuickRequest.send(entry, api: api, isOnServer: false, from: grid)
                     return
                 }
                 HomeMediaActions.openDetail(local, api: api, from: grid?.navigationController)

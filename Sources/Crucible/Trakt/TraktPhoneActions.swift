@@ -85,10 +85,10 @@ enum TraktToast {
     }
 
     /// `belowBar` keeps the toast under a navigation bar, clear of its buttons.
-    static func show(_ text: String, detail: String? = nil, symbol: String = "checkmark", in container: UIView, belowBar: Bool = false) {
-        container.subviews.filter { $0.accessibilityIdentifier == "trakt.toast" }.forEach { $0.removeFromSuperview() }
+    static func show(_ text: String, detail: String? = nil, symbol: String = "checkmark", in container: UIView, belowBar: Bool = false, identifier: String = "trakt.toast") {
+        container.subviews.filter { $0.accessibilityIdentifier == identifier }.forEach { $0.removeFromSuperview() }
         let toast = UIVisualEffectView(effect: UIBlurEffect(style: .systemThickMaterialDark))
-        toast.accessibilityIdentifier = "trakt.toast"
+        toast.accessibilityIdentifier = identifier
         toast.isUserInteractionEnabled = false
         toast.layer.cornerRadius = 26
         toast.layer.cornerCurve = .continuous
