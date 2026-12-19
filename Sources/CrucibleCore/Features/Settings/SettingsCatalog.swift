@@ -244,6 +244,7 @@ package enum SettingsCatalog {
             Spec(item: .destination(.titleRules), category: .playback, section: skipping, platforms: [.phone, .tv]),
             Spec(item: .destination(.exactSkips), category: .playback, section: skipping, platforms: all),
             Spec(item: .preference(.subtitleSize), category: .playback, section: subtitles, platforms: all),
+            Spec(item: .preference(.pictureFirst), category: .playback, section: PictureFirst.settingsSection, platforms: all),
             Spec(item: .preference(.matchContent), category: .playback, section: video, platforms: [.linux]),
             Spec(item: .preference(.audioPassthrough), category: .playback, section: audio, platforms: [.linux]),
             Spec(item: .preference(.skipBack), category: .controls, section: nil, platforms: all),
@@ -506,6 +507,8 @@ package enum SettingsCatalog {
                 return String(localized: "binge, next episode, autoplay, countdown, sleep", comment: "Search keywords for the Up Next settings, comma separated")
             case .rewindAfterBreak:
                 return String(localized: "resume, pause, back", comment: "Search keywords for Rewind After a Break, comma separated")
+            case .pictureFirst:
+                return PictureFirst.keywords
             case .instantStart:
                 return String(localized: "fast, preload, buffer, loading, wait, start", comment: "Search keywords for Instant Start, comma separated")
             case .skipIntro, .skipOutro:

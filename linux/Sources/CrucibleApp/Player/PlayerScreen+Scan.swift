@@ -39,15 +39,6 @@ final class PlayerScan {
         target = min(max(value, 0), max(duration - 1, 0))
     }
 
-    /// How fast a held d-pad moves through a title of `duration` after being held `held` seconds, in seconds of the title a
-    /// second: ten at first, then speeding up over three seconds to a fortieth of the title (at least a minute), so a short
-    /// hold finds a moment and a long one crosses a film.
-    static func holdSpeed(held: Double, duration: Double) -> Double {
-        let fastest = max(60, duration / 40)
-        let ramp = min(max((held - 0.4) / 2.6, 0), 1)
-        return 10 + (fastest - 10) * ramp * ramp
-    }
-
     /// How long a source may go quiet before the scan counts as let go: a held key repeats every 45 to 160 ms, the wheel
     /// and a touchpad come in bursts.
     var patience: Double {
@@ -95,7 +86,7 @@ extension PlayerScreen {
     private func advance(_ scan: PlayerScan, by dt: Double, at now: Double) {
         switch scan.source {
         case .hold(let forward):
-            let speed = PlayerScan.holdSpeed(held: now - scan.began, duration: duration)
+            let speed = ScrubGlide.holdSpeed(held: now - scan.began, duration: duration)
             scan.move(to: scan.target + (forward ? speed : -speed) * dt, duration: duration)
         case .triggers:
             let pull = Double(triggerPull)

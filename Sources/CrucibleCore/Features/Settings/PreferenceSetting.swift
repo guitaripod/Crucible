@@ -29,6 +29,8 @@ package enum PreferenceSetting: CaseIterable, Sendable {
     case postPlaySuggestions
     case rewindAfterBreak
     case instantStart
+    /// Picture First (Beta): nothing over the picture, scrubbed by the hand on it.
+    case pictureFirst
     case skipIntro
     case skipOutro
     case subtitleSize
@@ -83,6 +85,7 @@ package enum PreferenceSetting: CaseIterable, Sendable {
         case .mergeDuplicateTitles: return String(localized: "Merge Duplicates", comment: "Setting: show copies of one title the server lists separately as one")
         case .rewindAfterBreak: return String(localized: "Rewind After a Break")
         case .instantStart: return String(localized: "Instant Start", comment: "Setting: get a title ready before Play is pressed")
+        case .pictureFirst: return PictureFirst.title
         case .skipIntro: return String(localized: "Skip Intro")
         case .skipOutro: return String(localized: "Skip Credits", comment: "Setting: what happens when the end credits start")
         case .subtitleSize: return String(localized: "Subtitle Size", comment: "Setting: how big subtitles are drawn")
@@ -124,6 +127,7 @@ package enum PreferenceSetting: CaseIterable, Sendable {
         case .skipIntro: return String(localized: "Skip Intro can show a button, skip automatically, or stay out of the way.")
         case .skipOutro: return String(localized: "Skip Credits decides what the credits do: show the Up Next card, start the next episode automatically, or stay out of the way.")
         case .rewindAfterBreak: return String(localized: "After a break, playback backs up a few seconds, more the longer you were away.")
+        case .pictureFirst: return PictureFirst.explanation
         case .instantStart: return String(localized: "Gets a title ready while you look at it, so it plays the moment you press Play. Nothing is loaded ahead on mobile data or in Low Power Mode.")
         case .stillWatching: return String(localized: "Asks before the next episode once this many have played in a row without the remote.")
         case .postPlaySuggestions: return String(localized: "When a movie or the last episode of a show ends, titles like it wait on the screen instead of the player closing.")
@@ -170,6 +174,7 @@ package enum PreferenceSetting: CaseIterable, Sendable {
         case .mergeDuplicateTitles: return "square.on.square"
         case .rewindAfterBreak: return "gobackward"
         case .instantStart: return "bolt.fill"
+        case .pictureFirst: return "arrow.up.left.and.arrow.down.right"
         case .skipIntro: return "forward.end"
         case .skipOutro: return "forward.end.circle"
         case .subtitleSize: return "textformat.size"
@@ -240,6 +245,8 @@ package enum PreferenceSetting: CaseIterable, Sendable {
             return .toggle(isOn: Preferences.rewindAfterBreak)
         case .instantStart:
             return .toggle(isOn: Preferences.instantStart)
+        case .pictureFirst:
+            return .toggle(isOn: PictureFirst.isEnabled)
         case .skipIntro:
             return .choice(Self.choices(Preferences.SkipIntroMode.allCases, current: Preferences.skipIntroMode, rawValue: \.rawValue, title: \.title))
         case .skipOutro:
@@ -392,6 +399,7 @@ package enum PreferenceSetting: CaseIterable, Sendable {
         case .mergeDuplicateTitles: Preferences.mergesDuplicateTitles = isOn
         case .rewindAfterBreak: Preferences.rewindAfterBreak = isOn
         case .instantStart: Preferences.instantStart = isOn
+        case .pictureFirst: PictureFirst.isEnabled = isOn
         case .downloadOverCellular: Preferences.downloadOverCellular = isOn
         case .deleteWatchedDownloads: Preferences.deleteWatchedDownloads = isOn
         case .quietHours: Preferences.quietHours = isOn
@@ -443,6 +451,7 @@ package enum PreferenceSetting: CaseIterable, Sendable {
         .mergeDuplicateTitles: .toggle(isOn: true),
         .rewindAfterBreak: .toggle(isOn: true),
         .instantStart: .toggle(isOn: true),
+        .pictureFirst: .toggle(isOn: false),
         .skipIntro: .choice(choices(Preferences.SkipIntroMode.allCases, current: .button, rawValue: \.rawValue, title: \.title)),
         .skipOutro: .choice(choices(Preferences.SkipOutroMode.allCases, current: .button, rawValue: \.rawValue, title: \.title)),
         .subtitleSize: .choice(choices(SubtitleSize.allCases, current: .standard, rawValue: \.rawValue, title: \.title)),
