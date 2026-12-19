@@ -269,8 +269,8 @@ extension LibraryViewController: CommandHandling {
     func canPerform(_ command: AppCommand) -> Bool {
         switch command {
         case .refresh: return currentChild != nil
-        case .largerPosters: return currentChild != nil && Preferences.libraryColumns == 3
-        case .smallerPosters: return currentChild != nil && Preferences.libraryColumns == 2
+        case .largerPosters: return currentChild != nil && Preferences.libraryColumns > Preferences.libraryColumnChoices.first ?? 2
+        case .smallerPosters: return currentChild != nil && Preferences.libraryColumns < Preferences.libraryColumnChoices.last ?? 4
         default: return false
         }
     }
@@ -278,8 +278,8 @@ extension LibraryViewController: CommandHandling {
     func perform(_ command: AppCommand) {
         switch command {
         case .refresh: currentChild?.refresh()
-        case .largerPosters: if LibraryGridSizeMenu.set(2) { reloadGrids() }
-        case .smallerPosters: if LibraryGridSizeMenu.set(3) { reloadGrids() }
+        case .largerPosters: if LibraryGridSizeMenu.set(Preferences.libraryColumns - 1) { reloadGrids() }
+        case .smallerPosters: if LibraryGridSizeMenu.set(Preferences.libraryColumns + 1) { reloadGrids() }
         default: break
         }
     }

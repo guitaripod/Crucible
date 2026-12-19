@@ -38,6 +38,8 @@ struct PosterContentConfiguration: UIContentConfiguration, Hashable {
     /// Whether the title can be picked when its grid picks titles; a card that cannot (a rail above the grid) dims instead and
     /// offers no play button meanwhile.
     var isPickable = true
+    /// Whether the title and subtitle show under the artwork; a dense grid shows artwork alone and leaves them to VoiceOver.
+    var showsCaption = true
 
     static func == (lhs: PosterContentConfiguration, rhs: PosterContentConfiguration) -> Bool {
         lhs.posterPath == rhs.posterPath && lhs.posterURL == rhs.posterURL && lhs.artworkAspect == rhs.artworkAspect && lhs.title == rhs.title && lhs.subtitle == rhs.subtitle
@@ -45,7 +47,7 @@ struct PosterContentConfiguration: UIContentConfiguration, Hashable {
             && lhs.unwatchedCount == rhs.unwatchedCount && lhs.badgeText == rhs.badgeText && lhs.badgeTint == rhs.badgeTint
             && lhs.isDownloaded == rhs.isDownloaded && lhs.isDimmed == rhs.isDimmed && lhs.showPlayButton == rhs.showPlayButton
             && lhs.quickActionSymbol == rhs.quickActionSymbol && lhs.quickActionLabel == rhs.quickActionLabel
-            && lhs.selection == rhs.selection && lhs.isPickable == rhs.isPickable
+            && lhs.selection == rhs.selection && lhs.isPickable == rhs.isPickable && lhs.showsCaption == rhs.showsCaption
     }
 
     func hash(into hasher: inout Hasher) {
@@ -65,6 +67,7 @@ struct PosterContentConfiguration: UIContentConfiguration, Hashable {
         hasher.combine(quickActionSymbol)
         hasher.combine(quickActionLabel)
         hasher.combine(selection)
+        hasher.combine(showsCaption)
     }
 
     func makeContentView() -> UIView & UIContentView {
@@ -311,6 +314,7 @@ final class PosterContentView: UIView, UIContentView {
         onQuickPlay = config.onQuickPlay
         shapeCard(config.artworkAspect)
 
+        showCaption(config.showsCaption)
         titleLabel.text = config.title
         subtitleLabel.text = config.subtitle
         subtitleLabel.isHidden = (config.subtitle ?? "").isEmpty
@@ -375,6 +379,13 @@ final class PosterContentView: UIView, UIContentView {
         playChip.isHidden = true
         selectionMark.image = UIImage(systemName: selection ? "checkmark.circle.fill" : "circle")
         selectionMark.tintColor = selection ? Theme.Color.accent : .white
+    }
+
+    /// Hides the caption for a dense grid, dropping its reserved height with it so the stack can collapse it.
+    private func showCaption(_ shows: Bool) {
+        guard captionStack.isHidden == shows else { return }
+        captionHeightConstraint?.isActive = shows
+        captionStack.isHidden = !shows
     }
 
     /// Gives the card `aspect`, keeping the constraint when the shape is unchanged; the artwork always fills the card.

@@ -258,7 +258,7 @@ class LibraryGridViewController: UIViewController {
             case .recentlyWatched:
                 return recentSection(environment: environment, aspect: artworkAspect)
             case .grid:
-                return clearingIndex(Theme.gridLayout(environment: environment, aspect: artworkAspect), environment)
+                return clearingIndex(Theme.gridLayout(environment: environment, aspect: artworkAspect, captions: !Preferences.libraryGridIsDense), environment)
             }
         }
     }
@@ -310,10 +310,20 @@ class LibraryGridViewController: UIViewController {
 
     func reloadGridLayout() {
         guard isViewLoaded else { return }
+        let captionsChanged = (appliedColumns == 4) != Preferences.libraryGridIsDense
         appliedColumns = Preferences.libraryColumns
+        if captionsChanged { reconfigureGridPosters() }
         let animated = view.window != nil && !UIAccessibility.isReduceMotionEnabled
         collectionView.setCollectionViewLayout(makeLayout(), animated: animated)
         updateScrubberVisibility()
+    }
+
+    /// Redraws the grid's cards after the dense grid is turned on or off, which shows or hides their captions.
+    private func reconfigureGridPosters() {
+        var snapshot = dataSource.snapshot()
+        guard snapshot.sectionIdentifiers.contains(.grid) else { return }
+        snapshot.reconfigureItems(snapshot.itemIdentifiers(inSection: .grid))
+        dataSource.apply(snapshot, animatingDifferences: false)
     }
 
 
@@ -368,6 +378,7 @@ class LibraryGridViewController: UIViewController {
     private func posterConfiguration(for item: PlexMetadata) -> PosterContentConfiguration {
         var config = LibraryPoster(grid: item, kind: kind).configuration
         config.artworkAspect = artworkAspect
+        config.showsCaption = !Preferences.libraryGridIsDense
         if kind == .movie {
             config.isDownloaded = DownloadManager.shared.item(for: item.id)?.state == .completed
         }

@@ -105,14 +105,20 @@ package enum Preferences {
         set { UserDefaults.standard.set(newValue, forKey: deleteWatchedKey) }
     }
 
-    /// Poster columns in library grids on a phone: 2 (large) or 3 (default).
+    /// Poster columns in library grids on a phone: 2 (large), 3 (default) or 4 (dense, posters without captions).
     package static var libraryColumns: Int {
         get {
             let stored = UserDefaults.standard.integer(forKey: libraryColumnsKey)
-            return stored == 2 ? 2 : 3
+            return libraryColumnChoices.contains(stored) ? stored : 3
         }
-        set { UserDefaults.standard.set(newValue == 2 ? 2 : 3, forKey: libraryColumnsKey) }
+        set { UserDefaults.standard.set(libraryColumnChoices.contains(newValue) ? newValue : 3, forKey: libraryColumnsKey) }
     }
+
+    /// The column counts the library grid offers, largest posters first.
+    package static let libraryColumnChoices = [2, 3, 4]
+
+    /// The dense grid shows posters alone, so twice as many fit on a screen as the default grid's captioned ones.
+    package static var libraryGridIsDense: Bool { libraryColumns == 4 }
 
     package static var skipIntroMode: SkipIntroMode {
         get { SkipIntroMode(rawValue: UserDefaults.standard.integer(forKey: skipIntroKey)) ?? .button }

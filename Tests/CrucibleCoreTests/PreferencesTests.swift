@@ -16,6 +16,26 @@ struct PreferencesTests {
         #expect(Preferences.downloadQuality == .original)
     }
 
+    @Test func libraryColumnsKeepTheDenseGridAndFallBackToThreeForAnythingElse() {
+        let key = "libraryColumns"
+        let previous = UserDefaults.standard.object(forKey: key)
+        defer {
+            if let previous { UserDefaults.standard.set(previous, forKey: key) } else { UserDefaults.standard.removeObject(forKey: key) }
+        }
+        UserDefaults.standard.removeObject(forKey: key)
+        #expect(Preferences.libraryColumns == 3)
+        #expect(!Preferences.libraryGridIsDense)
+        Preferences.libraryColumns = 4
+        #expect(Preferences.libraryColumns == 4)
+        #expect(Preferences.libraryGridIsDense)
+        Preferences.libraryColumns = 2
+        #expect(Preferences.libraryColumns == 2)
+        Preferences.libraryColumns = 7
+        #expect(Preferences.libraryColumns == 3)
+        UserDefaults.standard.set(9, forKey: key)
+        #expect(Preferences.libraryColumns == 3)
+    }
+
     @Test func downloadQualityBitrateAndEstimates() {
         #expect(DownloadQuality.original.maxVideoBitrate == nil)
         #expect(DownloadQuality.medium.maxVideoBitrate == 8000)

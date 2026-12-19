@@ -270,6 +270,7 @@ package enum PreferenceSetting: CaseIterable, Sendable {
             return .choice([
                 SettingChoice(id: 3, title: String(localized: "Standard", comment: "Poster size option"), isSelected: Preferences.libraryColumns == 3),
                 SettingChoice(id: 2, title: String(localized: "Large", comment: "Poster size option"), isSelected: Preferences.libraryColumns == 2),
+                SettingChoice(id: 4, title: String(localized: "Dense", comment: "Poster size option: smaller posters without titles, twice as many on screen"), isSelected: Preferences.libraryColumns == 4),
             ])
         case .ratingReminderTiming:
             return .choice(Self.choices(RatingReminderTiming.allCases, current: Preferences.ratingReminderTiming, rawValue: \.rawValue, title: \.title))
@@ -369,7 +370,7 @@ package enum PreferenceSetting: CaseIterable, Sendable {
             guard let appearance = Preferences.Appearance(rawValue: choice.id) else { return }
             Preferences.appearance = appearance
         case .libraryGrid:
-            guard choice.id == 2 || choice.id == 3 else { return }
+            guard Preferences.libraryColumnChoices.contains(choice.id) else { return }
             Preferences.libraryColumns = choice.id
         case .ratingReminderTiming:
             guard let timing = RatingReminderTiming(rawValue: choice.id) else { return }

@@ -45,9 +45,11 @@ enum LibraryGridSizeMenu {
             let current = Preferences.libraryColumns
             let large = Theme.gridColumns(forWidth: width(), preferred: 2, aspect: aspect())
             let compact = Theme.gridColumns(forWidth: width(), preferred: 3, aspect: aspect())
+            let dense = Theme.gridColumns(forWidth: width(), preferred: 4, aspect: aspect())
             completion([
                 action(title: String(localized: "Large (\(large) columns)", comment: "Grid size menu choice with the number of columns it gives; one column when the artwork is landscape"), symbol: "square.grid.2x2", columns: 2, current: current, onChange: onChange),
                 action(title: String(localized: "Compact (\(compact) columns)"), symbol: "square.grid.3x3", columns: 3, current: current, onChange: onChange),
+                action(title: String(localized: "Dense (\(dense) columns)", comment: "Grid size menu choice: smaller posters without titles, with the number of columns it gives"), symbol: "square.grid.4x3.fill", columns: 4, current: current, onChange: onChange),
             ])
         }
         return UIMenu(title: String(localized: "Grid Size"), children: [deferred])

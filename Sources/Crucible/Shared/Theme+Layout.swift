@@ -188,16 +188,17 @@ extension Theme {
     }
 
     /// Poster grid whose column count follows the library-density preference, so a phone shows three
-    /// columns by default and two on request; wider containers add columns on top of that. `aspect` is the
-    /// height over width every card's artwork takes, the shape most of the grid's artwork has.
-    @MainActor static func gridLayout(environment: NSCollectionLayoutEnvironment, aspect: CGFloat = Size.posterAspect) -> NSCollectionLayoutSection {
+    /// columns by default, two or four on request; wider containers add columns on top of that. `aspect` is the
+    /// height over width every card's artwork takes, the shape most of the grid's artwork has; `captions` is false for
+    /// a grid whose cards show artwork alone.
+    @MainActor static func gridLayout(environment: NSCollectionLayoutEnvironment, aspect: CGFloat = Size.posterAspect, captions: Bool = true) -> NSCollectionLayoutSection {
         let containerWidth = environment.container.effectiveContentSize.width
         let columns = gridColumns(forWidth: containerWidth, aspect: aspect)
         let gutter: CGFloat = 10
         let margin = Room(environment).gutter
         let availableWidth = containerWidth - (margin * 2) - (gutter * CGFloat(columns - 1))
         let itemWidth = floor(availableWidth / CGFloat(columns))
-        let estimatedHeight = floor(itemWidth * aspect) + Size.captionBlockHeight
+        let estimatedHeight = floor(itemWidth * aspect) + (captions ? Size.captionBlockHeight : 0)
 
         let itemSize = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1.0 / CGFloat(columns)), heightDimension: .estimated(estimatedHeight))
         let item = NSCollectionLayoutItem(layoutSize: itemSize)
@@ -250,9 +251,18 @@ extension Theme {
         let landscape = aspect < 1
         let phone = landscape ? max(preferred - 1, 1) : preferred
         if width < 500 { return phone }
-        let target = (preferred == 2 ? 200 : 150) * artworkWidthFactor(aspect)
+        let target = gridCardTarget(preferred: preferred) * artworkWidthFactor(aspect)
         let fitting = Int((width - 30) / (target + 10))
         return max(phone + (landscape ? 1 : 2), fitting)
+    }
+
+    /// The card width a wide container aims for: the dense grid's cards, 150 over the square root of two, cover half the default's area.
+    private static func gridCardTarget(preferred: Int) -> CGFloat {
+        switch preferred {
+        case 2: return 200
+        case 4: return 106
+        default: return 150
+        }
     }
 
     /// How much wider than a poster a card of `aspect` artwork is drawn so it covers about the same area; never narrower than a poster.
