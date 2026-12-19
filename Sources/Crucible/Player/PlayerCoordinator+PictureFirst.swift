@@ -107,6 +107,7 @@ extension PlayerCoordinator {
             playing: playing,
             video: surface.convert(playerVC.videoBounds, from: playerVC.view)
         )
+        surface.stage.stepsAside = session.isUpNextVisible
     }
 
     /// The player's menu as Picture First opens it under the finger: the tracks and the rest, then filling the screen, the

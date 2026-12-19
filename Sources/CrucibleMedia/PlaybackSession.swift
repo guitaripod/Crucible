@@ -147,7 +147,7 @@ package final class PlaybackSession {
     var isStopped = false
     /// What the surface showing the player can say about the screen, for the picture line in the log.
     package var describesDisplay: (@MainActor () -> String?)?
-    var isUpNextVisible = false
+    package internal(set) var isUpNextVisible = false
     var isUndoVisible = false
     /// Set when a surface puts a prepared player on screen and asks it to start while the resume seek it
     /// needs is still on its way: the seek plays it the moment it lands, so the item never shows a moment of

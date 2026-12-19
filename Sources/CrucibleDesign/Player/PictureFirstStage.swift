@@ -32,6 +32,13 @@ package final class PictureFirstStage: UIView {
     package var stills: Stills?
     /// Something besides a scrub holds the readout up (a pointer resting on the hairline), so it does not fade.
     package var holdsReadout = false
+    /// A card holds the foot of the screen (Up Next), so the readout fades out from under it until the card goes.
+    package var stepsAside = false {
+        didSet {
+            guard stepsAside != oldValue else { return }
+            UIView.animate(withDuration: 0.25) { self.alpha = self.stepsAside ? 0 : 1 }
+        }
+    }
     /// The region under a crease that takes the readout, where it covers nothing and stays.
     package var base: CGRect? {
         didSet { if base != oldValue { setNeedsLayout() } }

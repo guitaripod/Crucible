@@ -182,6 +182,7 @@ final class TVPictureFirst: NSObject, UIGestureRecognizerDelegate {
         let position = session.absolutePosition ?? 0
         let playing = player.rate > 0 || player.timeControlStatus == .waitingToPlayAtSpecifiedRate
         stage.update(position: position, duration: end, playing: playing, video: Self.picture(of: player.currentItem, in: stage.bounds))
+        stage.stepsAside = session.isUpNextVisible
         stills?.playheadMoved(to: position)
     }
 
