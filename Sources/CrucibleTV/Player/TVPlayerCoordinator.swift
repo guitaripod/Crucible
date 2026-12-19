@@ -15,6 +15,11 @@ import UIKit
 final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControllerDelegate {
     private static var active: TVPlayerCoordinator?
 
+    #if DEBUG
+    /// The playback on screen, for a debug walk.
+    static var current: TVPlayerCoordinator? { active }
+    #endif
+
     private static let stopGrace: Duration = .seconds(3)
 
     /// How long after the end of an item the system's Up Next card may still come before the engine's
@@ -106,6 +111,7 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
     /// The press-and-hold recognizers for the sides of the clickpad set to a hold action.
     var holdRecognizers: [UIGestureRecognizer] = []
     var jumpIndicator: TVPlayerJumpIndicator?
+    var pictureFirst: TVPictureFirst?
 
     private init(api: APIClient, request: PlaybackRequest, openTitle: (@MainActor (DetailRoute, UIViewController) -> Void)?) {
         self.api = api
@@ -311,7 +317,7 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
         player.preventsDisplaySleepDuringVideoPlayback = true
         playerVC.player?.replaceCurrentItem(with: nil)
         playerVC.player = player
-        playerVC.showsPlaybackControls = true
+        installControls()
         DemoTour.shared.record(.play)
         if preroll == nil, playerVC.presentingViewController == nil {
             revealAtOnce()
@@ -387,6 +393,12 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
     private func showSkip(_ marker: SkipMarker) {
         guard shownMarker != marker else { return }
         shownMarker = marker
+        if let pictureFirst {
+            return pictureFirst.showOffer(marker.title, symbol: "forward.fill") { [weak self] in
+                self?.viewerActed()
+                self?.skip(marker)
+            }
+        }
         playerVC.contextualActions = [
             UIAction(title: marker.title, image: UIImage(systemName: "forward.fill")) { [weak self] _ in
                 self?.viewerActed()
@@ -402,6 +414,13 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
 
     private func showUndo(returningTo position: Double) {
         shownMarker = nil
+        if let pictureFirst {
+            return pictureFirst.showOffer(String(localized: "Undo Skip"), symbol: "arrow.uturn.backward") { [weak self] in
+                self?.viewerActed()
+                self?.clearContextualActions()
+                self?.session?.undoAutoSkip(returnTo: position)
+            }
+        }
         playerVC.contextualActions = [
             UIAction(title: String(localized: "Undo Skip"), image: UIImage(systemName: "arrow.uturn.backward")) { [weak self] _ in
                 self?.viewerActed()
@@ -413,6 +432,7 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
 
     func clearContextualActions() {
         shownMarker = nil
+        pictureFirst?.clearOffer()
         guard !playerVC.contextualActions.isEmpty else { return }
         playerVC.contextualActions = []
     }
@@ -523,6 +543,7 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
     /// Clears what belongs to the session on screen. The player itself stays: the next session's player replaces it, and a
     /// finishing playback releases it once the player is off screen, so its last frame shows until then instead of black.
     private func resetPresentationState() {
+        pictureFirst?.sessionEnded()
         eventsTask?.cancel()
         prepareTask?.cancel()
         metadataTask?.cancel()
@@ -593,6 +614,8 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
 
     /// Lets go of the player once nothing shows it any more.
     private func releasePlayer() {
+        pictureFirst?.remove()
+        pictureFirst = nil
         playerVC.player?.replaceCurrentItem(with: nil)
         playerVC.player = nil
     }

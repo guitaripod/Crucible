@@ -101,6 +101,7 @@ extension TVPlayerCoordinator {
     }
 
     private func showJump(_ text: String, symbol: String) {
+        if let pictureFirst { return pictureFirst.showJump(text) }
         guard let overlay = playerVC.contentOverlayView else { return }
         let indicator = jumpIndicator ?? TVPlayerJumpIndicator.install(in: overlay)
         jumpIndicator = indicator

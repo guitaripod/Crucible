@@ -5,8 +5,11 @@ import UIKit
 
 /// Presses the remote on a real Apple TV with no hand on it, where nothing else can: `CRUCIBLE_WALK="8:land,12:select,20:close"`
 /// runs each step that many seconds after the main screen appears. `land` has focus come to rest on the first Continue
-/// Watching card, `select` clicks that card, and `close` ends the player. With the log's "ms after Play" lines these time a start; `CRUCIBLE_INSTANT=0` times it without
-/// Instant Start. A step that cannot run where the walk stands says so in the log.
+/// Watching card, `select` clicks that card, and `close` ends the player. With the log's "ms after Play" lines these time a
+/// start; `CRUCIBLE_INSTANT=0` times it without Instant Start. `play=<rating key>` plays that title from its start,
+/// `picturefirst=on|off` switches Picture First for the player on screen (or the next one), `glide=<points>:<seconds>` swipes
+/// across the clickpad that far (negative goes back) and lifts, and `press=select|playpause|menu|down|left|right` presses the
+/// remote for it. A step that cannot run where the walk stands says so in the log.
 @MainActor
 enum TVDebugWalk {
     static func startIfRequested(on tabBar: TVRootTabBarController) {
@@ -38,6 +41,37 @@ enum TVDebugWalk {
         case "close":
             Task { await TVPlayerCoordinator.endActive() }
             return true
+        default:
+            return runPictureFirst(action, on: tabBar)
+        }
+    }
+
+    private static func runPictureFirst(_ action: String, on tabBar: TVRootTabBarController) -> Bool {
+        let call = action.split(separator: "=", maxSplits: 1).map(String.init)
+        guard call.count == 2 else { return false }
+        let argument = call[1]
+        switch call[0] {
+        case "play":
+            let env = tabBar.environment
+            Task { @MainActor [weak tabBar] in
+                guard let item = try? await env.api.requestContainer(.metadata(ratingKey: argument)).Metadata?.first, let tabBar else { return }
+                TVScreens.playTitle(env, item: item, resumeSeconds: 0, from: tabBar)
+            }
+            return true
+        case "picturefirst":
+            guard let player = TVPlayerCoordinator.current else {
+                PictureFirst.isEnabled = argument != "off"
+                return true
+            }
+            player.setPictureFirst(argument != "off")
+            return true
+        case "glide":
+            let parts = argument.split(separator: ":").compactMap { Double($0) }
+            guard parts.count == 2, let pictureFirst = TVPlayerCoordinator.current?.pictureFirst else { return false }
+            Task { await pictureFirst.debugGlide(points: parts[0], over: parts[1]) }
+            return true
+        case "press":
+            return TVPlayerCoordinator.current?.pictureFirst?.debugPress(argument) ?? false
         default:
             return false
         }

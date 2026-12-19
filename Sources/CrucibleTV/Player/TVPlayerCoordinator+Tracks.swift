@@ -7,10 +7,10 @@ import UIKit
 
 extension TVPlayerCoordinator {
     /// Audio, Subtitles and Quality menus in the transport bar for the streams the server lists, This Show (or This Movie),
-    /// then the sleep timer. Off and the subtitle travelling with the stream switch at once; another subtitle or audio
-    /// track resolves the stream again at the playhead, like choosing it on the detail screen before pressing Play.
-    /// Image-based subtitles are listed but disabled. A new quality re-resolves the stream at the playhead so the change is
-    /// what plays.
+    /// the sleep timer, then Picture First's switch. Off and the subtitle travelling with the stream switch at once; another
+    /// subtitle or audio track resolves the stream again at the playhead, like choosing it on the detail screen before
+    /// pressing Play. Image-based subtitles are listed but disabled. A new quality re-resolves the stream at the playhead so
+    /// the change is what plays.
     func refreshTrackMenus() {
         guard let session, let stream = session.stream else {
             playerVC.transportBarCustomMenuItems = []
@@ -32,6 +32,7 @@ extension TVPlayerCoordinator {
         menus.append(qualityMenu(for: stream))
         if let rules = titleRulesMenu(session) { menus.append(rules) }
         menus.append(sleepMenu(session))
+        menus.append(pictureFirstMenuItem())
         playerVC.transportBarCustomMenuItems = menus
         playerVC.customInfoViewControllers = [TVStreamInfoViewController(lines: StreamInfo.lines(
             stream: stream,
