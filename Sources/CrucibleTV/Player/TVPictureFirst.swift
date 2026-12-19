@@ -176,7 +176,7 @@ final class TVPictureFirst: NSObject, UIGestureRecognizerDelegate {
         if ringPad == nil { watchRing() }
         guard let coordinator, let session = coordinator.session, let player = session.player, stage.window != nil else { return }
         var end = coordinator.request.durationSecs
-        if let seconds = player.currentItem?.duration.seconds, seconds.isFinite, seconds > 0 {
+        if end <= 0, let seconds = player.currentItem?.duration.seconds, seconds.isFinite, seconds > 0 {
             end = seconds + session.streamOffset
         }
         let position = session.absolutePosition ?? 0

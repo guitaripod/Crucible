@@ -87,23 +87,25 @@ extension PlayerCoordinator {
         } : nil
     }
 
-    /// Once a frame: where the title is and where its picture sits, for the surface.
-    /// Where the title ends on the timeline the surface scrubs, which counts from the title's start: the end of what the player
-    /// holds, as the deck reads it, or the length the server gave while the player does not know it yet.
-    private func playableEnd(of player: AVPlayer) -> Double {
+    /// Where the title ends on the timeline the surface scrubs: the length the server gave, which the session's own seeks and
+    /// skips keep to. A stream the server converts knows only what it has made so far (just after a seek, next to nothing),
+    /// so the player's length counts only for a title the server gave none.
+    private func titleEnd(of player: AVPlayer) -> Double {
+        if request.durationSecs > 0 { return request.durationSecs }
         if let seconds = player.currentItem?.duration.seconds, seconds.isFinite, seconds > 0 {
             return seconds + session.streamOffset
         }
-        return request.durationSecs
+        return 0
     }
 
+    /// Once a frame: where the title is and where its picture sits, for the surface.
     func tickSurface(_ surface: PictureFirstSurface) {
         guard let playerVC, surface.window != nil, let player = session.player else { return }
         let position = session.absolutePosition ?? 0
         let playing = player.rate > 0 || player.timeControlStatus == .waitingToPlayAtSpecifiedRate
         surface.update(
             position: position,
-            duration: playableEnd(of: player),
+            duration: titleEnd(of: player),
             playing: playing,
             video: surface.convert(playerVC.videoBounds, from: playerVC.view)
         )
