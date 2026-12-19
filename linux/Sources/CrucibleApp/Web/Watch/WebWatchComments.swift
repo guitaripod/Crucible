@@ -290,13 +290,20 @@ final class WebWatchCommentsView: View {
     /// came or went.
     func refreshActions() {
         let merged = actions?.threads(from: threads) ?? threads
-        let shown = Array(merged.prefix(max(limit, 0) + extraShown(merged)))
+        let shown = shownThreads(of: merged)
         if shown.map(\.id) == rows.map(\.thread.id), zip(shown, rows).allSatisfy({ $0.replies.map(\.id) == $1.thread.replies.map(\.id) }) {
             for (thread, row) in zip(shown, rows) { row.update(thread) }
             onSizeChange?()
         } else {
             rebuild()
         }
+    }
+
+    /// The limit's worth of threads plus the viewer's own new ones; a lifted limit (`Int.max`, after Show More) saturates
+    /// instead of overflowing when a comment is posted.
+    private func shownThreads(of merged: [WebCommentThread]) -> [WebCommentThread] {
+        let (count, overflowed) = max(limit, 0).addingReportingOverflow(extraShown(merged))
+        return Array(merged.prefix(overflowed ? Int.max : count))
     }
 
     /// The viewer's own new comments show on top of the limit rather than pushing others behind Show More.
@@ -311,7 +318,7 @@ final class WebWatchCommentsView: View {
         more = nil
         composer.isHidden = actions?.canAct != true
         let merged = actions?.threads(from: threads) ?? threads
-        let shown = Array(merged.prefix(max(limit, 0) + extraShown(merged)))
+        let shown = shownThreads(of: merged)
         rows = shown.map { thread in
             let row = WebWatchCommentView(thread, state: state, actions: actions)
             row.onSeek = { [weak self] seconds in self?.onSeek?(seconds) }
