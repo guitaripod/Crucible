@@ -77,6 +77,7 @@ final class TVDiscoverViewController: TVScreenViewController {
     var dataSource: DataSource!
 
     let backdrop = TVBackdropView()
+    lazy var rowGuides = TVRowFocusGuides(collectionView: collectionView) { [weak self] in self?.guidedSections() ?? [] }
     lazy var availability = TVDiscoveryAvailabilityLoader(api: api)
     lazy var loadSlot = makeTaskSlot()
     lazy var optionsSlot = makeTaskSlot()
@@ -129,6 +130,7 @@ final class TVDiscoverViewController: TVScreenViewController {
         super.viewDidLoad()
         collectionView.accessibilityIdentifier = "discover.feed"
         configureDataSource()
+        rowGuides.update()
         observe()
         availability.onResolved = { [weak self] item in self?.availabilityDidResolve(item) }
         lastStatus = TraktAccount.shared.status
@@ -186,6 +188,15 @@ final class TVDiscoverViewController: TVScreenViewController {
             return IndexPath(item: 0, section: section)
         }
         return nil
+    }
+
+    override func collectionView(
+        _ collectionView: UICollectionView,
+        didUpdateFocusIn context: UICollectionViewFocusUpdateContext,
+        with coordinator: UIFocusAnimationCoordinator
+    ) {
+        super.collectionView(collectionView, didUpdateFocusIn: context, with: coordinator)
+        rowGuides.update()
     }
 
     func observe() {

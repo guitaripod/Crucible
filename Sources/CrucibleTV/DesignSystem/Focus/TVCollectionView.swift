@@ -12,6 +12,9 @@ class TVCollectionView: UICollectionView {
     /// handled it. When it declines, the press continues up the responder chain like any other.
     final var playPauseHandler: (@MainActor (IndexPath) -> Bool)?
 
+    /// Called after every layout pass, for views placed by the collection's own layout, such as `TVRowFocusGuides`.
+    final var onLayout: (@MainActor () -> Void)?
+
     override init(frame: CGRect, collectionViewLayout layout: UICollectionViewLayout) {
         super.init(frame: frame, collectionViewLayout: layout)
         backgroundColor = .clear
@@ -25,6 +28,11 @@ class TVCollectionView: UICollectionView {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        onLayout?()
+    }
 
     override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
         guard presses.contains(where: { $0.type == .playPause }),

@@ -111,6 +111,60 @@ final class DiscoveryTests: TVTestCase {
             TVTest.capture("05-plex-person", in: self)
         }
     }
+
+    func testUpFromAnywhereReachesTheTabBar() {
+        let app = launchIntoDemo()
+        connectTrakt(app)
+        AppNavigation.selectTab("Discover", in: app)
+        XCTAssertTrue(app.collectionViews["discover.feed"].waitForExistence(timeout: 60), "Discover feed never appeared")
+        XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "discover.action.primary", timeout: 30))
+        TVTest.settle(2)
+
+        XCTAssertTrue(AppNavigation.move(app, .down, untilFocusHasPrefix: "discover.card."), "focus never reached the shelves")
+        press(.right, times: 6)
+        TVTest.capture("10-far-right-card", in: self)
+        expectUp(app, landsOn: "discover.action.", "Up from a card at the right of the first shelf")
+        expectUp(app, landsOn: "tv.chip.discover.genre.", "Up from the hero's actions")
+        press(.right, times: 12)
+        TVTest.capture("11-far-right-genre", in: self)
+        expectUp(app, landsOn: "tv.chip.discover.refresh", "Up from a genre past the end of the controls should land on the nearest control")
+        TVTest.remote.press(.down)
+        TVTest.settle(0.8)
+        XCTAssertTrue(AppNavigation.focusedIdentifier(app).hasPrefix("tv.chip.discover.genre."), "Down from the controls should land on a genre, not \(AppNavigation.focusedIdentifier(app))")
+        TVTest.remote.press(.down)
+        TVTest.settle(0.8)
+        XCTAssertTrue(AppNavigation.focusedIdentifier(app).hasPrefix("discover.action."), "Down from a genre should land on the hero's actions, not \(AppNavigation.focusedIdentifier(app))")
+        TVTest.remote.press(.down)
+        TVTest.settle(0.8)
+        XCTAssertTrue(AppNavigation.focusedIdentifier(app).hasPrefix("discover.card."), "Down from the actions should land on a card, not \(AppNavigation.focusedIdentifier(app))")
+        for _ in 0..<6 {
+            let focused = AppNavigation.focusedIdentifier(app)
+            if focused.hasPrefix("tv.chip.discover."), !focused.hasPrefix("tv.chip.discover.genre.") { break }
+            TVTest.remote.press(.up)
+            TVTest.settle(0.6)
+        }
+        press(.right, times: 8)
+        TVTest.remote.press(.up)
+        TVTest.settle(0.8)
+        let tabBar = app.tabBars.firstMatch
+        XCTAssertTrue(tabBar.buttons.matching(NSPredicate(format: "hasFocus == true")).firstMatch.waitForExistence(timeout: 5), "Up from the last control should reach the tab bar, focus is on \(AppNavigation.focusedIdentifier(app))")
+        TVTest.capture("12-tab-bar", in: self)
+    }
+
+    private func press(_ button: XCUIRemote.Button, times: Int) {
+        for _ in 0..<times {
+            TVTest.remote.press(button)
+            TVTest.settle(0.35)
+        }
+    }
+
+    private func expectUp(_ app: XCUIApplication, landsOn prefix: String, _ context: String, file: StaticString = #filePath, line: UInt = #line) {
+        let before = AppNavigation.focusedIdentifier(app)
+        TVTest.remote.press(.up)
+        TVTest.settle(0.8)
+        let after = AppNavigation.focusedIdentifier(app)
+        XCTAssertTrue(after.hasPrefix(prefix), "\(context) (\(before)) landed on \(after)", file: file, line: line)
+    }
 }
 
 extension DiscoveryTests {

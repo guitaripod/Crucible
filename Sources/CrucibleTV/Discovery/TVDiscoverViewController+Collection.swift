@@ -233,6 +233,12 @@ extension TVDiscoverViewController {
         }
     }
 
+    /// The rows narrower than the screen, which the focus guides lead into from anywhere across it.
+    func guidedSections() -> [Int] {
+        guard let dataSource else { return [] }
+        return [Section.controls, .genres, .actions].compactMap { dataSource.index(for: $0) }
+    }
+
     func collectionView(_ collectionView: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
         guard let item = dataSource.itemIdentifier(for: indexPath) else { return }
         switch item {
