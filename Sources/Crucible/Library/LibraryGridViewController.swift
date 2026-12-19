@@ -80,7 +80,7 @@ class LibraryGridViewController: UIViewController {
         self.api = api
         self.sectionId = sectionId
         self.kind = kind
-        self.model = LibraryGridModel(api: api, sectionId: sectionId, kind: kind)
+        self.model = LibraryGridModel(api: api, sectionId: sectionId, kind: kind, store: DefaultsLibraryOptionsStore())
         self.collectionView = UICollectionView(frame: .zero, collectionViewLayout: UICollectionViewLayout())
         super.init(nibName: nil, bundle: nil)
         model.onUpdate = { [weak self] update in

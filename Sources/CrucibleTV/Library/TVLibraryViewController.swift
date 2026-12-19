@@ -54,7 +54,7 @@ final class TVLibraryViewController: TVScreenViewController {
     init(env: TVAppEnvironment, section: LibrarySection) {
         self.env = env
         self.section = section
-        model = LibraryGridModel(api: env.api, sectionId: section.id, kind: section.kind, offersContinueBanner: false)
+        model = LibraryGridModel(api: env.api, sectionId: section.id, kind: section.kind, offersContinueBanner: false, store: DefaultsLibraryOptionsStore())
         super.init(layout: UICollectionViewLayout())
         title = section.title
         model.onUpdate = { [weak self] update in
