@@ -108,6 +108,15 @@ package final class QuietTimeline: UIView {
 
     package var isShown: Bool { readout.alpha > 0.01 }
 
+    /// How much room the readout takes around its hairline at the text size now, for a title whose longest time reads
+    /// `longest`: the time and its gap under the line, and a bar that holds the time or what is left, whichever is wider.
+    package func reach(longest: String) -> QuietReadout.Reach {
+        let time = (longest as NSString).size(withAttributes: [.font: timeLabel.font as Any]).width
+        let left = ("−" + longest as NSString).size(withAttributes: [.font: detailLabel.font as Any]).width
+        return QuietReadout.Reach(beneath: Double(style.line / 2 + style.gap + timeLabel.font.lineHeight),
+                                  aside: Double(max(time, left).rounded(.up) + style.gap * 2))
+    }
+
     /// The line that says how the hand moves here, under the picture for a few seconds.
     package func showHint(_ text: String, for seconds: Double = 4.5) {
         hintTask?.cancel()

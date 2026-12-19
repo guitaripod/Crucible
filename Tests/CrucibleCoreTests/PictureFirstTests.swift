@@ -191,22 +191,26 @@ struct PictureTapsTests {
 @Suite("Picture First: where the readout goes")
 struct QuietReadoutTests {
     private typealias Box = QuietReadout.Box
+    /// An iPhone's readout at the default text size: a 15-point time 8 points under a 2-point line, and up to "1:23:45".
+    private let phone = QuietReadout.Reach(beneath: 27, aside: 72)
+    /// The Apple TV's: a 34-point time 16 points under a 5-point line.
+    private let television = QuietReadout.Reach(beneath: 59, aside: 160)
 
     @Test func anUprightPhoneKeepsItInTheBlackUnderThePicture() {
         let room = Box(x: 0, y: 0, width: 393, height: 852)
         let picture = Box(x: 0, y: 315, width: 393, height: 221)
-        #expect(QuietReadout.spot(room: room, picture: picture, bottomInset: 34) == .under(line: 548))
+        #expect(QuietReadout.spot(room: room, picture: picture, bottomInset: 34, reach: phone) == .under(line: 548))
     }
 
     @Test func aPhoneHeldFlatPutsTheTimesInTheBarsBesideAWidescreenPicture() {
         let room = Box(x: 0, y: 0, width: 852, height: 393)
         let picture = Box(x: 77, y: 0, width: 698, height: 393)
-        #expect(QuietReadout.spot(room: room, picture: picture, bottomInset: 21) == .beside(line: 358, bar: 77))
+        #expect(QuietReadout.spot(room: room, picture: picture, bottomInset: 21, reach: phone) == .beside(line: 358, bar: 77))
     }
 
     @Test func aPictureThatFillsTheRoomTakesItOnItsFoot() {
         let room = Box(x: 0, y: 0, width: 1920, height: 1080)
-        #expect(QuietReadout.spot(room: room, picture: room, bottomInset: 0) == .over(line: 1066))
+        #expect(QuietReadout.spot(room: room, picture: room, bottomInset: 0, reach: television) == .over(line: 1066))
     }
 
     @Test func theLineIsAlwaysOnScreenAndNeverInsideAPictureWithBlackBelowIt() {
@@ -218,10 +222,33 @@ struct QuietReadoutTests {
             let height = width / aspect
             let picture = Box(x: (room.width - width) / 2, y: (room.height - height) / 2, width: width, height: height)
             let inset = Double.random(in: 0...40, using: &rng)
-            let spot = QuietReadout.spot(room: room, picture: picture, bottomInset: inset)
+            let reach = QuietReadout.Reach(beneath: .random(in: 20...90, using: &rng), aside: .random(in: 50...200, using: &rng))
+            let spot = QuietReadout.spot(room: room, picture: picture, bottomInset: inset, reach: reach)
             #expect(spot.line > 0 && spot.line < room.maxY - inset)
-            if case .under(let line) = spot { #expect(line > picture.maxY) }
+            switch spot {
+            case .under(let line):
+                #expect(line > picture.maxY)
+                #expect(line + reach.beneath <= room.maxY - inset)
+            case .beside(_, let bar):
+                #expect(bar >= reach.aside)
+            case .over:
+                break
+            }
         }
+    }
+
+    @Test func aBandTooShortForTheTimePutsItOnThePicturesFoot() {
+        let deck = Box(x: 0, y: 0, width: 1280, height: 800)
+        let widescreen = Box(x: 0, y: 40, width: 1280, height: 720)
+        #expect(QuietReadout.spot(room: deck, picture: widescreen, bottomInset: 0, reach: phone) == .under(line: 772))
+        #expect(QuietReadout.spot(room: deck, picture: widescreen, bottomInset: 0, reach: television) == .over(line: 746))
+    }
+
+    @Test func barsTooNarrowForTheLongestTimeLeaveItOnThePicture() {
+        let room = Box(x: 0, y: 0, width: 1920, height: 1080)
+        let threeByTwo = Box(x: 150, y: 0, width: 1620, height: 1080)
+        #expect(QuietReadout.spot(room: room, picture: threeByTwo, bottomInset: 60, reach: phone) == .beside(line: 1006, bar: 150))
+        #expect(QuietReadout.spot(room: room, picture: threeByTwo, bottomInset: 60, reach: television) == .over(line: 1006))
     }
 }
 

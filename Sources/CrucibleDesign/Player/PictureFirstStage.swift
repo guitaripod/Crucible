@@ -98,6 +98,9 @@ package final class PictureFirstStage: UIView {
         flash.layer.shadowRadius = flashSize / 3.5
         flash.layer.shadowOffset = CGSize(width: 0, height: 1)
         addSubview(flash)
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (stage: PictureFirstStage, _: UITraitCollection) in
+            stage.setNeedsLayout()
+        }
     }
 
     @available(*, unavailable)
@@ -108,6 +111,7 @@ package final class PictureFirstStage: UIView {
     /// Where the title is and where its picture sits in this view, a few times a second or more.
     package func update(position: Double, duration: Double, playing: Bool, video: CGRect) {
         let moved = abs(position - self.position) > 0.2 || duration != self.duration || playing != isPlaying
+        let relength = duration != self.duration
         self.position = position
         self.duration = duration
         hasPosition = true
@@ -115,7 +119,7 @@ package final class PictureFirstStage: UIView {
             isPlaying = playing
             playbackChanged()
         }
-        if video != self.video {
+        if video != self.video || relength {
             self.video = video
             setNeedsLayout()
         }
@@ -174,7 +178,8 @@ package final class PictureFirstStage: UIView {
     }
 
     private var spot: QuietReadout.Spot {
-        QuietReadout.spot(room: Self.box(bounds), picture: Self.box(picture), bottomInset: Double(bottomInset))
+        QuietReadout.spot(room: Self.box(bounds), picture: Self.box(picture), bottomInset: Double(bottomInset),
+                          reach: timeline.reach(longest: Formatters.timestamp(max(duration, 0))))
     }
 
     private static func box(_ rect: CGRect) -> QuietReadout.Box {

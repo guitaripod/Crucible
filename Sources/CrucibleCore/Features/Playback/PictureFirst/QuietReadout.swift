@@ -38,25 +38,35 @@ package enum QuietReadout {
         }
     }
 
-    /// The least band of black under the picture that holds the hairline and a line of time.
-    package static let band = 40.0
-    /// The least bar of black beside the picture that holds a time.
-    package static let bar = 64.0
+    /// How much room the readout takes around its hairline, measured in the type it is drawn in: `beneath`, how far the
+    /// time hangs under the line (the gap and the time's height); `aside`, how wide a bar beside the picture has to be for
+    /// the title's longest time to fit with its margins.
+    package struct Reach: Equatable, Sendable {
+        package var beneath: Double
+        package var aside: Double
+
+        package init(beneath: Double, aside: Double) {
+            self.beneath = beneath
+            self.aside = aside
+        }
+    }
+
     /// How far above the bottom of what can be seen a hairline on the picture sits.
     package static let lift = 14.0
     /// How far under the picture's edge a hairline in the black sits.
     package static let drop = 12.0
 
     /// The spot for a `picture` letterboxed in `room`, whose bottom `bottomInset` points are kept clear (a home indicator, a
-    /// screen's overscan).
-    package static func spot(room: Box, picture: Box, bottomInset: Double) -> Spot {
+    /// screen's overscan), for a readout that takes `reach` around its line: the black under the picture only when the whole
+    /// time fits there, the bars beside it only when they hold the longest time.
+    package static func spot(room: Box, picture: Box, bottomInset: Double, reach: Reach) -> Spot {
         let floor = room.maxY - max(bottomInset, 0)
-        if floor - picture.maxY >= band {
+        if floor - picture.maxY >= drop + reach.beneath {
             return .under(line: picture.maxY + drop)
         }
         let line = min(picture.maxY, floor) - lift
         let sides = min(picture.x - room.x, room.maxX - picture.maxX)
-        if sides >= bar {
+        if sides >= reach.aside {
             return .beside(line: line, bar: sides)
         }
         return .over(line: line)
