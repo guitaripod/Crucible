@@ -276,6 +276,27 @@ struct PersonPageTests {
         #expect(page.sourceLine == nil)
     }
 
+    @Test func theEarliestTitleOnTheServerShowsThePersonStartingOut() {
+        let library = [
+            DetailFixtures.item(["ratingKey": "1", "title": "Late", "year": 2012, "originallyAvailableAt": "2012-03-01", "thumb": "/late/thumb", "art": "/late/art"]),
+            DetailFixtures.item(["ratingKey": "2", "title": "Undated", "thumb": "/undated/thumb"]),
+            DetailFixtures.item(["ratingKey": "3", "title": "Blank", "year": 1990]),
+            DetailFixtures.item(["ratingKey": "4", "title": "Year Only", "year": 2008, "thumb": "/year/thumb"]),
+            DetailFixtures.item(["ratingKey": "5", "title": "First", "year": 2008, "originallyAvailableAt": "2008-06-14", "thumb": "/first/thumb", "art": "/first/art"]),
+        ]
+        let faceless = PersonSeed(role: PlexRole(id: 9, tag: "Maren Vale", role: nil, thumb: nil))
+        let page = PersonPage(seed: faceless, library: library, now: now)
+        #expect(page.debutTitle?.ratingKey == "5")
+        #expect(page.portraitPath == "/first/thumb")
+        #expect(page.portraits == ["/first/thumb", "/first/art"])
+
+        let known = PersonPage(seed: seed(), library: library, now: now)
+        #expect(known.portraitPath == "/people/hf.jpg")
+        #expect(known.portraits == ["/people/hf.jpg", "/first/thumb", "/first/art"])
+
+        #expect(PersonPage(seed: faceless, library: [library[2]], now: now).portraits.isEmpty)
+    }
+
     @Test func creditsMatchTheServerByGuidOrByNameAndYear() {
         let library = [
             DetailFixtures.item(["ratingKey": "101", "title": "Star Wars", "type": "movie", "year": 1977, "guid": "plex://movie/a", "viewOffset": 600, "duration": 1200, "thumb": "/library/metadata/101/thumb"]),

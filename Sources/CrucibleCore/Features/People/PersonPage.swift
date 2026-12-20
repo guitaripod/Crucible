@@ -163,16 +163,37 @@ package struct PersonPage: Sendable {
 
     package var name: String { profile?.name ?? seed.name }
 
-    /// The portrait the hero leads with: Plex's avatar, else the bubble's own face.
-    package var portraitPath: String? { profile?.portrait ?? seed.role.thumb }
+    /// The portrait the hero leads with: Plex's avatar, else the bubble's own face, else the poster of the person's
+    /// earliest title on the server.
+    package var portraitPath: String? { profile?.portrait ?? seed.role.thumb ?? debutPictures.first }
 
     /// The second picture, which sits blurred behind the portrait; the portrait itself when Plex has only one.
     package var coverPath: String? { profile?.coverPoster ?? portraitPath }
 
-    /// Every picture of the person the viewer can open full screen, portrait first.
+    /// Every picture of the person the viewer can open full screen: Plex's portraits, else the bubble's face, then the
+    /// poster and still of their earliest title on the server, which shows them as they were when they started out.
     package var portraits: [String] {
-        let all = profile?.portraits ?? []
-        return all.isEmpty ? [seed.role.thumb].compactMap { $0 } : all
+        let known = profile?.portraits ?? []
+        var seen = Set<String>()
+        return ((known.isEmpty ? [seed.role.thumb].compactMap { $0 } : known) + debutPictures).filter { seen.insert($0).inserted }
+    }
+
+    /// The person's earliest title on the server that has a picture: by release day, else by year, titles with neither last.
+    package var debutTitle: PlexMetadata? {
+        library.filter { $0.thumb != nil || $0.art != nil }.min { Self.debutOrder($0) < Self.debutOrder($1) }
+    }
+
+    /// The poster and the still of the earliest title, poster first.
+    private var debutPictures: [String] {
+        guard let debutTitle else { return [] }
+        return [debutTitle.thumb, debutTitle.art].compactMap { $0 }
+    }
+
+    /// The sort key that puts an older title first: its release day, else its year, and a title with neither after all others.
+    private static func debutOrder(_ title: PlexMetadata) -> String {
+        if let day = title.originallyAvailableAt, day.count >= 10 { return String(day.prefix(10)) }
+        if let year = title.year { return String(format: "%04d-99-99", year) }
+        return "9999"
     }
 
     /// The department the person is known for, such as Actor.
