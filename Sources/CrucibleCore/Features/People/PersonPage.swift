@@ -128,6 +128,8 @@ package struct PersonPage: Sendable {
     package var isLoadingLibrary: Bool
     /// Whether Plex could not be asked or did not answer, so the page is the server's titles alone.
     package var isFallback: Bool
+    /// Grokipedia's page for the person, once Grokipedia has answered that it holds the one `grokipediaCandidate` names.
+    package var grokipedia: URL?
     package var now: Date
 
     package init(
@@ -253,7 +255,20 @@ package struct PersonPage: Sendable {
         return (profile?.creditTypes ?? []).sorted { $0.count > $1.count }.map { (PersonCopy.departmentPlural($0.type, fallback: $0.title), $0.count) }
     }
 
-    package var links: [PlexPersonLink] { profile?.links ?? [] }
+    /// The person's pages, with Grokipedia's just before Wikipedia's once Grokipedia is known to hold it.
+    package var links: [PlexPersonLink] {
+        let links = profile?.links ?? []
+        guard let grokipedia, grokipedia == grokipediaCandidate, !links.contains(where: { $0.kind == .grokipedia }),
+              let wikipedia = links.firstIndex(where: { $0.kind == .wikipedia }) else { return links }
+        var all = links
+        all.insert(PlexPersonLink(kind: .grokipedia, url: grokipedia), at: wikipedia)
+        return all
+    }
+
+    /// The Grokipedia page to ask about: the one named after the English Wikipedia article Plex links the person to.
+    package var grokipediaCandidate: URL? {
+        profile?.links.first { $0.kind == .wikipedia }.flatMap { Grokipedia.pageURL(forWikipedia: $0.url) }
+    }
 
     /// The titles Plex leads with, as wide cards, each matched to the server's copy.
     package var knownFor: [PersonCreditCard] {

@@ -29,6 +29,9 @@ final class TVPersonLinkCell: UICollectionViewCell {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
+    /// The height of a brand mark in the button, the cap height of the button's label so it sits as its symbol would.
+    private static var markHeight: CGFloat { (TVButton.labelFont(.glass).capHeight * 1.15).rounded() }
+
     override var canBecomeFocused: Bool { false }
 
     override var preferredFocusEnvironments: [UIFocusEnvironment] { [button] }
@@ -58,7 +61,9 @@ final class TVPersonLinkCell: UICollectionViewCell {
         self.kind = kind
         handler = onSelect
         let title = PersonCopy.linkTitle(kind)
-        button.configuration = TVButton.configuration(.glass, title: title, symbol: PersonCopy.linkSymbol(kind))
+        var configuration = TVButton.configuration(.glass, title: title, symbol: PersonCopy.linkSymbol(kind))
+        if let mark = BrandMark(link: kind)?.glyph(height: Self.markHeight) { configuration.image = mark }
+        button.configuration = configuration
         button.accessibilityIdentifier = "person.link.\(kind.rawValue)"
         button.accessibilityLabel = title
         if let actionIdentifier {

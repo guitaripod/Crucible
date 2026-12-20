@@ -273,7 +273,8 @@ final class PersonHeroContentView: UIView, UIContentView {
                 plain.cornerStyle = .capsule
                 return plain
             }
-            button.image = UIImage(systemName: PersonCopy.linkSymbol(link.kind), withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold))
+            button.image = BrandMark(link: link.kind)?.glyph(height: 13)
+                ?? UIImage(systemName: PersonCopy.linkSymbol(link.kind), withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold))
             button.title = link.kind == .x || link.kind == .website ? nil : PersonCopy.linkTitle(link.kind)
             button.imagePadding = 6
             button.baseForegroundColor = Theme.Color.label

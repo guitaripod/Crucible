@@ -182,9 +182,14 @@ final class PersonScreen: DetailScreen {
     /// One button per page Plex links the person to, each opening in the browser.
     private func linkActions() -> [DetailAction] {
         person.links.map { link in
-            DetailAction(id: "link.\(link.kind)", title: PersonCopy.linkTitle(link.kind), symbol: Symbol(PersonCopy.linkSymbol(link.kind)),
+            DetailAction(id: "link.\(link.kind)", title: PersonCopy.linkTitle(link.kind), symbol: Self.linkSymbol(link.kind),
                          behaviour: .run { Browser.open(link.url) })
         }
+    }
+
+    /// The brand mark for an encyclopedia's link, else the symbol the other platforms draw.
+    private static func linkSymbol(_ kind: PlexPersonLink.Kind) -> Symbol {
+        Symbol(PersonCopy.linkMark(kind).map { "brand.\($0)" } ?? PersonCopy.linkSymbol(kind))
     }
 
     private func department(_ type: String) -> ShelfView {

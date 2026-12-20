@@ -13,6 +13,8 @@ package enum BrandMark: String, CaseIterable, Sendable, Hashable {
     case letterboxd
     case myAnimeList = "myanimelist"
     case seerr
+    case grokipedia
+    case wikipedia
 
     /// The mark, resolved for light and dark where the brand draws it differently.
     @MainActor
@@ -50,6 +52,21 @@ package enum BrandMark: String, CaseIterable, Sendable, Hashable {
             image.draw(in: CGRect(x: (size.width - drawn.width) / 2, y: (size.height - drawn.height) / 2, width: drawn.width, height: drawn.height))
         }
         return fitted.withRenderingMode(.alwaysOriginal)
+    }
+
+    /// The mark a person's link to `kind` wears, for the encyclopedias whose letter is their mark.
+    package init?(link kind: PlexPersonLink.Kind) {
+        guard let name = PersonCopy.linkMark(kind), let mark = BrandMark(rawValue: name) else { return nil }
+        self = mark
+    }
+
+    /// The mark scaled to `height` points and drawn in the tint of the control it sits in, as a symbol would be.
+    @MainActor
+    package func glyph(height: CGFloat) -> UIImage? {
+        guard let image, image.size.height > 0 else { return nil }
+        let size = CGSize(width: (height * image.size.width / image.size.height).rounded(), height: height)
+        return UIGraphicsImageRenderer(size: size).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
+            .withRenderingMode(.alwaysTemplate)
     }
 
     /// The mark for a score: Rotten Tomatoes shows its rotten splat below 60%, as it does on its own site.

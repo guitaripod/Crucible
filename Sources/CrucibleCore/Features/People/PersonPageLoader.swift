@@ -12,11 +12,12 @@ package enum PersonPageLoader {
         store: PersonProfileStore = .shared,
         force: Bool = false,
         library: @escaping @Sendable (PlexRole, APIClient) async throws -> [PlexMetadata] = { try await PersonFilmography.titles(of: $0, api: $1) },
+        grokipedia: @escaping @Sendable (URL) async -> Bool = { await GrokipediaLookup.shared.hasPage($0) },
         now: Date = Date()
     ) -> AsyncStream<PersonPage> {
         AsyncStream { continuation in
             let task = Task { @MainActor in
-                await run(seed, api: api, store: store, force: force, library: library, now: now) { continuation.yield($0) }
+                await run(seed, api: api, store: store, force: force, library: library, grokipedia: grokipedia, now: now) { continuation.yield($0) }
                 continuation.finish()
             }
             continuation.onTermination = { _ in task.cancel() }
@@ -28,6 +29,7 @@ package enum PersonPageLoader {
         case credits([PlexPersonCreditGroup], failed: Bool)
         case knownFor([PlexPersonCredit])
         case library([PlexMetadata])
+        case grokipedia(URL, found: Bool)
     }
 
     private static func profileArrival(_ tagKey: String, store: PersonProfileStore) async -> Arrival {
@@ -56,6 +58,7 @@ package enum PersonPageLoader {
         store: PersonProfileStore,
         force: Bool,
         library: @escaping @Sendable (PlexRole, APIClient) async throws -> [PlexMetadata],
+        grokipedia: @escaping @Sendable (URL) async -> Bool,
         now: Date,
         yield: @MainActor (PersonPage) -> Void
     ) async {
@@ -69,7 +72,9 @@ package enum PersonPageLoader {
         )
         yield(page)
         var plexFailed = false
+        var askedGrokipedia: URL?
         await withTaskGroup(of: Arrival.self) { group in
+            askGrokipedia(page, asked: &askedGrokipedia, group: &group, grokipedia: grokipedia)
             if let tagKey {
                 group.addTask { await profileArrival(tagKey, store: store) }
                 group.addTask { await creditsArrival(tagKey, store: store) }
@@ -86,13 +91,14 @@ package enum PersonPageLoader {
                     }
                 }
             }
-            for await arrival in group {
+            while let arrival = await group.next() {
                 guard !Task.isCancelled else { return }
                 switch arrival {
                 case .profile(let profile, let failed):
                     page.profile = profile ?? page.profile
                     page.isLoadingProfile = false
                     plexFailed = plexFailed || failed
+                    askGrokipedia(page, asked: &askedGrokipedia, group: &group, grokipedia: grokipedia)
                 case .credits(let groups, let failed):
                     page.groups = groups
                     page.isLoadingCredits = false
@@ -102,10 +108,26 @@ package enum PersonPageLoader {
                 case .library(let titles):
                     page.library = titles
                     page.isLoadingLibrary = false
+                case .grokipedia(let url, let found):
+                    guard url == page.grokipediaCandidate else { continue }
+                    page.grokipedia = found ? url : nil
                 }
                 page.isFallback = tagKey == nil || (plexFailed && page.profile == nil && page.groups.isEmpty)
                 yield(page)
             }
         }
+    }
+
+    /// Asks Grokipedia, beside the rest of the page, whether it holds the person's page, once for each article the
+    /// profile names, so the page never waits on it and gains the link only when the answer is yes.
+    private static func askGrokipedia(
+        _ page: PersonPage,
+        asked: inout URL?,
+        group: inout TaskGroup<Arrival>,
+        grokipedia: @escaping @Sendable (URL) async -> Bool
+    ) {
+        guard let candidate = page.grokipediaCandidate, candidate != asked else { return }
+        asked = candidate
+        group.addTask { .grokipedia(candidate, found: await grokipedia(candidate)) }
     }
 }

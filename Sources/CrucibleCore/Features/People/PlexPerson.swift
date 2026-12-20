@@ -64,7 +64,7 @@ package struct PlexPersonProfile: Sendable, Hashable, Codable {
 /// One of a person's own pages elsewhere: a social account or their site.
 package struct PlexPersonLink: Sendable, Hashable, Codable, Identifiable {
     package enum Kind: String, Sendable, Hashable, Codable, CaseIterable {
-        case instagram, x, facebook, tiktok, youtube, imdb, tmdb, wikipedia, website
+        case instagram, x, facebook, tiktok, youtube, imdb, tmdb, grokipedia, wikipedia, website
     }
 
     package var kind: Kind
@@ -265,6 +265,7 @@ package enum PlexPersonDecoder {
         if name.contains("youtube") { return .youtube }
         if name.contains("imdb") { return .imdb }
         if name.contains("tmdb") || name.contains("themoviedb") { return .tmdb }
+        if name.contains("grokipedia") { return .grokipedia }
         if name.contains("wikipedia") { return .wikipedia }
         if ["homepage", "website", "official", "site", "web"].contains(name) { return .website }
         return nil
@@ -282,6 +283,7 @@ package enum PlexPersonDecoder {
         case .youtube: base = "https://www.youtube.com/@"
         case .imdb: base = "https://www.imdb.com/name/"
         case .tmdb: base = "https://www.themoviedb.org/person/"
+        case .grokipedia: base = "https://grokipedia.com/page/"
         case .wikipedia: base = "https://en.wikipedia.org/wiki/"
         case .website: return handle.hasPrefix("https://") ? URL(string: handle) : nil
         }

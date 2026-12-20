@@ -107,6 +107,7 @@ package enum PersonCopy {
         case .youtube: "YouTube"
         case .imdb: "IMDb"
         case .tmdb: "TMDB"
+        case .grokipedia: "Grokipedia"
         case .wikipedia: "Wikipedia"
         case .website: String(localized: "Website", comment: "Person page: link to the person's official site")
         }
@@ -121,8 +122,18 @@ package enum PersonCopy {
         case .tiktok: "music.note"
         case .youtube: "play.rectangle"
         case .imdb, .tmdb: "film"
-        case .wikipedia: "book"
+        case .grokipedia, .wikipedia: "book"
         case .website: "globe"
+        }
+    }
+
+    /// The brand mark a link button wears in place of its symbol (`brand-grokipedia` in the design bundle on Apple
+    /// platforms, the `brand.grokipedia` symbol on Linux), for the encyclopedias whose letter is their mark.
+    package static func linkMark(_ kind: PlexPersonLink.Kind) -> String? {
+        switch kind {
+        case .grokipedia: "grokipedia"
+        case .wikipedia: "wikipedia"
+        default: nil
         }
     }
 }
