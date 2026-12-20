@@ -179,6 +179,21 @@ struct SeerrStateTests {
         #expect(!untracked.canReportMissing(with: [.admin]))
     }
 
+    @Test func episodesMissingFromASeasonSeerrHasAreOfferedAsAReport() {
+        let details = SeerrFixtures.details(#"""
+        {"id":5,"name":"Blue Deep","seasons":[{"seasonNumber":1},{"seasonNumber":2},{"seasonNumber":3}],
+         "mediaInfo":{"id":41,"status":4,"seasons":[{"seasonNumber":1,"status":5}]}}
+        """#)
+        let state = SeerrTitleState(details: details, kind: .tv, viewerID: 7)
+        let missing = [SeerrMissingEpisode(season: 1, episode: 4, title: nil), SeerrMissingEpisode(season: 2, episode: 1, title: nil)]
+        #expect(state.partlyAvailableSeasons.isEmpty)
+        #expect(state.reportable(missing).map(\.season) == [1])
+        #expect(state.offersReport(missing: missing, permissions: [.createIssues, .request]))
+        #expect(!state.offersReport(missing: [], permissions: [.createIssues]))
+        #expect(!state.offersReport(missing: missing, permissions: [.request]))
+        #expect(state.canRequest(with: [.request]))
+    }
+
     @Test func aReportNamesTheMissingEpisodesOneIssueASeason() throws {
         let one = SeerrMissingReport.reports(episodes: [SeerrMissingEpisode(season: 1, episode: 2, title: "Open Ocean")], partlyAvailableSeasons: [1])
         #expect(one.count == 1)

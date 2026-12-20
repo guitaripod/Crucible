@@ -142,8 +142,12 @@ final class TVSeerrRequestViewController: TVSettingsScaffold {
                 selected = Set(found.requestableSeasons)
                 presentState(nil)
                 render()
-                if offersReport(found) {
-                    missingEpisodes = await SeerrTitles.shared.missingEpisodes(of: found, api: env.api)
+                if found.canReportMissing(with: SeerrAccount.shared.permissions) {
+                    let missing = await SeerrTitles.shared.missingEpisodes(of: found, api: env.api)
+                    if !missing.isEmpty {
+                        missingEpisodes = missing
+                        render()
+                    }
                 }
             } catch {
                 guard state == nil else {
@@ -168,11 +172,9 @@ final class TVSeerrRequestViewController: TVSettingsScaffold {
         }?.tmdbID
     }
 
-    /// Whether the screen offers Report Missing Episodes: nothing is left to request, yet Seerr has a season only in part,
-    /// which it takes no request for.
+    /// Whether the screen offers Report Missing Episodes, for what the server lacks that Seerr takes no request for.
     private func offersReport(_ state: SeerrTitleState) -> Bool {
-        let permissions = SeerrAccount.shared.permissions
-        return state.canReportMissing(with: permissions) && !state.canRequest(with: permissions) && !state.partlyAvailableSeasons.isEmpty
+        state.offersReport(missing: missingEpisodes, permissions: SeerrAccount.shared.permissions)
     }
 
     private var partial: Bool { SeerrAccount.shared.connection?.partialRequests ?? true }
@@ -381,8 +383,7 @@ final class TVSeerrRequestViewController: TVSettingsScaffold {
     /// are known.
     private func reportMissing() {
         guard let state, !isReporting, !hasReported, offersReport(state) else { return }
-        let partly = Set(state.partlyAvailableSeasons)
-        let episodes = missingEpisodes.filter { partly.contains($0.season) }
+        let episodes = state.reportable(missingEpisodes)
         isReporting = true
         render()
         Task { [weak self] in

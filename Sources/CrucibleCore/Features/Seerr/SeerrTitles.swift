@@ -191,6 +191,19 @@ package struct SeerrTitleState: Equatable, Sendable {
         kind == .tv && mediaID != nil && permissions.reportsIssues
     }
 
+    /// The episodes of `missing` only a report can bring: those of seasons Seerr has in full or in part, which it takes no
+    /// request for.
+    package func reportable(_ missing: [SeerrMissingEpisode]) -> [SeerrMissingEpisode] {
+        let seen = Set(seasons.filter { $0.status == .available || $0.status == .partiallyAvailable }.map(\.number))
+        return missing.filter { seen.contains($0.season) }
+    }
+
+    /// Whether the viewer can report what the server lacks that Seerr takes no request for: a season Seerr has only in
+    /// part, or episodes `missing` names of a season Seerr has.
+    package func offersReport(missing: [SeerrMissingEpisode], permissions: SeerrPermissions) -> Bool {
+        canReportMissing(with: permissions) && (!partlyAvailableSeasons.isEmpty || !reportable(missing).isEmpty)
+    }
+
     /// Whether the viewer may ask for this title, or for more of it, now.
     package func canRequest(with permissions: SeerrPermissions) -> Bool {
         guard permissions.canRequest(kind) else { return false }

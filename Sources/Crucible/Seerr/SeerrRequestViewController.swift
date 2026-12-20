@@ -18,6 +18,7 @@ final class SeerrRequestViewController: UICollectionViewController {
         case allSeasonsNote
         case request
         case withdraw
+        case report
         case play
         case watchlistNote
     }
@@ -32,6 +33,9 @@ final class SeerrRequestViewController: UICollectionViewController {
     private var selected = Set<Int>()
     private var isWorking = false
     private var addedToWatchlist = false
+    private var isReporting = false
+    private var hasReported = false
+    private var missingEpisodes: [SeerrMissingEpisode] = []
     private var poster: UIImage?
 
     /// - Parameter isOnServer: whether `item` comes from the server, which knows its ids, rather than from the watchlist.
@@ -115,11 +119,28 @@ final class SeerrRequestViewController: UICollectionViewController {
                 self.state = state
                 failure = nil
                 selected = Set(state.requestableSeasons)
+                applySnapshot()
+                await loadMissingEpisodes(for: state)
+                return
             } catch {
                 failure = error.localizedDescription
             }
             applySnapshot()
         }
+    }
+
+    /// Looks up which aired episodes the server lacks of the show, so the sheet can report those Seerr takes no request for
+    /// and name them.
+    private func loadMissingEpisodes(for state: SeerrTitleState) async {
+        guard state.canReportMissing(with: SeerrAccount.shared.permissions) else { return }
+        let episodes = await SeerrTitles.shared.missingEpisodes(of: state, api: api)
+        guard !episodes.isEmpty else { return }
+        missingEpisodes = episodes
+        applySnapshot()
+    }
+
+    private var offersReport: Bool {
+        state?.offersReport(missing: missingEpisodes, permissions: SeerrAccount.shared.permissions) ?? false
     }
 
     private func loadPoster() {
@@ -171,6 +192,7 @@ final class SeerrRequestViewController: UICollectionViewController {
         }
         if state.canRequest(with: SeerrAccount.shared.permissions) { actions.append(.request) }
         if state.ownPendingRequest != nil { actions.append(.withdraw) }
+        if hasReported || offersReport { actions.append(.report) }
         if addedToWatchlist { actions.append(.watchlistNote) }
         if !SeerrAccount.shared.permissions.canRequest(state.kind), state.availability == .notRequested {
             actions.append(.message(SeerrError.notAllowed.localizedDescription))
@@ -250,6 +272,19 @@ final class SeerrRequestViewController: UICollectionViewController {
             cell.contentConfiguration = Self.button(SeerrCopy.withdraw, color: Theme.Color.destructive, bold: false, working: false)
             cell.accessibilityIdentifier = "seerr.request.withdraw"
             cell.accessibilityTraits = .button
+        case .report:
+            let title = hasReported ? SeerrCopy.reported : isReporting ? SeerrCopy.reporting : SeerrCopy.reportMissing
+            var content = IconRowContentConfiguration(symbol: hasReported ? "checkmark.circle" : "exclamationmark.bubble", title: title,
+                                                      subtitle: hasReported ? nil : SeerrCopy.missingNote)
+            content.subtitleLines = 0
+            content.exposesToAccessibility = false
+            cell.contentConfiguration = content
+            if isReporting { cell.accessories = [.customView(configuration: .init(customView: Self.spinner(), placement: .trailing()))] }
+            cell.isAccessibilityElement = true
+            cell.accessibilityLabel = title
+            cell.accessibilityHint = hasReported ? nil : SeerrCopy.missingNote
+            cell.accessibilityIdentifier = "seerr.request.report"
+            cell.accessibilityTraits = hasReported ? .staticText : isReporting ? [.button, .notEnabled] : .button
         case .play:
             cell.contentConfiguration = Self.button(SeerrCopy.play, color: Theme.Color.accentText, bold: true, working: false)
             cell.accessibilityIdentifier = "seerr.request.play"
@@ -294,6 +329,12 @@ final class SeerrRequestViewController: UICollectionViewController {
         return view
     }
 
+    private static func spinner() -> UIActivityIndicatorView {
+        let spinner = UIActivityIndicatorView(style: .medium)
+        spinner.startAnimating()
+        return spinner
+    }
+
     private static func button(_ title: String, color: UIColor, bold: Bool, working: Bool) -> UIListContentConfiguration {
         var content = UIListContentConfiguration.cell().textSized()
         content.text = working ? SeerrCopy.requesting : title
@@ -313,6 +354,7 @@ final class SeerrRequestViewController: UICollectionViewController {
             return partial && state?.requestableSeasons.contains(number) == true
         case .request: return canSubmit
         case .withdraw, .play: return !isWorking
+        case .report: return !isReporting && !hasReported
         default: return false
         }
     }
@@ -333,6 +375,9 @@ final class SeerrRequestViewController: UICollectionViewController {
         case .play:
             collectionView.deselectItem(at: indexPath, animated: true)
             play()
+        case .report:
+            collectionView.deselectItem(at: indexPath, animated: true)
+            reportMissing()
         default:
             collectionView.deselectItem(at: indexPath, animated: false)
         }
@@ -411,6 +456,29 @@ final class SeerrRequestViewController: UICollectionViewController {
                 presentSimpleAlert(title: SeerrCopy.connectFailed, message: error.localizedDescription)
             }
             isWorking = false
+            applySnapshot()
+        }
+    }
+
+    /// Files a Seerr issue for each season Seerr has in full or in part that the server lacks episodes of, naming them when
+    /// they are known.
+    private func reportMissing() {
+        guard let state, !isReporting, !hasReported, offersReport else { return }
+        let episodes = state.reportable(missingEpisodes)
+        isReporting = true
+        applySnapshot()
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                try await SeerrTitles.shared.reportMissing(state, episodes: episodes)
+                hasReported = true
+                Haptics.success()
+                NotificationCenter.default.post(name: .seerrRequestsChanged, object: nil)
+            } catch {
+                Haptics.error()
+                presentSimpleAlert(title: SeerrCopy.connectFailed, message: error.localizedDescription)
+            }
+            isReporting = false
             applySnapshot()
         }
     }

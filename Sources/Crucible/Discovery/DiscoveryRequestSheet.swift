@@ -240,20 +240,20 @@ final class DiscoveryRequestSheet: UIViewController, UICollectionViewDelegate {
 
     /// Looks up which aired episodes the server lacks of the show, so a report names them instead of only the season.
     private func loadMissingEpisodes(for state: SeerrTitleState) {
-        guard offersReport(state), state.ratingKey != nil else { return }
+        guard state.canReportMissing(with: permissions), state.ratingKey != nil else { return }
         missingTask?.cancel()
         let api = api
         missingTask = Task { [weak self] in
             let episodes = await SeerrTitles.shared.missingEpisodes(of: state, api: api)
-            guard !Task.isCancelled, let self else { return }
+            guard !Task.isCancelled, let self, !episodes.isEmpty else { return }
             self.missingEpisodes = episodes
+            self.applySnapshot()
         }
     }
 
-    /// Whether the sheet offers Report Missing Episodes: nothing is left to request, yet Seerr has a season only in part,
-    /// which it takes no request for.
+    /// Whether the sheet offers Report Missing Episodes, for what the server lacks that Seerr takes no request for.
     private func offersReport(_ state: SeerrTitleState) -> Bool {
-        state.canReportMissing(with: permissions) && !state.canRequest(with: permissions) && !state.partlyAvailableSeasons.isEmpty
+        state.offersReport(missing: missingEpisodes, permissions: permissions)
     }
 
     private func accountChanged() {
@@ -829,8 +829,7 @@ final class DiscoveryRequestSheet: UIViewController, UICollectionViewDelegate {
     /// are known.
     private func reportMissing() {
         guard let state, !isReporting, !hasReported, offersReport(state) else { return }
-        let partly = Set(state.partlyAvailableSeasons)
-        let episodes = missingEpisodes.filter { partly.contains($0.season) }
+        let episodes = state.reportable(missingEpisodes)
         isReporting = true
         reconfigure([.report])
         Task { [weak self] in
