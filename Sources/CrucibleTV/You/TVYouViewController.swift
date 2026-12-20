@@ -49,6 +49,7 @@ final class TVYouViewController: TVSettingsScaffold {
     private var proObserver: UUID?
     private var tourObserver: UUID?
     private var releasesObserver: UUID?
+    private var plexObserver: UUID?
 
     init(env: TVAppEnvironment) {
         self.env = env
@@ -69,6 +70,9 @@ final class TVYouViewController: TVSettingsScaffold {
         if let releasesObserver {
             Task { @MainActor in WatchlistReleases.shared.removeObserver(releasesObserver) }
         }
+        if let plexObserver {
+            Task { @MainActor in PlexServerWatch.shared.removeObserver(plexObserver) }
+        }
         if let tourObserver {
             Task { @MainActor in DemoTour.shared.stopObserving(tourObserver) }
         }
@@ -82,6 +86,7 @@ final class TVYouViewController: TVSettingsScaffold {
         proObserver = ProAccess.shared.observe { [weak self] _ in self?.refreshRows() }
         tourObserver = DemoTour.shared.observe { [weak self] in self?.refreshRows() }
         releasesObserver = WatchlistReleases.shared.addObserver { [weak self] in self?.refreshRows() }
+        plexObserver = PlexServerWatch.shared.addObserver { [weak self] _ in self?.refreshRows() }
         refreshProfile()
         refreshRows()
     }
@@ -225,6 +230,12 @@ final class TVYouViewController: TVSettingsScaffold {
         return count > 0 ? WatchlistReleaseCopy.newCount(count) : nil
     }
 
+    /// How the Plex server is, under Server & Connection: "Scanning · Movies · 42%", "Update available: 1.42.0".
+    private var plexServerLine: String {
+        let card = PlexServerCard(PlexServerWatch.shared.status)
+        return ([card.status] + card.tallies).joined(separator: " · ")
+    }
+
     private func refreshRows() {
         let state = YouConnectionStatus.shared.state
         let inDemo = DemoMode.shared.isActive
@@ -240,7 +251,7 @@ final class TVYouViewController: TVSettingsScaffold {
             TVRowItem(id: RowID.homeRows, title: SettingsCatalog.title(.homeRows), value: String(localized: "\(HomeLayout.visibleRows().count) rows", comment: "How many Home rows are on, e.g. 5 rows"), symbol: SettingsCatalog.symbol(.homeRows), accessory: .chevron),
             TVRowItem(id: RowID.appearance, title: SettingsCategory.appearance.title(on: .tv), value: SettingsCatalog.summary(of: .appearance, on: .tv), symbol: SettingsCategory.appearance.symbol, accessory: .chevron),
             TVRowItem(id: RowID.libraries, title: String(localized: "Libraries"), value: LibrariesSettings.summary, symbol: "rectangle.stack", accessory: .chevron),
-            TVRowItem(id: RowID.server, title: String(localized: "Server & Connection"), value: state.routeSummary, symbol: "server.rack", accessory: .chevron),
+            TVRowItem(id: RowID.server, title: String(localized: "Server & Connection"), subtitle: plexServerLine, value: state.routeSummary, symbol: "server.rack", accessory: .chevron),
             TVRowItem(id: RowID.crucibleServer, title: CompanionCopy.title, value: CompanionStore.current()?.name ?? CompanionCopy.notSetUp, symbol: SettingsCatalog.symbol(.crucibleServer), accessory: .chevron),
             TVRowItem(id: RowID.trakt, title: TraktCopy.name, subtitle: TraktCopy.tagline, value: TraktAccount.shared.rowStatus, symbol: SettingsCatalog.symbol(.trakt), brand: .trakt, accessory: .chevron),
             TVRowItem(id: RowID.seerr, title: SeerrCopy.name, subtitle: SeerrCopy.tagline, value: SeerrAccount.shared.connection?.displayName ?? String(localized: "Off", comment: "Integrations summary when nothing is connected"), symbol: SettingsCatalog.symbol(.seerr), brand: .seerr, accessory: .chevron),

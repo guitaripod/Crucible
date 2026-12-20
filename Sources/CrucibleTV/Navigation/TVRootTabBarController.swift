@@ -24,6 +24,7 @@ final class TVRootTabBarController: UITabBarController {
 
     private var entries: [Entry] = []
     private var navigations: [String: UINavigationController] = [:]
+    private var plexObserver: UUID?
 
     init(environment: TVAppEnvironment) {
         self.environment = environment
@@ -33,10 +34,27 @@ final class TVRootTabBarController: UITabBarController {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
+    deinit {
+        if let plexObserver { Task { @MainActor in PlexServerWatch.shared.removeObserver(plexObserver) } }
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         view.tintColor = Theme.Color.accent
         installTabs()
+        plexObserver = PlexServerWatch.shared.addObserver { [weak self] status in self?.badgeYou(PlexServerCard(status)) }
+        badgeYou(PlexServerCard(PlexServerWatch.shared.status))
+    }
+
+    /// You, where Server & Connection says how the Plex server is, wears a badge while the server does not answer or has an
+    /// update waiting; a job at work is not worth one.
+    private func badgeYou(_ card: PlexServerCard) {
+        let badge = card.needsAttention ? card.badge : nil
+        if #available(tvOS 18.0, *) {
+            tab(forIdentifier: Self.youIdentifier)?.badgeValue = badge
+        } else {
+            navigations[Self.youIdentifier]?.tabBarItem.badgeValue = badge
+        }
     }
 
     /// Selects Home and returns its navigation controller.
