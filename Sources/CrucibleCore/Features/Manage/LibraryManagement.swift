@@ -235,12 +235,17 @@ package enum LibraryManagement {
         return container.MediaContainer.Release?.first { $0.state != "installed" && $0.version != nil }
     }
 
+    /// Asks the server to look for a newer version, and has the sidebars look again once it has had a moment to.
     package static func checkForUpdates(api: APIClient) async throws {
         try await perform(.updaterCheck, api: api)
+        try? await Task.sleep(for: .seconds(2))
+        await PlexServerWatch.shared.lookNow()
     }
 
+    /// Installs the waiting version; the sidebars look again at once, to show it installing.
     package static func installUpdate(api: APIClient) async throws {
         try await perform(.updaterApply, api: api)
+        await PlexServerWatch.shared.lookNow()
     }
 
     /// The server's newest load sample.

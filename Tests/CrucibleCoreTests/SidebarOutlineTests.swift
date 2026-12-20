@@ -14,6 +14,23 @@ struct SidebarOutlineTests {
         #expect(outline.sections[2].rows.map(\.destination) == YouShortcut.allCases.map { .you($0) } + [.settings])
     }
 
+    @Test func thePlexServersCardStandsBetweenTheLibrariesAndYouAndRedrawsAsItChanges() {
+        var server = PlexServerStatus(name: "arch", reach: .online, version: "1.41.4")
+        let calm = SidebarOutline(.init(libraries: libraries, plexServer: PlexServerCard(server)))
+        #expect(calm.sections.map(\.kind) == [.places, .library, .plexServer, .you])
+        #expect(calm.row("plexServer")?.title == "arch")
+        #expect(calm.row("plexServer")?.badge == nil)
+        server.reach = .unreachable
+        let away = SidebarOutline(.init(libraries: libraries, plexServer: PlexServerCard(server)))
+        #expect(away.row("plexServer")?.badge == "!")
+        #expect(away.redrawn(since: calm) == [.plexServer])
+        server.reach = .online
+        server.owner = .init(update: "1.42.0")
+        let waiting = SidebarOutline(.init(libraries: libraries, plexServer: PlexServerCard(server)))
+        #expect(waiting.redrawn(since: away) == [.plexServer])
+        #expect(!waiting.row("plexServer")!.destination.isShortcut, "how the server is stays open to everyone")
+    }
+
     @Test func aConnectedSeerrAddsItsRequestQueueAfterDownloads() {
         let outline = SidebarOutline(.init(libraries: libraries, showsRequests: true))
         #expect(outline.sections[0].rows.map(\.destination) == [.home, .discover, .search, .downloads, .requests])

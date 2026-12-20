@@ -62,7 +62,7 @@ package struct ServerStateChange: Sendable, Equatable {
 /// land: a position this device never handed over is the one thing an entry cannot recover by reading.
 @MainActor
 package final class ServerStateSync {
-    package static let shared = ServerStateSync()
+    package static let shared = ServerStateSync(serverWatch: .shared)
 
     /// How long events from the server are gathered before screens hear of them: a scan or a remote session sends many at once.
     package static let eventGathering: Duration = .seconds(1)
@@ -85,10 +85,13 @@ package final class ServerStateSync {
     private var isInForeground = true
     private let hub: ServerEventHub
     private let resumeStore: PlaybackResumeStore
+    /// The Plex server's own state for the sidebars, which comes and goes with this session.
+    private let serverWatch: PlexServerWatch?
 
-    package init(hub: ServerEventHub = .shared, resumeStore: PlaybackResumeStore = .shared) {
+    package init(hub: ServerEventHub = .shared, resumeStore: PlaybackResumeStore = .shared, serverWatch: PlexServerWatch? = nil) {
         self.hub = hub
         self.resumeStore = resumeStore
+        self.serverWatch = serverWatch
     }
 
     package func addObserver(_ handler: @escaping @MainActor (ServerStateChange) -> Void) -> UUID {
@@ -141,7 +144,9 @@ package final class ServerStateSync {
         }
         resyncToken = hub.onResync { [weak self] in
             self?.post(.everything)
+            self?.serverWatch?.lookNow()
         }
+        serverWatch?.attach(api: api)
         if isInForeground, !resumeStore.pendingReports(server: server).isEmpty { keepOwing(api: api, server: server) }
     }
 
@@ -157,6 +162,7 @@ package final class ServerStateSync {
         owedTask = nil
         api = nil
         server = nil
+        serverWatch?.detach()
     }
 
     /// The app left the foreground: the event stream would be cut by the system anyway. A position still owed is kept for the
@@ -166,6 +172,7 @@ package final class ServerStateSync {
         owedTask?.cancel()
         owedTask = nil
         hub.suspend()
+        serverWatch?.enteredBackground()
     }
 
     /// The app is back: whatever happened meanwhile on other devices was never heard, so the event stream opens again, the
@@ -173,6 +180,7 @@ package final class ServerStateSync {
     package func enteredForeground() {
         hub.resume()
         isInForeground = true
+        serverWatch?.enteredForeground()
         guard let api, let server else { return }
         APIClient.invalidateCaches(token: api.token)
         beginEntry(api: api, server: server)

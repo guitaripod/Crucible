@@ -1,8 +1,8 @@
 import Foundation
 
 /// What the phone's sidebar lists, in order: what Home leads with, to carry on with at once, then the places of the tab
-/// bar, the rest of Continue Watching as posters, the server's libraries, the pages of You and Crucible Server, each of
-/// those four under a heading that folds.
+/// bar, the rest of Continue Watching as posters, the server's libraries, the Plex server's card, the pages of You and
+/// Crucible Server, each of those under a heading that folds.
 /// The libraries and the pages of You are shortcuts that come with Pro; without it their rows show a lock.
 package struct SidebarOutline: Equatable, Sendable {
     package enum Destination: Hashable, Sendable {
@@ -17,6 +17,8 @@ package struct SidebarOutline: Equatable, Sendable {
         case library(String)
         case you(YouShortcut)
         case settings
+        /// The Plex Media Server's dashboard for its owner, or what plays on it for anyone else.
+        case plexServer
         /// The paired server's page.
         case server
         /// Setting Crucible Server up, offered while this device has none.
@@ -38,6 +40,7 @@ package struct SidebarOutline: Equatable, Sendable {
             case .library(let id): "library.\(id)"
             case .you(let shortcut): shortcut.identifier
             case .settings: "you.settings"
+            case .plexServer: "plexServer"
             case .server: "crucibleServer"
             case .serverSetup: "crucibleServer.setup"
             case .research: "crucibleServer.sports"
@@ -145,7 +148,7 @@ package struct SidebarOutline: Equatable, Sendable {
 
     package struct Section: Hashable, Sendable {
         package enum Kind: String, Sendable {
-            case resume, places, continuing, library, you, server
+            case resume, places, continuing, library, plexServer, you, server
         }
 
         package var kind: Kind
@@ -164,6 +167,8 @@ package struct SidebarOutline: Equatable, Sendable {
         package var showsLiveTV: Bool
         /// Whether Seerr is connected, which adds its request queue to the places.
         package var showsRequests: Bool
+        /// The Plex server's card, or nil before the app is on one.
+        package var plexServer: PlexServerCard?
         /// Crucible Server's card, or nil where it is not offered at all, as in the demo.
         package var server: Server?
         package var activeDownloads: Int
@@ -173,13 +178,14 @@ package struct SidebarOutline: Equatable, Sendable {
         /// Whether a paired server's Library Research has a row: not in the demo, whose stand-in has none to open.
         package var offersResearch: Bool
 
-        package init(lead: Lead? = nil, continuing: [Poster] = [], libraries: [LibrarySection] = [], showsLiveTV: Bool = false, showsRequests: Bool = false, server: Server? = nil, activeDownloads: Int = 0, newOnWatchlist: Int = 0, hasShortcuts: Bool = true,
+        package init(lead: Lead? = nil, continuing: [Poster] = [], libraries: [LibrarySection] = [], showsLiveTV: Bool = false, showsRequests: Bool = false, plexServer: PlexServerCard? = nil, server: Server? = nil, activeDownloads: Int = 0, newOnWatchlist: Int = 0, hasShortcuts: Bool = true,
                      offersResearch: Bool = true) {
             self.lead = lead
             self.continuing = continuing
             self.libraries = libraries
             self.showsLiveTV = showsLiveTV
             self.showsRequests = showsRequests
+            self.plexServer = plexServer
             self.server = server
             self.activeDownloads = activeDownloads
             self.newOnWatchlist = newOnWatchlist
@@ -189,6 +195,7 @@ package struct SidebarOutline: Equatable, Sendable {
     }
 
     package var lead: Lead?
+    package var plexServer: PlexServerCard?
     package var server: Server?
     package var sections: [Section]
 
@@ -197,6 +204,7 @@ package struct SidebarOutline: Equatable, Sendable {
 
     package init(_ state: State) {
         lead = state.lead
+        plexServer = state.plexServer
         server = state.server
         var places = [
             Row(destination: .home, title: String(localized: "Home"), symbol: "house"),
@@ -230,6 +238,12 @@ package struct SidebarOutline: Equatable, Sendable {
                 Row(destination: .library(library.id), title: library.title, symbol: library.kind == .movie ? "film" : "tv",
                     artPath: library.artPath, brand: .plex)
             }))
+        }
+
+        if let plex = state.plexServer {
+            sections.append(Section(kind: .plexServer, title: PlexServerCopy.section, rows: [
+                Row(destination: .plexServer, title: plex.title, symbol: "server.rack", badge: plex.badge, brand: .plex),
+            ]))
         }
 
         let shortcuts = YouShortcut.allCases.map { shortcut in
@@ -282,6 +296,7 @@ package struct SidebarOutline: Equatable, Sendable {
             switch row.destination {
             case .resume: return lead != earlier.lead ? row.destination : nil
             case .server, .serverSetup: return server != earlier.server ? row.destination : nil
+            case .plexServer: return plexServer != earlier.plexServer ? row.destination : nil
             default: return nil
             }
         }
