@@ -444,6 +444,14 @@ final class Ticker: View {
         #expect(filled[(48 * 96 + 48) * 4] < 0.1, "the check is cut through it")
     }
 
+    @Test(arguments: ["brand.grokipedia", "brand.wikipedia"])
+    func anEncyclopediasMarkDrawsAsASymbol(name: String) throws {
+        let pixels = try #require(SymbolRenderer(gpu: TestGPU.shared).texture(for: Symbol(name), pixelSize: 48)).download()
+        let covered = stride(from: 0, to: pixels.count, by: 4).filter { pixels[$0] > 0.5 }.count
+        #expect(covered > 48 * 48 / 10, "the mark covers part of its square")
+        #expect(covered < 48 * 48 / 2, "the mark is a letter, not a filled square")
+    }
+
     @Test func everySystemNameTheAppleTVScreensUseIsMapped() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("Sources")

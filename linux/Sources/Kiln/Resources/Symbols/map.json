@@ -38,6 +38,8 @@
   "bookmark.fill": {"icon": "bookmark", "fill": true},
   "bookmark.slash": "bookmark-off",
   "brain": "brain",
+  "brand.grokipedia": "brand-grokipedia",
+  "brand.wikipedia": "brand-wikipedia",
   "bubble.left": "message-circle",
   "bubble.left.and.bubble.right.fill": "messages-square",
   "bubble.left.fill": "message-circle",
