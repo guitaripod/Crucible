@@ -353,6 +353,16 @@ package final class SeerrTitles {
         MidgarLog.notice("Seerr issue filed for missing episodes of \(state.tmdbID) (\(reports.count) seasons)", category: .seerr)
     }
 
+    /// The aired episodes the server lacks of `state`'s show, as Plex's catalogue lists them, or none when the show is not
+    /// on the server or the catalogue cannot be asked.
+    package func missingEpisodes(of state: SeerrTitleState, api: APIClient) async -> [SeerrMissingEpisode] {
+        guard state.kind == .tv, let ratingKey = state.ratingKey,
+              let show = (try? await api.requestContainer(.metadata(ratingKey: ratingKey)))?.Metadata?.first,
+              let episodes = (try? await api.requestContainer(.folderPath("/library/metadata/\(ratingKey)/allLeaves")))?.Metadata, !episodes.isEmpty,
+              let gaps = await ShowGapsCenter.shared.gaps(show: show, serverEpisodes: episodes, check: .live(api: api)) else { return [] }
+        return gaps.episodes.values.joined().map { SeerrMissingEpisode(season: $0.season, episode: $0.episode, title: $0.title) }
+    }
+
     package func withdraw(_ request: SeerrRequest, of state: SeerrTitleState) async throws -> SeerrTitleState {
         try await client.sendVoid(.cancelRequest(id: request.id))
         MidgarLog.notice("Seerr request \(request.id) withdrawn", category: .seerr)

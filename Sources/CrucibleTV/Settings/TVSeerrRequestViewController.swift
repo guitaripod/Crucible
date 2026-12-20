@@ -20,6 +20,9 @@ final class TVSeerrRequestViewController: TVSettingsScaffold {
     private var addedToWatchlist = false
     private var addedToTraktWatchlist = false
     private var hasRequested = false
+    private var isReporting = false
+    private var hasReported = false
+    private var missingEpisodes: [SeerrMissingEpisode] = []
     private var traktObserver: UUID?
 
     init(env: TVAppEnvironment, item: PlexMetadata, isOnServer: Bool) {
@@ -107,6 +110,7 @@ final class TVSeerrRequestViewController: TVSettingsScaffold {
         if hasRequested { return showsPlay ? "seerr.request.play" : "seerr.request.requests" }
         if state.canRequest(with: SeerrAccount.shared.permissions) { return "seerr.request.submit" }
         if state.ownPendingRequest != nil { return "seerr.request.withdraw" }
+        if offersReport(state) { return "seerr.request.report" }
         return showsPlay ? "seerr.request.play" : nil
     }
 
@@ -138,6 +142,9 @@ final class TVSeerrRequestViewController: TVSettingsScaffold {
                 selected = Set(found.requestableSeasons)
                 presentState(nil)
                 render()
+                if offersReport(found) {
+                    missingEpisodes = await SeerrTitles.shared.missingEpisodes(of: found, api: env.api)
+                }
             } catch {
                 guard state == nil else {
                     presentAlert(title: String(localized: "Couldn\u{2019}t Load"), message: error.localizedDescription)
@@ -159,6 +166,13 @@ final class TVSeerrRequestViewController: TVSettingsScaffold {
         return hits.first { hit in
             hit.kind == item.seerrKind && (item.year == nil || hit.year == item.year)
         }?.tmdbID
+    }
+
+    /// Whether the screen offers Report Missing Episodes: nothing is left to request, yet Seerr has a season only in part,
+    /// which it takes no request for.
+    private func offersReport(_ state: SeerrTitleState) -> Bool {
+        let permissions = SeerrAccount.shared.permissions
+        return state.canReportMissing(with: permissions) && !state.canRequest(with: permissions) && !state.partlyAvailableSeasons.isEmpty
     }
 
     private var partial: Bool { SeerrAccount.shared.connection?.partialRequests ?? true }
@@ -191,6 +205,12 @@ final class TVSeerrRequestViewController: TVSettingsScaffold {
             }
             if state.ownPendingRequest != nil {
                 rows.append(TVRowItem(id: "seerr.request.withdraw", title: SeerrCopy.withdraw, symbol: "xmark.circle", isDestructive: true))
+            }
+            if hasReported {
+                rows.append(TVRowItem(id: "seerr.request.reported", title: SeerrCopy.reported, symbol: "checkmark.circle", isStatic: true))
+            } else if offersReport(state) {
+                rows.append(TVRowItem(id: "seerr.request.report", title: isReporting ? SeerrCopy.reporting : SeerrCopy.reportMissing, subtitle: SeerrCopy.missingNote,
+                                      symbol: "exclamationmark.bubble", isEnabled: !isReporting))
             }
             if hasRequested {
                 rows.append(TVRowItem(id: "seerr.request.requests", title: SeerrCopy.seeRequests, symbol: "tray.full", accessory: .chevron))
@@ -264,6 +284,7 @@ final class TVSeerrRequestViewController: TVSettingsScaffold {
         case "seerr.request.submit": submit()
         case "seerr.request.withdraw": withdraw()
         case "seerr.request.play": play()
+        case "seerr.request.report": reportMissing()
         case "seerr.request.requests": TVNavigation.push(TVSeerrRequestsViewController(env: env), from: self)
         case "seerr.request.watchlist":
             guard discovery != nil, TraktAccount.shared.isConnected else { return }
@@ -352,6 +373,28 @@ final class TVSeerrRequestViewController: TVSettingsScaffold {
                 presentAlert(title: SeerrCopy.connectFailed, message: error.localizedDescription)
             }
             isWorking = false
+            render()
+        }
+    }
+
+    /// Files a Seerr issue for each season Seerr has only in part, naming the aired episodes the server lacks when they
+    /// are known.
+    private func reportMissing() {
+        guard let state, !isReporting, !hasReported, offersReport(state) else { return }
+        let partly = Set(state.partlyAvailableSeasons)
+        let episodes = missingEpisodes.filter { partly.contains($0.season) }
+        isReporting = true
+        render()
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                try await SeerrTitles.shared.reportMissing(state, episodes: episodes)
+                hasReported = true
+                NotificationCenter.default.post(name: .seerrRequestsChanged, object: nil)
+            } catch {
+                presentAlert(title: SeerrCopy.connectFailed, message: error.localizedDescription)
+            }
+            isReporting = false
             render()
         }
     }

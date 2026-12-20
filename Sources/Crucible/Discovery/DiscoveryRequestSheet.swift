@@ -21,6 +21,7 @@ final class DiscoveryRequestSheet: UIViewController, UICollectionViewDelegate {
         case partialNote
         case request
         case withdraw
+        case report
         case watchlistSwitch
         case watchlistButton
         case setUp
@@ -35,6 +36,10 @@ final class DiscoveryRequestSheet: UIViewController, UICollectionViewDelegate {
     private var state: SeerrTitleState?
     private var failure: String?
     private var isWorking = false
+    private var isReporting = false
+    private var hasReported = false
+    private var missingEpisodes: [SeerrMissingEpisode] = []
+    private var missingTask: Task<Void, Never>?
     private var selected = Set<Int>()
     private var addToWatchlist = false
     private var watchlisted = false
@@ -57,6 +62,7 @@ final class DiscoveryRequestSheet: UIViewController, UICollectionViewDelegate {
     deinit {
         loadTask?.cancel()
         posterTask?.cancel()
+        missingTask?.cancel()
         if let accountObserver {
             Task { @MainActor in SeerrAccount.shared.stopObserving(accountObserver) }
         }
@@ -189,6 +195,7 @@ final class DiscoveryRequestSheet: UIViewController, UICollectionViewDelegate {
                 self.failure = nil
                 self.loadPoster()
                 self.applySnapshot()
+                self.loadMissingEpisodes(for: state)
             } catch {
                 guard !Task.isCancelled else { return }
                 self.failure = error.localizedDescription
@@ -229,6 +236,24 @@ final class DiscoveryRequestSheet: UIViewController, UICollectionViewDelegate {
             self.poster = image
             self.reconfigure([.header])
         }
+    }
+
+    /// Looks up which aired episodes the server lacks of the show, so a report names them instead of only the season.
+    private func loadMissingEpisodes(for state: SeerrTitleState) {
+        guard offersReport(state), state.ratingKey != nil else { return }
+        missingTask?.cancel()
+        let api = api
+        missingTask = Task { [weak self] in
+            let episodes = await SeerrTitles.shared.missingEpisodes(of: state, api: api)
+            guard !Task.isCancelled, let self else { return }
+            self.missingEpisodes = episodes
+        }
+    }
+
+    /// Whether the sheet offers Report Missing Episodes: nothing is left to request, yet Seerr has a season only in part,
+    /// which it takes no request for.
+    private func offersReport(_ state: SeerrTitleState) -> Bool {
+        state.canReportMissing(with: permissions) && !state.canRequest(with: permissions) && !state.partlyAvailableSeasons.isEmpty
     }
 
     private func accountChanged() {
@@ -299,6 +324,9 @@ final class DiscoveryRequestSheet: UIViewController, UICollectionViewDelegate {
             }
             if state.ownPendingRequest != nil {
                 decisions.append(.withdraw)
+            }
+            if hasReported || offersReport(state) {
+                decisions.append(.report)
             }
             watchlistRows.append(.watchlistSwitch)
         } else {
@@ -468,6 +496,29 @@ final class DiscoveryRequestSheet: UIViewController, UICollectionViewDelegate {
             cell.accessibilityIdentifier = "discover.request.withdraw"
             cell.accessibilityTraits = .button
         }
+        let report = UICollectionView.CellRegistration<UICollectionViewListCell, Row> { [weak self] cell, _, _ in
+            guard let self else { return }
+            let title = self.hasReported ? SeerrCopy.reported : self.isReporting ? SeerrCopy.reporting : SeerrCopy.reportMissing
+            var configuration = IconRowContentConfiguration(
+                symbol: self.hasReported ? "checkmark.circle" : "exclamationmark.bubble",
+                symbolColor: .white,
+                iconTint: DiscoveryPalette.accent,
+                title: title,
+                subtitle: self.hasReported ? nil : SeerrCopy.missingNote
+            )
+            configuration.subtitleLines = 0
+            configuration.exposesToAccessibility = false
+            cell.contentConfiguration = configuration
+            cell.applyThemedBackground()
+            cell.accessories = self.isReporting
+                ? [.customView(configuration: .init(customView: Self.spinner(), placement: .trailing()))]
+                : []
+            cell.isAccessibilityElement = true
+            cell.accessibilityLabel = title
+            cell.accessibilityHint = self.hasReported ? nil : SeerrCopy.missingNote
+            cell.accessibilityTraits = self.hasReported ? .staticText : self.isReporting ? [.button, .notEnabled] : .button
+            cell.accessibilityIdentifier = "discover.request.report"
+        }
         let watchlistSwitch = UICollectionView.CellRegistration<UICollectionViewListCell, Row> { [weak self] cell, _, _ in
             guard let self else { return }
             var configuration = IconRowContentConfiguration(
@@ -538,6 +589,8 @@ final class DiscoveryRequestSheet: UIViewController, UICollectionViewDelegate {
                 return collectionView.dequeueConfiguredReusableCell(using: request, for: indexPath, item: row)
             case .withdraw:
                 return collectionView.dequeueConfiguredReusableCell(using: withdraw, for: indexPath, item: row)
+            case .report:
+                return collectionView.dequeueConfiguredReusableCell(using: report, for: indexPath, item: row)
             case .watchlistSwitch:
                 return collectionView.dequeueConfiguredReusableCell(using: watchlistSwitch, for: indexPath, item: row)
             case .watchlistButton:
@@ -635,6 +688,8 @@ final class DiscoveryRequestSheet: UIViewController, UICollectionViewDelegate {
             return canSubmit
         case .withdraw:
             return !isWorking && state?.ownPendingRequest != nil
+        case .report:
+            return !isReporting && !hasReported
         case .retry:
             return true
         case .watchlistButton:
@@ -657,6 +712,8 @@ final class DiscoveryRequestSheet: UIViewController, UICollectionViewDelegate {
             submit()
         case .withdraw:
             withdraw()
+        case .report:
+            reportMissing()
         case .retry:
             load(refresh: true)
         case .watchlistButton:
@@ -764,6 +821,31 @@ final class DiscoveryRequestSheet: UIViewController, UICollectionViewDelegate {
                 self.presentSimpleAlert(title: DiscoveryCopy.requestFailed, message: error.localizedDescription)
             }
             self.isWorking = false
+            self.applySnapshot()
+        }
+    }
+
+    /// Files a Seerr issue for each season Seerr has only in part, naming the aired episodes the server lacks when they
+    /// are known.
+    private func reportMissing() {
+        guard let state, !isReporting, !hasReported, offersReport(state) else { return }
+        let partly = Set(state.partlyAvailableSeasons)
+        let episodes = missingEpisodes.filter { partly.contains($0.season) }
+        isReporting = true
+        reconfigure([.report])
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                try await SeerrTitles.shared.reportMissing(state, episodes: episodes)
+                self.hasReported = true
+                Haptics.success()
+                self.showToast(SeerrCopy.reported, symbol: "checkmark")
+                NotificationCenter.default.post(name: .seerrRequestsChanged, object: nil)
+            } catch {
+                Haptics.error()
+                self.presentSimpleAlert(title: DiscoveryCopy.requestFailed, message: error.localizedDescription)
+            }
+            self.isReporting = false
             self.applySnapshot()
         }
     }
