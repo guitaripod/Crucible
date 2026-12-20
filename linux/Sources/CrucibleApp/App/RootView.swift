@@ -34,6 +34,7 @@ final class RootView: View, WindowRestoration.Restorable {
     private var currentID = "home"
     private let libraryLayout: LibraryTabLayout
     private var notificationObservers: [NSObjectProtocol] = []
+    private var plexObserver: UUID?
 
     init(payload: LaunchPayload) {
         self.payload = payload
@@ -65,6 +66,7 @@ final class RootView: View, WindowRestoration.Restorable {
 
     isolated deinit {
         for observer in notificationObservers { NotificationCenter.default.removeObserver(observer) }
+        if let plexObserver { PlexServerWatch.shared.removeObserver(plexObserver) }
     }
 
     /// Keeps the YouTube destination's badge on the tab bar and the sidebar in step with the inbox, and checks the feeds
@@ -134,7 +136,7 @@ final class RootView: View, WindowRestoration.Restorable {
     }
 
     /// The sidebar's destinations by section: Home and Search, the libraries, Live TV, YouTube with its places, You with
-    /// its pages, and the paired Crucible Server with Library Research.
+    /// its pages, the Plex server with how it is, and the paired Crucible Server with Library Research.
     private func sidebarSections() -> [SidebarView.Section] {
         var libraries: [SidebarView.Item] = []
         for directory in allLibraries {
@@ -162,6 +164,9 @@ final class RootView: View, WindowRestoration.Restorable {
             sections.append(.init(title: String(localized: "Web", comment: "Sidebar section holding video from the web"),
                                   items: [.init(id: Self.webID, title: WebCopy.destination, symbol: "play.rectangle", tint: Brand.youtube)] + places))
         }
+        sections.append(.init(title: PlexServerCopy.section, items: [
+            .init(id: Self.plexServerID, title: PlexServerCard(PlexServerWatch.shared.status).title, symbol: "server.rack", tint: Brand.plex),
+        ], id: Self.plexServerID))
         sections.append(.init(title: String(localized: "You"), items: [.init(id: "you", title: String(localized: "Profile & Settings", comment: "Sidebar row that opens the You page"), symbol: "person.crop.circle")]
             + YouShortcut.allCases.map { .init(id: $0.identifier, title: $0.title, symbol: Symbol($0.symbol), level: 1) }, id: "you"))
         if let server = CompanionStore.current() {
@@ -181,7 +186,9 @@ final class RootView: View, WindowRestoration.Restorable {
             MainActor.assumeIsolated { self?.applySidebarSections() }
         })
         _ = SeerrAccount.shared.observe { [weak self] in self?.applySidebarSections() }
+        plexObserver = PlexServerWatch.shared.addObserver { [weak self] _ in self?.showPlexServer() }
         installSidebarFooter()
+        showPlexServer()
     }
 
     /// Lists the sections again (a pairing came or went), numbering the destinations Ctrl with a number opens.
@@ -225,8 +232,24 @@ final class RootView: View, WindowRestoration.Restorable {
         addSubview(sidebar)
     }
 
+    /// The Plex server's row: its name, and under it what matters most now with a dot for whether it answers. The column is
+    /// too narrow for the card's tallies, which its dashboard shows.
+    private func showPlexServer() {
+        let card = PlexServerCard(PlexServerWatch.shared.status)
+        if sidebar.sections.flatMap(\.items).first(where: { $0.id == Self.plexServerID })?.title != card.title { applySidebarSections() }
+        let health: SidebarView.Health = switch card.health {
+        case .asking: .asking
+        case .ready: .good
+        case .trouble: .trouble
+        }
+        sidebar.setStatus(.init(line: card.status, health: health), for: Self.plexServerID)
+    }
+
     private static let sidebarCollapsedKey = "linux.sidebarCollapsed"
     private static let sidebarFoldedKey = "linux.sidebarFoldedSections"
+
+    /// The Plex server's dashboard for its owner, or Server & Connection for anyone else, among the destinations.
+    static let plexServerID = SidebarOutline.Destination.plexServer.identifier
 
     /// The paired Crucible Server's overview and its Library Research among the destinations.
     static let serverID = "crucibleServer"
@@ -320,6 +343,8 @@ final class RootView: View, WindowRestoration.Restorable {
             screen = SeerrRequestsScreen(api: payload.api)
         } else if let shortcut = YouShortcut(identifier: id) {
             screen = shortcut.makeScreen(api: payload.api)
+        } else if id == Self.plexServerID {
+            screen = ServerOwnership.isOwner() ? ServerDashboardScreen(api: payload.api) : ServerConnectionScreen()
         } else if id == Self.serverID {
             screen = CrucibleServerScreen()
         } else if id == Self.serverSportsID, let client = PreviouslyOnRequest.client() {

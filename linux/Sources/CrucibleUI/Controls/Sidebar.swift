@@ -34,6 +34,23 @@ public final class SidebarView: View {
         }
     }
 
+    /// How a destination that stands for something running is doing, as the dot on its mark shows it.
+    public enum Health: Equatable, Sendable {
+        case asking, good, trouble
+    }
+
+    /// A line under a destination's title and a dot on its mark, for one that stands for something running: the Plex
+    /// server answering, scanning or waiting on an update.
+    public struct Status: Equatable, Sendable {
+        public var line: String
+        public var health: Health
+
+        public init(line: String, health: Health) {
+            self.line = line
+            self.health = health
+        }
+    }
+
     public struct Section: Equatable {
         public var title: String?
         public var items: [Item]
@@ -104,6 +121,7 @@ public final class SidebarView: View {
     /// Whether the selected row is to be scrolled into view once the rows have their places.
     private var revealsSelection = false
     private var badges: [String: Int] = [:]
+    private var statuses: [String: Status] = [:]
 
     public override init(frame: Rect = .zero) {
         super.init(frame: frame)
@@ -152,6 +170,15 @@ public final class SidebarView: View {
         updateHeadingBadges()
     }
 
+    /// Puts a status under a destination's title, or takes it away with nil; a row grows to hold its line.
+    public func setStatus(_ status: Status?, for id: String) {
+        guard statuses[id] != status else { return }
+        let grows = (statuses[id] == nil) != (status == nil)
+        if let status { statuses[id] = status } else { statuses.removeValue(forKey: id) }
+        rows.first { $0.item.id == id }?.status = status
+        if grows { setNeedsLayout() }
+    }
+
     /// Folds or unfolds the section `id` and tells the app.
     public func toggleSection(_ id: String) {
         if collapsedSections.contains(id) { collapsedSections.remove(id) } else { collapsedSections.insert(id) }
@@ -177,6 +204,7 @@ public final class SidebarView: View {
             row.isCollapsed = isCollapsed
             row.isSelected = item.id == selectedID
             row.badge = badges[item.id]
+            row.status = statuses[item.id]
             row.onPress = { [weak self, weak row] in
                 guard let self, let row else { return }
                 self.onSelect?(row.item, row.frameInWindow)
@@ -234,7 +262,7 @@ public final class SidebarView: View {
                     rowIndex += 1
                     continue
                 }
-                let height = item.level > 0 ? metrics.tv(64) : rowHeight
+                let height = item.level > 0 ? metrics.tv(64) : (rows[rowIndex].status != nil && !isCollapsed ? metrics.tv(100) : rowHeight)
                 rows[rowIndex].frame = Rect(x: pad, y: y, width: bounds.width - pad * 2, height: height)
                 if item.level > 0, !isCollapsed {
                     branchTop = branchTop ?? y
@@ -422,6 +450,7 @@ final class SidebarRow: View {
     var isSelected = false { didSet { if isSelected != oldValue { setNeedsDisplay() } } }
     var isCollapsed = false { didSet { if isCollapsed != oldValue { setNeedsDisplay() } } }
     var badge: Int? { didSet { if badge != oldValue { setNeedsDisplay() } } }
+    var status: SidebarView.Status? { didSet { if status != oldValue { setNeedsDisplay() } } }
     private var hover = Animated(0)
     private var pressed = false
     private lazy var art = ArtworkSlot(owner: self)
@@ -451,12 +480,15 @@ final class SidebarRow: View {
 
     override var canBecomeFocused: Bool { true }
     override var accessibilityLabel: String? { item.title }
-    override var accessibilityValue: String? { badge.map { String($0) } }
+    override var accessibilityValue: String? { status?.line ?? badge.map { String($0) } }
     override var accessibilityRole: AccessibilityRole { .tab }
     override var accessibilityIsSelected: Bool? { isSelected }
 
     override func tooltip(at point: Point) -> String? {
-        if isCollapsed { return item.shortcut.map { "\(item.title) (\($0))" } ?? item.title }
+        if isCollapsed {
+            let named = [item.title, status?.line].compactMap { $0 }.joined(separator: " · ")
+            return item.shortcut.map { "\(named) (\($0))" } ?? named
+        }
         return item.shortcut.map { "\(item.title) (\($0))" }
     }
 
@@ -522,6 +554,7 @@ final class SidebarRow: View {
             context.symbol(item.symbol, in: Rect(x: symbolX, y: bounds.midY - side / 2, width: side, height: side),
                            color: item.tint ?? (isSelected ? palette.accentText : palette.label))
         }
+        if let status { drawHealth(status.health, symbolX: symbolX, side: side, in: &context) }
         guard !isCollapsed else {
             if let badge, badge > 0 {
                 let dot = metrics.tv(20)
@@ -534,10 +567,35 @@ final class SidebarRow: View {
         let x = symbolX + side + metrics.tv(20)
         let title = TextLayout(item.title, font: isSelected ? theme.type.cardTitle : (isChild ? theme.type.callout : theme.type.body), maxWidth: bounds.width - x - metrics.tv(12) - badgeRoom,
                                maxLines: 1, scale: scale)
-        context.text(title, at: Point(x: x, y: ((bounds.height - title.size.height) / 2 * scale).rounded() / scale), color: isSelected ? palette.label : palette.label)
+        if let status {
+            let line = TextLayout(status.line, font: theme.type.footnote, maxWidth: bounds.width - x - metrics.tv(12) - badgeRoom, maxLines: 1, scale: scale)
+            let gap = metrics.tv(2)
+            let top = ((bounds.height - title.size.height - gap - line.size.height) / 2 * scale).rounded() / scale
+            context.text(title, at: Point(x: x, y: top), color: palette.label)
+            context.text(line, at: Point(x: x, y: top + title.size.height + gap), color: status.health == .trouble ? palette.destructive : palette.labelSecondary)
+        } else {
+            context.text(title, at: Point(x: x, y: ((bounds.height - title.size.height) / 2 * scale).rounded() / scale), color: palette.label)
+        }
         if let badge, badge > 0 {
             drawBadge(badge > 99 ? "99+" : String(badge), in: &context)
         }
+    }
+
+    /// The dot at the mark's lower corner, ringed in the canvas so it reads on the symbol: green while it answers, red while
+    /// it does not, grey while it is being asked.
+    private func drawHealth(_ health: SidebarView.Health, symbolX: Float, side: Float, in context: inout DrawContext) {
+        let metrics = Theme.current.metrics
+        let palette = Theme.current.palette
+        let dot = metrics.tv(14)
+        let ring = dot + metrics.tv(6)
+        let center = Point(x: symbolX + side - dot * 0.3, y: bounds.midY + side / 2 - dot * 0.3)
+        let color = switch health {
+        case .asking: palette.labelTertiary
+        case .good: palette.statusOK
+        case .trouble: palette.destructive
+        }
+        context.fill(Rect(x: center.x - ring / 2, y: center.y - ring / 2, width: ring, height: ring), radius: ring / 2, color: palette.canvas)
+        context.fill(Rect(x: center.x - dot / 2, y: center.y - dot / 2, width: dot, height: dot), radius: dot / 2, color: color)
     }
 
     private var badgeWidth: Float {

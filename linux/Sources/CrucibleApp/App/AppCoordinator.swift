@@ -152,6 +152,7 @@ final class AppCoordinator: WindowDelegate {
             handler = { url in Task { @MainActor in Artwork.pipeline = PlexArtworkPipeline(baseURL: url) } }
         }
         ServerRouteMonitor.shared.mainAppReady()
+        PlexServerWatch.shared.attach(api: payload.api)
         self.payload = payload
         root = main
         install(main)
