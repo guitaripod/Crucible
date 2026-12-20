@@ -41,6 +41,8 @@ final class TabBarController: UITabBarController {
     nonisolated(unsafe) private var liveObserver: NSObjectProtocol?
     nonisolated(unsafe) private var companionObserver: NSObjectProtocol?
     private var serverGroup: AnyObject?
+    var plexServerTab: AnyObject?
+    var plexServerObserver: UUID?
     private lazy var liveNavigation = ContentNavigationController(rootViewController: LiveTVViewController(context: LiveTVGuide.Context(payload: payload), api: api))
     private lazy var discoverNavigation = ContentNavigationController(rootViewController: DiscoveryViewController(api: api))
     /// The window's player and the bar above the tab bar it shrinks into.
@@ -74,6 +76,7 @@ final class TabBarController: UITabBarController {
         }
         if let liveObserver { NotificationCenter.default.removeObserver(liveObserver) }
         if let companionObserver { NotificationCenter.default.removeObserver(companionObserver) }
+        if let plexServerObserver { Task { @MainActor in PlexServerWatch.shared.removeObserver(plexServerObserver) } }
     }
 
     override func viewDidLoad() {
@@ -329,7 +332,7 @@ final class TabBarController: UITabBarController {
     }
 
     private static let youGroupIdentifier = "you.section"
-    private static let serverGroupIdentifier = "crucibleServer.section"
+    static let serverGroupIdentifier = "crucibleServer.section"
     private static let serverIdentifier = "crucibleServer"
     private static let serverSportsIdentifier = "crucibleServer.sports"
 
@@ -360,6 +363,7 @@ final class TabBarController: UITabBarController {
         mode = showsTabSidebar ? .tabSidebar : .automatic
         updateLiveTab()
         updateDownloadsTab()
+        updatePlexServerTab()
         updateServerGroup()
     }
 
@@ -585,6 +589,7 @@ final class TabBarController: UITabBarController {
         case .library(let id): showLibrary(id)
         case .you(let shortcut): front.pushViewController(shortcut.makeScreen(api: api), animated: true)
         case .settings: front.pushViewController(SettingsViewController(api: api), animated: true)
+        case .plexServer: front.pushViewController(plexServerScreen(), animated: true)
         case .server: front.pushViewController(CompanionViewController.entry(), animated: true)
         case .serverSetup: front.pushViewController(CompanionViewController.invited(), animated: true)
         case .research:

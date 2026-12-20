@@ -30,6 +30,7 @@ final class CrucibleSidebar: NSObject {
     private var findingPosters: Task<Void, Never>?
     private var proObserver: ProObservation?
     nonisolated(unsafe) private var companionObserver: (any NSObjectProtocol)?
+    nonisolated(unsafe) private var plexObserver: UUID?
 
     init(host: TabBarController, home: UINavigationController, libraries: [LibrarySection]) {
         self.host = host
@@ -40,6 +41,7 @@ final class CrucibleSidebar: NSObject {
 
     deinit {
         if let companionObserver { NotificationCenter.default.removeObserver(companionObserver) }
+        if let plexObserver { Task { @MainActor in PlexServerWatch.shared.removeObserver(plexObserver) } }
     }
 
     /// Where Crucible's own sidebar kept what it remembered, so nobody sees the first look twice or loses a fold.
@@ -53,8 +55,8 @@ final class CrucibleSidebar: NSObject {
         )
     }
 
-    /// Fills `sidebar` from now on, and reloads it when what its rows show changes while it is shut: Pro coming or
-    /// going, and Crucible Server being paired or unpaired.
+    /// Fills `sidebar` from now on, and reloads it when what its rows show changes: Pro coming or going, Crucible Server
+    /// being paired or unpaired, and the Plex server going away, coming back, working or waiting on an update.
     func fill(_ sidebar: MidgarSidebar) {
         self.sidebar = sidebar
         sidebar.delegate = self
@@ -66,6 +68,7 @@ final class CrucibleSidebar: NSObject {
                 self?.sidebar?.reload()
             }
         }
+        plexObserver = PlexServerWatch.shared.addObserver { [weak sidebar] _ in sidebar?.reload() }
     }
 
     /// A fresh install has not found the sidebar yet.
@@ -158,6 +161,7 @@ extension CrucibleSidebar: MidgarSidebarDelegate {
             libraries: libraries,
             showsLiveTV: LiveTVPreferences.showsDestination,
             showsRequests: SeerrAccount.shared.isConnected,
+            plexServer: PlexServerCard(PlexServerWatch.shared.status),
             server: server,
             activeDownloads: DownloadManager.shared.items.filter { $0.state != .completed && $0.state != .failed }.count,
             newOnWatchlist: WatchlistReleases.shared.releases().count,
@@ -300,6 +304,13 @@ extension CrucibleSidebar: MidgarSidebarDelegate {
                 action: ServerCardCopy.invitationAction, spokenLabel: ServerCardCopy.setUp
             )
             return MidgarSidebarItem(id: id, kind: .offer(offer), access: access)
+        case (.plexServer, _):
+            guard let card = outline.plexServer else { break }
+            let status = MidgarSidebarStatus(
+                symbol: "server.rack", health: Self.health(card.health), title: card.title, status: card.status,
+                isAlarming: card.isAlarming, tallies: card.tallies, spokenLabel: card.spokenLabel
+            )
+            return MidgarSidebarItem(id: id, kind: .status(status), access: access)
         case (.server, .paired(let card)):
             let status = MidgarSidebarStatus(
                 symbol: "server.rack", health: Self.health(card.health), title: card.name.isEmpty ? CompanionCopy.title : card.name,
