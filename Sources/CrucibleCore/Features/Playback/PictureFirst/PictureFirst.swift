@@ -42,7 +42,7 @@ package enum PictureFirst {
             case .touch:
                 return String(localized: "Slide to scrub · Double-tap a side to skip · Touch and hold for the menu", comment: "Picture First hint on iPhone and iPad")
             case .remote:
-                return String(localized: "Swipe the clickpad to scrub · Click a side to skip · Swipe down for the controls", comment: "Picture First hint on Apple TV")
+                return String(localized: "Pause, then swipe the clickpad to scrub · Click a side to skip · Swipe down for the controls", comment: "Picture First hint on Apple TV")
             case .desk:
                 return String(localized: "Scroll or drag to scrub · Arrows skip · Right-click for the menu", comment: "Picture First hint on the Linux desktop")
             case .pad:

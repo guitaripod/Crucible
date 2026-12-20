@@ -9,11 +9,12 @@ import UIKit
 /// Picture First on Apple TV: the system player runs with no controls of its own, and the Siri Remote moves through the title
 /// with nothing over the picture but the hairline and the time while it does (`PictureFirstStage`).
 ///
-/// A swipe across the clickpad glides through the title, finer when slow and coarser when fast, with the picture as the
-/// preview; another swipe soon after carries on the same scrub, and it lands a moment after the thumb lifts, at once on a
-/// click, or goes back to where it began on Menu. A thumb circling the clickpad's ring turns it like a jog wheel. A click on
+/// While the title is paused, a swipe across the clickpad glides through it, finer when slow and coarser when fast, with the
+/// picture as the preview; a thumb resting or brushing the clickpad moves nothing until it has travelled a deliberate
+/// distance, and while the title plays a swipe scrubs nothing at all. Another swipe soon after carries on the same scrub, and
+/// it lands a moment after the thumb lifts, at once on a click, or goes back to where it began on Menu. A thumb circling the clickpad's ring turns it like a jog wheel. A click on
 /// the left or right skips, a click in the middle or Play/Pause plays and pauses, and holding a side runs or jumps as
-/// Settings says. A swipe down (or a click at the bottom) brings back the system's controls, with every menu, until they
+/// Settings says. A long swipe down (or a click at the bottom) brings back the system's controls, with every menu, until they
 /// hide again. A skip the title offers (Skip Intro) waits quietly in the corner for a click, and Menu outside a scrub closes
 /// the player.
 @MainActor
@@ -27,6 +28,10 @@ final class TVPictureFirst: NSObject, UIGestureRecognizerDelegate {
     private var lastTranslation: CGPoint = .zero
     private var lastMove: CFTimeInterval = 0
     private var swipeIsScrub = false
+    /// Where the thumb was when the swipe began, for the travel it must make before it scrubs or calls the controls.
+    private var swipeStart: CGPoint = .zero
+    /// Whether the swipe under way may still turn into a scrub or a call for the controls.
+    private var swipeUndecided = false
     private var landTask: Task<Void, Never>?
     private var offer: (() -> Void)?
     private var controlsShown = false
@@ -44,8 +49,13 @@ final class TVPictureFirst: NSObject, UIGestureRecognizerDelegate {
     private static let landDelay: Duration = .milliseconds(700)
     /// How far round the ring a thumb goes before the ring, not the swipe, moves the scrub.
     private static let jogTakeover = 0.4
-    /// The clickpad's swipes are measured in the screen's points; this many make a swipe right across the clickpad.
-    private static let clickpadWidth = 1100.0
+    /// The clickpad's swipes are measured in the screen's points; this many cross the picture once, about two swipes right
+    /// across the clickpad, so a short swipe moves a few seconds rather than a minute.
+    private static let clickpadWidth = 2400.0
+    /// How far across the clickpad a thumb travels before a swipe scrubs: a thumb resting or brushing it moves nothing.
+    private static let scrubDeadZone = 110.0
+    /// How far down the clickpad a swipe travels, mostly straight down, before the system's controls come.
+    private static let controlsSwipe = 320.0
     /// The bottom of the screen a television may crop, which the readout stays above.
     private static let overscan: CGFloat = 60
 
@@ -238,26 +248,23 @@ final class TVPictureFirst: NSObject, UIGestureRecognizerDelegate {
         !controlsShown && coordinator?.isUpNextCardVisible == false
     }
 
+    /// Whether the title stands paused, the only time a swipe scrubs; buffering counts as playing.
+    private var isPaused: Bool {
+        guard let player = coordinator?.session?.player else { return false }
+        return player.rate == 0 && player.timeControlStatus != .waitingToPlayAtSpecifiedRate
+    }
+
     @objc private func swiped(_ pan: UIPanGestureRecognizer) {
         let translation = pan.translation(in: pan.view)
         switch pan.state {
         case .began:
-            swipeIsScrub = abs(translation.x) >= abs(translation.y) || isScrubbing || ringTouched
-            guard swipeIsScrub else {
-                if translation.y > 0 { showControls() }
-                return
-            }
+            swipeStart = translation
+            swipeIsScrub = false
+            swipeUndecided = true
             landTask?.cancel()
             landTask = nil
-            if !isScrubbing {
-                coordinator?.viewerActed()
-                stage.beginScrub()
-            }
-            lastTranslation = translation
-            lastMove = CACurrentMediaTime()
-            jogTurns = 0
-            jogDrives = false
         case .changed:
+            if swipeUndecided { decideSwipe(at: translation) }
             guard swipeIsScrub, !jogDrives else { return }
             let now = CACurrentMediaTime()
             let points = Double(translation.x - lastTranslation.x) * stage.scrubWidth / Self.clickpadWidth
@@ -265,12 +272,38 @@ final class TVPictureFirst: NSObject, UIGestureRecognizerDelegate {
             stage.moveScrub(by: points, over: now - lastMove)
             lastMove = now
         case .ended, .cancelled, .failed:
-            guard swipeIsScrub else { return }
+            swipeUndecided = false
+            guard swipeIsScrub || isScrubbing else { return }
             swipeIsScrub = false
             landSoon()
         default:
             break
         }
+    }
+
+    /// Settles what a swipe is once it has gone far enough: a long one straight down calls the controls, and one across (or
+    /// round the ring) scrubs while the title is paused or a scrub is under way. Until then the thumb moves nothing.
+    private func decideSwipe(at translation: CGPoint) {
+        let across = Double(translation.x - swipeStart.x)
+        let down = Double(translation.y - swipeStart.y)
+        if down >= Self.controlsSwipe, down > abs(across) * 2 {
+            swipeUndecided = false
+            showControls()
+            return
+        }
+        guard isScrubbing || isPaused else { return }
+        let turnsRing = ringTouched && hypot(across, down) >= Self.scrubDeadZone && abs(across) >= Self.scrubDeadZone / 2
+        guard abs(across) >= Self.scrubDeadZone || turnsRing else { return }
+        swipeUndecided = false
+        swipeIsScrub = true
+        if !isScrubbing {
+            coordinator?.viewerActed()
+            stage.beginScrub()
+        }
+        lastTranslation = translation
+        lastMove = CACurrentMediaTime()
+        jogTurns = 0
+        jogDrives = false
     }
 
     /// The thumb lifted: the scrub lands in a moment, unless another swipe carries it on first.

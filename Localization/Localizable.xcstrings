@@ -161544,6 +161544,101 @@
         }
       }
     },
+    "Pause, then swipe the clickpad to scrub · Click a side to skip · Swipe down for the controls" : {
+      "comment" : "Picture First hint on Apple TV",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sæt på pause, og stryg på clickpadden for at søge · Klik på en side for at springe over · Stryg nedad for betjeningen"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausieren und mit dem Clickpad wischen zum Spulen · Auf eine Seite klicken zum Springen · Nach unten wischen für die Steuerung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausa y desliza el clickpad para avanzar · Haz clic en un lado para saltar · Desliza hacia abajo para los controles"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pysäytä ja pyyhkäise clickpadilla hakeaksesi · Napsauta reunaa hypätäksesi · Pyyhkäise alas ohjaimiin"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettez en pause, puis glissez sur le clickpad pour parcourir · Cliquez sur un côté pour sauter · Glissez vers le bas pour les commandes"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerðu hlé og strjúktu á smellupúðanum til að fletta · Smelltu á hlið til að sleppa · Strjúktu niður fyrir stýringuna"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metti in pausa e scorri il clickpad per cercare · Clicca su un lato per saltare · Scorri verso il basso per i comandi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一時停止してクリックパッドをスワイプで移動 · 左右をクリックでスキップ · 下にスワイプで操作"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "일시 정지 후 클릭패드를 밀어서 탐색 · 양쪽 가장자리를 클릭하여 건너뛰기 · 아래로 밀어서 조작"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sett på pause og sveip på clickpaden for å søke · Klikk på en side for å hoppe · Sveip ned for kontrollene"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wstrzymaj i przesuń po clickpadzie, by przewijać · Kliknij bok, by pominąć · Przesuń w dół, by pokazać sterowanie"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause e deslize no clickpad para navegar · Clique em um lado para pular · Deslize para baixo para os controles"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausa och svep på clickpaden för att söka · Klicka på en sida för att hoppa · Svep nedåt för kontrollerna"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂停后在触控板上滑动以拖动进度 · 点击两侧跳转 · 向下滑动显示控制"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暫停後在觸控板上滑動來快進快退 · 點按兩側跳轉 · 向下滑動顯示控制"
+          }
+        }
+      }
+    },
     "Paused" : {
       "localizations" : {
         "da" : {
@@ -226435,101 +226530,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "左右滑動選擇，按下即可評分"
-          }
-        }
-      }
-    },
-    "Swipe the clickpad to scrub · Click a side to skip · Swipe down for the controls" : {
-      "comment" : "Picture First hint on Apple TV",
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stryg på clickpadden for at søge · Klik på en side for at springe over · Stryg nedad for betjeningen"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mit dem Clickpad wischen zum Spulen · Auf eine Seite klicken zum Springen · Nach unten wischen für die Steuerung"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desliza el clickpad para avanzar · Haz clic en un lado para saltar · Desliza hacia abajo para los controles"
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pyyhkäise clickpadilla hakeaksesi · Napsauta reunaa hypätäksesi · Pyyhkäise alas ohjaimiin"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Glissez sur le clickpad pour parcourir · Cliquez sur un côté pour sauter · Glissez vers le bas pour les commandes"
-          }
-        },
-        "is" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Strjúktu á smellupúðanum til að fletta · Smelltu á hlið til að sleppa · Strjúktu niður fyrir stýringuna"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scorri il clickpad per cercare · Clicca su un lato per saltare · Scorri verso il basso per i comandi"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "クリックパッドをスワイプして移動 · 左右をクリックでスキップ · 下にスワイプで操作"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "클릭패드를 밀어서 탐색 · 양쪽 가장자리를 클릭하여 건너뛰기 · 아래로 밀어서 조작"
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sveip på clickpaden for å søke · Klikk på en side for å hoppe · Sveip ned for kontrollene"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Przesuń po clickpadzie, by przewijać · Kliknij bok, by pominąć · Przesuń w dół, by pokazać sterowanie"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deslize no clickpad para navegar · Clique em um lado para pular · Deslize para baixo para os controles"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Svep på clickpaden för att söka · Klicka på en sida för att hoppa · Svep nedåt för kontrollerna"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在触控板上滑动以拖动进度 · 点击两侧跳转 · 向下滑动显示控制"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在觸控板上滑動來快進快退 · 點按兩側跳轉 · 向下滑動顯示控制"
           }
         }
       }
