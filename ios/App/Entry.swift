@@ -1,6 +1,7 @@
 import CrucibleCore
 import CrucibleDemo
 import CrucibleStore
+import MidgarUI
 import UIKit
 
 @main
@@ -9,6 +10,7 @@ enum Entry {
     static func main() {
         CrucibleLog.configure()
         if MidgarProAccess.reachesMidgarServices {
+            MidgarCrashReplyBanner.install()
             MidgarServices.live().install()
             MidgarProAccess.installPlaybackOffer(firstOfferAfter: 3, laterOfferEvery: 5)
             MidgarProAccess.installReviewMoments()
