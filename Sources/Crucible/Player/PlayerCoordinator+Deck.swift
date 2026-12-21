@@ -185,11 +185,7 @@ extension PlayerCoordinator {
     func menu(for control: PlayerDeckControl) -> UIMenu? {
         switch control {
         case .subtitles:
-            guard let stream = session.stream, !stream.subtitles.isEmpty else { return nil }
-            let options = PlaybackTrackMenu.subtitleOptions(stream.subtitles, selectedId: session.selectedSubtitleId)
-            return PlayerTrackMenu.menu(title: String(localized: "Subtitles"), symbol: "captions.bubble", options: options) { [weak self] id in
-                self?.selectStreams(subtitleId: id, audioId: self?.session.selectedAudioStreamId)
-            }
+            return subtitlesMenu()
         case .audio:
             guard let stream = session.stream, stream.audioTracks.count > 1 else { return nil }
             let options = PlaybackTrackMenu.audioOptions(stream.audioTracks, selectedId: session.selectedAudioStreamId)

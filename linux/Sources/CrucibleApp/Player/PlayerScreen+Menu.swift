@@ -195,6 +195,7 @@ extension PlayerScreen {
                     self?.choose(track: option.id, audio: false)
                 })
             }
+            if let make = makeSubtitlesEntry() { entries.append(make) }
             entries.append(.separator)
         }
         entries.append(.stepper(ContextMenuView.Stepper(String(localized: "Sync", comment: "Player menu: audio or subtitle delay"),

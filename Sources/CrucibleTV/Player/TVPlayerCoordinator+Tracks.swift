@@ -23,11 +23,13 @@ extension TVPlayerCoordinator {
                 self?.selectStreams(subtitleId: session.selectedSubtitleId, audioId: id)
             })
         }
-        if !stream.subtitles.isEmpty {
+        let offers = SubtitleMaking.shared.canOffer
+        if !stream.subtitles.isEmpty || offers {
             let options = PlaybackTrackMenu.subtitleOptions(stream.subtitles, selectedId: session.selectedSubtitleId)
-            menus.append(menu(title: String(localized: "Subtitles"), symbol: "captions.bubble", options: options) { [weak self] id in
+            let tracks = menu(title: String(localized: "Subtitles"), symbol: "captions.bubble", options: options) { [weak self] id in
                 self?.selectStreams(subtitleId: id, audioId: session.selectedAudioStreamId)
-            })
+            }
+            menus.append(offers ? tracks.replacingChildren(tracks.children + [UIMenu(options: .displayInline, children: [makeSubtitlesAction()])]) : tracks)
         }
         menus.append(qualityMenu(for: stream))
         if let rules = titleRulesMenu(session) { menus.append(rules) }
@@ -104,6 +106,40 @@ extension TVPlayerCoordinator {
         session?.setSleepTimer(choice)
         carriedSleepTimer = session?.sleepTimer
         refreshTrackMenus()
+    }
+
+    /// Make Subtitles in the TV's language from the paired Crucible Server, or "Making…" while it works.
+    private func makeSubtitlesAction() -> UIAction {
+        let ratingKey = request.ratingKey
+        guard !SubtitleMaking.shared.isMaking(ratingKey) else {
+            return UIAction(title: SubtitleMakingCopy.making, image: UIImage(systemName: "hourglass"), attributes: .disabled) { _ in }
+        }
+        return UIAction(title: SubtitleMakingCopy.offer, subtitle: SubtitleMakingCopy.offerDetail, image: UIImage(systemName: "captions.bubble.fill")) { [weak self] _ in
+            self?.makeSubtitles(ratingKey: ratingKey)
+        }
+    }
+
+    /// Asks Crucible Server for the subtitles and turns them on once Plex lists them; a failure says why.
+    private func makeSubtitles(ratingKey: String) {
+        Task { [weak self] in
+            do throws(CompanionError) {
+                let made = try await SubtitleMaking.shared.make(ratingKey: ratingKey)
+                guard let self, self.request.ratingKey == ratingKey, let session = self.session else { return }
+                if let id = made.streamId {
+                    self.selectStreams(subtitleId: id, audioId: session.selectedAudioStreamId)
+                }
+            } catch {
+                self?.showSubtitleFailure(SubtitleMakingCopy.failure(error))
+            }
+            self?.refreshTrackMenus()
+        }
+        refreshTrackMenus()
+    }
+
+    private func showSubtitleFailure(_ message: String) {
+        let alert = UIAlertController(title: SubtitleMakingCopy.failedTitle, message: message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .default))
+        topmost(from: rootPresenter ?? playerVC).present(alert, animated: true)
     }
 
     private func menu(

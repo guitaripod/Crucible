@@ -59,7 +59,7 @@ final class PlayerCoordinator: NSObject {
     private var advanceIndicator: AdvanceIndicator?
     var isInPiP = false
     var pipRestoreInProgress = false
-    private weak var presentingVC: UIViewController?
+    weak var presentingVC: UIViewController?
     private weak var windowScene: UIWindowScene?
     private weak var spinnerView: UIActivityIndicatorView?
     private(set) var unattendedEpisodes = 0

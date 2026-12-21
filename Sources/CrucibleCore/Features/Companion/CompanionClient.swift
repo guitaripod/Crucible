@@ -291,6 +291,8 @@ package struct CompanionHello: Decodable, Equatable, Sendable {
     package let plexMachineIdentifier: String?
     /// Whether the server can research sports files; a server from before Sports Research says nothing.
     package let sports: Bool?
+    /// Whether the server makes subtitles on demand; a server from before 0.14.0 says nothing.
+    package var subtitles: Bool? = nil
     /// Where the server answers now, as `host:port` on its home network and tailnet; a server from before 0.6.4 says
     /// nothing.
     package let addresses: [String]?
@@ -717,6 +719,22 @@ package struct CompanionClient: Sendable {
         }
     }
 
+    private struct SubtitlesRequest: Encodable {
+        let item: String
+        let language: String?
+    }
+
+    /// Subtitles for `item` in this device's language, made by the server from the video's own subtitles in another
+    /// language or from its speech, written beside the video and chosen for this person; waits up to about seven
+    /// minutes, as a long film takes a few.
+    package func makeSubtitles(item: String) async throws(CompanionError) -> CompanionSubtitles {
+        let language = Bundle.main.preferredLocalizations.first
+        return try await onFirstHost(timeout: 35) { connection throws(CompanionError) in
+            let started: Started = try await connection.send("POST", "subtitles", body: SubtitlesRequest(item: item, language: language), headers: headers)
+            return try await collect(connection, path: "subtitles/\(started.id)", rounds: 16)
+        }
+    }
+
     /// An answer about `item` from what has been seen up to `playheadMs`.
     package func ask(item: String, playheadMs: Int, finished: [String], question: String) async throws(CompanionError) -> CompanionAnswer {
         let language = Bundle.main.preferredLocalizations.first
@@ -870,8 +888,8 @@ package struct CompanionClient: Sendable {
         }
     }
 
-    private func collect<Result: Decodable & Sendable>(_ connection: Connection, path: String) async throws(CompanionError) -> Result {
-        for _ in 0..<5 {
+    private func collect<Result: Decodable & Sendable>(_ connection: Connection, path: String, rounds: Int = 5) async throws(CompanionError) -> Result {
+        for _ in 0..<rounds {
             let collected: Collected<Result> = try await connection.send("GET", "\(path)?wait=25", body: Nothing?.none, headers: headers)
             switch collected.status {
             case "ready":
