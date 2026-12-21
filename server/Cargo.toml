@@ -1,6 +1,6 @@
 [package]
 name = "crucible-server"
-version = "0.13.0"
+version = "0.14.0"
 edition = "2021"
 license = "GPL-3.0-only"
 description = "The optional companion on the Plex machine: pairs with Crucible on iPhone, iPad and Apple TV, skips what files mark, catches you up with grounded recaps, and researches your sports recordings, all with a model you choose"
@@ -26,7 +26,7 @@ quick-xml = "0.42"
 rand = "0.8"
 rcgen = { version = "0.13", default-features = false, features = ["pem", "ring"] }
 regex = "1"
-reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "multipart", "rustls-tls"] }
 rusqlite = { version = "0.32", features = ["bundled"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 serde = { version = "1", features = ["derive"] }

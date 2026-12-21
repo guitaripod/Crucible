@@ -62,6 +62,8 @@ struct Message {
 /// Tokens a reasoning model may spend thinking before its answer, on top of what the answer needs, at most a quarter
 /// of the window.
 const THINKING_ALLOWANCE: u32 = 4096;
+/// Tokens a turn that is asked to think may spend on it, on top of what the answer needs.
+const DEEP_THINKING_ALLOWANCE: u32 = 16_384;
 /// Tokens kept for the instructions, the synopsis and the roster around the dialogue.
 const PROMPT_RESERVE: u32 = 1800;
 /// Seconds waited before asking again when the endpoint says it is busy and names no wait of its own.
@@ -160,6 +162,11 @@ impl Omitted {
     /// One chat turn asking for a JSON object, with only the fields this endpoint takes. An endpoint that refuses
     /// `max_tokens` is given the limit under its newer name.
     fn request(self, model: &str, system: &str, user: &str, tokens: u32) -> Value {
+        self.turn(model, system, user, tokens, false)
+    }
+
+    /// The same turn with `thinking` passed to the template switch, so a model that reasons may do so first.
+    fn turn(self, model: &str, system: &str, user: &str, tokens: u32, thinking: bool) -> Value {
         let mut body = json!({
             "model": model,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
@@ -172,7 +179,7 @@ impl Omitted {
             body["response_format"] = json!({"type": "json_object"});
         }
         if !self.template_switch {
-            body["chat_template_kwargs"] = json!({"enable_thinking": false});
+            body["chat_template_kwargs"] = json!({"enable_thinking": thinking});
         }
         body
     }
@@ -330,6 +337,14 @@ impl Brain {
     pub async fn ask_json(&self, system: &str, user: &str, max_tokens: u32) -> Result<Value, BrainError> {
         let tokens = max_tokens + self.thinking_allowance();
         let reply = self.post_chat(|omitted| omitted.request(&self.model.name, system, user, tokens)).await?;
+        Self::answer(reply)
+    }
+
+    /// One chat turn the model may think through before it answers, answered as a JSON object: for work where getting
+    /// every line right is worth the seconds, such as translating subtitles.
+    pub async fn ask_json_thinking(&self, system: &str, user: &str, max_tokens: u32) -> Result<Value, BrainError> {
+        let tokens = max_tokens + DEEP_THINKING_ALLOWANCE.min(self.model.context / 4);
+        let reply = self.post_chat(|omitted| omitted.turn(&self.model.name, system, user, tokens, true)).await?;
         Self::answer(reply)
     }
 

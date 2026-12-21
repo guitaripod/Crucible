@@ -60,6 +60,9 @@ pub struct Config {
     /// was put in the config any other way than through that agreement is not used.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model_agreed: Option<String>,
+    /// The Whisper model that listens to a video without subtitles, when not the one the model server lists.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transcriber: Option<TranscriberModel>,
     #[serde(default)]
     pub sports: Sports,
     /// The owner's qBittorrent, when it is not the one this machine answers on without a sign-in, or to turn it off.
@@ -153,6 +156,13 @@ impl Sports {
     }
 }
 
+/// A Whisper model behind an OpenAI-compatible `/audio/transcriptions`, on this machine or the owner's tailnet.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TranscriberModel {
+    pub url: String,
+    pub name: String,
+}
+
 /// Where a folder Plex reports lives on this machine, when the two differ (Plex in Docker, or on Windows).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PathMap {
@@ -182,6 +192,7 @@ impl Config {
             path_map: Vec::new(),
             model: None,
             model_agreed: None,
+            transcriber: None,
             sports: Sports::default(),
             torrents: None,
         }

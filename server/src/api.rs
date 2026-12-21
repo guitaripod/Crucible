@@ -26,6 +26,7 @@ use crate::segments;
 use crate::sharpen;
 use crate::sports::runner::Sports;
 use crate::store::{hash_token, Device, Store};
+use crate::subtitles::Subtitler;
 
 pub const PROTOCOL: u32 = 1;
 const ACCEPTED_FOR: Duration = Duration::from_secs(600);
@@ -42,6 +43,7 @@ pub struct AppState {
     pub jobs: Jobs,
     pub home: Home,
     pub sports: Option<Arc<Sports>>,
+    pub subtitler: Option<Arc<Subtitler>>,
     pub torrents: Arc<crate::torrents::TorrentLink>,
     pub started: i64,
     accepted: Mutex<HashMap<String, Instant>>,
@@ -67,6 +69,7 @@ impl AppState {
             jobs: Jobs::default(),
             home,
             sports: None,
+            subtitler: None,
             torrents: Arc::new(crate::torrents::TorrentLink::new(None, None)),
             started: crate::store::now(),
             accepted: Mutex::new(HashMap::new()),
@@ -137,6 +140,8 @@ pub fn router(state: Shared) -> Router {
         .route("/recaps/{id}", get(collect))
         .route("/questions", post(start_question))
         .route("/questions/{id}", get(collect))
+        .route("/subtitles", post(start_subtitles))
+        .route("/subtitles/{id}", get(collect))
         .route("/sports", get(sports_status).put(sports_settings))
         .route("/sports/run", post(sports_run))
         .route("/sports/checks", post(sports_checks))
@@ -236,6 +241,7 @@ async fn hello(State(state): State<Shared>) -> Json<Value> {
         "fingerprint": state.fingerprint,
         "brain": state.writer.is_some(),
         "sports": state.sports.is_some(),
+        "subtitles": state.subtitler.is_some(),
         "sportsVersion": 4,
         "arrivals": !state.torrents.is_off(),
         "plexMachineIdentifier": state.config.machine_identifier,
@@ -468,6 +474,42 @@ async fn start_recap(State(state): State<Shared>, headers: HeaderMap, Json(body)
         .jobs
         .start(&caller.person, async move { writer.recap(&finished, &token, &language).await.map(|recap| json!(recap)).map_err(|error| error.to_string()) });
     tracing::info!(device = %caller.device.id, job = %id, "recap started");
+    Ok((StatusCode::ACCEPTED, Json(json!({"id": id}))))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SubtitlesRequest {
+    item: String,
+    language: Option<String>,
+    #[serde(default = "selects")]
+    select: bool,
+    #[serde(default)]
+    from_speech: bool,
+}
+
+fn selects() -> bool {
+    true
+}
+
+/// Starts making subtitles for an item in the caller's language (or the one asked for), written beside the video
+/// and chosen for the caller once Plex lists them.
+async fn start_subtitles(State(state): State<Shared>, headers: HeaderMap, Json(body): Json<SubtitlesRequest>) -> Result<(StatusCode, Json<Value>), ApiError> {
+    let caller = caller(&state, &headers).await?;
+    let subtitler = state.subtitler.clone().ok_or_else(|| {
+        ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "no_model", "Crucible Server has no model to translate with.")
+            .hint("Choose one with crucible-server model.")
+    })?;
+    let item = sanitize_key(&body.item).ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "not_found", "Plex has no such item."))?.to_string();
+    if !state.jobs.has_room(&caller.person) {
+        return Err(ApiError::new(StatusCode::TOO_MANY_REQUESTS, "busy", "Something for you is still being made."));
+    }
+    let language = language(&headers, body.language.as_deref());
+    let token = caller.plex_token.clone();
+    let id = state.jobs.start(&caller.person, async move {
+        subtitler.make(&item, &language, &token, body.select, body.from_speech).await.map(|made| json!(made)).map_err(|error| error.to_string())
+    });
+    tracing::info!(device = %caller.device.id, job = %id, "subtitles started");
     Ok((StatusCode::ACCEPTED, Json(json!({"id": id}))))
 }
 

@@ -109,7 +109,7 @@ fn pick_stream(item: &Item, language: &str) -> Option<crate::plex::Stream> {
         .map(|stream| (*stream).clone())
 }
 
-fn iso639_2(language: &str) -> &'static str {
+pub(crate) fn iso639_2(language: &str) -> &'static str {
     match language.split(['-', '_']).next().unwrap_or("en") {
         "de" => "ger",
         "es" => "spa",
@@ -129,7 +129,7 @@ fn iso639_2(language: &str) -> &'static str {
     }
 }
 
-fn language_name(language: &str) -> Option<&'static str> {
+pub(crate) fn language_name(language: &str) -> Option<&'static str> {
     match language {
         "de" | "de-DE" => Some("German"),
         "es" | "es-ES" => Some("Spanish"),

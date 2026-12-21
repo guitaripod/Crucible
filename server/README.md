@@ -13,6 +13,8 @@ TV pairs with it once and then gets:
 - **Library Research**: for the videos in your Other Videos libraries (sports, adult films or anything else), your model
   searches the web, reads the pages about each file and gives it a real title, date, description, people and poster in
   Plex, without touching the files, and all of it can be taken back ([Library Research](#library-research)).
+- **Subtitles in your language**: on demand from the player, translated by your model from the file's own subtitles
+  or, without any, from its speech through a Whisper model, styled to read at a glance ([Subtitles](#subtitles)).
 - **Request downloads**: a title asked for in Seerr shows how its download is going, live, on Crucible's request and
   Discover cards (how far, how fast, when it will be ready, or why it is stuck), read from your qBittorrent
   ([Request downloads](#request-downloads)).
@@ -222,6 +224,36 @@ Torrents are matched to requests by name: the title, then the movie's year or th
 *Spider-Man: Brand New Day* finds `Spider.Man.Brand.New.Day.2026.2160p…`. Crucible only reads qBittorrent, never
 changes it, and torrent names never leave the server: a device asks about the titles on its screen and hears back only
 how each one's download stands.
+
+## Subtitles
+
+A video with subtitles only in another language, or none at all, gets them in yours on demand: in the player's
+Subtitles menu on iPhone, iPad, Apple TV and Linux, choose **Make Subtitles in English** (or your device's language).
+About a minute later they are on, and Plex lists them for every client.
+
+- **From the file's own subtitles** when it has them in another language: the studio's timing and text, read with the
+  speaker labels of a track for the hard of hearing when there is one, so the model knows who says what.
+- **From the speech** when it has none: a Whisper model on your model server (any model whose name says Whisper, or
+  `[transcriber]` in the config) listens to the audio. On llama-swap, whisper.cpp's `whisper-server` with
+  `--inference-path /v1/audio/transcriptions` and its Silero VAD works as is.
+- **Translated by your model** a scene at a time, a few scenes at once, with the show, the episode's synopsis and the
+  cast beside it, then read again line by line against the source to fix who is speaking to whom and idioms taken
+  literally.
+- **Styled to read at a glance**: a heavy sans with a soft dark edge and shadow, two balanced lines of at most 42
+  characters, two speakers on dashed lines, songs in a warm italic, lines the source placed at the top kept there, a
+  second on screen at least where the next line leaves room, and a short fade.
+
+They are written beside the video as `Episode.en.ass`, which Plex reads like any subtitle file, and chosen for the
+person who asked. Make them from the computer with Plex too, by rating key:
+
+```sh
+crucible-server subtitles 22735                    # English
+crucible-server subtitles 22735 --language fi      # Finnish
+crucible-server subtitles 22735 --from-speech      # listen even when the file has subtitles
+```
+
+With Optimus Crime on an RTX PRO 6000 a 24-minute episode takes about 80 seconds. A file the server did not write is
+never replaced.
 
 ## How it keeps you safe
 

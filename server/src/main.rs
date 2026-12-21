@@ -3,11 +3,14 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand, ValueEnum};
 
+use crucible_server::brain::Brain;
 use crucible_server::config::{Config, Policy};
 use crucible_server::dialogue;
 use crucible_server::paths::Paths;
+use crucible_server::plex::Plex;
 use crucible_server::recap::{write_summary, SummarySource};
 use crucible_server::store::Store;
+use crucible_server::subtitles::{Origin, Subtitler};
 use crucible_server::{doctor, serve, service, setup, sports, tls};
 
 /// The optional companion on the Plex machine for Crucible on iPhone, iPad and Apple TV.
@@ -171,6 +174,17 @@ enum Command {
     Doctor,
     /// Make a new certificate, which unpairs every device.
     RotateCertificate,
+    /// Make subtitles for a Plex item in a language, by its rating key: its own subtitles in another language, or its
+    /// speech through a Whisper model, translated by your model and written beside the video as a styled .ass file.
+    Subtitles {
+        rating_key: String,
+        /// The language to make, as a two-letter code.
+        #[arg(long, default_value = "en")]
+        language: String,
+        /// Listen to the speech even when the video has subtitles in another language.
+        #[arg(long)]
+        from_speech: bool,
+    },
     /// Summarise a video file on this machine from its subtitles and print the checked summary, to judge a model.
     Summarize {
         file: PathBuf,
@@ -329,6 +343,7 @@ async fn run(command: Command, paths: Paths) -> Result<(), String> {
             );
             Ok(())
         }
+        Command::Subtitles { rating_key, language, from_speech } => subtitles(&paths, &rating_key, &language, from_speech).await,
         Command::Service { action: ServiceAction::Install } => {
             let at = service::install(&paths.root, &paths.log()).map_err(|error| error.to_string())?;
             println!("Installed {}.", at.display());
@@ -336,6 +351,29 @@ async fn run(command: Command, paths: Paths) -> Result<(), String> {
         }
         Command::Service { action: ServiceAction::Uninstall } => service::uninstall().map_err(|error| error.to_string()),
     }
+}
+
+/// Makes subtitles as the owner, with the configured model, and says what was written.
+async fn subtitles(paths: &Paths, rating_key: &str, language: &str, from_speech: bool) -> Result<(), String> {
+    let config = std::sync::Arc::new(Config::load(&paths.config()).map_err(|error| format!("{error}. Run crucible-server setup first."))?);
+    let token = std::fs::read_to_string(paths.plex_token()).map_err(|_| "Crucible Server is not signed in to Plex. Run crucible-server setup.".to_string())?;
+    let model = config.usable_model()?.cloned().ok_or("No model is set. Choose one with crucible-server model.")?;
+    let client = setup::client_id(paths).map_err(|error| error.to_string())?;
+    let plex = Plex::new(&config.plex_url, &client);
+    let subtitler = Subtitler::new(plex, Brain::with_stored_key(model, paths), config.clone());
+    let made = subtitler.make(rating_key, language, token.trim(), false, from_speech).await.map_err(|error| error.to_string())?;
+    println!(
+        "Wrote {} ({} lines from the video's {}) in {} s{}.",
+        made.file,
+        made.cues,
+        match made.origin {
+            Origin::Subtitles => "subtitles",
+            Origin::Speech => "speech",
+        },
+        made.seconds,
+        made.stream_id.map(|id| format!("; Plex lists it as stream {id}")).unwrap_or_default()
+    );
+    Ok(())
 }
 
 #[tokio::main]

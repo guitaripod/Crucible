@@ -22,6 +22,7 @@ pub mod setup;
 pub mod sharpen;
 pub mod sports;
 pub mod store;
+pub mod subtitles;
 pub mod terminal;
 pub mod tls;
 pub mod tools;

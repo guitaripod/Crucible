@@ -18,6 +18,7 @@ use crate::plextv::PlexTv;
 use crate::recap::Writer;
 use crate::sports::runner::Sports;
 use crate::store::Store;
+use crate::subtitles::Subtitler;
 use crate::{setup, tls};
 
 pub async fn run(paths: &Paths) -> Result<(), String> {
@@ -35,6 +36,7 @@ pub async fn run(paths: &Paths) -> Result<(), String> {
     let writer = model
         .cloned()
         .map(|model| Arc::new(Writer { plex: plex.clone(), brain: Brain::with_stored_key(model, paths), store: store.clone(), config: config.clone() }));
+    let subtitler = model.cloned().map(|model| Arc::new(Subtitler::new(plex.clone(), Brain::with_stored_key(model, paths), config.clone())));
     let sports = Arc::new(Sports::new(paths.clone(), &config, plex.clone(), store.clone(), owner_token.clone()));
     tokio::spawn(sports.clone().run());
     let mut state = AppState::new(
@@ -47,6 +49,7 @@ pub async fn run(paths: &Paths) -> Result<(), String> {
         Home::new(PlexTv::new(&client), owner_token, config.machine_identifier.clone()),
     );
     state.sports = Some(sports);
+    state.subtitler = subtitler;
     let password = std::fs::read_to_string(paths.torrent_password()).ok().map(|password| password.trim().to_string());
     state.torrents = Arc::new(crate::torrents::TorrentLink::new(config.torrents.clone(), password));
     tracing::info!("request downloads: {}", state.torrents.status().await.line());

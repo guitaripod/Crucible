@@ -414,6 +414,16 @@ impl Plex {
         Self::accepted(response.status())
     }
 
+    /// Chooses a subtitle stream of a file for the person whose token this is, as Plex's own players do.
+    pub async fn select_subtitle(&self, part_id: u64, stream_id: u64, token: &str) -> Result<(), PlexError> {
+        let response = self
+            .request_with(reqwest::Method::PUT, &format!("/library/parts/{part_id}?subtitleStreamID={stream_id}&allParts=1"), Some(token))
+            .send()
+            .await
+            .map_err(|error| PlexError::Unreachable(self.base.clone(), error.to_string()))?;
+        Self::accepted(response.status())
+    }
+
     /// The images Plex has for an item's poster or background, with the one it shows marked.
     pub async fn artwork_choices(&self, rating_key: &str, kind: Artwork, token: &str) -> Result<Vec<ArtworkChoice>, PlexError> {
         let key = sanitize_key(rating_key).ok_or_else(|| PlexError::NotFound(rating_key.into()))?;
