@@ -56,6 +56,67 @@ struct MissingNextTests {
         #expect(failed.unknown == ["a"])
     }
 
+    @Test func aCaughtUpShowWhoseNextEpisodeHasNotAiredSaysWhichDayItAirs() async {
+        let catalogue: [String: [PlexMetadata]] = [
+            "cat": [F.catalogueSeason(1), F.catalogueSeason(2, premiered: -30)],
+            "cs1": [F.catalogueEpisode(1, 1, aired: 14), F.catalogueEpisode(1, 2, aired: 7), F.catalogueEpisode(1, 3, aired: -1), F.catalogueEpisode(1, 4, aired: -8)],
+        ]
+        let thisSeason = await check(leaves: ["a": [F.serverEpisode(1, 1, watched: true, show: "a"), F.serverEpisode(1, 2, watched: true, show: "a")]], children: catalogue)
+            .run(shows: ["a"], now: F.now, calendar: F.calendar)
+        #expect(thisSeason.found.isEmpty)
+        #expect(thisSeason.airs == ["a": F.day(-1)])
+        let seasonEnded: [String: [PlexMetadata]] = [
+            "cat": [F.catalogueSeason(1), F.catalogueSeason(2, premiered: -30)],
+            "cs1": [F.catalogueEpisode(1, 1, aired: 14), F.catalogueEpisode(1, 2, aired: 7)],
+        ]
+        let nextSeason = await check(leaves: ["a": [F.serverEpisode(1, 2, watched: true, show: "a")]], children: seasonEnded)
+            .run(shows: ["a"], now: F.now, calendar: F.calendar)
+        #expect(nextSeason.airs == ["a": F.day(-30)])
+    }
+
+    @MainActor
+    @Test func aShowIsLookedAtAgainTheDayItsNextEpisodeAirsAndShowsWatchedOnOtherClientsCount() async {
+        let name = "up-next-gaps-air-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defaults.removePersistentDomain(forName: name)
+        let store = UpNextGaps(defaults: defaults)
+        let lateEvening = F.calendar.date(bySettingHour: 23, minute: 50, second: 0, of: F.now)!
+        let afterMidnight = lateEvening.addingTimeInterval(20 * 60)
+        let catalogue: [String: [PlexMetadata]] = [
+            "cat": [F.catalogueSeason(1)],
+            "cs1": [F.catalogueEpisode(1, 1, aired: 7), F.catalogueEpisode(1, 2, aired: -1)],
+        ]
+        let looked = OpenedCatalogueKeys()
+        let elsewhere = MissingNextCheck(
+            fetchLeaves: { key in
+                await looked.add(key)
+                return [F.serverEpisode(1, 1, watched: true, show: key)]
+            },
+            fetchChildren: { catalogue[$0] ?? [] },
+            fetchWatchedShows: { ["tv", "onDeck"] }
+        )
+        let nextUp = [F.serverEpisode(1, 2, show: "onDeck")]
+        await store.refresh(owner: "o", check: elsewhere, followed: ["local"], nextUp: nextUp, force: false, now: lateEvening, calendar: F.calendar)
+        #expect(Set(await looked.keys) == ["tv", "local"], "a show watched only on another client is looked at, one the server lists next for is not")
+        #expect(store.entries(for: "o").isEmpty, "episode 2 airs tomorrow")
+        await store.refresh(owner: "o", check: elsewhere, followed: ["local"], nextUp: nextUp, force: false, now: lateEvening.addingTimeInterval(60), calendar: F.calendar)
+        #expect(await looked.keys.count == 2, "nothing is due before the air day")
+        await store.refresh(owner: "o", check: elsewhere, followed: ["local"], nextUp: nextUp, force: false, now: afterMidnight, calendar: F.calendar)
+        #expect(await looked.keys.count == 4, "the air day makes both due inside the hour")
+        #expect(store.entries(for: "o").map(\.showRatingKey) == ["tv", "local"])
+        #expect(store.entries(for: "o").first?.episode == 2)
+        let offline = MissingNextCheck(
+            fetchLeaves: { key in
+                await looked.add(key)
+                return [F.serverEpisode(1, 1, watched: true, show: key)]
+            },
+            fetchChildren: { catalogue[$0] ?? [] },
+            fetchWatchedShows: { throw APIError.timedOut }
+        )
+        await store.refresh(owner: "o", check: offline, followed: ["local"], nextUp: nextUp, force: true, now: afterMidnight, calendar: F.calendar)
+        #expect(store.entries(for: "o").map(\.showRatingKey) == ["local"], "an unreadable history falls back to this device's")
+    }
+
     @Test func candidatesAreFinishedShowsTheServerListsNothingNextFor() {
         let nextUp = [
             F.serverEpisode(1, 2, show: "onDeck"),

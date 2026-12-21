@@ -590,9 +590,10 @@ final class HomeScreen: ScreenView {
     private func loadMissingNext() {
         guard HomeLayout.isOn(.upNext) else { return }
         let api = payload.api
-        let candidates = UpNextGaps.candidates(followed: FollowedShows.recentlyFinished(), nextUp: feed.nextUpItems)
+        let followed = FollowedShows.recentlyFinished()
+        let nextUp = feed.nextUpItems
         missingNextTask?.cancel()
-        missingNextTask = Task { await UpNextGaps.shared.refresh(api: api, candidates: candidates) }
+        missingNextTask = Task { await UpNextGaps.shared.refresh(api: api, followed: followed, nextUp: nextUp) }
     }
 
     private func missingNextChanged() {

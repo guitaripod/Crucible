@@ -47,9 +47,10 @@ extension TVHomeViewController {
     func loadMissingNext() {
         guard HomeLayout.isOn(.upNext) else { return }
         let api = env.api
-        let candidates = UpNextGaps.candidates(followed: FollowedShows.recentlyFinished(), nextUp: feed.nextUpItems)
+        let followed = FollowedShows.recentlyFinished()
+        let nextUp = feed.nextUpItems
         missingNextSlot.run {
-            await UpNextGaps.shared.refresh(api: api, candidates: candidates)
+            await UpNextGaps.shared.refresh(api: api, followed: followed, nextUp: nextUp)
         }
     }
 

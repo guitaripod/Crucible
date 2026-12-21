@@ -78,10 +78,11 @@ extension HomeViewController {
     /// rows have said which shows the server has a next episode for.
     func loadMissingNext(force: Bool) {
         guard HomeLayout.isOn(.upNext) else { return }
-        let candidates = UpNextGaps.candidates(followed: FollowedShows.recentlyFinished(), nextUp: feed.nextUpItems)
+        let followed = FollowedShows.recentlyFinished()
+        let nextUp = feed.nextUpItems
         missingNextTask?.cancel()
         missingNextTask = Task { [api] in
-            await UpNextGaps.shared.refresh(api: api, candidates: candidates, force: force)
+            await UpNextGaps.shared.refresh(api: api, followed: followed, nextUp: nextUp, force: force)
         }
     }
 
