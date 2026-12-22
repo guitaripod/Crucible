@@ -148,6 +148,8 @@ final class SettingsNavigator {
                     await UIApplication.shared.open(url)
                 }
             }
+        case .bugBoard:
+            BugBoardDoor.current?.open(host)
         case .about:
             host.navigationController?.pushViewController(AboutViewController(), animated: true)
         case .sourceCode:
@@ -242,6 +244,8 @@ final class SettingsNavigator {
             return SeerrAccount.shared.connection?.displayName ?? String(localized: "Off", comment: "Integrations summary when nothing is connected")
         case .action(.clearImageCache):
             return ImageCacheMeter.formatted(await ImageCacheMeter.totalBytes())
+        case .destination(.bugBoard):
+            return BugBoardDoor.current?.status()
         case .destination(.sourceCode):
             return "GitHub"
         default:

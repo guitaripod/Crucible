@@ -116,6 +116,11 @@ package final class MidgarProAccess: ProAccessProviding {
         )
     }
 
+    /// What this person bought, in the store's own few words, for the facts that go along with a report on the bug board.
+    package var purchaseSummary: String? {
+        get async { await store.purchaseSummary }
+    }
+
     package func cachedStatus() async -> ProStatus {
         await status()
     }

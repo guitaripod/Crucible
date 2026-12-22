@@ -206,6 +206,17 @@ struct SettingsCatalogTests {
         #expect(SettingsCatalog.search("app store", on: .phone).contains { $0.item == .destination(.rateApp) })
     }
 
+    @Test func theBugBoardHasARowOnlyWhereThereIsABoard() {
+        let help: (SettingsPlatform) -> [SettingsItem] = { SettingsCatalog.sections(of: .help, on: $0).flatMap(\.entries).map(\.item) }
+        #expect(!help(.phone).contains(.destination(.bugBoard)) && !help(.tv).contains(.destination(.bugBoard)))
+        BugBoardDoor.install(BugBoardDoor(title: "Report a Bug", symbol: "ladybug", status: { nil }, open: { _ in }))
+        defer { BugBoardDoor.install(nil) }
+        #expect(help(.phone).first == .destination(.bugBoard) && help(.tv).first == .destination(.bugBoard))
+        #expect(!help(.linux).contains(.destination(.bugBoard)))
+        #expect(SettingsCatalog.search("report a bug", on: .phone).first?.item == .destination(.bugBoard))
+        #expect(SettingsCatalog.search("feedback", on: .tv).contains { $0.item == .destination(.bugBoard) })
+    }
+
     @Test func sectionsKeepTheirOrderAndGroupTheirRows() {
         let sections = SettingsCatalog.sections(of: .playback, on: .phone)
         #expect(sections.map(\.title) == ["Streaming Quality", "Starting", "Up Next", "Skipping", "Subtitles", "Beta"])

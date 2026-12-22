@@ -46,6 +46,7 @@ enum SettingsIconStyle {
         case .manageStorage: return .systemBlue
         case .notificationPermission: return .systemRed
         case .diagnostics: return .systemOrange
+        case .bugBoard: return .systemRed
         case .about: return .systemGray
         case .sourceCode: return .systemGray
         case .rateApp: return .systemYellow
@@ -91,7 +92,7 @@ enum SettingsIconStyle {
             return .systemTeal
         case "timer", "clock", "clock.arrow.circlepath", "calendar", "hourglass", "chart.bar.xaxis", "chart.bar", "chart.bar.fill":
             return .systemIndigo
-        case "bell", "bell.badge", "trash", "star.slash", "exclamationmark.triangle", "exclamationmark.triangle.fill", "xmark", "xmark.circle", "heart", "heart.fill", "power", "wifi.exclamationmark":
+        case "bell", "bell.badge", "ladybug", "ladybug.fill", "trash", "star.slash", "exclamationmark.triangle", "exclamationmark.triangle.fill", "xmark", "xmark.circle", "heart", "heart.fill", "power", "wifi.exclamationmark":
             return .systemRed
         case "arrow.clockwise", "arrow.triangle.2.circlepath", "arrow.uturn.backward", "arrow.uturn.backward.circle", "arrow.left.arrow.right", "arrow.triangle.swap":
             return .systemTeal

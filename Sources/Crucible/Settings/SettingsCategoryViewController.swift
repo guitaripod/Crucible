@@ -32,9 +32,11 @@ final class SettingsCategoryViewController: UICollectionViewController {
     deinit {
         statusTask?.cancel()
         if let companionObserver { NotificationCenter.default.removeObserver(companionObserver) }
+        if let boardObserver { NotificationCenter.default.removeObserver(boardObserver) }
     }
 
     nonisolated(unsafe) private var companionObserver: (any NSObjectProtocol)?
+    nonisolated(unsafe) private var boardObserver: (any NSObjectProtocol)?
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -47,6 +49,9 @@ final class SettingsCategoryViewController: UICollectionViewController {
         navigator.onChange = { [weak self] in self?.refresh() }
         companionObserver = NotificationCenter.default.addObserver(forName: .companionChanged, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.refresh() }
+        }
+        boardObserver = NotificationCenter.default.addObserver(forName: BugBoardDoor.didChange, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.loadStatuses() }
         }
         configureDataSource()
         sections = SettingsCatalog.sections(of: category, on: .phone)

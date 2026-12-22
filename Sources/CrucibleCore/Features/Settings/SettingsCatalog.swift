@@ -25,6 +25,8 @@ package enum SettingsDestination: String, Hashable, Sendable {
     case manageStorage
     case notificationPermission
     case diagnostics
+    /// Where a person tells me what goes wrong, in the builds that have a board (`BugBoardDoor`).
+    case bugBoard
     case about
     case sourceCode
     case rateApp
@@ -285,6 +287,7 @@ package enum SettingsCatalog {
             Spec(item: .action(.clearSearchHistory), category: .privacy, section: nil, platforms: all),
             Spec(item: .action(.forgetFinishedTitles), category: .privacy, section: nil, platforms: all),
             Spec(item: .action(.clearImageCache), category: .privacy, section: nil, platforms: all),
+            Spec(item: .destination(.bugBoard), category: .help, section: nil, platforms: both),
             Spec(item: .action(.shareLogs), category: .help, section: nil, platforms: phone),
             Spec(item: .destination(.diagnostics), category: .help, section: nil, platforms: [.tv, .linux]),
             Spec(item: .destination(.sourceCode), category: .help, section: nil, platforms: phone),
@@ -296,6 +299,7 @@ package enum SettingsCatalog {
     private static func includes(_ spec: Spec, on platform: SettingsPlatform) -> Bool {
         if spec.category == .translation, !TranslationLanguages.isAvailable { return false }
         if spec.item == .destination(.exactSkips), CompanionStore.current() != nil { return false }
+        if spec.item == .destination(.bugBoard), BugBoardDoor.current == nil { return false }
         return switch platform {
         case .phone: spec.platforms.contains(.phone)
         case .tv: spec.platforms.contains(.tv)
@@ -415,6 +419,7 @@ package enum SettingsCatalog {
         case .manageStorage: return String(localized: "Manage Storage")
         case .notificationPermission: return String(localized: "Allow Notifications", comment: "Settings row showing whether iOS lets Crucible notify")
         case .diagnostics: return String(localized: "Diagnostics")
+        case .bugBoard: return BugBoardDoor.current?.title ?? ""
         case .about: return String(localized: "About Crucible")
         case .sourceCode: return String(localized: "Source Code")
         case .rateApp: return String(localized: "Rate on the App Store", comment: "Settings row that opens the App Store's Write a Review sheet for Crucible")
@@ -436,6 +441,7 @@ package enum SettingsCatalog {
         case .manageStorage: return "internaldrive"
         case .notificationPermission: return "bell"
         case .diagnostics: return "doc.text.magnifyingglass"
+        case .bugBoard: return BugBoardDoor.current?.symbol ?? "ladybug"
         case .about: return "info.circle"
         case .sourceCode: return "chevron.left.forwardslash.chevron.right"
         case .rateApp: return "star"
@@ -457,6 +463,7 @@ package enum SettingsCatalog {
         case .manageStorage: return String(localized: "What is downloaded and how much space it takes.")
         case .notificationPermission: return String(localized: "Crucible can only notify you when iOS allows it.")
         case .diagnostics: return String(localized: "The app's log and what the Top Shelf extension last saw.")
+        case .bugBoard: return nil
         case .about: return nil
         case .sourceCode: return String(localized: "Crucible is open source under the GPL.")
         case .rateApp: return nil
@@ -554,6 +561,7 @@ package enum SettingsCatalog {
             case .liveTV: return String(localized: "live, tv, iptv, m3u, playlist, channels, guide, epg, xmltv, dvr, tuner, antenna, record, recording", comment: "Search keywords for Live TV, comma separated")
             case .manageStorage: return String(localized: "storage, space, delete, offline", comment: "Search keywords for Manage Storage, comma separated")
             case .notificationPermission: return String(localized: "permission, allow, notifications", comment: "Search keywords for the notification permission row, comma separated")
+            case .bugBoard: return [keywords(for: .action(.shareLogs)), keywords(for: .destination(.rateApp))].joined(separator: ", ")
             case .diagnostics, .about, .sourceCode: return String(localized: "logs, version, help, support, GitHub, license", comment: "Search keywords for help and about rows, comma separated")
             case .rateApp: return String(localized: "rate, review, stars, App Store, feedback", comment: "Search keywords for the Rate on the App Store row, comma separated")
             }

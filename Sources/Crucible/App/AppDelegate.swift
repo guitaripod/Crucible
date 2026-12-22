@@ -1,5 +1,6 @@
 import AVFoundation
 import CrucibleCore
+import CrucibleDesign
 import CrucibleIntelligence
 import MidgarCore
 import MidgarStage

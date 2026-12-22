@@ -1,5 +1,6 @@
 import CrucibleCore
 import Foundation
+import MidgarBoardUI
 import MidgarCore
 #if canImport(UIKit)
 import UIKit
@@ -101,25 +102,31 @@ package struct MidgarHostedBrain: HostedBrainProviding {
 }
 
 /// The Midgar services of the App Store build, made once at launch on one anonymous identity: the store that sells
-/// Crucible Pro and the hosted model that Pro includes. The anonymous usage counts and crash reports (MidgarSignals) start
+/// Crucible Pro, the hosted model that Pro includes and the bug board. The anonymous usage counts and crash reports (MidgarSignals) start
 /// first, so the store's tier and purchase notes reach them; Settings › Privacy & Data turns them off.
 package struct MidgarServices {
     package let pro: MidgarProAccess
     package let brain: MidgarHostedBrain
+    private let account: MidgarHTTPClient
 
     package static func live() -> MidgarServices {
         let configuration = MidgarHTTPConfiguration(appID: MidgarProAccess.appID)
         MidgarSignals.configure(configuration: configuration)
         let identity = MidgarIdentity(httpConfiguration: configuration, bundleID: MidgarProAccess.bundleID)
-        return MidgarServices(pro: MidgarProAccess.live(configuration: configuration, identity: identity), brain: MidgarHostedBrain(identity: identity))
+        return MidgarServices(
+            pro: MidgarProAccess.live(configuration: configuration, identity: identity),
+            brain: MidgarHostedBrain(identity: identity),
+            account: MidgarHTTPClient(configuration: identity.authorizing(configuration))
+        )
     }
 
-    /// Puts both in place for the launch code that follows, and learns whether model calls are made here now and each time
+    /// Puts them in place for the launch code that follows, and learns whether model calls are made here now and each time
     /// the app returns.
     @MainActor
     package func install() {
         ProAccess.shared.install(pro)
         HostedBrain.install(brain)
+        installBoard()
         let brain = brain
         Task { await brain.refreshRegion() }
         #if canImport(UIKit)
@@ -127,5 +134,27 @@ package struct MidgarServices {
             Task { await brain.refreshRegion() }
         }
         #endif
+    }
+
+    /// Puts the bug board in place and opens the way to it from You and Settings, whose rows say so when an answer came.
+    @MainActor
+    private func installBoard() {
+        let pro = pro
+        MidgarBugBoard.install(client: account, privacyPolicy: ProLinks.privacyPolicy) { await pro.purchaseSummary }
+        BugBoardDoor.install(BugBoardDoor(
+            title: MidgarBugBoard.title,
+            symbol: MidgarBugBoard.symbolName,
+            status: { MidgarBugBoard.detail },
+            open: { screen in
+                #if canImport(UIKit)
+                MidgarBugBoard.open(from: screen as? UIViewController)
+                #else
+                MidgarBugBoard.open()
+                #endif
+            }
+        ))
+        NotificationCenter.default.addObserver(forName: MidgarBugBoard.didChange, object: nil, queue: .main) { _ in
+            NotificationCenter.default.post(name: BugBoardDoor.didChange, object: nil)
+        }
     }
 }

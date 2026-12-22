@@ -3,6 +3,7 @@ import CrucibleCore
 import CrucibleDesign
 import MidgarCore
 import MidgarStage
+import MidgarUI
 import UIKit
 
 public final class TVAppDelegate: UIResponder, UIApplicationDelegate {
@@ -12,6 +13,7 @@ public final class TVAppDelegate: UIResponder, UIApplicationDelegate {
     ) -> Bool {
         CrucibleLog.configure()
         CrucibleLog.logUncaughtExceptions()
+        MidgarTheme.install(.crucible)
         MidgarLog.notice("App launched — \(AppInfo.versionSummary) (log: \(MidgarLog.logFileURLs.first?.path ?? "none"))", category: .lifecycle)
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
         #if DEBUG

@@ -32,6 +32,7 @@ final class TVYouViewController: TVSettingsScaffold {
         static let seerr = "you.seerr"
         static let requests = "you.requests"
         static let diagnostics = "you.diagnostics"
+        static let bugBoard = "you.bugBoard"
         static let about = "you.about"
         static let signOut = "you.signOut"
         static let leaveDemo = "you.leaveDemo"
@@ -134,6 +135,7 @@ final class TVYouViewController: TVSettingsScaffold {
         case RowID.seerr: push(TVSeerrSettingsViewController(env: env))
         case RowID.requests: push(TVSeerrRequestsViewController(env: env))
         case RowID.diagnostics: push(TVScreens.settings(env, page: .diagnostics))
+        case RowID.bugBoard: BugBoardDoor.current?.open(self)
         case RowID.about: push(TVScreens.settings(env, page: .about))
         case RowID.signOut: confirmSignOut()
         case RowID.leaveDemo: confirmLeaveDemo()
@@ -260,6 +262,9 @@ final class TVYouViewController: TVSettingsScaffold {
             TVRowItem(id: RowID.about, title: String(localized: "About Crucible"), value: AppInfo.versionSummary, symbol: "info.circle", accessory: .chevron),
             signOutRow(inDemo: inDemo),
         ]
+        if let door = BugBoardDoor.current, let about = rows.firstIndex(where: { $0.id == RowID.about }) {
+            rows.insert(TVRowItem(id: RowID.bugBoard, title: door.title, value: door.status(), symbol: door.symbol, accessory: .chevron), at: about)
+        }
         if ProAccess.shared.isStoreBacked {
             rows.insert(proRow(), at: 2)
         }

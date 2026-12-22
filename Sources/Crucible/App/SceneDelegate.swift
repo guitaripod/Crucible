@@ -1,6 +1,7 @@
 import CrucibleCore
 import CrucibleDesign
 import CrucibleStats
+import MidgarBoardUI
 import MidgarCore
 import MidgarUI
 import UIKit
@@ -41,6 +42,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         pendingInvite = connectionOptions.urlContexts.lazy.compactMap { CompanionInvite(url: $0.url) }.first
         pendingDevice = connectionOptions.urlContexts.lazy.compactMap { CompanionDeviceInvite(url: $0.url) }.first
         pendingLive = connectionOptions.urlContexts.lazy.compactMap { LiveTVLink(url: $0.url) }.first
+        MidgarBugBoard.handle(connectionOptions)
         CompanionAdvertiser.shared.refresh()
         MidgarLog.notice("Window connected (\(UIApplication.shared.connectedScenes.count) open, activity: \(pendingActivity?.activityType ?? "none"))", category: .lifecycle)
         connectToLibrary()
@@ -56,6 +58,10 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         } else {
             reconfigureRoot()
         }
+    }
+
+    func windowScene(_ windowScene: UIWindowScene, performActionFor shortcutItem: UIApplicationShortcutItem, completionHandler: @escaping (Bool) -> Void) {
+        completionHandler(MidgarBugBoard.handle(shortcutItem))
     }
 
     func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {

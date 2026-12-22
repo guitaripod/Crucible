@@ -131,6 +131,9 @@ final class TVSettingsSearchViewController: TVSettingsScaffold {
         case .liveTV: screen = TVLivePlaylistsViewController(showsDestinationSwitch: true)
         case .diagnostics: screen = TVScreens.settings(env, page: .diagnostics)
         case .about: screen = TVScreens.settings(env, page: .about)
+        case .bugBoard:
+            BugBoardDoor.current?.open(self)
+            return
         case .manageStorage, .notificationPermission, .sourceCode, .rateApp: return
         }
         TVNavigation.push(screen, from: self)

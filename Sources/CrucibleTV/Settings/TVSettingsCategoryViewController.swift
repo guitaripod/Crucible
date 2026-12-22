@@ -114,6 +114,7 @@ final class TVSettingsCategoryViewController: TVSettingsScaffold {
         case .preference(let setting): return setting.valueLabel
         case .destination(.libraries): return LibrariesSettings.summary
         case .destination(.homeRows): return String(localized: "\(HomeLayout.visibleRows().count) rows", comment: "How many Home rows are on, e.g. 5 rows")
+        case .destination(.bugBoard): return BugBoardDoor.current?.status()
         case .destination(.about): return AppInfo.versionSummary
         case .destination(.titleRules): return TitleRulesCopy.listValue(TitleRulesStore.all().count)
         case .destination(.trakt): return TraktAccount.shared.rowStatus
@@ -144,6 +145,9 @@ final class TVSettingsCategoryViewController: TVSettingsScaffold {
         case .liveTV: screen = TVLivePlaylistsViewController(showsDestinationSwitch: true)
         case .diagnostics: screen = TVScreens.settings(env, page: .diagnostics)
         case .about: screen = TVScreens.settings(env, page: .about)
+        case .bugBoard:
+            BugBoardDoor.current?.open(self)
+            return
         case .manageStorage, .notificationPermission, .sourceCode, .rateApp: return
         }
         TVNavigation.push(screen, from: self)

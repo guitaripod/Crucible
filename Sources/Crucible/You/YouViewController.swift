@@ -9,7 +9,7 @@ final class YouViewController: UICollectionViewController {
     }
 
     enum Item: Hashable {
-        case demo, freePreview, profile, switchProfile, year, playlists, watchlist, downloads, liveTV, requests, activity, dashboard, history, statistics, settings, server, about
+        case demo, freePreview, profile, switchProfile, year, playlists, watchlist, downloads, liveTV, requests, activity, dashboard, history, statistics, settings, server, bugBoard, about
     }
 
     private let api: APIClient
@@ -27,6 +27,7 @@ final class YouViewController: UICollectionViewController {
     private var demoObservation: DemoObservation?
     private var releasesObserver: UUID?
     private var downloadObserver: UUID?
+    nonisolated(unsafe) private var boardObserver: (any NSObjectProtocol)?
 
     init(api: APIClient) {
         self.api = api
@@ -38,6 +39,7 @@ final class YouViewController: UICollectionViewController {
 
     deinit {
         refreshTask?.cancel()
+        if let boardObserver { NotificationCenter.default.removeObserver(boardObserver) }
         if let releasesObserver {
             Task { @MainActor in WatchlistReleases.shared.removeObserver(releasesObserver) }
         }
@@ -70,6 +72,9 @@ final class YouViewController: UICollectionViewController {
         }
         releasesObserver = WatchlistReleases.shared.addObserver { [weak self] in
             self?.reconfigure(.watchlist)
+        }
+        boardObserver = NotificationCenter.default.addObserver(forName: BugBoardDoor.didChange, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.reconfigure(.bugBoard) }
         }
         downloadObserver = DownloadManager.shared.addObserver { [weak self] _ in
             self?.reconfigure(.downloads)
@@ -237,6 +242,11 @@ final class YouViewController: UICollectionViewController {
             case .server:
                 cell.contentConfiguration = IconRowContentConfiguration(symbol: "server.rack", title: String(localized: "Server & Connection"), value: YouConnectionStatus.shared.state.routeSummary)
                 cell.accessories = [.disclosureIndicator()]
+            case .bugBoard:
+                guard let door = BugBoardDoor.current else { break }
+                cell.contentConfiguration = IconRowContentConfiguration(symbol: door.symbol, title: door.title, value: door.status())
+                cell.accessories = [.disclosureIndicator()]
+                cell.accessibilityIdentifier = "you.bugBoard"
             case .about:
                 cell.contentConfiguration = IconRowContentConfiguration(
                     symbol: "info.circle",
@@ -299,7 +309,7 @@ final class YouViewController: UICollectionViewController {
         snapshot.appendSections([.activity, .app, .about])
         snapshot.appendItems([.history, .statistics, .playlists, .watchlist, .downloads] + [.liveTV] + (SeerrAccount.shared.isConnected ? [.requests] : []) + [.activity] + (ServerOwnership.isOwner() ? [.dashboard] : []), toSection: .activity)
         snapshot.appendItems(isInDemo ? [.settings] : [.settings, .server], toSection: .app)
-        snapshot.appendItems([.about], toSection: .about)
+        snapshot.appendItems(BugBoardDoor.current == nil ? [.about] : [.bugBoard, .about], toSection: .about)
         snapshot.reconfigureItems(snapshot.itemIdentifiers)
         dataSource.apply(snapshot, animatingDifferences: false)
     }
@@ -349,6 +359,9 @@ final class YouViewController: UICollectionViewController {
         case .dashboard: return ServerDashboardViewController(api: api)
         case .history: return ActivityHistoryViewController(api: api)
         case .settings: return SettingsViewController(api: api)
+        case .bugBoard:
+            BugBoardDoor.current?.open(self)
+            return nil
         case .about: return AboutViewController()
         }
     }
