@@ -425,6 +425,27 @@ package struct TraktRatingDistribution: Equatable, Sendable {
 
     /// The score most voters gave.
     package var mode: Int { (counts.enumerated().max { $0.element < $1.element }?.offset ?? 0) + 1 }
+
+    /// Where a rating falls among the votes.
+    package enum Standing: Equatable, Sendable {
+        /// The score most voters gave.
+        case common
+        /// Higher than this whole percentage of the votes.
+        case above(Int)
+        /// Lower than this whole percentage of the votes.
+        case below(Int)
+    }
+
+    /// Where `score`, from 1 to 10, falls among the votes: above or below, whichever side has more of them.
+    package func standing(of score: Int) -> Standing {
+        guard score != mode else { return .common }
+        let lower = (1..<max(score, 1)).map(share(of:)).reduce(0, +)
+        let higher = (min(score + 1, 11)..<11).map(share(of:)).reduce(0, +)
+        return lower >= higher ? .above(Self.percent(lower)) : .below(Self.percent(higher))
+    }
+
+    /// A share as a whole percentage that is never 0 or 100, since some votes are always on the other side.
+    private static func percent(_ share: Double) -> Int { min(max(Int((share * 100).rounded()), 1), 99) }
 }
 
 /// The orders Trakt can list a title's comments in.

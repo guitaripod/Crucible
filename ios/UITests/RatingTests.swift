@@ -93,6 +93,32 @@ final class RatingTests: XCTestCase {
         IOSTest.capture("05-detail-cleared", in: self)
     }
 
+    /// Rate & Comments comes with the credits, opens under the picture, which plays on, and takes a rating there.
+    func testRatingATitleWhileItsCreditsPlay() {
+        let app = enterDemo()
+        openDetail(app)
+        let play = app.buttons.matching(NSPredicate(format: "label == 'Play' OR label == %@ OR label BEGINSWITH 'Resume'", "Play \(Self.title)")).firstMatch
+        XCTAssertTrue(play.waitForExistence(timeout: 30), "\(Self.title) has no Play button")
+        play.tap()
+
+        let open = IOSTest.element(app, "afterword.open")
+        XCTAssertTrue(open.waitForExistence(timeout: 90), "the credits never offered Rate & Comments")
+        IOSTest.capture("01-offered-at-the-credits", in: self)
+        open.tap()
+        let row = IOSTest.element(app, "afterword.stars")
+        XCTAssertTrue(row.waitForExistence(timeout: 20), "the panel never showed its stars")
+        XCTAssertTrue(IOSTest.element(app, "afterword.picture").exists, "the picture left when the panel opened")
+        IOSTest.settle(1)
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.5)).tap()
+        XCTAssertTrue(IOSTest.wait(for: row, "value == '3.5 out of 5 stars'", timeout: 10), "a tap at 65% did not rate 3.5 stars")
+        XCTAssertTrue(IOSTest.element(app, "afterword.clear").exists, "a rated title offers no way to clear its rating")
+        IOSTest.settle(2)
+        IOSTest.capture("02-rated-beside-the-picture", in: self)
+
+        IOSTest.element(app, "afterword.close").tap()
+        XCTAssertTrue(IOSTest.wait(for: row, "exists == false", timeout: 20), "the panel did not close")
+    }
+
     func testTheRatingSurvivesLeavingAndReturning() {
         let app = enterDemo()
         openDetail(app)

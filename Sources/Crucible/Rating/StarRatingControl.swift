@@ -20,6 +20,7 @@ final class StarRatingControl: UIControl {
         super.init(frame: .zero)
         row.axis = .horizontal
         row.spacing = starSpacing
+        row.distribution = .fillEqually
         row.isUserInteractionEnabled = false
         row.translatesAutoresizingMaskIntoConstraints = false
         for star in stars {

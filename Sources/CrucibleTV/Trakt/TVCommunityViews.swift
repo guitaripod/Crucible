@@ -146,6 +146,8 @@ final class TVCommunityPulseView: TVFocusableSurface {
 /// replies and reactions. Select reads it in full; a long press likes, reacts or reports.
 final class TVCommentCardView: TVFocusableSurface {
     static let size = CGSize(width: 640, height: 380)
+    /// How many lines a card that grows with its comment shows before it is cut; the thread has the rest.
+    private static let grownLines = 14
 
     let commentID: Int
     private let avatar = TraktAvatarView(diameter: 64)
@@ -156,11 +158,14 @@ final class TVCommentCardView: TVFocusableSurface {
     private let cover = UIView()
     private let footer = UILabel()
     private let gif = TraktGIFView(cornerRadius: Theme.Radius.s)
+    /// Holds the spoiler cover open in a card that grows, whose text underneath gives no height while it is hidden.
+    private var coverRoom: NSLayoutConstraint?
     private var shown: (comment: TraktComment, isRevealed: Bool, isLiked: Bool, summary: TraktReactionSummary?, mine: Set<TraktReaction>, isMine: Bool)?
     /// Removed in deinit, which runs off the main actor; NotificationCenter takes removals from any thread.
     nonisolated(unsafe) private var translationObserver: (any NSObjectProtocol)?
 
-    init(commentID: Int) {
+    /// A card in a shelf is `size`. One that `grows` is as tall as its comment, for a column that is read from top to bottom.
+    init(commentID: Int, grows: Bool = false) {
         self.commentID = commentID
         super.init(cornerRadius: Theme.Radius.l)
         translationObserver = NotificationCenter.default.addObserver(forName: .translationChanged, object: nil, queue: .main) { [weak self] note in
@@ -193,7 +198,6 @@ final class TVCommentCardView: TVFocusableSurface {
         header.spacing = 20
         header.alignment = .center
 
-        body.numberOfLines = 5
         body.lineBreakMode = .byTruncatingTail
         cover.backgroundColor = Theme.Color.surfaceRaised
         cover.layer.cornerRadius = Theme.Radius.s
@@ -231,6 +235,12 @@ final class TVCommentCardView: TVFocusableSurface {
             coverStack.centerYAnchor.constraint(equalTo: cover.centerYAnchor),
         ])
         bodyArea.setContentHuggingPriority(.defaultLow, for: .vertical)
+        if grows {
+            let hugsText = bodyArea.bottomAnchor.constraint(equalTo: body.bottomAnchor)
+            hugsText.priority = .defaultLow
+            hugsText.isActive = true
+            coverRoom = bodyArea.heightAnchor.constraint(equalToConstant: 170)
+        }
 
         gif.isHidden = true
         gif.heightAnchor.constraint(equalToConstant: 150).isActive = true
@@ -277,10 +287,18 @@ final class TVCommentCardView: TVFocusableSurface {
         let hasGIF = comment.gifURL != nil && !covered
         gif.isHidden = !hasGIF
         gif.show(hasGIF ? comment.gifURL : nil)
-        body.numberOfLines = hasGIF ? 2 : 5
+        body.numberOfLines = lines(hasGIF: hasGIF, covered: covered)
+        coverRoom?.isActive = covered
         footer.attributedText = Self.footer(comment: comment, isLiked: isLiked, summary: summary, mine: mine)
         accessibilityLabel = TraktCommunityCopy.accessibilityLabel(comment, hidingSpoilers: !isRevealed)
         accessibilityHint = covered || (text.hasInlineSpoilers && !isRevealed) ? TraktCommunityCopy.pressToReveal : nil
+    }
+
+    /// How many lines of text there is room for: fewer over a GIF, and one that nobody sees under a cover that sets the height.
+    private func lines(hasGIF: Bool, covered: Bool) -> Int {
+        guard coverRoom != nil else { return hasGIF ? 2 : 5 }
+        if covered { return 1 }
+        return hasGIF ? 6 : Self.grownLines
     }
 
     static func tags(_ comment: TraktComment) -> [String] {

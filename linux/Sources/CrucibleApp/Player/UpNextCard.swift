@@ -4,7 +4,8 @@ import Foundation
 import Kiln
 
 /// Up Next (`TVUpNextViewController`): a glass card over the credits with the next episode's still, its code and title,
-/// a countdown when it plays on by itself, Play Now, and Watch Credits (or Close once the episode has ended). After a run
+/// a countdown when it plays on by itself, Play Now, Watch Credits (or Close once the episode has ended) and Rate & Comments for
+/// the episode that is over. After a run
 /// of episodes nobody attended it asks "Still watching?" and waits; a sleep timer that stops at the end keeps it from
 /// counting.
 @MainActor
@@ -13,7 +14,10 @@ final class UpNextCard: View {
     /// Plays the next episode; true when the viewer chose to, false when the countdown ran out.
     var onPlay: ((Bool) -> Void)?
     var onLeave: (() -> Void)?
+    /// Opens the rating and the comments of the episode playing; without it there is no button for them.
+    var onRate: (() -> Void)? { didSet { rate.isHidden = onRate == nil } }
 
+    private let rate = ButtonView(style: .glass, title: AfterwordCopy.open, symbol: Symbol(AfterwordCopy.symbol))
     private let artwork = ArtworkView()
     private let play: ButtonView
     private let leave: ButtonView
@@ -38,9 +42,12 @@ final class UpNextCard: View {
         super.init()
         artwork.source = (offer.episode.thumb ?? offer.episode.art).map { .path($0, .backdrop) }
         artwork.cornerRadius = Theme.current.metrics.radiusS
+        rate.spokenTitle = AfterwordCopy.open
         play.onPress = { [weak self] in self?.onPlay?(true) }
         leave.onPress = { [weak self] in self?.onLeave?() }
-        [artwork, play, leave].forEach(addSubview)
+        rate.isHidden = true
+        rate.onPress = { [weak self] in self?.onRate?() }
+        [artwork, play, leave, rate].forEach(addSubview)
     }
 
     override var preferredFocusView: View? { play }
@@ -58,19 +65,32 @@ final class UpNextCard: View {
         setNeedsDisplay()
     }
 
-    private var cardWidth: Float { Theme.current.metrics.tv(900) }
+    private static let narrowest: Float = 900
     private var inset: Float { Theme.current.metrics.tv(28) }
+    private var gap: Float { Theme.current.metrics.tv(20) }
     private var thumbSize: Size {
-        let width = (cardWidth * 0.4).rounded()
+        let width = (Theme.current.metrics.tv(Self.narrowest) * 0.4).rounded()
         return Size(width: width, height: (width * 9 / 16).rounded())
     }
 
+    private func width(of button: ButtonView) -> Float { button.sizeThatFits(Size(width: 600, height: 200)).width }
+
+    /// As wide as its buttons need, unless the window has no room for them: then Rate & Comments keeps only its symbol.
     override func sizeThatFits(_ size: Size) -> Size {
         let metrics = Theme.current.metrics
+        rate.title = AfterwordCopy.open
+        let widest = size.width - metrics.sideMargin * 2
+        if !rate.isHidden, buttonsWidth > widest { rate.title = nil }
+        let cardWidth = max(metrics.tv(Self.narrowest), buttonsWidth)
         return Size(width: cardWidth, height: inset * 2 + thumbSize.height + metrics.tv(24) + metrics.primaryControlHeight)
     }
 
-    /// The still and its text side by side, the two buttons in a row under them.
+    private var buttonsWidth: Float {
+        let buttons = [play, leave, rate].filter { !$0.isHidden }
+        return inset * 2 + buttons.reduce(Float(0)) { $0 + width(of: $1) } + gap * Float(buttons.count - 1)
+    }
+
+    /// The still and its text side by side, the buttons in a row under them.
     override func layoutSubviews() {
         let metrics = Theme.current.metrics
         artwork.frame = Rect(origin: Point(x: inset, y: inset), size: thumbSize)
@@ -78,7 +98,8 @@ final class UpNextCard: View {
         let leaveSize = leave.sizeThatFits(Size(width: 400, height: 200))
         let y = artwork.frame.maxY + metrics.tv(24)
         play.frame = Rect(x: inset, y: y, width: playSize.width, height: playSize.height)
-        leave.frame = Rect(x: play.frame.maxX + metrics.tv(20), y: y, width: leaveSize.width, height: leaveSize.height)
+        leave.frame = Rect(x: play.frame.maxX + gap, y: y, width: leaveSize.width, height: leaveSize.height)
+        rate.frame = Rect(x: leave.frame.maxX + gap, y: y, width: width(of: rate), height: leaveSize.height)
     }
 
     override func drawOverlay(_ context: inout DrawContext) {

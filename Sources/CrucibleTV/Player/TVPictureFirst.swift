@@ -15,8 +15,8 @@ import UIKit
 /// it lands a moment after the thumb lifts, at once on a click, or goes back to where it began on Menu. A thumb circling the clickpad's ring turns it like a jog wheel. A click on
 /// the left or right skips, a click in the middle or Play/Pause plays and pauses, and holding a side runs or jumps as
 /// Settings says. A long swipe down (or a click at the bottom) brings back the system's controls, with every menu, until they
-/// hide again. A skip the title offers (Skip Intro) waits quietly in the corner for a click, and Menu outside a scrub closes
-/// the player.
+/// hide again. A skip the title offers (Skip Intro) waits quietly in the corner for a click, a second offer beside it for a
+/// click at the top, and Menu outside a scrub closes the player.
 @MainActor
 final class TVPictureFirst: NSObject, UIGestureRecognizerDelegate {
     private weak var coordinator: TVPlayerCoordinator?
@@ -33,7 +33,9 @@ final class TVPictureFirst: NSObject, UIGestureRecognizerDelegate {
     /// Whether the swipe under way may still turn into a scrub or a call for the controls.
     private var swipeUndecided = false
     private var landTask: Task<Void, Never>?
-    private var offer: (() -> Void)?
+    /// What a click takes, then what a click at the top does.
+    private var offers: [TVPlayerOffer] = []
+    private var takeOffer: ((TVPlayerOffer) -> Void)?
     private var controlsShown = false
     private var run: (direction: SkipRule.Direction, count: Int, at: CFTimeInterval)?
     private var held: (forward: Bool, began: CFTimeInterval)?
@@ -123,7 +125,7 @@ final class TVPictureFirst: NSObject, UIGestureRecognizerDelegate {
         landTask?.cancel()
         landTask = nil
         stage.endScrub(landing: false)
-        clearOffer()
+        clearOffers()
     }
 
     private func wire() {
@@ -213,6 +215,7 @@ final class TVPictureFirst: NSObject, UIGestureRecognizerDelegate {
         press(.playPause, #selector(playPausePressed), on: view)
         press(.menu, #selector(menuPressed), on: view)
         press(.downArrow, #selector(downPressed), on: view)
+        press(.upArrow, #selector(upPressed), on: view)
         let left = press(.leftArrow, #selector(leftPressed), on: view)
         let right = press(.rightArrow, #selector(rightPressed), on: view)
         for (tap, arrow, forward) in [(left, UIPress.PressType.leftArrow, false), (right, .rightArrow, true)] {
@@ -325,11 +328,20 @@ final class TVPictureFirst: NSObject, UIGestureRecognizerDelegate {
 
     @objc private func selectPressed() {
         if isScrubbing { return landNow() }
-        if let offer {
-            clearOffer()
-            return offer()
-        }
-        togglePlayback()
+        if offers.isEmpty { return togglePlayback() }
+        take(at: 0)
+    }
+
+    @objc private func upPressed() {
+        guard !isScrubbing, offers.count > 1 else { return }
+        take(at: 1)
+    }
+
+    private func take(at index: Int) {
+        let offer = offers[index]
+        let take = takeOffer
+        clearOffers()
+        take?(offer)
     }
 
     @objc private func playPausePressed() {
@@ -477,7 +489,7 @@ final class TVPictureFirst: NSObject, UIGestureRecognizerDelegate {
         MidgarLog.notice("Picture First took the remote back ratingKey=\(coordinator.request.ratingKey)", category: .playback)
         UIView.animate(withDuration: 0.25) {
             self.stage.alpha = 1
-            if self.offer != nil { self.offerLabel.alpha = 1 }
+            if !self.offers.isEmpty { self.offerLabel.alpha = 1 }
         }
     }
 
@@ -489,18 +501,32 @@ final class TVPictureFirst: NSObject, UIGestureRecognizerDelegate {
 
     // MARK: - Offers
 
-    /// A skip the title offers (Skip Intro, Undo Skip), waiting in the corner for a click instead of a button over the picture.
-    func showOffer(_ title: String, symbol: String, action: @escaping () -> Void) {
-        offer = action
-        let text = NSMutableAttributedString(attachment: NSTextAttachment(image: UIImage(systemName: symbol)?.withTintColor(.white, renderingMode: .alwaysOriginal) ?? UIImage()))
-        text.append(NSAttributedString(string: "  " + title))
+    /// What the title offers (Skip Intro, Undo Skip, Rate & Comments), waiting in the corner for a click instead of a button over
+    /// the picture. The first of two is the click's; the other says it takes one at the top.
+    func showOffers(_ next: [TVPlayerOffer], take: @escaping (TVPlayerOffer) -> Void) {
+        takeOffer = take
+        guard next.map(\.title) != offers.map(\.title) else { return }
+        offers = Array(next.prefix(2))
+        let text = NSMutableAttributedString()
+        for (index, offer) in offers.enumerated().reversed() {
+            if index == 1 { text.append(Self.glyph("chevron.up", color: UIColor.white.withAlphaComponent(0.6))) }
+            text.append(Self.glyph(offer.symbol, color: .white))
+            text.append(NSAttributedString(string: offer.title + (index == 0 ? "" : "        ")))
+        }
         offerLabel.attributedText = text
         guard !controlsShown else { return }
         UIView.animate(withDuration: 0.25) { self.offerLabel.alpha = 1 }
     }
 
-    func clearOffer() {
-        offer = nil
+    private static func glyph(_ symbol: String, color: UIColor) -> NSAttributedString {
+        let text = NSMutableAttributedString(attachment: NSTextAttachment(image: UIImage(systemName: symbol)?.withTintColor(color, renderingMode: .alwaysOriginal) ?? UIImage()))
+        text.append(NSAttributedString(string: "  "))
+        return text
+    }
+
+    func clearOffers() {
+        offers = []
+        takeOffer = nil
         UIView.animate(withDuration: 0.25) { self.offerLabel.alpha = 0 }
     }
 
@@ -524,6 +550,7 @@ final class TVPictureFirst: NSObject, UIGestureRecognizerDelegate {
         case "playpause": playPausePressed()
         case "menu": menuPressed()
         case "down": downPressed()
+        case "up": upPressed()
         case "left": leftPressed()
         case "right": rightPressed()
         default: return false

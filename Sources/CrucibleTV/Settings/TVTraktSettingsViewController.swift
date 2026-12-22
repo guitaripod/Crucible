@@ -57,8 +57,8 @@ final class TVTraktSettingsViewController: TVSettingsScaffold {
         case .restricted:
             body = TraktCopy.restricted
         case .disconnected, .needsReconnect:
-            body = TraktCopy.pitch.contextText
-            body += "\n\n" + TraktCopy.consentTitle + "\n" + [TraktCopy.consentPlays, TraktCopy.consentRatings].map { "· \($0)" }.joined(separator: "\n")
+            body = isUnderPicture ? "" : TraktCopy.pitch.contextText + "\n\n"
+            body += TraktCopy.consentTitle + "\n" + [TraktCopy.consentPlays, TraktCopy.consentRatings].map { "· \($0)" }.joined(separator: "\n")
             body += "\n" + TraktCopy.consentNever
             if account.status == .needsReconnect { body = TraktCopy.needsReconnect + "\n\n" + body }
             rows.append(TVRowItem(id: "trakt.connect", title: account.status == .needsReconnect ? TraktCopy.reconnect : TraktCopy.connect, symbol: "link", accessory: .chevron))
@@ -91,6 +91,10 @@ final class TVTraktSettingsViewController: TVSettingsScaffold {
         heading.setBody(body + "\n\n" + TraktCopy.disclaimer)
         setRows(rows)
     }
+
+    /// Beside a title that plays on, the picture takes the upper half of the first column. What Trakt receives has to be readable
+    /// there; what Trakt is for stands in the rows beside it.
+    private var isUnderPicture: Bool { TVPictureSlot.columnTop(for: self) != nil }
 
     override func rowDidSelect(_ id: String) {
         switch id {

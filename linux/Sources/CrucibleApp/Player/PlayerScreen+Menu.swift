@@ -79,6 +79,7 @@ extension PlayerScreen {
                 self?.offerNext(.requested)
             }))
         }
+        if let afterword = afterwordMenuEntry() { entries.append(afterword) }
         entries.append(.separator)
         if let quality = webQualitySubmenu() { entries.append(quality) }
         if let liveChat = liveChatMenuEntry() { entries.append(liveChat) }

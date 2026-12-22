@@ -61,6 +61,8 @@ enum DemoShotScript {
             await resumeAfterRelaunch()
         } else if environment["CRUCIBLE_SHOT_SCRIPT"] == "demo-upnext" {
             await upNextOverlay()
+        } else if environment["CRUCIBLE_SHOT_SCRIPT"] == "demo-afterword" {
+            await afterword()
         } else {
             await enterAndTour()
         }
@@ -174,6 +176,43 @@ enum DemoShotScript {
         await ShotHarness.settle(3)
         await captureUpNext(named: "u3-landscape", tabBar: tabBar)
         await captureUpNext(named: "u4-landscape-xl", tabBar: tabBar, largeText: true)
+    }
+
+    /// Plays a title to its credits and captures the rating and the comments beside them, then leaves the app as it stands to be
+    /// driven by hand. `CRUCIBLE_SHOT_PLAY=<rating key>:<movie|episode>` names the title; without it the highlighted one plays.
+    /// Trakt is connected unless `CRUCIBLE_SHOT_TRAKT=0`, and `CRUCIBLE_SHOT_PAUSED=1` pauses the title before the screen opens.
+    private static func afterword() async {
+        rotate(to: environment["CRUCIBLE_SHOT_LANDSCAPE"] == "1" ? .landscapeRight : .portrait)
+        guard await waitForWelcome() != nil else { return }
+        press("Try the demo", in: welcome())
+        guard let tabBar = await ShotHarness.waitForTabBar() else { return }
+        await ShotHarness.settle(3.5)
+        press("Start exploring", in: topPresented())
+        await ShotHarness.settle(1)
+        if environment["CRUCIBLE_SHOT_TRAKT"] != "0" { await ShotIntegrations.connectTrakt() }
+        if let title = environment["CRUCIBLE_SHOT_PLAY"]?.split(separator: ":"), title.count == 2, let home = tabBar.open(.home) {
+            let page = MediaDetailViewController(api: tabBar.api, ratingKey: String(title[0]), mediaType: String(title[1]))
+            home.pushViewController(page, animated: false)
+            await ShotHarness.settle(2)
+            page.play()
+        } else {
+            DemoCoordinator.shared.show(.play, from: tabBar)
+        }
+        await ShotHarness.settle(4)
+        guard let player = PlayerCoordinator.current, let credits = player.session.creditsStartSecs else { return }
+        player.session.seek(toAbsolute: credits - 1)
+        await ShotHarness.settle(4)
+        await ShotHarness.capture("a1-credits")
+        if environment["CRUCIBLE_SHOT_PAUSED"] == "1" {
+            player.session.player?.pause()
+            await ShotHarness.settle(1)
+        }
+        player.openAfterword()
+        await ShotHarness.settle(2.5)
+        await ShotHarness.capture("a2-open")
+        player.session.player?.pause()
+        await ShotHarness.settle(1)
+        await ShotHarness.capture("a3-paused")
     }
 
     private static func captureUpNext(named name: String, tabBar: UIViewController, largeText: Bool = false) async {

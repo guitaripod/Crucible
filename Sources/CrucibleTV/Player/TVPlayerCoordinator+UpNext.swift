@@ -52,6 +52,7 @@ extension TVPlayerCoordinator {
             countdown: session.titleRules.countdown(settings: UpNextOffer.countdownSeconds)
         )
         card.onDeferred = { [weak self] in self?.upNextCardWasDeferred() }
+        card.onRate = { [weak self] in self?.openAfterword() }
         card.isAtEndOfItem = { [weak self] in self?.isItemNearEnd ?? false }
         card.asksStillWatching = { [weak self] in self?.asksStillWatching ?? false }
         card.stopsAfterThisItem = { [weak session] in session?.stopsAtEndOfItem ?? false }
@@ -98,6 +99,7 @@ extension TVPlayerCoordinator {
         viewerActed()
         isUpNextCardVisible = false
         session?.setUpNextVisible(false)
+        refreshOffers()
     }
 
     /// The engine's own Up Next answers. The card handles the credits; the answer for the end of the
@@ -110,6 +112,9 @@ extension TVPlayerCoordinator {
             advance(to: offer, byViewer: true)
         case .credits:
             break
+        case .playbackEnded where afterwordScreen != nil && !isUpNextCardVisible:
+            afterwordScreen?.show(upNext: offer, preview: upNextPreview)
+            whenAfterwordCloses { [weak self] in self?.goOn(to: offer) }
         case .playbackEnded:
             let ended = session
             let grace = upNextOffer == nil ? Duration.zero : Self.upNextCardGrace
@@ -133,6 +138,10 @@ extension TVPlayerCoordinator {
         if let session, !session.isAtCreditsOrEnd {
             MidgarLog.notice("Up Next proposal refused before the credits ratingKey=\(request.ratingKey) position=\(Int(session.absolutePosition ?? -1)) credits=\(Int(session.creditsStartSecs ?? -1))", category: .playback)
             session.heal(reason: "Up Next proposal before the credits")
+            return false
+        }
+        if holdsUpNextForAfterword() {
+            MidgarLog.notice("Up Next waits in the rating and comments ratingKey=\(request.ratingKey)", category: .playback)
             return false
         }
         if let offer = upNextOffer, upNextCard?.startsInstantly == true {

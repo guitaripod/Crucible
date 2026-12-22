@@ -29,10 +29,20 @@ final class PlayerCoordinator: NSObject {
     private var eventsTask: Task<Void, Never>?
     private var advanceTask: Task<Void, Never>?
     private var isPresenting = false
-    private var isAdvancing = false
-    private var upNextOverlay: UpNextOverlayView?
-    private var postPlay: PostPlayViewController?
-    private var postPlayTask: Task<Void, Never>?
+    private(set) var isAdvancing = false
+    private(set) var upNextOverlay: UpNextOverlayView?
+    var postPlay: PostPlayViewController?
+    var postPlayTask: Task<Void, Never>?
+    /// The rating and comments of what plays: what they hold, the screen that shows them beside the picture while it is up, and
+    /// the button over the credits that opens it.
+    var afterword: Afterword?
+    var afterwordScreen: AfterwordViewController?
+    var afterwordPill: AfterwordPillView?
+    var afterwordTask: Task<Void, Never>?
+    var creditsWatch = CreditsWatch()
+    /// What the item asked for while the afterword was up, answered once it closes.
+    var heldUpNext: UpNextOffer?
+    var heldFinish: PlaybackFinish?
     var pendingUpNext: UpNextOffer?
     private var foregroundObserver: (any NSObjectProtocol)?
     private var suspensionObservers: [any NSObjectProtocol] = []
@@ -127,7 +137,7 @@ final class PlayerCoordinator: NSObject {
         }
     }
 
-    private static func offlineSource(from asset: OfflineAsset, resumeSecs: Double = 0) -> OfflinePlaybackSource {
+    static func offlineSource(from asset: OfflineAsset, resumeSecs: Double = 0) -> OfflinePlaybackSource {
         OfflinePlaybackSource(
             fileURL: asset.fileURL,
             markers: asset.markers,
@@ -315,6 +325,7 @@ final class PlayerCoordinator: NSObject {
         switch event {
         case .position(let absolute, let rate):
             nowPlaying?.updateElapsed(absolute, rate: rate)
+            afterwordFollows(absolute)
             recordOfflineProgress(at: absolute)
             dock?.showPosition(of: self, at: absolute)
             (scrubPreview?.stills ?? surface?.stills)?.playheadMoved(to: absolute)
@@ -345,11 +356,16 @@ final class PlayerCoordinator: NSObject {
                 close()
                 return
             }
+            guard afterwordScreen == nil else {
+                heldFinish = finish
+                return
+            }
             offerWhatsNext(after: finish)
         case .sleepTimerFired:
             Haptics.soft()
             upNextOverlay?.setCountdownHeld(true)
             pendingUpNext = pendingUpNext?.withoutAutoplay()
+            heldUpNext = heldUpNext?.withoutAutoplay()
             moreButton?.refreshMenu()
         case .finishedElsewhere:
             close()
@@ -400,8 +416,7 @@ final class PlayerCoordinator: NSObject {
         } else {
             alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .default))
         }
-        let host = isDocked ? dock?.presentationHost : (playerVC ?? presentingVC)
-        host?.present(alert, animated: true)
+        alertHost?.present(alert, animated: true)
     }
 
     /// The server's conversion has no picture in it, only a flat colour (`PictureTrouble`). Playback is left as it is: what
@@ -415,8 +430,7 @@ final class PlayerCoordinator: NSObject {
             self?.hideThisTitle()
         })
         alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .default))
-        let host = isDocked ? dock?.presentationHost : (playerVC ?? presentingVC)
-        host?.present(alert, animated: true)
+        alertHost?.present(alert, animated: true)
     }
 
     /// Marks the title this playback was asked for, which takes it out of Home, search and the libraries everywhere.
@@ -516,7 +530,7 @@ final class PlayerCoordinator: NSObject {
         session.undoAutoSkip(returnTo: position)
     }
 
-    private func removeSkipToast(animated: Bool) {
+    func removeSkipToast(animated: Bool) {
         skipToast?.dismiss(animated: animated)
         skipToast = nil
     }
@@ -559,15 +573,17 @@ final class PlayerCoordinator: NSObject {
         session.seek(toAbsolute: target)
     }
 
-    private func removeSkipButton() {
+    func removeSkipButton() {
         shownSkip = nil
         deck?.show(skip: nil)
         floatingSkip?.dismiss(animated: true)
         floatingSkip = nil
     }
 
-    private func presentUpNext(_ offer: UpNextOffer) {
+    func presentUpNext(_ offer: UpNextOffer) {
         guard !isFinishing, !isAdvancing else { return }
+        guard afterwordScreen == nil else { return holdUpNext(offer) }
+        removeAfterwordPill()
         if let overlay = upNextOverlay {
             guard offer.playbackEnded else { return }
             overlay.markPlaybackEnded()
@@ -602,6 +618,7 @@ final class PlayerCoordinator: NSObject {
             onPlayNext: { [weak self] byViewer in
                 if byViewer { self?.playNext(offer, byViewer: true) } else { self?.autoPlayNext(offer) }
             },
+            onRate: canOpenAfterword ? { [weak self] in self?.openAfterword() } : nil,
             onLeave: { [weak self] endsPlayback in
                 guard let self else { return }
                 self.viewerActed()
@@ -609,6 +626,7 @@ final class PlayerCoordinator: NSObject {
                     Task { await self.dismissPlayer() }
                 } else {
                     self.removeUpNextOverlay()
+                    self.offerAfterword()
                 }
             }
         )
@@ -641,6 +659,12 @@ final class PlayerCoordinator: NSObject {
 
     /// Whatever the viewer does while an episode plays ends a run of episodes nobody watched.
     func viewerActed() {
+        viewerActedThisEpisode = true
+    }
+
+    /// The viewer chose what plays now, so the count of episodes that started on their own begins again.
+    func startsNewRun() {
+        unattendedEpisodes = 0
         viewerActedThisEpisode = true
     }
 
@@ -689,101 +713,13 @@ final class PlayerCoordinator: NSObject {
         advance(to: next, announcing: Self.indicatorTitle(for: offer))
     }
 
-    /// Once nothing plays next, titles like the one that ended wait over its last frame. Without any, the last episode of a
-    /// show closes the player as it always has, and a movie stays on its last frame.
-    private func offerWhatsNext(after finish: PlaybackFinish) {
-        guard postPlay == nil, postPlayTask == nil, !isFinishing, !isAdvancing else { return }
-        let ended = request
-        postPlayTask = Task { [weak self] in
-            guard let self else { return }
-            let suggestions = await PostPlay.suggestions(for: ended, api: api)
-            guard !Task.isCancelled else { return }
-            postPlayTask = nil
-            guard !isFinishing, !isAdvancing, ended.ratingKey == request.ratingKey, !isInPiP else { return }
-            if !suggestions.isEmpty, presentPostPlay(suggestions, after: ended) { return }
-            if finish == .noNextEpisode { await dismissPlayer() }
-        }
-    }
-
-    private func presentPostPlay(_ suggestions: [PlexMetadata], after ended: PlaybackRequest) -> Bool {
-        guard let playerVC, playerVC.presentedViewController == nil, playerVC.viewIfLoaded?.window != nil else { return false }
-        removeUpNextOverlay()
-        removeSkipButton()
-        removeSkipToast(animated: false)
-        let origin = WatchCardOrigin(finished: ended)
-        let screen = PostPlayViewController(
-            heading: PostPlay.heading(for: ended),
-            items: suggestions,
-            onPick: { [weak self] item in self?.playSuggestion(item) },
-            onShare: origin.map { origin in { [weak self] in self?.shareCard(origin) } },
-            onClose: { [weak self] in self?.close() }
-        )
-        playerVC.present(screen, animated: !UIAccessibility.isReduceMotionEnabled)
-        postPlay = screen
-        MidgarLog.notice("Post-play offered \(suggestions.count) titles after ratingKey=\(ended.ratingKey)", category: .playback)
-        return true
-    }
-
-    /// A movie plays in this player, as the next episode would; a show opens its screen once the player has closed.
-    private func playSuggestion(_ item: PlexMetadata) {
-        viewerActed()
-        guard item.mediaType == "movie" else {
-            let navigation = Self.navigation(under: presentingVC ?? dock?.tabBarController)
-            let screen = DetailRouter.viewController(for: .related(item), api: api)
-            Task {
-                await dismissPlayer()
-                navigation?.pushViewController(screen, animated: true)
-            }
-            return
-        }
-        removePostPlay()
-        unattendedEpisodes = 0
-        viewerActedThisEpisode = true
-        let offline = DownloadManager.shared.offlineAsset(for: item.id).map {
-            Self.offlineSource(from: $0, resumeSecs: DownloadManager.shared.item(for: item.id)?.resumeSecs ?? 0)
-        }
-        advance(to: PlaybackRequest(item: item, offline: offline), announcing: item.title)
-    }
-
-    /// Closes the player and, once it has gone, opens the card for what just ended over the screen it was opened from.
-    private func shareCard(_ origin: WatchCardOrigin) {
-        viewerActed()
-        let host = presentingVC
-        Task { [api] in
-            await dismissPlayer()
-            guard let host else { return }
-            for _ in 0..<40 where host.presentedViewController != nil {
-                try? await Task.sleep(for: .milliseconds(50))
-            }
-            guard host.presentedViewController == nil, host.view.window != nil else { return }
-            WatchCardScreens.present(origin, api: api, from: host)
-        }
-    }
-
-    /// The stack the player was opened from, where a title picked at the end of playback is pushed.
-    private static func navigation(under presenter: UIViewController?) -> UINavigationController? {
-        if let navigation = presenter as? UINavigationController { return navigation }
-        if let navigation = presenter?.navigationController { return navigation }
-        let tabBar = presenter as? TabBarController ?? presenter?.tabBarController as? TabBarController
-        return tabBar?.currentNavigation
-    }
-
-    /// Takes the titles off the player, unless the player itself is going away and takes them along.
-    private func removePostPlay(dismissing: Bool = true) {
-        postPlayTask?.cancel()
-        postPlayTask = nil
-        if dismissing, let postPlay, postPlay.presentingViewController != nil {
-            postPlay.dismiss(animated: false)
-        }
-        postPlay = nil
-    }
-
     /// Swaps `next` in for the item on screen. The item before is stopped first, its last frame kept under the advance card:
     /// Plex keeps one stream per device and ends it on any stop report the device sends, so a stop that landed after the next
     /// item's stream had started would end that stream instead, leaving the next episode frozen after its first seconds.
-    private func advance(to next: PlaybackRequest, announcing title: String) {
+    func advance(to next: PlaybackRequest, announcing title: String) {
         guard !isFinishing, !isAdvancing else { return }
         isAdvancing = true
+        dropAfterword()
         removeSkipToast(animated: false)
         removeSkipButton()
         let previous = session
@@ -892,15 +828,14 @@ final class PlayerCoordinator: NSObject {
         isFinishing = true
         advanceTask?.cancel()
         advanceTask = nil
-        let pvc = playerVC
-        let shown = screen
+        let shown: UIViewController? = screen ?? playerVC
         let wasDocked = isDocked
         await cleanup()
         guard !wasDocked else { return }
-        (shown ?? pvc?.presentingViewController ?? pvc)?.dismiss(animated: true)
+        (shown?.presentingViewController ?? shown)?.dismiss(animated: true)
     }
 
-    private func removeUpNextOverlay() {
+    func removeUpNextOverlay() {
         upNextOverlay?.dismiss()
         upNextOverlay = nil
         shownUpNext = nil
@@ -915,9 +850,9 @@ final class PlayerCoordinator: NSObject {
         isFinishing = true
         removeUpNextOverlay()
         let candidate: UIViewController? = screen ?? playerVC
-        let shown = candidate?.presentingViewController != nil ? candidate : nil
+        let presenter = candidate?.presentingViewController
         await cleanup()
-        shown?.dismiss(animated: true)
+        presenter?.dismiss(animated: true)
     }
 
     private func cleanup() async {
@@ -925,6 +860,7 @@ final class PlayerCoordinator: NSObject {
         dock?.release(self)
         removeUpNextOverlay()
         removePostPlay(dismissing: false)
+        dropAfterword(dismissing: false)
         stopDeck()
         pipController = nil
         moreButton?.remove()

@@ -49,6 +49,7 @@ import UIKit
 ///   `point=<place>` rests a pointer on it there.
 /// - `picturefirst=on|off` switches Picture First for the player on screen (or the next one), `glide=<points>:<seconds>` slides
 ///   across its picture that far (negative goes back) and lets go, and `tapat=<0 to 1>` taps that far across the picture.
+/// - `afterword=open|close` opens and closes the rating and the comments beside the picture of the player on screen.
 /// - `turn=landscape|portrait` turns the screen as a hand turning the phone would, where the screen in front allows it.
 ///
 /// A step that cannot run where the walk stands says so in the log instead of doing something else.
@@ -222,6 +223,9 @@ enum PhoneDebugWalk {
                 await surface.debugSlide(points: parts[0], over: parts[1])
                 PhoneFrameWatch.shared.report("the glide")
             }
+        case "afterword":
+            guard let player = PlayerCoordinator.current else { return false }
+            return step.argument == "close" ? player.closeAfterword() : player.openAfterword()
         case "tapat":
             guard let along = step.argument.flatMap(Double.init), let surface = PlayerCoordinator.current?.surface else { return false }
             surface.debugTap(along: along)

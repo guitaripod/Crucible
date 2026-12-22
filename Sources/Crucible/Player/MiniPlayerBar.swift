@@ -270,16 +270,6 @@ final class MiniPlayerBar: UIView, UIGestureRecognizerDelegate {
     }
 }
 
-/// A view whose own layer draws a player's picture.
-private final class PlayerLayerView: UIView {
-    override class var layerClass: AnyClass { AVPlayerLayer.self }
-
-    var playerLayer: AVPlayerLayer {
-        guard let layer = layer as? AVPlayerLayer else { fatalError("PlayerLayerView is backed by an AVPlayerLayer") }
-        return layer
-    }
-}
-
 /// The bar's title block. A double tap with VoiceOver opens the player again, and a press and hold offers to close it where the
 /// bar has no room for a close button.
 private final class ExpandControl: UIButton {

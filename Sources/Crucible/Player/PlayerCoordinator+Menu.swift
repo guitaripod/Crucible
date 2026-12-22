@@ -19,7 +19,8 @@ extension PlayerCoordinator {
     /// Everything the player offers besides the transport; `customizing` adds the sheet that chooses the deck's controls, which
     /// Picture First has none of.
     func playerMenu(customizing: Bool = true) -> UIMenu {
-        var children: [UIMenuElement] = trackMenus()
+        var children: [UIMenuElement] = [afterwordMenuItem()].compactMap { $0 }.map { UIMenu(options: .displayInline, children: [$0]) }
+        children += trackMenus()
         if let speed = menu(for: .speed) { children.append(speed) }
         if let quality = menu(for: .quality) { children.append(quality) }
         if let rules = titleRulesMenu() { children.append(rules) }
@@ -118,7 +119,7 @@ extension PlayerCoordinator {
     }
 
     private func showStreamInfo() {
-        guard let stream = session.stream, let playerVC else { return }
+        guard let stream = session.stream else { return }
         let lines = StreamInfo.lines(
             stream: stream,
             route: HomeServerRoute.classify(stream.url),
@@ -129,6 +130,6 @@ extension PlayerCoordinator {
         let message = lines.map { "\($0.label): \($0.value)" }.joined(separator: "\n")
         let alert = UIAlertController(title: StreamInfo.title, message: message, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .default))
-        playerVC.present(alert, animated: true)
+        alertHost?.present(alert, animated: true)
     }
 }

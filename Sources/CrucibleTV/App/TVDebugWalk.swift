@@ -6,10 +6,11 @@ import UIKit
 /// Presses the remote on a real Apple TV with no hand on it, where nothing else can: `CRUCIBLE_WALK="8:land,12:select,20:close"`
 /// runs each step that many seconds after the main screen appears. `land` has focus come to rest on the first Continue
 /// Watching card, `select` clicks that card, and `close` ends the player. With the log's "ms after Play" lines these time a
-/// start; `CRUCIBLE_INSTANT=0` times it without Instant Start. `play=<rating key>` plays that title from its start,
-/// `picturefirst=on|off` switches Picture First for the player on screen (or the next one), `glide=<points>:<seconds>` swipes
-/// across the clickpad that far (negative goes back) and lifts, and `press=select|playpause|menu|down|left|right` presses the
-/// remote for it. A step that cannot run where the walk stands says so in the log.
+/// start; `CRUCIBLE_INSTANT=0` times it without Instant Start. `play=<rating key>` plays that title from its start, or from
+/// where `play=<rating key>@<seconds>` says, `picturefirst=on|off` switches Picture First for the player on screen (or the next
+/// one), `glide=<points>:<seconds>` swipes across the clickpad that far (negative goes back) and lifts, and
+/// `press=select|playpause|menu|up|down|left|right` presses the remote for it. `afterword=open|close` opens and closes the rating
+/// and the comments beside the picture. A step that cannot run where the walk stands says so in the log.
 @MainActor
 enum TVDebugWalk {
     static func startIfRequested(on tabBar: TVRootTabBarController) {
@@ -53,9 +54,10 @@ enum TVDebugWalk {
         switch call[0] {
         case "play":
             let env = tabBar.environment
+            let title = argument.split(separator: "@").map(String.init)
             Task { @MainActor [weak tabBar] in
-                guard let item = try? await env.api.requestContainer(.metadata(ratingKey: argument)).Metadata?.first, let tabBar else { return }
-                TVScreens.playTitle(env, item: item, resumeSeconds: 0, from: tabBar)
+                guard let key = title.first, let item = try? await env.api.requestContainer(.metadata(ratingKey: key)).Metadata?.first, let tabBar else { return }
+                TVScreens.playTitle(env, item: item, resumeSeconds: title.dropFirst().first.flatMap { Double($0) } ?? 0, from: tabBar)
             }
             return true
         case "picturefirst":
@@ -70,6 +72,13 @@ enum TVDebugWalk {
             guard parts.count == 2, let pictureFirst = TVPlayerCoordinator.current?.pictureFirst else { return false }
             Task { await pictureFirst.debugGlide(points: parts[0], over: parts[1]) }
             return true
+        case "afterword":
+            guard let player = TVPlayerCoordinator.current else { return false }
+            guard argument != "close" else {
+                player.closeAfterword()
+                return true
+            }
+            return player.openAfterword()
         case "press":
             return TVPlayerCoordinator.current?.pictureFirst?.debugPress(argument) ?? false
         default:

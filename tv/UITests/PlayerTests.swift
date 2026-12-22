@@ -241,6 +241,33 @@ final class PlayerTests: PlayerTestCase {
         XCTAssertFalse(app.tabBars.firstMatch.exists, "the credits keep the player up")
     }
 
+    /// Rate & Comments comes with the credits and opens beside the picture, takes a rating there, and Menu gives the credits back
+    /// the screen. The system draws the button where a test cannot find it, so the test waits for the credits and presses Select.
+    func testRatingAnEpisodeWhileItsCreditsPlay() {
+        setFlags("clip_markers=1")
+        setProgress(Self.episode, seconds: 104)
+        let app = launch(
+            playing: Self.episode,
+            arguments: ["-autoplayNextEpisode", "<false/>", "-skipOutroMode", "2", "-skipIntroMode", "2", "-player.afterword.atCredits", "button"]
+        )
+        XCTAssertTrue(waitForPlayback(in: app))
+        TVTest.settle(9)
+        TVTest.capture("01-offered-at-the-credits", in: self)
+
+        TVTest.remote.press(.select)
+        XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "rating.segment.8"), "Select at the credits must open the panel on its stars")
+        TVTest.remote.press(.left)
+        XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "rating.segment.7"), "Left must step back one half star")
+        TVTest.remote.press(.select)
+        XCTAssertTrue(app.buttons["afterword.clear"].waitForExistence(timeout: 10), "a rated episode offers to clear its rating")
+        XCTAssertTrue(app.staticTexts["afterword.verdict"].label.hasPrefix("3.5"), "the panel says the rating it took")
+        TVTest.capture("02-rated-beside-the-picture", in: self)
+
+        TVTest.remote.press(.menu)
+        XCTAssertTrue(TVTest.waitForNoElement(app.otherElements["afterword.panel"]), "Menu must close the panel")
+        XCTAssertFalse(app.tabBars.firstMatch.exists, "the player stays up")
+    }
+
     func testAutoplayStartsTheNextEpisodeAfterTheCountdown() {
         setFlags("clip_markers=1")
         setProgress(Self.episode, seconds: 104)

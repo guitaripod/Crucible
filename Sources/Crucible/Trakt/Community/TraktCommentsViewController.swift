@@ -5,8 +5,9 @@ import MidgarCore
 @preconcurrency import UIKit
 
 /// Every comment on a title, a page at a time as the list scrolls, in the order the viewer picks: most liked, newest, most
-/// replies, highest or lowest rated, most watched or oldest. Opened from a sentiment, it lists the comments Trakt drew that
-/// sentiment from instead. Each row likes, reacts, reveals its spoilers and opens its thread; the bar writes a new comment.
+/// replies, highest or lowest rated, most watched or oldest, kept for the next title. Opened from a sentiment, it lists the
+/// comments Trakt drew that sentiment from instead. Each row likes, reacts, reveals its spoilers and opens its thread; the bar
+/// writes a new comment.
 final class TraktCommentsViewController: UICollectionViewController {
     enum Source {
         case subject(TraktCommunitySubject)
@@ -29,7 +30,7 @@ final class TraktCommentsViewController: UICollectionViewController {
 
     private let source: Source
     private let titleName: String
-    private var sort = TraktCommentSort.likes
+    private var sort = Preferences.commentSort
     private var comments: [TraktComment] = []
     private var page = 0
     private var hasMore = true
@@ -185,6 +186,7 @@ final class TraktCommentsViewController: UICollectionViewController {
                 guard let self, self.sort != option else { return }
                 Haptics.selection()
                 self.sort = option
+                Preferences.commentSort = option
                 self.sortItem.menu = self.sortMenu()
                 self.reload()
             }

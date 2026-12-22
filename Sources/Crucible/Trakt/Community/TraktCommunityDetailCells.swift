@@ -10,6 +10,8 @@ struct TraktPulseConfiguration: UIContentConfiguration {
     var distribution: TraktRatingDistribution?
     var stats: TraktTitleStats?
     var watching: [TraktUser] = []
+    /// The viewer's own rating, marked over its bar.
+    var mine: UserRating?
     var animatesBars = true
     var onWatching: (() -> Void)?
 
@@ -109,6 +111,7 @@ final class TraktPulseContentView: UIView, UIContentView {
         }
         histogram.isHidden = config.distribution == nil
         if let distribution = config.distribution { histogram.show(distribution, animated: config.animatesBars) }
+        histogram.mark(config.mine?.halfStars)
 
         tiles.arrangedSubviews.forEach { $0.removeFromSuperview() }
         if let stats = config.stats {
@@ -261,6 +264,7 @@ final class TraktSentimentsContentView: UIView, UIContentView {
         super.init(frame: .zero)
         preferContentHeight()
         card.translatesAutoresizingMaskIntoConstraints = false
+        card.clipsToBounds = true
         addSubview(card)
 
         let sparkle = UIImageView(image: UIImage(systemName: "sparkles", withConfiguration: UIImage.SymbolConfiguration(textStyle: .headline)))
@@ -456,16 +460,7 @@ final class TraktUnlockCardContentView: UIView, UIContentView {
         subtitle.textColor = Theme.Color.onArtSecondary
         subtitle.numberOfLines = 0
         subtitle.adjustsFontForContentSizeCategory = true
-        let pill = UILabel()
-        pill.text = "  \(TraktCommunityCopy.unlockAction)  "
-        pill.font = Theme.Font.subheadlineSemibold
-        pill.textColor = Theme.Color.onAccent
-        pill.backgroundColor = Theme.Color.emberEyebrow
-        pill.layer.cornerRadius = 16
-        pill.layer.masksToBounds = true
-        pill.textAlignment = .center
-        pill.adjustsFontForContentSizeCategory = true
-        pill.heightAnchor.constraint(greaterThanOrEqualToConstant: 32).isActive = true
+        let pill = Self.makePill(TraktCommunityCopy.unlockAction)
         let spacer = UIView()
         spacer.setContentHuggingPriority(.defaultLow, for: .vertical)
         let stack = UIStackView(arrangedSubviews: [icon, title, subtitle, spacer, pill])
@@ -488,6 +483,28 @@ final class TraktUnlockCardContentView: UIView, UIContentView {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
+
+    /// What the card does, drawn as a button: the whole card takes the tap.
+    private static func makePill(_ text: String) -> UIView {
+        let label = UILabel()
+        label.text = text
+        label.font = Theme.Font.subheadlineSemibold
+        label.textColor = Theme.Color.onAccent
+        label.adjustsFontForContentSizeCategory = true
+        label.translatesAutoresizingMaskIntoConstraints = false
+        let pill = UIView()
+        pill.backgroundColor = Theme.Color.emberEyebrow
+        pill.layer.cornerRadius = 16
+        pill.addSubview(label)
+        NSLayoutConstraint.activate([
+            label.topAnchor.constraint(equalTo: pill.topAnchor, constant: 6),
+            label.bottomAnchor.constraint(equalTo: pill.bottomAnchor, constant: -6),
+            label.leadingAnchor.constraint(equalTo: pill.leadingAnchor, constant: 14),
+            label.trailingAnchor.constraint(equalTo: pill.trailingAnchor, constant: -14),
+            pill.heightAnchor.constraint(greaterThanOrEqualToConstant: 32),
+        ])
+        return pill
+    }
 
     override func layoutSubviews() {
         super.layoutSubviews()

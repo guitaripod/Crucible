@@ -441,8 +441,11 @@ final class PrerollView: View {
 final class PostPlayView: View {
     var onPick: ((PlexMetadata) -> Void)?
     var onClose: (() -> Void)?
+    /// Opens the rating and the comments of what just ended; without it there is no button for them.
+    var onRate: (() -> Void)? { didSet { rate.isHidden = onRate == nil } }
 
     private let heading: String
+    private let rate = ButtonView(style: .glass, title: AfterwordCopy.open, symbol: Symbol(AfterwordCopy.symbol))
     private let shelf = ShelfView(header: nil, style: .poster)
     private let close = ButtonView(style: .glass, title: PostPlay.closeTitle, symbol: "xmark")
     private var items: [String: PlexMetadata] = [:]
@@ -464,7 +467,9 @@ final class PostPlayView: View {
             self.onPick?(item)
         }
         close.onPress = { [weak self] in self?.leave() }
-        [shelf, close].forEach(addSubview)
+        rate.isHidden = true
+        rate.onPress = { [weak self] in self?.onRate?() }
+        [shelf, close, rate].forEach(addSubview)
         shown.set(1, animation: .timed(duration: 0.4, curve: .easeInOut))
     }
 
@@ -501,6 +506,7 @@ final class PostPlayView: View {
         shelf.frame = Rect(x: 0, y: shelfTop, width: bounds.width, height: shelf.preferredHeight)
         let size = close.sizeThatFits(Size(width: 600, height: 200))
         close.frame = Rect(x: metrics.sideMargin, y: shelf.frame.maxY + metrics.tv(24), width: size.width, height: size.height)
+        rate.frame = Rect(x: close.frame.maxX + metrics.tv(20), y: close.frame.y, width: rate.sizeThatFits(Size(width: 600, height: 200)).width, height: size.height)
     }
 
     override func draw(_ context: inout DrawContext) {

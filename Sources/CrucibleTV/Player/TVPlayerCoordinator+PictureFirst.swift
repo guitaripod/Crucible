@@ -22,13 +22,14 @@ extension TVPlayerCoordinator {
         PictureFirst.isEnabled = on
         MidgarLog.notice("Picture First \(on ? "on" : "off") while playing ratingKey=\(request.ratingKey) (tvOS)", category: .playback)
         if on {
-            clearContextualActions()
+            playerVC.contextualActions = []
             installControls()
         } else {
             pictureFirst?.remove()
             pictureFirst = nil
             playerVC.showsPlaybackControls = true
         }
+        refreshOffers()
         refreshTrackMenus()
     }
 

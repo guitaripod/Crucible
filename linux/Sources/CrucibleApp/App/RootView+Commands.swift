@@ -74,6 +74,7 @@ extension RootView {
                        keys: [KeyName.chord(KeyName.shift, KeyName.backspace)]) { [weak self] in self?.player?.goBack() },
             AppCommand(String(localized: "Skip Intro"), keys: ["S"], run: send(.character("s"))),
             AppCommand(String(localized: "Play Next Episode"), keys: ["N"], run: send(.character("n"))),
+            AppCommand(AfterwordCopy.open, keys: ["R"], run: send(.character("r"))),
             AppCommand(String(localized: "Chapters"), keys: [KeyName.pageUp, KeyName.pageDown]),
             AppCommand(String(localized: "Info"), keys: ["I"], run: send(.character("i"))),
             AppCommand(String(localized: "Audio"), keys: ["A"], run: send(.character("a"))),

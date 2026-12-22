@@ -15,8 +15,8 @@ import MidgarCore
 /// chapter, [ and ] change the speed and Backspace resets it (with Shift, Go Back), Up and Down volume, M mute, S skip
 /// (with Shift, a screenshot; Ctrl+C copies the picture), I the info panel, A and C audio and subtitles, V subtitles on
 /// and off, Z and X subtitle sync, minus and equals sound sync, Shift+L the A-B loop, T the sleep timer, N the next
-/// episode, F full screen, the Menu key or a right click the player's menu,
-/// Escape leaves full screen, then goes back. A click plays and pauses, a double click fills the screen, the wheel moves
+/// episode, R the title's rating and comments beside the picture, F full screen, the Menu key or a right click the player's
+/// menu, Escape leaves full screen, then goes back. A click plays and pauses, a double click fills the screen, the wheel moves
 /// through the title.
 @MainActor
 final class PlayerScreen: View {
@@ -64,6 +64,7 @@ final class PlayerScreen: View {
                 contextMenu?.dismiss()
                 holdChrome()
                 window?.setCursor(.default)
+                closeAfterword(animated: false)
             }
             followFullscreen()
             pacePlayheadReports()
@@ -207,6 +208,8 @@ final class PlayerScreen: View {
     var alert: AlertView?
     /// Picture First's readout and hand while the mode is on (`PlayerScreen+PictureFirst`).
     var pictureFirst: PictureFirstHand?
+    /// Rating and reading beside the picture (`PlayerScreen+Afterword`).
+    let afterword = AfterwordSide()
 
     init(source: Source) {
         self.source = source
@@ -282,8 +285,12 @@ final class PlayerScreen: View {
             self?.viewerActed()
             self?.skipSegment()
         }
+        afterword.button.isHidden = true
+        afterword.button.shortcut = "R"
+        afterword.button.onPress = { [weak self] in self?.openAfterword() }
         addSubview(transport)
         addSubview(skip)
+        addSubview(afterword.button)
         followSettings()
     }
 
@@ -375,7 +382,7 @@ final class PlayerScreen: View {
         pacePlayheadReports()
         transport.hidesPointer = true
         placeSubtitles()
-        window?.setCursor(.hidden)
+        if !pointerIsOverAfterword { window?.setCursor(.hidden) }
         startAnimating()
     }
 
@@ -393,7 +400,7 @@ final class PlayerScreen: View {
     override func advanceAnimations(_ dt: Float) -> Bool {
         let docking = pictureDock.advance(dt)
         if docking { setNeedsLayout() }
-        let moving = [chrome.advance(dt), miniHover.advance(dt), docking].contains(true)
+        let moving = [chrome.advance(dt), miniHover.advance(dt), advanceAfterword(dt), docking].contains(true)
         transport.alpha = isMini ? 0 : chrome.value
         watchRoom?.toolbar.alpha = isMini ? 0 : max(chrome.value, watchRoom?.hasOpenPanels == true ? 1 : 0)
         transport.translation = Point(x: 0, y: (1 - chrome.value) * Theme.current.metrics.tv(40))
@@ -492,6 +499,9 @@ final class PlayerScreen: View {
             onMinimize?()
         case Key.character("i"):
             toggleInfo()
+        case Key.character("r"):
+            guard canOpenAfterword else { return false }
+            toggleAfterword()
         case Key.character("a"):
             present(.audio, anchor: transport.transformToWindow.apply(transport.frame(of: .audio)))
         case Key.character("c"):
@@ -505,7 +515,9 @@ final class PlayerScreen: View {
             viewerActed()
             goLive()
         case .escape, .back:
-            if let card {
+            if afterword.isOpen {
+                closeAfterword()
+            } else if let card {
                 if card.offer.playbackEnded { close() } else { dismissCard() }
             } else if event.key == .escape, LinuxDisplay.leaveFullscreen(window) {
                 break

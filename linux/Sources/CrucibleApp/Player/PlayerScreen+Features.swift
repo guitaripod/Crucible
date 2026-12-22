@@ -577,6 +577,7 @@ extension PlayerScreen {
             closeForSleep()
             return
         }
+        if holdsEndForAfterword() { return }
         let ended = PlaybackRequest(item: item, queue: run.queue)
         offerTask?.cancel()
         offerTask = Task { [weak self] in
@@ -594,7 +595,9 @@ extension PlayerScreen {
         let view = PostPlayView(heading: heading, items: suggestions)
         view.onPick = { [weak self] item in self?.playSuggestion(item) }
         view.onClose = { [weak self] in self?.close() }
+        view.onRate = canOpenAfterword ? { [weak self] in self?.openAfterword() } : nil
         postPlay = view
+        refreshAfterwordButton()
         skip.isHidden = true
         transport.isHidden = true
         addSubview(view)

@@ -56,6 +56,7 @@ final class UpNextOverlayView: UIView {
     private var leaveButton: UIButton?
     private let countdownSeconds: Int
     private let onPlayNext: (_ byViewer: Bool) -> Void
+    private let onRate: (() -> Void)?
     private let onLeave: (_ endsPlayback: Bool) -> Void
     private var hasEnded = false
     private var countdownTask: Task<Void, Never>?
@@ -73,12 +74,14 @@ final class UpNextOverlayView: UIView {
         content: Content,
         countdownSeconds: Int,
         onPlayNext: @escaping (_ byViewer: Bool) -> Void,
+        onRate: (() -> Void)? = nil,
         onLeave: @escaping (_ endsPlayback: Bool) -> Void
     ) {
         self.content = content
         self.countdownSeconds = countdownSeconds
         self.remaining = countdownSeconds
         self.onPlayNext = onPlayNext
+        self.onRate = onRate
         self.onLeave = onLeave
         super.init(frame: .zero)
         build()
@@ -267,9 +270,11 @@ final class UpNextOverlayView: UIView {
             view.placeButtons()
         }
 
-        let stack = UIStackView(arrangedSubviews: [topRow, buttons])
+        let rateButton = makeRateButton()
+        let stack = UIStackView(arrangedSubviews: [topRow, rateButton, buttons].compactMap { $0 })
         stack.axis = .vertical
         stack.spacing = 14
+        if let rateButton { stack.setCustomSpacing(10, after: rateButton) }
         stack.translatesAutoresizingMaskIntoConstraints = false
 
         addSubview(glass)
@@ -286,7 +291,7 @@ final class UpNextOverlayView: UIView {
             stack.bottomAnchor.constraint(equalTo: glass.contentView.bottomAnchor, constant: -pad),
         ])
 
-        accessibilityElements = [titleLabel, countdownLabel, leaveButton, playButton]
+        accessibilityElements = [titleLabel, countdownLabel, rateButton, leaveButton, playButton].compactMap { $0 }
         titleLabel.accessibilityLabel = content.asksStillWatching ? questionText : String(localized: "Up next, \(content.episodeTitle)")
     }
 
@@ -346,7 +351,28 @@ final class UpNextOverlayView: UIView {
         }
     }
 
-    private func makeLeaveButton() -> UIButton {
+    /// The way to the rating and the comments of the episode ending, above the choice between it and the next one.
+    private func makeRateButton() -> UIButton? {
+        guard onRate != nil else { return nil }
+        var config = Self.glassConfiguration()
+        config.title = AfterwordCopy.open
+        config.image = UIImage(systemName: AfterwordCopy.symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold))
+        config.imagePadding = 8
+        let button = UIButton(configuration: config)
+        button.isPointerInteractionEnabled = true
+        button.accessibilityIdentifier = "upNext.rate"
+        button.heightAnchor.constraint(greaterThanOrEqualToConstant: Self.buttonHeight).isActive = true
+        button.addAction(UIAction { [weak self] _ in self?.rate() }, for: .primaryActionTriggered)
+        return button
+    }
+
+    private func rate() {
+        guard !didFinish else { return }
+        Haptics.light()
+        onRate?()
+    }
+
+    private static func glassConfiguration() -> UIButton.Configuration {
         var config = Glass.glassButton {
             var fallback = UIButton.Configuration.filled()
             fallback.baseBackgroundColor = UIColor.white.withAlphaComponent(0.18)
@@ -359,7 +385,11 @@ final class UpNextOverlayView: UIView {
             outgoing.font = Theme.Font.buttonLabel
             return outgoing
         }
-        let button = UIButton(configuration: config)
+        return config
+    }
+
+    private func makeLeaveButton() -> UIButton {
+        let button = UIButton(configuration: Self.glassConfiguration())
         button.isPointerInteractionEnabled = true
         button.heightAnchor.constraint(greaterThanOrEqualToConstant: Self.buttonHeight).isActive = true
         button.addAction(UIAction { [weak self] _ in self?.finish(play: false, byViewer: true) }, for: .primaryActionTriggered)

@@ -5,13 +5,15 @@ import Foundation
 import Kiln
 
 /// Where the player's picture, chrome and — for a web video — its watch bar and panel sheet stand in the window. The
-/// picture keeps the window unless a live broadcast's chat is docked or the viewer has it stand beside the open panels;
+/// picture keeps the window unless a live broadcast's chat or the rating and comments are docked, or the viewer has it stand
+/// beside the open panels;
 /// the chrome gives way to the bar and the sheet.
 extension PlayerScreen {
     func layoutPlayer() {
         let metrics = Theme.current.metrics
         for overlay in [skip, card, infoPanel, toast] as [View?] { overlay?.alpha = isMini ? 0 : 1 }
         transport.alpha = isMini ? 0 : chrome.value
+        afterword.button.alpha = isMini ? 0 : 1
         if isMini {
             laidOutSize = nil
             pictureStage = bounds
@@ -28,7 +30,7 @@ extension PlayerScreen {
         laidOutSize = bounds.size
         followFullscreen()
         closeWatchPanelIfCovered()
-        watchStage = liveStage()
+        watchStage = afterwordStage(in: liveStage())
         layoutWatchOverlays()
         let picture = dockedPicture(in: watchStage)
         pictureStage = picture
@@ -52,6 +54,7 @@ extension PlayerScreen {
         let size = skip.sizeThatFits(Size(width: 600, height: 200))
         skip.frame = Rect(x: stage.maxX - metrics.sideMargin - size.width, y: above - size.height - metrics.tv(32),
                           width: size.width, height: size.height)
+        layoutAfterwordButton()
         if let card {
             let cardSize = card.sizeThatFits(stage.size)
             card.frame = Rect(x: stage.maxX - metrics.sideMargin - cardSize.width, y: above - cardSize.height - metrics.tv(32),

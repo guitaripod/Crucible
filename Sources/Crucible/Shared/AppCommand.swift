@@ -105,9 +105,10 @@ enum AppCommand: String, CaseIterable {
         case .play: return (" ", [])
         case .skip: return ("s", [])
         case .playNext: return ("n", [])
+        case .rate: return ("r", [])
         case .settings: return (",", .command)
         case .newWindow: return ("n", .command)
-        case .closePlayer, .toggleWatched, .download, .rate, .switchServer: return nil
+        case .closePlayer, .toggleWatched, .download, .switchServer: return nil
         }
     }
 

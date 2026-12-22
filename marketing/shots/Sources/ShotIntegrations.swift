@@ -28,7 +28,7 @@ enum ShotIntegrations {
         #endif
     }
 
-    private static func connectTrakt() async {
+    static func connectTrakt() async {
         let created = Int(Date().timeIntervalSince1970)
         let json = #"{"access_token":"demo-trakt","refresh_token":"demo-trakt-refresh","expires_in":604800,"created_at":\#(created)}"#
         guard let token = try? JSONDecoder().decode(TraktToken.self, from: Data(json.utf8)) else { return }

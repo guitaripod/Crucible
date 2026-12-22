@@ -10,6 +10,8 @@ import UIKit
 final class TVPostPlayViewController: UIViewController, UICollectionViewDelegate {
     var onPick: ((PlexMetadata) -> Void)?
     var onClose: (() -> Void)?
+    /// Opens the rating and the comments of what just ended. Without it there is no button for them.
+    var onRate: (@MainActor () -> Void)?
 
     private let heading: String
     private let items: [PlexMetadata]
@@ -54,8 +56,11 @@ final class TVPostPlayViewController: UIViewController, UICollectionViewDelegate
         configureShelf()
         let close = TVButton.make(.glass, title: PostPlay.closeTitle, symbol: "xmark") { [weak self] in self?.close() }
         close.accessibilityIdentifier = "postPlay.close"
-        let closeRow = UIStackView(arrangedSubviews: [close, UIView()])
+        let rate = onRate.map { TVButton.make(.glass, title: AfterwordCopy.open, symbol: AfterwordCopy.symbol, action: $0) }
+        rate?.accessibilityIdentifier = "postPlay.rate"
+        let closeRow = UIStackView(arrangedSubviews: [rate, close, UIView()].compactMap { $0 })
         closeRow.axis = .horizontal
+        closeRow.spacing = Theme.Space.m
 
         let stack = UIStackView(arrangedSubviews: [title, collectionView, closeRow])
         stack.axis = .vertical

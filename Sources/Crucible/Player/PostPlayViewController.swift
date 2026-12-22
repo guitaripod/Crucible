@@ -15,15 +15,17 @@ final class PostPlayViewController: UIViewController, UICollectionViewDelegate {
     private let items: [PlexMetadata]
     private let onPick: (PlexMetadata) -> Void
     private let onShare: (() -> Void)?
+    private let onRate: (() -> Void)?
     private let onClose: () -> Void
     private var dataSource: UICollectionViewDiffableDataSource<Int, PlexMetadata>?
     private var hasAnswered = false
 
-    init(heading: String, items: [PlexMetadata], onPick: @escaping (PlexMetadata) -> Void, onShare: (() -> Void)? = nil, onClose: @escaping () -> Void) {
+    init(heading: String, items: [PlexMetadata], onPick: @escaping (PlexMetadata) -> Void, onShare: (() -> Void)? = nil, onRate: (() -> Void)? = nil, onClose: @escaping () -> Void) {
         self.heading = heading
         self.items = items
         self.onPick = onPick
         self.onShare = onShare
+        self.onRate = onRate
         self.onClose = onClose
         super.init(nibName: nil, bundle: nil)
         modalPresentationStyle = .overFullScreen
@@ -54,8 +56,8 @@ final class PostPlayViewController: UIViewController, UICollectionViewDelegate {
         title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
         let close = makeCloseButton()
-        let share = makeShareButton()
-        let header = UIStackView(arrangedSubviews: [title] + [share].compactMap { $0 } + [close])
+        let actions = [makeRateButton(), makeShareButton()].compactMap { $0 }
+        let header = UIStackView(arrangedSubviews: [title] + actions + [close])
         header.axis = .horizontal
         header.alignment = .center
         header.spacing = Theme.Space.m
@@ -83,7 +85,7 @@ final class PostPlayViewController: UIViewController, UICollectionViewDelegate {
             stack.bottomAnchor.constraint(lessThanOrEqualTo: guide.bottomAnchor, constant: -Theme.Space.m),
             centered,
         ])
-        view.accessibilityElements = [title, rail] + [share].compactMap { $0 } + [close]
+        view.accessibilityElements = [title, rail] + actions + [close]
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -132,6 +134,18 @@ final class PostPlayViewController: UIViewController, UICollectionViewDelegate {
         button.addAction(UIAction { [weak self] _ in
             guard let self else { return }
             answer(onClose)
+        }, for: .primaryActionTriggered)
+        return button
+    }
+
+    /// A glass circle that opens the rating and comments of what just ended, over these titles, which wait underneath.
+    private func makeRateButton() -> UIButton? {
+        guard let onRate else { return nil }
+        let button = ThemeButton.icon(symbol: AfterwordCopy.symbol, label: AfterwordCopy.open)
+        button.accessibilityIdentifier = "postPlay.rate"
+        button.addAction(UIAction { _ in
+            Haptics.light()
+            onRate()
         }, for: .primaryActionTriggered)
         return button
     }

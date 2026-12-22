@@ -31,6 +31,7 @@ extension PlayerScreen {
     }
 
     func show(_ offer: UpNextOffer) {
+        if holdsForAfterword(offer) { return }
         if startsInstantly(offer) {
             playNext(offer, byViewer: false)
             return
@@ -42,8 +43,10 @@ extension PlayerScreen {
             self?.viewerActed()
             if offer.playbackEnded { self?.close() } else { self?.dismissCard() }
         }
+        next.onRate = canOpenAfterword ? { [weak self] in self?.openAfterword() } : nil
         card = next
         addSubview(next)
+        refreshAfterwordButton()
         setNeedsLayout()
         next.appearNow()
         window?.focus.focus(next, animated: false)
@@ -73,6 +76,7 @@ extension PlayerScreen {
         card?.stopCounting()
         card?.removeFromSuperview()
         card = nil
+        refreshAfterwordButton()
         window?.focus.focus(self, animated: false)
     }
 
@@ -156,7 +160,8 @@ extension PlayerScreen {
 
 
     /// Shows Skip Intro, Skip Credits and the like inside a segment, or skips it at once when this title's rules or
-    /// Settings say so (once per segment, so seeking back into it plays it), then offers Undo Skip for a few seconds.
+    /// Settings say so (once per segment, so seeking back into it plays it), then offers Undo Skip for a few seconds. The
+    /// credits are only offered to someone rating and reading over them.
     func updateSkip() {
         if let undo {
             if ContinuousClock.now < undo.until { return }
@@ -167,7 +172,7 @@ extension PlayerScreen {
             switch skipDecision(for: segment) {
             case .ignore:
                 if !skip.isHidden { skip.isHidden = true }
-            case .skip where !autoSkipped.contains(segment):
+            case .skip where !autoSkipped.contains(segment) && !(segment.isCredits && afterword.isOpen):
                 autoSkipped.insert(segment)
                 seek(to: segment.endSecs)
                 offerUndo(returningTo: now)

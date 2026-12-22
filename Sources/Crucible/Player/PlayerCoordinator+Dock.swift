@@ -132,7 +132,7 @@ extension PlayerCoordinator {
     /// open while something plays. The picture and the sound never stop: only which controller carries them changes, and the deck takes
     /// the controls as soon as the screen is up.
     func adoptFoldIfNeeded() {
-        guard screen == nil, !isFinishing, !isDocked, let playerVC,
+        guard screen == nil, afterwordScreen == nil, !isFinishing, !isDocked, let playerVC,
               let host = playerVC.presentingViewController else { return }
         let presented = presentation(of: playerVC, in: host)
         guard presented !== playerVC else { return }

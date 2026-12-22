@@ -132,6 +132,17 @@ package final class TraktCommunity {
         return subject
     }
 
+    /// Whether Trakt has nothing for a Plex item, rather than not having answered: the difference between nothing to show and
+    /// something to try again.
+    package func isUnmatched(ratingKey: String, api: APIClient) async -> Bool {
+        guard let server = ServerBootstrap.savedMachineIdentifier else { return false }
+        switch await resolver.resolve(ratingKey: ratingKey, server: server, api: api) {
+        case .unmatched: return true
+        case .found(let target): return TraktCommunitySubject(target) == nil
+        case .unknown: return false
+        }
+    }
+
     /// The community of `ratingKey` as last loaded and still fresh, so a page can lay it out in its first pass.
     package func cachedSnapshot(ratingKey: String, now: Date = Date()) -> Snapshot? {
         guard isAvailable, let server = ServerBootstrap.savedMachineIdentifier, let subject = subjects["\(server)/\(ratingKey)"],

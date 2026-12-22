@@ -253,6 +253,7 @@ final class TVCommentColumn: TVReadOnlyPanel {
         body.textColor = Theme.Color.label
         body.numberOfLines = 16
         body.lineBreakMode = .byTruncatingTail
+        body.setContentCompressionResistancePriority(.defaultHigh - 1, for: .vertical)
         gif.isHidden = true
         gif.heightAnchor.constraint(equalToConstant: 300).isActive = true
         let stack = UIStackView(arrangedSubviews: [header, body, gif])
@@ -521,7 +522,7 @@ final class TVCommentsViewController: TVSettingsScaffold {
 
     private let source: Source
     private let titleName: String
-    private var sort = TraktCommentSort.likes
+    private var sort = Preferences.commentSort
     private var comments: [TraktComment] = []
     private var page = 0
     private var hasMore = true
@@ -689,6 +690,7 @@ final class TVCommentsViewController: TVSettingsScaffold {
             sheet.addAction(UIAlertAction(title: option.title + (option == sort ? "  ✓" : ""), style: .default) { [weak self] _ in
                 guard let self, self.sort != option else { return }
                 self.sort = option
+                Preferences.commentSort = option
                 self.reload()
             })
         }

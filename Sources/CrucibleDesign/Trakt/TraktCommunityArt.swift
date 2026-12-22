@@ -161,9 +161,13 @@ package final class TraktHistogramView: UIView {
     private var heights: [NSLayoutConstraint] = []
     private var shown: TraktRatingDistribution?
     private let maxHeight: CGFloat
+    private let star = UIImageView()
+    private var starPlace: [NSLayoutConstraint] = []
+    private var marked: Int?
 
-    /// `maxHeight` is the tallest bar; the phone draws 54 points, the television twice that.
-    package init(maxHeight: CGFloat = 54) {
+    /// `maxHeight` is the tallest bar; the phone draws 54 points, the television twice that. `showsAxis` writes the ends of the
+    /// scale and what the bars are under them, which a small one beside the score goes without.
+    package init(maxHeight: CGFloat = 54, showsAxis: Bool = true) {
         self.maxHeight = maxHeight
         super.init(frame: .zero)
         let barRow = UIStackView(arrangedSubviews: bars)
@@ -190,6 +194,8 @@ package final class TraktHistogramView: UIView {
         caption.textAlignment = .center
         caption.adjustsFontSizeToFitWidth = true
         caption.minimumScaleFactor = 0.75
+        axis.isHidden = !showsAxis
+        caption.isHidden = !showsAxis
         let stack = UIStackView(arrangedSubviews: [barRow, axis, caption])
         stack.axis = .vertical
         stack.spacing = 3
@@ -201,11 +207,28 @@ package final class TraktHistogramView: UIView {
             stack.leadingAnchor.constraint(equalTo: leadingAnchor),
             stack.trailingAnchor.constraint(equalTo: trailingAnchor),
         ])
+        star.image = UIImage(systemName: "star.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: max(maxHeight / 5, 9), weight: .bold))
+        star.tintColor = Theme.Color.label
+        star.isHidden = true
+        star.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(star)
         isAccessibilityElement = true
     }
 
     @available(*, unavailable)
     package required init?(coder: NSCoder) { fatalError() }
+
+    /// Stands a star on the bar of the score the viewer gave, from 1 to 10, and takes it away for nil.
+    package func mark(_ score: Int?) {
+        guard score != marked else { return }
+        marked = score
+        NSLayoutConstraint.deactivate(starPlace)
+        star.isHidden = score == nil
+        guard let score, bars.indices.contains(score - 1) else { return }
+        let bar = bars[score - 1]
+        starPlace = [star.centerXAnchor.constraint(equalTo: bar.centerXAnchor), star.bottomAnchor.constraint(equalTo: bar.topAnchor, constant: -2)]
+        NSLayoutConstraint.activate(starPlace)
+    }
 
     private static func axisLabel(_ text: String) -> UILabel {
         let label = UILabel()

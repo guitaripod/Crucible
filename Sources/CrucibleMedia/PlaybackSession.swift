@@ -148,6 +148,9 @@ package final class PlaybackSession {
     /// What the surface showing the player can say about the screen, for the picture line in the log.
     package var describesDisplay: (@MainActor () -> String?)?
     package internal(set) var isUpNextVisible = false
+    /// The viewer is rating or reading beside the picture. The credits then run on under it: no skip button over them, and no
+    /// automatic skip that would end what the panel was opened for.
+    package var isReadingAlong = false
     var isUndoVisible = false
     /// Set when a surface puts a prepared player on screen and asks it to start while the resume seek it
     /// needs is still on its way: the seek plays it the moment it lands, so the item never shows a moment of
@@ -287,6 +290,12 @@ package final class PlaybackSession {
     package var isAtCreditsOrEnd: Bool {
         guard let stream, !stream.isDirectPlay, request.offline == nil else { return true }
         return ItemEndRule.isGenuineEnd(absolute: bestKnownPosition, duration: request.durationSecs, creditsStart: creditsStartSecs)
+    }
+
+    /// Whether the playhead is in the credits or at the very end, by the item's own markers and length: unlike
+    /// `isAtCreditsOrEnd`, a file played directly has to get there too.
+    package var hasReachedCredits: Bool {
+        CreditsWatch.hasReached(absolute: bestKnownPosition, duration: request.durationSecs, creditsStart: creditsStartSecs)
     }
 
     /// Resolves the stream to play. A cancelled caller gets `CancellationError` and any transcode the

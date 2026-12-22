@@ -6,8 +6,8 @@ import MidgarCore
 import UIKit
 
 extension TVPlayerCoordinator {
-    /// Audio, Subtitles and Quality menus in the transport bar for the streams the server lists, This Show (or This Movie),
-    /// the sleep timer, then Picture First's switch. Off and the subtitle travelling with the stream switch at once; another
+    /// Rate & Comments, then Audio, Subtitles and Quality menus in the transport bar for the streams the server lists, This Show
+    /// (or This Movie), the sleep timer, then Picture First's switch. Off and the subtitle travelling with the stream switch at once; another
     /// subtitle or audio track resolves the stream again at the playhead, like choosing it on the detail screen before
     /// pressing Play. Image-based subtitles are listed but disabled. A new quality re-resolves the stream at the playhead so
     /// the change is what plays.
@@ -16,7 +16,7 @@ extension TVPlayerCoordinator {
             playerVC.transportBarCustomMenuItems = []
             return
         }
-        var menus: [UIMenuElement] = []
+        var menus: [UIMenuElement] = [afterwordMenuItem()].compactMap { $0 }
         if stream.audioTracks.count > 1 {
             let options = PlaybackTrackMenu.audioOptions(stream.audioTracks, selectedId: session.selectedAudioStreamId)
             menus.append(menu(title: String(localized: "Audio"), symbol: "speaker.wave.2", options: options) { [weak self] id in

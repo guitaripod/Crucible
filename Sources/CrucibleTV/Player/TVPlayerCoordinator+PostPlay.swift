@@ -29,6 +29,7 @@ extension TVPlayerCoordinator {
         screen.onClose = { [weak self] in
             Task { await self?.finish(animated: true) }
         }
+        if canOpenAfterword { screen.onRate = { [weak self] in self?.openAfterword() } }
         postPlay = screen
         topmost(from: playerVC).present(screen, animated: TVMotion.animationsEnabled)
         MidgarLog.notice("Post-play offered \(suggestions.count) titles after ratingKey=\(ended.ratingKey)", category: .playback)

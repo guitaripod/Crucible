@@ -168,6 +168,7 @@ extension PlayerScreen {
         transport.updateSound(volume: playerState.volume, muted: playerState.isMuted, maximum: player?.maximumVolume ?? 100)
         liveTick(paused: playerState.isPaused)
         updateSkip()
+        afterwordFollows()
         if var resolver = upNext, card == nil, postPlay == nil, resolver.creditsReached(at: position) {
             upNext = resolver
             offerNext(.credits)

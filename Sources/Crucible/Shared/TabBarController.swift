@@ -757,6 +757,7 @@ final class TabBarController: UITabBarController {
         case .newWindow: return UIApplication.shared.supportsMultipleScenes
         case .skip: return !isEditingText && presentedPlayer?.skipTitle != nil
         case .playNext: return !isEditingText && presentedPlayer?.offersNextEpisode == true
+        case .rate where presentedPlayer != nil: return !isEditingText && presentedPlayer?.canOpenAfterword == true
         case .closePlayer: return presentedPlayer != nil || miniPlayer.docked != nil
         case .dismiss: return canDismiss
         case .biggerText: return TextSizeControl.canGrow
@@ -774,9 +775,9 @@ final class TabBarController: UITabBarController {
             return (currentNavigation?.viewControllers.count ?? 0) > 1
         case .switchServer:
             return !DemoMode.shared.isActive
-        case .refresh, .largerPosters, .smallerPosters, .toggleWatched, .download, .rate:
+        case .refresh, .largerPosters, .smallerPosters, .toggleWatched, .download:
             return contentHandler?.canPerform(command) ?? false
-        case .play:
+        case .play, .rate:
             guard !isEditingText else { return false }
             return contentHandler?.canPerform(command) ?? false
         case .newWindow, .skip, .playNext, .closePlayer, .dismiss, .biggerText, .smallerText, .standardText:
@@ -806,6 +807,7 @@ final class TabBarController: UITabBarController {
         case .newWindow: WindowActivity.openWindow(for: nil, from: view.window?.windowScene)
         case .skip: presentedPlayer?.performShownSkip()
         case .playNext: presentedPlayer?.playOfferedNextEpisode()
+        case .rate where presentedPlayer != nil: presentedPlayer?.toggleAfterword()
         case .closePlayer: (presentedPlayer ?? miniPlayer.docked)?.close()
         case .biggerText: TextSizeControl.grow()
         case .smallerText: TextSizeControl.shrink()
@@ -822,6 +824,7 @@ final class TabBarController: UITabBarController {
             miniPlayer.docked?.close()
             return
         }
+        if presentedPlayer?.closeAfterword() == true { return }
         if let sheet = presented.presentedViewController, !sheet.isBeingDismissed {
             guard !sheet.isModalInPresentation else { return }
             sheet.dismiss(animated: true)

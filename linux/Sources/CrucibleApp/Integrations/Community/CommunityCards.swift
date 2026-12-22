@@ -204,10 +204,13 @@ final class CommunityPulseContent: View {
 }
 
 /// One Trakt comment as a card (`TVCommentCardView`), inside a focusable panel: who wrote it with their rating and how
-/// long ago, the text with spoilers covered until revealed, and its likes, replies and reactions.
+/// long ago, the text with spoilers covered until revealed, and its likes, replies and reactions. In a rail every card has one
+/// size; a card that grows is as wide as its column and as tall as its text, up to a limit past which the thread has the rest.
 @MainActor
 final class CommentCardContent: View {
     let commentID: Int
+    private let grows: Bool
+    private var measured: (width: Float, scale: Float, height: Float)?
     private let avatar = TraktAvatarView()
     private let gif = GIFView()
     private var comment: TraktComment?
@@ -217,8 +220,9 @@ final class CommentCardContent: View {
     private var mine: Set<TraktReaction> = []
     private var isMine = false
 
-    init(commentID: Int) {
+    init(commentID: Int, grows: Bool = false) {
         self.commentID = commentID
+        self.grows = grows
         super.init()
         addSubview(avatar)
         addSubview(gif)
@@ -241,13 +245,19 @@ final class CommentCardContent: View {
         let shownGIF = comment.isSpoiler && !isRevealed ? nil : comment.gifURL
         gif.isHidden = shownGIF == nil
         gif.url = shownGIF
+        measured = nil
         setNeedsLayout()
         setNeedsDisplay()
     }
 
-    /// The GIF takes what the card has left once two lines of text have room, at most 150 points on a TV.
+    /// The most lines a growing card shows.
+    private static let mostLines = 14
+
+    /// The GIF takes what the card has left once two lines of text have room, at most 150 points on a TV; a growing card has
+    /// room for a larger one.
     private var gifHeight: Float {
         guard !gif.isHidden else { return 0 }
+        if grows { return metrics.tv(240) }
         let type = Theme.current.type
         let top = insets.top + avatarSide + metrics.tv(18)
         let bottom = insets.bottom + type.cardSubtitle.size * 1.3 + metrics.tv(18)
@@ -262,7 +272,34 @@ final class CommentCardContent: View {
     private var insets: (top: Float, side: Float, bottom: Float) { (metrics.tv(28), metrics.tv(32), metrics.tv(24)) }
     private var avatarSide: Float { metrics.tv(64) }
 
-    override func sizeThatFits(_ size: Size) -> Size { Self.size }
+    override func sizeThatFits(_ size: Size) -> Size {
+        grows ? Size(width: size.width, height: grownHeight(width: size.width)) : Self.size
+    }
+
+    /// The height of the header, the text or its cover, the GIF and the footer at `width`, kept until the comment changes.
+    private func grownHeight(width: Float) -> Float {
+        let scale = window?.scale ?? 1
+        if let measured, measured.width == width, measured.scale == scale { return measured.height }
+        let body = isCovered ? metrics.tv(190) : bodyLayout(width: width - insets.side * 2, maxLines: Self.mostLines, scale: scale)?.size.height ?? 0
+        let picture = gif.isHidden ? 0 : gifHeight + metrics.tv(18)
+        let height = (insets.top + avatarSide + metrics.tv(18) + body + picture + metrics.tv(18) + footerLayout(scale: scale).size.height + insets.bottom)
+            .rounded(.up)
+        measured = (width, scale, height)
+        return height
+    }
+
+    /// The comment's text in at most `maxLines` lines. A growing card keeps the writer's paragraphs while they all fit; otherwise
+    /// they run together, so the lines that show are full ones.
+    private func bodyLayout(width: Float, maxLines: Int, scale: Float) -> TextLayout? {
+        guard let comment else { return nil }
+        let font = Theme.current.type.callout
+        let markup = CommentMarkup.markup(TraktCommentText(comment.text), revealed: isRevealed)
+        if grows {
+            let whole = TextLayout(markup, font: font, maxWidth: width, maxLines: 0, scale: scale, markup: true, inColor: true)
+            if whole.lineCount <= maxLines { return whole }
+        }
+        return TextLayout(Self.oneParagraph(markup), font: font, maxWidth: width, maxLines: maxLines, scale: scale, markup: true, inColor: true)
+    }
 
     override func layoutSubviews() {
         avatar.frame = Rect(x: insets.side, y: insets.top, width: avatarSide, height: avatarSide)
@@ -315,10 +352,10 @@ final class CommentCardContent: View {
         if isCovered {
             drawCover(in: bodyArea, scale: scale, context: &context)
         } else {
-            let markup = Self.oneParagraph(CommentMarkup.markup(TraktCommentText(comment.text), revealed: isRevealed))
-            let body = TextLayout(markup, font: type.callout, maxWidth: bodyArea.width, maxLines: max(1, Int(bodyArea.height / (type.callout.size * 1.3))),
-                                  scale: scale, markup: true, inColor: true)
-            context.clipped(to: bodyArea) { inner in inner.text(body, at: bodyArea.origin, color: palette.label) }
+            let lines = grows ? Self.mostLines : max(1, Int(bodyArea.height / (type.callout.size * 1.3)))
+            if let body = bodyLayout(width: bodyArea.width, maxLines: lines, scale: scale) {
+                context.clipped(to: bodyArea) { inner in inner.text(body, at: bodyArea.origin, color: palette.label) }
+            }
         }
         context.text(footer, at: Point(x: insets.side, y: footerY), color: palette.labelSecondary)
     }

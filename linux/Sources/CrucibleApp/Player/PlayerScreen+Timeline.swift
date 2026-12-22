@@ -110,6 +110,9 @@ extension PlayerScreen {
         alert?.dismiss()
         alert = nil
         contextMenu?.dismiss()
+        afterword.dock?.removeFromSuperview()
+        afterword.dock = nil
+        afterword.model = nil
         watchRoom?.customize?.dismiss()
         watchRoom?.panels.tearDown()
         calibration?.removeFromSuperview()

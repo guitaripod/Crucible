@@ -80,6 +80,14 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
     var upNextPreview: UIImage?
     var upNextCard: TVUpNextViewController?
     var shownMarker: SkipMarker?
+    /// What a press does to the playback now: skip this stretch, or undo a skip that ran on its own.
+    var playbackOffer: TVPlayerOffer?
+    /// The rating and the comments of what is playing, kept while the title plays so they are there when they open again.
+    var afterword: Afterword?
+    var afterwordScreen: TVAfterwordViewController?
+    var creditsWatch = CreditsWatch()
+    /// What the title's end asked for while the afterword was open, answered once it closes.
+    var heldEnd: (@MainActor () -> Void)?
     var isFinishing = false
     var finishedAnItem = false
     var isAdvancing = false
@@ -358,9 +366,8 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
         case .position(let absolute, _):
             #if DEBUG
             simulateSleepForUITestsIfDue(at: absolute)
-            #else
-            _ = absolute
             #endif
+            afterwordFollows(absolute)
         case .viewerActed:
             viewerActed()
         case .skipAvailable(let marker, _):
@@ -377,7 +384,7 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
             presentPictureTrouble(trouble)
         case .finished:
             finishedAnItem = finishedAnItem || !request.isExtra
-            offerWhatsNext()
+            whenAfterwordCloses { [weak self] in self?.offerWhatsNext() }
         case .sleepTimerFired:
             carriedSleepTimer = nil
             closeForSleep()
@@ -388,53 +395,6 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
         case .clockRemapped:
             if let item = session?.player?.currentItem { configure(item: item) }
         }
-    }
-
-    private func showSkip(_ marker: SkipMarker) {
-        guard shownMarker != marker else { return }
-        shownMarker = marker
-        if let pictureFirst {
-            return pictureFirst.showOffer(marker.title, symbol: "forward.fill") { [weak self] in
-                self?.viewerActed()
-                self?.skip(marker)
-            }
-        }
-        playerVC.contextualActions = [
-            UIAction(title: marker.title, image: UIImage(systemName: "forward.fill")) { [weak self] _ in
-                self?.viewerActed()
-                self?.skip(marker)
-            },
-        ]
-    }
-
-    private func skip(_ marker: SkipMarker) {
-        clearContextualActions()
-        session?.seek(toAbsolute: marker.endSecs)
-    }
-
-    private func showUndo(returningTo position: Double) {
-        shownMarker = nil
-        if let pictureFirst {
-            return pictureFirst.showOffer(String(localized: "Undo Skip"), symbol: "arrow.uturn.backward") { [weak self] in
-                self?.viewerActed()
-                self?.clearContextualActions()
-                self?.session?.undoAutoSkip(returnTo: position)
-            }
-        }
-        playerVC.contextualActions = [
-            UIAction(title: String(localized: "Undo Skip"), image: UIImage(systemName: "arrow.uturn.backward")) { [weak self] _ in
-                self?.viewerActed()
-                self?.clearContextualActions()
-                self?.session?.undoAutoSkip(returnTo: position)
-            },
-        ]
-    }
-
-    func clearContextualActions() {
-        shownMarker = nil
-        pictureFirst?.clearOffer()
-        guard !playerVC.contextualActions.isEmpty else { return }
-        playerVC.contextualActions = []
     }
 
     /// Alerts with Retry and Close; Menu closes. One alert at a time.
@@ -558,6 +518,7 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
         postPlayTask?.cancel()
         postPlayTask = nil
         postPlay = nil
+        dropAfterword()
         clearContextualActions()
         playerVC.transportBarCustomMenuItems = []
         infoItems = []

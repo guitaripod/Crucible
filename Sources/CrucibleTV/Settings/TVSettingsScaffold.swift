@@ -48,7 +48,7 @@ class TVSettingsScaffold: TVScreenViewController {
         NSLayoutConstraint.activate([
             contextColumn.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
             contextColumn.widthAnchor.constraint(equalToConstant: Layout.contextWidth),
-            contextColumn.topAnchor.constraint(equalTo: view.topAnchor, constant: Layout.contentTop),
+            contextColumn.topAnchor.constraint(equalTo: view.topAnchor, constant: TVPictureSlot.columnTop(for: self) ?? Layout.contentTop),
             contextColumn.bottomAnchor.constraint(lessThanOrEqualTo: view.bottomAnchor, constant: -TVMetrics.topInset),
         ])
     }

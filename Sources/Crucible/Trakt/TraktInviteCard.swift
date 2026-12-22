@@ -8,7 +8,8 @@ import CrucibleDesign
 struct TraktInviteCardConfiguration: UIContentConfiguration {
     var invite: TraktInvite
     var onConnect: () -> Void = {}
-    var onNotNow: () -> Void = {}
+    /// Nil where the viewer asked for the community, so putting the invitation away would leave nothing.
+    var onNotNow: (() -> Void)?
 
     func makeContentView() -> UIView & UIContentView { TraktInviteCardContentView(configuration: self) }
     func updated(for state: UIConfigurationState) -> TraktInviteCardConfiguration { self }
@@ -137,6 +138,7 @@ final class TraktInviteCardContentView: UIView, UIContentView {
         connect.contentInsets = NSDirectionalEdgeInsets(top: 10, leading: 18, bottom: 10, trailing: 18)
         connect.titleTextAttributesTransformer = Self.font(Theme.Font.subheadlineSemibold)
         connectButton.configuration = connect
+        notNowButton.isHidden = config.onNotNow == nil
 
         var notNow = UIButton.Configuration.plain()
         notNow.title = TraktInvite.notNow
@@ -168,7 +170,7 @@ final class TraktInviteCardContentView: UIView, UIContentView {
 
     private func notNowTapped() {
         Haptics.selection()
-        (configuration as? TraktInviteCardConfiguration)?.onNotNow()
+        (configuration as? TraktInviteCardConfiguration)?.onNotNow?()
     }
 }
 

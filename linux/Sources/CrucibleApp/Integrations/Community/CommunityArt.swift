@@ -53,11 +53,29 @@ final class TraktAvatarView: View {
 
 /// How Trakt's voters spread their votes from 1 to 10 (`TraktHistogramView`): a bar for each score, the most chosen one in
 /// full accent and the others fainter by their share, with 1 and 10 under the ends and a caption under that. The bars
-/// rise once when they first show, unless Reduce Motion is on.
+/// rise once when they first show, unless Reduce Motion is on. A star can stand on the bar of the score the viewer gave.
 @MainActor
 final class RatingHistogramView: View {
     private var distribution: TraktRatingDistribution?
     private var rise = Animated(1)
+    private var marked: Int?
+    private let tallest: Float
+    private let showsAxis: Bool
+
+    /// `barHeight` is the tallest bar in the Apple TV's points. `showsAxis` writes the ends of the scale and what the bars are
+    /// under them, which a small one beside the score goes without.
+    init(barHeight: Float = 130, showsAxis: Bool = true) {
+        tallest = barHeight
+        self.showsAxis = showsAxis
+        super.init()
+    }
+
+    /// Stands a star on the bar of the score the viewer gave, from 1 to 10, and takes it away for nil.
+    func mark(_ score: Int?) {
+        guard score != marked else { return }
+        marked = score
+        setNeedsDisplay()
+    }
 
     func show(_ distribution: TraktRatingDistribution, animated: Bool) {
         guard distribution != self.distribution else { return }
@@ -73,9 +91,16 @@ final class RatingHistogramView: View {
 
     private var captionFont: Font { Theme.current.type.footnote }
 
+    override var accessibilityLabel: String? { distribution == nil ? nil : TraktCommunityCopy.ratingSpread }
+
+    private var starSide: Float { Theme.current.metrics.tv(26) }
+    /// The room a marked star needs over the tallest bar, kept whether or not there is one so the bars stay put.
+    private var headroom: Float { showsAxis ? 0 : starSide + Theme.current.metrics.tv(6) }
+
     override func sizeThatFits(_ size: Size) -> Size {
         let metrics = Theme.current.metrics
-        return Size(width: min(size.width, metrics.tv(600)), height: metrics.tv(130) + metrics.tv(8) + captionFont.size * 2.6)
+        let axis = showsAxis ? metrics.tv(8) + captionFont.size * 2.6 : 0
+        return Size(width: min(size.width, metrics.tv(600)), height: headroom + metrics.tv(tallest) + axis)
     }
 
     override func advanceAnimations(_ dt: Float) -> Bool {
@@ -88,7 +113,8 @@ final class RatingHistogramView: View {
         guard let distribution, let scale = window?.scale else { return }
         let metrics = Theme.current.metrics
         let palette = Theme.current.palette
-        let barArea = metrics.tv(130)
+        let barArea = metrics.tv(tallest)
+        let floor = headroom + barArea
         let gap = barArea / 13
         let width = (frame.width - gap * 9) / 10
         let peak = max(distribution.peakShare, 0.0001)
@@ -98,15 +124,24 @@ final class RatingHistogramView: View {
             let staggered = min(1, max(0, rise.value * 1.4 - Float(index) * 0.04))
             let height = max(3, barArea * Float(share / peak)) * staggered
             let color = index + 1 == mode ? palette.accent : palette.accent.withSRGBAlpha(0.22 + 0.5 * Float(share / peak))
-            context.fill(Rect(x: Float(index) * (width + gap), y: barArea - height, width: width, height: height), radius: barArea / 18, color: color)
+            let bar = Rect(x: Float(index) * (width + gap), y: floor - height, width: width, height: height)
+            context.fill(bar, radius: barArea / 18, color: color)
+            if index + 1 == marked { drawStar(over: bar, context: &context) }
         }
+        guard showsAxis else { return }
         let low = TextLayout("1", font: captionFont, scale: scale)
         let high = TextLayout("10", font: captionFont, scale: scale)
-        let axisY = barArea + metrics.tv(8)
+        let axisY = floor + metrics.tv(8)
         context.text(low, at: Point(x: 0, y: axisY), color: palette.labelTertiary)
         context.text(high, at: Point(x: frame.width - high.size.width, y: axisY), color: palette.labelTertiary)
         let caption = TextLayout(TraktCommunityCopy.ratingSpread, font: captionFont, maxWidth: frame.width, alignment: .center, scale: scale)
         context.text(caption, at: Point(x: ((frame.width - caption.size.width) / 2).rounded(), y: axisY + low.size.height), color: palette.labelTertiary)
+    }
+
+    private func drawStar(over bar: Rect, context: inout DrawContext) {
+        let side = starSide
+        context.symbol("star.fill", in: Rect(x: bar.midX - side / 2, y: bar.minY - side - Theme.current.metrics.tv(4), width: side, height: side),
+                       color: Theme.current.palette.label)
     }
 }
 

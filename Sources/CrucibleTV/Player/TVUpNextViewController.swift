@@ -15,6 +15,8 @@ import UIKit
 @MainActor
 final class TVUpNextViewController: AVContentProposalViewController {
     var onDeferred: (() -> Void)?
+    /// Opens the rating and the comments of what is ending. Without it there is no button for them.
+    var onRate: (@MainActor () -> Void)?
     var isAtEndOfItem: (() -> Bool)?
     var asksStillWatching: (() -> Bool)?
     var stopsAfterThisItem: (() -> Bool)?
@@ -30,6 +32,8 @@ final class TVUpNextViewController: AVContentProposalViewController {
     private let eyebrow = UILabel()
     private var stillWatching = false
     private var stopsAfterItem = false
+    /// The viewer is rating or reading over the card, which counts from the top once they are back.
+    private var isHeld = false
     private let thumb = UIImageView()
     private var countdownTask: Task<Void, Never>?
     private let countdown: Int
@@ -56,7 +60,29 @@ final class TVUpNextViewController: AVContentProposalViewController {
     /// Counts down only when autoplay is on, VoiceOver is off, nobody needs asking and no sleep timer stops playback here: a
     /// countdown the viewer cannot see must not start the next episode under them, and neither may one nobody is awake for.
     private var isCounting: Bool {
-        counts(stillWatching: stillWatching, stopsAfterItem: stopsAfterItem)
+        !isHeld && counts(stillWatching: stillWatching, stopsAfterItem: stopsAfterItem)
+    }
+
+    /// Stops counting while something the viewer opened is in front of the card.
+    func hold() {
+        isHeld = true
+        countdownTask?.cancel()
+        countdownTask = nil
+        updateSecondaryText()
+    }
+
+    /// Counts again from the top. The credits may have run out meanwhile, which changes what leaving the card does.
+    func resume() {
+        isHeld = false
+        stillWatching = false
+        refreshLeaveButton()
+        startCountdown()
+    }
+
+    /// Plays the next episode, as the card's own button does.
+    func playNow() {
+        acceptedByViewer = true
+        dismissContentProposal(for: .accept, animated: animatesDismissal, completion: nil)
     }
 
     /// Whether the countdown is set to Instant and the card, were it presented now, would count: the coordinator then starts
@@ -180,14 +206,14 @@ final class TVUpNextViewController: AVContentProposalViewController {
         leaveButton = leave
         refreshLeaveButton()
         let play = TVButton.make(.primary, title: UpNextText.playTitle(asksStillWatching: stillWatching), symbol: "play.fill") { [weak self] in
-            guard let self else { return }
-            acceptedByViewer = true
-            dismissContentProposal(for: .accept, animated: animatesDismissal, completion: nil)
+            self?.playNow()
         }
+        let rate = onRate.map { TVButton.make(.glass, title: AfterwordCopy.open, symbol: AfterwordCopy.symbol, action: $0) }
+        rate?.accessibilityIdentifier = "player.upNext.rate"
         play.accessibilityIdentifier = "player.upNext.play"
         leave.accessibilityIdentifier = "player.upNext.leave"
         playButton = play
-        let buttons = UIStackView(arrangedSubviews: [leave, play])
+        let buttons = UIStackView(arrangedSubviews: [leave, rate, play].compactMap { $0 })
         buttons.axis = .horizontal
         buttons.spacing = Theme.Space.m
 
