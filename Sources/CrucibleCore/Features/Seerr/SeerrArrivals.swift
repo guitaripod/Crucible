@@ -107,9 +107,11 @@ package final class SeerrArrivals {
     private var restingUntil: Date?
     nonisolated(unsafe) private var observer: (any NSObjectProtocol)?
 
+    /// Without a `fetch` of its own it asks the paired Crucible Server, and so starts afresh when the pairing changes.
     package init(fetch: Fetch? = nil, clock: @escaping @MainActor () -> Date = { Date() }) {
         self.fetch = fetch
         self.clock = clock
+        guard fetch == nil else { return }
         observer = NotificationCenter.default.addObserver(forName: .companionChanged, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.forgetAll() }
         }
