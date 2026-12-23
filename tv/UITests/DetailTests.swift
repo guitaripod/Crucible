@@ -235,8 +235,21 @@ final class DetailTests: TVTestCase {
         XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "detail.episode.\(Self.saltRoadPenultimate)"), "the opened episode is the one Down lands on")
     }
 
+    /// Every episode of the show came with the page, so another season is there without asking the server for it.
+    func testAKnownSeasonOpensWithoutTheServer() {
+        resetMock()
+        setSeason("3003", mode: "slow", seconds: 20)
+        let app = openDetail(Self.saltRoad, type: "show", style: "dark", spy: true)
+        pressSeasonChip(app, season: "3003")
+        XCTAssertTrue(app.descendants(matching: .any)["detail.episode.4019"].waitForExistence(timeout: 5), "the season waited for the server")
+        XCTAssertFalse(app.descendants(matching: .any)["detail.episodes.loading"].exists)
+        XCTAssertTrue(app.staticTexts["Season 3"].exists)
+        resetMock()
+    }
+
     func testSeasonSwitchShowsLoadingInsteadOfTheOldEpisodes() {
         resetMock()
+        withholdTheWholeShow()
         setSeason("3003", mode: "slow", seconds: 8)
         let app = openDetail(Self.saltRoad, type: "show", style: "dark", spy: true)
         pressSeasonChip(app, season: "3003")
@@ -253,6 +266,7 @@ final class DetailTests: TVTestCase {
 
     func testFailedSeasonOffersRetryAndRecovers() {
         resetMock()
+        withholdTheWholeShow()
         setSeason("3004", mode: "fail")
         let app = openDetail(Self.saltRoad, type: "show", style: "dark", spy: true)
         pressSeasonChip(app, season: "3004")
@@ -274,6 +288,7 @@ final class DetailTests: TVTestCase {
 
     func testLateSeasonResponseIsIgnored() {
         resetMock()
+        withholdTheWholeShow()
         setSeason("3003", mode: "slow", seconds: 7)
         let app = openDetail(Self.saltRoad, type: "show", style: "dark", spy: true)
         pressSeasonChip(app, season: "3003")
@@ -351,8 +366,7 @@ final class DetailTests: TVTestCase {
         XCTAssertTrue(app.buttons["detail.action.primary"].label.hasPrefix("Resume The Salt Road, season 2 episode 4"), app.buttons["detail.action.primary"].label)
         capture("01-show-primary-focused")
 
-        TVTest.remote.press(.right)
-        XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "detail.action.watched"), "focus is on \(AppNavigation.focusedIdentifier(app))")
+        step(app, .right, until: "detail.action.watched")
         TVTest.remote.press(.select)
         TVTest.settle(1.0)
         capture("02-mark-watched-menu")
@@ -486,7 +500,7 @@ final class DetailTests: TVTestCase {
     ) -> XCUIApplication {
         var environment = ["CRUCIBLE_STYLE": style]
         if spy { environment["CRUCIBLE_DETAIL_SPY"] = "1" }
-        let app = TVTest.launch(extraEnvironment: environment)
+        let app = TVTest.launch(extraEnvironment: environment, arguments: ["-playbackResumePoints", "<data></data>"])
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 30))
         TVTest.settle()
         openFromOutside("crucible://item/\(ratingKey)?type=\(type)", in: app)
@@ -570,6 +584,11 @@ final class DetailTests: TVTestCase {
 
     private func setSeason(_ key: String, mode: String, seconds: Int = 5) {
         Self.callMock("/mock/detail-season?key=\(key)&mode=\(mode)&seconds=\(seconds)")
+    }
+
+    /// The show's page gets no list of every episode, as from a server that failed to answer for it, so each season is asked for.
+    private func withholdTheWholeShow() {
+        setSeason("\(Self.saltRoad)/allLeaves", mode: "fail")
     }
 
     private func episodeCardCount(_ app: XCUIApplication) -> Int {

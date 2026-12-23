@@ -1078,8 +1078,9 @@ class Handler(BaseHTTPRequestHandler):
         m = re.match(r"^/library/metadata/(\d+)(?:/(children|allLeaves))?$", p)
         if m:
             rk, sub = m.groups()
-            if sub == "children" and rk in DETAIL_SEASON_MODES:
-                mode, seconds = DETAIL_SEASON_MODES[rk]
+            fault = DETAIL_SEASON_MODES.get(rk if sub == "children" else f"{rk}/{sub}")
+            if fault:
+                mode, seconds = fault
                 if mode == "fail":
                     return self.not_found()
                 time.sleep(seconds)

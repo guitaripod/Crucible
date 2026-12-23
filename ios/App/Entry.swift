@@ -13,7 +13,7 @@ enum Entry {
             MidgarCrashReplyBanner.install()
             MidgarServices.live().install()
             MidgarProAccess.installPlaybackOffer(firstOfferAfter: 3, laterOfferEvery: 5)
-            MidgarProAccess.installReviewMoments()
+            if asksForRatings { MidgarProAccess.installReviewMoments() }
         }
         DemoMode.shared.install(demoProvider())
         HostedBrain.installDemo(DemoBrain())
@@ -23,6 +23,15 @@ enum Entry {
             nil,
             NSStringFromClass(AppDelegate.self)
         )
+    }
+
+    /// A UI test launched with `CRUCIBLE_NO_PROMPTS` is never asked for a rating, which would cover the page it checks.
+    private static var asksForRatings: Bool {
+        #if DEBUG
+        return ProcessInfo.processInfo.environment["CRUCIBLE_NO_PROMPTS"] == nil
+        #else
+        return true
+        #endif
     }
 
     /// The fictional library the welcome screen offers. A debug build can point it at a running mock server instead, to build screens

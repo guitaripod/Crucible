@@ -3,7 +3,7 @@ import XCTest
 /// Coming back from the player after more than one episode: the page underneath has moved on with the viewer, so focus lands on the
 /// episode they left, or on the next one when they left in the credits, and never on the one the evening started with.
 @MainActor
-final class BingeReturnTests: PlayerTestCase {
+final class PlayerReturnTests: PlayerTestCase {
     private static let show = "2001"
     private static let penultimate = "4017"
     private static let finale = "4018"
@@ -14,6 +14,13 @@ final class BingeReturnTests: PlayerTestCase {
         super.setUp()
         TVTest.resetMock()
         setFlags("clip_markers=1")
+    }
+
+    /// The app goes first: left running it would report where it stands to the mock just put back.
+    override func tearDown() {
+        XCUIApplication().terminate()
+        TVTest.resetMock()
+        super.tearDown()
     }
 
     /// Two episodes to the end of the season and a few seconds of the next season's first: the page opens on that season.
@@ -78,6 +85,8 @@ final class BingeReturnTests: PlayerTestCase {
         XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "detail.episode.\(Self.nextEpisode)", timeout: 6), "focus is on \(focused(in: app))")
         XCTAssertLessThan(Date().timeIntervalSince(started), 7)
         TVTest.capture("01-back-while-the-server-is-slow", in: self)
+        setFlags("latency_ms=0")
+        XCTAssertTrue(waitForReport(Self.nextEpisode, state: "stopped", since: 0, timeout: 40), "the stop reaches the mock before the next test starts")
     }
 
     /// An episode's own page turns into the page of the episode the viewer got to, with Play in focus.

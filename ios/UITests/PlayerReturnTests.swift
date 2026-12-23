@@ -4,7 +4,7 @@ import XCTest
 /// `CRUCIBLE_PHONE_MOCK` (`tv.sh mock-up` prints it): the page underneath has moved on with the viewer, so it stands at the episode
 /// they left, or at the next one when they left in the credits, whatever the server is still doing.
 @MainActor
-final class BingeReturnTests: XCTestCase {
+final class PlayerReturnTests: XCTestCase {
     private static let show = "The Salt Road"
     private static let episode = "4013"
     private static let nextEpisode = "4014"
@@ -42,7 +42,7 @@ final class BingeReturnTests: XCTestCase {
         openShow(app)
         playFromThePage(app)
         playNextFromTheCredits(app)
-        waitForPlaying(Self.nextPremiere)
+        waitForReport(Self.nextPremiere, "playing")
         IOSTest.settle(3)
         call("/mock/flags?latency_ms=9000")
         let left = Date()
@@ -50,6 +50,8 @@ final class BingeReturnTests: XCTestCase {
         assertRowInView(app, Self.nextPremiere)
         XCTContext.runActivity(named: String(format: "season on screen %.2f s after the first tap", Date().timeIntervalSince(left))) { _ in }
         IOSTest.capture("01-in-the-next-season", in: self)
+        call("/mock/flags?latency_ms=0")
+        waitForReport(Self.nextPremiere, "stopped")
     }
 
     /// An episode's own page becomes the page of the episode the viewer got to, and the show page behind it has moved on as well.
@@ -61,7 +63,7 @@ final class BingeReturnTests: XCTestCase {
         IOSTest.settle(1)
         playFromThePage(app)
         playNextFromTheCredits(app)
-        waitForPlaying(Self.nextEpisode)
+        waitForReport(Self.nextEpisode, "playing")
         IOSTest.settle(3)
         closePlayer(app)
         XCTAssertTrue(said(app, "The Long Ebb").waitForExistence(timeout: 5), "the page is not the one of the episode left")
@@ -78,11 +80,12 @@ final class BingeReturnTests: XCTestCase {
         }
         XCUIApplication().terminate()
         call("/mock/reset")
+        addTeardownBlock { @MainActor in XCUIApplication().terminate() }
         call("/mock/flags?clip_markers=1&latency_ms=0")
         call("/:/unscrobble?key=\(ratingKey)&identifier=com.plexapp.plugins.library")
         call("/:/timeline?ratingKey=\(ratingKey)&key=/library/metadata/\(ratingKey)&state=stopped&time=100000&duration=2700000")
         return IOSTest.launch(
-            extraEnvironment: ["CRUCIBLE_PHONE_MOCK": mock, "CRUCIBLE_PLEXTV": mock, "CRUCIBLE_PRO": "lifetime"],
+            extraEnvironment: ["CRUCIBLE_PHONE_MOCK": mock, "CRUCIBLE_PLEXTV": mock, "CRUCIBLE_PRO": "lifetime", "CRUCIBLE_NO_PROMPTS": "1"],
             arguments: ["-playbackResumePoints", "<data></data>", "-streamingQuality", "0", "-autoplayNextEpisode", "<false/>", "-skipOutroMode", "0"]
         )
     }
@@ -168,14 +171,15 @@ final class BingeReturnTests: XCTestCase {
         XCTAssertTrue(IOSTest.wait(for: row, "hittable == true", timeout: 5), "\(ratingKey) is out of view", file: file, line: line)
     }
 
-    private func waitForPlaying(_ ratingKey: String) {
+    /// Waits until the mock has heard `state` of a title. A test whose stop is still on its way would hand it to the next one.
+    private func waitForReport(_ ratingKey: String, _ state: String) {
         let deadline = Date().addingTimeInterval(40)
         while Date() < deadline {
-            let reports = call("/mock/log?q=state=playing").flatMap { try? JSONDecoder().decode([String].self, from: $0) } ?? []
+            let reports = call("/mock/log?q=state=\(state)").flatMap { try? JSONDecoder().decode([String].self, from: $0) } ?? []
             if reports.contains(where: { $0.contains("ratingKey=\(ratingKey)") }) { return }
             IOSTest.settle(0.5)
         }
-        XCTFail("\(ratingKey) never played")
+        XCTFail("the mock never heard \(state) of \(ratingKey)")
     }
 
     @discardableResult
