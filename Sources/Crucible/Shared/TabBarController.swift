@@ -2,6 +2,7 @@ import AVKit
 import CrucibleCore
 import CrucibleDesign
 import CrucibleStats
+import MidgarBoardUI
 import MidgarUI
 import UIKit
 
@@ -257,6 +258,9 @@ final class TabBarController: UITabBarController {
         }
         if #available(iOS 27.0, *) {
             sidebar.preferredPlacement = .sidebar
+        }
+        if BugBoardDoor.current != nil {
+            sidebar.bottomBarView = MidgarBugBoard.sidebarFoot()
         }
     }
 

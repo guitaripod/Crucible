@@ -17,17 +17,21 @@ package struct BugBoardDoor: Sendable {
     package let status: @MainActor @Sendable () -> String?
     /// Opens the board over a screen, a view controller on Apple's systems.
     package let open: @MainActor @Sendable (AnyObject?) -> Void
+    /// Opens the board over a screen with words already in its field, which the person reads, changes and sends themselves.
+    package let write: @MainActor @Sendable (AnyObject?, String) -> Void
 
     package init(
         title: String,
         symbol: String,
         status: @escaping @MainActor @Sendable () -> String?,
-        open: @escaping @MainActor @Sendable (AnyObject?) -> Void
+        open: @escaping @MainActor @Sendable (AnyObject?) -> Void,
+        write: @escaping @MainActor @Sendable (AnyObject?, String) -> Void
     ) {
         self.title = title
         self.symbol = symbol
         self.status = status
         self.open = open
+        self.write = write
     }
 
     private static let door = OSAllocatedUnfairLock<BugBoardDoor?>(initialState: nil)
@@ -37,5 +41,12 @@ package struct BugBoardDoor: Sendable {
 
     package static func install(_ new: BugBoardDoor?) {
         door.withLock { $0 = new }
+    }
+
+    /// A new issue beside the source, where a build without a board sends a person who has something to say.
+    package static func issueURL(writing words: String) -> URL? {
+        guard var components = AppInfo.issuesURL.flatMap({ URLComponents(url: $0.appendingPathComponent("new"), resolvingAgainstBaseURL: false) }) else { return nil }
+        components.queryItems = [URLQueryItem(name: "body", value: words)]
+        return components.url
     }
 }

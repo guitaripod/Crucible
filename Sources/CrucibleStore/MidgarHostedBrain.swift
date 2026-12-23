@@ -125,6 +125,7 @@ package struct MidgarServices {
     @MainActor
     package func install() {
         ProAccess.shared.install(pro)
+        MidgarAccount.install(account)
         HostedBrain.install(brain)
         installBoard()
         let brain = brain
@@ -150,6 +151,15 @@ package struct MidgarServices {
                 MidgarBugBoard.open(from: screen as? UIViewController)
                 #else
                 MidgarBugBoard.open()
+                #endif
+            },
+            write: { screen, words in
+                #if os(tvOS)
+                MidgarBugBoard.open(from: screen as? UIViewController)
+                #elseif canImport(UIKit)
+                MidgarBugBoard.open(from: screen as? UIViewController, writing: words)
+                #else
+                MidgarBugBoard.open(writing: words)
                 #endif
             }
         ))

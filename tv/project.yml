@@ -71,6 +71,33 @@ targets:
           - CFBundleURLName: com.guitaripod.crucible
             CFBundleURLSchemes:
               - crucible
+              - com.guitaripod.crucible
+        LSApplicationQueriesSchemes:
+          - com.guitaripod.embr
+          - com.guitaripod.helia
+          - com.guitaripod.payday
+          - com.guitaripod.pixie
+          - com.guitaripod.psybeam
+          - com.guitaripod.tailscode
+          - com.marcusziade.aotd
+          - com.marcusziade.doublekick
+          - com.marcusziade.dreameater
+          - com.marcusziade.inventory
+          - com.marcusziade.knowtheflag
+          - com.marcusziade.psywave
+          - com.marcusziade.sforesight
+          - com.marcusziade.solarbeam
+          - com.midgarcorp.flaccy
+          - com.midgarcorp.flaccy.mac
+          - midgar-01
+          - midgar-02
+          - midgar-03
+          - midgar-04
+          - midgar-05
+          - midgar-06
+          - midgar-07
+          - midgar-08
+          - midgar-09
         UILaunchScreen:
           UIColorName: LaunchBackground
         UIApplicationSceneManifest:

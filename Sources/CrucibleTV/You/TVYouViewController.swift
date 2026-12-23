@@ -2,6 +2,7 @@ import CrucibleCore
 import CrucibleDesign
 import CrucibleStats
 import MidgarCore
+import MidgarPortal
 import UIKit
 
 /// The You tab: the account and the Year in Review card on the left, the list of places on the
@@ -32,6 +33,7 @@ final class TVYouViewController: TVSettingsScaffold {
         static let seerr = "you.seerr"
         static let requests = "you.requests"
         static let diagnostics = "you.diagnostics"
+        static let moreApps = "you.moreApps"
         static let bugBoard = "you.bugBoard"
         static let about = "you.about"
         static let signOut = "you.signOut"
@@ -135,6 +137,7 @@ final class TVYouViewController: TVSettingsScaffold {
         case RowID.seerr: push(TVSeerrSettingsViewController(env: env))
         case RowID.requests: push(TVSeerrRequestsViewController(env: env))
         case RowID.diagnostics: push(TVScreens.settings(env, page: .diagnostics))
+        case RowID.moreApps: _ = Midgar.present(from: self, config: MidgarConfig(placement: "settings", account: MidgarAccount.client))
         case RowID.bugBoard: BugBoardDoor.current?.open(self)
         case RowID.about: push(TVScreens.settings(env, page: .about))
         case RowID.signOut: confirmSignOut()
@@ -262,9 +265,6 @@ final class TVYouViewController: TVSettingsScaffold {
             TVRowItem(id: RowID.about, title: String(localized: "About Crucible"), value: AppInfo.versionSummary, symbol: "info.circle", accessory: .chevron),
             signOutRow(inDemo: inDemo),
         ]
-        if let door = BugBoardDoor.current, let about = rows.firstIndex(where: { $0.id == RowID.about }) {
-            rows.insert(TVRowItem(id: RowID.bugBoard, title: door.title, value: door.status(), symbol: door.symbol, accessory: .chevron), at: about)
-        }
         if ProAccess.shared.isStoreBacked {
             rows.insert(proRow(), at: 2)
         }
@@ -281,12 +281,20 @@ final class TVYouViewController: TVSettingsScaffold {
         if ServerOwnership.isOwner(), let activity = rows.firstIndex(where: { $0.id == RowID.activity }) {
             rows.insert(TVRowItem(id: RowID.dashboard, title: ServerDashboardCopy.title, symbol: "gauge.with.dots.needle.33percent", accessory: .chevron), at: activity + 1)
         }
+        rows.insert(contentsOf: midgarRows(), at: 0)
         if inDemo {
             rows.removeAll { $0.id == RowID.server || $0.id == RowID.crucibleServer }
             if ProAccess.shared.isStoreBacked, !ProAccess.shared.isPro { rows.insert(freePreviewRow(), at: 0) }
             rows.insert(demoRow(), at: 0)
         }
         setRows(rows)
+    }
+
+    /// My other apps and, in the builds that have it, the bug board, above everything else as in every app of mine.
+    private func midgarRows() -> [TVRowItem] {
+        let apps = TVRowItem(id: RowID.moreApps, title: String(localized: "More Apps from Midgar"), symbol: "square.grid.2x2", accessory: .chevron)
+        guard let door = BugBoardDoor.current else { return [apps] }
+        return [apps, TVRowItem(id: RowID.bugBoard, title: door.title, value: door.status(), symbol: door.symbol, accessory: .chevron)]
     }
 
     /// The quiet way into the tour, at the top of the list for as long as the demo runs.

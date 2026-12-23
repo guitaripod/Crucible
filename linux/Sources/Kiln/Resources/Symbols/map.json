@@ -213,6 +213,7 @@
   "power": "power",
   "puzzlepiece.extension": "puzzle",
   "qrcode": "qr-code",
+  "questionmark.bubble": "circle-question-mark",
   "questionmark.circle": "circle-question-mark",
   "questionmark.circle.fill": {"icon": "circle-question-mark", "knockout": true},
   "record.circle": {"icon": "circle-dot"},

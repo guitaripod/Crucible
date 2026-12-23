@@ -45,18 +45,15 @@ struct CompanionSetupTests {
     }
 
     @Test func aNoteCarriesWhereSetupStandsAndNothingElse() throws {
-        let stuck = try #require(CompanionSetupFeedback.mail(CompanionSetup(found: .init(name: "arch", version: "0.9.0")), device: "iPhone"))
-        let items = try #require(URLComponents(url: stuck, resolvingAgainstBaseURL: false)?.queryItems)
-        let body = try #require(items.first { $0.name == "body" }?.value)
-        #expect(stuck.scheme == "mailto")
-        #expect(items.first { $0.name == "subject" }?.value == CompanionSetupFeedback.subject)
-        #expect(body.contains("step: pair") && body.contains("server found: yes") && body.contains("iPhone"))
-        #expect(!body.contains("arch"))
+        let stuck = CompanionSetupFeedback.opening(CompanionSetup(found: .init(name: "arch", version: "0.9.0")))
+        #expect(stuck.contains("step: pair") && stuck.contains("server found: yes"))
+        #expect(!stuck.contains("arch"))
+        #expect(CompanionSetupFeedback.opening(CompanionSetup(paired: "arch"), verdict: .hard).contains("setup was hard"))
+        #expect(CompanionSetupFeedback.opening(CompanionSetup()).contains("server found: no"))
 
-        let hard = try #require(CompanionSetupFeedback.mail(CompanionSetup(paired: "arch"), verdict: .hard, device: "iPad"))
-        #expect(hard.absoluteString.removingPercentEncoding?.contains("setup was hard") == true)
-        let fresh = try #require(CompanionSetupFeedback.mail(CompanionSetup(), device: "iPhone"))
-        #expect(fresh.absoluteString.removingPercentEncoding?.contains("server found: no") == true)
+        let issue = try #require(BugBoardDoor.issueURL(writing: stuck))
+        #expect(issue.host == "github.com" && issue.path.hasSuffix("/issues/new"))
+        #expect(URLComponents(url: issue, resolvingAgainstBaseURL: false)?.queryItems?.first?.value == stuck)
     }
 
     @Test func theCardSaysWhetherTheServerAnswersAndWhatItKeeps() {

@@ -542,7 +542,7 @@ final class LiveTVScreen: ScreenView, Reloadable {
         LiveTVPreferences.hasSeenBetaNote = true
         header.tag.invites = false
         var actions = [AlertView.Action(LiveTVCopy.betaDismiss, role: .cancel)]
-        if let mail = LiveTVCopy.feedbackURL { actions.insert(AlertView.Action(LiveTVCopy.betaFeedback) { Browser.open(mail) }, at: 0) }
+        if let issue = BugBoardDoor.issueURL(writing: LiveTVCopy.feedbackOpening) { actions.insert(AlertView.Action(LiveTVCopy.betaFeedback) { Browser.open(issue) }, at: 0) }
         FeatureNoteView(tag: LiveTVCopy.beta, title: LiveTVCopy.betaTitle, intro: LiveTVCopy.betaIntro,
                         points: LiveTVCopy.betaPoints.map { FeatureNoteView.Point(symbol: Symbol($0.symbol), text: $0.text) },
                         footer: LiveTVCopy.betaFooter, actions: actions).present(in: window)

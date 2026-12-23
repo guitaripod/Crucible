@@ -11,7 +11,7 @@ final class CompanionSetupFeedbackView: UIView {
     private let question = UILabel()
     private let buttons = UIStackView()
     private let thanks = UILabel()
-    private lazy var tellMore = UIButton(configuration: Self.plain(CompanionSetupCopy.tellMore, symbol: "envelope"), primaryAction: UIAction { [weak self] _ in
+    private lazy var tellMore = UIButton(configuration: Self.plain(CompanionSetupCopy.tellMore, symbol: "bubble.left"), primaryAction: UIAction { [weak self] _ in
         self?.onTellMore?()
     })
 

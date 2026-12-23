@@ -135075,6 +135075,101 @@
         }
       }
     },
+    "More Apps from Midgar" : {
+      "comment" : "Row on the Apple TV that opens the page with my other apps",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flere apps fra Midgar"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weitere Apps von Midgar"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más apps de Midgar"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lisää sovelluksia Midgarilta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus d'apps de Midgar"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fleiri öpp frá Midgar"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Altre app di Midgar"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Midgarのその他のApp"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Midgar의 다른 앱"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flere apper fra Midgar"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Więcej aplikacji od Midgar"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mais apps da Midgar"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fler appar från Midgar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Midgar 的更多 App"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Midgar 的更多 App"
+          }
+        }
+      }
+    },
     "More Comments" : {
       "comment" : "Row that loads more Trakt comments",
       "localizations" : {
@@ -208595,7 +208690,7 @@
       }
     },
     "Send Feedback" : {
-      "comment" : "Button in the Live TV beta note that opens an email to the developer",
+      "comment" : "Button in the Live TV beta note that opens a message to the developer",
       "localizations" : {
         "da" : {
           "stringUnit" : {
@@ -226422,7 +226517,7 @@
       }
     },
     "Stuck? Tell Me Where" : {
-      "comment" : "Button under the Crucible Server setup steps that opens a mail to the developer",
+      "comment" : "Button under the Crucible Server setup steps that opens a message to the developer",
       "localizations" : {
         "da" : {
           "stringUnit" : {
@@ -230604,7 +230699,7 @@
       }
     },
     "Tell Me What Went Wrong" : {
-      "comment" : "Button that opens a mail to the developer after answering that setup was hard",
+      "comment" : "Button that opens a message to the developer after answering that setup was hard",
       "localizations" : {
         "da" : {
           "stringUnit" : {

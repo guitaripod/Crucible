@@ -114,7 +114,7 @@ enum SettingsIconStyle {
             return .systemIndigo
         case "server.rack", "gearshape", "gearshape.fill", "info.circle", "questionmark.circle", "doc.text", "doc.text.magnifyingglass", "chevron.left.forwardslash.chevron.right", "ellipsis.circle", "hammer", "hammer.fill":
             return .systemGray
-        case "hand.raised", "hand.raised.fill", "lock.shield", "person.crop.circle", "person.crop.circle.fill", "magnifyingglass", "envelope", "envelope.fill":
+        case "hand.raised", "hand.raised.fill", "lock.shield", "person.crop.circle", "person.crop.circle.fill", "magnifyingglass", "questionmark.bubble":
             return .systemBlue
         case "gauge", "gauge.with.dots.needle.33percent", "speedometer", "dot.scope":
             return .systemBlue

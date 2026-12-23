@@ -34,7 +34,7 @@ final class AboutViewController: UICollectionViewController {
 
         var snapshot = NSDiffableDataSourceSnapshot<Int, Item>()
         snapshot.appendSections([0])
-        snapshot.appendItems(Item.allCases, toSection: 0)
+        snapshot.appendItems(Item.allCases.filter { $0 != .support || BugBoardDoor.current == nil }, toSection: 0)
         dataSource.apply(snapshot, animatingDifferences: false)
     }
 
@@ -51,7 +51,7 @@ final class AboutViewController: UICollectionViewController {
             case .source:
                 content = IconRowContentConfiguration(symbol: "chevron.left.forwardslash.chevron.right", title: String(localized: "Source Code"), value: "GitHub")
             case .support:
-                content = IconRowContentConfiguration(symbol: "envelope", title: String(localized: "Support"), value: AppInfo.supportAddress)
+                content = IconRowContentConfiguration(symbol: "questionmark.bubble", title: String(localized: "Support"), value: "GitHub")
             }
             cell.contentConfiguration = content
             cell.accessories = []
@@ -84,17 +84,9 @@ final class AboutViewController: UICollectionViewController {
         case .source:
             if let url = AppInfo.sourceURL { UIApplication.shared.open(url) }
         case .support:
-            openSupport()
+            if let url = AppInfo.issuesURL { UIApplication.shared.open(url) }
         default:
             break
-        }
-    }
-
-    /// Starts an email to support, or copies the address where no mail app can take it.
-    private func openSupport() {
-        guard let url = AppInfo.supportMailURL else { return }
-        UIApplication.shared.open(url) { opened in
-            if !opened { UIPasteboard.general.string = AppInfo.supportAddress }
         }
     }
 }

@@ -100,8 +100,7 @@ final class LiveBetaNoteViewController: UIViewController, UIPopoverPresentationC
     }
 
     private func sendFeedback() {
-        guard let url = LiveTVCopy.feedbackURL else { return }
-        UIApplication.shared.open(url)
+        tellMarcus(LiveTVCopy.feedbackOpening)
     }
 
     func adaptivePresentationStyle(for controller: UIPresentationController, traitCollection: UITraitCollection) -> UIModalPresentationStyle {

@@ -81,18 +81,10 @@ package enum LiveTVCopy {
         ([betaIntro] + betaPoints.map { "• \($0.text)" } + [betaFooter]).joined(separator: "\n\n")
     }
 
-    package static let betaFeedback = String(localized: "Send Feedback", comment: "Button in the Live TV beta note that opens an email to the developer")
+    package static let betaFeedback = String(localized: "Send Feedback", comment: "Button in the Live TV beta note that opens a message to the developer")
     package static let betaDismiss = String(localized: "Got It", comment: "Button that closes the Live TV beta note")
-    package static let feedbackAddress = "marcus@midgarcorp.cc"
-    package static let feedbackSubject = "Crucible Live TV beta"
-
-    package static var feedbackURL: URL? {
-        var components = URLComponents()
-        components.scheme = "mailto"
-        components.path = feedbackAddress
-        components.queryItems = [URLQueryItem(name: "subject", value: feedbackSubject)]
-        return components.url
-    }
+    /// What a message about Live TV begins with.
+    package static let feedbackOpening = "Live TV: "
 
     // MARK: Settings
 

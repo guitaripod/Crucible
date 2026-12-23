@@ -1,17 +1,21 @@
 import CrucibleCore
 import CrucibleDesign
 import CrucibleStats
+import MidgarBoardUI
 import MidgarCore
+import MidgarPortal
 @preconcurrency import UIKit
 
-/// The first Settings screen: a search field that finds any setting by name or by what it does, Crucible Pro, one row per
+/// The first Settings screen: a search field that finds any setting by name or by what it does, the cards that open my
+/// other apps and, in the builds that have it, the bug board, Crucible Pro, one row per
 /// category with the value that matters most in it, and signing out.
 final class SettingsViewController: UICollectionViewController {
     enum Section: Int, CaseIterable {
-        case pro, categories, account
+        case midgar, pro, categories, account
     }
 
     enum Item: Hashable {
+        case moreApps, bugBoard
         case pro
         case category(SettingsCategory)
         case signOut, leaveDemo
@@ -98,6 +102,7 @@ final class SettingsViewController: UICollectionViewController {
             config.headerMode = .none
             config.footerMode = .none
             if section == .account { config.itemSeparatorHandler = nil }
+            if section == .midgar { config.showsSeparators = false }
             let listSection = NSCollectionLayoutSection.list(using: config, layoutEnvironment: environment)
             Theme.centerReadable(listSection, environment)
             return listSection
@@ -106,7 +111,9 @@ final class SettingsViewController: UICollectionViewController {
 
     private func applySnapshot() {
         var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
+        let cards: [Item] = BugBoardDoor.current == nil ? [.moreApps] : [.moreApps, .bugBoard]
         snapshot.appendSections(Section.allCases.filter { $0 != .pro || ProAccess.shared.isStoreBacked })
+        snapshot.appendItems(cards, toSection: .midgar)
         if ProAccess.shared.isStoreBacked { snapshot.appendItems([.pro], toSection: .pro) }
         snapshot.appendItems(SettingsCatalog.categories(on: .phone).map(Item.category), toSection: .categories)
         snapshot.appendItems([DemoMode.shared.isActive ? .leaveDemo : .signOut], toSection: .account)
@@ -124,6 +131,8 @@ final class SettingsViewController: UICollectionViewController {
             cell.accessories = []
             cell.applyThemedBackground(cornerRadius: Theme.Radius.s)
             switch item {
+            case .moreApps, .bugBoard:
+                break
             case .pro:
                 var content = IconRowContentConfiguration(symbol: "sparkles", title: Self.proTitle(), subtitle: Self.proSubtitle())
                 content.iconTint = .systemOrange
@@ -148,8 +157,27 @@ final class SettingsViewController: UICollectionViewController {
                 cell.contentConfiguration = content
             }
         }
+        let moreApps = cardRegistration("settings.moreApps") {
+            MidgarEntryView(config: MidgarConfig(placement: "settings", account: MidgarAccount.client)).embed(in: $0, verticalInset: 4)
+        }
+        let bugBoard = cardRegistration("settings.bugBoard") { MidgarBugBoardEntryView().embed(in: $0, verticalInset: 4) }
         dataSource = UICollectionViewDiffableDataSource(collectionView: collectionView) { collectionView, indexPath, item in
-            collectionView.dequeueConfiguredReusableCell(using: cellRegistration, for: indexPath, item: item)
+            switch item {
+            case .moreApps, .bugBoard:
+                collectionView.dequeueConfiguredReusableCell(using: item == .moreApps ? moreApps : bugBoard, for: indexPath, item: item)
+            default:
+                collectionView.dequeueConfiguredReusableCell(using: cellRegistration, for: indexPath, item: item)
+            }
+        }
+    }
+
+    /// A cell that is nothing but the card `make` draws, which answers taps itself.
+    private func cardRegistration(_ identifier: String, _ make: @escaping @MainActor (UIView) -> Void) -> UICollectionView.CellRegistration<UICollectionViewListCell, Item> {
+        UICollectionView.CellRegistration { cell, _, _ in
+            cell.backgroundConfiguration = .clear()
+            cell.accessibilityIdentifier = identifier
+            guard cell.contentView.subviews.isEmpty else { return }
+            make(cell.contentView)
         }
     }
 
@@ -174,6 +202,8 @@ final class SettingsViewController: UICollectionViewController {
         collectionView.deselectItem(at: indexPath, animated: true)
         guard let item = dataSource.itemIdentifier(for: indexPath) else { return }
         switch item {
+        case .moreApps, .bugBoard:
+            break
         case .pro:
             openPro()
         case .category(let category):

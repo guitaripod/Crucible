@@ -224,8 +224,10 @@ final class AboutScreen: SettingsScaffold {
             items.append(RowItem(id: "about.source", title: String(localized: "Source Code"), subtitle: (source.host ?? "") + source.path,
                                  symbol: "chevron.left.forwardslash.chevron.right", accessory: .chevron))
         }
-        items.append(RowItem(id: "about.support", title: String(localized: "Support"), subtitle: AppInfo.supportAddress, symbol: "envelope",
-                             accessory: .chevron))
+        if let issues = AppInfo.issuesURL {
+            items.append(RowItem(id: "about.support", title: String(localized: "Support"), subtitle: (issues.host ?? "") + issues.path,
+                                 symbol: "questionmark.bubble", accessory: .chevron))
+        }
         for credit in Self.credits {
             items.append(RowItem(id: "about.credit.\(credit.name)", title: credit.name, subtitle: (credit.url.host ?? "") + credit.url.path,
                                  value: credit.license, symbol: "shippingbox"))
@@ -237,7 +239,7 @@ final class AboutScreen: SettingsScaffold {
         switch id {
         case "about.update": navigation?.push(SoftwareUpdateScreen())
         case "about.source": AppInfo.sourceURL.map(Browser.open)
-        case "about.support": AppInfo.supportMailURL.map(Browser.open)
+        case "about.support": AppInfo.issuesURL.map(Browser.open)
         default:
             guard let credit = Self.credits.first(where: { "about.credit.\($0.name)" == id }) else { return }
             Browser.open(credit.url)

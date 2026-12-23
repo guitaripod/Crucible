@@ -84,21 +84,14 @@ package enum SetupVerdict: String, Sendable {
     case easy, hard
 }
 
-/// A note to Marcus about setting Crucible Server up, as a mail the viewer writes and sends themselves.
+/// A message to Marcus about setting Crucible Server up, which the viewer finishes and sends themselves.
 package enum CompanionSetupFeedback {
-    package static let address = LiveTVCopy.feedbackAddress
-    package static let subject = "Crucible Server setup"
-
-    /// A mail with nothing written yet over one line of what the app knows about where setup stands: the version, the
-    /// step, and whether the server was found. Nothing about the library or the person.
-    package static func mail(_ setup: CompanionSetup, verdict: SetupVerdict? = nil, device: String) -> URL? {
-        let facts = ["Crucible \(AppInfo.versionSummary)", device, "step: \(setup.current.name)", "server found: \(setup.found == nil && setup.paired == nil ? "no" : "yes")"]
+    /// What the message begins with: one line of what the app knows about where setup stands, the step and whether the
+    /// server was found. Nothing about the library or the person.
+    package static func opening(_ setup: CompanionSetup, verdict: SetupVerdict? = nil) -> String {
+        let facts = ["Crucible Server setup", "step: \(setup.current.name)", "server found: \(setup.found == nil && setup.paired == nil ? "no" : "yes")"]
             + (verdict.map { ["setup was \($0.rawValue)"] } ?? [])
-        var components = URLComponents()
-        components.scheme = "mailto"
-        components.path = address
-        components.queryItems = [URLQueryItem(name: "subject", value: subject), URLQueryItem(name: "body", value: "\n\n\n" + facts.joined(separator: " · "))]
-        return components.url
+        return facts.joined(separator: " · ") + "\n\n"
     }
 }
 
@@ -151,8 +144,8 @@ package enum CompanionSetupCopy {
     package static let easy = String(localized: "Easy", comment: "Answer to How was setting it up?")
     package static let hard = String(localized: "Hard", comment: "Answer to How was setting it up?")
     package static let thanks = String(localized: "Thanks for telling me.", comment: "Shown after answering How was setting it up?")
-    package static let tellMore = String(localized: "Tell Me What Went Wrong", comment: "Button that opens a mail to the developer after answering that setup was hard")
-    package static let stuck = String(localized: "Stuck? Tell Me Where", comment: "Button under the Crucible Server setup steps that opens a mail to the developer")
+    package static let tellMore = String(localized: "Tell Me What Went Wrong", comment: "Button that opens a message to the developer after answering that setup was hard")
+    package static let stuck = String(localized: "Stuck? Tell Me Where", comment: "Button under the Crucible Server setup steps that opens a message to the developer")
     package static let done = String(localized: "Done", comment: "Button that closes the Crucible Server setup after pairing")
 
     /// "Waiting for it to answer beside arch…", while the screen looks for the server at the Plex server's address.

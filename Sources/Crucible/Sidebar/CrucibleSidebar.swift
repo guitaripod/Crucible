@@ -1,6 +1,7 @@
 import CrucibleCore
 import CrucibleDesign
 import CrucibleStats
+import MidgarBoardUI
 import MidgarCore
 import MidgarStage
 import MidgarUI
@@ -31,6 +32,7 @@ final class CrucibleSidebar: NSObject {
     private var proObserver: ProObservation?
     nonisolated(unsafe) private var companionObserver: (any NSObjectProtocol)?
     nonisolated(unsafe) private var plexObserver: UUID?
+    nonisolated(unsafe) private var boardObserver: (any NSObjectProtocol)?
 
     init(host: TabBarController, home: UINavigationController, libraries: [LibrarySection]) {
         self.host = host
@@ -41,6 +43,7 @@ final class CrucibleSidebar: NSObject {
 
     deinit {
         if let companionObserver { NotificationCenter.default.removeObserver(companionObserver) }
+        if let boardObserver { NotificationCenter.default.removeObserver(boardObserver) }
         if let plexObserver { Task { @MainActor in PlexServerWatch.shared.removeObserver(plexObserver) } }
     }
 
@@ -67,6 +70,9 @@ final class CrucibleSidebar: NSObject {
                 self?.serverAsked = .distantPast
                 self?.sidebar?.reload()
             }
+        }
+        boardObserver = NotificationCenter.default.addObserver(forName: BugBoardDoor.didChange, object: nil, queue: .main) { [weak sidebar] _ in
+            MainActor.assumeIsolated { sidebar?.reload() }
         }
         plexObserver = PlexServerWatch.shared.addObserver { [weak sidebar] _ in sidebar?.reload() }
     }
@@ -178,7 +184,7 @@ extension CrucibleSidebar: MidgarSidebarDelegate {
                 name: PlexAccountName.stored, subtitle: server,
                 spokenLabel: String(localized: "Profile & Settings", comment: "Sidebar row that opens the You page")
             ),
-            sections: withProStage(outline.sections.map(section)),
+            sections: withProStage(outline.sections.map(section)) + boardSection,
             footer: MidgarSidebarFooter(
                 text: "Crucible \(AppInfo.versionSummary)", art: Self.crystalArt,
                 spokenLabel: String(localized: "About Crucible"), spokenValue: AppInfo.versionSummary
@@ -203,7 +209,7 @@ extension CrucibleSidebar: MidgarSidebarDelegate {
             PaywallPresenter.showOffer(from: host, placement: .sidebar)
             return
         }
-        guard let destination = outline.row(item.id)?.destination else { return }
+        guard !MidgarBugBoard.open(sidebarItem: item.id), let destination = outline.row(item.id)?.destination else { return }
         host.go(to: destination)
     }
 
@@ -338,6 +344,11 @@ extension CrucibleSidebar: MidgarSidebarDelegate {
     /// Crucible Pro's light at the sidebar's floor, for someone who bought it in the App Store build.
     private var ownedFloor: MidgarHeroLook? {
         ProAccess.shared.isStoreBacked && ProAccess.shared.hasFullAccess ? PaywallStage.look : nil
+    }
+
+    /// The way to the bug board, last, in the builds that have one.
+    private var boardSection: [MidgarSidebarSection] {
+        BugBoardDoor.current == nil ? [] : [MidgarSidebarSection(id: MidgarBugBoard.sidebarID, items: [MidgarBugBoard.sidebarItem()])]
     }
 
     /// The sections with Crucible Pro on the paywall's stage, which the sidebar fuses into its top, for a free install of

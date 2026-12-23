@@ -209,7 +209,7 @@ struct SettingsCatalogTests {
     @Test func theBugBoardHasARowOnlyWhereThereIsABoard() {
         let help: (SettingsPlatform) -> [SettingsItem] = { SettingsCatalog.sections(of: .help, on: $0).flatMap(\.entries).map(\.item) }
         #expect(!help(.phone).contains(.destination(.bugBoard)) && !help(.tv).contains(.destination(.bugBoard)))
-        BugBoardDoor.install(BugBoardDoor(title: "Report a Bug", symbol: "ladybug", status: { nil }, open: { _ in }))
+        BugBoardDoor.install(BugBoardDoor(title: "Report a Bug", symbol: "ladybug", status: { nil }, open: { _ in }, write: { _, _ in }))
         defer { BugBoardDoor.install(nil) }
         #expect(help(.phone).first == .destination(.bugBoard) && help(.tv).first == .destination(.bugBoard))
         #expect(!help(.linux).contains(.destination(.bugBoard)))

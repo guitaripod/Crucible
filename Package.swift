@@ -21,6 +21,7 @@ let midgarCommerceUI: Target.Dependency = .product(name: "MidgarCommerceUI", pac
 let midgarUI: Target.Dependency = .product(name: "MidgarUI", package: "MidgarKit")
 let midgarStage: Target.Dependency = .product(name: "MidgarStage", package: "MidgarKit")
 let midgarBoardUI: Target.Dependency = .product(name: "MidgarBoardUI", package: "MidgarKit")
+let midgarPortal: Target.Dependency = .product(name: "MidgarPortal", package: "MidgarKit")
 let linuxCrypto: Target.Dependency = .product(name: "Crypto", package: "swift-crypto", condition: .when(platforms: [.linux]))
 
 let coreOnly = ProcessInfo.processInfo.environment["CRUCIBLE_CORE_ONLY"] != nil
@@ -34,7 +35,7 @@ var products: [Product] = []
 
 var dependencies: [Package.Dependency] = [
     .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.0.0"),
-    .package(url: "https://github.com/guitaripod/MidgarKit.git", exact: "4.28.3"),
+    .package(url: "https://github.com/guitaripod/MidgarKit.git", exact: "4.30.0"),
     .package(url: "https://github.com/apple/swift-crypto.git", "3.0.0"..<"6.0.0"),
 ]
 
@@ -149,6 +150,7 @@ if coreOnly {
                 midgarUI,
                 midgarStage,
                 midgarBoardUI,
+                midgarPortal,
             ],
             linkerSettings: iosStamp
         ),
@@ -171,7 +173,7 @@ if coreOnly {
         ),
         .target(
             name: "CrucibleTV",
-            dependencies: ["CrucibleCore", "CrucibleMedia", "CrucibleStats", "CrucibleDesign", "CrucibleStatsUI", "CrucibleIntelligence", midgarCore, midgarUI, midgarStage]
+            dependencies: ["CrucibleCore", "CrucibleMedia", "CrucibleStats", "CrucibleDesign", "CrucibleStatsUI", "CrucibleIntelligence", midgarCore, midgarUI, midgarStage, midgarPortal]
         ),
         .target(name: "CrucibleTopShelf", dependencies: ["CrucibleCore", midgarCore]),
     ]

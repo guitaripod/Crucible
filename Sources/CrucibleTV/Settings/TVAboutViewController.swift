@@ -64,7 +64,9 @@ final class TVAboutViewController: TVSettingsScaffold {
                 symbol: "chevron.left.forwardslash.chevron.right"
             ))
         }
-        rows.append(TVRowItem(id: "about.support", title: String(localized: "Support"), subtitle: AppInfo.supportAddress, symbol: "envelope"))
+        if BugBoardDoor.current == nil, let issues = AppInfo.issuesURL {
+            rows.append(TVRowItem(id: "about.support", title: String(localized: "Support"), subtitle: (issues.host ?? "") + issues.path, symbol: "questionmark.bubble"))
+        }
         for credit in AppInfo.acknowledgements {
             rows.append(TVRowItem(
                 id: "about.credit.\(credit.name)",

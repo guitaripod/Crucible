@@ -37,7 +37,7 @@ final class CompanionSetupViewController: UIViewController, UITextFieldDelegate 
     private let copyButton = UIButton()
     private let sendButton = UIButton()
     private let scanButton = UIButton()
-    private let stuckButton = UIButton(configuration: CompanionSetupFeedbackView.plain(CompanionSetupCopy.stuck, symbol: "envelope"))
+    private let stuckButton = UIButton(configuration: CompanionSetupFeedbackView.plain(CompanionSetupCopy.stuck, symbol: "bubble.left"))
 
     deinit {
         if let changeObserver { NotificationCenter.default.removeObserver(changeObserver) }
@@ -497,11 +497,9 @@ final class CompanionSetupViewController: UIViewController, UITextFieldDelegate 
         navigationController.setViewControllers(screens, animated: true)
     }
 
-    /// Opens a mail to me with where setup stands in its last line, for whatever the two buttons cannot say.
+    /// Opens a message to me that begins with where setup stands, for whatever the two buttons cannot say.
     private func writeToMe() {
-        let device = "\(UIDevice.current.model), \(UIDevice.current.systemName) \(UIDevice.current.systemVersion)"
-        guard let url = CompanionSetupFeedback.mail(setup, verdict: verdict, device: device) else { return }
-        UIApplication.shared.open(url)
+        tellMarcus(CompanionSetupFeedback.opening(setup, verdict: verdict))
     }
 
     #if DEBUG

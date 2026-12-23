@@ -23,7 +23,7 @@ packages:
     from: 7.0.0
   MidgarKit:
     url: https://github.com/guitaripod/MidgarKit.git
-    exactVersion: 4.28.3
+    exactVersion: 4.30.0
 targets:
   CrucibleApp:
     type: application
@@ -71,6 +71,8 @@ targets:
         product: MidgarStage
       - package: MidgarKit
         product: MidgarBoardUI
+      - package: MidgarKit
+        product: MidgarPortal
       - target: CrucibleWidgetsExt
         embed: true
         codeSign: true
@@ -87,6 +89,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
         LSRequiresIPhoneOS: true
+        CADisableMinimumFrameDurationOnPhone: true
         NSCameraUsageDescription: Crucible uses the camera to scan the pairing code Crucible Server shows on your computer.
         NSLocalNetworkUsageDescription: Crucible connects to your Plex Media Server on your home network to browse and play your library.
         NSPhotoLibraryAddUsageDescription: Crucible saves the cards you make of what you watched to your photo library.
@@ -121,6 +124,33 @@ targets:
           - CFBundleURLName: com.guitaripod.crucible
             CFBundleURLSchemes:
               - crucible
+              - com.guitaripod.crucible
+        LSApplicationQueriesSchemes:
+          - com.guitaripod.embr
+          - com.guitaripod.helia
+          - com.guitaripod.payday
+          - com.guitaripod.pixie
+          - com.guitaripod.psybeam
+          - com.guitaripod.tailscode
+          - com.marcusziade.aotd
+          - com.marcusziade.doublekick
+          - com.marcusziade.dreameater
+          - com.marcusziade.inventory
+          - com.marcusziade.knowtheflag
+          - com.marcusziade.psywave
+          - com.marcusziade.sforesight
+          - com.marcusziade.solarbeam
+          - com.midgarcorp.flaccy
+          - com.midgarcorp.flaccy.mac
+          - midgar-01
+          - midgar-02
+          - midgar-03
+          - midgar-04
+          - midgar-05
+          - midgar-06
+          - midgar-07
+          - midgar-08
+          - midgar-09
         UILaunchScreen: {}
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: true
