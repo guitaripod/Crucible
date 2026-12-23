@@ -1,4 +1,5 @@
 import CrucibleCore
+import CrucibleDesign
 import MidgarCore
 @preconcurrency import UIKit
 
@@ -38,5 +39,71 @@ extension MediaDetailViewController: PlaybackOrigin {
         guard let navigation = navigationController, navigation.topViewController === self else { return }
         navigation.setViewControllers(navigation.viewControllers.dropLast() + [page], animated: false)
         coordinator.presentingVC = page
+    }
+}
+
+/// Starting the title and its extras.
+extension MediaDetailViewController {
+    func play() {
+        if discovery != nil {
+            requestOrPlay()
+            return
+        }
+        guard let model else { return }
+        let meta = playbackMetadata(model)
+        let offlineAsset = DownloadManager.shared.offlineAsset(for: ratingKey)
+        let offlineResume = offlineAsset != nil ? DownloadManager.shared.item(for: ratingKey)?.resumeSecs : nil
+        let resumePosition = model.resumePosition(offlineResumeSecs: offlineResume)
+        let coordinator = PlayerCoordinator(
+            api: api,
+            ratingKey: ratingKey,
+            mediaType: mediaType,
+            showRatingKey: model.showKey,
+            seasonRatingKey: model.seasonKey,
+            resumePosition: resumePosition,
+            metadata: meta,
+            selectedSubtitleId: selectedSubtitleId,
+            selectedAudioStreamId: selectedAudioTrackId,
+            offlineAsset: offlineAsset,
+            serverStart: .resume
+        )
+        self.playerCoordinator = coordinator
+        coordinator.present(from: self)
+    }
+
+    func playExtra(_ extra: PlexMetadata) {
+        guard let title = model?.item else { return }
+        Haptics.light()
+        let meta = PlayerCoordinator.Metadata(
+            title: extra.title,
+            showName: title.title,
+            seasonNumber: nil,
+            episodeNumber: nil,
+            posterPath: title.thumb ?? extra.thumb,
+            duration: extra.durationSecs
+        )
+        let coordinator = PlayerCoordinator(
+            api: api,
+            ratingKey: extra.id,
+            mediaType: PlaybackRequest.extraMediaType,
+            showRatingKey: nil,
+            seasonRatingKey: nil,
+            resumePosition: 0,
+            metadata: meta
+        )
+        playerCoordinator = coordinator
+        coordinator.present(from: self)
+    }
+
+    func playbackMetadata(_ model: MovieDetailModel) -> PlayerCoordinator.Metadata {
+        let metadata = model.item
+        return PlayerCoordinator.Metadata(
+            title: metadata.title,
+            showName: metadata.grandparentTitle,
+            seasonNumber: metadata.parentIndex,
+            episodeNumber: metadata.index,
+            posterPath: metadata.thumb ?? metadata.grandparentThumb,
+            duration: metadata.durationSecs
+        )
     }
 }

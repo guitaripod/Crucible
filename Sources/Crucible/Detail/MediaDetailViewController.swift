@@ -921,42 +921,6 @@ final class MediaDetailViewController: UICollectionViewController {
         reconfigure([.overview], animated: !UIAccessibility.isReduceMotionEnabled)
     }
 
-    private func playExtra(_ extra: PlexMetadata) {
-        guard let title = model?.item else { return }
-        Haptics.light()
-        let meta = PlayerCoordinator.Metadata(
-            title: extra.title,
-            showName: title.title,
-            seasonNumber: nil,
-            episodeNumber: nil,
-            posterPath: title.thumb ?? extra.thumb,
-            duration: extra.durationSecs
-        )
-        let coordinator = PlayerCoordinator(
-            api: api,
-            ratingKey: extra.id,
-            mediaType: PlaybackRequest.extraMediaType,
-            showRatingKey: nil,
-            seasonRatingKey: nil,
-            resumePosition: 0,
-            metadata: meta
-        )
-        playerCoordinator = coordinator
-        coordinator.present(from: self)
-    }
-
-    func playbackMetadata(_ model: MovieDetailModel) -> PlayerCoordinator.Metadata {
-        let metadata = model.item
-        return PlayerCoordinator.Metadata(
-            title: metadata.title,
-            showName: metadata.grandparentTitle,
-            seasonNumber: metadata.parentIndex,
-            episodeNumber: metadata.index,
-            posterPath: metadata.thumb ?? metadata.grandparentThumb,
-            duration: metadata.durationSecs
-        )
-    }
-
     /// The hero's play control keeps the navigation bar where the bars run across the screen; down a side edge its place at
     /// the foot of the bar holds a plain item that the system can draw there. A discovery title's bar carries its request
     /// state instead of Play, always, and its foot item matches.
@@ -978,32 +942,5 @@ final class MediaDetailViewController: UICollectionViewController {
         let vertical = VerticalBar.isPresent(in: traitCollection)
         navigationItem.rightBarButtonItems = vertical ? [moreItem] : [hero.chrome.playItem, moreItem]
         VerticalBar.show(vertical ? [footPlayItem] : nil, on: self)
-    }
-
-    func play() {
-        if discovery != nil {
-            requestOrPlay()
-            return
-        }
-        guard let model else { return }
-        let meta = playbackMetadata(model)
-        let offlineAsset = DownloadManager.shared.offlineAsset(for: ratingKey)
-        let offlineResume = offlineAsset != nil ? DownloadManager.shared.item(for: ratingKey)?.resumeSecs : nil
-        let resumePosition = model.resumePosition(offlineResumeSecs: offlineResume)
-        let coordinator = PlayerCoordinator(
-            api: api,
-            ratingKey: ratingKey,
-            mediaType: mediaType,
-            showRatingKey: model.showKey,
-            seasonRatingKey: model.seasonKey,
-            resumePosition: resumePosition,
-            metadata: meta,
-            selectedSubtitleId: selectedSubtitleId,
-            selectedAudioStreamId: selectedAudioTrackId,
-            offlineAsset: offlineAsset,
-            serverStart: .resume
-        )
-        self.playerCoordinator = coordinator
-        coordinator.present(from: self)
     }
 }
