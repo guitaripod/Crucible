@@ -6,9 +6,9 @@ Each row: `[x]` done, `[ ]` open; **partial** rows say what is missing. Size: S 
 
 | Area | Done | Partial | Missing | n/a |
 | --- | --- | --- | --- | --- |
-| Sign in, launch, tabs and navigation | 57 | 0 | 0 | 1 |
-| Home and libraries | 79 | 0 | 0 | 0 |
-| Title pages, collections, playlists and server activity | 81 | 0 | 0 | 1 |
+| Sign in, launch, tabs and navigation | 58 | 0 | 0 | 1 |
+| Home and libraries | 80 | 0 | 0 | 0 |
+| Title pages, collections, playlists and server activity | 83 | 0 | 0 | 1 |
 | Player and What to Watch | 69 | 0 | 0 | 1 |
 | Search, Pro features (free on Linux) and demo | 55 | 0 | 0 | 8 |
 | You, profiles, history, statistics and manage | 84 | 0 | 0 | 3 |
@@ -16,7 +16,7 @@ Each row: `[x]` done, `[ ]` open; **partial** rows say what is missing. Size: S 
 | Design system | 97 | 0 | 0 | 0 |
 | Linux-only requirements (docs/LINUX.md) | 104 | 1 | 0 | 0 |
 | Live TV (Beta) | 9 | 0 | 0 | 0 |
-| **All** | 704 | 1 | 0 | 16 |
+| **All** | 708 | 1 | 0 | 16 |
 
 ## Sign in, launch, tabs and navigation
 
@@ -56,6 +56,7 @@ Each row: `[x]` done, `[ ]` open; **partial** rows say what is missing. Size: S 
 - [x] `shell-push-pop-transition` (S) Pushing and popping screens uses a short slide and fade, and focus returns to the element that had it on the screen below. _Apple TV: Sources/CrucibleTV/Navigation/TVRouter.swift (navigation stack use)_
 - [x] `shell-tab-bar-autohide` (S) The tab bar slides away while content scrolls down, returns at the top or when focus reaches it, and stays visible on Search.
 - [x] `shell-deep-links` (S) crucible:// links open an item's detail or start playback from anywhere, closing any presented player or modal first, resolve unknown types by lookup, wait for the main UI if they arrive early (only the latest is kept), and ignore unknown URLs with a log line. _Apple TV: Sources/CrucibleTV/App/TVSceneDelegate.swift:29-31 (openURLContexts)_
+- [x] `shell-shared-links` (M) A shared title's or list's link (https://crucible.midgarcorp.cc/… or its crucible:// twin) opens from the desktop, Open Link or a paste into Search: the server's own copy at the season or episode it names, else its Discover page when Trakt is connected, else a notice that offers a Seerr request or the web page; a list opens as a grid of its titles. The Apple TV opens none, since nothing on a TV can hand it a link (docs/ARCHITECTURE.md, Sharing).
 - [x] `shell-single-instance-handoff` (S) A second launch hands its link to the running app over the org.guitaripod.Crucible D-Bus name and exits.
 - [x] `shell-relaunch-tab-restore` (M) Each window restores its tab and screen after a relaunch (Linux-only requirement in docs/LINUX.md section 6).
 - [x] `shell-multi-window` (L) Ctrl+N opens a new window that shares the connection and restores its own tab; a title can open in a new window from its context menu or a middle click (docs/LINUX.md section 6).
@@ -125,6 +126,7 @@ Each row: `[x]` done, `[ ]` open; **partial** rows say what is missing. Size: S 
 - [x] `browse-menu-watched-toggle-show-state` (S) Watched toggle reads show and season state from unwatched episodes (watched once none are left) and offers both directions for whole series. _Apple TV: Sources/CrucibleCore/Features/Home/HomeMediaRules.swift:26-51,53-55 (isUnwatched, isWatched, watchedToggle)_
 - [x] `browse-menu-remove-continue-watching` (S) Continue Watching card menu offers Remove from Continue Watching (Remove from Up Next on Up Next cards), with the failure alert, applying only to items in those rails. _Apple TV: Sources/CrucibleTV/Home/TVHomeActions.swift:108-120 (removalAction)_
 - [x] `browse-menu-add-to-playlist` (S) Playlistable cards offer Add to Playlist, opening the playlist picker. _Apple TV: Sources/CrucibleTV/Home/TVHomeActions.swift:93-98 (TVPlaylistPicker)_
+- [x] `browse-menu-share-link` (S) Card menus in Home, libraries, Search, history, the watchlist and Discover offer Copy Link, which copies the address of the title's page on Crucible's site and says so; the Apple TV's Share shows a code to scan instead. _Apple TV: Sources/CrucibleTV/Sharing/TVShareActions.swift, TVShareViewController.swift_
 - [x] `browse-menu-manage-owner` (M) Owner-only Manage submenu on Home cards and library headers (server item management). _Apple TV: Sources/CrucibleTV/Home/TVHomeActions.swift:99,104-106 (manageMenu)_
 - [x] `browse-card-context-menu-open` (S) Long press (Menu key or right click) on any card opens its menu at the pointer or under the artwork. _Apple TV: Sources/CrucibleTV/Home/TVHomeViewController.swift:674-696 (contextMenuConfigurationForItemsAt)_
 - [x] `browse-tabs-library-per-library` (S) One top-level tab per movie or show library, in server order, next to Home, Search and You (up to four libraries; beyond that see browse-tabs-overflow-more). _Apple TV: Sources/CrucibleCore/Features/Navigation/LibraryTabLayout.swift:1-31_
@@ -204,6 +206,7 @@ Each row: `[x]` done, `[ ]` open; **partial** rows say what is missing. Size: S 
 - [x] `detail-show-settings` (M) Show Settings screen for a show (owner tool, pushed from the Manage menu) _Apple TV: Sources/CrucibleTV/Manage/TVShowSettingsViewController.swift:1-151_
 - [x] `detail-delete-title` (S) Delete title with a confirmation sheet; on a title page it pops the screen, in a list it reloads; failure alert Couldn’t Delete style _Apple TV: Sources/CrucibleTV/Manage/TVManageMenus.swift:55-79_
 - [x] `detail-title-context-menu` (S) Title right-click or Menu-key menu on posters: Play or Resume, Play from the Beginning, Mark Watched or Unwatched, Go to Details, Go to Show, Add to Playlist, Rate, Remove from Continue Watching _Apple TV: Sources/CrucibleTV/Home/TVHomeActions.swift:68-100_
+- [x] `detail-share-link` (S) Title pages have Copy Link (a code to scan on the Apple TV), and a share card's Copy Link carries the rating and words that are on the card; the code printed on the card is the same page's. _Apple TV: Sources/CrucibleTV/Detail/TVDetailContent.swift (.share), Sources/CrucibleTV/Sharing/TVShareViewController.swift_
 - [x] `detail-unavailable-state` (S) Not Available state for a title that cannot be loaded, with a Go Back action _Apple TV: Sources/CrucibleTV/Detail/TVDetailViewController.swift:112-124_
 - [x] `detail-error-retry` (S) Couldn’t Load error with Try Again on a movie page, Failed to load with Retry on a show page; both reload the page _Apple TV: Sources/CrucibleTV/Detail/TVDetailViewController.swift:126-133_
 - [x] `detail-page-loading-state` (S) Loading skeleton on first open, labelled Loading for accessibility, replaced by the page when data arrives _Apple TV: Sources/CrucibleTV/Detail/TVDetailSkeletonView.swift:1-57_
@@ -238,6 +241,7 @@ Each row: `[x]` done, `[ ]` open; **partial** rows say what is missing. Size: S 
 - [x] `collection-items-grid` (M) Collection page: its titles in a poster grid, Empty Collection empty state, Select opens detail, right-click offers title actions _Apple TV: Sources/CrucibleTV/Navigation/Screens+Collections.swift:26-40_
 - [x] `playlists-screen` (M) Playlists screen with playlist covers, subtitle line, No Playlists empty state, count summary, Select opens its entries, Play/Pause plays the whole playlist _Apple TV: Sources/CrucibleTV/Navigation/Screens+Playlists.swift:4-35_
 - [x] `playlist-play-shuffle-delete` (S) Playlist menu: Play, Shuffle, and Delete Playlist with confirmation; This playlist has nothing to play alert _Apple TV: Sources/CrucibleTV/Navigation/Screens+Playlists.swift:34-49_
+- [x] `playlist-share-list` (S) Collections, playlists and the watchlist offer Share List, which copies a short link to a page of their titles; the Apple TV shows its code, there and on the week's Top 10, a row Linux does not have. _Apple TV: Sources/CrucibleTV/Sharing/TVShareActions.swift_
 - [x] `playlist-entries-grid` (M) Playlist entries grid: Empty Playlist state, Play From Here and Shuffle from an entry, Remove from Playlist; smart playlists read-only _Apple TV: Sources/CrucibleTV/Navigation/Screens+Playlists.swift:63-124_
 - [x] `playlist-reorder` (M) Move to Top and Move to End on playlist entries (not on smart playlists) _Apple TV: Sources/CrucibleTV/Navigation/Screens+Playlists.swift:75-82 (moveAction)_
 - [x] `activity-streams-screen` (M) Server Activity screen: live list of playback sessions with episode series name, subtitle and progress, refresh every 10 s and on playback events, N streams summary, empty state _Apple TV: Sources/CrucibleTV/Navigation/Screens+Activity.swift:16-35_

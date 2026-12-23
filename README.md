@@ -30,6 +30,9 @@ hosted model.
   top, and a tale of the tape behind each bout, on iPhone, iPad, Apple TV and Linux.
 - **Remember**: half-star ratings saved to Plex, Rate What You Watched, Watch History, Statistics, a Year in Review and
   share cards.
+- **Share**: every movie, show, season, episode, collection, playlist and watchlist has a page anyone can open in a
+  browser; a share card's link brings your stars and your words along, and a link opened in Crucible lands on your own
+  server's copy.
 - **Integrations**: Trakt (scrobbling, ratings, scores, and each title's community: reviews, replies, reactions, What
   People Say and members to follow) and Seerr, Overseerr or Jellyseerr requests.
 - **Discover**: a tab of Trakt's charts, personal recommendations and search, in Trakt's own purple: a title's page
