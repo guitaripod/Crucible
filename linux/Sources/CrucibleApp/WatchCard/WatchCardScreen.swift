@@ -6,8 +6,9 @@ import MidgarCore
 
 /// Makes a shareable card of something the viewer watched (`WatchCardComposerViewController`): the card as it will be
 /// shared, live, over the choices that shape it (movie, episode, season or show; the viewer's rating, saved to Plex as
-/// they set it; a few words of their own; the look; what it shows) with Save to Pictures and Copy Image under them,
-/// where the phone has its share sheet. Ctrl+S saves, Ctrl+C copies, Ctrl+1/2/3 pick the format. Every choice but the
+/// they set it; a few words of their own; the look; what it shows) with Save to Pictures, Copy Image and Copy Link, whose
+/// page says what the card says, under them, where the phone has its share sheet. Ctrl+S saves, Ctrl+C copies the image,
+/// Ctrl+1/2/3 pick the format. Every choice but the
 /// words is remembered for the next card.
 @MainActor
 final class WatchCardScreen: ScreenView {
@@ -35,6 +36,7 @@ final class WatchCardScreen: ScreenView {
     private let retryButton = ButtonView(style: .glass, title: String(localized: "Try Again"), symbol: "arrow.counterclockwise")
     private let saveButton = ButtonView(style: .primary, title: String(localized: "Save to Pictures"), symbol: "square.and.arrow.down")
     private let copyButton = ButtonView(style: .glass, title: String(localized: "Copy Image"), symbol: "doc.on.doc")
+    private let linkButton = ButtonView(style: .glass, title: SharingCopy.copyLink, symbol: ShareLinks.symbol)
     private let cardView = WatchCardView(draft: nil, format: .card)
 
     init(api: APIClient, origin: WatchCardOrigin, rated: (ratingKey: String, rating: UserRating)? = nil) {
@@ -62,7 +64,7 @@ final class WatchCardScreen: ScreenView {
         for (_, button) in scopeButtons { addSubview(button) }
         for (_, button) in styleButtons { addSubview(button) }
         for (_, _, button) in optionButtons { addSubview(button) }
-        [rateButton, takeEditor, retryButton, saveButton, copyButton].forEach(addSubview)
+        [rateButton, takeEditor, retryButton, saveButton, copyButton, linkButton].forEach(addSubview)
         formatButtons.forEach { (format, button) in button.onPress = { [weak self] in self?.select(format) } }
         scopeButtons.forEach { (scope, button) in button.onPress = { [weak self] in self?.switchScope(scope) } }
         styleButtons.forEach { (style, button) in button.onPress = { [weak self] in self?.select(style) } }
@@ -71,6 +73,8 @@ final class WatchCardScreen: ScreenView {
         retryButton.onPress = { [weak self] in guard let self else { return }; self.load(self.scope) }
         saveButton.onPress = { [weak self] in self?.export(.save) }
         copyButton.onPress = { [weak self] in self?.export(.copy) }
+        linkButton.onPress = { [weak self] in self?.copyLink() }
+        linkButton.isHidden = !SharedTitles.isAvailable
         takeEditor.minimumLines = 2
         takeEditor.maximumLines = 3
         takeEditor.onChange = { [weak self] text in self?.takeChanged(text) }
@@ -153,6 +157,7 @@ final class WatchCardScreen: ScreenView {
 
     private func setControlsEnabled(_ enabled: Bool) {
         rateButton.isEnabled = enabled
+        linkButton.isEnabled = enabled
         for (_, button) in scopeButtons { button.isEnabled = enabled }
         for (_, button) in styleButtons { button.isEnabled = enabled }
         for (_, _, button) in optionButtons { button.isEnabled = enabled }
@@ -303,6 +308,13 @@ final class WatchCardScreen: ScreenView {
         }
     }
 
+    /// Copies the link to the title's page, which says what the card shows: the viewer's stars, what they watched, their words.
+    private func copyLink() {
+        guard let facts = currentContent?.facts else { return }
+        let said = facts.sharedTake(rating: shownRating, options: options, words: take)
+        ShareLinks.copy(origin, scope: scope, take: said, api: api, from: self)
+    }
+
     private func save(_ png: Data, name: String) async {
         let result = await Task.detached { () -> Result<URL, Error> in
             Result { try PicturesFolder.write(png, named: name) }
@@ -400,9 +412,9 @@ final class WatchCardScreen: ScreenView {
         top = placeChipRow(styleButtons.map(\.button), from: margin, top: top, spacing: spacing, limit: bounds.width - margin * 2)
         top = placeChipRow(optionButtons.map(\.button), from: margin, top: top, spacing: spacing, limit: bounds.width - margin * 2)
 
-        let actionHeight = max(saveButton.sizeThatFits(.zero).height, copyButton.sizeThatFits(.zero).height, retryButton.sizeThatFits(.zero).height)
+        let actions = (retryButton.isHidden ? [] : [retryButton]) + [saveButton, copyButton] + (linkButton.isHidden ? [] : [linkButton])
+        let actionHeight = actions.map { $0.sizeThatFits(.zero).height }.max() ?? 0
         let actionsTop = bounds.height - margin - actionHeight
-        let actions = retryButton.isHidden ? [saveButton, copyButton] : [retryButton, saveButton, copyButton]
         let actionsWidth = actions.reduce(Float(0)) { $0 + $1.sizeThatFits(.zero).width } + spacing * Float(actions.count - 1)
         var actionX = bounds.width - margin - actionsWidth
         for button in actions {

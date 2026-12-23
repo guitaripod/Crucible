@@ -466,6 +466,12 @@ final class ShowDetailScreen: DetailScreen {
         list.append(DetailAction(id: "rate", title: UserRatingCopy.actionTitle(for: current), symbol: current == nil ? "star" : "star.fill",
                                  behaviour: .run { [weak self] in self?.presentRating(title: model.show.title, current: current) }))
         let shareOrigin = WatchCardOrigin(show: model.show, selectedSeason: model.selectedSeason)
+        if SharedTitles.isAvailable {
+            list.append(DetailAction(id: ShareLinks.item.id, title: SharingCopy.copyLink, symbol: ShareLinks.symbol, behaviour: .run { [weak self] in
+                guard let self else { return }
+                ShareLinks.copy(shareOrigin, scope: .show, api: self.api, from: self)
+            }))
+        }
         list.append(DetailAction(id: "shareCard", title: WatchCardScreen.title, symbol: "square.and.arrow.up",
                                  behaviour: .run { [weak self] in self?.openWatchCard(shareOrigin, rated: current) }))
         let show = model.show
@@ -656,7 +662,7 @@ final class ShowDetailScreen: DetailScreen {
     }
 
     /// An episode's menu on right click or the Menu key: play or resume it, play it from the beginning, mark it watched or
-    /// unwatched, or open its own page.
+    /// unwatched, open its own page, or copy its link.
     private func presentEpisodeMenu(_ episode: PlexMetadata, at point: Point?, from card: View?) {
         guard let window, let model else { return }
         let status = model.status(for: episode)
@@ -673,6 +679,8 @@ final class ShowDetailScreen: DetailScreen {
             items.append(MenuView.Item(id: "essentials", title: kept ? EssentialsCopy.hideAgain : EssentialsCopy.keep, symbol: kept ? "minus.circle" : "plus.circle"))
         }
         items.append(MenuView.Item(id: "details", title: String(localized: "Episode Details"), symbol: "info.circle"))
+        let origin = ShareLinks.origin(of: episode)
+        if origin != nil { items.append(ShareLinks.item) }
         let frame = card?.frameInWindow ?? frameInWindow
         let anchor = Rect(x: point?.x ?? frame.minX, y: point?.y ?? frame.maxY, width: 1, height: 1)
         let menu = MenuView(title: episode.title, items: items, anchor: anchor)
@@ -690,6 +698,8 @@ final class ShowDetailScreen: DetailScreen {
                 self.saveEssentials(choice)
             case "details":
                 self.push(.item(ratingKey: episode.id, mediaType: "episode", showRatingKey: self.showKey, seasonRatingKey: seasonKey))
+            case ShareLinks.item.id:
+                if let origin { ShareLinks.copy(origin, api: self.api, from: self) }
             default: break
             }
         }

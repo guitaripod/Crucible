@@ -44,8 +44,8 @@ final class LibraryActions {
         open(isRecent ? LibraryDestination(recent: item, kind: kind) : LibraryDestination(browsing: item))
     }
 
-    /// The card's menu: Core's library actions for a grid poster or a Recently Watched card, then Select, Add to Playlist
-    /// and, for the server's owner, Manage, which opens the title's owner tools.
+    /// The card's menu: Core's library actions for a grid poster or a Recently Watched card, then Select, Add to Playlist,
+    /// Copy Link and, for the server's owner, Manage, which opens the title's owner tools.
     func presentMenu(for item: PlexMetadata, isRecent: Bool, at point: Point?) {
         guard let host, let window = host.window else { return }
         let actions = isRecent ? LibraryItemAction.recent(for: item, kind: kind) : LibraryItemAction.grid(for: item, kind: kind)
@@ -58,6 +58,8 @@ final class LibraryActions {
         if item.isPlaylistable {
             items.append(MenuView.Item(id: Extra.playlist, title: PlaylistFormat.addToPlaylist, symbol: "text.badge.plus"))
         }
+        let origin = ShareLinks.origin(of: item)
+        if origin != nil { items.append(ShareLinks.item) }
         if ManageTools.offers(item) {
             items.append(MenuView.Item(id: Extra.manage, title: ManageCopy.menuTitle, symbol: "wrench.and.screwdriver"))
         }
@@ -71,6 +73,8 @@ final class LibraryActions {
                 self.onSelect?(item)
             case Extra.playlist:
                 PlaylistPicker.present(adding: [item], api: self.api, in: window)
+            case ShareLinks.item.id:
+                if let origin, let host = self.host { ShareLinks.copy(origin, api: self.api, from: host) }
             case Extra.manage:
                 guard let host = self.host else { return }
                 ManageTools.presentItemMenu(for: item, api: self.api, host: host, anchor: anchor, researched: self.isResearched(item), reload: self.reload)

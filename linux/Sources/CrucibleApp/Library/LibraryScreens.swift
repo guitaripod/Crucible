@@ -6,7 +6,7 @@ import Kiln
 /// The grids a library opens from its header and shelves (`TVScreens.collections`, `TVRecentlyWatchedViewController`).
 @MainActor
 enum LibraryScreens {
-    /// A library's collections; selecting one opens its titles.
+    /// A library's collections; selecting one opens its titles, and its menu copies a link to them as a list.
     static func collections(api: APIClient, sectionId: String) -> TitleGridScreen {
         let grid = TitleGridScreen(api: api, title: String(localized: "Collections"), empty: .init(
             symbol: "rectangle.stack",
@@ -21,15 +21,39 @@ enum LibraryScreens {
         grid.onSelect = { [weak grid] collection in
             grid?.rootView?.push(collectionItems(api: api, collection: collection))
         }
-        grid.onMenu = { _, _ in }
+        grid.onMenu = { [weak grid] collection, point in
+            guard SharedTitles.isAvailable, let grid, let window = grid.window else { return }
+            let frame = window.focusedView?.frameInWindow ?? grid.frameInWindow
+            let menu = MenuView(title: collection.title, items: [ShareLinks.listItem],
+                                anchor: Rect(x: point?.x ?? frame.minX, y: point?.y ?? frame.maxY, width: 1, height: 1))
+            menu.onSelect = { [weak grid] _ in
+                if let grid { shareList(collection, api: api, from: grid) }
+            }
+            menu.present(in: window)
+        }
         grid.onPlay = nil
         return grid
     }
 
+    /// A collection's titles; a title's menu ends with Share List, for the whole of it.
     static func collectionItems(api: APIClient, collection: PlexMetadata) -> TitleGridScreen {
-        TitleGridScreen(api: api, title: collection.title, empty: .init(
+        let grid = TitleGridScreen(api: api, title: collection.title, empty: .init(
             symbol: "rectangle.stack", title: String(localized: "Empty Collection"), message: String(localized: "This collection has no titles.")
         )) { try await CollectionsFeed.items(inCollection: collection.id, api: api) }
+        grid.onMenu = { [weak grid] item, point in
+            guard let grid else { return }
+            let share: [(item: MenuView.Item, run: () -> Void)] = SharedTitles.isAvailable ? [(ShareLinks.listItem, { [weak grid] in
+                if let grid { shareList(collection, api: api, from: grid) }
+            })] : []
+            ItemActions.present(for: item, api: api, at: point, in: grid, extras: share) { [weak grid] in grid?.reload() }
+        }
+        return grid
+    }
+
+    private static func shareList(_ collection: PlexMetadata, api: APIClient, from grid: TitleGridScreen) {
+        ShareLinks.copyList(.collection, name: collection.title, api: api, from: grid) {
+            try await CollectionsFeed.items(inCollection: collection.id, api: api)
+        }
     }
 
     /// See All for a library's Recently Watched shelf: the play history as a grid of up to 120 titles, opening on the shelf's

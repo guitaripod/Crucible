@@ -297,6 +297,12 @@ final class MediaDetailScreen: DetailScreen {
         let current = rating.shown(served: model.userRating)
         list.append(DetailAction(id: "rate", title: UserRatingCopy.actionTitle(for: current), symbol: current == nil ? "star" : "star.fill",
                                  behaviour: .run { [weak self] in self?.presentRating(title: item.title, current: current) }))
+        if let origin = ShareLinks.origin(of: item) {
+            list.append(DetailAction(id: ShareLinks.item.id, title: SharingCopy.copyLink, symbol: ShareLinks.symbol, behaviour: .run { [weak self] in
+                guard let self else { return }
+                ShareLinks.copy(origin, api: self.api, from: self)
+            }))
+        }
         if let origin = WatchCardOrigin(item: item) {
             list.append(DetailAction(id: "shareCard", title: WatchCardScreen.title, symbol: "square.and.arrow.up",
                                      behaviour: .run { [weak self] in self?.openWatchCard(origin, rated: current) }))

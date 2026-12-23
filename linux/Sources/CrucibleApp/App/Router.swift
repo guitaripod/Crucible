@@ -3,7 +3,8 @@ import CrucibleWeb
 import Foundation
 import MidgarCore
 
-/// The single place that opens things from outside a screen (`TVRouter`): `crucible://` links a later launch handed over.
+/// The single place that opens things from outside a screen (`TVRouter`): `crucible://` links a later launch handed over,
+/// and the pages of the web that Crucible opens itself (`SharedLink`).
 /// A link that arrives before the main UI exists waits here, only the latest one is kept, and it runs once the UI is up.
 @MainActor
 final class Router {
@@ -11,6 +12,7 @@ final class Router {
     private var pending: DeepLink?
     private var pendingWeb: WebLink?
     private var pendingLive: LiveTVLink?
+    private var pendingShared: SharedLink?
     private var resolveTask: Task<Void, Never>?
 
     /// Called once the main UI is on screen; runs a link that arrived earlier.
@@ -23,6 +25,10 @@ final class Router {
         if let live = pendingLive {
             pendingLive = nil
             root.openLiveTV(live)
+        }
+        if let shared = pendingShared {
+            pendingShared = nil
+            ShareLinks.open(shared, in: root)
         }
         guard let link = pending else { return }
         pending = nil
@@ -37,11 +43,18 @@ final class Router {
         pending = nil
         pendingWeb = nil
         pendingLive = nil
+        pendingShared = nil
     }
 
-    /// Routes a `crucible://` URL, or a web address, which plays through yt-dlp; false when it is neither.
+    /// Routes a `crucible://` URL, a page of a shared title or list, or any other web address, which plays through yt-dlp;
+    /// false when it is none of them.
     @discardableResult
     func handle(_ url: URL) -> Bool {
+        if let shared = SharedLink(url: url) {
+            MidgarLog.notice("Shared link, main UI \(root == nil ? "not ready" : "ready")", category: .lifecycle)
+            if let root { ShareLinks.open(shared, in: root) } else { pendingShared = shared }
+            return true
+        }
         if let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https", let web = WebLink(url.absoluteString) {
             MidgarLog.notice("Web link from \(url.host ?? "?"), main UI \(root == nil ? "not ready" : "ready")", category: .lifecycle)
             if let root { root.open(web) } else { pendingWeb = web }

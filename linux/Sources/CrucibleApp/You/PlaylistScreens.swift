@@ -10,7 +10,7 @@ import MidgarCore
 enum PlaylistScreens {
     private static let deleteTitle = String(localized: "Delete Playlist")
 
-    /// Every playlist: Select opens it, Play/Pause plays it from the top, and its menu plays, shuffles or deletes it.
+    /// Every playlist: Select opens it, Play/Pause plays it from the top, and its menu plays, shuffles, shares or deletes it.
     static func playlists(api: APIClient) -> TitleGridScreen {
         let grid = TitleGridScreen(api: api, title: String(localized: "Playlists"), empty: .init(
             symbol: "list.bullet.rectangle",
@@ -30,9 +30,11 @@ enum PlaylistScreens {
         }
         grid.onMenu = { [weak grid] playlist, point in
             guard let grid, let window = grid.window else { return }
+            let share = SharedTitles.isAvailable ? [ShareLinks.listItem] : []
             let menu = MenuView(title: playlist.title, items: [
                 MenuView.Item(id: "play", title: PlaylistFormat.play, symbol: "play.fill"),
                 MenuView.Item(id: "shuffle", title: PlaylistFormat.shuffle, symbol: "shuffle"),
+            ] + share + [
                 MenuView.Item(id: "delete", title: deleteTitle, symbol: "trash", isDestructive: true),
             ], anchor: anchor(at: point, in: grid))
             menu.onSelect = { [weak grid] chosen in
@@ -40,6 +42,7 @@ enum PlaylistScreens {
                 switch chosen.id {
                 case "play": playWhole(playlist, shuffled: false, api: api, from: grid)
                 case "shuffle": playWhole(playlist, shuffled: true, api: api, from: grid)
+                case ShareLinks.listItem.id: shareList(playlist, api: api, from: grid)
                 default: confirmDelete(playlist, api: api, from: grid) { [weak grid] in grid?.reload() }
                 }
             }
@@ -49,7 +52,8 @@ enum PlaylistScreens {
     }
 
     /// A playlist's entries: Play/Pause plays from the entry on, and an entry's menu adds Play from Here, Shuffle, and for a
-    /// playlist the viewer made, Move to Top, Move to End and Remove from Playlist; Delete Playlist ends every menu.
+    /// playlist the viewer made, Move to Top, Move to End and Remove from Playlist; Share List and Delete Playlist end
+    /// every menu.
     static func entries(api: APIClient, playlist: PlexMetadata) -> TitleGridScreen {
         let grid = TitleGridScreen(api: api, title: playlist.title, empty: .init(
             symbol: "list.bullet.rectangle",
@@ -124,11 +128,20 @@ enum PlaylistScreens {
                 if let grid { update(grid) { try await PlaylistService.remove(playlistItemID: itemID, fromPlaylist: playlist.id, api: api) } }
             }))
         }
+        if SharedTitles.isAvailable {
+            actions.append((ShareLinks.listItem, { [weak grid] in
+                if let grid { shareList(playlist, api: api, from: grid) }
+            }))
+        }
         actions.append((MenuView.Item(id: "deletePlaylist", title: deleteTitle, symbol: "trash", isDestructive: true), { [weak grid] in
             guard let grid else { return }
             confirmDelete(playlist, api: api, from: grid) { [weak grid] in _ = grid?.navigation?.pop() }
         }))
         return actions
+    }
+
+    private static func shareList(_ playlist: PlexMetadata, api: APIClient, from grid: TitleGridScreen) {
+        ShareLinks.copyList(.playlist, name: playlist.title, api: api, from: grid) { try await PlaylistsFeed.items(inPlaylist: playlist.id, api: api) }
     }
 
     /// Plays a playlist from its first entry, or in a random order, fetching the entries when it is chosen.

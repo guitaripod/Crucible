@@ -60,6 +60,10 @@ final class SearchScreen: ScreenView {
         }
         field.onSubmit = { [weak self] text in
             guard let self else { return }
+            if let shared = SharedLink(text: text) {
+                self.open(shared)
+                return
+            }
             if let link = WebLink(text) {
                 self.field.setText("")
                 self.rootView?.open(link)
@@ -144,6 +148,11 @@ final class SearchScreen: ScreenView {
         case .empty(let emptyQuery, let emptyScope):
             discardOverrides(for: emptyQuery)
             query = emptyQuery
+            if let shared = SharedLink(text: emptyQuery) {
+                showState(.empty(title: SharingCopy.sharedWithYou, message: shared.typedAddress, symbol: ShareLinks.symbol,
+                                 action: StateView.Action(title: String(localized: "Open")) { [weak self] in self?.open(shared) }), keepsScopes: false)
+                break
+            }
             var action = emptyScope == .all ? nil : StateView.Action(title: String(localized: "Search All")) { [weak self] in self?.select(scope: .all) }
             if action == nil, offersWeb { action = StateView.Action(title: Self.webOfferTitle(emptyQuery)) { [weak self] in self?.searchWeb() } }
             showState(.empty(title: SearchCopy.noResultsTitle(query: emptyQuery), message: SearchCopy.noResultsHint(scope: emptyScope),
@@ -247,6 +256,13 @@ final class SearchScreen: ScreenView {
 
     /// Whether a search can be carried over to YouTube: yt-dlp is installed and the viewer kept the destination.
     private var offersWeb: Bool { RootView.showsWeb && WebService.shared.isAvailable }
+
+    /// Opens a link someone shared, leaving the field as it was before the paste.
+    private func open(_ shared: SharedLink) {
+        guard let root = rootView else { return }
+        field.setText("")
+        ShareLinks.open(shared, in: root)
+    }
 
     private static func webOfferTitle(_ query: String) -> String {
         String(localized: "Search YouTube for “\(query)”", comment: "Search: carries the typed words over to a YouTube search")
@@ -435,8 +451,8 @@ final class SearchScreen: ScreenView {
         ItemActions.playTitle(item, from: fromBeginning ? 0 : nil, api: api, in: self)
     }
 
-    /// The menu of a result (`TVSearchMenus`): Resume or Play and Play from Beginning, View Details and Go to Show, and both
-    /// watched directions with the current one checked.
+    /// The menu of a result (`TVSearchMenus`): Resume or Play and Play from Beginning, View Details and Go to Show, both
+    /// watched directions with the current one checked, and Copy Link.
     private func presentMenu(for id: String, at point: Point?) {
         if let hit = hits[id], let window {
             let frame = window.focusedView?.frameInWindow ?? frameInWindow
@@ -461,6 +477,8 @@ final class SearchScreen: ScreenView {
         if showKey != nil { entries.append(.init(id: "show", title: String(localized: "Go to Show"), symbol: "tv")) }
         entries.append(.init(id: "watched", title: String(localized: "Mark Watched"), symbol: "checkmark.circle", isChecked: watched))
         entries.append(.init(id: "unwatched", title: String(localized: "Mark Unwatched"), symbol: "eye.slash", isChecked: !watched))
+        let origin = ShareLinks.origin(of: item)
+        if origin != nil { entries.append(ShareLinks.item) }
         let frame = window.focusedView?.frameInWindow ?? frameInWindow
         let anchor = Rect(x: point.map { $0.x } ?? frame.minX, y: point.map { $0.y } ?? frame.maxY, width: 1, height: 1)
         let menu = MenuView(title: item.title, items: entries, anchor: anchor)
@@ -474,6 +492,7 @@ final class SearchScreen: ScreenView {
                 if let showKey { self.rootView?.push(DetailScreen.make(api: self.api, route: .show(ratingKey: showKey, initialSeasonKey: nil))) }
             case "watched": self.setWatched(true, item: item)
             case "unwatched": self.setWatched(false, item: item)
+            case ShareLinks.item.id: if let origin { ShareLinks.copy(origin, api: self.api, from: self) }
             default: break
             }
         }

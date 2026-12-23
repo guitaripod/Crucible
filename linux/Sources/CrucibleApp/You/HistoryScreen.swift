@@ -231,6 +231,7 @@ final class HistoryScreen: ScreenView {
             MenuView.Item(id: "play", title: String(localized: "Play Again", comment: "Watch history action that plays a title again"), symbol: "play.fill"),
             MenuView.Item(id: "details", title: String(localized: "Go to Details", comment: "Watch history action that opens a title's page"), symbol: "info.circle"),
         ]
+        if SharedTitles.isAvailable { items.append(ShareLinks.item) }
         if ServerOwnership.isOwner(), item.historyKey != nil {
             items.append(MenuView.Item(id: "remove", title: String(localized: "Remove from History", comment: "Owner action that deletes a play from the server's watch history"),
                                        symbol: "trash", isDestructive: true))
@@ -242,6 +243,7 @@ final class HistoryScreen: ScreenView {
             switch chosen.id {
             case "play": self?.playAgain(item)
             case "details": self?.open(item)
+            case ShareLinks.item.id: if let self { ShareLinks.copy(WatchCardOrigin(history: item.destination), api: self.api, from: self) }
             case "remove": self?.remove(item)
             default: break
             }

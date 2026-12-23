@@ -5,7 +5,7 @@ import Kiln
 
 /// Everything one card draws from (WatchCardArtwork on Apple), prepared once per scope: the title's facts, the poster,
 /// the poster blurred for the wash behind everything, the tone the Artwork look takes from the poster, and the code
-/// that points at the title on Trakt.
+/// that points at the title's page on Crucible's site.
 @MainActor
 struct WatchCardContent {
     let facts: WatchCardFacts
@@ -22,8 +22,9 @@ struct WatchCardContent {
             poster = await images.load(ImageRequest(url: url, pixelWidth: 720, pixelHeight: 1080))
         }
         let wash = poster.flatMap { window.gpu.blurred($0) }
+        async let address = WatchCardQR.url(subject: subject, api: api)
         let tone = await Self.tone(path: facts.posterPath ?? facts.backdropPath, api: api)
-        return WatchCardContent(facts: facts, poster: poster, wash: wash, tone: tone, qr: WatchCardQR.modules(for: WatchCardQR.url(subject: subject)))
+        return await WatchCardContent(facts: facts, poster: poster, wash: wash, tone: tone, qr: WatchCardQR.modules(for: address))
     }
 
     /// The tone of a small fetch of the artwork: the poster decoded small enough that the hue histogram costs nothing.

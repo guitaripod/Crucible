@@ -144,11 +144,6 @@ enum DiscoverActions {
         Browser.open(item.webURL)
     }
 
-    /// The desktop's Share: the title's Trakt address, copied.
-    static func copyLink(_ item: DiscoveryItem, from screen: ScreenView) {
-        screen.window?.copy(item.webURL.absoluteString)
-    }
-
     /// Hides a title from the viewer's For You shelf, after a confirmation, then tells the screen to reload and leaves the
     /// Discover page it was asked for from.
     static func notInterested(_ item: DiscoveryItem, api: APIClient, from screen: ScreenView, after: (() -> Void)? = nil) {
@@ -190,11 +185,11 @@ enum DiscoverActions {
                 items.append(.init(id: "watchlist", title: listed ? removeWatchlistTitle : DiscoveryCopy.addToTraktWatchlist,
                                    symbol: listed ? "bookmark.fill" : "bookmark", isChecked: listed))
             }
-            items.append(.init(id: "trakt", title: DiscoveryCopy.openOnTrakt, symbol: "link"))
+            items.append(.init(id: "trakt", title: DiscoveryCopy.openOnTrakt, symbol: "globe"))
             if item.trailer?.isEmpty == false {
                 items.append(.init(id: "trailer", title: DiscoveryCopy.trailer, symbol: "play.rectangle"))
             }
-            items.append(.init(id: "copy", title: DiscoveryCopy.share, symbol: "square.and.arrow.up"))
+            items.append(ShareLinks.item)
             if allowsNotInterested {
                 items.append(.init(id: "notInterested", title: DiscoveryCopy.notInterested, symbol: "eye.slash", isDestructive: true))
             }
@@ -209,7 +204,7 @@ enum DiscoverActions {
                 case "watchlist": toggleWatchlist(item, api: api, from: screen) { _ in onChange?() }
                 case "trakt": openOnTrakt(item)
                 case "trailer": trailer(item)
-                case "copy": copyLink(item, from: screen)
+                case ShareLinks.item.id: ShareLinks.copy(item, from: screen)
                 case "notInterested": notInterested(item, api: api, from: screen, after: onChange)
                 default: break
                 }

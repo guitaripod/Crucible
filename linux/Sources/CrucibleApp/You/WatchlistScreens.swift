@@ -5,7 +5,7 @@ import Kiln
 
 /// The viewer's Plex watchlist (`TVScreens.watchlist`): a grid of what they saved, each card saying what Seerr knows of it
 /// and what came out that the server lacks. A title the server has opens its page, one it does not opens the request
-/// sheet, and the menu takes it off the watchlist.
+/// sheet, and the menu copies its link or the whole watchlist's, or takes it off the watchlist.
 @MainActor
 enum WatchlistScreens {
     static func watchlist(api: APIClient) -> TitleGridScreen {
@@ -31,7 +31,9 @@ enum WatchlistScreens {
             return card
         }
         releases.changed = { [weak grid] _ in grid?.refreshCards() }
+        let listed = Listed()
         grid.onLoaded = { [weak grid] items in
+            listed.items = items
             book.load(items) { [weak grid] _ in grid?.refreshCards() }
             releases.loaded(items, api: api)
         }
@@ -51,14 +53,20 @@ enum WatchlistScreens {
             if SeerrAccount.shared.isConnected, book.states[entry.entryID].map({ !isOnServer($0) }) ?? true {
                 items.append(MenuView.Item(id: "request", title: SeerrCopy.request, symbol: "plus.circle"))
             }
+            if SharedTitles.isAvailable { items += [ShareLinks.item, ShareLinks.listItem] }
             items.append(MenuView.Item(id: "remove", title: WatchlistService.remove, symbol: "bookmark.slash", isDestructive: true,
                                        shortcut: String(localized: "Delete")))
             let menu = MenuView(title: entry.title, items: items, anchor: Rect(x: point?.x ?? frame.minX, y: point?.y ?? frame.maxY, width: 1, height: 1))
             menu.onSelect = { [weak grid] chosen in
                 guard let grid else { return }
-                if chosen.id == "request" {
+                switch chosen.id {
+                case "request":
                     open(entry, api: api, from: grid)
-                } else {
+                case ShareLinks.item.id:
+                    ShareLinks.copy(watchlisted: entry, from: grid)
+                case ShareLinks.listItem.id:
+                    ShareLinks.copyList(.watchlist, name: SharingCopy.watchlistName, api: nil, from: grid) { listed.items }
+                default:
                     remove(guid: guid, token: token, from: grid)
                 }
             }
@@ -73,6 +81,11 @@ enum WatchlistScreens {
             return true
         }
         return grid
+    }
+
+    /// The titles the screen last loaded, for sharing them all.
+    private final class Listed {
+        var items: [PlexMetadata] = []
     }
 
     /// Whether Seerr says the server has the title, in full or in part, so it opens its page rather than a request.

@@ -61,8 +61,8 @@ enum ItemActions {
     }
 
     /// Play or Resume, Play from Beginning, View Details, Go to Show, Mark Watched or Unwatched (a whole show by its
-    /// unwatched episodes), Remove from Continue Watching or Up Next on those rows, and Add to Playlist; what does not apply
-    /// is left out. `afterChange` runs once the server has the change.
+    /// unwatched episodes), Remove from Continue Watching or Up Next on those rows, Add to Playlist, Copy Title and Copy
+    /// Link; what does not apply is left out. `afterChange` runs once the server has the change.
     /// `extras` adds a screen's own items after the shared ones, each with what it does.
     static func present(for media: PlexMetadata, bucket: HomeBucket? = nil, api: APIClient, at point: Point?, in view: View,
                         extras: [(item: MenuView.Item, run: () -> Void)] = [], afterChange: @escaping () -> Void) {
@@ -92,6 +92,8 @@ enum ItemActions {
             items.append(.init(id: "window", title: String(localized: "Open in New Window"), symbol: "macwindow.badge.plus"))
         }
         items.append(.init(id: "copy", title: String(localized: "Copy Title"), symbol: "doc.on.doc"))
+        let origin = ShareLinks.origin(of: media)
+        if origin != nil { items.append(ShareLinks.item) }
         items += extras.map(\.item)
         let frame = window.focusedView?.frameInWindow ?? view.frameInWindow
         let anchor = Rect(x: point.map { $0.x } ?? frame.minX, y: point.map { $0.y } ?? frame.maxY, width: 1, height: 1)
@@ -128,6 +130,8 @@ enum ItemActions {
                 ManageTools.presentItemMenu(for: media, api: api, host: view, anchor: anchor, reload: afterChange)
             case "copy":
                 window.copy(media.title)
+            case ShareLinks.item.id:
+                if let origin { ShareLinks.copy(origin, api: api, from: view) }
             case "window":
                 view.rootView?.onNewWindow?(DeepLink.item(ratingKey: media.id, mediaType: media.mediaType).url)
             default:

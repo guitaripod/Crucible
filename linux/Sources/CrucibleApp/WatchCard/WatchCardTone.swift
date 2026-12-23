@@ -111,26 +111,25 @@ struct WatchCardQR {
         }
     }
 
-    /// Where the code points: the title's page on Trakt, through whichever external id the server holds, or a search
-    /// for the title when it holds none.
-    static func url(subject: WatchCardSubject) -> String {
-        let item = subject.item
-        let kind = subject.scope == .movie ? "movie" : "show"
-        let query = [item.title, item.year.map(String.init)].compactMap { $0 }.joined(separator: " ")
-            .addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
-        for guid in item.externalGuids ?? [] {
-            let parts = guid.id.split(separator: ":", maxSplits: 1)
-            guard parts.count == 2 else { continue }
-            let agent = String(parts[0]).lowercased()
-            let id = String(parts[1]).trimmingCharacters(in: CharacterSet(charactersIn: ":/"))
-            guard !id.isEmpty else { continue }
-            switch agent {
-            case "imdb": return "https://trakt.tv/search/imdb/\(id)"
-            case "tvdb": return "https://trakt.tv/search/tvdb/\(id)?query=\(query)"
-            case "tmdb": return "https://trakt.tv/search/tmdb/\(id)?type=\(kind)"
-            default: break
-            }
+    /// How long a card waits for its title's page to be found before it goes out with a code for the site itself.
+    private static let patience = Duration.seconds(3)
+
+    /// Where the code points: the title's page on Crucible's site, or the site when the title has no page there. A title's
+    /// number is nearly always in the record the card has already read; one that is not is looked up.
+    @MainActor static func url(subject: WatchCardSubject, api: APIClient) async -> String {
+        let site = "https://\(SharedLink.host)"
+        guard SharedTitles.isAvailable else { return site }
+        let (answers, answer) = AsyncStream<String>.makeStream()
+        let finding = Task { answer.yield((try? await SharedTitles.shared.link(for: subject, api: api))?.url.absoluteString ?? site) }
+        let waiting = Task {
+            try? await Task.sleep(for: patience)
+            answer.yield(site)
         }
-        return "https://trakt.tv/search?query=\(query)"
+        defer {
+            finding.cancel()
+            waiting.cancel()
+        }
+        for await url in answers { return url }
+        return site
     }
 }

@@ -18,7 +18,9 @@ reach CrucibleCore's package-level API. Design and plan: `../docs/LINUX.md`.
   `Sources/CrucibleApp/LiveTV`) and the player (libmpv's gpu-next on Kiln's Vulkan device).
   Watch cards (`Sources/CrucibleApp/WatchCard`) turn a watched title into a shareable card image — a 4:5 feed card, a
   9:16 story or a square — with its rating, a few words of the viewer's own, its look, and a scannable code to the
-  title on Trakt; Ctrl+S saves it to Pictures and Ctrl+C copies the image.
+  title's page on Crucible's site; Ctrl+S saves it to Pictures and Ctrl+C copies the image. Shared links
+  (`Sources/CrucibleApp/Shared/ShareLinks.swift`) are copied from any title or list and opened from the desktop, Open
+  Link or a paste into Search.
   `linux/scripts/install.sh` builds it in release with a static Swift runtime and installs it to `~/.local/lib/crucible`
   with `~/.local/bin/crucible`, a desktop entry and the icon.
   `linux/scripts/steam-shortcut.py` (with Steam closed) adds `crucible --steam-deck` to Steam for Big Picture, with

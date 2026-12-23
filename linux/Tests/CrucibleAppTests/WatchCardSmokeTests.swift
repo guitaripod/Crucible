@@ -25,7 +25,7 @@ final class WatchCardSmokeTests: XCTestCase {
         let item = try JSONDecoder().decode(PlexMetadata.self, from: Data(Self.movieJSON.utf8))
         let facts = WatchCardFacts(subject: WatchCardSubject(scope: .movie, item: item))
         let content = WatchCardContent(facts: facts, poster: nil, wash: nil, tone: nil,
-                                       qr: WatchCardQR.modules(for: WatchCardQR.url(subject: WatchCardSubject(scope: .movie, item: item))))
+                                       qr: WatchCardQR.modules(for: "https://crucible.midgarcorp.cc/movie/335984-blade-runner-2049"))
         let gpu = try GPU()
         let variants: [(name: String, draft: WatchCardDraft)] = [
             ("card", WatchCardDraft(facts: facts, rating: UserRating(halfStars: 9), take: "A masterpiece of a sequel.", options: WatchCardOptions(), content: content)),

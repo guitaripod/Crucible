@@ -301,7 +301,7 @@ final class PersonScreen: DetailScreen {
         }
     }
 
-    /// The server's menu for a title it has; Copy Title for one it lacks.
+    /// The server's menu for a title it has; Copy Title and Copy Link for one it lacks.
     private func presentMenu(for credit: PersonCreditCard, at point: Point?) {
         if let local = credit.local {
             ItemActions.present(for: local, api: api, at: point, in: self) { [weak self] in self?.reload() }
@@ -310,8 +310,12 @@ final class PersonScreen: DetailScreen {
         guard let window else { return }
         let frame = window.focusedView?.frameInWindow ?? frameInWindow
         let anchor = Rect(x: point.map { $0.x } ?? frame.minX, y: point.map { $0.y } ?? frame.maxY, width: 1, height: 1)
-        let menu = MenuView(title: credit.title, items: [.init(id: "copy", title: String(localized: "Copy Title"), symbol: "doc.on.doc")], anchor: anchor)
-        menu.onSelect = { [weak window] _ in window?.copy(credit.title) }
+        let items = [MenuView.Item(id: "copy", title: String(localized: "Copy Title"), symbol: "doc.on.doc")] + (SharedTitles.isAvailable ? [ShareLinks.item] : [])
+        let menu = MenuView(title: credit.title, items: items, anchor: anchor)
+        menu.onSelect = { [weak self, weak window] chosen in
+            guard chosen.id == ShareLinks.item.id else { return window?.copy(credit.title) ?? () }
+            if let self { ShareLinks.copy(watchlisted: credit.target, from: self) }
+        }
         menu.present(in: window)
     }
 

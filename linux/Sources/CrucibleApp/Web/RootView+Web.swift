@@ -65,6 +65,7 @@ extension RootView {
                                               comment: "Explains what the Open Link panel accepts"),
                               actions: [
                                   AlertView.Action(String(localized: "Open")) { [weak self] in
+                                      if let self, let shared = SharedLink(text: alert?.text ?? "") { return ShareLinks.open(shared, in: self) }
                                       guard let self, let link = WebLink(alert?.text ?? "") else {
                                           AlertView.notice(title: String(localized: "That Isn’t a Link", comment: "Alert title when Open Link got something that is no web address"),
                                                            message: String(localized: "Enter a web address, such as https://youtu.be/…", comment: "Alert message when Open Link got no web address"),
