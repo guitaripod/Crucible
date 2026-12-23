@@ -7,6 +7,13 @@ import UIKit
 extension TVHomeViewController {
     // MARK: - Top 10 on Your Server
 
+    /// Shares the whole board, from any of its cards.
+    var shareTopTenAction: UIAction? {
+        TVShareActions.listElement(.top, name: SharingCopy.topTenName, api: env.api, host: self) { [weak self] in
+            self?.topTen.entries.compactMap(\.item) ?? []
+        }
+    }
+
     func topTenItem(at indexPath: IndexPath) -> PlexMetadata? {
         guard case .top(let id)? = dataSource.itemIdentifier(for: indexPath) else { return nil }
         return topTen.entries.first { $0.id == id }?.item

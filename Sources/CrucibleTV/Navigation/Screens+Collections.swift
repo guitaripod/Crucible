@@ -26,7 +26,16 @@ extension TVScreens {
             guard let grid else { return }
             TVNavigation.push(collectionItems(env, collection: collection), from: grid)
         }
+        grid.contextMenu = { [weak grid] collection in
+            shareAction(collection, env: env, host: grid).map { UIMenu(children: [$0]) }
+        }
         return grid
+    }
+
+    private static func shareAction(_ collection: PlexMetadata, env: TVAppEnvironment, host: UIViewController?) -> UIAction? {
+        TVShareActions.listElement(.collection, name: collection.title, api: env.api, host: host) {
+            try await CollectionsFeed.items(inCollection: collection.id, api: env.api)
+        }
     }
 
     static func collectionItems(_ env: TVAppEnvironment, collection: PlexMetadata) -> UIViewController {
@@ -36,7 +45,7 @@ extension TVScreens {
             card: titleCard,
             load: { try await CollectionsFeed.items(inCollection: collection.id, api: env.api) }
         )
-        installTitleActions(on: grid, env: env)
+        installTitleActions(on: grid, env: env, extra: { [weak grid] _ in [shareAction(collection, env: env, host: grid)].compactMap { $0 } })
         return grid
     }
 

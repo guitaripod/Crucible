@@ -338,7 +338,7 @@ final class HistoryViewController: TVScreenViewController {
         }
     }
 
-    /// The long-press menu of a row: play it again, open it, and for the server's owner, remove it from the history.
+    /// The long-press menu of a row: play it again, open it, share it, and for the server's owner, remove it from the history.
     private func menu(for item: HistoryItem) -> UIMenu {
         var children: [UIMenuElement] = [
             UIAction(title: String(localized: "Play Again", comment: "Watch history action that plays a title again"), image: UIImage(systemName: "play.fill")) { [weak self] _ in
@@ -348,6 +348,7 @@ final class HistoryViewController: TVScreenViewController {
                 self?.open(item)
             },
         ]
+        if let share = TVShareActions.element(WatchCardOrigin(history: item.destination), title: item.title, api: env.api, host: self) { children.append(share) }
         if let remove = removeAction(for: item) { children.append(remove) }
         return UIMenu(children: children)
     }

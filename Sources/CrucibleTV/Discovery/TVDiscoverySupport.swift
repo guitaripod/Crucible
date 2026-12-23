@@ -269,6 +269,7 @@ enum TVDiscoveryActions {
                 openOnTrakt(item, from: host)
             },
         ]
+        if let share = TVShareActions.element(for: item, host: host) { goes.append(share) }
         goes.append(contentsOf: extra)
         return UIMenu(children: [
             UIMenu(options: .displayInline, children: [primary]),

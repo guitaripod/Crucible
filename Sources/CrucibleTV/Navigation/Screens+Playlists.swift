@@ -42,7 +42,10 @@ extension TVScreens {
                         playWhole(playlist, shuffled: true, env: env, from: grid)
                     },
                 ]),
-                deleteAction(playlist, env: env, from: grid) { grid.reload() },
+                UIMenu(options: .displayInline, children: [
+                    shareAction(playlist, env: env, host: grid),
+                    deleteAction(playlist, env: env, from: grid) { grid.reload() },
+                ].compactMap { $0 }),
             ])
         }
         return grid
@@ -115,9 +118,16 @@ extension TVScreens {
         grid.contextMenu = { [weak grid] entry in
             guard let menu = base?(entry), let grid else { return base?(entry) }
             let delete = deleteAction(playlist, env: env, from: grid) { TVNavigation.pop(from: grid) }
-            return menu.replacingChildren(menu.children + [UIMenu(options: .displayInline, children: [delete])])
+            let whole = [shareAction(playlist, env: env, host: grid), delete].compactMap { $0 }
+            return menu.replacingChildren(menu.children + [UIMenu(options: .displayInline, children: whole)])
         }
         return grid
+    }
+
+    private static func shareAction(_ playlist: PlexMetadata, env: TVAppEnvironment, host: UIViewController?) -> UIAction? {
+        TVShareActions.listElement(.playlist, name: playlist.title, api: env.api, host: host) {
+            try await PlaylistsFeed.items(inPlaylist: playlist.id, api: env.api)
+        }
     }
 
     private static func moveAction(

@@ -558,7 +558,8 @@ final class TVHomeViewController: TVScreenViewController {
             return TVContextMenu.configuration(menu: releaseMenu(for: release))
         }
         if let media = topTenItem(at: indexPath) {
-            return TVContextMenu.configuration(menu: actions.menu(for: media, from: self))
+            let menu = actions.menu(for: media, from: self)
+            return TVContextMenu.configuration(menu: menu.replacingChildren(menu.children + [shareTopTenAction].compactMap { $0 }))
         }
         if case .missingNext(let id)? = dataSource.itemIdentifier(for: indexPath), let entry = missingNext.first(where: { $0.id == id }), SeerrAccount.shared.isConnected {
             return TVContextMenu.configuration(menu: UIMenu(title: entry.showTitle, children: [

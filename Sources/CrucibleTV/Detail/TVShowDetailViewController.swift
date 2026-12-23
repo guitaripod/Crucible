@@ -244,6 +244,7 @@ final class TVShowDetailViewController: TVDetailViewController {
         children.append(UIAction(title: String(localized: "Episode Details"), image: UIImage(systemName: "info.circle")) { [weak self] _ in
             self?.push(.item(ratingKey: episode.id, mediaType: "episode", showRatingKey: self?.showKey, seasonRatingKey: model.selectedSeasonKey))
         })
+        if let share = TVShareActions.element(for: episode, api: env.api, host: self) { children.append(share) }
         return UIMenu(children: children)
     }
 
@@ -609,6 +610,12 @@ final class TVShowDetailViewController: TVDetailViewController {
             ))
         }
         let show = model.show
+        if SharedTitles.isAvailable, let origin = WatchCardOrigin(item: show) {
+            actions.append(TVDetailAction(kind: .share, title: SharingCopy.share, symbol: TVShareActions.symbol, handler: { [weak self] in
+                guard let self else { return }
+                TVShareActions.share(origin, title: show.title, api: env.api, from: self)
+            }))
+        }
         if offersRequest {
             actions.append(TVDetailAction(kind: .request, title: SeerrCopy.requestMore, symbol: "plus.rectangle.on.rectangle", handler: { [weak self] in
                 guard let self else { return }

@@ -64,8 +64,8 @@ final class TVHomeActions {
         TVNavigation.push(TVScreens.statistics(env, entry: .homeWeek), from: screen)
     }
 
-    /// Play/Resume, Play from Beginning, View Details, Go to Show, Mark (Un)Watched and Remove from Continue Watching;
-    /// entries that do not apply are omitted.
+    /// Play/Resume, Play from Beginning, View Details, Go to Show, Mark (Un)Watched, Remove from Continue Watching, Add to
+    /// Playlist and Share; entries that do not apply are omitted.
     func menu(for media: PlexMetadata, in bucket: HomeBucket? = nil, from screen: UIViewController) -> UIMenu {
         var actions = [UIMenuElement]()
         if HomeMediaRules.isPlayable(media) {
@@ -103,6 +103,7 @@ final class TVHomeActions {
                 TVPlaylistPicker.present(adding: [media], env: env, from: screen)
             })
         }
+        if let share = TVShareActions.element(for: media, api: env.api, host: screen) { actions.append(share) }
         if let manage = manageMenu(for: media, from: screen) { actions.append(manage) }
         return UIMenu(children: actions)
     }

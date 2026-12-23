@@ -25,6 +25,7 @@ struct TVDetailAction {
         case request
         case incompatible
         case titleRules
+        case share
     }
 
     enum Appearance: Sendable {

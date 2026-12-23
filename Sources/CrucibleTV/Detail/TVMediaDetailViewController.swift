@@ -160,7 +160,8 @@ final class TVMediaDetailViewController: TVDetailViewController, TVPlaybackOrigi
     override func contextMenu(for item: Item) -> UIMenu? {
         if case .related(let id) = item { return relatedContextMenu(for: id) }
         guard case .episode(let id) = item, let episode = season.episode(id), episode.id != ratingKey else { return nil }
-        return TVSeasonShelf.menu(for: episode, play: { [weak self] in self?.play($0) }, markWatched: { [weak self] in self?.markWatched($0, ratingKey: episode.id) })
+        return TVSeasonShelf.menu(for: episode, play: { [weak self] in self?.play($0) }, markWatched: { [weak self] in self?.markWatched($0, ratingKey: episode.id) },
+                                  share: TVShareActions.element(for: episode, api: env.api, host: self))
     }
 
     override var shelfEntryItem: Item? { season.currentItem }
@@ -490,6 +491,12 @@ final class TVMediaDetailViewController: TVDetailViewController, TVPlaybackOrigi
                 presentRating(title: item.title, rating: current) { self.rating.save($0) }
             }
         ))
+        if SharedTitles.isAvailable, let origin = WatchCardOrigin(item: item) {
+            actions.append(TVDetailAction(kind: .share, title: SharingCopy.share, symbol: TVShareActions.symbol, handler: { [weak self] in
+                guard let self else { return }
+                TVShareActions.share(origin, title: item.title, api: env.api, from: self)
+            }))
+        }
         if TraktAccount.shared.isConnected, TraktAccount.shared.choices.sendsChanges {
             let checkedIn = TraktCheckin.isCheckedIn(to: item.id)
             actions.append(TVDetailAction(

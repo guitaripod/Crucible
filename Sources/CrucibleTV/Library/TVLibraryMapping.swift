@@ -96,9 +96,11 @@ final class TVLibraryItemActions {
 
     func menu(for item: PlexMetadata, isRecent: Bool) -> UIMenu {
         let actions = isRecent ? LibraryItemAction.recent(for: item, kind: kind) : LibraryItemAction.grid(for: item, kind: kind)
-        return UIMenu(libraryActions: actions) { [weak self] action in
+        let menu = UIMenu(libraryActions: actions) { [weak self] action in
             self?.perform(action, on: item, isRecent: isRecent)
         }
+        guard let share = TVShareActions.element(for: item, api: env.api, host: presenter) else { return menu }
+        return menu.replacingChildren(menu.children + [share])
     }
 
     private func perform(_ action: LibraryItemAction, on item: PlexMetadata, isRecent: Bool) {

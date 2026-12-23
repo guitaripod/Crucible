@@ -22,7 +22,9 @@ extension TVScreens {
             load: { try await WatchlistService.items(token: token) }
         )
         releases.changed = { [weak grid] ids in grid?.reconfigure(ids) }
+        var listed: [PlexMetadata] = []
         grid.onLoaded = { [weak grid] items in
+            listed = items
             book.load(items) { ids in grid?.reconfigure(ids) }
             releases.loaded(items, api: env.api)
         }
@@ -39,6 +41,10 @@ extension TVScreens {
                     TVSeerrRequestViewController.open(entry, env: env, isOnServer: false, from: grid)
                 })
             }
+            children += [
+                TVShareActions.element(watchlisted: entry, host: grid),
+                TVShareActions.listElement(.watchlist, name: SharingCopy.watchlistName, api: nil, host: grid) { listed },
+            ].compactMap { $0 }
             children.append(UIAction(title: WatchlistService.remove, image: UIImage(systemName: "bookmark.slash"), attributes: .destructive) { _ in
                 Task { @MainActor in
                     do {
