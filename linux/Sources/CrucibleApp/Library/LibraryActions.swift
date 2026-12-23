@@ -65,7 +65,7 @@ final class LibraryActions {
         }
         let frame = window.focusedView?.frameInWindow ?? host.frameInWindow
         let anchor = Rect(x: point.map { $0.x } ?? frame.minX, y: point.map { $0.y } ?? frame.maxY, width: 1, height: 1)
-        let menu = MenuView(title: isRecent ? (LibraryPoster(recent: item, kind: kind).title) : item.title, items: items, anchor: anchor)
+        let menu = MenuView(title: isRecent ? (LibraryPoster(recent: item, kind: kind).title) : item.visibleTitle, items: items, anchor: anchor)
         menu.onSelect = { [weak self] chosen in
             guard let self else { return }
             switch chosen.id {

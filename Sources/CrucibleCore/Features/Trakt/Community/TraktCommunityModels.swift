@@ -546,27 +546,45 @@ package struct TraktWatchingNow: Decodable, Equatable, Sendable {
 /// One comment of the viewer's own, with what it is on.
 package struct TraktUserComment: Decodable, Sendable {
     package let comment: TraktComment
-    package let itemTitle: String?
+    /// What it is about, a season's comment being about its show; nil when Trakt left the title out.
+    package let subject: TraktCommunitySubject?
+    private let movie: Item?
+    private let show: Item?
+    private let season: Item?
+    private let episode: Item?
 
     private enum CodingKeys: String, CodingKey { case comment, movie, show, season, episode }
-    private struct Item: Decodable { let title: String?; let number: Int? }
-
-    package init(comment: TraktComment, itemTitle: String?) {
-        self.comment = comment
-        self.itemTitle = itemTitle
-    }
+    private struct Item: Decodable { let title: String?; let season: Int?; let number: Int?; let ids: TraktIDs? }
 
     package init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         comment = try container.decode(TraktComment.self, forKey: .comment)
-        let show = try? container.decodeIfPresent(Item.self, forKey: .show)
-        if let episode = try? container.decodeIfPresent(Item.self, forKey: .episode) {
-            itemTitle = [show?.title, episode.title].compactMap { $0?.trimmedOrNil }.joined(separator: " · ").trimmedOrNil
-        } else if let season = try? container.decodeIfPresent(Item.self, forKey: .season) {
-            itemTitle = [show?.title, season.number.map { String(localized: "Season \($0)") }].compactMap { $0 }.joined(separator: " · ").trimmedOrNil
-        } else {
-            itemTitle = (try? container.decodeIfPresent(Item.self, forKey: .movie))?.title ?? show?.title
+        movie = try? container.decodeIfPresent(Item.self, forKey: .movie)
+        show = try? container.decodeIfPresent(Item.self, forKey: .show)
+        season = try? container.decodeIfPresent(Item.self, forKey: .season)
+        episode = try? container.decodeIfPresent(Item.self, forKey: .episode)
+        subject = Self.subject(movie: movie, show: show, episode: episode)
+    }
+
+    private static func subject(movie: Item?, show: Item?, episode: Item?) -> TraktCommunitySubject? {
+        if let id = movie?.ids?.trakt { return .movie(id: id, slug: movie?.ids?.slug) }
+        guard let showID = show?.ids?.trakt else { return nil }
+        guard let episode else { return .show(id: showID, slug: show?.ids?.slug) }
+        guard let season = episode.season, let number = episode.number, let id = episode.ids?.trakt else { return nil }
+        return .episode(showID: showID, showSlug: show?.ids?.slug, season: season, number: number, episodeID: id)
+    }
+
+    /// "Halcyon", "Halcyon · Season 2" or "Halcyon · The Long Night", an episode going by its number while the viewer has its
+    /// title covered.
+    package var itemTitle: String? {
+        if let episode {
+            let isCovered = subject.map { CoverBook.shared.covers(.episodeTitles, of: CoverSubject($0)) } ?? false
+            return [show?.title, isCovered ? CoverCopy.episode(episode.number) : episode.title].compactMap { $0?.trimmedOrNil }.joined(separator: " · ").trimmedOrNil
         }
+        if let season {
+            return [show?.title, season.number.map { String(localized: "Season \($0)") }].compactMap { $0 }.joined(separator: " · ").trimmedOrNil
+        }
+        return movie?.title ?? show?.title
     }
 }
 

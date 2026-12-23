@@ -79,12 +79,12 @@ extension TVDiscoveryDetailViewController {
             } else {
                 pulse = TVCommunityPulseView()
                 pulse.addAction(UIAction { [weak self] _ in
-                    guard let self, let watching = self.community?.watching, !watching.isEmpty else { return }
-                    TVCommunityScreens.openWatching(watching, titleName: self.communityTitle, from: self)
+                    guard let self else { return }
+                    TVCommunityScreens.selectPulse(self.community, titleName: self.communityTitle, from: self)
                 }, for: .primaryActionTriggered)
                 cell.host(pulse)
             }
-            pulse.apply(community, animatesBars: !communityBarsAnimated)
+            pulse.apply(CoveredCommunity(community), animatesBars: !communityBarsAnimated)
             communityBarsAnimated = true
         case .communityComment(let id):
             guard let comment = community.comments.first(where: { $0.id == id }) else { return }
@@ -104,6 +104,7 @@ extension TVDiscoveryDetailViewController {
             card.apply(
                 comment: comment,
                 isRevealed: revealedComments.contains(id),
+                areCommentsCovered: CoverBook.shared.coversComments(on: community.subject),
                 isLiked: shared.isLiked(id),
                 summary: shared.cachedSummary(id),
                 mine: shared.reactions(of: id),
@@ -134,39 +135,24 @@ extension TVDiscoveryDetailViewController {
         }
     }
 
-    func aspect(_ id: String) -> TraktSentiments.Aspect? {
-        guard let sentiments = community?.sentiments else { return nil }
-        let parts = id.split(separator: ".")
-        guard parts.count == 2, let index = Int(parts[1]) else { return nil }
-        let list = parts[0] == "good" ? sentiments.good : sentiments.bad
-        return list.indices.contains(index) ? list[index] : nil
-    }
-
     func aspectChip(_ id: String) -> TVChipItem {
-        let good = id.hasPrefix("good.")
-        let text = aspect(id).map(TraktSentimentsTranslation.text) ?? ""
-        return TVChipItem(
-            id: id,
-            title: "\(good ? "\u{1F44D}" : "\u{1F44E}")  \(text)",
-            isTrakt: true,
-            accessibilityLabel: "\(good ? TraktCommunityCopy.theGood : TraktCommunityCopy.theBad), \(text)"
-        )
+        TVCommunityScreens.aspectChip(id, of: community.map { CoveredCommunity($0) }, isTrakt: true)
     }
 
     func selectAspect(_ id: String) {
-        guard let aspect = aspect(id), let subject = community?.subject else { return }
-        TVCommunityScreens.openAspect(aspect, on: subject, titleName: communityTitle, from: self)
+        TVCommunityScreens.selectAspect(id, of: community, titleName: communityTitle, from: self)
     }
 
     func selectComment(_ id: Int) {
-        guard let comment = community?.comments.first(where: { $0.id == id }) else { return }
-        if comment.isSpoiler || TraktCommentText(comment.text).hasInlineSpoilers, !revealedComments.contains(id) {
+        guard let community, let comment = community.comments.first(where: { $0.id == id }) else { return }
+        guard !CoverBook.shared.coversComments(on: community.subject) else { return CoverBook.shared.openComments(on: community.subject) }
+        guard !comment.hidesSomething(isRevealed: revealedComments.contains(id), areCommentsCovered: false) else {
             revealedComments.insert(id)
             reconfigure([.communityComment(id)])
             return
         }
-        let isFree = community?.comments.prefix(TraktCommunity.freeCommentCount).contains { $0.id == id } ?? false
-        TVCommunityScreens.openThread(comment, subject: community?.subject, titleName: communityTitle, isFree: isFree, from: self)
+        let isFree = community.comments.prefix(TraktCommunity.freeCommentCount).contains { $0.id == id }
+        TVCommunityScreens.openThread(comment, subject: community.subject, titleName: communityTitle, isFree: isFree, from: self)
     }
 
     func selectCommunityAction(_ kind: String) {

@@ -81,8 +81,10 @@ final class DiscoveryHeroContentView: UIView, UIContentView {
     private let logoView = UIImageView()
     private let rankLabel = UILabel()
     private let titleRow = UIStackView()
+    private let metaRow = UIStackView()
     private let metaLabel = UILabel()
-    private let overviewLabel = UILabel()
+    private let ratingLabel = CoverableLabel()
+    private let overviewLabel = CoverableLabel()
     private let primaryButton = UIButton()
     private let watchlistButton = UIButton()
     private let actionRow = UIStackView()
@@ -158,11 +160,11 @@ final class DiscoveryHeroContentView: UIView, UIContentView {
         textBlock.spacing = 0
         textBlock.addArrangedSubview(eyebrowButton)
         textBlock.addArrangedSubview(titleRow)
-        textBlock.addArrangedSubview(metaLabel)
+        textBlock.addArrangedSubview(metaRow)
         textBlock.addArrangedSubview(overviewLabel)
         textBlock.setCustomSpacing(8, after: eyebrowButton)
         textBlock.setCustomSpacing(6, after: titleRow)
-        textBlock.setCustomSpacing(10, after: metaLabel)
+        textBlock.setCustomSpacing(10, after: metaRow)
 
         textStack.axis = .vertical
         textStack.alignment = .fill
@@ -292,10 +294,21 @@ final class DiscoveryHeroContentView: UIView, UIContentView {
     }
 
     private func configureMeta() {
-        metaLabel.font = DiscoveryType.heroMeta
-        metaLabel.adjustsFontForContentSizeCategory = true
-        metaLabel.textColor = UIColor.white.withAlphaComponent(0.82)
-        metaLabel.numberOfLines = 1
+        for label in [metaLabel, ratingLabel] {
+            label.font = DiscoveryType.heroMeta
+            label.adjustsFontForContentSizeCategory = true
+            label.textColor = UIColor.white.withAlphaComponent(0.82)
+            label.numberOfLines = 1
+        }
+        metaLabel.setContentHuggingPriority(.defaultHigh, for: .horizontal)
+        ratingLabel.setContentHuggingPriority(.defaultHigh, for: .horizontal)
+        ratingLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+        metaRow.axis = .horizontal
+        metaRow.alignment = .firstBaseline
+        metaRow.spacing = Self.metaSpacing
+        metaRow.addArrangedSubview(metaLabel)
+        metaRow.addArrangedSubview(ratingLabel)
+        metaRow.addArrangedSubview(UIView())
 
         overviewLabel.font = DiscoveryType.body
         overviewLabel.adjustsFontForContentSizeCategory = true
@@ -333,10 +346,9 @@ final class DiscoveryHeroContentView: UIView, UIContentView {
         onOpenTrakt = config.onOpenTrakt
 
         titleLabel.text = config.item.title
-        metaLabel.text = Self.metaLine(for: config.item)
-        metaLabel.isHidden = (metaLabel.text ?? "").isEmpty
-        overviewLabel.text = config.item.overview
-        overviewLabel.isHidden = (config.item.overview ?? "").isEmpty
+        showMeta(for: config.item)
+        overviewLabel.show(config.item.visibleOverview)
+        overviewLabel.isHidden = config.item.visibleOverview == nil
 
         applyEyebrow(config)
         applyRank(config)
@@ -494,19 +506,23 @@ final class DiscoveryHeroContentView: UIView, UIContentView {
         Theme.Font.scaled(.largeTitle, 46, .heavy, maximum: 68).withSystemDesign(.rounded)
     }
 
-    private static func metaLine(for item: DiscoveryItem) -> String {
-        var parts: [String] = []
-        if let year = item.year { parts.append(String(year)) }
-        if let format = item.formatText { parts.append(format) }
-        if let genre = item.displayGenres.first { parts.append(genre) }
-        if let rating = DiscoveryCopy.rating(item.rating) { parts.append(rating) }
-        return parts.joined(separator: " · ")
+    private static let metaSpacing: CGFloat = 4
+
+    /// The year, the format and the genre, and Trakt's score after them in a label of its own, which can be out of focus.
+    private func showMeta(for item: DiscoveryItem) {
+        let rating = item.visibleRating
+        let facts = [item.year.map(String.init), item.formatText, item.displayGenres.first].compactMap { $0 }.joined(separator: " · ")
+        metaLabel.text = rating == nil || facts.isEmpty ? facts : facts + " ·"
+        metaLabel.isHidden = facts.isEmpty
+        ratingLabel.show(rating)
+        ratingLabel.isHidden = rating == nil
+        metaRow.isHidden = facts.isEmpty && rating == nil
     }
 
     private static func spokenDescription(for config: DiscoveryHeroConfiguration) -> String {
         var parts = [config.item.title]
         if let rank = config.rank { parts.append(DiscoveryCopy.rank(rank)) }
-        if let percent = percentOnTrakt(config.item.rating) { parts.append(percent) }
+        if let percent = spokenScore(of: config.item) { parts.append(percent) }
         if let badge = DiscoveryCopy.badge(config.availability) { parts.append(badge) }
         return parts.joined(separator: ", ")
     }

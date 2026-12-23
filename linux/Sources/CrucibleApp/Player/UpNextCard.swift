@@ -40,7 +40,7 @@ final class UpNextCard: View {
         play = ButtonView(style: .primary, title: UpNextText.playTitle(asksStillWatching: asksStillWatching), symbol: "play.fill")
         leave = ButtonView(style: .glass, title: UpNextText.leaveTitle(keepsCreditsPlaying: !offer.playbackEnded))
         super.init()
-        artwork.source = (offer.episode.thumb ?? offer.episode.art).map { .path($0, .backdrop) }
+        artwork.source = (offer.episode.visibleThumb ?? offer.episode.art).map { .path($0, .backdrop) }
         artwork.cornerRadius = Theme.current.metrics.radiusS
         rate.spokenTitle = AfterwordCopy.open
         play.onPress = { [weak self] in self?.onPlay?(true) }
@@ -143,7 +143,7 @@ final class UpNextCard: View {
         let eyebrow = TextLayout(UpNextText.eyebrow(asksStillWatching: asksStillWatching), font: theme.type.eyebrow, maxWidth: width, scale: scale)
         context.text(eyebrow, at: Point(x: x, y: y), color: theme.palette.accentText)
         y += eyebrow.size.height + metrics.tv(6)
-        let title = TextLayout(offer.episode.title, font: theme.type.cardTitle, maxWidth: width, maxLines: 2, scale: scale)
+        let title = TextLayout(offer.episode.visibleTitle, font: theme.type.cardTitle, maxWidth: width, maxLines: 2, scale: scale)
         context.text(title, at: Point(x: x, y: y), color: label)
         y += title.size.height + metrics.tv(4)
         let code = DetailFormat.episodeCode(season: offer.episode.parentIndex, episode: offer.episode.index)

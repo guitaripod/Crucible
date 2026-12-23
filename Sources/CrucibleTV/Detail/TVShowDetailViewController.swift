@@ -1,4 +1,5 @@
 import CrucibleCore
+import CrucibleDesign
 import MidgarCore
 import UIKit
 
@@ -38,6 +39,12 @@ final class TVShowDetailViewController: TVDetailViewController {
     )
 
     override var communityKey: String? { showKey }
+
+    override var coverSubject: CoverSubject? { model?.show.coverSubject }
+
+    override func coversChanged() {
+        easeIn { self.rebuild() }
+    }
 
     /// A show whose page offers a Previously On has room for the invitation to the server that writes a better one.
     override var serverInvitePlace: ServerInvite.Place? {
@@ -244,13 +251,13 @@ final class TVShowDetailViewController: TVDetailViewController {
         children.append(UIAction(title: String(localized: "Episode Details"), image: UIImage(systemName: "info.circle")) { [weak self] _ in
             self?.push(.item(ratingKey: episode.id, mediaType: "episode", showRatingKey: self?.showKey, seasonRatingKey: model.selectedSeasonKey))
         })
+        children += CoverMenu.elements(for: episode)
         if let share = TVShareActions.element(for: episode, api: env.api, host: self) { children.append(share) }
         return UIMenu(children: children)
     }
 
     private func rebuild() {
         guard let model else { return }
-        let shield = SpoilerShield.isOn(showKey)
         let highlightKeys = model.highlightKeys
         let rows = model.episodeRows(showingSkipped: showsSkipped, highlights: highlightsOnly && model.essentials == nil ? highlightKeys : nil)
         var episodeCards: [TVCardItem] = []
@@ -259,12 +266,11 @@ final class TVShowDetailViewController: TVDetailViewController {
         for row in rows {
             switch row {
             case .episode(let episode):
-                let shielded = shield && !episode.isWatched
-                let card = TVDetailMapping.episode(episode, status: model.status(for: episode, shielded: shielded, highlights: highlightKeys), shielded: shielded)
+                let card = TVDetailMapping.episode(episode, status: model.status(for: episode, highlights: highlightKeys))
                 episodesByID[card.id] = episode
                 episodeCards.append(card)
             case .missing(let missing):
-                let card = TVDetailMapping.missingEpisode(missing, shielded: shield)
+                let card = TVDetailMapping.missingEpisode(missing, showKey: showKey)
                 missingByID[card.id] = missing
                 episodeCards.append(card)
             }
@@ -274,7 +280,7 @@ final class TVShowDetailViewController: TVDetailViewController {
         present(TVDetailContent(
             artwork: model.heroArtwork,
             header: TVDetailMapping.heroInfo(model.heroInfo(trakt: scores), progress: nil),
-            synopsis: model.hasSummary ? model.show.summary : nil,
+            synopsis: model.hasSummary ? model.show.visibleSynopsis : nil,
             synopsisTitle: model.show.title,
             actions: actions(for: model),
             seasons: model.seasonChips.map {
@@ -562,6 +568,7 @@ final class TVShowDetailViewController: TVDetailViewController {
                 handler: { [weak self] in self?.playUpNext() }
             ),
         ]
+        TVDetailAction.uncover(coverSubject).map { actions.append($0) }
         if PreviouslyOnRequest.offer(model) != .none {
             actions.append(TVDetailAction(kind: .previouslyOn, title: CompanionCopy.previouslyOn, symbol: "text.quote", handler: { [weak self] in self?.showPreviouslyOn() }))
         }
@@ -575,13 +582,15 @@ final class TVShowDetailViewController: TVDetailViewController {
                 handler: { [weak self] in self?.answerOffer() }
             ))
         }
-        actions.append(TVDetailAction(
-            kind: .essentials,
-            title: model.essentials.map(EssentialsCopy.barTitle) ?? (highlightsOnly ? Highlights.title : EssentialsLevel.all.title),
-            symbol: "line.3.horizontal.decrease",
-            menu: essentialsMenu(for: model),
-            accessibilityLabel: String(localized: "Episodes: \(model.essentials.map(EssentialsCopy.barTitle) ?? EssentialsLevel.all.title)", comment: "VoiceOver label of the Essentials button, e.g. Episodes: Skip Anime-Only")
-        ))
+        if let menu = essentialsMenu(for: model) {
+            actions.append(TVDetailAction(
+                kind: .essentials,
+                title: model.essentials.map(EssentialsCopy.barTitle) ?? (highlightsOnly ? Highlights.title : EssentialsLevel.all.title),
+                symbol: "line.3.horizontal.decrease",
+                menu: menu,
+                accessibilityLabel: String(localized: "Episodes: \(model.essentials.map(EssentialsCopy.barTitle) ?? EssentialsLevel.all.title)", comment: "VoiceOver label of the Essentials button, e.g. Episodes: Skip Anime-Only")
+            ))
+        }
         if let menu = watchedMenu(for: model) {
             actions.append(TVDetailAction(
                 kind: .watched,
@@ -591,11 +600,12 @@ final class TVShowDetailViewController: TVDetailViewController {
             ))
         }
         let current = rating.shown(served: model.userRating)
+        let coversRating = CoverBook.shared.covers(.stars, of: model.show.coverSubject)
         actions.append(TVDetailAction(
             kind: .rate,
-            title: UserRatingCopy.actionTitle(for: current),
+            title: UserRatingCopy.actionTitle(for: current, isCovered: coversRating),
             symbol: current == nil ? "star" : "star.fill",
-            accessibilityLabel: UserRatingCopy.accessibilityLabel(for: current),
+            accessibilityLabel: UserRatingCopy.accessibilityLabel(for: current, isCovered: coversRating),
             handler: { [weak self] in
                 guard let self else { return }
                 presentRating(title: model.show.title, rating: current) { self.rating.save($0) }
@@ -632,6 +642,7 @@ final class TVShowDetailViewController: TVDetailViewController {
             }
         ))
         actions.append(playbackSettingsAction(name: show.title))
+        actions.append(.covers(show.coverSubject, isShow: true))
         actions.append(TVIncompatibleAction.button(for: show, env: env, host: self, reload: { [weak self] in self?.reload() }))
         if let manage = TVManageMenus.itemMenu(for: show, env: env, host: self, leavesScreenWhenDeleted: true, reload: { [weak self] in self?.reload() }) {
             actions.append(TVDetailAction(kind: .manage, title: ManageCopy.menuTitle, symbol: "wrench.and.screwdriver", menu: manage))
@@ -639,7 +650,8 @@ final class TVShowDetailViewController: TVDetailViewController {
         return actions
     }
 
-    private func essentialsMenu(for model: ShowDetailModel) -> UIMenu {
+    /// Which episodes the page lists, for a show with an Essentials guide or highlights; nil for any other.
+    private func essentialsMenu(for model: ShowDetailModel) -> UIMenu? {
         var sections: [UIMenuElement] = []
         if let plan = model.essentials {
             sections.append(UIMenu(options: .displayInline, children: EssentialsLevel.allCases.map { level in
@@ -680,13 +692,7 @@ final class TVShowDetailViewController: TVDetailViewController {
                 return action
             }))
         }
-        let shield = UIAction(title: SpoilerShield.title, image: UIImage(systemName: "eye.slash"), state: SpoilerShield.isOn(showKey) ? .on : .off) { [weak self] _ in
-            guard let self else { return }
-            SpoilerShield.set(showKey, on: !SpoilerShield.isOn(showKey))
-            rebuild()
-        }
-        shield.subtitle = SpoilerShield.subtitle
-        sections.append(UIMenu(options: .displayInline, children: [shield]))
+        guard !sections.isEmpty else { return nil }
         let title = model.essentials.map { EssentialsCopy.title + " · " + EssentialsCopy.sourceLine($0.guide) } ?? EssentialsCopy.title
         return UIMenu(title: title, children: sections)
     }

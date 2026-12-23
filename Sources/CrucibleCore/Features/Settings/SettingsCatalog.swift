@@ -22,6 +22,8 @@ package enum SettingsDestination: String, Hashable, Sendable {
     case trakt
     case seerr
     case liveTV
+    /// What is blurred until the viewer wants it.
+    case covers
     case manageStorage
     case notificationPermission
     case diagnostics
@@ -278,6 +280,7 @@ package enum SettingsCatalog {
             Spec(item: .preference(.translationLanguage), category: .translation, section: nil, platforms: both),
             Spec(item: .preference(.appearance), category: .appearance, section: nil, platforms: both),
             Spec(item: .preference(.libraryGrid), category: .appearance, section: nil, platforms: phone),
+            Spec(item: .destination(.covers), category: .appearance, section: nil, platforms: all),
             Spec(item: .destination(.serverConnection), category: .connection, section: nil, platforms: all),
             Spec(item: .destination(.crucibleServer), category: .connection, section: nil, platforms: both),
             Spec(item: .preference(.preferLocalConnection), category: .connection, section: nil, platforms: all),
@@ -416,6 +419,7 @@ package enum SettingsCatalog {
         case .trakt: return TraktCopy.name
         case .seerr: return SeerrCopy.name
         case .liveTV: return LiveTVCopy.title
+        case .covers: return CoverCopy.title
         case .manageStorage: return String(localized: "Manage Storage")
         case .notificationPermission: return String(localized: "Allow Notifications", comment: "Settings row showing whether iOS lets Crucible notify")
         case .diagnostics: return String(localized: "Diagnostics")
@@ -438,6 +442,7 @@ package enum SettingsCatalog {
         case .trakt: return "checkmark.rectangle.stack"
         case .seerr: return "tray.and.arrow.down"
         case .liveTV: return "antenna.radiowaves.left.and.right"
+        case .covers: return "eye.slash"
         case .manageStorage: return "internaldrive"
         case .notificationPermission: return "bell"
         case .diagnostics: return "doc.text.magnifyingglass"
@@ -460,6 +465,7 @@ package enum SettingsCatalog {
         case .trakt: return TraktCopy.tagline
         case .seerr: return SeerrCopy.tagline
         case .liveTV: return LiveTVCopy.settingsSummary
+        case .covers: return CoverCopy.explanation
         case .manageStorage: return String(localized: "What is downloaded and how much space it takes.")
         case .notificationPermission: return String(localized: "Crucible can only notify you when iOS allows it.")
         case .diagnostics: return String(localized: "The app's log and what the Top Shelf extension last saw.")
@@ -559,6 +565,7 @@ package enum SettingsCatalog {
             case .trakt: return String(localized: "trakt, scrobble, sync, history, ratings, check in, integration, plugin", comment: "Search keywords for Trakt, comma separated")
             case .seerr: return String(localized: "seerr, overseerr, jellyseerr, request, requests, missing, sonarr, radarr, integration, plugin", comment: "Search keywords for Seerr, comma separated")
             case .liveTV: return String(localized: "live, tv, iptv, m3u, playlist, channels, guide, epg, xmltv, dvr, tuner, antenna, record, recording", comment: "Search keywords for Live TV, comma separated")
+            case .covers: return CoverCopy.keywords
             case .manageStorage: return String(localized: "storage, space, delete, offline", comment: "Search keywords for Manage Storage, comma separated")
             case .notificationPermission: return String(localized: "permission, allow, notifications", comment: "Search keywords for the notification permission row, comma separated")
             case .bugBoard: return [keywords(for: .action(.shareLogs)), keywords(for: .destination(.rateApp))].joined(separator: ", ")

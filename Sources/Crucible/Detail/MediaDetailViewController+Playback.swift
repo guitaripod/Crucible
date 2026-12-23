@@ -98,11 +98,11 @@ extension MediaDetailViewController {
     func playbackMetadata(_ model: MovieDetailModel) -> PlayerCoordinator.Metadata {
         let metadata = model.item
         return PlayerCoordinator.Metadata(
-            title: metadata.title,
+            title: metadata.visibleTitle,
             showName: metadata.grandparentTitle,
             seasonNumber: metadata.parentIndex,
             episodeNumber: metadata.index,
-            posterPath: metadata.thumb ?? metadata.grandparentThumb,
+            posterPath: metadata.plainThumb ?? metadata.grandparentThumb,
             duration: metadata.durationSecs
         )
     }

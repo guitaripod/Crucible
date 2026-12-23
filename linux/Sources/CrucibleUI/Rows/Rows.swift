@@ -24,6 +24,9 @@ public struct RowItem: Hashable, Sendable {
     public var isStatic: Bool
     /// A service's official mark (`trakt`, `seerr`) filling the icon well in place of the symbol.
     public var brand: String?
+    /// What stands in for a subtitle the viewer has blurred, for a screen reader and over the row; the subtitle itself is drawn
+    /// out of focus.
+    public var coveredName: String?
 
     /// A setting that is on or off: a switch on a desk, "On" or "Off" as the value on a couch, as tvOS Settings shows it.
     @MainActor
@@ -124,7 +127,7 @@ public final class RowView: View {
         context.shadow(Rect(x: x, y: rect.minY + inset, width: knob, height: knob), radius: knob / 2, blur: 3, offsetY: 1, opacity: 0.3)
         context.fill(Rect(x: x, y: rect.minY + inset, width: knob, height: knob), radius: knob / 2, color: .white)
     }
-    public override var accessibilityHint: String? { item.subtitle }
+    public override var accessibilityHint: String? { item.coveredName ?? item.subtitle }
     public override var overdraw: Float { Theme.current.metrics.focusShadowRadius * 2 }
 
     private var rasterScale: Float { window?.scale ?? 1 }
@@ -240,7 +243,7 @@ public final class RowView: View {
         }
         if let value { textWidth -= value.size.width + metrics.tv(32) }
         textWidth = max(textWidth, 40)
-        let subtitle = item.subtitle.flatMap { $0.isEmpty ? nil : TextLayout($0, font: type.cardSubtitle, maxWidth: textWidth, maxLines: 2, scale: scale) }
+        let subtitle = item.subtitle.flatMap { $0.isEmpty ? nil : TextLayout($0, font: type.cardSubtitle, maxWidth: textWidth, maxLines: 2, scale: scale).blurred(item.coveredName != nil) }
         let texts = Texts(title: TextLayout(item.title, font: type.rowTitle, maxWidth: textWidth, scale: scale), subtitle: subtitle, value: value)
         laidOut = (width, scale, type.rowTitle, texts)
         return texts

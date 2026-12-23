@@ -131,6 +131,9 @@ final class MediaDetailViewController: UICollectionViewController {
         }
         return TraktCommunityDetailBlock(api: api, ratingKey: ratingKey, host: self)
     }()
+    private var coverWatch: CoverWatch?
+    /// The title as the viewer's covers know it.
+    var coverSubject: CoverSubject? { discovery.map { CoverSubject($0) } ?? model?.item.coverSubject }
 
     init(api: APIClient, ratingKey: String, mediaType: String, showRatingKey: String? = nil, seasonRatingKey: String? = nil) {
         self.api = api
@@ -181,6 +184,7 @@ final class MediaDetailViewController: UICollectionViewController {
         }
         community.onReconfigure = { [weak self] items in self?.reconfigure(items.map { .community($0) }) }
         community.onConnected = { [weak self] in self?.loadData() }
+        coverWatch = CoverWatch { [weak self] in self?.coversChanged() }
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (controller: MediaDetailViewController, _: UITraitCollection) in
             controller.reconfigure(controller.dataSource.snapshot().itemIdentifiers)
         }
@@ -442,6 +446,20 @@ final class MediaDetailViewController: UICollectionViewController {
         return config
     }
 
+    /// Draws the page again with what the viewer has blurred by now; the community follows on its own.
+    private func coversChanged() {
+        guard let model else { return }
+        reconfigure(dataSource.snapshot().itemIdentifiers.filter { if case .community = $0 { false } else { true } })
+        guard discovery == nil else { return refreshDiscoveryMenu() }
+        showHeadline(model)
+        showArtwork(model)
+    }
+
+    /// Shows the title's blurred scores until the app closes.
+    func revealScores() {
+        coverSubject.map { CoverBook.shared.open(.scores, of: $0) }
+    }
+
     private func heroConfiguration(_ model: MovieDetailModel) -> DetailHeroConfiguration {
         let info = model.heroInfo(trakt: scores)
         return DetailHeroConfiguration(
@@ -450,13 +468,16 @@ final class MediaDetailViewController: UICollectionViewController {
             meta: info.meta.isEmpty ? nil : DetailFormat.metaLine(info.meta, traits: traitCollection),
             badges: info.badges,
             minimumHeight: hero.minimumHeroCellHeight,
-            accessibilityText: info.accessibilityText
+            accessibilityText: info.accessibilityText,
+            onReveal: info.meta.coversScores ? { [weak self] in self?.revealScores() } : nil
         )
     }
 
     func overviewConfiguration(_ model: MovieDetailModel, translationKey: String?) -> DetailOverviewConfiguration {
         let whole = model.item.summary ?? ""
-        let summary = fightCard == nil ? whole : SportsCardFormat.synopsis(whole)
+        let topic: CoverTopic = model.isEpisode ? .episodeSynopses : .synopses
+        let isCovered = coverSubject.map { CoverBook.shared.covers(topic, of: $0) } ?? false
+        let summary = CoverableText(fightCard == nil ? whole : SportsCardFormat.synopsis(whole), isCovered: isCovered).text
         let lines = 4
         let width = DetailLayout.textWidth(in: collectionView.bounds.size)
         return DetailOverviewConfiguration(
@@ -465,7 +486,8 @@ final class MediaDetailViewController: UICollectionViewController {
             isExpanded: isOverviewExpanded,
             isTruncatable: DetailOverviewConfiguration.needsTruncation(summary, width: width, lines: lines),
             onToggle: { [weak self] in self?.toggleOverview() },
-            translationKey: translationKey
+            translationKey: translationKey,
+            onReveal: isCovered ? { [weak self] in self?.coverSubject.map { CoverBook.shared.open(topic, of: $0) } } : nil
         )
     }
 
@@ -485,6 +507,7 @@ final class MediaDetailViewController: UICollectionViewController {
         config.isWatched = item.isWatched
         config.onToggleWatched = { [weak self] in self?.toggleWatched() }
         config.userRating = rating.shown(served: model.userRating)
+        config.coversRating = CoverBook.shared.covers(.stars, of: item.coverSubject)
         config.isRatable = loadedFromServer
         config.onRate = { [weak self] source in self?.rate(from: source) }
         return config
@@ -553,6 +576,7 @@ final class MediaDetailViewController: UICollectionViewController {
                 loadedFromServer = true
                 rating.loaded()
                 community.titleName = Self.communityTitle(loaded.item)
+                community.coverSubject = loaded.item.coverSubject
                 community.load()
                 relatedTask?.cancel()
                 let relatedTask = startRelated(for: loaded.item)
@@ -615,8 +639,8 @@ final class MediaDetailViewController: UICollectionViewController {
     }
 
     private func showHeadline(_ model: MovieDetailModel) {
-        title = model.item.title
-        hero.chrome.setTitle(model.item.title)
+        title = model.item.visibleTitle
+        hero.chrome.setTitle(model.item.visibleTitle)
         (tabBarController as? TabBarController)?.updateWindowTitle()
         hero.chrome.setPlay(label: model.playAccessibilityLabel, available: true)
         footPlayItem.title = model.playTitle
@@ -805,9 +829,9 @@ final class MediaDetailViewController: UICollectionViewController {
 
     /// What the composer and the comment screens call this title: an episode by its show and its own name.
     private static func communityTitle(_ item: PlexMetadata) -> String {
-        guard item.type == "episode", let show = item.grandparentTitle else { return item.title }
+        guard item.type == "episode", let show = item.grandparentTitle else { return item.visibleTitle }
         let code = [item.parentIndex.map { "S\($0)" }, item.index.map { "E\($0)" }].compactMap { $0 }.joined()
-        return [show, code.isEmpty ? nil : code, item.title].compactMap { $0 }.joined(separator: " · ")
+        return [show, code.isEmpty ? nil : code, item.visibleTitle].compactMap { $0 }.joined(separator: " · ")
     }
 
     override func collectionView(_ collectionView: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
@@ -906,7 +930,7 @@ final class MediaDetailViewController: UICollectionViewController {
             if let open = WindowActivity.openInNewWindowAction(for: related) {
                 goes.append(open)
             }
-            return MenuSections.menu([saves, goes])
+            return MenuSections.menu([saves, CoverMenu.elements(for: related), goes])
         })
     }
 

@@ -55,6 +55,7 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
     private lazy var retryButton = Self.button(WatchCopy.tryAgain, filled: false) { [weak self] in self?.suggest() }
     private lazy var collectionView = UICollectionView(frame: .zero, collectionViewLayout: Self.layout())
     private var dataSource: UICollectionViewDiffableDataSource<Section, Row>?
+    private var coverWatch: CoverWatch?
     private var work: Task<Void, Never>?
     private var moreTask: Task<Void, Never>?
     private var watchlistTask: Task<Void, Never>?
@@ -101,6 +102,7 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
         buildList()
         loadWatchlist()
         _ = proObservation
+        coverWatch = .redrawing { [weak self] in self?.dataSource }
         render()
     }
 
@@ -526,7 +528,7 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
                 self?.play(item)
             })
         }
-        primary.append(UIAction(title: UserRatingCopy.actionTitle(for: current), image: UIImage(systemName: current == nil ? "star" : "star.fill")) { [weak self] _ in
+        primary.append(UIAction(title: UserRatingCopy.actionTitle(for: current, isCovered: current != nil && CoverBook.shared.covers(.stars, of: item.coverSubject)), image: UIImage(systemName: current == nil ? "star" : "star.fill")) { [weak self] _ in
             guard let self, let cell = collectionView.cellForItem(at: indexPath) else { return }
             Haptics.light()
             rate(pick, item: item, from: cell)
@@ -543,7 +545,7 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
             UIAction(title: String(localized: "Go to Details"), image: UIImage(systemName: "info.circle")) { [weak self] _ in
                 self?.open(pick)
             },
-        ]
+        ] + CoverMenu.elements(for: item)
         var groups: [UIMenuElement] = [UIMenu(options: .displayInline, children: primary)]
         if !save.isEmpty {
             groups.append(UIMenu(options: .displayInline, children: save))
@@ -627,7 +629,7 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
         let symbol = rating == nil ? "star" : "star.fill"
         let button = ThemeButton.icon(
             symbol: symbol,
-            label: "\(UserRatingCopy.accessibilityLabel(for: rating)), \(pick.title.title)",
+            label: "\(UserRatingCopy.accessibilityLabel(for: rating, isCovered: rating != nil && CoverBook.shared.covers(.stars, of: item.coverSubject))), \(pick.title.title)",
             size: 36
         )
         var configuration = button.configuration ?? ThemeButton.glassConfiguration()

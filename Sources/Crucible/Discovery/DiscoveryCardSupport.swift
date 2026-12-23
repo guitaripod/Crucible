@@ -81,9 +81,11 @@ func discoveryAvailabilityColor(_ availability: DiscoveryAvailability) -> UIColo
     }
 }
 
-/// The Trakt score as a card and a hero read it aloud.
-func percentOnTrakt(_ rating: Double?) -> String? {
-    guard let text = DiscoveryCopy.rating(rating), let value = Int(text.dropLast()) else { return nil }
+/// The Trakt score as a card and a hero read it aloud, or that it is blurred.
+func spokenScore(of item: DiscoveryItem) -> String? {
+    guard let rating = item.visibleRating else { return nil }
+    guard !rating.isCovered else { return CoverCopy.spokenScores }
+    guard let value = Int(rating.text.dropLast()) else { return nil }
     return String(localized: "\(value) percent on Trakt", comment: "A Trakt score read aloud on a Discover card, e.g. 84 percent on Trakt")
 }
 

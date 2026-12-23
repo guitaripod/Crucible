@@ -1,4 +1,5 @@
 #if DEBUG
+import CrucibleCore
 import CrucibleDesign
 import UIKit
 
@@ -30,7 +31,7 @@ final class TVGalleryHeroViewController: TVScreenViewController {
             title: "Salt Flats",
             metaParts: ["2024", "PG-13", "1h 58m", "★ 7.4"],
             badges: ["4K", "Dolby Vision", "Atmos"],
-            synopsis: "Two surveyors cross the world's brightest desert to map a lake that is no longer there.",
+            synopsis: CoverableText("Two surveyors cross the world's brightest desert to map a lake that is no longer there."),
             progress: 0.38
         )
         let long = TVHeroInfo(
@@ -38,7 +39,7 @@ final class TVGalleryHeroViewController: TVScreenViewController {
             title: "The Extraordinarily Long and Winding Journey of the Last Lighthouse Keeper",
             metaParts: ["2024", "PG-13", "1h 58m", "★ 7.4"],
             badges: ["4K", "Dolby Vision", "Atmos"],
-            synopsis: "Two surveyors cross the world's brightest desert to map a lake that is no longer there, and discover who has been moving the horizon, one salt pan at a time, for longer than anyone alive can remember.",
+            synopsis: CoverableText("Two surveyors cross the world's brightest desert to map a lake that is no longer there, and discover who has been moving the horizon, one salt pan at a time, for longer than anyone alive can remember."),
             progress: 0.38
         )
         switch mode {

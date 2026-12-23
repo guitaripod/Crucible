@@ -224,8 +224,8 @@ final class TVCardContentView: UIView, UIContentView {
         badgeTrailing.isActive = trailing
         rankLabel.text = item.rankText
         rankLabel.isHidden = (item.rankText ?? "").isEmpty
-        ratingLabel.text = item.ratingText
-        ratingLabel.isHidden = (item.ratingText ?? "").isEmpty
+        ratingLabel.show(item.rating)
+        ratingLabel.isHidden = item.rating == nil
 
         if let url = item.artworkURL {
             artwork.setArtwork(url: url, placeholderSymbol: item.placeholderSymbol)

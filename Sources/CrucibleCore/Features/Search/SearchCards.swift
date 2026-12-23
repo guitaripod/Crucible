@@ -24,8 +24,8 @@ package struct SearchPosterModel: Equatable, Sendable {
             subtitle = item.title
             placeholderIcon = "tv"
         case "episode":
-            posterPath = item.grandparentThumb ?? item.thumb
-            title = item.grandparentTitle ?? item.title
+            posterPath = item.grandparentThumb ?? item.visibleThumb
+            title = item.grandparentTitle ?? item.visibleTitle
             subtitle = SearchFormat.episodeSubtitle(item)
             placeholderIcon = "tv"
             progress = item.progressFraction > 0 ? item.progressFraction : nil
@@ -49,8 +49,8 @@ package struct SearchTopResultModel: Equatable, Sendable {
 
     package init(item: PlexMetadata) {
         let isEpisode = item.mediaType == "episode"
-        posterPath = isEpisode ? (item.grandparentThumb ?? item.thumb) : item.thumb
-        title = isEpisode ? (item.grandparentTitle ?? item.title) : item.title
+        posterPath = isEpisode ? (item.grandparentThumb ?? item.visibleThumb) : item.thumb
+        title = isEpisode ? (item.grandparentTitle ?? item.visibleTitle) : item.title
         meta = SearchFormat.typeLine(for: item)
         canPlay = StartEpisode.canPlay(item)
         placeholderIcon = item.mediaType == "movie" ? "film" : "tv"
@@ -64,8 +64,8 @@ package struct SearchEpisodeModel: Equatable, Sendable {
     package let progress: Double?
 
     package init(item: PlexMetadata) {
-        thumbPath = item.thumb ?? item.grandparentThumb
-        title = item.grandparentTitle ?? item.title
+        thumbPath = item.visibleThumb ?? item.grandparentThumb
+        title = item.grandparentTitle ?? item.visibleTitle
         subtitle = SearchFormat.episodeSubtitle(item)
         progress = item.progressFraction > 0 ? item.progressFraction : nil
     }

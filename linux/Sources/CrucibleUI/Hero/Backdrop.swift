@@ -135,11 +135,20 @@ public struct HeroRating: Hashable, Sendable {
     public var text: String
     /// The score as a screen reader says it, the source named ("IMDb 8.1").
     public var spoken: String?
+    /// Drawn out of focus: `text` is then nobody's score.
+    public var isCovered: Bool
 
-    public init(mark: Mark?, text: String, spoken: String? = nil) {
+    public init(mark: Mark?, text: String, spoken: String? = nil, isCovered: Bool = false) {
         self.mark = mark
         self.text = text
         self.spoken = spoken
+        self.isCovered = isCovered
+    }
+
+    /// Whether the mark tells the score by itself, as Rotten Tomatoes' fresh and rotten ones do.
+    var coversMark: Bool {
+        guard isCovered, case .brand(let name, _) = mark else { return false }
+        return name.hasPrefix("rottentomatoes")
     }
 }
 
@@ -153,6 +162,8 @@ public struct HeroInfo: Hashable, Sendable {
     public var ratings: [HeroRating]
     public var badges: [String]
     public var synopsis: String?
+    /// The synopsis is drawn out of focus: its words are then nobody's.
+    public var coversSynopsis = false
     public var progress: Double?
     public var titleStyle: TitleStyle
     /// What a screen reader reads for the whole block (`TVHeroInfo.accessibilityText`); built from the fields when nil.
@@ -182,6 +193,14 @@ public final class HeroInfoView: View, TextSelecting {
     private var previous: HeroInfo?
     private var crossfade = Animated(1)
     private let selector = TextSelector()
+    /// What is out of focus in the block and where, as it was drawn last.
+    private var covers: [(area: Rect, cover: Cover)] = []
+
+    /// Something in the block the viewer has covered.
+    public enum Cover: Sendable { case ratings, synopsis }
+
+    /// The viewer clicked something covered, to see it.
+    public var onReveal: ((Cover) -> Void)?
 
     /// The eyebrow's colour, which a feature with its own identity sets (Discover uses Trakt's on-art purple); nil keeps
     /// the app's accent.
@@ -200,15 +219,21 @@ public final class HeroInfoView: View, TextSelecting {
     public var selectedText: String? { selector.selectedText }
     public func clearSelection() { selector.clear() }
     public override var isPointerInteractive: Bool { true }
-    public override var cursor: Cursor { .text }
+    public override func cursor(at point: Point) -> Cursor { cover(at: point) == nil ? .text : .pointer }
+
+    private func cover(at point: Point) -> Cover? {
+        onReveal == nil ? nil : covers.first { $0.area.contains(point) }?.cover
+    }
 
     /// The block as one spoken summary (`TVHeroInfoView.spokenText`): title, eyebrow, facts and scores, badges, synopsis.
     public override var accessibilityLabel: String? {
         guard let info else { return nil }
         if let spoken = info.spokenText, !spoken.isEmpty { return spoken }
-        let facts = (info.metaParts.filter { !$0.isEmpty } + info.ratings.map { $0.spoken ?? $0.text }).joined(separator: ", ")
+        var scores: [String] = []
+        for score in info.ratings.map({ $0.spoken ?? $0.text }) where scores.last != score { scores.append(score) }
+        let facts = (info.metaParts.filter { !$0.isEmpty } + scores).joined(separator: ", ")
         let badges = info.badges.isEmpty ? nil : info.badges.joined(separator: ", ")
-        return [info.title, info.eyebrow, facts, badges, info.synopsis].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ". ")
+        return [info.title, info.eyebrow, facts, badges, info.coversSynopsis ? nil : info.synopsis].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ". ")
     }
 
     public override var accessibilityValue: String? {
@@ -220,11 +245,15 @@ public final class HeroInfoView: View, TextSelecting {
 
     public override func hitTest(_ point: Point) -> View? {
         let hit = super.hitTest(point)
-        return hit === self && selector.block(at: point) == nil ? nil : hit
+        return hit === self && selector.block(at: point) == nil && cover(at: point) == nil ? nil : hit
     }
 
     public override func pointerPressed(_ button: MouseButton, at point: Point) -> Bool {
-        SelectableText.press(button, at: point, selector: selector, in: self)
+        if button == .primary, let cover = cover(at: point) {
+            onReveal?(cover)
+            return true
+        }
+        return SelectableText.press(button, at: point, selector: selector, in: self)
     }
 
     public override func pointerDragged(to point: Point) { selector.drag(to: point) }
@@ -254,6 +283,7 @@ public final class HeroInfoView: View, TextSelecting {
 
     public override func draw(_ context: inout DrawContext) {
         selector.beginDrawing()
+        covers = []
         if let previous, crossfade.value < 1 {
             context.faded(1 - crossfade.value) { inner in draw(previous, selectable: false, context: &inner) }
         }
@@ -263,7 +293,10 @@ public final class HeroInfoView: View, TextSelecting {
     }
 
     private struct Block {
-        enum Kind { case text(TextLayout, Color), meta(TextLayout?, [(HeroRating.Mark?, TextLayout)], Font), badges([TextLayout]), progress(Float) }
+        enum Kind {
+            case text(TextLayout, Color), coveredText(TextLayout, Color), meta(TextLayout?, [(HeroRating, TextLayout)], Font), badges([TextLayout])
+            case progress(Float)
+        }
         let kind: Kind
         let height: Float
         let spacingAfter: Float
@@ -288,7 +321,7 @@ public final class HeroInfoView: View, TextSelecting {
         let meta = info.metaParts.filter { !$0.isEmpty }.joined(separator: "  ·  ")
         if !meta.isEmpty || !info.ratings.isEmpty {
             let layout = meta.isEmpty ? nil : TextLayout(meta, font: type.callout, maxWidth: width, scale: scale)
-            let ratings = info.ratings.map { ($0.mark, TextLayout($0.text, font: type.callout, scale: scale)) }
+            let ratings = info.ratings.map { ($0, TextLayout($0.text, font: type.callout, scale: scale).blurred($0.isCovered)) }
             let height = max(layout?.size.height ?? 0, ratings.map(\.1.size.height).max() ?? 0)
             result.append(Block(kind: .meta(layout, ratings, type.callout), height: height, spacingAfter: spacing))
         }
@@ -299,7 +332,8 @@ public final class HeroInfoView: View, TextSelecting {
         }
         if synopsisLines > 0, let synopsis = info.synopsis, !synopsis.isEmpty {
             let layout = TextLayout(synopsis, font: type.body, maxWidth: width, maxLines: synopsisLines, scale: scale)
-            result.append(Block(kind: .text(layout, palette.labelSecondary), height: layout.size.height, spacingAfter: spacing))
+            result.append(Block(kind: info.coversSynopsis ? .coveredText(layout.blurred(), palette.labelSecondary) : .text(layout, palette.labelSecondary),
+                                height: layout.size.height, spacingAfter: spacing))
         }
         if let progress = info.progress, progress > 0, progress < 1 {
             result.append(Block(kind: .progress(Float(progress)), height: metrics.progressBarThickness, spacingAfter: 0))
@@ -347,11 +381,14 @@ public final class HeroInfoView: View, TextSelecting {
             case .text(let layout, let color):
                 if selectable { selector.draw(layout, key: "text.\(index)", at: Point(x: 0, y: y), color: SelectableText.highlight, in: &context) }
                 context.text(layout, at: Point(x: 0, y: y), color: color)
+            case .coveredText(let layout, let color):
+                if selectable { covers.append((Rect(origin: Point(x: 0, y: y), size: layout.size), .synopsis)) }
+                context.text(layout, at: Point(x: 0, y: y), color: color)
             case .meta(let layout, let ratings, let font):
                 if selectable, let layout {
                     selector.draw(layout, key: "meta", at: Point(x: 0, y: y), color: SelectableText.highlight, in: &context)
                 }
-                drawMeta(layout, ratings: ratings, font: font, at: y, context: &context)
+                drawMeta(layout, ratings: ratings, font: font, at: y, notesCovers: selectable, context: &context)
             case .badges(let layouts):
                 var x: Float = 0
                 for layout in layouts {
@@ -370,7 +407,8 @@ public final class HeroInfoView: View, TextSelecting {
 
     /// The fact line, then each score under its mark, joined by the line's middle dots; scores that would run past the
     /// text column are left out rather than clipped.
-    private func drawMeta(_ layout: TextLayout?, ratings: [(HeroRating.Mark?, TextLayout)], font: Font, at y: Float, context: inout DrawContext) {
+    private func drawMeta(_ layout: TextLayout?, ratings: [(HeroRating, TextLayout)], font: Font, at y: Float, notesCovers: Bool,
+                          context: inout DrawContext) {
         guard let scale = window?.scale else { return }
         let palette = Theme.current.palette
         let column = min(frame.width, textColumn ?? Theme.current.metrics.heroTextColumn)
@@ -381,7 +419,8 @@ public final class HeroInfoView: View, TextSelecting {
             context.text(layout, at: Point(x: 0, y: y), color: palette.labelSecondary)
             x = layout.size.width
         }
-        for (index, (mark, text)) in ratings.enumerated() {
+        for (index, (rating, text)) in ratings.enumerated() {
+            let mark = rating.coversMark ? nil : rating.mark
             let markSize = markSize(mark, capHeight: capHeight)
             let gap = mark == nil ? 0 : font.size * 0.28
             let leading = index == 0 && layout == nil ? 0 : separator.size.width
@@ -399,6 +438,9 @@ public final class HeroInfoView: View, TextSelecting {
             }
             x += markSize.width + gap
             context.text(text, at: Point(x: x, y: y), color: palette.labelSecondary)
+            if notesCovers, rating.isCovered {
+                covers.append((Rect(x: markRect.x, y: y, width: x + text.size.width - markRect.x, height: text.size.height), .ratings))
+            }
             x += text.size.width
         }
     }

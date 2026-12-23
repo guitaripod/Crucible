@@ -81,6 +81,7 @@ final class ShowDetailViewController: UICollectionViewController {
     }
     /// The show's Trakt community: its pulse, what people say, the comments and Write a Review.
     private lazy var community = TraktCommunityDetailBlock(api: api, ratingKey: showRatingKey, host: self)
+    private var coverWatch: CoverWatch?
 
     init(api: APIClient, showRatingKey: String, initialSeasonKey: String? = nil) {
         self.api = api
@@ -107,6 +108,7 @@ final class ShowDetailViewController: UICollectionViewController {
         community.onConnected = { [weak self] in self?.loadData() }
         configureMultiSelect()
         updateBarButtons()
+        coverWatch = CoverWatch { [weak self] in self?.coversChanged() }
         followServerState()
         followPlayback()
         configureRelated()
@@ -120,6 +122,13 @@ final class ShowDetailViewController: UICollectionViewController {
         super.viewDidAppear(animated)
         MidgarSignals.noteScreen("show")
         pointOutLanding()
+    }
+
+    /// Draws the page again with what the viewer has blurred by now; the community follows on its own.
+    private func coversChanged() {
+        guard let model else { return }
+        reconfigure(dataSource.snapshot().itemIdentifiers.filter { if case .community = $0 { false } else { true } })
+        refreshChrome(model)
     }
 
     private func configureMultiSelect() {
@@ -266,7 +275,7 @@ final class ShowDetailViewController: UICollectionViewController {
             mediaType: "show",
             title: show.title,
             subtitle: show.year.map(String.init),
-            summary: show.summary,
+            summary: show.plainSynopsis,
             thumbPath: show.thumb
         )
         userActivity = activity
@@ -323,7 +332,8 @@ final class ShowDetailViewController: UICollectionViewController {
             cell.contentConfiguration = self.actionsConfiguration(model)
         }
         let overviewReg = UICollectionView.CellRegistration<UICollectionViewCell, Item> { [weak self] cell, _, _ in
-            guard let self, let summary = self.model?.show.summary else { return }
+            guard let self, let show = self.model?.show, let synopsis = show.visibleSynopsis else { return }
+            let summary = synopsis.text
             let lines = 3
             let width = DetailLayout.textWidth(in: self.collectionView.bounds.size)
             cell.contentConfiguration = DetailOverviewConfiguration(
@@ -332,7 +342,8 @@ final class ShowDetailViewController: UICollectionViewController {
                 isExpanded: self.isOverviewExpanded,
                 isTruncatable: DetailOverviewConfiguration.needsTruncation(summary, width: width, lines: lines),
                 onToggle: { [weak self] in self?.toggleOverview() },
-                translationKey: self.model?.show.ratingKey.map { "plex.\($0)" }
+                translationKey: show.ratingKey.map { "plex.\($0)" },
+                onReveal: synopsis.isCovered ? { CoverBook.shared.open(.synopses, of: show.coverSubject) } : nil
             )
         }
         let seasonBarReg = UICollectionView.CellRegistration<UICollectionViewCell, Item> { [weak self] cell, _, _ in
@@ -429,7 +440,8 @@ final class ShowDetailViewController: UICollectionViewController {
             meta: info.meta.isEmpty ? nil : DetailFormat.metaLine(info.meta, traits: traitCollection),
             badges: info.badges,
             minimumHeight: hero.minimumHeroCellHeight,
-            accessibilityText: info.accessibilityText
+            accessibilityText: info.accessibilityText,
+            onReveal: info.meta.coversScores ? { CoverBook.shared.open(.scores, of: model.show.coverSubject) } : nil
         )
     }
 
@@ -448,6 +460,7 @@ final class ShowDetailViewController: UICollectionViewController {
         config.watchedMenu = watchedMenu(model)
         config.watchedAccessibilityLabel = model.watchedAccessibilityLabel
         config.userRating = rating.shown(served: model.userRating)
+        config.coversRating = CoverBook.shared.covers(.stars, of: model.show.coverSubject)
         config.onRate = { [weak self] source in self?.rate(from: source) }
         return config
     }
@@ -485,11 +498,10 @@ final class ShowDetailViewController: UICollectionViewController {
     }
 
     private func episodeConfiguration(_ episode: PlexMetadata, model: ShowDetailModel) -> EpisodeContentConfiguration {
-        let shielded = SpoilerShield.isOn(showRatingKey) && !episode.isWatched
-        let status = model.status(for: episode, download: DetailDownload.ringState(for: episode.id), shielded: shielded, highlights: model.highlightKeys)
+        let status = model.status(for: episode, download: DetailDownload.ringState(for: episode.id), highlights: model.highlightKeys)
         var config = EpisodeContentConfiguration(status: status)
-        config.summary = shielded ? nil : episode.summary
-        config.thumbPath = shielded ? nil : episode.thumb
+        config.summary = episode.visibleSynopsis
+        config.thumbPath = episode.visibleThumb
         config.showsDownloadControl = !collectionView.isEditing
         config.downloadMenu = DetailDownload.menu(for: episode, onPlayOffline: { [weak self] in self?.quickPlay(episode) })
         config.onDownloadTap = { [weak self] source in
@@ -523,7 +535,13 @@ final class ShowDetailViewController: UICollectionViewController {
             DetailDownload.performTap(for: episode, from: self, sourceView: nil)
             return true
         }
-        return [play, watched, download]
+        let covers = CoverMenu.momentActions(for: episode.coverSubject).map { action in
+            UIAccessibilityCustomAction(name: action.title) { _ in
+                action.performWithSender(nil, target: nil)
+                return true
+            }
+        }
+        return [play, watched, download] + covers
     }
 
     private func watchedMenu(_ model: ShowDetailModel) -> UIMenu {
@@ -566,6 +584,7 @@ final class ShowDetailViewController: UICollectionViewController {
                         PreviouslyOnViewController.present(for: model, from: self)
                     })
                 }
+                watches.append(CoverMenu.menu(for: show.coverSubject, isShow: true))
                 if let owner = TitleRulesStore.owner(of: show) { watches.append(TitleRulesViewController.action(for: owner, host: self)) }
                 if await offersSeasons { watches.append(SeerrPhoneActions.requestMoreSeasonsAction(for: show, api: api, host: self)) }
                 var manage = [UIMenuElement]()
@@ -621,6 +640,7 @@ final class ShowDetailViewController: UICollectionViewController {
                 model = kept
                 rating.loaded()
                 community.titleName = kept.show.title
+                community.coverSubject = kept.show.coverSubject
                 community.load()
                 relatedTask?.cancel()
                 seedRelated(kept)
@@ -900,11 +920,11 @@ final class ShowDetailViewController: UICollectionViewController {
 
     private func playFromBeginning(_ episode: PlexMetadata) {
         let meta = PlayerCoordinator.Metadata(
-            title: episode.title,
+            title: episode.visibleTitle,
             showName: episode.grandparentTitle,
             seasonNumber: episode.parentIndex,
             episodeNumber: episode.index,
-            posterPath: episode.thumb ?? episode.grandparentThumb,
+            posterPath: episode.plainThumb ?? episode.grandparentThumb,
             duration: episode.durationSecs
         )
         let coordinator = PlayerCoordinator(
@@ -973,6 +993,7 @@ final class ShowDetailViewController: UICollectionViewController {
                     self?.setKept(!kept, episode: episode)
                 })
             }
+            marks += CoverMenu.momentActions(for: episode.coverSubject)
             var goes: [UIMenuElement] = [
                 UIAction(title: String(localized: "View Details"), image: UIImage(systemName: "info.circle")) { [weak self] _ in
                     guard let self else { return }

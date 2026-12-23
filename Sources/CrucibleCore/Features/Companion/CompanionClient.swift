@@ -293,6 +293,8 @@ package struct CompanionHello: Decodable, Equatable, Sendable {
     package let sports: Bool?
     /// Whether the server makes subtitles on demand; a server from before 0.14.0 says nothing.
     package var subtitles: Bool? = nil
+    /// Whether the server keeps a person's choices for all of their devices; a server from before 0.15.0 says nothing.
+    package var choices: Bool? = nil
     /// Where the server answers now, as `host:port` on its home network and tailnet; a server from before 0.6.4 says
     /// nothing.
     package let addresses: [String]?
@@ -301,7 +303,7 @@ package struct CompanionHello: Decodable, Equatable, Sendable {
     package let awaitingOwner: Bool?
 
     enum CodingKeys: String, CodingKey {
-        case protocolVersion = "protocol", name, version, fingerprint, brain, plexMachineIdentifier, sports, addresses, awaitingOwner
+        case protocolVersion = "protocol", name, version, fingerprint, brain, plexMachineIdentifier, sports, choices, addresses, awaitingOwner
     }
 }
 
@@ -702,6 +704,13 @@ package struct CompanionClient: Sendable {
             try await connection.send("POST", "arrivals", body: ArrivalsAsk(titles: titles), headers: headers)
         }
         return answer.arrivals
+    }
+
+    /// One request as this device and this person, for the features that keep their own.
+    func ask<Body: Encodable & Sendable, Answer: Decodable & Sendable>(_ method: String, _ path: String, body: Body?, timeout: TimeInterval) async throws(CompanionError) -> Answer {
+        try await onFirstHost(timeout: timeout) { connection throws(CompanionError) in
+            try await connection.send(method, path, body: body, headers: headers)
+        }
     }
 
     package func hello() async throws(CompanionError) -> CompanionHello {

@@ -7,7 +7,7 @@ struct SeerrTitleHeaderConfiguration: UIContentConfiguration {
     var title: String
     var year: Int?
     var availability: SeerrAvailability?
-    var overview: String?
+    var overview: CoverableText?
     var poster: UIImage?
     /// The colour of the state's mark and words: Crucible's amber, or Trakt's purple on a Discover request.
     var stateTint: UIColor = Theme.Color.accent
@@ -31,7 +31,7 @@ final class SeerrTitleHeaderView: UIView, UIContentView {
     private let stateIcon = UIImageView()
     private let stateLabel = UILabel()
     private let detailLabel = UILabel()
-    private let overviewLabel = UILabel()
+    private let overviewLabel = CoverableLabel()
 
     init(configuration: SeerrTitleHeaderConfiguration) {
         self.configuration = configuration
@@ -107,8 +107,8 @@ final class SeerrTitleHeaderView: UIView, UIContentView {
         stateIcon.superview?.isHidden = state == nil
         detailLabel.text = state.flatMap { SeerrCopy.detail($0) }
         detailLabel.isHidden = detailLabel.text == nil
-        overviewLabel.text = configuration.overview
-        overviewLabel.isHidden = configuration.overview?.isEmpty ?? true
+        overviewLabel.show(configuration.overview)
+        overviewLabel.isHidden = configuration.overview == nil
         accessibilityIdentifier = "seerr.header"
         accessibilityLabel = [configuration.title, configuration.year.map(String.init), stateLabel.text, detailLabel.text].compactMap { $0 }.joined(separator: ", ")
         accessibilityValue = state.map(SeerrCopy.label)

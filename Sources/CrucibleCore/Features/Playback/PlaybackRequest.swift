@@ -35,11 +35,11 @@ package struct PlaybackMetadata: Sendable, Equatable {
 
     package init(item: PlexMetadata) {
         self.init(
-            title: item.title,
+            title: item.visibleTitle,
             showName: item.grandparentTitle,
             seasonNumber: item.parentIndex,
             episodeNumber: item.index,
-            posterPath: item.thumb ?? item.grandparentThumb,
+            posterPath: item.plainThumb ?? item.grandparentThumb,
             duration: item.durationSecs,
             showPosterPath: item.grandparentThumb,
             librarySectionID: item.librarySectionID

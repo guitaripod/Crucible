@@ -158,17 +158,20 @@ final class DiscoverRatingsRow: View {
     private var contents: [TraktScore.Source: DiscoverScoreContent] = [:]
     private var panels: [TraktScore.Source: StatsPanelView] = [:]
     private var order: [TraktScore.Source] = []
+    /// A panel was chosen while the viewer has its score or its votes blurred.
+    var onReveal: (() -> Void)?
 
-    func setScores(_ scores: [TraktScore], distribution: TraktRatingDistribution?) {
+    func setScores(_ scores: [TraktScore], distribution: TraktRatingDistribution?, coversScores: Bool, coversVotes: Bool) {
         var order: [TraktScore.Source] = []
         for score in scores {
             let content = contents[score.source] ?? DiscoverScoreContent()
             contents[score.source] = content
-            content.apply(score, distribution: score.source == .trakt ? distribution : nil)
+            let isTrakt = score.source == .trakt
+            content.apply(score, distribution: isTrakt ? distribution : nil, coversScore: coversScores, coversVotes: coversVotes)
             let panel = panels[score.source] ?? makePanel(content)
             panels[score.source] = panel
-            panel.summary = TraktCopy.accessibilityLabel(score)
-            panel.onSelect = score.link.map { link in
+            panel.summary = coversScores ? "\(TraktCopy.sourceName(score.source)), \(CoverCopy.spokenScores)" : TraktCopy.accessibilityLabel(score)
+            panel.onSelect = coversScores || (isTrakt && coversVotes) ? { [weak self] in self?.onReveal?() } : score.link.map { link in
                 { Browser.open(link) }
             }
             order.append(score.source)
@@ -226,10 +229,15 @@ final class DiscoverRatingsRow: View {
 final class DiscoverScoreContent: View {
     private var score: TraktScore?
     private var distribution: TraktRatingDistribution?
+    private var coversScore = false
+    private var coversVotes = false
 
-    func apply(_ score: TraktScore, distribution: TraktRatingDistribution?) {
+    /// Shows `score`, out of focus where the viewer has it or its votes blurred.
+    func apply(_ score: TraktScore, distribution: TraktRatingDistribution?, coversScore: Bool, coversVotes: Bool) {
         self.score = score
         self.distribution = distribution
+        self.coversScore = coversScore
+        self.coversVotes = coversVotes
         superview?.setNeedsLayout()
         setNeedsDisplay()
     }
@@ -273,22 +281,32 @@ final class DiscoverScoreContent: View {
         let palette = Theme.current.palette
         let type = Theme.current.type
         let mark = metrics.tv(40)
-        let value = TextLayout(TraktCopy.value(score), font: type.headline, scale: scale)
+        let value = TextLayout(TraktCopy.value(score), font: type.headline, scale: scale).blurred(coversScore)
         let top = max(mark, value.size.height)
-        if let gpu = window?.gpu, let texture = BrandMarks.texture(markName, gpu: gpu) {
+        if coversScore, score.source == .rottenTomatoes {
+            drawSoftTomato(in: Rect(x: 0, y: (top - mark) / 2, width: mark, height: mark), context: &context)
+        } else if let gpu = window?.gpu, let texture = BrandMarks.texture(markName, gpu: gpu) {
             let fitted = fitted(Size(width: Float(texture.width), height: Float(texture.height)), in: Size(width: mark, height: mark))
             context.image(texture, in: Rect(x: 0, y: ((top - fitted.height) / 2).rounded(), width: fitted.width, height: fitted.height), fit: true)
         } else {
             context.symbol("star.fill", in: Rect(x: 0, y: (top - mark) / 2, width: mark, height: mark), color: palette.labelTertiary)
         }
         context.text(value, at: Point(x: mark + metrics.tv(16), y: ((top - value.size.height) / 2).rounded()), color: palette.label)
-        let votes = TextLayout(TraktCopy.detail(score), font: type.footnote, maxWidth: bounds.width, scale: scale)
+        let votes = TextLayout(TraktCopy.detail(score), font: type.footnote, maxWidth: bounds.width, scale: scale).blurred(coversScore && score.votes != nil)
         var y = top + metrics.tv(10)
         context.text(votes, at: Point(x: 0, y: y), color: palette.labelSecondary)
         y += votes.size.height + metrics.tv(16)
         if let distribution, hasDistribution {
             drawDistribution(distribution, in: Rect(x: 0, y: y, width: bounds.width, height: metrics.tv(48)), scale: scale, context: &context)
         }
+    }
+
+    /// Rotten Tomatoes' mark out of focus and the same for every score, since its fresh and rotten ones tell the score by themselves.
+    private func drawSoftTomato(in box: Rect, context: inout DrawContext) {
+        var tomato = Path()
+        tomato.ellipse(in: Rect(x: box.width * 0.12, y: box.height * 0.12, width: box.width * 0.76, height: box.height * 0.76))
+        tomato.fill()
+        context.shape(tomato, in: box, color: Color(hex: 0xFA320A), blur: box.height * 0.11)
     }
 
     /// The mark fitted into a square, keeping its own shape.
@@ -304,12 +322,22 @@ final class DiscoverScoreContent: View {
         let gap = Theme.current.metrics.tv(5)
         let barWidth = max((rect.width - gap * 9) / 10, 1)
         let peak = max(distribution.peakShare, 0.0001)
+        var softRest = Path(), softMode = Path()
         for index in 0..<10 {
             let share = distribution.share(of: index + 1)
             let height = max((rect.height * Float(share / peak)).rounded(), 2)
             let bar = Rect(x: rect.x + Float(index) * (barWidth + gap), y: rect.maxY - height, width: barWidth, height: height)
             let lit = index + 1 == distribution.mode
+            guard !coversVotes else {
+                var soft = lit ? softMode : softRest
+                soft.roundedRect(Rect(x: bar.x - rect.x, y: bar.y - rect.y, width: bar.width, height: bar.height), radius: min(barWidth / 2, 2))
+                soft.fill()
+                if lit { softMode = soft } else { softRest = soft }
+                continue
+            }
             context.fill(bar, radius: min(barWidth / 2, 2), color: lit ? palette.accent : palette.labelTertiary.withAlpha(0.45))
         }
+        context.shape(softRest, in: rect, color: palette.labelTertiary.withAlpha(0.45), blur: rect.height / 9)
+        context.shape(softMode, in: rect, color: palette.accent, blur: rect.height / 9)
     }
 }

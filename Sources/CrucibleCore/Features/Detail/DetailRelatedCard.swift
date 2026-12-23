@@ -17,9 +17,9 @@ package struct DetailRelatedCard: Equatable, Sendable {
     package init(item: PlexMetadata) {
         id = item.id
         let isEpisode = item.mediaType == "episode"
-        posterPath = isEpisode ? (item.grandparentThumb ?? item.posterPath) : (item.posterPath ?? item.grandparentThumb)
+        posterPath = isEpisode ? (item.grandparentThumb ?? item.visibleThumb) : (item.posterPath ?? item.grandparentThumb)
         posterURL = nil
-        title = item.title
+        title = item.visibleTitle
         isShow = item.mediaType == "show"
         if isShow, let count = item.childCount, count > 0 {
             subtitle = count == 1 ? String(localized: "1 season") : String(localized: "\(count) seasons")

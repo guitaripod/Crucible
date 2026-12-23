@@ -184,6 +184,13 @@ final class TVSeerrRequestViewController: TVSettingsScaffold {
         return state.availability == .available || state.availability == .partiallyAvailable
     }
 
+    /// What the title is about, left out while the viewer has it blurred, since the heading cannot blur a part of its words.
+    private var plainOverview: String? {
+        let subject = discovery.map { CoverSubject($0) } ?? item?.coverSubject
+        if let subject, CoverBook.shared.covers(subject.synopsisTopic, of: subject) { return nil }
+        return (state?.overview ?? discovery?.overview ?? item?.summary).flatMap { $0.isEmpty ? nil : $0 }
+    }
+
     private func render() {
         var bodyParts: [String] = []
         let year = state?.year ?? discovery?.year ?? item?.year
@@ -192,7 +199,7 @@ final class TVSeerrRequestViewController: TVSettingsScaffold {
         } else if let year {
             bodyParts.append(String(year))
         }
-        if let overview = state?.overview ?? discovery?.overview ?? item?.summary, !overview.isEmpty { bodyParts.append(overview) }
+        if let overview = plainOverview { bodyParts.append(overview) }
         heading.setBody(bodyParts.joined(separator: "\n\n"))
 
         var rows: [TVRowItem] = []

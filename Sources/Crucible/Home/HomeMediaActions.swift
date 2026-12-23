@@ -114,6 +114,8 @@ enum HomeMediaActions {
             marks.append(removalAction(for: item, in: bucket, api: api, navigation: navigation, didChange: didChange))
         }
 
+        marks.append(contentsOf: CoverMenu.elements(for: item))
+
         var goes = [UIMenuElement]()
         goes.append(UIAction(title: String(localized: "View Details"), image: UIImage(systemName: "info.circle")) { _ in
             openDetail(item, api: api, from: navigationLookup())

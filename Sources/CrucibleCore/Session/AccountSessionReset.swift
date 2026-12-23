@@ -43,6 +43,7 @@ package enum AccountSessionReset {
         resetServerBoundState(collaborators)
         RememberedServerAddress.forget(in: defaults)
         ServerBootstrap.clear()
+        ChoiceStore.shared.forgetAll()
         defaults.removeObject(forKey: sessionMachineKey)
     }
 

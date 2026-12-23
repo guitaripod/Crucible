@@ -59,6 +59,13 @@ extension PlayerScreen {
                 self.engageMatchContent(stream)
             }
         })
+        settingsObservers.append(center.addObserver(forName: .coversChanged, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, !self.closed, case .plex(_, let item, _) = self.source else { return }
+                self.transport.title = Self.line(for: item)
+                self.infoPanel?.update(self.infoContent)
+            }
+        })
         settingsObservers.append(center.addObserver(forName: PlayerTweakStore.tasteChanged, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, !self.closed, let player = self.player else { return }

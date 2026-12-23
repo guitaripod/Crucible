@@ -194,7 +194,7 @@ extension ShowDetailViewController {
             configuration = UISwipeActionsConfiguration(actions: [
                 destructive(String(localized: "Remove"), String(localized: "Remove Download")) { [weak self] in
                     guard let self else { return }
-                    DetailDownload.confirmRemoval(title: episode.title, ratingKey: key, from: self, sourceView: sourceView)
+                    DetailDownload.confirmRemoval(title: episode.visibleTitle, ratingKey: key, from: self, sourceView: sourceView)
                 },
             ])
         case .queued?, .waitingForWiFi?, .downloading?:

@@ -173,8 +173,8 @@ final class TVUpNextViewController: AVContentProposalViewController {
     private func announce() {
         let seconds = isCounting ? countdown : nil
         let text = stillWatching
-            ? UpNextText.stillWatchingAnnouncement(code: code, title: episode.title)
-            : UpNextText.announcement(code: code, title: episode.title, seconds: seconds, isEpisode: code != nil)
+            ? UpNextText.stillWatchingAnnouncement(code: code, title: episode.visibleTitle)
+            : UpNextText.announcement(code: code, title: episode.visibleTitle, seconds: seconds, isEpisode: code != nil)
         UIAccessibility.post(notification: .announcement, argument: text)
     }
 
@@ -190,7 +190,7 @@ final class TVUpNextViewController: AVContentProposalViewController {
         eyebrow.textColor = Theme.Color.accentText
 
         let title = UILabel()
-        title.text = episode.title
+        title.text = episode.visibleTitle
         title.font = Theme.Font.title3
         title.textColor = Theme.Color.onArt
         title.numberOfLines = 2

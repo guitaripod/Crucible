@@ -57,7 +57,7 @@ package struct HomeCardModel: Hashable, Sendable {
 
     private static func posterPath(for item: PlexMetadata) -> String? {
         switch item.mediaType {
-        case "episode": return item.grandparentThumb ?? item.thumb
+        case "episode": return item.grandparentThumb ?? item.visibleThumb
         case "season", "show": return item.thumb ?? item.parentThumb ?? item.grandparentThumb
         default: return item.thumb ?? item.grandparentThumb
         }
@@ -65,7 +65,7 @@ package struct HomeCardModel: Hashable, Sendable {
 
     private static func landscapePath(for item: PlexMetadata) -> String? {
         item.mediaType == "episode"
-            ? (item.thumb ?? item.grandparentArt ?? item.art)
+            ? (item.visibleThumb ?? item.grandparentArt ?? item.art)
             : (item.art ?? item.thumb)
     }
 

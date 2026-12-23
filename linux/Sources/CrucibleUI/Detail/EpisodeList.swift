@@ -364,7 +364,7 @@ final class EpisodeRowView: View {
         if let summary = item.summary, !summary.isEmpty {
             let compact = list?.isCompact == true
             lines.append((TextLayout(summary, font: compact ? theme.type.callout : theme.type.body, maxWidth: min(width, metrics.tv(1700)),
-                                     maxLines: compact ? 1 : 2, scale: scale),
+                                     maxLines: compact ? 1 : 2, scale: scale).blurred(item.coversSummary),
                           palette.labelSecondary, 0))
         }
         let total = lines.reduce(0) { $0 + $1.0.size.height + $1.2 }

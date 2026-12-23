@@ -358,7 +358,7 @@ final class DiscoveryCardContentView: UIView, UIContentView {
 
     private func applyScore(_ config: DiscoveryCardConfiguration) {
         scoreSlot.subviews.forEach { $0.removeFromSuperview() }
-        guard let text = DiscoveryCopy.rating(config.item.rating) else { return }
+        guard let text = config.item.visibleRating else { return }
         let pill = DiscoveryStyle.ratingPill(text)
         scoreSlot.addSubview(pill)
         pill.pinEdges(to: scoreSlot)
@@ -470,7 +470,7 @@ final class DiscoveryCardContentView: UIView, UIContentView {
     private static func spokenDescription(for config: DiscoveryCardConfiguration) -> String {
         var parts = [config.item.title]
         if let year = config.item.year { parts.append(String(year)) }
-        if let percent = percentOnTrakt(config.item.rating) { parts.append(percent) }
+        if let percent = spokenScore(of: config.item) { parts.append(percent) }
         if let badge = DiscoveryCopy.badge(config.availability) { parts.append(badge) }
         return parts.joined(separator: ", ")
     }

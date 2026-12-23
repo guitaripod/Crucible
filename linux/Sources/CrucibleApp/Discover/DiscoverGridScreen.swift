@@ -24,6 +24,7 @@ final class DiscoverGridScreen: ScreenView {
     private let skeleton = SkeletonGridView()
     private let state = StateView()
     private let availability: DiscoverAvailabilityLoader
+    private var coverWatch: CoverWatch?
     private let retryTitle = String(localized: "Retry", comment: "Button that tries loading the chart again")
 
     private var entries: [DiscoveryEntry] = []
@@ -69,6 +70,7 @@ final class DiscoverGridScreen: ScreenView {
             self.availability.load([item])
         }
         availability.onChange = { [weak self] in self?.updateCards() }
+        coverWatch = CoverWatch { [weak self] in self?.updateCards() }
     }
 
     override var preferredFocusView: View? {

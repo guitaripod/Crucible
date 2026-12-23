@@ -60,6 +60,7 @@ final class DiscoverySearchViewController: UICollectionViewController {
     private let filtersButton = UIButton(configuration: .plain())
     private let filtersDot = UIView()
     private var dataSource: DataSource!
+    private var coverWatch: CoverWatch?
     private lazy var availability = DiscoveryCardAvailabilityLoader(api: api)
     private var scope: DiscoverySearchScope = .both
     private var filters = DiscoveryFilters()
@@ -132,6 +133,7 @@ final class DiscoverySearchViewController: UICollectionViewController {
         configureFiltersButton()
         configureScopeChips()
         configureDataSource()
+        coverWatch = .redrawing { [weak self] in self?.dataSource }
         recents = loadRecentSearches()
         availability.onResolved = { [weak self] item in self?.availabilityDidResolve(item) }
         observeSeerrRequests()

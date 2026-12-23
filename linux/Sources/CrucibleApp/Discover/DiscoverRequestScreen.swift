@@ -306,17 +306,22 @@ final class DiscoverRequestScreen: SettingsScaffold {
 
     // MARK: - The panel
 
+    /// What the title is about, left out while the viewer has it blurred, since the panel cannot blur a part of its words.
+    private var plainOverview: String? {
+        guard !CoverBook.shared.covers(.synopses, of: CoverSubject(item)) else { return nil }
+        return (state?.overview ?? item.overview)?.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     private func renderPanel() {
         let year = state?.year ?? item.year
         let subtitle = [item.kind.singularTitle, year.map(String.init)].compactMap { $0 }.joined(separator: " · ")
-        let overview = (state?.overview ?? item.overview)?.trimmingCharacters(in: .whitespacesAndNewlines)
         let notice: String? = switch SeerrAccount.shared.status {
         case .disconnected: SeerrCopy.notConnectedMessage
         case .needsReconnect: SeerrCopy.needsReconnect
         case .restricted: SeerrCopy.restricted
         default: nil
         }
-        let body = [notice, overview].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: "\n\n")
+        let body = [notice, plainOverview].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: "\n\n")
         panel.content = .init(symbol: "plus.circle", title: state?.title ?? item.title, subtitle: subtitle,
                               status: availabilityText, statusColor: availabilityColor,
                               body: body.isEmpty ? nil : body)

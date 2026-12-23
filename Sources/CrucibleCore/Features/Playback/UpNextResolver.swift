@@ -49,11 +49,11 @@ package struct UpNextOffer: Sendable {
             seasonRatingKey: seasonRatingKey.isEmpty ? nil : seasonRatingKey,
             resumePosition: offline?.resumeSecs ?? 0,
             metadata: PlaybackMetadata(
-                title: episode.title,
+                title: episode.visibleTitle,
                 showName: episode.grandparentTitle,
                 seasonNumber: episode.parentIndex,
                 episodeNumber: episode.index,
-                posterPath: episode.grandparentThumb ?? episode.thumb,
+                posterPath: episode.grandparentThumb ?? episode.plainThumb,
                 duration: episode.durationSecs,
                 showPosterPath: episode.grandparentThumb,
                 librarySectionID: episode.librarySectionID

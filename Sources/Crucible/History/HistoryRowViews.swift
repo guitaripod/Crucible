@@ -17,6 +17,8 @@ struct HistoryRowConfiguration: UIContentConfiguration {
     var meta: String?
     var isBusy: Bool
     var userRating: UserRating?
+    /// The viewer has their stars blurred, so the button only says there is a rating.
+    var coversRating = false
     var rateIdentifier: String?
     var onPlay: () -> Void
     var onRate: (UIView) -> Void
@@ -145,7 +147,7 @@ final class HistoryRowContentView: UIView, UIContentView {
         star.image = image
         rateButton.configuration = star
         rateButton.accessibilityIdentifier = config.rateIdentifier
-        rateButton.accessibilityLabel = "\(UserRatingCopy.accessibilityLabel(for: config.userRating)), \(config.title)"
+        rateButton.accessibilityLabel = "\(UserRatingCopy.accessibilityLabel(for: config.userRating, isCovered: config.coversRating && config.userRating != nil)), \(config.title)"
         loadPoster(path: config.posterPath)
     }
 

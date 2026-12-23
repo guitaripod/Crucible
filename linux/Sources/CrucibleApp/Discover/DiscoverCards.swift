@@ -53,6 +53,7 @@ enum DiscoverCards {
     static func card(for item: DiscoveryItem, availability: DiscoveryAvailability) -> CardItem {
         let badge = DiscoveryCopy.badge(availability)
         let requestable = isRequestable(availability)
+        let score = item.visibleRating
         var card = CardItem(
             id: item.id,
             artwork: DiscoverArt.poster(item),
@@ -60,11 +61,12 @@ enum DiscoverCards {
             subtitle: item.metaLine,
             isDimmed: isDimmed(availability),
             placeholderSymbol: item.kind == .movie ? "film" : "tv",
-            score: DiscoveryCopy.rating(item.rating),
+            score: score?.text,
             availability: badge,
             availabilityTone: tone(availability),
             spokenExtra: join([requestable ? SeerrCopy.request : nil, badge])
         )
+        card.coversScore = score?.isCovered ?? false
         card.primarySymbol = requestable ? "plus" : availability.isOnServer ? "play.fill" : DiscoverActions.requestSymbol(availability)
         card.primaryName = requestable ? SeerrCopy.request : availability.isOnServer ? nil : DiscoverActions.requestTitle(availability)
         card.canToggleWatched = false

@@ -58,16 +58,20 @@ package struct UserRating: Hashable, Sendable {
 package enum UserRatingCopy {
     package static let title = String(localized: "Your Rating", comment: "Title of the control and the Details row for the viewer's own star rating")
     package static let rate = String(localized: "Rate", comment: "Button label that opens the star rating control")
+    package static let rated = String(localized: "Rated by You", comment: "Rating button label when the viewer has rated the title and has their stars blurred")
     package static let clear = String(localized: "Clear Rating", comment: "Button that removes the viewer's star rating")
 
-    package static func accessibilityLabel(for rating: UserRating?) -> String {
+    package static func accessibilityLabel(for rating: UserRating?, isCovered: Bool = false) -> String {
         guard let rating else { return rate }
+        if isCovered { return CoverCopy.spokenStars }
         return String(localized: "Your rating, \(rating.spokenText)", comment: "Accessibility label of the rating button when the viewer has rated the title")
     }
 
-    /// The label of the rating button where the button names its state instead of showing stars: Rate, or Your Rating: 4.5.
-    package static func actionTitle(for rating: UserRating?) -> String {
+    /// The label of the rating button where the button names its state instead of showing stars: Rate, or Your Rating: 4.5,
+    /// or that there is one while the viewer's stars are covered.
+    package static func actionTitle(for rating: UserRating?, isCovered: Bool = false) -> String {
         guard let rating else { return rate }
+        if isCovered { return rated }
         return String(localized: "Your Rating: \(rating.text)", comment: "Rating button label on a detail screen when the viewer has rated the title, e.g. Your Rating: 4.5")
     }
 

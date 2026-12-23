@@ -30,6 +30,7 @@ class LibraryGridViewController: UIViewController {
     private let scrubber = AlphabetScrubberView()
     private var showsIndex = false
     private var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
+    private var coverWatch: CoverWatch?
 
     private var downloadObserver: UUID?
     private var serverState: ServerStateFollower?
@@ -108,6 +109,7 @@ class LibraryGridViewController: UIViewController {
         setupCollectionView()
         setupScrubber()
         configureDataSource()
+        coverWatch = .redrawing { [weak self] in self?.dataSource }
         collectionView.collectionViewLayout = makeLayout()
         applySnapshot()
         model.loadGenres()
@@ -816,6 +818,7 @@ class LibraryGridViewController: UIViewController {
             default: goes.append(element)
             }
         }
+        marks.append(contentsOf: CoverMenu.elements(for: item))
         var saves = [UIMenuElement]()
         if let watchlist = WatchlistMenu.element(for: item, api: api, host: self) {
             saves.append(watchlist)

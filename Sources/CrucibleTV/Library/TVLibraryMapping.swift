@@ -1,4 +1,5 @@
 import CrucibleCore
+import CrucibleDesign
 import UIKit
 
 extension TVCardItem {
@@ -99,8 +100,8 @@ final class TVLibraryItemActions {
         let menu = UIMenu(libraryActions: actions) { [weak self] action in
             self?.perform(action, on: item, isRecent: isRecent)
         }
-        guard let share = TVShareActions.element(for: item, api: env.api, host: presenter) else { return menu }
-        return menu.replacingChildren(menu.children + [share])
+        let share = TVShareActions.element(for: item, api: env.api, host: presenter).map { [$0] } ?? []
+        return menu.replacingChildren(menu.children + CoverMenu.elements(for: item) + share)
     }
 
     private func perform(_ action: LibraryItemAction, on item: PlexMetadata, isRecent: Bool) {

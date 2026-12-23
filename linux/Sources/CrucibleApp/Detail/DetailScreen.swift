@@ -37,6 +37,16 @@ class DetailScreen: ScreenView {
     /// The rows of panels the board made wrap, which scroll sideways again on one column.
     private var panelsOnBoard: [ObjectIdentifier: PanelShelfView] = [:]
 
+    private var coverWatch: CoverWatch?
+
+    /// The title as the viewer's covers know it, once the page knows the title.
+    var coverSubject: CoverSubject? { nil }
+    /// What the title's synopsis is, for the covers: an episode has rules of its own.
+    var synopsisTopic: CoverTopic { .synopses }
+
+    /// What the viewer has blurred changed: the page draws itself again.
+    func coversDidChange() {}
+
     /// What the page is on a wide window's board (`DetailBoard`); nil keeps it one column at every size.
     var boardPage: DetailBoard.Page? { nil }
     /// How many seasons a show lists, which decides whether they take a column of their own.
@@ -82,6 +92,11 @@ class DetailScreen: ScreenView {
             self.rootView?.contentScrolled(offset: offset)
         }
         synopsis.onMore = { [weak self] in self?.presentSynopsis() }
+        synopsis.revealTitle = CoverCopy.openSynopsis
+        synopsis.coveredName = CoverCopy.spokenSynopsis
+        synopsis.onReveal = { [weak self] in self?.reveal(.synopsis) }
+        hero.onReveal = { [weak self] in self?.reveal($0) }
+        coverWatch = CoverWatch { [weak self] in self?.coversDidChange() }
         community.onConnected = { [weak self] in self?.reload() }
         state.isHidden = true
         if let placeholder {
@@ -92,6 +107,12 @@ class DetailScreen: ScreenView {
         } else {
             showLoading()
         }
+    }
+
+    /// Shows the scores or the synopsis the viewer clicked, until the app closes.
+    private func reveal(_ cover: HeroInfoView.Cover) {
+        guard let coverSubject else { return }
+        CoverBook.shared.open(cover == .ratings ? .scores : synopsisTopic, of: coverSubject)
     }
 
     override var preferredFocusView: View? { !skeleton.isHidden ? skeleton : state.isHidden ? actions : state }
@@ -151,7 +172,7 @@ class DetailScreen: ScreenView {
     /// Puts the loaded page on screen: hero, a backdrop from anywhere (Plex's server or the web), synopsis, actions, then
     /// `sections`; a nil backdrop leaves the canvas. `slots` names the board slot of each section, for a page that stands
     /// in columns on a wide window; without them the page is one column at every size.
-    func present(hero info: HeroInfo, remoteArtwork: ArtworkSource?, synopsis text: String?, synopsisTitle: String,
+    func present(hero info: HeroInfo, remoteArtwork: ArtworkSource?, synopsis text: CoverableText?, synopsisTitle: String,
                  actions list: [DetailAction], sections: [View], slots: [DetailBoard.Slot]? = nil) {
         hasContent = true
         let stateHadFocus = state.containsFocus
@@ -160,8 +181,8 @@ class DetailScreen: ScreenView {
         if let remoteArtwork { backdrop.show(remoteArtwork, immediate: true) }
         self.synopsisTitle = synopsisTitle
         actions.setActions(list)
-        hasSynopsis = !(text ?? "").isEmpty
-        if let text, hasSynopsis { synopsis.text = text }
+        hasSynopsis = text?.text.isEmpty == false
+        if let text, hasSynopsis { synopsis.show(text.text, covered: text.isCovered) }
         bodySections = sections
         bodySlots = slots.flatMap { $0.count == sections.count ? $0 : nil }
         arrange()
@@ -173,7 +194,7 @@ class DetailScreen: ScreenView {
     }
 
     /// Puts the loaded page on screen with the server's artwork behind it.
-    func present(hero info: HeroInfo, artwork: DetailArtwork, synopsis text: String?, synopsisTitle: String, actions list: [DetailAction],
+    func present(hero info: HeroInfo, artwork: DetailArtwork, synopsis text: CoverableText?, synopsisTitle: String, actions list: [DetailAction],
                  sections: [View], slots: [DetailBoard.Slot]? = nil) {
         present(hero: info, remoteArtwork: artwork.path.map { .path($0, artwork.isBackdrop ? .backdrop : .poster) },
                 synopsis: text, synopsisTitle: synopsisTitle, actions: list, sections: sections, slots: slots)
@@ -586,8 +607,8 @@ enum DetailMapping {
     /// dots in the appearance's colour.
     static func rating(_ rating: DetailRating) -> HeroRating {
         switch rating.mark {
-        case .none: return HeroRating(mark: nil, text: rating.text, spoken: rating.spoken)
-        case .star: return HeroRating(mark: .star, text: rating.text, spoken: rating.spoken)
+        case .none: return HeroRating(mark: nil, text: rating.text, spoken: rating.spoken, isCovered: rating.isCovered)
+        case .star: return HeroRating(mark: .star, text: rating.text, spoken: rating.spoken, isCovered: rating.isCovered)
         case .score(let score):
             let mark: HeroRating.Mark
             switch score.source {
@@ -599,7 +620,7 @@ enum DetailMapping {
             case .letterboxd: mark = .brand(Theme.current.palette.appearance == .dark ? "letterboxd-dark" : "letterboxd-light", isWordmark: false)
             case .myAnimeList: mark = .brand("myanimelist", isWordmark: true)
             }
-            return HeroRating(mark: mark, text: rating.text, spoken: rating.spoken)
+            return HeroRating(mark: mark, text: rating.text, spoken: rating.spoken, isCovered: rating.isCovered)
         }
     }
 

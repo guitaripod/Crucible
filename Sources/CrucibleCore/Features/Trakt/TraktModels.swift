@@ -194,6 +194,13 @@ package struct TraktScore: Hashable, Sendable {
     package let value: Double
     package let votes: Int?
     package let link: URL?
+
+    package init(source: Source, value: Double, votes: Int?, link: URL?) {
+        self.source = source
+        self.value = value
+        self.votes = votes
+        self.link = link
+    }
 }
 
 /// Every score Trakt knows for a title (`/…/ratings?extended=all`).

@@ -610,8 +610,8 @@ final class PlayerCoordinator: NSObject {
             content: UpNextOverlayView.Content(
                 seasonNumber: next.parentIndex,
                 episodeNumber: next.index,
-                episodeTitle: next.title,
-                thumbPath: next.thumb,
+                episodeTitle: next.visibleTitle,
+                thumbPath: next.visibleThumb,
                 autoplays: offer.autoplays,
                 asksStillWatching: asksStillWatching,
                 hasCredits: offer.reason == .credits
@@ -813,7 +813,7 @@ final class PlayerCoordinator: NSObject {
     /// The episode about to play as the advance card names it: its code and title.
     private static func indicatorTitle(for offer: UpNextOffer) -> String {
         let code = Formatters.episodeCode(offer.episode.parentIndex, offer.episode.index)
-        return [code, offer.episode.title].compactMap { $0 }.joined(separator: " · ")
+        return [code, offer.episode.visibleTitle].compactMap { $0 }.joined(separator: " · ")
     }
 
     /// Gives up on an advance that never reached the screen. The item before has already stopped, so all that is left on screen

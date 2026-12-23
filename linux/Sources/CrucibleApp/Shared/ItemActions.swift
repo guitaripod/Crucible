@@ -94,10 +94,11 @@ enum ItemActions {
         items.append(.init(id: "copy", title: String(localized: "Copy Title"), symbol: "doc.on.doc"))
         let origin = ShareLinks.origin(of: media)
         if origin != nil { items.append(ShareLinks.item) }
+        items += CoverMenu.cardItems(for: media)
         items += extras.map(\.item)
         let frame = window.focusedView?.frameInWindow ?? view.frameInWindow
         let anchor = Rect(x: point.map { $0.x } ?? frame.minX, y: point.map { $0.y } ?? frame.maxY, width: 1, height: 1)
-        let menu = MenuView(title: media.title, items: items, anchor: anchor)
+        let menu = MenuView(title: media.visibleTitle, items: items, anchor: anchor)
         menu.onSelect = { [weak view] item in
             guard let view else { return }
             switch item.id {
@@ -129,12 +130,13 @@ enum ItemActions {
             case "manage":
                 ManageTools.presentItemMenu(for: media, api: api, host: view, anchor: anchor, reload: afterChange)
             case "copy":
-                window.copy(media.title)
+                window.copy(media.visibleTitle)
             case ShareLinks.item.id:
                 if let origin { ShareLinks.copy(origin, api: api, from: view) }
             case "window":
                 view.rootView?.onNewWindow?(DeepLink.item(ratingKey: media.id, mediaType: media.mediaType).url)
             default:
+                guard !CoverMenu.chooseOnCard(item.id, for: media.coverSubject, isShow: media.mediaType != "movie", anchor: anchor, in: window) else { return }
                 extras.first { $0.item.id == item.id }?.run()
             }
         }

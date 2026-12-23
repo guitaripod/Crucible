@@ -94,6 +94,12 @@ final class TVMediaDetailViewController: TVDetailViewController, TVPlaybackOrigi
 
     override var communityKey: String? { ratingKey }
 
+    override var coverSubject: CoverSubject? { model?.item.coverSubject }
+
+    override func coversChanged() {
+        easeIn { self.rebuild() }
+    }
+
     override var fightCard: FightCardSheet? {
         guard let card, !card.bouts.isEmpty else { return nil }
         return card
@@ -439,8 +445,8 @@ final class TVMediaDetailViewController: TVDetailViewController, TVPlaybackOrigi
         return TVDetailContent(
             artwork: model.heroArtwork,
             header: TVDetailMapping.heroInfo(model.heroInfo(trakt: scores), progress: model.hasProgress ? model.progress.fraction : nil),
-            synopsis: model.hasSummary ? item.summary.map { fightCard == nil ? $0 : SportsCardFormat.synopsis($0) } : nil,
-            synopsisTitle: item.title,
+            synopsis: model.hasSummary ? synopsis(of: item) : nil,
+            synopsisTitle: item.visibleTitle,
             actions: actions(for: model),
             episodesHeader: listsSeason ? season.header(of: model) : nil,
             episodes: listsSeason ? season.cards(of: model) : [],
@@ -451,6 +457,12 @@ final class TVMediaDetailViewController: TVDetailViewController, TVPlaybackOrigi
             related: currentRelatedCards(),
             facts: facts
         )
+    }
+
+    /// What the title is about, without the card a fight night's own section lists, out of focus while the viewer has it blurred.
+    private func synopsis(of item: PlexMetadata) -> CoverableText? {
+        let subject = item.coverSubject
+        return CoverableText(item.summary.map { fightCard == nil ? $0 : SportsCardFormat.synopsis($0) }, isCovered: CoverBook.shared.covers(subject.synopsisTopic, of: subject))
     }
 
     private func actions(for model: MovieDetailModel) -> [TVDetailAction] {
@@ -474,6 +486,7 @@ final class TVMediaDetailViewController: TVDetailViewController, TVPlaybackOrigi
                 handler: { [weak self] in self?.play(startingAt: 0) }
             ))
         }
+        TVDetailAction.uncover(coverSubject).map { actions.append($0) }
         actions.append(TVDetailAction(
             kind: .watched,
             title: model.watchedToggleTitle,
@@ -481,14 +494,15 @@ final class TVMediaDetailViewController: TVDetailViewController, TVPlaybackOrigi
             handler: { [weak self] in self?.markWatched(!item.isWatched, ratingKey: item.id) }
         ))
         let current = rating.shown(served: model.userRating)
+        let coversRating = CoverBook.shared.covers(.stars, of: item.coverSubject)
         actions.append(TVDetailAction(
             kind: .rate,
-            title: UserRatingCopy.actionTitle(for: current),
+            title: UserRatingCopy.actionTitle(for: current, isCovered: coversRating),
             symbol: current == nil ? "star" : "star.fill",
-            accessibilityLabel: UserRatingCopy.accessibilityLabel(for: current),
+            accessibilityLabel: UserRatingCopy.accessibilityLabel(for: current, isCovered: coversRating),
             handler: { [weak self] in
                 guard let self else { return }
-                presentRating(title: item.title, rating: current) { self.rating.save($0) }
+                presentRating(title: item.visibleTitle, rating: current) { self.rating.save($0) }
             }
         ))
         if SharedTitles.isAvailable, let origin = WatchCardOrigin(item: item) {
@@ -571,6 +585,7 @@ final class TVMediaDetailViewController: TVDetailViewController, TVPlaybackOrigi
                 TVNavigation.push(TVTitleRulesViewController(ratingKey: owner.ratingKey, name: owner.name, isShow: owner.isShow), from: self)
             }))
         }
+        if ["movie", "episode"].contains(item.mediaType) { actions.append(.covers(item.coverSubject, isShow: model.isEpisode)) }
         actions.append(TVIncompatibleAction.button(for: item, env: env, host: self, reload: { [weak self] in self?.reload() }))
         if let manage = TVManageMenus.itemMenu(for: item, env: env, host: self, leavesScreenWhenDeleted: true, reload: { [weak self] in self?.reload() }) {
             actions.append(TVDetailAction(kind: .manage, title: ManageCopy.menuTitle, symbol: "wrench.and.screwdriver", menu: manage))

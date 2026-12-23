@@ -32,6 +32,7 @@ final class FolderBrowserViewController: UICollectionViewController {
     private let source: LibraryFolderListing.Source
     private let folderTitle: String?
     private var dataSource: UICollectionViewDiffableDataSource<SectionKind, Item>!
+    private var coverWatch: CoverWatch?
     private var listing: LibraryFolderListing?
     private lazy var artworkShape = ArtworkShapeTracker { [weak self] in
         (self?.listing?.media ?? []).map { item in
@@ -63,6 +64,7 @@ final class FolderBrowserViewController: UICollectionViewController {
         collectionView.backgroundColor = Theme.Color.canvas
         collectionView.allowsKeyboardFocus()
         configureDataSource()
+        coverWatch = .redrawing { [weak self] in self?.dataSource }
         collectionView.collectionViewLayout = createLayout()
         collectionView.refreshControl = UIRefreshControl(frame: .zero, primaryAction: UIAction { [weak self] _ in self?.loadData() })
         serverState = ServerStateFollower(every: .seconds(5), matching: { $0.everything || !$0.sectionIDs.isEmpty }, isOnScreen: { [weak self] in
@@ -255,7 +257,7 @@ final class FolderBrowserViewController: UICollectionViewController {
                     })
                 }
                 goes.append(contentsOf: ShareActions.elements(WatchCardOrigin(item: media), api: api, host: self))
-                return MenuSections.menu([plays, saves, goes]).addingNewWindow(for: media)
+                return MenuSections.menu([plays, saves, CoverMenu.elements(for: media), goes]).addingNewWindow(for: media)
             })
         }
     }

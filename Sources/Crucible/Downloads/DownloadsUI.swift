@@ -83,7 +83,7 @@ enum OfflinePlayback {
             return nil
         }
         let meta = PlayerCoordinator.Metadata(
-            title: item.title,
+            title: item.visibleTitle,
             showName: item.showTitle,
             seasonNumber: item.seasonNumber,
             episodeNumber: item.episodeNumber,

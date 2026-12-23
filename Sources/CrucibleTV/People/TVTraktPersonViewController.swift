@@ -315,7 +315,7 @@ final class TVTraktPersonViewController: TVScreenViewController {
         card.badgeText = DiscoveryCopy.badge(displayed)
         card.badgeTint = answer.isOnServer ? .gold : .trakt
         card.badgeTrailing = true
-        card.ratingText = DiscoveryCopy.rating(item.rating)
+        card.rating = item.visibleRating
         return card
     }
 

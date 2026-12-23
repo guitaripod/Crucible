@@ -13,6 +13,12 @@ public enum ArtworkKind: Sendable {
 @MainActor
 public protocol ArtworkPipeline: AnyObject {
     func url(path: String, kind: ArtworkKind, pixelWidth: Int) -> URL?
+    /// Whether the picture at `path` is to be shown past recognition.
+    func isCovered(path: String) -> Bool
+}
+
+extension ArtworkPipeline {
+    public func isCovered(path: String) -> Bool { false }
 }
 
 @MainActor
@@ -30,7 +36,7 @@ public enum ArtworkSource: Hashable, Sendable {
         switch self {
         case .path(let path, let kind):
             guard let url = Artwork.pipeline?.url(path: path, kind: kind, pixelWidth: pixelWidth) else { return nil }
-            return ImageRequest(url: url, pixelWidth: pixelWidth, pixelHeight: pixelHeight)
+            return ImageRequest(url: url, pixelWidth: pixelWidth, pixelHeight: pixelHeight, isBlurred: Artwork.pipeline?.isCovered(path: path) ?? false)
         case .url(let url):
             return ImageRequest(url: url, pixelWidth: pixelWidth, pixelHeight: pixelHeight)
         }

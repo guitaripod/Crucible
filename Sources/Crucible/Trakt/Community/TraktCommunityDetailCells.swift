@@ -13,7 +13,23 @@ struct TraktPulseConfiguration: UIContentConfiguration {
     /// The viewer's own rating, marked over its bar.
     var mine: UserRating?
     var animatesBars = true
+    /// Whether the score or the votes are blurred, and are nobody's then.
+    var coversScore = false
+    var coversVotes = false
     var onWatching: (() -> Void)?
+    /// Shows the blurred score and votes.
+    var onReveal: (() -> Void)?
+
+    /// A community as the viewer may see it, what they have blurred standing out of focus.
+    init(_ covered: CoveredCommunity?, mine: UserRating? = nil) {
+        score = covered?.snapshot.score
+        distribution = covered?.snapshot.distribution
+        stats = covered?.snapshot.stats
+        watching = covered?.snapshot.watching ?? []
+        coversScore = covered?.coversScore ?? false
+        coversVotes = covered?.coversVotes ?? false
+        self.mine = coversVotes ? nil : mine
+    }
 
     func makeContentView() -> UIView & UIContentView { TraktPulseContentView(configuration: self) }
     func updated(for state: UIConfigurationState) -> TraktPulseConfiguration { self }
@@ -32,6 +48,8 @@ final class TraktPulseContentView: UIView, UIContentView {
     private let tiles = UIStackView()
     private let live = TraktLivePill()
     private let scoreBlock = UIStackView()
+    private lazy var coverableScore = CoverableView(scoreBlock, sigma: SoftFocus.sigma(for: Theme.Font.title1))
+    private lazy var coverableVotes = CoverableView(histogram)
 
     init(configuration: TraktPulseConfiguration) {
         self.configuration = configuration
@@ -62,7 +80,11 @@ final class TraktPulseContentView: UIView, UIContentView {
         scoreBlock.setContentHuggingPriority(.required, for: .horizontal)
         scoreBlock.setContentCompressionResistancePriority(.required, for: .horizontal)
 
-        let top = UIStackView(arrangedSubviews: [scoreBlock, histogram])
+        coverableScore.setContentHuggingPriority(.required, for: .horizontal)
+        for view in [coverableScore, coverableVotes] {
+            view.onOpen = { [weak self] in (self?.configuration as? TraktPulseConfiguration)?.onReveal?() }
+        }
+        let top = UIStackView(arrangedSubviews: [coverableScore, coverableVotes])
         top.spacing = Theme.Space.l
         top.alignment = .bottom
 
@@ -102,16 +124,18 @@ final class TraktPulseContentView: UIView, UIContentView {
 
     private func apply() {
         guard let config = configuration as? TraktPulseConfiguration else { return }
-        scoreBlock.isHidden = config.score == nil
+        coverableScore.isHidden = config.score == nil
         if let score = config.score {
             scoreLabel.text = TraktCopy.value(score)
             votesLabel.text = TraktCopy.detail(score)
             scoreBlock.isAccessibilityElement = true
             scoreBlock.accessibilityLabel = TraktCopy.accessibilityLabel(score)
         }
-        histogram.isHidden = config.distribution == nil
-        if let distribution = config.distribution { histogram.show(distribution, animated: config.animatesBars) }
+        coverableVotes.isHidden = config.distribution == nil
+        if let distribution = config.distribution { histogram.show(distribution, animated: config.animatesBars && !config.coversVotes) }
         histogram.mark(config.mine?.halfStars)
+        coverableScore.cover(config.coversScore ? CoverCopy.cover(.scores) : nil)
+        coverableVotes.cover(config.coversVotes ? CoverCopy.cover(.votes) : nil)
 
         tiles.arrangedSubviews.forEach { $0.removeFromSuperview() }
         if let stats = config.stats {
@@ -239,8 +263,11 @@ final class TraktLivePill: UIControl {
 struct TraktSentimentsConfiguration: UIContentConfiguration {
     var sentiments: TraktSentiments
     var isLocked: Bool
+    /// What people say is blurred, and `sentiments` are nobody's then.
+    var isCovered = false
     var onAspect: ((TraktSentiments.Aspect) -> Void)?
     var onUnlock: (() -> Void)?
+    var onReveal: (() -> Void)?
 
     func makeContentView() -> UIView & UIContentView { TraktSentimentsContentView(configuration: self) }
     func updated(for state: UIConfigurationState) -> TraktSentimentsConfiguration { self }
@@ -253,6 +280,7 @@ final class TraktSentimentsContentView: UIView, UIContentView {
 
     private let card = TraktCardBackground()
     private let groups = UIStackView()
+    private lazy var coverableGroups = CoverableView(groups, sigma: SoftFocus.sigma(for: Theme.Font.headline))
     private let footnote = UILabel()
     private let veil = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterial))
     private let unlockButton = UIButton(configuration: .plain())
@@ -283,12 +311,13 @@ final class TraktSentimentsContentView: UIView, UIContentView {
 
         groups.axis = .vertical
         groups.spacing = Theme.Space.s
+        coverableGroups.onOpen = { [weak self] in (self?.configuration as? TraktSentimentsConfiguration)?.onReveal?() }
         footnote.font = Theme.Font.caption1Regular
         footnote.textColor = Theme.Color.labelTertiary
         footnote.adjustsFontForContentSizeCategory = true
         footnote.numberOfLines = 0
 
-        let stack = UIStackView(arrangedSubviews: [header, groups, footnote])
+        let stack = UIStackView(arrangedSubviews: [header, coverableGroups, footnote])
         stack.axis = .vertical
         stack.spacing = Theme.Space.s
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -352,6 +381,7 @@ final class TraktSentimentsContentView: UIView, UIContentView {
         veil.isHidden = !config.isLocked
         groups.accessibilityElementsHidden = config.isLocked
         footnote.text = TraktCommunityCopy.sentimentSource(config.sentiments.commentCount)
+        defer { coverableGroups.cover(config.isCovered && !config.isLocked ? CoverCopy.cover(.sentiments) : nil) }
         let words = (config.sentiments.good + config.sentiments.bad).map(TraktSentimentsTranslation.text)
         if let shown, shown.sentiments == config.sentiments, shown.isLocked == config.isLocked, shown.words == words { return }
         shown = (config.sentiments, config.isLocked, words)

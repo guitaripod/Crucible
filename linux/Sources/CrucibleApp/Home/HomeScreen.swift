@@ -60,10 +60,19 @@ final class HomeScreen: ScreenView {
     private static let surpriseID = "home.surprise"
     private static let watchID = "home.watch"
 
+    private var coverWatch: CoverWatch?
+    /// The title the hero shows, whose blurred synopsis a click on it shows, and the row it came from.
+    private var featured: (media: PlexMetadata, bucket: HomeBucket)?
+
     init(payload: LaunchPayload) {
         self.payload = payload
         feed = HomeFeed(api: payload.api)
         super.init()
+        hero.onReveal = { [weak self] _ in
+            guard let media = self?.featured?.media else { return }
+            CoverBook.shared.open(media.mediaType == "episode" ? .episodeSynopses : .synopses, of: media.coverSubject)
+        }
+        coverWatch = CoverWatch { [weak self] in self?.coversChanged() }
         [backdrop, hero, page, topEdge, state].forEach(addSubview)
         for shelf in skeleton { shelf.count = 4 }
         state.isHidden = true
@@ -239,6 +248,13 @@ final class HomeScreen: ScreenView {
         state.isHidden = false
         page.isHidden = true
         state.show(.error(title: copy.title, message: copy.message, retryTitle: String(localized: "Retry"), retry: { [weak self] in self?.retry() }))
+    }
+
+    /// Draws the cards and the title above them again with what the viewer has blurred by now.
+    private func coversChanged() {
+        render()
+        guard !feed.isEmpty, let featured else { return }
+        feature(featured.media, bucket: featured.bucket, animated: false)
     }
 
     private func homeSettingsChanged() {
@@ -460,8 +476,12 @@ final class HomeScreen: ScreenView {
     private func feature(_ media: PlexMetadata, bucket: HomeBucket, animated: Bool) {
         let continuing = bucket == .continueWatching || (bucket == .hero && feed.arrangement.heroIsContinue)
         let model = feed.heroModel(for: media, bucket: bucket, continuing: continuing)
-        hero.configure(HeroInfo(eyebrow: model.eyebrow, title: model.title, metaParts: model.metaParts, badges: model.badges,
-                                synopsis: media.summary, progress: model.progress), animated: animated)
+        let synopsis = media.visibleSynopsis
+        var info = HeroInfo(eyebrow: model.eyebrow, title: model.title, metaParts: model.metaParts, badges: model.badges,
+                            synopsis: synopsis?.text, progress: model.progress)
+        info.coversSynopsis = synopsis?.isCovered ?? false
+        featured = (media, bucket)
+        hero.configure(info, animated: animated)
         backdrop.show(model.backdropPath.map { .path($0, .backdrop) }, immediate: !animated)
     }
 
@@ -726,6 +746,8 @@ final class HomeSeeAllScreen: ScreenView {
         self?.applyArtworkShape()
     }
 
+    private var coverWatch: CoverWatch?
+
     init(api: APIClient, bucket: HomeBucket, title: String, items: @escaping () -> [PlexMetadata], onChange: @escaping () -> Void) {
         self.api = api
         self.bucket = bucket
@@ -752,6 +774,7 @@ final class HomeSeeAllScreen: ScreenView {
                 self?.refresh()
             }
         }
+        coverWatch = CoverWatch { [weak self] in self?.refresh() }
         refresh()
     }
 

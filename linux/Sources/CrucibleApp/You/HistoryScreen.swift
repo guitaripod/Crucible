@@ -33,10 +33,13 @@ final class HistoryScreen: ScreenView {
     private var days: [View] = []
     private var packedWidth: Float = 0
 
+    private var coverWatch: CoverWatch?
+
     init(api: APIClient) {
         self.api = api
         feed = HistoryFeed(api: api)
         super.init()
+        coverWatch = CoverWatch { [weak self] in self?.render() }
         [page, state].forEach(addSubview)
         page.onScroll = { [weak self] offset in self?.rootView?.contentScrolled(offset: offset) }
         chips.onSelect = { [weak self] chip in self?.chipPressed(chip.id) }

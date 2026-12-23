@@ -26,6 +26,7 @@ final class DownloadsViewController: UICollectionViewController {
 
     private let api: APIClient
     private var dataSource: UICollectionViewDiffableDataSource<SectionID, Row>!
+    private var coverWatch: CoverWatch?
     private var observerToken: UUID?
     private var pendingSnapshot = false
     private lazy var multiSelect = MultiSelectController(collectionView: collectionView, host: self)
@@ -74,6 +75,7 @@ final class DownloadsViewController: UICollectionViewController {
         view.backgroundColor = Theme.Color.canvas
         collectionView.collectionViewLayout = makeLayout()
         configureDataSource()
+        coverWatch = .redrawing { [weak self] in self?.dataSource }
         configureMultiSelect()
         VerticalBar.observe(self) { (controller: DownloadsViewController) in
             controller.updateNavItems(hasItems: !DownloadManager.shared.items.isEmpty)

@@ -7,6 +7,7 @@ final class DownloadedShowViewController: UICollectionViewController {
     private let api: APIClient
     private let groupKey: String
     private var dataSource: UICollectionViewDiffableDataSource<Int, String>!
+    private var coverWatch: CoverWatch?
     private var observerToken: UUID?
     private var pendingSnapshot = false
     private var playerCoordinator: PlayerCoordinator?
@@ -35,6 +36,7 @@ final class DownloadedShowViewController: UICollectionViewController {
         view.backgroundColor = Theme.Color.canvas
         collectionView.collectionViewLayout = makeLayout()
         configureDataSource()
+        coverWatch = .redrawing { [weak self] in self?.dataSource }
     }
 
     override func viewIsAppearing(_ animated: Bool) {

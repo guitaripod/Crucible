@@ -18,6 +18,8 @@ struct TraktCommentConfiguration: UIContentConfiguration {
     var style: Style
     var isMine = false
     var isRevealed = false
+    /// Whether the viewer has every comment on this one's title blurred.
+    var areCommentsCovered = false
     var isLiked = false
     var summary: TraktReactionSummary?
     var mine: Set<TraktReaction> = []
@@ -48,8 +50,9 @@ struct TraktCommentConfiguration: UIContentConfiguration {
         }
     }
 
-    /// Whether the text is covered: the whole comment is a spoiler and the viewer has not revealed it.
-    var isCovered: Bool { comment.isSpoiler && !isRevealed }
+    /// What keeps the text from being read: the viewer has comments blurred, or the whole comment is a spoiler not yet revealed.
+    var cover: CommentCover? { comment.cover(isRevealed: isRevealed, areCommentsCovered: areCommentsCovered) }
+    var isCovered: Bool { cover != nil }
 }
 
 /// The text of a comment. A style whose text is not selectable hands VoiceOver's activation to the cell around it.
@@ -78,7 +81,7 @@ final class TraktCommentContentView: UIView, UIContentView, UITextViewDelegate {
     private let chevron = UIImageView()
     private let body = TraktCommentBodyTextView()
     private let bodyContainer = UIView()
-    private let cover = TraktSpoilerCoverView(compact: true)
+    private let cover = TraktCommentCoverView()
     private let footer = TraktCommentFooterView()
     private let translationButton = TranslationLineButton()
     private var translationObservers: [NSObjectProtocol] = []
@@ -87,6 +90,7 @@ final class TraktCommentContentView: UIView, UIContentView, UITextViewDelegate {
     private var gifHeight: NSLayoutConstraint?
     private var coverHeight: NSLayoutConstraint?
     private var revealTap: UITapGestureRecognizer?
+    private var shownID: Int?
 
     init(configuration: TraktCommentConfiguration) {
         self.configuration = configuration
@@ -217,7 +221,7 @@ final class TraktCommentContentView: UIView, UIContentView, UITextViewDelegate {
             cover.leadingAnchor.constraint(equalTo: bodyContainer.leadingAnchor),
             cover.trailingAnchor.constraint(equalTo: bodyContainer.trailingAnchor),
         ])
-        coverHeight = cover.heightAnchor.constraint(greaterThanOrEqualToConstant: 76)
+        coverHeight = cover.heightAnchor.constraint(greaterThanOrEqualToConstant: 34)
         if isCard {
             let height = bodyContainer.heightAnchor.constraint(equalToConstant: 100)
             height.isActive = true
@@ -278,8 +282,17 @@ final class TraktCommentContentView: UIView, UIContentView, UITextViewDelegate {
 
     private func apply() {
         guard let config = currentConfiguration else { return }
-        let translation = TranslationCenter.shared.presentation(for: config.comment)
-        var comment = config.comment
+        let isComingIntoFocus = !cover.isHidden && !config.isCovered && shownID == config.comment.id && window != nil
+        shownID = config.comment.id
+        guard isComingIntoFocus else { return draw(config) }
+        UIView.transition(with: bodyContainer, duration: UIAccessibility.isReduceMotionEnabled ? 0.2 : 0.35, options: [.transitionCrossDissolve, .allowUserInteraction]) {
+            self.draw(config)
+        }
+    }
+
+    private func draw(_ config: TraktCommentConfiguration) {
+        let translation = config.isCovered ? .none : TranslationCenter.shared.presentation(for: config.comment)
+        var comment = config.cover.map(config.comment.disguised) ?? config.comment
         if translation.showsTranslation, let translated = translation.translation { comment.text = translated }
         avatar.configure(comment.user)
         avatarButton.accessibilityLabel = comment.user.displayName
@@ -309,7 +322,7 @@ final class TraktCommentContentView: UIView, UIContentView, UITextViewDelegate {
         } else {
             body.onActivate = { [weak self] in
                 guard let self, let config = self.currentConfiguration else { return }
-                if config.isCovered || (text.hasInlineSpoilers && !config.isRevealed) {
+                if config.comment.hidesSomething(isRevealed: config.isRevealed, areCommentsCovered: config.areCommentsCovered) {
                     config.onReveal?()
                 } else {
                     config.onOpen?()
@@ -318,12 +331,12 @@ final class TraktCommentContentView: UIView, UIContentView, UITextViewDelegate {
         }
         revealTap?.isEnabled = text.hasInlineSpoilers && !config.isRevealed
         cover.isHidden = !config.isCovered
+        if let reason = config.cover { cover.show(reason, over: text, font: font, lines: config.bodyLines) }
         coverHeight?.isActive = config.isCovered
         body.alpha = config.isCovered ? 0 : 1
         layoutTranslation(translation, style: config.style)
         layoutAttachment(config, font: font)
-        body.accessibilityLabel = config.isCovered ? TraktCommunityCopy.spoilerCover
-            : (config.isRevealed ? text.plainText : text.textHidingSpoilers)
+        body.accessibilityLabel = config.cover?.title ?? (config.isRevealed ? text.plainText : text.textHidingSpoilers)
         body.accessibilityHint = text.hasInlineSpoilers && !config.isRevealed ? TraktCommunityCopy.hiddenSpoiler : nil
 
         footer.apply(.init(

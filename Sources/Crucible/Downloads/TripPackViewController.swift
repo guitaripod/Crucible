@@ -40,6 +40,7 @@ final class TripPackViewController: UICollectionViewController {
     private var storage = StorageSnapshot()
     private var loadTask: Task<Void, Never>?
     private var dataSource: UICollectionViewDiffableDataSource<Section, Row>!
+    private var coverWatch: CoverWatch?
     private let footer = UIView()
     private let packButton = ThemeButton.primary(title: "")
     private lazy var packFootItem: UIBarButtonItem = {
@@ -97,6 +98,7 @@ final class TripPackViewController: UICollectionViewController {
         qualityItem.accessibilityLabel = String(localized: "Quality \(quality.shortLabel)", comment: "Pack for a Trip's quality menu, read aloud")
         navigationItem.rightBarButtonItem = qualityItem
         configureDataSource()
+        coverWatch = .redrawing { [weak self] in self?.dataSource }
         buildFooter()
         VerticalBar.observe(self) { (controller: TripPackViewController) in controller.updateBarChrome() }
         updateBarChrome()
@@ -410,7 +412,7 @@ final class TripPickCell: UICollectionViewListCell {
         config.text = TripPackCopy.title(pick)
         config.textProperties.font = Theme.Font.headline
         config.textProperties.numberOfLines = 1
-        config.secondaryText = pick.item.mediaType == "episode" ? "\(pick.item.title)\n\(TripPackCopy.detail(pick))" : TripPackCopy.detail(pick)
+        config.secondaryText = pick.item.mediaType == "episode" ? "\(pick.item.visibleTitle)\n\(TripPackCopy.detail(pick))" : TripPackCopy.detail(pick)
         config.secondaryTextProperties.color = Theme.Color.labelSecondary
         config.secondaryTextProperties.font = Theme.Font.subheadline
         config.imageProperties.reservedLayoutSize = Self.posterSize

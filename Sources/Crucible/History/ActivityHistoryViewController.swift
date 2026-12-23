@@ -21,6 +21,7 @@ final class ActivityHistoryViewController: UICollectionViewController, UISearchR
 
     private let api: APIClient
     private var dataSource: UICollectionViewDiffableDataSource<Section, Entry>!
+    private var coverWatch: CoverWatch?
     private let feed: HistoryFeed
     private let searchController = UISearchController(searchResultsController: nil)
     private var playTask: Task<Void, Never>?
@@ -74,6 +75,7 @@ final class ActivityHistoryViewController: UICollectionViewController, UISearchR
         loadWatchlist()
         contentUnavailableConfiguration = UIContentUnavailableConfiguration.loading()
         feed.onEvent = { [weak self] event in self?.handle(event) }
+        coverWatch = .redrawing { [weak self] in self?.dataSource }
         serverState = ServerStateFollower(matching: { $0.everything || $0.movesWatchState }, isOnScreen: { [weak self] in
             self?.viewIfLoaded?.window != nil
         }, refresh: { [weak self] in
@@ -267,6 +269,7 @@ final class ActivityHistoryViewController: UICollectionViewController, UISearchR
             meta: row.timeText,
             isBusy: busyIDs.contains(entry.uniqueId),
             userRating: rating(for: entry),
+            coversRating: CoverBook.shared.covers(.stars, of: entry.coverSubject),
             rateIdentifier: "history.rate.\(entry.uniqueId)",
             onPlay: { [weak self] in self?.playAgain(entry) },
             onRate: { [weak self] source in self?.rate(entry, from: source) }
@@ -280,7 +283,7 @@ final class ActivityHistoryViewController: UICollectionViewController, UISearchR
     }
 
     private func matches(_ item: HistoryItem, query: String) -> Bool {
-        if item.title.localizedStandardContains(query) { return true }
+        if item.visibleTitle.localizedStandardContains(query) { return true }
         if let show = item.grandparentTitle, show.localizedStandardContains(query) { return true }
         return false
     }
@@ -448,7 +451,7 @@ final class ActivityHistoryViewController: UICollectionViewController, UISearchR
 
     private func rate(_ item: HistoryItem, from source: UIView) {
         Haptics.light()
-        RatingViewController.present(from: self, source: source, title: item.title, rating: rating(for: item)) { [weak self] rating in
+        RatingViewController.present(from: self, source: source, title: item.visibleTitle, rating: rating(for: item)) { [weak self] rating in
             self?.storeRating(rating, for: item)
         }
     }
@@ -608,7 +611,7 @@ final class ActivityHistoryViewController: UICollectionViewController, UISearchR
             UIAction(title: String(localized: "Play Again"), image: UIImage(systemName: "play.fill")) { [weak self] _ in
                 self?.playAgain(entry)
             },
-            UIAction(title: UserRatingCopy.actionTitle(for: current), image: UIImage(systemName: current == nil ? "star" : "star.fill")) { [weak self] _ in
+            UIAction(title: UserRatingCopy.actionTitle(for: current, isCovered: current != nil && CoverBook.shared.covers(.stars, of: entry.coverSubject)), image: UIImage(systemName: current == nil ? "star" : "star.fill")) { [weak self] _ in
                 guard let self, let cell = collectionView.cellForItem(at: indexPath) else { return }
                 Haptics.light()
                 rate(entry, from: cell)
@@ -634,6 +637,9 @@ final class ActivityHistoryViewController: UICollectionViewController, UISearchR
         }
         if let next = nextEpisodeElement(for: entry) {
             navigate.append(next)
+        }
+        if entry.type == "movie" || entry.type == "episode" {
+            navigate.append(CoverMenu.menu(for: entry.coverSubject, isShow: entry.type == "episode"))
         }
         var groups: [UIMenuElement] = [UIMenu(options: .displayInline, children: primary)]
         if !save.isEmpty {

@@ -247,12 +247,12 @@ private final class AfterwordNextRow: View {
 
     func show(_ offer: UpNextOffer) {
         episode = offer.episode
-        still.source = (offer.episode.thumb ?? offer.episode.art).map { .path($0, .backdrop) }
+        still.source = (offer.episode.visibleThumb ?? offer.episode.art).map { .path($0, .backdrop) }
         setNeedsDisplay()
     }
 
     private var line: String {
-        [DetailFormat.episodeCode(season: episode?.parentIndex, episode: episode?.index), episode?.title].compactMap { $0 }.joined(separator: " \u{00B7} ")
+        [DetailFormat.episodeCode(season: episode?.parentIndex, episode: episode?.index), episode?.visibleTitle].compactMap { $0 }.joined(separator: " \u{00B7} ")
     }
 
     private var inset: Float { Theme.current.metrics.tv(16) }

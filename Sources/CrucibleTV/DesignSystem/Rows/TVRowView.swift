@@ -1,3 +1,4 @@
+import CrucibleCore
 import CrucibleDesign
 import UIKit
 
@@ -13,7 +14,11 @@ struct TVRowItem: Hashable, Sendable {
     var id: String
     var title: String
     var subtitle: String?
+    /// Why the subtitle is drawn out of focus; it is a stand-in then, and this is what is read aloud.
+    var subtitleCover: String?
     var value: String?
+    /// Why the value is drawn out of focus; it is a stand-in then, and this is what is read aloud.
+    var valueCover: String?
     var symbol: String?
     /// A service's official mark in place of the symbol, filling the icon well.
     var brand: BrandMark?
@@ -72,8 +77,8 @@ final class TVRowContentView: UIView, UIContentView {
     private let iconView = UIImageView()
     private let brandView = UIImageView()
     private let titleLabel = UILabel()
-    private let subtitleLabel = UILabel()
-    private let valueLabel = UILabel()
+    private let subtitleLabel = CoverableLabel()
+    private let valueLabel = CoverableLabel()
     private let accessoryView = UIImageView()
     private var showsFocus: Bool?
 
@@ -171,11 +176,11 @@ final class TVRowContentView: UIView, UIContentView {
         plate.backgroundColor = focused ? TVColor.focusFill : .clear
         titleLabel.text = item.title
         titleLabel.textColor = primary
-        subtitleLabel.text = item.subtitle
         subtitleLabel.textColor = secondary
+        subtitleLabel.show(item.subtitle.map { CoverableText(standIn: $0, isCovered: item.subtitleCover != nil) })
         subtitleLabel.isHidden = (item.subtitle ?? "").isEmpty
-        valueLabel.text = item.value
         valueLabel.textColor = secondary
+        valueLabel.show(item.value.map { CoverableText(standIn: $0, isCovered: item.valueCover != nil) })
         valueLabel.isHidden = (item.value ?? "").isEmpty
 
         iconWell.isHidden = item.symbol == nil && item.brand == nil
@@ -232,8 +237,8 @@ final class TVRowCell: UICollectionViewCell {
     func configure(with item: TVRowItem) {
         self.item = item
         contentConfiguration = TVRowConfiguration(item: item)
-        accessibilityLabel = [item.title, item.subtitle].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
-        accessibilityValue = item.value
+        accessibilityLabel = [item.title, item.subtitleCover ?? item.subtitle].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
+        accessibilityValue = item.valueCover ?? item.value
         if item.isStatic {
             accessibilityTraits = .staticText
         } else {

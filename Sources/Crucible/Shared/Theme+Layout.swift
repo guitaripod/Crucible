@@ -142,11 +142,11 @@ extension Theme {
     ) -> PlayerCoordinator {
         MidgarLog.notice("Quick play tapped ratingKey=\(item.id) type=\(item.mediaType)", category: .playback)
         let meta = PlayerCoordinator.Metadata(
-            title: item.title,
+            title: item.visibleTitle,
             showName: item.grandparentTitle,
             seasonNumber: item.parentIndex,
             episodeNumber: item.index,
-            posterPath: item.thumb ?? item.grandparentThumb,
+            posterPath: item.plainThumb ?? item.grandparentThumb,
             duration: item.durationSecs
         )
         let offlineAsset = DownloadManager.shared.offlineAsset(for: item.id)

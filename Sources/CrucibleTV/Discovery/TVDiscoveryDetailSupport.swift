@@ -62,6 +62,8 @@ final class TVDiscoveryActionCell: UICollectionViewCell {
     private let primaryButton = TVTraktButton(type: .system)
     private let watchlistButton = UIButton(type: .system)
     private let trailerButton = UIButton(type: .system)
+    /// The title's Spoilers & Scores menu.
+    private let coversButton = UIButton(type: .system)
     private let stack = UIStackView()
     private var primaryActionID: UIAction.Identifier?
     private var watchlistActionID: UIAction.Identifier?
@@ -77,12 +79,16 @@ final class TVDiscoveryActionCell: UICollectionViewCell {
         stack.spacing = Theme.Space.m
         stack.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(stack)
-        for button in [primaryButton, watchlistButton, trailerButton] {
+        for button in [primaryButton, watchlistButton, trailerButton, coversButton] {
             button.translatesAutoresizingMaskIntoConstraints = false
             button.setContentCompressionResistancePriority(.required, for: .horizontal)
             button.isHidden = true
             stack.addArrangedSubview(button)
         }
+        coversButton.configuration = TVButton.configuration(.glass, title: nil, symbol: "eye.slash")
+        coversButton.showsMenuAsPrimaryAction = true
+        coversButton.accessibilityLabel = CoverCopy.title
+        coversButton.accessibilityIdentifier = "discover.detail.action.covers"
         NSLayoutConstraint.activate([
             stack.topAnchor.constraint(equalTo: contentView.topAnchor),
             stack.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
@@ -97,20 +103,22 @@ final class TVDiscoveryActionCell: UICollectionViewCell {
     override var canBecomeFocused: Bool { false }
 
     override var preferredFocusEnvironments: [UIFocusEnvironment] {
-        [primaryButton, watchlistButton, trailerButton]
+        [primaryButton, watchlistButton, trailerButton, coversButton]
             .filter { !$0.isHidden }
             .map { $0 as UIFocusEnvironment }
     }
 
     override func prepareForReuse() {
         super.prepareForReuse()
-        configure(primary: nil, watchlist: nil, trailer: nil)
+        configure(primary: nil, watchlist: nil, trailer: nil, covers: nil)
     }
 
-    func configure(primary: TVDiscoveryActionItem?, watchlist: TVDiscoveryActionItem?, trailer: TVDiscoveryActionItem?) {
+    func configure(primary: TVDiscoveryActionItem?, watchlist: TVDiscoveryActionItem?, trailer: TVDiscoveryActionItem?, covers: UIMenu?) {
         primaryActionID = configure(button: primaryButton, item: primary, previousID: primaryActionID)
         watchlistActionID = configure(button: watchlistButton, item: watchlist, previousID: watchlistActionID)
         trailerActionID = configure(button: trailerButton, item: trailer, previousID: trailerActionID)
+        coversButton.menu = covers
+        coversButton.isHidden = covers == nil
     }
 
     private func configure(
@@ -146,7 +154,7 @@ final class TVDiscoveryActionCell: UICollectionViewCell {
 /// A full-width read-only block of text, for a title's translation and aliases.
 final class TVDiscoveryTextCell: UICollectionViewCell {
     private let titleLabel = UILabel()
-    private let bodyLabel = UILabel()
+    private let bodyLabel = CoverableLabel()
     private var panel: TVReadOnlyPanel!
     private var spoken = ""
 
@@ -180,14 +188,13 @@ final class TVDiscoveryTextCell: UICollectionViewCell {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    func configure(title: String?, body: String?, identifier: String) {
+    func configure(title: String?, body: CoverableText?, identifier: String) {
         let heading = title?.trimmingCharacters(in: .whitespacesAndNewlines)
         titleLabel.text = heading
         titleLabel.isHidden = (heading ?? "").isEmpty
-        let text = body?.trimmingCharacters(in: .whitespacesAndNewlines)
-        bodyLabel.text = text
-        bodyLabel.isHidden = (text ?? "").isEmpty
-        spoken = [heading, text].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ". ")
+        bodyLabel.show(body)
+        bodyLabel.isHidden = body == nil
+        spoken = [heading, body.map { $0.isCovered ? CoverCopy.spokenSynopsis : $0.text }].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ". ")
         accessibilityIdentifier = identifier
     }
 }
@@ -253,13 +260,13 @@ final class TVDiscoveryChipStripCell: UICollectionViewCell {
 }
 
 /// One source's score as a focusable card: its mark, value and votes, opening Trakt's rating spread
-/// when Trakt has one.
+/// when Trakt has one. Scores the viewer has blurred are out of focus until Select shows them.
 final class TVDiscoveryScoreCard: TVFocusableSurface {
     var onSelect: (@MainActor () -> Void)?
     private let markView = UIImageView()
     private let sourceLabel = UILabel()
-    private let valueLabel = UILabel()
-    private let detailLabel = UILabel()
+    private let valueLabel = CoverableLabel()
+    private let detailLabel = CoverableLabel()
 
     init() {
         super.init(cornerRadius: Theme.Radius.m)
@@ -292,35 +299,36 @@ final class TVDiscoveryScoreCard: TVFocusableSurface {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    func apply(score: TraktScore, showsDistribution: Bool) {
-        let mark = BrandMark(score: score)
-        let image = mark.image
+    /// `score` is nobody's while `isCovered`.
+    func apply(score: TraktScore, showsDistribution: Bool, isCovered: Bool) {
+        let image = BrandMark.image(for: score, isCovered: isCovered)
         markView.image = image
         let hasMark = image != nil
         markView.isHidden = !hasMark
         sourceLabel.text = TraktCopy.sourceName(score.source)
         sourceLabel.isHidden = hasMark
-        valueLabel.text = TraktCopy.value(score)
-        detailLabel.text = TraktCopy.detail(score)
-        accessibilityLabel = TraktCopy.accessibilityLabel(score)
-        accessibilityHint = showsDistribution
+        valueLabel.show(CoverableText(standIn: TraktCopy.value(score), isCovered: isCovered))
+        detailLabel.show(CoverableText(standIn: TraktCopy.detail(score), isCovered: isCovered))
+        accessibilityLabel = isCovered ? "\(TraktCopy.sourceName(score.source)), \(CoverCopy.spokenScores)" : TraktCopy.accessibilityLabel(score)
+        accessibilityHint = isCovered ? CoverCopy.openHint : showsDistribution
             ? String(localized: "Shows how Trakt's voters spread across the ten points", comment: "Hint on the Trakt score that opens its distribution")
             : nil
         accessibilityIdentifier = "discover.detail.score.\(score.source.rawValue)"
     }
 }
 
-/// Trakt's ten-point vote spread as a read-only settings page.
+/// Trakt's ten-point vote spread as a read-only settings page. Votes the viewer has blurred are out of focus under a row that
+/// shows them.
 final class TVDiscoveryDistributionViewController: TVSettingsScaffold {
-    private let distribution: TraktRatingDistribution
-    private let heading: TVSettingsHeading
+    private static let openID = "distribution.open"
 
-    init(distribution: TraktRatingDistribution, titleName: String) {
-        self.distribution = distribution
-        heading = TVSettingsHeading(
-            title: String(localized: "Rating Distribution", comment: "Title of the sheet that spreads Trakt's votes across its ten points"),
-            body: titleName + "\n\n" + DiscoveryCopy.votes(distribution.total)
-        )
+    private let detail: DiscoveryDetail
+    private let heading = TVSettingsHeading(
+        title: String(localized: "Rating Distribution", comment: "Title of the sheet that spreads Trakt's votes across its ten points")
+    )
+
+    init(detail: DiscoveryDetail) {
+        self.detail = detail
         super.init()
     }
 
@@ -330,16 +338,36 @@ final class TVDiscoveryDistributionViewController: TVSettingsScaffold {
     override func viewDidLoad() {
         super.viewDidLoad()
         installHeading(heading)
-        let rows = stride(from: 10, through: 1, by: -1).map { score in
+        showVotes()
+    }
+
+    override func coversChanged() {
+        showVotes()
+    }
+
+    override func rowDidSelect(_ id: String) {
+        guard id == Self.openID else { return }
+        CoverBook.shared.open(.votes, of: CoverSubject(detail.item))
+    }
+
+    private func showVotes() {
+        let visible = detail.visibleScores
+        guard let distribution = visible.distribution else { return }
+        let cover = visible.coversVotes ? CoverCopy.cover(.votes) : nil
+        heading.setBody(detail.item.title + "\n\n" + (cover ?? DiscoveryCopy.votes(distribution.total)))
+        var rows = stride(from: 10, through: 1, by: -1).map { score in
             let share = Int((distribution.share(of: score) * 100).rounded())
-            return TVRowItem(
+            var row = TVRowItem(
                 id: "distribution.\(score)",
                 title: String(score),
                 value: "\(share)%",
-                symbol: score == distribution.mode ? "star.fill" : nil,
+                symbol: cover == nil && score == distribution.mode ? "star.fill" : nil,
                 isStatic: true
             )
+            row.valueCover = cover
+            return row
         }
+        if cover != nil { rows.insert(TVRowItem(id: Self.openID, title: CoverCopy.openVotes, symbol: "eye"), at: 0) }
         setRows(rows)
     }
 }

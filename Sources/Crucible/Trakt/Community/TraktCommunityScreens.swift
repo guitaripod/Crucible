@@ -138,7 +138,7 @@ enum TraktCommunityScreens {
         if !comment.isReply {
             primary.append(UIAction(title: TraktCommunityCopy.reply, image: UIImage(systemName: "arrowshape.turn.up.left")) { [weak host] _ in
                 guard let host else { return }
-                unlocked { compose(.reply(comment), from: host) }
+                unlocked { compose(.reply(comment, isCovered: CoverBook.shared.coversComments(on: subject)), from: host) }
             })
         }
         let react = TraktReactionMenu.menu(mine: community.reactions(of: comment.id)) { [weak host] reaction in

@@ -117,9 +117,10 @@ enum CommunityActions {
         return parts.joined(separator: "  ")
     }
 
-    /// A comment's text for a row or a panel, spoilers hidden unless `revealed`.
-    static func text(_ comment: TraktComment, revealed: Bool) -> String {
-        if comment.isSpoiler && !revealed { return TraktCommunityCopy.spoilerCover + " · " + TraktCommunityCopy.pressToReveal }
+    /// A comment's text for a row or a panel: words that are nobody's while `cover` is over it, its spoilers hidden unless
+    /// `revealed`.
+    static func text(_ comment: TraktComment, revealed: Bool, cover: CommentCover?) -> String {
+        if let cover { return comment.disguised(by: cover).text }
         let text = TraktCommentText(comment.text)
         return revealed ? text.plainText : text.textHidingSpoilers
     }

@@ -64,6 +64,7 @@ package actor ImageLoader {
         await load(path: path, width: width, height: width, prefix: "i")
     }
 
+    /// The picture at `path`, out of focus when the path is marked as one the viewer has covered (`CoveredPicture`).
     private func load(path: String, width: Int, height: Int, prefix: String) async -> UIImage? {
         guard let config = config.withLock({ $0 }) else { return nil }
         let diskKey = "\(prefix)\(width)/\(path)"
@@ -71,6 +72,14 @@ package actor ImageLoader {
 
         if let cached = cache.object(forKey: cacheKey as NSString) {
             return cached
+        }
+
+        let picture = CoveredPicture.resolve(path)
+        if picture.isCovered {
+            guard let clear = await load(path: picture.path, width: width, height: height, prefix: prefix) else { return nil }
+            let blurred = SoftFocus.outOfFocus(clear)
+            cache.setObject(blurred, forKey: cacheKey as NSString, cost: Self.cost(of: blurred))
+            return blurred
         }
 
         return await inFlight.value(for: cacheKey) { [self] in

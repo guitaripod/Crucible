@@ -18,6 +18,8 @@ struct DetailActionsConfiguration: UIContentConfiguration {
     var watchedMenu: UIMenu?
     var watchedAccessibilityLabel: String?
     var userRating: UserRating?
+    /// The viewer has their stars blurred, so the button only says there is a rating.
+    var coversRating = false
     var isRatable = true
     /// Whether a title the server holds shows the watched toggle; a discovery title turns it off.
     var showsWatchState = true
@@ -222,7 +224,7 @@ final class DetailActionsContentView: UIView, UIContentView {
         )
         rate.image = config.userRating == nil ? star : star?.withTintColor(Theme.Color.accent, renderingMode: .alwaysOriginal)
         rateButton.configuration = rate
-        rateButton.accessibilityLabel = UserRatingCopy.accessibilityLabel(for: config.userRating)
+        rateButton.accessibilityLabel = UserRatingCopy.accessibilityLabel(for: config.userRating, isCovered: config.coversRating && config.userRating != nil)
     }
 }
 
@@ -443,6 +445,8 @@ struct DetailOverviewConfiguration: UIContentConfiguration {
     /// Names the description for its translation into the reader's language, which it offers or shows when it is in
     /// another; nil keeps it as written.
     var translationKey: String?
+    /// Shows the synopsis, which is blurred while this is set; `text` is a stand-in for it then.
+    var onReveal: (() -> Void)?
 
     func makeContentView() -> UIView & UIContentView {
         DetailOverviewContentView(configuration: self)
@@ -482,7 +486,8 @@ final class DetailOverviewContentView: UIView, UIContentView {
         didSet { apply() }
     }
 
-    private let label = UILabel()
+    private let label = CoverableLabel()
+    private let reveal = UIControl()
     private let toggleButton = UIButton(configuration: .plain())
     private let translationButton = TranslationLineButton()
     private var translationObservers: [NSObjectProtocol] = []
@@ -509,8 +514,14 @@ final class DetailOverviewContentView: UIView, UIContentView {
         toggleButton.addAction(UIAction { [weak self] _ in
             guard let config = self?.configuration as? DetailOverviewConfiguration else { return }
             Haptics.selection()
-            config.onToggle?()
+            (config.onReveal ?? config.onToggle)?()
         }, for: .primaryActionTriggered)
+        reveal.translatesAutoresizingMaskIntoConstraints = false
+        reveal.addAction(UIAction { [weak self] _ in
+            guard let onReveal = (self?.configuration as? DetailOverviewConfiguration)?.onReveal else { return }
+            Haptics.light()
+            onReveal()
+        }, for: .touchUpInside)
 
         translationButton.accessibilityIdentifier = "detail.overview.translation"
         translationButton.addAction(UIAction { [weak self] _ in self?.translationTapped() }, for: .primaryActionTriggered)
@@ -521,7 +532,12 @@ final class DetailOverviewContentView: UIView, UIContentView {
         stack.spacing = 0
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
+        addSubview(reveal)
         NSLayoutConstraint.activate([
+            reveal.topAnchor.constraint(equalTo: label.topAnchor),
+            reveal.bottomAnchor.constraint(equalTo: label.bottomAnchor),
+            reveal.leadingAnchor.constraint(equalTo: label.leadingAnchor),
+            reveal.trailingAnchor.constraint(equalTo: label.trailingAnchor),
             stack.topAnchor.constraint(equalTo: topAnchor),
             stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Theme.Space.m),
             stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Theme.Space.m),
@@ -558,7 +574,7 @@ final class DetailOverviewContentView: UIView, UIContentView {
 
     /// The description's key with its words in it, so an edited description is translated afresh.
     private var translationKey: String? {
-        guard let config = configuration as? DetailOverviewConfiguration, let key = config.translationKey else { return nil }
+        guard let config = configuration as? DetailOverviewConfiguration, let key = config.translationKey, config.onReveal == nil else { return nil }
         return "\(key).\(config.text.hashValue)"
     }
 
@@ -589,14 +605,21 @@ final class DetailOverviewContentView: UIView, UIContentView {
         let translation = translationKey.map { TranslationCenter.shared.presentation(key: $0, text: config.text) } ?? .none
         let text = translation.showsTranslation ? translation.translation.map { TraktCommentText($0).plainText } ?? config.text : config.text
         translationButton.show(translation)
-        label.attributedText = DetailOverviewConfiguration.attributedText(text)
-        label.numberOfLines = config.isExpanded ? 0 : config.collapsedLines
+        let isCovered = config.onReveal != nil
+        label.numberOfLines = config.isExpanded && !isCovered ? 0 : config.collapsedLines
+        label.show(CoverableText(standIn: text, isCovered: isCovered), styled: DetailOverviewConfiguration.attributedText)
+        label.accessibilityLabel = isCovered ? CoverCopy.spokenSynopsis : nil
+        reveal.isHidden = !isCovered
         let width = bounds.width - 2 * Theme.Space.m
         let truncatable = text == config.text || width <= 0 ? config.isTruncatable
             : DetailOverviewConfiguration.needsTruncation(text, width: width, lines: config.collapsedLines)
-        toggleButton.isHidden = !truncatable
-        toggleButton.configuration?.title = config.isExpanded ? String(localized: "less") : String(localized: "more")
-        toggleButton.accessibilityLabel = config.isExpanded ? String(localized: "Show less") : String(localized: "Show more")
+        toggleButton.isHidden = !truncatable && !isCovered
+        toggleButton.configuration?.image = isCovered ? UIImage(systemName: "eye", withConfiguration: UIImage.SymbolConfiguration(font: Theme.Font.subheadlineSemibold, scale: .small)) : nil
+        toggleButton.configuration?.imagePadding = 6
+        toggleButton.configuration?.title = isCovered ? CoverCopy.openSynopsis : config.isExpanded ? String(localized: "less") : String(localized: "more")
+        toggleButton.accessibilityLabel = isCovered ? CoverCopy.openSynopsis : config.isExpanded ? String(localized: "Show less") : String(localized: "Show more")
+        toggleButton.accessibilityHint = isCovered ? CoverCopy.openHint : nil
+        toggleButton.accessibilityIdentifier = isCovered ? "detail.overview.reveal" : "detail.overview.toggle"
     }
 }
 

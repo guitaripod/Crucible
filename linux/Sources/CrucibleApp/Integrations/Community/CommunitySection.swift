@@ -15,6 +15,14 @@ final class CommunitySection {
     var titleName = ""
     /// Trakt was connected while the page shows, so the page loads again for the scores and the community.
     var onConnected: (() -> Void)?
+    /// The page's title as its covers know it, whose rules and whether it was watched count for the community too.
+    var coverSubject: CoverSubject? {
+        didSet {
+            guard coverSubject != oldValue, snapshot != nil else { return }
+            introduce()
+            refresh()
+        }
+    }
 
     private weak var host: ScreenView?
     private let api: APIClient
@@ -24,6 +32,7 @@ final class CommunitySection {
     private var barsAnimated = false
     private var loadTask: Task<Void, Never>?
     private var observer: (any NSObjectProtocol)?
+    private var coverWatch: CoverWatch?
     private var accountObserver: UUID?
     private var wasConnected = false
     private var shape: [String] = []
@@ -42,7 +51,7 @@ final class CommunitySection {
     init(api: APIClient, host: ScreenView) {
         self.api = api
         self.host = host
-        pulsePanel.onSelect = { [weak self] in self?.openWatching() }
+        pulsePanel.onSelect = { [weak self] in self?.selectPulse() }
         aspects.onSelect = { [weak self] chip in self?.openAspect(chip.id) }
         invite.onConnect = { [weak self] in self?.host?.navigation?.push(TraktSettingsScreen()) }
         invite.onDismissed = { [weak self] in self?.inviteDismissed() }
@@ -59,11 +68,13 @@ final class CommunitySection {
             guard let change = note.object as? TraktCommunity.Change else { return }
             MainActor.assumeIsolated { self?.changed(change) }
         }
+        coverWatch = CoverWatch { [weak self] in self?.refresh() }
     }
 
     func stop() {
         if let observer { NotificationCenter.default.removeObserver(observer) }
         observer = nil
+        coverWatch = nil
         if let accountObserver { TraktAccount.shared.stopObserving(accountObserver) }
         accountObserver = nil
         loadTask?.cancel()
@@ -149,7 +160,14 @@ final class CommunitySection {
 
     private func adopt(_ loaded: TraktCommunity.Snapshot?) {
         snapshot = loaded
+        introduce()
         refresh()
+    }
+
+    /// Tells the covers that the title Trakt answered for is the page's own.
+    private func introduce() {
+        guard let snapshot, let coverSubject else { return }
+        CoverBook.shared.know(CoverSubject(snapshot.subject), as: coverSubject)
     }
 
     /// Puts the snapshot into the views it already has, and asks the page to lay out again only when a section came or went.
@@ -158,17 +176,30 @@ final class CommunitySection {
             reshapeIfNeeded()
             return
         }
-        pulse.apply(snapshot, animatesBars: !barsAnimated)
+        let covered = CoveredCommunity(snapshot)
+        pulse.apply(covered, animatesBars: !barsAnimated)
         barsAnimated = true
         pulsePanel.setNeedsLayout()
-        if let sentiments = snapshot.sentiments {
-            let good = sentiments.good.enumerated().map { ChipRowView.Chip(id: "good.\($0.offset)", title: "👍  \($0.element.text)") }
-            let bad = sentiments.bad.enumerated().map { ChipRowView.Chip(id: "bad.\($0.offset)", title: "👎  \($0.element.text)") }
-            aspects.setChips(good + bad)
-        }
+        aspects.setChips(Self.aspectChips(covered))
         rail.title = hasPulse || hasAspects ? TraktCommunityCopy.comments : TraktCommunityCopy.title
         rail.setPanels(railPanels(snapshot))
         reshapeIfNeeded()
+    }
+
+    /// What people love or do not as chips, their words out of focus behind a crisp thumb while the viewer has them blurred.
+    static func aspectChips(_ covered: CoveredCommunity) -> [ChipRowView.Chip] {
+        guard let sentiments = covered.snapshot.sentiments else { return [] }
+        return chips(sentiments.good, isGood: true, isCovered: covered.coversSentiments) + chips(sentiments.bad, isGood: false, isCovered: covered.coversSentiments)
+    }
+
+    private static func chips(_ aspects: [TraktSentiments.Aspect], isGood: Bool, isCovered: Bool) -> [ChipRowView.Chip] {
+        aspects.enumerated().map { index, aspect in
+            let id = "\(isGood ? "good" : "bad").\(index)"
+            guard isCovered else { return ChipRowView.Chip(id: id, title: "\(isGood ? "👍" : "👎")  \(aspect.text)") }
+            var chip = ChipRowView.Chip(id: id, title: aspect.text, symbol: isGood ? "hand.thumbsup" : "hand.thumbsdown")
+            chip.coveredName = CoverCopy.cover(.sentiments)
+            return chip
+        }
     }
 
     private func reshapeIfNeeded() {
@@ -181,12 +212,13 @@ final class CommunitySection {
     /// The comment cards, then See All when Trakt has more than the rail shows, then Write a Review.
     private func railPanels(_ snapshot: TraktCommunity.Snapshot) -> [View] {
         let community = TraktCommunity.shared
+        let areCommentsCovered = CoverBook.shared.coversComments(on: snapshot.subject)
         var panels: [View] = []
         var seen = Set<Int>()
         for comment in snapshot.comments where seen.insert(comment.id).inserted {
             let card = cards[comment.id] ?? makeCard(comment.id)
-            card.content.apply(comment: comment, isRevealed: revealed.contains(comment.id), isLiked: community.isLiked(comment.id),
-                               summary: community.cachedSummary(comment.id), mine: community.reactions(of: comment.id), isMine: community.isMine(comment))
+            card.content.apply(comment: comment, isRevealed: revealed.contains(comment.id), areCommentsCovered: areCommentsCovered,
+                               isLiked: community.isLiked(comment.id), summary: community.cachedSummary(comment.id), mine: community.reactions(of: comment.id), isMine: community.isMine(comment))
             panels.append(card.panel)
             if community.cachedSummary(comment.id) == nil { loadSummary(comment.id) }
         }
@@ -232,8 +264,8 @@ final class CommunitySection {
     private func refreshCard(_ id: Int) {
         guard let card = cards[id], let comment = snapshot?.comments.first(where: { $0.id == id }) else { return }
         let community = TraktCommunity.shared
-        card.content.apply(comment: comment, isRevealed: revealed.contains(id), isLiked: community.isLiked(id), summary: community.cachedSummary(id),
-                           mine: community.reactions(of: id), isMine: community.isMine(comment))
+        card.content.apply(comment: comment, isRevealed: revealed.contains(id), areCommentsCovered: CoverBook.shared.coversComments(on: snapshot?.subject),
+                           isLiked: community.isLiked(id), summary: community.cachedSummary(id), mine: community.reactions(of: id), isMine: community.isMine(comment))
     }
 
     private func changed(_ change: TraktCommunity.Change) {
@@ -251,15 +283,22 @@ final class CommunitySection {
 
     // MARK: Opening
 
-    /// A comment that hides spoilers shows them first; a revealed one opens its thread.
+    /// A score or votes the viewer has blurred show themselves first; after that the pulse opens who is watching.
+    private func selectPulse() {
+        guard let snapshot, CoveredCommunity(snapshot).pulseCover != nil else { return openWatching() }
+        CoverBook.shared.openPulse(of: snapshot.subject)
+    }
+
+    /// Blurred comments show themselves first, then the spoilers in one; a comment with nothing hidden opens its thread.
     private func selectComment(_ id: Int) {
-        guard let comment = snapshot?.comments.first(where: { $0.id == id }) else { return }
-        if comment.isSpoiler || TraktCommentText(comment.text).hasInlineSpoilers, !revealed.contains(id) {
+        guard let snapshot, let comment = snapshot.comments.first(where: { $0.id == id }) else { return }
+        if CoverBook.shared.coversComments(on: snapshot.subject) { return CoverBook.shared.openComments(on: snapshot.subject) }
+        if comment.hidesSomething(isRevealed: revealed.contains(id), areCommentsCovered: false) {
             revealed.insert(id)
             refreshCard(id)
             return
         }
-        host?.navigation?.push(CommentThreadScreen(comment: comment, subject: snapshot?.subject, titleName: titleName))
+        host?.navigation?.push(CommentThreadScreen(comment: comment, subject: snapshot.subject, titleName: titleName))
     }
 
     private func selectAction(_ slot: String) {
@@ -277,7 +316,9 @@ final class CommunitySection {
     }
 
     private func openAspect(_ id: String) {
-        guard let sentiments = snapshot?.sentiments, let subject = snapshot?.subject else { return }
+        guard let snapshot, let sentiments = snapshot.sentiments else { return }
+        let subject = snapshot.subject
+        if CoveredCommunity(snapshot).coversSentiments { return CoverBook.shared.openSentiments(of: subject) }
         let parts = id.split(separator: ".")
         guard parts.count == 2, let index = Int(parts[1]) else { return }
         let list = parts[0] == "good" ? sentiments.good : sentiments.bad

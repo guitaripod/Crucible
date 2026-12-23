@@ -36,6 +36,14 @@ final class TraktCommunityDetailBlock {
     private var source: Source
     private weak var host: UIViewController?
     var titleName: String = ""
+    /// The page's title as its covers know it, whose rules and whether it was watched count for the community too.
+    var coverSubject: CoverSubject? {
+        didSet {
+            guard coverSubject != oldValue, snapshot != nil else { return }
+            introduce()
+            coversChanged()
+        }
+    }
     /// The page applies a new snapshot of its sections: parts appeared, went or changed their items.
     var onStructureChange: (() -> Void)?
     /// The page reconfigures these items in place.
@@ -49,6 +57,7 @@ final class TraktCommunityDetailBlock {
     private var proObserver: UUID?
     private var accountObserver: UUID?
     private var translationObserver: NSObjectProtocol?
+    private var coverWatch: CoverWatch?
     private var barsAnimated = false
     private var wasConnected = TraktAccount.shared.isConnected
 
@@ -64,6 +73,7 @@ final class TraktCommunityDetailBlock {
             guard let change = note.object as? TraktCommunity.Change else { return }
             MainActor.assumeIsolated { self?.handle(change) }
         }
+        coverWatch = CoverWatch { [weak self] in self?.coversChanged() }
         proObserver = ProAccess.shared.observe { [weak self] _ in self?.onStructureChange?() }
         accountObserver = TraktAccount.shared.observe { [weak self] in self?.accountChanged() }
         translationObserver = NotificationCenter.default.addObserver(forName: .translationChanged, object: nil, queue: .main) { [weak self] note in
@@ -81,6 +91,20 @@ final class TraktCommunityDetailBlock {
     convenience init(api: APIClient, subject: TraktCommunitySubject, host: UIViewController) {
         self.init(api: api, source: .trakt(subject), host: host)
     }
+
+    /// Tells the covers that the title Trakt answered for is the page's own.
+    private func introduce() {
+        guard let snapshot, let coverSubject else { return }
+        CoverBook.shared.know(CoverSubject(snapshot.subject), as: coverSubject)
+    }
+
+    /// Redraws what can be blurred.
+    private func coversChanged() {
+        guard let snapshot else { return }
+        onReconfigure?([.pulse, .sentiments] + snapshot.comments.map { .comment($0.id) })
+    }
+
+    private var areCommentsCovered: Bool { CoverBook.shared.coversComments(on: snapshot?.subject) }
 
     /// Redraws the cards whose translation changed, so their spoken words follow what they show; a translated phrase
     /// of What People Say redraws its card too.
@@ -119,6 +143,7 @@ final class TraktCommunityDetailBlock {
             let loaded = await TraktCommunity.shared.snapshot(ratingKey: ratingKey, api: api)
             guard !Task.isCancelled, let loaded, loaded != snapshot else { return }
             snapshot = loaded
+            introduce()
             onStructureChange?()
         }
     }
@@ -132,6 +157,7 @@ final class TraktCommunityDetailBlock {
     func apply(_ snapshot: TraktCommunity.Snapshot?) {
         guard snapshot != self.snapshot else { return }
         self.snapshot = snapshot
+        introduce()
         onStructureChange?()
     }
 
@@ -238,23 +264,26 @@ final class TraktCommunityDetailBlock {
             return
         }
         guard let snapshot else { return }
+        let covered = CoveredCommunity(snapshot)
         switch item {
         case .pulse:
-            var config = TraktPulseConfiguration(score: snapshot.score, distribution: snapshot.distribution, stats: snapshot.stats, watching: snapshot.watching)
+            var config = TraktPulseConfiguration(covered)
             config.animatesBars = !barsAnimated
             barsAnimated = true
             config.onWatching = { [weak self] in self?.openWatching() }
+            config.onReveal = { CoverBook.shared.openPulse(of: snapshot.subject) }
             cell.contentConfiguration = config
         case .sentiments:
-            guard let sentiments = snapshot.sentiments else { return }
-            var config = TraktSentimentsConfiguration(sentiments: sentiments, isLocked: !isUnlocked)
+            guard let sentiments = covered.snapshot.sentiments else { return }
+            var config = TraktSentimentsConfiguration(sentiments: sentiments, isLocked: !isUnlocked, isCovered: covered.coversSentiments)
+            config.onReveal = { CoverBook.shared.openSentiments(of: snapshot.subject) }
             config.onAspect = { [weak self] aspect in self?.openAspect(aspect) }
             config.onUnlock = { ProAccess.shared.requestUnlock(.traktCommunity) }
             cell.contentConfiguration = config
         case .comment(let id):
             guard let comment = comment(id) else { return }
             cell.contentConfiguration = commentConfiguration(comment)
-            cell.accessibilityLabel = TraktCommunityCopy.accessibilityLabel(TranslationCenter.shared.displayed(comment), hidingSpoilers: !revealed.contains(id))
+            cell.accessibilityLabel = TraktCommunityCopy.accessibilityLabel(TranslationCenter.shared.displayed(comment), hidingSpoilers: !revealed.contains(id), areCommentsCovered: areCommentsCovered)
         case .unlock:
             cell.contentConfiguration = TraktUnlockCardConfiguration(count: snapshot.commentCount)
         case .actions:
@@ -290,6 +319,7 @@ final class TraktCommunityDetailBlock {
         var config = TraktCommentConfiguration(comment: comment, style: .card)
         config.isMine = community.isMine(comment)
         config.isRevealed = revealed.contains(comment.id)
+        config.areCommentsCovered = areCommentsCovered
         config.isLiked = community.isLiked(comment.id)
         config.summary = community.cachedSummary(comment.id)
         config.mine = community.reactions(of: comment.id)
@@ -333,7 +363,7 @@ final class TraktCommunityDetailBlock {
         switch item {
         case .comment(let id):
             guard let comment = comment(id) else { return }
-            if comment.isSpoiler || TraktCommentText(comment.text).hasInlineSpoilers, !revealed.contains(id) { return reveal(id) }
+            if comment.hidesSomething(isRevealed: revealed.contains(id), areCommentsCovered: areCommentsCovered) { return reveal(id) }
             openThread(id)
         case .unlock:
             ProAccess.shared.requestUnlock(.traktCommunity)
@@ -349,7 +379,9 @@ final class TraktCommunityDetailBlock {
         })
     }
 
+    /// Shows what is hidden in a comment: all of the title's comments when they were blurred together, else its spoilers.
     private func reveal(_ id: Int) {
+        if areCommentsCovered, let subject = snapshot?.subject { return CoverBook.shared.openComments(on: subject) }
         revealed.insert(id)
         onReconfigure?([.comment(id)])
     }

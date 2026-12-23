@@ -8,7 +8,7 @@ import UIKit
 /// watching.
 final class TVCommunityPulseView: TVFocusableSurface {
     private var content: UIView?
-    private var shown: TraktCommunity.Snapshot?
+    private var shown: CoveredCommunity?
 
     init() {
         super.init(cornerRadius: Theme.Radius.l)
@@ -18,10 +18,18 @@ final class TVCommunityPulseView: TVFocusableSurface {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    /// Shows `snapshot`, redrawing what is inside the panel and never the panel itself, so a focused panel keeps the focus.
-    func apply(_ snapshot: TraktCommunity.Snapshot, animatesBars: Bool) {
-        guard snapshot != shown else { return }
-        shown = snapshot
+    /// Shows `community`, redrawing what is inside the panel and never the panel itself, so a focused panel keeps the focus.
+    /// What the viewer has blurred is out of focus until Select brings it back.
+    func apply(_ community: CoveredCommunity, animatesBars: Bool) {
+        guard community != shown else { return }
+        let isReveal = shown?.pulseCover != nil && community.pulseCover == nil && window != nil
+        shown = community
+        guard isReveal else { return draw(community, animatesBars: animatesBars) }
+        TVMotion.dissolve(contentView, duration: TVMetrics.Duration.heroText) { self.draw(community, animatesBars: animatesBars) }
+    }
+
+    private func draw(_ community: CoveredCommunity, animatesBars: Bool) {
+        let snapshot = community.snapshot
         content?.removeFromSuperview()
         let mark = UIImageView(image: BrandMark.trakt.image)
         mark.contentMode = .scaleAspectFit
@@ -95,7 +103,10 @@ final class TVCommunityPulseView: TVFocusableSurface {
 
         let spacer = UIView()
         spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        let top = UIStackView(arrangedSubviews: [scoreBlock, histogram, spacer, live])
+        let scoreCover = CoverableView(scoreBlock, sigma: 16), votesCover = CoverableView(histogram, sigma: 14)
+        scoreCover.isHidden = scoreBlock.isHidden
+        votesCover.isHidden = histogram.isHidden
+        let top = UIStackView(arrangedSubviews: [scoreCover, votesCover, spacer, live])
         top.spacing = 64
         top.alignment = .center
         let stack = UIStackView(arrangedSubviews: [top, tiles])
@@ -113,9 +124,12 @@ final class TVCommunityPulseView: TVFocusableSurface {
             stack.trailingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.trailingAnchor),
         ])
         layoutIfNeeded()
-        if let distribution = snapshot.distribution { histogram.show(distribution, animated: animatesBars) }
+        if let distribution = snapshot.distribution { histogram.show(distribution, animated: animatesBars && !community.coversVotes) }
+        scoreCover.cover(community.coversScore ? CoverCopy.cover(.scores) : nil, showsBadge: !community.coversVotes)
+        votesCover.cover(community.coversVotes ? CoverCopy.cover(community.coversScore ? .scores : .votes) : nil)
+        accessibilityHint = community.pulseCover == nil ? nil : CoverCopy.openHint
         accessibilityLabel = [
-            snapshot.score.map(TraktCopy.accessibilityLabel),
+            community.pulseCover ?? snapshot.score.map(TraktCopy.accessibilityLabel),
             snapshot.stats.map { "\(TraktCommunityCopy.statWatchers) \(Formatters.compactCount($0.watchers)), \(TraktCommunityCopy.statPlays) \(Formatters.compactCount($0.plays))" },
             snapshot.watching.isEmpty ? nil : TraktCommunityCopy.watchingNow(snapshot.watching.count),
         ].compactMap { $0 }.joined(separator: ", ")
@@ -154,25 +168,29 @@ final class TVCommentCardView: TVFocusableSurface {
     private let name = UILabel()
     private let tags = UIStackView()
     private let meta = UILabel()
-    private let body = UILabel()
-    private let cover = UIView()
+    private let body = CoverableLabel()
+    /// Says over the text why it is out of focus.
+    private let badge = CoverBadgeView()
     private let footer = UILabel()
     private let gif = TraktGIFView(cornerRadius: Theme.Radius.s)
-    /// Holds the spoiler cover open in a card that grows, whose text underneath gives no height while it is hidden.
-    private var coverRoom: NSLayoutConstraint?
-    private var shown: (comment: TraktComment, isRevealed: Bool, isLiked: Bool, summary: TraktReactionSummary?, mine: Set<TraktReaction>, isMine: Bool)?
+    private let grows: Bool
+    private var shown: (comment: TraktComment, isRevealed: Bool, areCommentsCovered: Bool, isLiked: Bool, summary: TraktReactionSummary?, mine: Set<TraktReaction>, isMine: Bool)?
     /// Removed in deinit, which runs off the main actor; NotificationCenter takes removals from any thread.
     nonisolated(unsafe) private var translationObserver: (any NSObjectProtocol)?
 
     /// A card in a shelf is `size`. One that `grows` is as tall as its comment, for a column that is read from top to bottom.
     init(commentID: Int, grows: Bool = false) {
         self.commentID = commentID
+        self.grows = grows
         super.init(cornerRadius: Theme.Radius.l)
         translationObserver = NotificationCenter.default.addObserver(forName: .translationChanged, object: nil, queue: .main) { [weak self] note in
             let key = note.object as? String
             MainActor.assumeIsolated {
                 guard let self, let shown = self.shown, key == nil || key == TranslationCenter.key(shown.comment) else { return }
-                self.apply(comment: shown.comment, isRevealed: shown.isRevealed, isLiked: shown.isLiked, summary: shown.summary, mine: shown.mine, isMine: shown.isMine)
+                self.apply(
+                    comment: shown.comment, isRevealed: shown.isRevealed, areCommentsCovered: shown.areCommentsCovered, isLiked: shown.isLiked, summary: shown.summary,
+                    mine: shown.mine, isMine: shown.isMine
+                )
             }
         }
         name.font = TVFont.cardTitle
@@ -199,47 +217,29 @@ final class TVCommentCardView: TVFocusableSurface {
         header.alignment = .center
 
         body.lineBreakMode = .byTruncatingTail
-        cover.backgroundColor = Theme.Color.surfaceRaised
-        cover.layer.cornerRadius = Theme.Radius.s
-        let coverIcon = UIImageView(image: UIImage(systemName: "eye.slash.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 40)))
-        coverIcon.tintColor = Theme.Color.labelSecondary
-        let coverTitle = UILabel()
-        coverTitle.text = TraktCommunityCopy.spoilerCover
-        coverTitle.font = TVFont.cardTitle
-        coverTitle.textColor = Theme.Color.label
-        let coverHint = UILabel()
-        coverHint.text = TraktCommunityCopy.pressToReveal
-        coverHint.font = TVFont.cardSubtitle
-        coverHint.textColor = Theme.Color.labelSecondary
-        let coverStack = UIStackView(arrangedSubviews: [coverIcon, coverTitle, coverHint])
-        coverStack.axis = .vertical
-        coverStack.alignment = .center
-        coverStack.spacing = 6
-        coverStack.translatesAutoresizingMaskIntoConstraints = false
-        cover.addSubview(coverStack)
+        body.showsOneThing = true
         let bodyArea = UIView()
-        for view in [body, cover] {
+        for view in [body, badge] {
             view.translatesAutoresizingMaskIntoConstraints = false
             bodyArea.addSubview(view)
         }
+        let badgeCentre = badge.centerYAnchor.constraint(equalTo: body.centerYAnchor)
+        badgeCentre.priority = .defaultHigh
         NSLayoutConstraint.activate([
             body.topAnchor.constraint(equalTo: bodyArea.topAnchor),
             body.leadingAnchor.constraint(equalTo: bodyArea.leadingAnchor),
             body.trailingAnchor.constraint(equalTo: bodyArea.trailingAnchor),
             body.bottomAnchor.constraint(lessThanOrEqualTo: bodyArea.bottomAnchor),
-            cover.topAnchor.constraint(equalTo: bodyArea.topAnchor),
-            cover.bottomAnchor.constraint(equalTo: bodyArea.bottomAnchor),
-            cover.leadingAnchor.constraint(equalTo: bodyArea.leadingAnchor),
-            cover.trailingAnchor.constraint(equalTo: bodyArea.trailingAnchor),
-            coverStack.centerXAnchor.constraint(equalTo: cover.centerXAnchor),
-            coverStack.centerYAnchor.constraint(equalTo: cover.centerYAnchor),
+            badge.centerXAnchor.constraint(equalTo: bodyArea.centerXAnchor),
+            badge.topAnchor.constraint(greaterThanOrEqualTo: bodyArea.topAnchor),
+            badge.bottomAnchor.constraint(lessThanOrEqualTo: bodyArea.bottomAnchor),
+            badgeCentre,
         ])
         bodyArea.setContentHuggingPriority(.defaultLow, for: .vertical)
         if grows {
             let hugsText = bodyArea.bottomAnchor.constraint(equalTo: body.bottomAnchor)
             hugsText.priority = .defaultLow
             hugsText.isActive = true
-            coverRoom = bodyArea.heightAnchor.constraint(equalToConstant: 170)
         }
 
         gif.isHidden = true
@@ -267,11 +267,16 @@ final class TVCommentCardView: TVFocusableSurface {
     }
 
     /// Shows the comment as it stands now, in place, so a focused card keeps the focus while its counts change. A comment
-    /// in another language shows its translation once it lands, tagged as translated.
-    func apply(comment written: TraktComment, isRevealed: Bool, isLiked: Bool, summary: TraktReactionSummary?, mine: Set<TraktReaction>, isMine: Bool) {
-        shown = (written, isRevealed, isLiked, summary, mine, isMine)
+    /// in another language shows its translation once it lands, tagged as translated. A spoiler that is not `isRevealed`, and every
+    /// comment while `areCommentsCovered`, is drawn out of focus.
+    func apply(
+        comment written: TraktComment, isRevealed: Bool, areCommentsCovered: Bool, isLiked: Bool, summary: TraktReactionSummary?, mine: Set<TraktReaction>, isMine: Bool
+    ) {
+        shown = (written, isRevealed, areCommentsCovered, isLiked, summary, mine, isMine)
         let translation = TranslationCenter.shared.presentation(for: written)
-        let comment = TranslationCenter.shared.displayed(written)
+        let readable = TranslationCenter.shared.displayed(written)
+        let cover = written.cover(isRevealed: isRevealed, areCommentsCovered: areCommentsCovered)
+        let comment = cover.map(readable.disguised) ?? readable
         avatar.configure(comment.user)
         name.text = isMine ? "\(comment.user.displayName) (\(TraktCommunityCopy.you))" : comment.user.displayName
         tags.arrangedSubviews.forEach { $0.removeFromSuperview() }
@@ -280,24 +285,30 @@ final class TVCommentCardView: TVFocusableSurface {
         for tag in shownTags { tags.addArrangedSubview(Self.tagLabel(tag)) }
         meta.text = [comment.authorRating.map { "★ \($0)/10" }, TraktCommunityCopy.age(comment.createdAt)].compactMap { $0 }.joined(separator: "  ·  ")
         let text = TraktCommentText(comment.text)
-        body.attributedText = TraktCommentTextFormatter.attributed(text, font: Theme.Font.callout, color: Theme.Color.label, revealed: isRevealed, lineSpacing: 4)
-        let covered = comment.isSpoiler && !isRevealed
-        body.alpha = covered ? 0 : 1
-        cover.isHidden = !covered
-        let hasGIF = comment.gifURL != nil && !covered
+        body.font = Theme.Font.callout
+        body.show(CoverableText(standIn: text.plainText, isCovered: cover != nil)) { _ in
+            TraktCommentTextFormatter.attributed(text, font: Theme.Font.callout, color: Theme.Color.label, revealed: isRevealed || cover != nil, lineSpacing: 4)
+        }
+        badge.isHidden = cover == nil
+        let hasGIF = readable.gifURL != nil && cover == nil
         gif.isHidden = !hasGIF
-        gif.show(hasGIF ? comment.gifURL : nil)
-        body.numberOfLines = lines(hasGIF: hasGIF, covered: covered)
-        coverRoom?.isActive = covered
+        gif.show(hasGIF ? readable.gifURL : nil)
+        body.numberOfLines = lines(hasGIF: hasGIF)
         footer.attributedText = Self.footer(comment: comment, isLiked: isLiked, summary: summary, mine: mine)
-        accessibilityLabel = TraktCommunityCopy.accessibilityLabel(comment, hidingSpoilers: !isRevealed)
-        accessibilityHint = covered || (text.hasInlineSpoilers && !isRevealed) ? TraktCommunityCopy.pressToReveal : nil
+        accessibilityLabel = TraktCommunityCopy.accessibilityLabel(readable, hidingSpoilers: !isRevealed, areCommentsCovered: areCommentsCovered)
+        accessibilityHint = written.hidesSomething(isRevealed: isRevealed, areCommentsCovered: areCommentsCovered) ? TraktCommunityCopy.pressToReveal : nil
+        setNeedsLayout()
     }
 
-    /// How many lines of text there is room for: fewer over a GIF, and one that nobody sees under a cover that sets the height.
-    private func lines(hasGIF: Bool, covered: Bool) -> Int {
-        guard coverRoom != nil else { return hasGIF ? 2 : 5 }
-        if covered { return 1 }
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard let shown, let cover = shown.comment.cover(isRevealed: shown.isRevealed, areCommentsCovered: shown.areCommentsCovered) else { return }
+        badge.show(cover.title, within: contentView.layoutMarginsGuide.layoutFrame.width)
+    }
+
+    /// How many lines of text there is room for, fewer over a GIF.
+    private func lines(hasGIF: Bool) -> Int {
+        guard grows else { return hasGIF ? 2 : 5 }
         return hasGIF ? 6 : Self.grownLines
     }
 

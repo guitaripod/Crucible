@@ -228,14 +228,14 @@ package struct ShowDetailModel: Sendable {
             critic: show.rating,
             criticImage: show.ratingImage,
             trakt: trakt
-        )
+        ).covered(for: show.coverSubject)
         let meta = DetailMeta(leading: leading, ratings: ratings)
         let sample = upNext?.episode ?? episodes.first
         let badges = DetailFormat.technicalBadges(for: sample, contentRating: show.contentRating, audio: nil)
 
         var spoken = [show.title, String(localized: "TV show")]
         spoken.append(contentsOf: leading)
-        spoken.append(contentsOf: ratings.map(\.spoken))
+        spoken.append(contentsOf: ratings.spoken)
         spoken.append(contentsOf: badges)
 
         return DetailHeroInfo(
@@ -285,13 +285,12 @@ package struct ShowDetailModel: Sendable {
         upNext != nil
     }
 
-    package func status(for episode: PlexMetadata, download: DownloadBadge = .idle, shielded: Bool = false, highlights: Set<String> = []) -> EpisodeStatus {
+    package func status(for episode: PlexMetadata, download: DownloadBadge = .idle, highlights: Set<String> = []) -> EpisodeStatus {
         var status = EpisodeStatus(episode: episode, isUpNext: upNext?.episode.id == episode.id, download: download)
-        if shielded, !episode.isWatched { status.title = SpoilerShield.title(for: episode) }
         if let essentials, let note = EssentialsCopy.episodeNote(essentials, ratingKey: episode.id) {
             status.metaParts.append(note)
             status.isSkipped = essentials.hides(episode.id)
-        } else if highlights.contains(episode.id) {
+        } else if highlights.contains(episode.id), !CoverBook.shared.covers(.scores, of: episode.coverSubject) {
             status.metaParts.append(Highlights.note)
         }
         return status

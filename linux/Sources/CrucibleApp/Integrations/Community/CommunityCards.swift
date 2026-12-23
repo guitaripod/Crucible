@@ -6,13 +6,14 @@ import Kiln
 /// The pulse of a title's Trakt community (`TVCommunityPulseView`), inside a focusable panel: Trakt's score with how its
 /// voters spread, how many watch, play, list, discuss and love the title, and who is watching right now. In a narrow panel
 /// (a board's aside) who is watching takes a line of its own under the score and the counts wrap onto more lines, so
-/// nothing overlaps or runs past the panel's edge.
+/// nothing overlaps or runs past the panel's edge. A score or votes the viewer has blurred are drawn out of focus.
 @MainActor
 final class CommunityPulseContent: View {
     private let mark = BrandMarkView("trakt")
     private let histogram = RatingHistogramView()
     private var faces: [TraktAvatarView] = []
-    private var snapshot: TraktCommunity.Snapshot?
+    private var covered: CoveredCommunity?
+    private var snapshot: TraktCommunity.Snapshot? { covered?.snapshot }
 
     override init(frame: Rect = .zero) {
         super.init(frame: frame)
@@ -25,17 +26,20 @@ final class CommunityPulseContent: View {
     override var accessibilityLabel: String? {
         guard let snapshot else { return nil }
         var parts = [TraktCommunityCopy.title]
-        if let score = snapshot.score { parts += [TraktCopy.value(score), TraktCopy.detail(score)] }
+        if let cover = covered?.pulseCover { parts.append(cover) }
+        if let score = snapshot.score, covered?.coversScore == false { parts += [TraktCopy.value(score), TraktCopy.detail(score)] }
         if !snapshot.watching.isEmpty { parts.append(TraktCommunityCopy.watchingNow(snapshot.watching.count)) }
         parts += stats.map { "\(Formatters.compactCount($0.value)) \($0.label)" }
         return parts.joined(separator: ", ")
     }
 
-    func apply(_ snapshot: TraktCommunity.Snapshot, animatesBars: Bool) {
-        self.snapshot = snapshot
+    func apply(_ covered: CoveredCommunity, animatesBars: Bool) {
+        self.covered = covered
+        let snapshot = covered.snapshot
         mark.isHidden = snapshot.score == nil
         histogram.isHidden = snapshot.distribution == nil
         if let distribution = snapshot.distribution { histogram.show(distribution, animated: animatesBars) }
+        histogram.isBlurred = covered.coversVotes
         let watching = Array(snapshot.watching.prefix(5))
         while faces.count < watching.count {
             let face = TraktAvatarView()
@@ -174,8 +178,8 @@ final class CommunityPulseContent: View {
         let type = Theme.current.type
         let top = topHeight
         if let score = snapshot.score {
-            let value = TextLayout(TraktCopy.value(score), font: scoreFont, scale: scale)
-            let votes = TextLayout(TraktCopy.detail(score), font: type.cardSubtitle, scale: scale)
+            let value = TextLayout(TraktCopy.value(score), font: scoreFont, scale: scale).blurred(covered?.coversScore == true)
+            let votes = TextLayout(TraktCopy.detail(score), font: type.cardSubtitle, scale: scale).blurred(covered?.coversScore == true)
             let blockHeight = value.size.height + votes.size.height
             let y = ((top - blockHeight) / 2).rounded()
             context.text(value, at: Point(x: markSide + metrics.tv(16), y: y), color: palette.label)
@@ -201,10 +205,18 @@ final class CommunityPulseContent: View {
             context.text(caption, at: Point(x: origin.x, y: origin.y + number.size.height + metrics.tv(2)), color: palette.labelSecondary)
         }
     }
+
+    /// Says over the bars, or over the score alone, that they are blurred.
+    override func drawOverlay(_ context: inout DrawContext) {
+        guard let covered, let cover = covered.pulseCover, let scale = window?.scale else { return }
+        let score = Rect(x: 0, y: 0, width: covered.coversScore ? scoreWidth(scale: scale) : 0, height: topHeight)
+        let area = covered.coversVotes ? score.union(histogram.frame) : score
+        CoverStyle.drawBadge(cover, in: covered.coversScore ? area : histogram.frame, scale: scale, context: &context)
+    }
 }
 
 /// One Trakt comment as a card (`TVCommentCardView`), inside a focusable panel: who wrote it with their rating and how
-/// long ago, the text with spoilers covered until revealed, and its likes, replies and reactions. In a rail every card has one
+/// long ago, the text, out of focus while it is a spoiler or the viewer has comments blurred, and its likes, replies and reactions. In a rail every card has one
 /// size; a card that grows is as wide as its column and as tall as its text, up to a limit past which the thread has the rest.
 @MainActor
 final class CommentCardContent: View {
@@ -214,6 +226,7 @@ final class CommentCardContent: View {
     private let avatar = TraktAvatarView()
     private let gif = GIFView()
     private var comment: TraktComment?
+    private var cover: CommentCover?
     private var isRevealed = false
     private var isLiked = false
     private var summary: TraktReactionSummary?
@@ -230,19 +243,21 @@ final class CommentCardContent: View {
     }
 
     override var isPointerInteractive: Bool { false }
-    override var accessibilityLabel: String? { comment.map { TraktCommunityCopy.accessibilityLabel($0, hidingSpoilers: !isRevealed) } }
+    override var accessibilityLabel: String? { comment.map { TraktCommunityCopy.accessibilityLabel($0, hidingSpoilers: !isRevealed, areCommentsCovered: cover == .comments) } }
 
     static var size: Size { Size(width: Theme.current.metrics.tv(640), height: Theme.current.metrics.tv(380)) }
 
-    func apply(comment: TraktComment, isRevealed: Bool, isLiked: Bool, summary: TraktReactionSummary?, mine: Set<TraktReaction>, isMine: Bool) {
-        self.comment = comment
+    func apply(comment: TraktComment, isRevealed: Bool, areCommentsCovered: Bool, isLiked: Bool, summary: TraktReactionSummary?, mine: Set<TraktReaction>,
+               isMine: Bool) {
+        cover = comment.cover(isRevealed: isRevealed, areCommentsCovered: areCommentsCovered)
+        self.comment = cover.map(comment.disguised) ?? comment
         self.isRevealed = isRevealed
         self.isLiked = isLiked
         self.summary = summary
         self.mine = mine
         self.isMine = isMine
         avatar.configure(comment.user)
-        let shownGIF = comment.isSpoiler && !isRevealed ? nil : comment.gifURL
+        let shownGIF = cover == nil ? comment.gifURL : nil
         gif.isHidden = shownGIF == nil
         gif.url = shownGIF
         measured = nil
@@ -265,9 +280,6 @@ final class CommentCardContent: View {
         return min(metrics.tv(150), max(0, frame.height - top - bottom - twoLines - metrics.tv(18)))
     }
 
-    /// Whether the whole comment hides behind the spoiler cover.
-    var isCovered: Bool { comment?.isSpoiler == true && !isRevealed }
-
     private var metrics: Metrics { Theme.current.metrics }
     private var insets: (top: Float, side: Float, bottom: Float) { (metrics.tv(28), metrics.tv(32), metrics.tv(24)) }
     private var avatarSide: Float { metrics.tv(64) }
@@ -276,11 +288,12 @@ final class CommentCardContent: View {
         grows ? Size(width: size.width, height: grownHeight(width: size.width)) : Self.size
     }
 
-    /// The height of the header, the text or its cover, the GIF and the footer at `width`, kept until the comment changes.
+    /// The height of the header, the text, the GIF and the footer at `width`, kept until the comment changes.
     private func grownHeight(width: Float) -> Float {
         let scale = window?.scale ?? 1
         if let measured, measured.width == width, measured.scale == scale { return measured.height }
-        let body = isCovered ? metrics.tv(190) : bodyLayout(width: width - insets.side * 2, maxLines: Self.mostLines, scale: scale)?.size.height ?? 0
+        let text = bodyLayout(width: width - insets.side * 2, maxLines: Self.mostLines, scale: scale)?.size.height ?? 0
+        let body = cover == nil ? text : max(text, metrics.tv(72))
         let picture = gif.isHidden ? 0 : gifHeight + metrics.tv(18)
         let height = (insets.top + avatarSide + metrics.tv(18) + body + picture + metrics.tv(18) + footerLayout(scale: scale).size.height + insets.bottom)
             .rounded(.up)
@@ -296,9 +309,10 @@ final class CommentCardContent: View {
         let markup = CommentMarkup.markup(TraktCommentText(comment.text), revealed: isRevealed)
         if grows {
             let whole = TextLayout(markup, font: font, maxWidth: width, maxLines: 0, scale: scale, markup: true, inColor: true)
-            if whole.lineCount <= maxLines { return whole }
+            if whole.lineCount <= maxLines { return whole.blurred(cover != nil) }
         }
         return TextLayout(Self.oneParagraph(markup), font: font, maxWidth: width, maxLines: maxLines, scale: scale, markup: true, inColor: true)
+            .blurred(cover != nil)
     }
 
     override func layoutSubviews() {
@@ -349,12 +363,16 @@ final class CommentCardContent: View {
         let bodyTop = insets.top + avatarSide + metrics.tv(18)
         let gifRoom = gif.isHidden ? 0 : gifHeight + metrics.tv(18)
         let bodyArea = Rect(x: insets.side, y: bodyTop, width: frame.width - insets.side * 2, height: footerY - metrics.tv(18) - bodyTop - gifRoom)
-        if isCovered {
-            drawCover(in: bodyArea, scale: scale, context: &context)
-        } else {
-            let lines = grows ? Self.mostLines : max(1, Int(bodyArea.height / (type.callout.size * 1.3)))
-            if let body = bodyLayout(width: bodyArea.width, maxLines: lines, scale: scale) {
+        let lines = grows ? Self.mostLines : max(1, Int(bodyArea.height / (type.callout.size * 1.3)))
+        if let body = bodyLayout(width: bodyArea.width, maxLines: lines, scale: scale) {
+            if cover == nil {
                 context.clipped(to: bodyArea) { inner in inner.text(body, at: bodyArea.origin, color: palette.label) }
+            } else {
+                context.text(body, at: bodyArea.origin, color: palette.label)
+            }
+            if let cover {
+                CoverStyle.drawBadge(cover.title, in: Rect(x: bodyArea.x, y: bodyArea.y, width: bodyArea.width, height: grows ? bodyArea.height : body.size.height),
+                                     scale: scale, context: &context)
             }
         }
         context.text(footer, at: Point(x: insets.side, y: footerY), color: palette.labelSecondary)
@@ -364,23 +382,6 @@ final class CommentCardContent: View {
     /// a few lines in all.
     static func oneParagraph(_ markup: String) -> String {
         markup.split(whereSeparator: \.isNewline).joined(separator: " ")
-    }
-
-    /// The cover over a comment that is a spoiler as a whole: an eye, "Spoiler" and how to reveal it.
-    private func drawCover(in area: Rect, scale: Float, context: inout DrawContext) {
-        let palette = Theme.current.palette
-        let type = Theme.current.type
-        context.fill(area, radius: metrics.radiusS, color: palette.surfaceRaised)
-        let title = TextLayout(TraktCommunityCopy.spoilerCover, font: type.cardTitle, scale: scale)
-        let hint = TextLayout(TraktCommunityCopy.pressToReveal, font: type.cardSubtitle, scale: scale)
-        let icon = metrics.tv(40)
-        let total = icon + metrics.tv(6) + title.size.height + metrics.tv(6) + hint.size.height
-        var y = area.midY - total / 2
-        context.symbol("eye.slash.fill", in: Rect(x: area.midX - icon / 2, y: y, width: icon, height: icon), color: palette.labelSecondary)
-        y += icon + metrics.tv(6)
-        context.text(title, at: Point(x: (area.midX - title.size.width / 2).rounded(), y: y), color: palette.label)
-        y += title.size.height + metrics.tv(6)
-        context.text(hint, at: Point(x: (area.midX - hint.size.width / 2).rounded(), y: y), color: palette.labelSecondary)
     }
 
     /// "♥ 12   💬 3   😂 5 ❤️ 2", the viewer's like and reactions marked.

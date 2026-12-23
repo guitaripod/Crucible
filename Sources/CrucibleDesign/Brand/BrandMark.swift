@@ -81,6 +81,16 @@ package enum BrandMark: String, CaseIterable, Sendable, Hashable {
         case .myAnimeList: self = .myAnimeList
         }
     }
+
+    /// The mark beside `score`, out of focus while the viewer has the score blurred and the mark would tell it by itself, as
+    /// Rotten Tomatoes' fresh and rotten ones do.
+    @MainActor
+    package static func image(for score: TraktScore, isCovered: Bool) -> UIImage? {
+        let mark = BrandMark(score: score).image
+        guard isCovered, score.source == .rottenTomatoes, let mark else { return mark }
+        let picture = SoftFocus.picture(of: mark.size, sigma: mark.size.height * 0.1, reach: ceil(mark.size.height * 0.1), scale: 2) { mark.draw(at: .zero) }
+        return picture.map { UIImage(cgImage: $0) }
+    }
 }
 
 /// Loads each mark once from the design bundle and keeps it for the life of the app.

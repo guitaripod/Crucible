@@ -134,8 +134,16 @@ final class TVDiscoveryDetailViewController: TVScreenViewController {
 
     var currentItem: DiscoveryItem { detail?.item ?? item }
 
-    var synopsisText: String {
-        (detail?.item.overview ?? item.overview)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    var coverSubject: CoverSubject { CoverSubject(currentItem) }
+
+    /// What the title is about, out of focus while the viewer has it blurred.
+    var synopsis: CoverableText? {
+        let text = (detail?.item.overview ?? item.overview)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return CoverableText(text, isCovered: CoverBook.shared.covers(.synopses, of: coverSubject))
+    }
+
+    override func coversChanged() {
+        applySnapshot()
     }
 
     var heroInfo: TVHeroInfo? {
@@ -442,7 +450,7 @@ final class TVDiscoveryDetailViewController: TVScreenViewController {
         var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
         snapshot.appendSections([.hero])
         snapshot.appendItems([.hero], toSection: .hero)
-        if !synopsisText.isEmpty {
+        if synopsis != nil {
             snapshot.appendSections([.synopsis])
             snapshot.appendItems([.synopsis], toSection: .synopsis)
         }
@@ -517,22 +525,23 @@ final class TVDiscoveryDetailViewController: TVScreenViewController {
             infoView.configure(self?.heroInfo)
         }
         let synopsis = TVDetailSynopsisCell.registration(
-            text: { [weak self] in self?.synopsisText },
+            text: { [weak self] in self?.synopsis },
             onMore: { [weak self] in self?.presentSynopsis() }
         )
         let action = UICollectionView.CellRegistration<TVDiscoveryActionCell, Item> { [weak self] cell, _, _ in
             self?.configureActions(cell)
         }
         let translation = UICollectionView.CellRegistration<TVDiscoveryTextCell, Item> { [weak self] cell, _, _ in
-            guard let translation = self?.model?.translation else { return }
-            cell.configure(title: translation.title, body: translation.overview, identifier: "discover.detail.translation")
+            guard let self, let translation = model?.translation else { return }
+            let overview = CoverableText(translation.overview?.trimmingCharacters(in: .whitespacesAndNewlines), isCovered: CoverBook.shared.covers(.synopses, of: coverSubject))
+            cell.configure(title: translation.title, body: overview, identifier: "discover.detail.translation")
         }
         let genres = UICollectionView.CellRegistration<TVDiscoveryChipStripCell, Item> { [weak self] cell, _, _ in
             cell.configure(chips: self?.detail?.item.displayGenres ?? [], identifier: "discover.detail.genres")
         }
         let score = UICollectionView.CellRegistration<TVHostCell, Item> { [weak self] cell, _, item in
             guard case .score(let source) = item, let self,
-                  let value = self.detail?.scores.first(where: { $0.source == source }) else { return }
+                  let visible = self.detail?.visibleScores, let value = visible.scores.first(where: { $0.source == source }) else { return }
             let card: TVDiscoveryScoreCard
             if let existing = cell.hosted as? TVDiscoveryScoreCard {
                 card = existing
@@ -542,7 +551,7 @@ final class TVDiscoveryDetailViewController: TVScreenViewController {
                 cell.host(card)
             }
             card.onSelect = { [weak self] in self?.selectScore(source) }
-            card.apply(score: value, showsDistribution: source == .trakt && self.detail?.distribution != nil)
+            card.apply(score: value, showsDistribution: source == .trakt && visible.distribution != nil, isCovered: visible.coversScores)
         }
         let cast = UICollectionView.CellRegistration<TVPersonCell, Item> { [weak self] cell, _, item in
             guard case .cast(let index) = item, let self, let member = self.detail?.cast[safe: index] else { return }
@@ -576,7 +585,7 @@ final class TVDiscoveryDetailViewController: TVScreenViewController {
         }
         let aliases = UICollectionView.CellRegistration<TVDiscoveryTextCell, Item> { [weak self] cell, _, _ in
             let titles = self?.detail?.aliases.map(\.title).filter { !$0.isEmpty } ?? []
-            cell.configure(title: nil, body: titles.joined(separator: "  ·  "), identifier: "discover.detail.aliases")
+            cell.configure(title: nil, body: CoverableText(titles.joined(separator: "  ·  ")), identifier: "discover.detail.aliases")
         }
         let related = UICollectionView.CellRegistration<TVPosterCell, Item> { [weak self] cell, _, item in
             guard case .related(let id) = item, let self, let entry = self.relatedItem(id: id) else { return }
@@ -640,9 +649,7 @@ final class TVDiscoveryDetailViewController: TVScreenViewController {
             card.badgeTint = TVDiscoveryBadge.tint(for: state)
             card.badgeTrailing = true
         }
-        if let rating = DiscoveryCopy.rating(entry.rating) {
-            card.ratingText = rating
-        }
+        card.rating = entry.visibleRating
         return card
     }
 
@@ -680,7 +687,7 @@ final class TVDiscoveryDetailViewController: TVScreenViewController {
         } else {
             trailer = nil
         }
-        cell.configure(primary: primary, watchlist: watchlist, trailer: trailer)
+        cell.configure(primary: primary, watchlist: watchlist, trailer: trailer, covers: CoverMenu.menu(for: currentItem))
     }
 
     func performPrimary() {
@@ -733,15 +740,19 @@ final class TVDiscoveryDetailViewController: TVScreenViewController {
         TVNavigation.push(TVWebViewController(url: url, title: DiscoveryCopy.trailer), from: self)
     }
 
+    /// Shows the synopsis while it is blurred, else opens the whole of it.
     func presentSynopsis() {
-        guard !synopsisText.isEmpty else { return }
-        present(TVSynopsisViewController(title: heroInfo?.title ?? currentItem.title, text: synopsisText), animated: TVMotion.animationsEnabled)
+        guard let synopsis else { return }
+        guard !synopsis.isCovered else { return CoverBook.shared.open(.synopses, of: coverSubject) }
+        present(TVSynopsisViewController(title: heroInfo?.title ?? currentItem.title, text: synopsis.text), animated: TVMotion.animationsEnabled)
     }
 
+    /// Select on a score: shows the scores while they are blurred, else how Trakt's votes spread or the source's own page.
     func selectScore(_ source: TraktScore.Source) {
         guard let detail, let score = detail.scores.first(where: { $0.source == source }) else { return }
-        if source == .trakt, let distribution = detail.distribution {
-            TVNavigation.push(TVDiscoveryDistributionViewController(distribution: distribution, titleName: currentItem.title), from: self)
+        guard !detail.visibleScores.coversScores else { return CoverBook.shared.open(.scores, of: coverSubject) }
+        if source == .trakt, detail.distribution != nil {
+            TVNavigation.push(TVDiscoveryDistributionViewController(detail: detail), from: self)
         } else if let link = score.link {
             TVNavigation.push(TVWebViewController(url: link, title: TraktCopy.sourceName(source)), from: self)
         }

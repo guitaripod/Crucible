@@ -91,29 +91,6 @@ package enum EssentialsCopy {
     package static let guidesURL = URL(string: "https://github.com/guitaripod/crucible-guides")!
 }
 
-/// Spoiler Shield: unwatched episodes of a show keep their number but lose their title, synopsis and still.
-package enum SpoilerShield {
-    private static func key(_ profile: String) -> String { "spoiler_shield.\(profile)" }
-
-    package static func isOn(_ showRatingKey: String, defaults: UserDefaults = .standard, profile: String = HomeProfiles.active?.id ?? "account") -> Bool {
-        (defaults.stringArray(forKey: key(profile)) ?? []).contains(showRatingKey)
-    }
-
-    package static func set(_ showRatingKey: String, on: Bool, defaults: UserDefaults = .standard, profile: String = HomeProfiles.active?.id ?? "account") {
-        var keys = Set(defaults.stringArray(forKey: key(profile)) ?? [])
-        if on { keys.insert(showRatingKey) } else { keys.remove(showRatingKey) }
-        defaults.set(keys.sorted(), forKey: key(profile))
-    }
-
-    package static let title = String(localized: "Spoiler Shield", comment: "Toggle that hides the titles, synopses and stills of unwatched episodes")
-    package static let subtitle = String(localized: "Hides titles, synopses and stills of episodes you haven't seen", comment: "Subtitle of the Spoiler Shield toggle")
-
-    /// "Episode 77", what a shielded row says instead of its title.
-    package static func title(for episode: PlexMetadata) -> String {
-        episode.index.map { String(localized: "Episode \($0)", comment: "A shielded episode's title, e.g. Episode 77") } ?? String(localized: "Episode", comment: "A shielded episode's title when it has no number")
-    }
-}
-
 /// Highlights: for a show no guide covers, the best-rated episodes of each season by Plex's own audience ratings.
 package enum Highlights {
     /// The ids of the top quarter of each season's rated episodes, at least one per season; empty when too few are rated.

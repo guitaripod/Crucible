@@ -1,4 +1,5 @@
 import CrucibleCore
+import CrucibleDesign
 import UIKit
 
 /// What a Recently Watched card shows and does, shared by the rail in the library grid and its
@@ -47,6 +48,7 @@ enum RecentlyWatchedActions {
             default: goes.append(element)
             }
         }
+        marks.append(contentsOf: CoverMenu.elements(for: item))
         var saves = [UIMenuElement]()
         if let watchlist = WatchlistMenu.element(for: item, api: api, host: host) {
             saves.append(watchlist)

@@ -70,9 +70,11 @@ struct AfterwordRatingConfiguration: UIContentConfiguration {
     var question: String
     var rating: UserRating?
     var standing: String?
-    /// What Trakt has on the title, or nil where another card shows it.
-    var numbers: TraktCommunity.Snapshot?
+    /// What Trakt has on the title, out of focus where the viewer has it blurred, or nil where another card shows it.
+    var numbers: CoveredCommunity?
     var animatesBars = false
+    /// Shows the blurred score and votes.
+    var onReveal: (() -> Void)?
     var onRate: ((UserRating?) -> Void)?
 
     func makeContentView() -> UIView & UIContentView { AfterwordRatingContentView(configuration: self) }
@@ -165,7 +167,8 @@ final class AfterwordRatingContentView: UIView, UIContentView {
         stars.setRating(config.rating, animated: animated && window != nil)
         show(config.rating, standing: config.standing)
         clear.isHidden = config.rating == nil
-        showNumbers(AfterwordNumbersView.hasSomething(in: config.numbers))
+        showNumbers(AfterwordNumbersView.hasSomething(in: config.numbers?.snapshot))
+        numbers.onReveal = config.onReveal
         numbers.show(config.numbers, mine: config.rating, animated: config.animatesBars)
     }
 
@@ -218,11 +221,17 @@ final class AfterwordRatingContentView: UIView, UIContentView {
 }
 
 /// Trakt's score, its votes and who is watching on one line, with the spread of the votes at the end of it, narrower where the
-/// words need the room.
+/// words need the room. Numbers the viewer has blurred are out of focus until they choose them.
 private final class AfterwordNumbersView: UIView {
-    private let score = UILabel()
-    private let detail = UILabel()
+    var onReveal: (() -> Void)?
+
+    private let score = CoverableLabel()
+    private let votes = CoverableLabel()
+    private let live = UILabel()
     private let histogram = TraktHistogramView(maxHeight: 34, showsAxis: false)
+    private lazy var coverableVotes = CoverableView(histogram)
+    private let reveal = UIControl()
+    private var coversVotes = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -230,31 +239,48 @@ private final class AfterwordNumbersView: UIView {
         mark.contentMode = .scaleAspectFit
         score.font = Theme.Font.scaled(.title2, UIFont.systemFont(ofSize: 24, weight: .heavy).withSystemDesign(.rounded), maximum: 40)
         score.textColor = Theme.Color.label
-        detail.font = Theme.Font.caption1Regular
-        detail.textColor = Theme.Color.labelSecondary
-        detail.numberOfLines = 0
-        [score, detail].forEach { $0.adjustsFontForContentSizeCategory = true }
+        for label in [votes, live] {
+            label.font = Theme.Font.caption1Regular
+            label.textColor = Theme.Color.labelSecondary
+            label.numberOfLines = 0
+        }
+        [score, votes, live].forEach { $0.adjustsFontForContentSizeCategory = true }
         score.setContentCompressionResistancePriority(.required, for: .horizontal)
         score.setContentHuggingPriority(.required, for: .horizontal)
-        let row = UIStackView(arrangedSubviews: [mark, score, detail, histogram])
+        [score, votes].forEach { $0.showsOneThing = true }
+        let detail = UIStackView(arrangedSubviews: [votes, live])
+        detail.axis = .vertical
+        let row = UIStackView(arrangedSubviews: [mark, score, detail, coverableVotes])
         row.spacing = Theme.Space.xs
         row.alignment = .center
         row.setCustomSpacing(Theme.Space.s, after: score)
-        detail.setContentCompressionResistancePriority(.defaultHigh + 1, for: .horizontal)
-        detail.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
-        let wantedBars = histogram.widthAnchor.constraint(equalToConstant: 104)
+        for label in [votes, live] {
+            label.setContentCompressionResistancePriority(.defaultHigh + 1, for: .horizontal)
+            label.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
+        }
+        let wantedBars = coverableVotes.widthAnchor.constraint(equalToConstant: 104)
         wantedBars.priority = .defaultHigh
         row.translatesAutoresizingMaskIntoConstraints = false
+        reveal.translatesAutoresizingMaskIntoConstraints = false
+        reveal.addAction(UIAction { [weak self] _ in
+            Haptics.light()
+            self?.onReveal?()
+        }, for: .touchUpInside)
         addSubview(row)
+        addSubview(reveal)
         NSLayoutConstraint.activate([
             mark.widthAnchor.constraint(equalToConstant: 20),
             mark.heightAnchor.constraint(equalToConstant: 20),
-            histogram.widthAnchor.constraint(greaterThanOrEqualToConstant: 60),
+            coverableVotes.widthAnchor.constraint(greaterThanOrEqualToConstant: 60),
             wantedBars,
             row.topAnchor.constraint(equalTo: topAnchor, constant: 4),
             row.bottomAnchor.constraint(equalTo: bottomAnchor),
             row.leadingAnchor.constraint(equalTo: leadingAnchor),
             row.trailingAnchor.constraint(equalTo: trailingAnchor),
+            reveal.topAnchor.constraint(equalTo: topAnchor),
+            reveal.bottomAnchor.constraint(equalTo: bottomAnchor),
+            reveal.leadingAnchor.constraint(equalTo: leadingAnchor),
+            reveal.trailingAnchor.constraint(equalTo: trailingAnchor),
         ])
         isAccessibilityElement = true
         accessibilityIdentifier = "afterword.numbers"
@@ -267,18 +293,34 @@ private final class AfterwordNumbersView: UIView {
         snapshot?.score != nil || snapshot?.distribution != nil
     }
 
-    func show(_ snapshot: TraktCommunity.Snapshot?, mine: UserRating?, animated: Bool) {
-        guard let snapshot else { return }
-        score.text = snapshot.score.map(TraktCopy.value)
-        let live = snapshot.watching.isEmpty ? nil : TraktCommunityCopy.watchingNow(snapshot.watching.count)
-        detail.text = [snapshot.score.map(TraktCopy.detail), live].compactMap { $0 }.joined(separator: "\n")
-        histogram.isHidden = snapshot.distribution == nil
-        if let distribution = snapshot.distribution { histogram.show(distribution, animated: animated) }
+    func show(_ covered: CoveredCommunity?, mine: UserRating?, animated: Bool) {
+        guard let covered else { return }
+        let snapshot = covered.snapshot
+        coversVotes = covered.coversVotes
+        score.show(snapshot.score.map { CoverableText(standIn: TraktCopy.value($0), isCovered: covered.coversScore) })
+        votes.show(snapshot.score.map { CoverableText(standIn: TraktCopy.detail($0), isCovered: covered.coversScore) })
+        votes.isHidden = snapshot.score == nil
+        let watching = snapshot.watching.isEmpty ? nil : TraktCommunityCopy.watchingNow(snapshot.watching.count)
+        live.text = watching
+        live.isHidden = watching == nil
+        coverableVotes.isHidden = snapshot.distribution == nil
+        if let distribution = snapshot.distribution { histogram.show(distribution, animated: animated && !coversVotes) }
         mark(mine)
-        accessibilityLabel = [snapshot.score.map(TraktCopy.accessibilityLabel), live].compactMap { $0 }.joined(separator: ", ")
+        coverableVotes.cover(coversVotes ? CoverCopy.cover(.votes) : nil)
+        reveal.isHidden = covered.pulseCover == nil
+        accessibilityLabel = [covered.coversScore ? nil : snapshot.score.map(TraktCopy.accessibilityLabel), covered.pulseCover, watching].compactMap { $0 }.joined(separator: ", ")
+        accessibilityTraits = covered.pulseCover == nil ? .staticText : .button
+        accessibilityHint = covered.pulseCover == nil ? nil : CoverCopy.openHint
     }
 
-    func mark(_ rating: UserRating?) { histogram.mark(rating?.halfStars) }
+    /// Stands the viewer's star on the votes, unless they have those blurred.
+    func mark(_ rating: UserRating?) { histogram.mark(coversVotes ? nil : rating?.halfStars) }
+
+    override func accessibilityActivate() -> Bool {
+        guard !reveal.isHidden else { return false }
+        onReveal?()
+        return true
+    }
 }
 
 /// A few comments' worth of loading blocks, as tall as they need to be inside a list.

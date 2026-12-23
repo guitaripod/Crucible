@@ -64,6 +64,9 @@ final class TraktCommentsViewController: UICollectionViewController {
         }
     }
 
+    private var coverWatch: CoverWatch?
+    private var areCommentsCovered: Bool { CoverBook.shared.coversComments(on: source.subject) }
+
     deinit {
         if let changeObserver { NotificationCenter.default.removeObserver(changeObserver) }
         if let translationObserver { NotificationCenter.default.removeObserver(translationObserver) }
@@ -97,6 +100,10 @@ final class TraktCommentsViewController: UICollectionViewController {
         translationObserver = NotificationCenter.default.addObserver(forName: .translationChanged, object: nil, queue: .main) { [weak self] note in
             let key = note.object as? String
             MainActor.assumeIsolated { self?.aspectTranslationChanged(key) }
+        }
+        coverWatch = CoverWatch { [weak self] in
+            guard let self else { return }
+            reconfigure(comments.map(\.id))
         }
         reload()
     }
@@ -157,6 +164,7 @@ final class TraktCommentsViewController: UICollectionViewController {
         var config = TraktCommentConfiguration(comment: comment, style: .row)
         config.isMine = community.isMine(comment)
         config.isRevealed = revealed.contains(comment.id)
+        config.areCommentsCovered = areCommentsCovered
         config.isLiked = community.isLiked(comment.id)
         config.summary = community.cachedSummary(comment.id)
         config.mine = community.reactions(of: comment.id)
@@ -327,7 +335,7 @@ final class TraktCommentsViewController: UICollectionViewController {
         collectionView.deselectItem(at: indexPath, animated: true)
         guard case .comment(let id) = dataSource.itemIdentifier(for: indexPath),
               let comment = comments.first(where: { $0.id == id }) else { return }
-        if comment.isSpoiler || TraktCommentText(comment.text).hasInlineSpoilers, !revealed.contains(id) { return reveal(id) }
+        if comment.hidesSomething(isRevealed: revealed.contains(id), areCommentsCovered: areCommentsCovered) { return reveal(id) }
         openThread(id)
     }
 
@@ -340,7 +348,9 @@ final class TraktCommentsViewController: UICollectionViewController {
         })
     }
 
+    /// Shows what is hidden in a comment: all of the title's comments when they were blurred together, else its spoilers.
     private func reveal(_ id: Int) {
+        if areCommentsCovered { return CoverBook.shared.openComments(on: source.subject) }
         revealed.insert(id)
         reconfigure([id])
     }

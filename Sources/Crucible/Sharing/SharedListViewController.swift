@@ -19,6 +19,7 @@ final class SharedListViewController: UICollectionViewController {
     private let address: String
     private var list: SharedList?
     private var dataSource: UICollectionViewDiffableDataSource<Int, Item>!
+    private var coverWatch: CoverWatch?
     private var sideSafeArea = SideSafeAreaWatch()
     private lazy var availability = DiscoveryCardAvailabilityLoader(api: api)
     private var loadTask: Task<Void, Never>?
@@ -53,6 +54,7 @@ final class SharedListViewController: UICollectionViewController {
         })
         navigationItem.rightBarButtonItem = share
         configureDataSource()
+        coverWatch = .redrawing { [weak self] in self?.dataSource }
         availability.onResolved = { [weak self] item in self?.redraw(item) }
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (controller: SharedListViewController, _: UITraitCollection) in
             controller.collectionView.collectionViewLayout.invalidateLayout()

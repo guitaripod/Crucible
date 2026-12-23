@@ -14,6 +14,9 @@ package struct DetailMeta: Equatable, Sendable {
     package var isEmpty: Bool {
         leading.isEmpty && ratings.isEmpty
     }
+
+    /// The line has scores and the viewer has them blurred.
+    package var coversScores: Bool { ratings.contains(where: \.isCovered) }
 }
 
 /// One score on a detail page's meta line, beside the year and the runtime: drawn with its source's own mark when the source is
@@ -28,11 +31,14 @@ package struct DetailRating: Hashable, Sendable {
     package let mark: Mark
     package let text: String
     package let spoken: String
+    /// Drawn out of focus: `text` is then nobody's score (`covered`).
+    package let isCovered: Bool
 
-    package init(mark: Mark, text: String, spoken: String) {
+    package init(mark: Mark, text: String, spoken: String, isCovered: Bool = false) {
         self.mark = mark
         self.text = text
         self.spoken = spoken
+        self.isCovered = isCovered
     }
 
     /// A score from a known source, written and spoken the way that source writes it.
@@ -43,6 +49,18 @@ package struct DetailRating: Hashable, Sendable {
 
     package init(score: TraktScore) {
         self.init(mark: .score(score), text: TraktCopy.value(score), spoken: "\(TraktCopy.sourceName(score.source)) \(TraktCopy.value(score))")
+    }
+}
+
+extension [DetailRating] {
+    /// The same scores, covered when the viewer has them covered for `subject`.
+    package func covered(for subject: CoverSubject) -> [DetailRating] {
+        CoverBook.shared.covers(.scores, of: subject) ? map(\.covered) : self
+    }
+
+    /// What a screen reader says for the scores: each of them, or once that they are blurred.
+    var spoken: [String] {
+        contains(where: \.isCovered) ? [CoverCopy.spokenScores] : map(\.spoken)
     }
 }
 

@@ -214,7 +214,7 @@ package enum NotificationCopy {
 
     package static func newEpisodesBody(_ news: ShowNews) -> String {
         let lines = news.episodes.prefix(3).map { episode in
-            [Formatters.episodeCode(episode.parentIndex, episode.index), episode.title].compactMap { $0 }.joined(separator: " · ")
+            [Formatters.episodeCode(episode.parentIndex, episode.index), episode.visibleTitle].compactMap { $0 }.joined(separator: " · ")
         }
         let rest = news.episodes.count - lines.count
         guard rest > 0 else { return lines.joined(separator: "\n") }

@@ -215,7 +215,7 @@ final class PlayerScreen: View {
         self.source = source
         super.init()
         switch source {
-        case .plex(_, let item, _): transport.title = item.grandparentTitle.map { "\($0) · \(item.title)" } ?? item.title
+        case .plex(_, let item, _): transport.title = Self.line(for: item)
         case .file(_, let title): transport.title = title
         case .web(let playback):
             transport.title = playback.entry.title

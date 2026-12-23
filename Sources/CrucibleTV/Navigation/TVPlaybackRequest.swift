@@ -71,11 +71,11 @@ struct TVPlaybackRequest: Sendable, Equatable {
             selectedAudioStreamID: selectedAudioStreamID,
             selectedSubtitleStreamID: selectedSubtitleStreamID,
             display: Display(
-                title: item.title,
+                title: item.visibleTitle,
                 showName: item.grandparentTitle,
                 seasonNumber: item.parentIndex,
                 episodeNumber: item.index,
-                posterPath: item.thumb ?? item.grandparentThumb,
+                posterPath: item.plainThumb ?? item.grandparentThumb,
                 durationSeconds: item.durationSecs,
                 showPosterPath: item.grandparentThumb
             ),

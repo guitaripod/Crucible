@@ -376,7 +376,7 @@ final class DiscoveryRequestSheet: UIViewController, UICollectionViewDelegate {
                 title: self.state?.title ?? self.item.title,
                 year: self.state?.year ?? self.item.year,
                 availability: self.state?.availability,
-                overview: self.state?.overview ?? self.item.overview,
+                overview: CoverableText(self.state?.overview ?? self.item.overview, isCovered: CoverBook.shared.covers(.synopses, of: CoverSubject(self.item))),
                 poster: self.poster,
                 stateTint: DiscoveryPalette.accent,
                 stateTextColor: DiscoveryPalette.accentText

@@ -63,6 +63,8 @@ final class TitleGridScreen: ScreenView {
     private var pollTask: Task<Void, Never>?
     private var liveTask: Task<Void, Never>?
 
+    private var coverWatch: CoverWatch?
+
     /// `initial` shows at once while the full list loads (a shelf's items before its See All arrives).
     init(api: APIClient, title: String, empty: Empty = Empty(), initial: [PlexMetadata]? = nil, load: @escaping () async throws -> [PlexMetadata]) {
         self.api = api
@@ -71,6 +73,7 @@ final class TitleGridScreen: ScreenView {
         heading = ScreenTitleView(title: title)
         super.init()
         [page, skeleton, state].forEach(addSubview)
+        coverWatch = CoverWatch { [weak self] in self?.refreshCards() }
         page.setSections([heading, grid])
         page.onScroll = { [weak self] offset in self?.rootView?.contentScrolled(offset: offset) }
         grid.onActivate = { [weak self] card in
@@ -230,14 +233,15 @@ enum TitleCards {
 }
 
 extension CardItem {
-    /// The card with `item`'s `crucible://` link, which a middle click opens in a new window.
     /// The card with `text` as its summary, for a list that shows one.
-    func summarised(_ text: String?) -> CardItem {
+    func summarised(_ text: CoverableText?) -> CardItem {
         var card = self
-        card.summary = text
+        card.summary = text?.text
+        card.coversSummary = text?.isCovered ?? false
         return card
     }
 
+    /// The card with `item`'s `crucible://` link, which a middle click opens in a new window.
     func linked(to item: PlexMetadata) -> CardItem {
         var card = self
         card.link = DeepLink.item(ratingKey: item.id, mediaType: item.mediaType).url

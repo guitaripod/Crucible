@@ -195,7 +195,7 @@ enum DiscoveryActions {
             },
         ]
         goes.append(contentsOf: extra)
-        return MenuSections.menu([primary, saves, goes])
+        return MenuSections.menu([primary, saves, [CoverMenu.menu(for: item)], goes])
     }
 
     static func toggleWatchlist(_ item: DiscoveryItem, from host: UIViewController, onChange: (() -> Void)? = nil) {

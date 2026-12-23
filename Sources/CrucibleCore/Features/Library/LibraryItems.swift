@@ -75,7 +75,7 @@ package struct LibraryPoster: Equatable, Sendable {
         case .show:
             let detail = [Formatters.episodeCode(item.parentIndex, item.index), when].compactMap { $0 }.joined(separator: " · ")
             self.init(
-                posterPath: item.grandparentThumb ?? item.thumb,
+                posterPath: item.grandparentThumb ?? item.visibleThumb,
                 of: item,
                 title: item.grandparentTitle ?? item.title,
                 subtitle: detail.isEmpty ? nil : detail,
@@ -87,9 +87,9 @@ package struct LibraryPoster: Equatable, Sendable {
     package init(folderItem item: PlexMetadata) {
         let episodic = item.mediaType == "show" || item.mediaType == "episode"
         self.init(
-            posterPath: item.thumb ?? item.grandparentThumb,
+            posterPath: item.visibleThumb ?? item.grandparentThumb,
             of: item,
-            title: item.title,
+            title: item.visibleTitle,
             subtitle: LibraryFormat.folderMediaSubtitle(item),
             placeholderIcon: episodic ? "tv" : "film"
         )

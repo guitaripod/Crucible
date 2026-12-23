@@ -43,10 +43,14 @@ final class PlayerInfoPanel: View {
         case info, chapters, stream
     }
 
+    private static let revealID = "reveal"
+
     struct Content {
         var title: String
         var subtitle: String?
         var summary: String?
+        /// The summary is one the viewer has blurred: drawn out of focus, with a button beside the tabs that shows it.
+        var coversSummary = false
         var facts: String?
         var posterPath: String?
         /// The artwork is a sixteen by nine picture (a web video's thumbnail), not a poster.
@@ -62,6 +66,8 @@ final class PlayerInfoPanel: View {
 
     var onChapter: ((PlexChapter) -> Void)?
     var onClose: (() -> Void)?
+    /// The viewer asked to see a blurred summary.
+    var onRevealSummary: (() -> Void)?
 
     private let tabs = ChipRowView()
     private let poster = ArtworkView()
@@ -75,7 +81,10 @@ final class PlayerInfoPanel: View {
         super.init()
         poster.cornerRadius = Theme.current.metrics.radiusS
         poster.source = content.posterPath.map(WebArtwork.poster)
-        tabs.onSelect = { [weak self] chip in self?.select(Tab(rawValue: chip.id) ?? .info) }
+        tabs.onSelect = { [weak self] chip in
+            guard chip.id != Self.revealID else { return self?.reveal() ?? () }
+            self?.select(Tab(rawValue: chip.id) ?? .info)
+        }
         chapters.onActivate = { [weak self] card in
             guard let self, let index = Int(card.id.dropFirst("chapter.".count)), self.content.chapters.indices.contains(index) else { return }
             self.onChapter?(self.content.chapters[index])
@@ -99,6 +108,7 @@ final class PlayerInfoPanel: View {
         if !content.streamLines.isEmpty || !content.liveLines.isEmpty || !content.deliveryLines.isEmpty {
             chips.append(.init(id: Tab.stream.rawValue, title: StreamInfo.title, isSelected: tab == .stream))
         }
+        if tab == .info, content.coversSummary { chips.append(.init(id: Self.revealID, title: CoverCopy.openSynopsis, symbol: "eye")) }
         tabs.setChips(chips)
         chapters.setItems(content.chapters.enumerated().map { index, chapter in
             CardItem(id: "chapter.\(index)", artwork: chapter.thumb.map { Self.chapterArtwork($0) },
@@ -112,6 +122,12 @@ final class PlayerInfoPanel: View {
     private static func chapterArtwork(_ path: String) -> ArtworkSource {
         if let url = URL(string: path), WebArtwork.isWeb(url) { return .url(url) }
         return .path(path, .backdrop)
+    }
+
+    /// Shows the blurred summary; its button goes with it, so the keyboard returns to the tabs.
+    private func reveal() {
+        onRevealSummary?()
+        window?.focus.focus(tabs, animated: false)
     }
 
     private func select(_ next: Tab) {
@@ -205,10 +221,11 @@ final class PlayerInfoPanel: View {
         let title = TextLayout(content.title, font: theme.type.title3, maxWidth: width, maxLines: 2, scale: scale)
         context.text(title, at: Point(x: x, y: y), color: label)
         y += title.size.height + metrics.tv(8)
-        for (text, font, color, lines) in [(content.subtitle, theme.type.callout, secondary, 1), (content.facts, theme.type.callout, secondary, 1),
-                                           (content.summary, theme.type.body, label, 6)] {
+        for (text, font, color, lines, isCovered) in [(content.subtitle, theme.type.callout, secondary, 1, false),
+                                                      (content.facts, theme.type.callout, secondary, 1, false),
+                                                      (content.summary, theme.type.body, label, 6, content.coversSummary)] {
             guard let text, !text.isEmpty else { continue }
-            let layout = TextLayout(text, font: font, maxWidth: width, maxLines: lines, scale: scale)
+            let layout = TextLayout(text, font: font, maxWidth: width, maxLines: lines, scale: scale).blurred(isCovered)
             guard y + layout.size.height <= body.maxY else { break }
             context.text(layout, at: Point(x: x, y: y), color: color)
             y += layout.size.height + metrics.tv(12)

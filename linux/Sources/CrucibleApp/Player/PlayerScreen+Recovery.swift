@@ -134,6 +134,11 @@ extension PlayerScreen {
         }
     }
 
+    /// "Halcyon · The Long Night" over the scrubber, an episode going by its number while the viewer has its title blurred.
+    static func line(for item: PlexMetadata) -> String {
+        item.grandparentTitle.map { "\($0) · \(item.visibleTitle)" } ?? item.title
+    }
+
     /// The pre-roll's title and its episode or year line, before the server's full record arrives.
     var prerollHeadline: (title: String, subtitle: String?, posterPath: String?) {
         switch source {
@@ -147,7 +152,7 @@ extension PlayerScreen {
         case .plex(_, let item, _):
             if let show = item.grandparentTitle {
                 let code = Formatters.episodeCode(item.parentIndex, item.index)
-                return (item.title, [show, code].compactMap { $0 }.joined(separator: " · "), item.grandparentThumb ?? item.thumb)
+                return (item.visibleTitle, [show, code].compactMap { $0 }.joined(separator: " · "), item.grandparentThumb ?? item.visibleThumb)
             }
             let line = [item.year.map(String.init), item.contentRating].compactMap { $0 }.joined(separator: " · ")
             return (item.title, line.isEmpty ? nil : line, item.thumb)

@@ -30,6 +30,7 @@ final class TraktCommentThreadViewController: UICollectionViewController {
     private var localChanges = 0
     private var revealed = Set<Int>()
     private var changeObserver: NSObjectProtocol?
+    private var coverWatch: CoverWatch?
     private var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
 
     init(comment: TraktComment, subject: TraktCommunitySubject?, titleName: String?) {
@@ -66,6 +67,10 @@ final class TraktCommentThreadViewController: UICollectionViewController {
             guard let change = note.object as? TraktCommunity.Change else { return }
             MainActor.assumeIsolated { self?.handle(change) }
         }
+        coverWatch = CoverWatch { [weak self] in
+            guard let self else { return }
+            reconfigure([.root] + replies.map { .reply($0.id) })
+        }
         Task { await apply() }
         refreshRoot()
         loadReactions()
@@ -84,7 +89,7 @@ final class TraktCommentThreadViewController: UICollectionViewController {
         reply.baseForegroundColor = Theme.Color.onAccent
         let button = UIButton(configuration: reply, primaryAction: UIAction { [weak self] _ in
             guard let self else { return }
-            TraktCommunityScreens.compose(.reply(self.root), from: self)
+            TraktCommunityScreens.compose(.reply(self.root, isCovered: self.areCommentsCovered), from: self)
         })
         button.accessibilityIdentifier = "trakt.thread.reply"
         toolbarItems = [UIBarButtonItem(systemItem: .flexibleSpace), UIBarButtonItem(customView: button), UIBarButtonItem(systemItem: .flexibleSpace)]
@@ -201,6 +206,7 @@ final class TraktCommentThreadViewController: UICollectionViewController {
         var config = TraktCommentConfiguration(comment: comment, style: style)
         config.isMine = community.isMine(comment)
         config.isRevealed = revealed.contains(comment.id)
+        config.areCommentsCovered = areCommentsCovered
         config.isLiked = community.isLiked(comment.id)
         config.summary = style == .root ? nil : community.cachedSummary(comment.id)
         config.mine = community.reactions(of: comment.id)
@@ -212,22 +218,29 @@ final class TraktCommentThreadViewController: UICollectionViewController {
         }
         config.onReplies = { [weak self] in
             guard let self, !comment.isReply else { return }
-            TraktCommunityScreens.compose(.reply(self.root), from: self)
+            TraktCommunityScreens.compose(.reply(self.root, isCovered: self.areCommentsCovered), from: self)
         }
         config.onReact = { [weak self] reaction in
             guard let self else { return }
             TraktCommunityScreens.toggleReaction(reaction, on: comment.id, from: self)
         }
-        config.onReveal = { [weak self] in
-            self?.revealed.insert(comment.id)
-            self?.reconfigure([comment.id == self?.root.id ? .root : .reply(comment.id)])
-        }
+        config.onReveal = { [weak self] in self?.reveal(comment.id) }
         config.onAuthor = { [weak self] in
             guard let self else { return }
             TraktCommunityScreens.openMember(comment.user, from: self)
         }
         config.onLink = { TraktCommunityScreens.open($0) }
         return config
+    }
+
+    /// Whether the viewer has every comment on this title blurred.
+    private var areCommentsCovered: Bool { CoverBook.shared.coversComments(on: subject) }
+
+    /// Shows what is hidden in a comment: all of the title's comments when they were blurred together, else its spoilers.
+    private func reveal(_ id: Int) {
+        if areCommentsCovered, let subject { return CoverBook.shared.openComments(on: subject) }
+        revealed.insert(id)
+        reconfigure([id == root.id ? .root : .reply(id)])
     }
 
     // MARK: - Loading

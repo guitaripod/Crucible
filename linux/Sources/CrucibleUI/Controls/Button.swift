@@ -130,6 +130,8 @@ public final class ButtonView: View {
     public var isEnabled = true { didSet { setNeedsDisplay() } }
     /// The colour a primary button and a selected chip are filled with (Discover's Trakt purple); nil keeps the app's accent.
     public var tint: Color? { didSet { if tint != oldValue { setNeedsDisplay() } } }
+    /// The title is drawn out of focus; `spokenTitle` then says what it is.
+    public var isTitleBlurred = false { didSet { if isTitleBlurred != oldValue { setNeedsDisplay() } } }
     /// Labelled in the destructive red (Delete, Sign Out, Stop Stream).
     public var isDestructive = false { didSet { setNeedsDisplay() } }
     public var onPress: (() -> Void)?
@@ -160,6 +162,7 @@ public final class ButtonView: View {
 
     /// A symbol-only button's name, or any button's name with its key when it has one.
     public override func tooltip(at point: Point) -> String? {
+        if isTitleBlurred { return spokenTitle }
         let name = title.flatMap { $0.isEmpty ? nil : $0 } ?? spokenTitle
         guard let name else { return nil }
         if let shortcut { return "\(name) (\(shortcut))" }
@@ -167,7 +170,7 @@ public final class ButtonView: View {
     }
 
     public override var canBecomeFocused: Bool { isEnabled }
-    public override var accessibilityLabel: String? { title ?? spokenTitle }
+    public override var accessibilityLabel: String? { isTitleBlurred ? spokenTitle : title ?? spokenTitle }
     public override var accessibilityHint: String? { hint }
     public override var accessibilityIsSelected: Bool? {
         if case .chip(let selected) = style { return selected }
@@ -204,7 +207,7 @@ public final class ButtonView: View {
 
     private var titleLayout: TextLayout? {
         guard let title, !title.isEmpty else { return nil }
-        return TextLayout(title, font: font, maxWidth: max(frame.width - inset * 2 - symbolWidth, 1), scale: rasterScale)
+        return TextLayout(title, font: font, maxWidth: max(frame.width - inset * 2 - symbolWidth, 1), scale: rasterScale).blurred(isTitleBlurred)
     }
 
     private var symbolSize: Float { font.size * 1.05 }
@@ -358,6 +361,8 @@ public final class ChipRowView: View {
         public var symbol: Symbol?
         public var isSelected: Bool
         public var isDimmed: Bool
+        /// The title is drawn out of focus, and this said and shown on hover in its place.
+        public var coveredName: String?
         /// A chip that opens a menu carries a trailing chevron as its only image (`TVButton.menuButton`).
         public var opensMenu: Bool
 
@@ -404,6 +409,8 @@ public final class ChipRowView: View {
             button.symbol = chip.opensMenu ? "chevron.down" : chip.symbol
             button.symbolTrailing = chip.opensMenu
             button.isDimmed = chip.isDimmed
+            button.isTitleBlurred = chip.coveredName != nil
+            button.spokenTitle = chip.coveredName
             button.tint = tint
             button.onPress = { [weak self] in self?.onSelect?(chip) }
             button.onContextMenu = onContextMenu == nil ? nil : { [weak self, weak button] point in

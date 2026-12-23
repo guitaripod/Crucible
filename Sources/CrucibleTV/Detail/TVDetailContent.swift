@@ -1,4 +1,5 @@
 import CrucibleCore
+import CrucibleDesign
 import UIKit
 
 /// One button in a detail screen's action row. Its `kind` is the stable identity, so a refreshed
@@ -7,6 +8,7 @@ struct TVDetailAction {
     enum Kind: String, Hashable, Sendable {
         case primary
         case startOver
+        case uncover
         case watched
         case rate
         case playlist
@@ -25,6 +27,7 @@ struct TVDetailAction {
         case request
         case incompatible
         case titleRules
+        case covers
         case share
     }
 
@@ -41,6 +44,24 @@ struct TVDetailAction {
     var menu: UIMenu?
     var accessibilityLabel: String?
     var handler: @MainActor () -> Void = {}
+}
+
+@MainActor
+extension TVDetailAction {
+    /// Show What's Blurred while something about `subject` is, Blur Again once it was shown for now; nil when nothing is blurred.
+    static func uncover(_ subject: CoverSubject?) -> TVDetailAction? {
+        guard let subject else { return nil }
+        let isCovered = CoverBook.shared.coversAnything(of: subject)
+        guard isCovered || CoverBook.shared.isOpenForNow(subject) else { return nil }
+        return TVDetailAction(kind: .uncover, title: isCovered ? CoverCopy.openAll : CoverCopy.closeAll, symbol: isCovered ? "eye" : "eye.slash", handler: {
+            if isCovered { CoverBook.shared.openAll(of: subject) } else { CoverBook.shared.close(subject) }
+        })
+    }
+
+    /// Spoilers & Scores: the title's own answer in place of the settings.
+    static func covers(_ subject: CoverSubject, isShow: Bool) -> TVDetailAction {
+        TVDetailAction(kind: .covers, title: CoverCopy.title, menu: CoverMenu.menu(for: subject, isShow: isShow))
+    }
 }
 
 /// A cast or crew member: the photo when Plex has one, otherwise a monogram.
@@ -64,7 +85,7 @@ struct TVDetailContent {
 
     var artwork: DetailArtwork
     var header: TVHeroInfo
-    var synopsis: String?
+    var synopsis: CoverableText?
     var synopsisTitle: String
     var actions: [TVDetailAction]
     var seasons: [TVChipItem] = []
@@ -81,7 +102,7 @@ struct TVDetailContent {
 /// Maps Plex models onto the card family and the hero block.
 @MainActor
 enum TVDetailMapping {
-    static func heroInfo(_ info: DetailHeroInfo, progress: Double?, synopsis: String? = nil) -> TVHeroInfo {
+    static func heroInfo(_ info: DetailHeroInfo, progress: Double?, synopsis: CoverableText? = nil) -> TVHeroInfo {
         TVHeroInfo(
             eyebrow: info.eyebrow,
             title: info.title,
@@ -153,7 +174,7 @@ enum TVDetailMapping {
             cardItem.artworkURL = card.posterURL ?? item.posterURL ?? item.backdropURL
             cardItem.badgeTint = state.isOnServer ? .gold : .trakt
             cardItem.badgeTrailing = true
-            cardItem.ratingText = DiscoveryCopy.rating(item.rating)
+            cardItem.rating = item.visibleRating
             return cardItem
         }
     }
@@ -168,12 +189,12 @@ enum TVDetailMapping {
     }
 
     /// An episode that aired and the server lacks: dimmed, with when it aired, and a press asks Seerr for it.
-    static func missingEpisode(_ missing: MissingEpisode, shielded: Bool = false) -> TVCardItem {
-        let status = EpisodeStatus(missing: missing, shielded: shielded)
+    static func missingEpisode(_ missing: MissingEpisode, showKey: String) -> TVCardItem {
+        let status = EpisodeStatus(missing: missing, showKey: showKey)
         return TVCardItem(
             id: missing.id,
-            artworkPath: shielded ? nil : missing.thumb,
-            title: shielded ? status.title : "\(missing.episode)  ·  " + status.title,
+            artworkPath: missing.visibleThumb(showKey: showKey),
+            title: status.isTitleCovered ? status.title : "\(missing.episode)  ·  " + status.title,
             subtitle: status.metaText.isEmpty ? nil : status.metaText,
             eyebrow: eyebrow(for: status.marker),
             isDimmed: true,
@@ -182,12 +203,12 @@ enum TVDetailMapping {
         )
     }
 
-    static func episode(_ episode: PlexMetadata, status: EpisodeStatus, shielded: Bool = false) -> TVCardItem {
+    static func episode(_ episode: PlexMetadata, status: EpisodeStatus) -> TVCardItem {
         let number = status.episodeNumber.map { "\($0)  ·  " } ?? ""
         return TVCardItem(
             id: "episode.\(episode.id)",
-            artworkPath: shielded ? nil : episode.thumb,
-            title: shielded ? status.title : number + status.title,
+            artworkPath: episode.visibleThumb,
+            title: status.isTitleCovered ? status.title : number + status.title,
             subtitle: status.metaText.isEmpty ? nil : status.metaText,
             eyebrow: eyebrow(for: status.marker),
             progress: status.progress,

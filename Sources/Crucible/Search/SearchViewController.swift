@@ -11,6 +11,7 @@ final class SearchViewController: UICollectionViewController, UISearchResultsUpd
 
     private let api: APIClient
     private var dataSource: DataSource!
+    private var coverWatch: CoverWatch?
     private let searchController = UISearchController(searchResultsController: nil)
     private var activatesFieldOnAppear = false
     private lazy var searchItem = VerticalBar.item(title: String(localized: "Search"), symbol: "magnifyingglass") { [weak self] in
@@ -57,6 +58,7 @@ final class SearchViewController: UICollectionViewController, UISearchResultsUpd
         collectionView.keyboardDismissMode = .onDrag
         collectionView.collectionViewLayout = createLayout()
         configureDataSource()
+        coverWatch = .redrawing { [weak self] in self?.dataSource }
 
         downloadObserver = DownloadManager.shared.addObserver { [weak self] _ in
             self?.refreshTopResultDownloadState()
@@ -599,6 +601,7 @@ final class SearchViewController: UICollectionViewController, UISearchResultsUpd
         if isPlayable {
             marks.append(watchedAction(for: item))
         }
+        marks.append(contentsOf: CoverMenu.elements(for: item))
         var goes = [UIMenuElement]()
         goes.append(UIAction(title: String(localized: "View Details"), image: UIImage(systemName: "info.circle")) { [weak self] _ in
             self?.open(item)

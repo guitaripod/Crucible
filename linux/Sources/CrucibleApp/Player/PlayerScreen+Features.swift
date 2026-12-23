@@ -199,6 +199,10 @@ extension PlayerScreen {
             self?.seek(to: chapter.startSecs)
             self?.closeInfo()
         }
+        panel.onRevealSummary = { [weak self] in
+            guard let self, case .plex(_, let item, _) = self.source else { return }
+            CoverBook.shared.open(item.mediaType == "episode" ? .episodeSynopses : .synopses, of: item.coverSubject)
+        }
         infoPanel = panel
         addSubview(panel)
         setNeedsLayout()
@@ -237,8 +241,9 @@ extension PlayerScreen {
                                         value: String(localized: "Failed on this computer",
                                                       comment: "Linux Stream Info, beside Direct Play: playing the file as it is failed here, so the server converts it")), at: 1)
         }
-        return PlayerInfoPanel.Content(title: item.title, subtitle: headline.subtitle, summary: record.summary,
-                                       facts: facts.isEmpty ? nil : facts.joined(separator: " · "), posterPath: item.grandparentThumb ?? item.thumb,
+        let synopsis = record.visibleSynopsis
+        return PlayerInfoPanel.Content(title: item.visibleTitle, subtitle: headline.subtitle, summary: synopsis?.text, coversSummary: synopsis?.isCovered ?? false,
+                                       facts: facts.isEmpty ? nil : facts.joined(separator: " · "), posterPath: item.grandparentThumb ?? item.visibleThumb,
                                        chapters: ChapterList.playable(stream?.chapters ?? []), streamLines: lines, liveLines: livePlaybackLines, deliveryLines: liveDeliveryLines,
                                        bitrates: bitrateHistory)
     }
@@ -290,7 +295,7 @@ extension PlayerScreen {
 
     /// Saves the poster where the desktop's media controls can read it, keeping only the one playing.
     func loadArtworkForMediaControls() {
-        guard case .plex(let api, let item, _) = source, let path = item.grandparentThumb ?? item.thumb,
+        guard case .plex(let api, let item, _) = source, let path = item.grandparentThumb ?? item.plainThumb,
               let url = Artwork.pipeline?.url(path: path, kind: .poster, pixelWidth: 600) else { return }
         let directory = AppPlatform.cachesDirectory.appendingPathComponent("media-controls", isDirectory: true)
         let file = directory.appendingPathComponent("\(item.id.filter { $0.isLetter || $0.isNumber }).jpg")

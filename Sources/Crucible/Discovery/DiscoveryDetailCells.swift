@@ -8,7 +8,7 @@ import MidgarCore
 /// The title and story Trakt sends in the viewer's language, when they differ from the original.
 struct DiscoveryTranslationConfiguration: UIContentConfiguration {
     var title: String?
-    var overview: String?
+    var overview: CoverableText?
 
     func makeContentView() -> UIView & UIContentView {
         DiscoveryTranslationContentView(configuration: self)
@@ -26,7 +26,7 @@ final class DiscoveryTranslationContentView: UIView, UIContentView {
 
     private let eyebrow = UILabel()
     private let titleLabel = UILabel()
-    private let overviewLabel = UILabel()
+    private let overviewLabel = CoverableLabel()
 
     init(configuration: DiscoveryTranslationConfiguration) {
         self.configuration = configuration
@@ -69,7 +69,8 @@ final class DiscoveryTranslationContentView: UIView, UIContentView {
         guard let configuration = configuration as? DiscoveryTranslationConfiguration else { return }
         titleLabel.text = configuration.title
         titleLabel.isHidden = configuration.title == nil
-        overviewLabel.text = configuration.overview
+        overviewLabel.show(configuration.overview)
+        overviewLabel.accessibilityLabel = overviewLabel.isCovered ? CoverCopy.spokenSynopsis : nil
         overviewLabel.isHidden = configuration.overview == nil
     }
 }
@@ -82,6 +83,14 @@ struct DiscoveryScoreConfiguration: UIContentConfiguration {
     var isPressed = false
     var score: TraktScore
     var highlightsDistribution: Bool
+    /// The viewer has scores blurred, and `score` is nobody's.
+    var isCovered = false
+
+    /// What choosing the card does.
+    var spokenHint: String? {
+        if isCovered { return CoverCopy.openHint }
+        return highlightsDistribution ? String(localized: "Shows how Trakt's voters spread across the ten points", comment: "Hint on the Trakt score that opens its distribution") : nil
+    }
 
     init(score: TraktScore) {
         self.score = score
@@ -106,8 +115,8 @@ final class DiscoveryScoreContentView: UIView, UIContentView {
 
     private let card = UIView()
     private let markView = UIImageView()
-    private let valueLabel = UILabel()
-    private let detailLabel = UILabel()
+    private let valueLabel = CoverableLabel()
+    private let detailLabel = CoverableLabel()
 
     init(configuration: DiscoveryScoreConfiguration) {
         self.configuration = configuration
@@ -164,25 +173,25 @@ final class DiscoveryScoreContentView: UIView, UIContentView {
         guard let configuration = configuration as? DiscoveryScoreConfiguration else { return }
         card.showsPress(configuration.isPressed)
         let score = configuration.score
-        markView.image = BrandMark(score: score).image
+        markView.image = BrandMark.image(for: score, isCovered: configuration.isCovered)
         markView.isHidden = markView.image == nil
-        valueLabel.text = TraktCopy.value(score)
-        detailLabel.text = TraktCopy.detail(score)
-        accessibilityLabel = TraktCopy.accessibilityLabel(score)
-        accessibilityHint = configuration.highlightsDistribution
-            ? String(localized: "Shows how Trakt's voters spread across the ten points", comment: "Hint on the Trakt score that opens its distribution")
-            : nil
+        valueLabel.show(CoverableText(standIn: TraktCopy.value(score), isCovered: configuration.isCovered))
+        detailLabel.show(CoverableText(standIn: TraktCopy.detail(score), isCovered: configuration.isCovered))
+        accessibilityLabel = configuration.isCovered ? "\(TraktCopy.sourceName(score.source)), \(CoverCopy.spokenScores)" : TraktCopy.accessibilityLabel(score)
+        accessibilityHint = configuration.spokenHint
     }
 }
 
 /// The spread of Trakt's votes, a bar for each point from one to ten.
 final class DiscoveryDistributionViewController: UIViewController {
-    private let distribution: TraktRatingDistribution
-    private let titleName: String
+    private let detail: DiscoveryDetail
+    private let rows = UIStackView()
+    private let total = UILabel()
+    private lazy var spread = CoverableView(UIStackView(arrangedSubviews: [rows, total]))
+    private var coverWatch: CoverWatch?
 
-    init(distribution: TraktRatingDistribution, titleName: String) {
-        self.distribution = distribution
-        self.titleName = titleName
+    init(detail: DiscoveryDetail) {
+        self.detail = detail
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -200,23 +209,21 @@ final class DiscoveryDistributionViewController: UIViewController {
         heading.font = Theme.Font.title3
         heading.adjustsFontForContentSizeCategory = true
         heading.textColor = Theme.Color.label
-        heading.text = titleName
+        heading.text = detail.item.title
         heading.numberOfLines = 2
 
-        let rows = UIStackView()
         rows.axis = .vertical
         rows.spacing = Theme.Space.xs + 2
-        for score in stride(from: 10, through: 1, by: -1) {
-            rows.addArrangedSubview(row(for: score))
-        }
-
-        let total = UILabel()
         total.font = Theme.Font.footnote
         total.adjustsFontForContentSizeCategory = true
         total.textColor = Theme.Color.labelSecondary
-        total.text = DiscoveryCopy.votes(distribution.total)
+        (spread.content as? UIStackView)?.axis = .vertical
+        (spread.content as? UIStackView)?.spacing = Theme.Space.m
+        spread.onOpen = { [detail] in CoverBook.shared.open(.votes, of: CoverSubject(detail.item)) }
+        coverWatch = CoverWatch { [weak self] in self?.showVotes() }
+        showVotes()
 
-        let stack = UIStackView(arrangedSubviews: [heading, rows, total])
+        let stack = UIStackView(arrangedSubviews: [heading, spread])
         stack.axis = .vertical
         stack.spacing = Theme.Space.m
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -230,8 +237,18 @@ final class DiscoveryDistributionViewController: UIViewController {
         stack.isAccessibilityElement = false
     }
 
+    /// The votes, or ones nobody gave out of focus while the viewer has votes blurred.
+    private func showVotes() {
+        let visible = detail.visibleScores
+        guard let distribution = visible.distribution else { return }
+        rows.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        for score in stride(from: 10, through: 1, by: -1) { rows.addArrangedSubview(row(for: score, of: distribution)) }
+        total.text = DiscoveryCopy.votes(distribution.total)
+        spread.cover(visible.coversVotes ? CoverCopy.cover(.votes) : nil)
+    }
+
     /// One point of the scale: its number, the share of the votes it took and the bar that share fills.
-    private func row(for score: Int) -> UIView {
+    private func row(for score: Int, of distribution: TraktRatingDistribution) -> UIView {
         let number = UILabel()
         number.font = Theme.Font.caption1
         number.textColor = Theme.Color.labelSecondary

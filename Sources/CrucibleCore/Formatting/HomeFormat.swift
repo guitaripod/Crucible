@@ -64,7 +64,7 @@ package enum HomeFormat {
     /// Display title: the show for an episode, the show for a season, the item otherwise.
     package static func title(for item: PlexMetadata) -> String {
         switch item.mediaType {
-        case "episode": return item.grandparentTitle ?? item.title
+        case "episode": return item.grandparentTitle ?? item.visibleTitle
         case "season": return item.parentTitle ?? item.title
         default: return item.title
         }
@@ -73,7 +73,7 @@ package enum HomeFormat {
     /// Hero subtitle: "S2 · E4 · Low Tide" for an episode, "2021 · 2 h 05 m" otherwise.
     package static func heroSubtitle(for item: PlexMetadata) -> String? {
         if item.mediaType == "episode" {
-            return episodeLine(season: item.parentIndex, episode: item.index, tail: item.title)
+            return episodeLine(season: item.parentIndex, episode: item.index, tail: item.visibleTitle)
         }
         return joined([item.year.map(String.init), runtime(item.durationSecs)])
     }
@@ -81,7 +81,7 @@ package enum HomeFormat {
     /// Continue Watching card subtitle: "S1 · E3 · Salt and Rope" or "Movie · 2 h 05 m".
     package static func continueSubtitle(for item: PlexMetadata) -> String? {
         if item.mediaType == "episode" {
-            return episodeLine(season: item.parentIndex, episode: item.index, tail: item.title)
+            return episodeLine(season: item.parentIndex, episode: item.index, tail: item.visibleTitle)
         }
         return joined([String(localized: "Movie"), runtime(item.durationSecs)])
     }
@@ -99,7 +99,7 @@ package enum HomeFormat {
         switch item.mediaType {
         case "show": return item.year.map(String.init) ?? String(localized: "Series")
         case "season": return item.title
-        case "episode": return episodeLine(season: item.parentIndex, episode: item.index, tail: item.title)
+        case "episode": return episodeLine(season: item.parentIndex, episode: item.index, tail: item.visibleTitle)
         default: return item.year.map(String.init)
         }
     }

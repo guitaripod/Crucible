@@ -71,7 +71,7 @@ class TVDetailViewController: TVScreenViewController {
     private var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
     private lazy var loadSlot = makeTaskSlot()
     /// The title's Trakt community, once Trakt answered; the page shows it after Cast & Crew.
-    private(set) var community: TraktCommunity.Snapshot?
+    private(set) var community: TraktCommunity.Snapshot? { didSet { tieCommunityToTitle() } }
     /// The page's "More Like This" rail: the server's own related titles woven with Trakt's.
     var relatedTitles: [RelatedTitle] = []
     /// Each related card's identifier to the title it draws, so selection and the context menu find its source.
@@ -175,6 +175,9 @@ class TVDetailViewController: TVScreenViewController {
     func catchUp(with news: PlaybackBookmark.News) {}
 
     func fetch() async {}
+
+    /// The title as Spoilers & Scores knows it, once it is loaded.
+    var coverSubject: CoverSubject? { nil }
 
     /// The rating key whose Trakt community the page shows, or nil for a page without one.
     var communityKey: String? { nil }
@@ -295,9 +298,14 @@ class TVDetailViewController: TVScreenViewController {
         present(TVRatingViewController(title: title, rating: rating, onSet: onSet), animated: TVMotion.animationsEnabled)
     }
 
+    /// Shows the synopsis while it is blurred, else opens the whole of it.
     func presentSynopsis() {
-        guard let content, let text = content.synopsis else { return }
-        present(TVSynopsisViewController(title: content.synopsisTitle, text: text), animated: TVMotion.animationsEnabled)
+        guard let content, let synopsis = content.synopsis else { return }
+        guard !synopsis.isCovered else {
+            if let coverSubject { CoverBook.shared.open(coverSubject.synopsisTopic, of: coverSubject) }
+            return
+        }
+        present(TVSynopsisViewController(title: content.synopsisTitle, text: synopsis.text), animated: TVMotion.animationsEnabled)
     }
 
     /// Shows `content`, reconfiguring the cells already on screen. The first content moves focus to
@@ -305,6 +313,7 @@ class TVDetailViewController: TVScreenViewController {
     /// where the viewer put it.
     func present(_ content: TVDetailContent) {
         self.content = content
+        tieCommunityToTitle()
         let replacesSkeleton = !hasContent && !skeleton.isHidden && view.window != nil
         hasContent = true
         if replacesSkeleton {
@@ -370,7 +379,7 @@ class TVDetailViewController: TVScreenViewController {
         var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
         snapshot.appendSections([.header])
         snapshot.appendItems([.header], toSection: .header)
-        if !(content.synopsis ?? "").isEmpty {
+        if content.synopsis != nil {
             snapshot.appendSections([.synopsis])
             snapshot.appendItems([.synopsis], toSection: .synopsis)
         }
@@ -749,6 +758,12 @@ class TVDetailViewController: TVScreenViewController {
 
     private var communityTitle: String { content?.header.title ?? "" }
 
+    /// What the viewer has blurred for their own copy of the title, and whether they watched it, holds for its community too.
+    private func tieCommunityToTitle() {
+        guard let community, let coverSubject else { return }
+        CoverBook.shared.know(CoverSubject(community.subject), as: coverSubject)
+    }
+
     private var hasPulse: Bool {
         guard let community else { return false }
         return community.score != nil || community.distribution != nil || !(community.stats?.isEmpty ?? true) || !community.watching.isEmpty
@@ -810,27 +825,12 @@ class TVDetailViewController: TVScreenViewController {
         )
     }
 
-    private func aspect(_ id: String) -> TraktSentiments.Aspect? {
-        guard let sentiments = community?.sentiments else { return nil }
-        let parts = id.split(separator: ".")
-        guard parts.count == 2, let index = Int(parts[1]) else { return nil }
-        let list = parts[0] == "good" ? sentiments.good : sentiments.bad
-        return list.indices.contains(index) ? list[index] : nil
-    }
-
     private func aspectChip(_ id: String) -> TVChipItem {
-        let good = id.hasPrefix("good.")
-        let text = aspect(id).map(TraktSentimentsTranslation.text) ?? ""
-        return TVChipItem(
-            id: id,
-            title: "\(good ? "\u{1F44D}" : "\u{1F44E}")  \(text)",
-            accessibilityLabel: "\(good ? TraktCommunityCopy.theGood : TraktCommunityCopy.theBad), \(text)"
-        )
+        TVCommunityScreens.aspectChip(id, of: community.map { CoveredCommunity($0) })
     }
 
     private func selectAspect(_ id: String) {
-        guard let aspect = aspect(id), let subject = community?.subject else { return }
-        TVCommunityScreens.openAspect(aspect, on: subject, titleName: communityTitle, from: self)
+        TVCommunityScreens.selectAspect(id, of: community, titleName: communityTitle, from: self)
     }
 
     /// Fills a community cell, updating the view it already hosts when it is the same card, so a refresh never takes the focus
@@ -845,12 +845,12 @@ class TVDetailViewController: TVScreenViewController {
             } else {
                 pulse = TVCommunityPulseView()
                 pulse.addAction(UIAction { [weak self] _ in
-                    guard let self, let watching = self.community?.watching, !watching.isEmpty else { return }
-                    TVCommunityScreens.openWatching(watching, titleName: self.communityTitle, from: self)
+                    guard let self else { return }
+                    TVCommunityScreens.selectPulse(self.community, titleName: self.communityTitle, from: self)
                 }, for: .primaryActionTriggered)
                 cell.host(pulse)
             }
-            pulse.apply(community, animatesBars: !communityBarsAnimated)
+            pulse.apply(CoveredCommunity(community), animatesBars: !communityBarsAnimated)
             communityBarsAnimated = true
         case .communityComment(let id):
             guard let comment = community.comments.first(where: { $0.id == id }) else { return }
@@ -867,7 +867,15 @@ class TVDetailViewController: TVScreenViewController {
                 cell.host(card)
             }
             let shared = TraktCommunity.shared
-            card.apply(comment: comment, isRevealed: revealedComments.contains(id), isLiked: shared.isLiked(id), summary: shared.cachedSummary(id), mine: shared.reactions(of: id), isMine: shared.isMine(comment))
+            card.apply(
+                comment: comment,
+                isRevealed: revealedComments.contains(id),
+                areCommentsCovered: CoverBook.shared.coversComments(on: community.subject),
+                isLiked: shared.isLiked(id),
+                summary: shared.cachedSummary(id),
+                mine: shared.reactions(of: id),
+                isMine: shared.isMine(comment)
+            )
             guard shared.cachedSummary(id) == nil else { return }
             Task { [weak self] in
                 guard await shared.summary(for: id) != nil, let self else { return }
@@ -902,14 +910,15 @@ class TVDetailViewController: TVScreenViewController {
     }
 
     private func selectComment(_ id: Int) {
-        guard let comment = community?.comments.first(where: { $0.id == id }) else { return }
-        if comment.isSpoiler || TraktCommentText(comment.text).hasInlineSpoilers, !revealedComments.contains(id) {
+        guard let community, let comment = community.comments.first(where: { $0.id == id }) else { return }
+        guard !CoverBook.shared.coversComments(on: community.subject) else { return CoverBook.shared.openComments(on: community.subject) }
+        guard !comment.hidesSomething(isRevealed: revealedComments.contains(id), areCommentsCovered: false) else {
             revealedComments.insert(id)
             reconfigureCommunity([.communityComment(id)])
             return
         }
-        let isFree = community?.comments.prefix(TraktCommunity.freeCommentCount).contains { $0.id == id } ?? false
-        TVCommunityScreens.openThread(comment, subject: community?.subject, titleName: communityTitle, isFree: isFree, from: self)
+        let isFree = community.comments.prefix(TraktCommunity.freeCommentCount).contains { $0.id == id }
+        TVCommunityScreens.openThread(comment, subject: community.subject, titleName: communityTitle, isFree: isFree, from: self)
     }
 
     private func selectCommunityAction(_ kind: String) {

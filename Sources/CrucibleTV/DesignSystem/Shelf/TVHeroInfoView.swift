@@ -20,7 +20,8 @@ struct TVHeroInfo: Equatable, Sendable {
     /// Scores drawn after the facts, each under its source's mark (`RatingLine`).
     var ratings: [DetailRating]
     var badges: [String]
-    var synopsis: String?
+    /// What the title is about, out of focus while the viewer has it blurred.
+    var synopsis: CoverableText?
     var progress: Double?
     var titleStyle: TitleStyle
     var accent: Accent = .default
@@ -34,7 +35,7 @@ struct TVHeroInfo: Equatable, Sendable {
         metaParts: [String] = [],
         ratings: [DetailRating] = [],
         badges: [String] = [],
-        synopsis: String? = nil,
+        synopsis: CoverableText? = nil,
         progress: Double? = nil,
         titleStyle: TitleStyle = .title2,
         accent: Accent = .default,
@@ -56,7 +57,8 @@ struct TVHeroInfo: Equatable, Sendable {
         if let accessibilityText, !accessibilityText.isEmpty { return accessibilityText }
         let facts = (metaParts.filter { !$0.isEmpty } + ratings.map(\.spoken)).joined(separator: ", ")
         let badgeText = badges.isEmpty ? nil : badges.joined(separator: ", ")
-        return [title, eyebrow, facts, badgeText, synopsis].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ". ")
+        let about = synopsis.map { $0.isCovered ? CoverCopy.spokenSynopsis : $0.text }
+        return [title, eyebrow, facts, badgeText, about].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ". ")
     }
 
     var spokenProgress: String? {
@@ -73,7 +75,7 @@ final class TVHeroInfoView: UIView {
     private let titleLabel = UILabel()
     private let metaLabel = UILabel()
     private let badgeContainer = UIView()
-    private let synopsisLabel = UILabel()
+    private let synopsisLabel = CoverableLabel()
     private let progressBar = ProgressBar()
     private let stack = UIStackView()
     private var badgeRow: UIStackView?
@@ -153,8 +155,8 @@ final class TVHeroInfoView: UIView {
         let meta = Self.metaLine(info, font: metaLabel.font, traits: traitCollection)
         metaLabel.attributedText = meta
         metaLabel.isHidden = meta.length == 0
-        synopsisLabel.text = info.synopsis
-        synopsisLabel.isHidden = (info.synopsis ?? "").isEmpty
+        synopsisLabel.show(info.synopsis)
+        synopsisLabel.isHidden = info.synopsis == nil
         let showsProgress = (info.progress ?? 0) > 0 && (info.progress ?? 0) < 1
         progressBar.isHidden = !showsProgress
         if let progress = info.progress, showsProgress { progressBar.progress = progress }
@@ -182,7 +184,7 @@ final class TVHeroInfoView: UIView {
     private func adaptLines() {
         synopsisLabel.numberOfLines = TVMetrics.Hero.synopsisLines
         titleLabel.numberOfLines = TVMetrics.Hero.titleLines
-        synopsisLabel.isHidden = (currentInfo?.synopsis ?? "").isEmpty
+        synopsisLabel.isHidden = currentInfo?.synopsis == nil
         while contentHeight() > bounds.height + 0.5 {
             if synopsisLabel.numberOfLines > 1 {
                 synopsisLabel.numberOfLines -= 1

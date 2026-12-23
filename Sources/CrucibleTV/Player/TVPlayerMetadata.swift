@@ -47,9 +47,10 @@ enum TVPlayerMetadata {
     }
 
     /// The synopsis, led for an episode by its show and number: a subtitle item would replace the
-    /// title in the info panel, so the show line travels with the description instead.
+    /// title in the info panel, so the show line travels with the description instead. The panel cannot blur a synopsis, so one
+    /// the viewer has blurred is left out.
     private static func description(display: PlaybackMetadata, detail: PlexMetadata?) -> String? {
-        let summary = detail?.summary.flatMap { $0.isEmpty ? nil : $0 }
+        let summary = detail?.plainSynopsis
         guard display.showName != nil, let line = subtitle(display: display, detail: detail) else { return summary }
         return [line, summary].compactMap { $0 }.joined(separator: "\n")
     }

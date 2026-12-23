@@ -8,6 +8,7 @@ final class GenreBrowseViewController: UICollectionViewController {
     private let genre: SearchGenre
     private let session: GenreBrowseSession
     private var dataSource: UICollectionViewDiffableDataSource<Int, PlexMetadata>!
+    private var coverWatch: CoverWatch?
     private var playerCoordinator: PlayerCoordinator?
     private lazy var mediaDrag = MediaDragSource { [weak self] indexPath in self?.dataSource.itemIdentifier(for: indexPath) }
 
@@ -33,6 +34,7 @@ final class GenreBrowseViewController: UICollectionViewController {
             Theme.gridLayout(environment: environment)
         }
         configureDataSource()
+        coverWatch = .redrawing { [weak self] in self?.dataSource }
         session.onChange = { [weak self] state in self?.render(state) }
         self.session.load()
     }
@@ -149,6 +151,7 @@ final class GenreBrowseViewController: UICollectionViewController {
                     }
                 })
             }
+            marks.append(contentsOf: CoverMenu.elements(for: item))
             var goes = [UIMenuElement]()
             goes.append(contentsOf: ShareActions.elements(WatchCardOrigin(item: item), api: api, host: self))
             return MenuSections.menu([plays, saves, marks, goes]).addingNewWindow(for: item)

@@ -61,6 +61,12 @@ final class DiscoverDetailScreen: DetailScreen {
         }
     }
 
+    override var coverSubject: CoverSubject? { CoverSubject(item) }
+
+    override func coversDidChange() {
+        rebuild()
+    }
+
     override var boardPage: DetailBoard.Page? { .title }
 
     override func boardDidChange() {
@@ -312,8 +318,14 @@ final class DiscoverDetailScreen: DetailScreen {
     private func rebuild() {
         guard let detail else { return }
         let target = detail.item
-        let scores = detail.scores
-        ratings.setScores(scores, distribution: detail.distribution)
+        let visible = detail.visibleScores
+        let scores = visible.scores
+        ratings.onReveal = { [weak self] in
+            guard let subject = self?.coverSubject else { return }
+            CoverBook.shared.open(.scores, of: subject)
+            CoverBook.shared.open(.votes, of: subject)
+        }
+        ratings.setScores(scores, distribution: visible.distribution, coversScores: visible.coversScores, coversVotes: visible.coversVotes)
         ratingsSection.isHidden = scores.isEmpty
         cast.setItems(castCards())
         cast.isHidden = cast.items.isEmpty
@@ -344,13 +356,13 @@ final class DiscoverDetailScreen: DetailScreen {
         if board == nil, !whereRows.items.isEmpty { sections.append((.extras, whereSection)) }
         if !related.items.isEmpty { sections.append((.related, related)) }
         if board == nil { sections += facts }
-        present(hero: heroInfo(for: target, scores: scores),
+        present(hero: heroInfo(for: target, scores: scores, isCovered: visible.coversScores),
                 remoteArtwork: DiscoverArt.backdrop(target) ?? DiscoverArt.poster(target),
-                synopsis: target.overview, synopsisTitle: target.title, actions: actionList(for: target),
+                synopsis: target.visibleOverview, synopsisTitle: target.title, actions: actionList(for: target),
                 sections: sections.map(\.1), slots: sections.map(\.0))
     }
 
-    private func heroInfo(for target: DiscoveryItem, scores: [TraktScore]) -> HeroInfo {
+    private func heroInfo(for target: DiscoveryItem, scores: [TraktScore], isCovered: Bool) -> HeroInfo {
         var meta: [String] = []
         if let year = target.year { meta.append(String(year)) }
         if let runtime = target.runtimeText { meta.append(runtime) }
@@ -359,7 +371,11 @@ final class DiscoverDetailScreen: DetailScreen {
         if !genres.isEmpty { meta.append(genres) }
         let badge = DiscoveryCopy.badge(serverState)
         return HeroInfo(eyebrow: TraktCopy.name.uppercased(), title: target.title, metaParts: meta,
-                        ratings: scores.map { DetailMapping.rating(DetailRating(score: $0)) },
+                        ratings: scores.map { score in
+                            var rating = DetailMapping.rating(DetailRating(score: score))
+                            rating.isCovered = isCovered
+                            return rating
+                        },
                         badges: badge.map { [$0] } ?? [], titleStyle: .title1)
     }
 
@@ -380,6 +396,7 @@ final class DiscoverDetailScreen: DetailScreen {
             list.append(DetailAction(id: "discover.trailer", title: DiscoveryCopy.trailer, symbol: "play.rectangle",
                                      behaviour: .run { [weak self] in self?.openTrailer() }))
         }
+        list.append(CoverMenu.action(for: CoverSubject(target), isShow: target.kind == .show))
         list.append(DetailAction(id: "discover.more",
                                  title: String(localized: "More", comment: "Button that opens the rest of a Discover title's actions"),
                                  symbol: "ellipsis", behaviour: .run { [weak self] in self?.presentMenu() }))

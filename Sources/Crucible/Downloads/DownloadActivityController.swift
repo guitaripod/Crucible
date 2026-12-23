@@ -108,7 +108,7 @@ final class DownloadActivityController {
         return DownloadActivityAttributes.ContentState(
             showTitle: current.displayTitle,
             episodeCode: isEpisode ? Formatters.episodeCode(current.seasonNumber, current.episodeNumber) : nil,
-            episodeTitle: isEpisode ? current.title : nil,
+            episodeTitle: isEpisode ? current.visibleTitle : nil,
             qualityLabel: current.quality.shortLabel,
             itemFraction: currentProgress,
             downloadedBytes: current.downloadedBytes,

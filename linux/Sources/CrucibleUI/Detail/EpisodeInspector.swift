@@ -13,6 +13,10 @@ public final class EpisodeInspectorView: View {
     public var onToggleWatched: ((CardItem) -> Void)?
     public var onDetails: ((CardItem) -> Void)?
     public var onContextMenu: ((CardItem, Point?) -> Void)?
+    /// The viewer clicked the episode's covered synopsis, to see it.
+    public var onRevealSummary: ((CardItem) -> Void)?
+    /// Where the synopsis was drawn last while it is covered.
+    private var coveredSummary: Rect?
 
     private lazy var artwork = ArtworkSlot(owner: self)
     private let play = ButtonView(style: .primary, title: nil)
@@ -82,7 +86,9 @@ public final class EpisodeInspectorView: View {
             eyebrow: item.eyebrow.flatMap { $0.isEmpty ? nil : TextLayout($0.uppercased(), font: type.eyebrow, maxWidth: width, maxLines: 1, scale: scale) },
             title: TextLayout(item.title, font: type.title3, maxWidth: width, maxLines: 2, scale: scale),
             meta: item.subtitle.flatMap { $0.isEmpty ? nil : TextLayout($0, font: type.callout, maxWidth: width, maxLines: 2, scale: scale) },
-            summary: item.summary.flatMap { $0.isEmpty ? nil : TextLayout($0, font: type.body, maxWidth: width, maxLines: 14, scale: scale) },
+            summary: item.summary.flatMap {
+                $0.isEmpty ? nil : TextLayout($0, font: type.body, maxWidth: width, maxLines: 14, scale: scale).blurred(item.coversSummary)
+            },
             facts: facts.map {
                 (TextLayout($0.key.uppercased(), font: type.caption1, maxWidth: factWidth(width), maxLines: 1, scale: scale),
                  TextLayout($0.value, font: type.callout, maxWidth: factWidth(width), maxLines: 3, scale: scale))
@@ -167,7 +173,13 @@ public final class EpisodeInspectorView: View {
 
     // MARK: Pointer
 
-    public override func cursor(at point: Point) -> Cursor { still(in: panel).contains(point) ? .pointer : .default }
+    public override func cursor(at point: Point) -> Cursor {
+        still(in: panel).contains(point) || isOverCoveredSummary(point) ? .pointer : .default
+    }
+
+    private func isOverCoveredSummary(_ point: Point) -> Bool {
+        onRevealSummary != nil && coveredSummary?.contains(point) == true
+    }
 
     public override func pointerMoved(to point: Point) {
         let over: Float = still(in: panel).contains(point) ? 1 : 0
@@ -186,6 +198,10 @@ public final class EpisodeInspectorView: View {
         guard let item else { return false }
         switch button {
         case .primary:
+            if isOverCoveredSummary(point) {
+                onRevealSummary?(item)
+                return true
+            }
             guard still(in: panel).contains(point) else { return false }
             pressedStill = true
             setNeedsDisplay()
@@ -239,8 +255,10 @@ public final class EpisodeInspectorView: View {
             y += meta.size.height
         }
         y += gap + buttonsHeight(width: inner)
+        coveredSummary = nil
         if let summary = laid.summary {
             y += gap
+            if item.coversSummary { coveredSummary = Rect(origin: Point(x: x, y: y), size: summary.size) }
             context.text(summary, at: Point(x: x, y: y), color: palette.labelSecondary)
             y += summary.size.height
         }

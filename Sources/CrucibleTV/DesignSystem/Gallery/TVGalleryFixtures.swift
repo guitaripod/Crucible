@@ -1,4 +1,5 @@
 #if DEBUG
+import CrucibleCore
 import UIKit
 
 /// Fixture content of the design gallery. Nothing here touches the network.
@@ -134,7 +135,7 @@ enum TVGalleryFixtures {
                 progress: progress,
                 placeholderSymbol: "play.rectangle"
             ),
-            hero: TVHeroInfo(eyebrow: eyebrow, title: title, metaParts: meta, badges: badges, synopsis: synopsis, progress: progress),
+            hero: TVHeroInfo(eyebrow: eyebrow, title: title, metaParts: meta, badges: badges, synopsis: CoverableText(synopsis), progress: progress),
             backdropPath: art("backdrop", id)
         )
     }

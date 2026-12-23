@@ -156,6 +156,8 @@ struct DetailHeroConfiguration: UIContentConfiguration {
     var badges: [String] = []
     var minimumHeight: CGFloat = 0
     var accessibilityText: String = ""
+    /// Shows the scores of the meta line, which are blurred while this is set.
+    var onReveal: (() -> Void)?
 
     func makeContentView() -> UIView & UIContentView {
         DetailHeroContentView(configuration: self)
@@ -174,6 +176,7 @@ final class DetailHeroContentView: UIView, UIContentView {
     let titleLabel = UILabel()
     private let eyebrowLabel = UILabel()
     private let metaLabel = UILabel()
+    private let reveal = UIControl()
     private let badgeHost = UIView()
     private var badgeRow: UIStackView?
     private var appliedBadges: [String]?
@@ -207,6 +210,10 @@ final class DetailHeroContentView: UIView, UIContentView {
         stack.setCustomSpacing(12, after: metaLabel)
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
+        reveal.isHidden = true
+        reveal.translatesAutoresizingMaskIntoConstraints = false
+        reveal.addAction(UIAction { [weak self] _ in self?.revealScores() }, for: .touchUpInside)
+        addSubview(reveal)
 
         minimumHeightConstraint = heightAnchor.constraint(greaterThanOrEqualToConstant: 0)
         minimumHeightConstraint.priority = UILayoutPriority(999)
@@ -216,6 +223,10 @@ final class DetailHeroContentView: UIView, UIContentView {
             stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -14),
             stack.topAnchor.constraint(greaterThanOrEqualTo: topAnchor, constant: Theme.Space.xs),
             minimumHeightConstraint,
+            reveal.topAnchor.constraint(equalTo: metaLabel.topAnchor, constant: -Theme.Space.xs),
+            reveal.bottomAnchor.constraint(equalTo: metaLabel.bottomAnchor, constant: Theme.Space.s),
+            reveal.leadingAnchor.constraint(equalTo: metaLabel.leadingAnchor),
+            reveal.trailingAnchor.constraint(equalTo: metaLabel.trailingAnchor),
         ])
 
         isAccessibilityElement = true
@@ -231,11 +242,32 @@ final class DetailHeroContentView: UIView, UIContentView {
         eyebrowLabel.attributedText = DetailFormat.eyebrow(config.eyebrow, color: Theme.Color.accentText)
         eyebrowLabel.isHidden = config.eyebrow.isEmpty
         titleLabel.text = config.title
-        metaLabel.attributedText = config.meta
-        metaLabel.isHidden = (config.meta?.length ?? 0) == 0
+        showMeta(config)
         minimumHeightConstraint.constant = config.minimumHeight
         applyBadges(config.badges)
         accessibilityLabel = config.accessibilityText
+    }
+
+    /// Draws the meta line; scores the viewer has just asked for come up through their blur.
+    private func showMeta(_ config: DetailHeroConfiguration) {
+        let isComingIntoFocus = !reveal.isHidden && config.onReveal == nil && window != nil
+        reveal.isHidden = config.onReveal == nil
+        accessibilityCustomActions = config.onReveal == nil ? nil : [UIAccessibilityCustomAction(name: CoverCopy.openScores) { [weak self] _ in
+            self?.revealScores()
+            return true
+        }]
+        if isComingIntoFocus {
+            UIView.transition(with: metaLabel, duration: 0.35, options: [.transitionCrossDissolve, .allowUserInteraction]) { self.metaLabel.attributedText = config.meta }
+        } else {
+            metaLabel.attributedText = config.meta
+        }
+        metaLabel.isHidden = (config.meta?.length ?? 0) == 0
+    }
+
+    private func revealScores() {
+        guard let onReveal = (configuration as? DetailHeroConfiguration)?.onReveal else { return }
+        Haptics.light()
+        onReveal()
     }
 
     private func applyBadges(_ badges: [String]) {

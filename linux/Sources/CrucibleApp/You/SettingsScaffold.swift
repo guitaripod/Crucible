@@ -231,6 +231,8 @@ final class ContextPanel: ReadOnlyPanelView {
         var status: String?
         var statusColor: Color?
         var body: String?
+        /// What stands in for a body the viewer has blurred, over it and for a screen reader; the body is drawn out of focus.
+        var coveredName: String?
     }
 
     var content: Content { didSet { superview?.setNeedsLayout(); setNeedsDisplay() } }
@@ -250,7 +252,7 @@ final class ContextPanel: ReadOnlyPanelView {
     }
 
     override var accessibilityLabel: String? {
-        [content.title, content.subtitle, content.status, content.body].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
+        [content.title, content.subtitle, content.status, content.coveredName ?? content.body].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
     private var inset: Float { Theme.current.metrics.tv(36) }
@@ -261,6 +263,7 @@ final class ContextPanel: ReadOnlyPanelView {
         let color: Color
         let after: Float
         var isStatus = false
+        var isCovered = false
     }
 
     private func layouts(width: Float, scale: Float) -> [Line] {
@@ -279,8 +282,8 @@ final class ContextPanel: ReadOnlyPanelView {
                                color: palette.label, after: theme.metrics.tv(20), isStatus: true))
         }
         if let body = content.body {
-            result.append(Line(layout: TextLayout(body, font: theme.type.footnote, maxWidth: textWidth, maxLines: 24, scale: scale),
-                               color: palette.labelSecondary, after: 0))
+            result.append(Line(layout: TextLayout(body, font: theme.type.footnote, maxWidth: textWidth, maxLines: 24, scale: scale).blurred(content.coveredName != nil),
+                               color: palette.labelSecondary, after: 0, isCovered: content.coveredName != nil))
         }
         return result
     }
@@ -329,6 +332,9 @@ final class ContextPanel: ReadOnlyPanelView {
                 x += metrics.tv(26)
             }
             context.text(line.layout, at: Point(x: x, y: y), color: line.color)
+            if line.isCovered, let name = content.coveredName {
+                CoverStyle.drawBadge(name, in: Rect(x: inset, y: y, width: bounds.width - inset * 2, height: line.layout.size.height), scale: scale, context: &context)
+            }
             y += line.layout.size.height + line.after
         }
     }

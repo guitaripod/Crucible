@@ -117,7 +117,7 @@ enum TVHomeContent {
             title: model.title,
             metaParts: model.metaParts,
             badges: model.badges,
-            synopsis: media.summary,
+            synopsis: media.visibleSynopsis,
             progress: model.progress,
             accessibilityText: model.accessibilityText
         )

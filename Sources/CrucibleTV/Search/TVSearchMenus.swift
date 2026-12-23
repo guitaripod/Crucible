@@ -1,8 +1,9 @@
 import CrucibleCore
+import CrucibleDesign
 import UIKit
 
 /// The long-press menu of a search result: playback, the ways to find the title, both watched
-/// directions and Share.
+/// directions, Spoilers & Scores and Share.
 @MainActor
 enum TVSearchMenus {
     static func menu(
@@ -46,6 +47,7 @@ enum TVSearchMenus {
                 setWatched(false)
             },
         ]))
+        groups += CoverMenu.elements(for: item)
         if let share { groups.append(share) }
         return UIMenu(children: groups)
     }

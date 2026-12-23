@@ -29,6 +29,7 @@ final class DiscoveryBrowseViewController: UICollectionViewController {
     private let chart: DiscoveryChart
     private let kind: DiscoveryKind
     private var dataSource: DataSource!
+    private var coverWatch: CoverWatch?
     private var sideSafeArea = SideSafeAreaWatch()
     private lazy var availability = DiscoveryCardAvailabilityLoader(api: api)
     private var rows: [RankedEntry] = []
@@ -71,6 +72,7 @@ final class DiscoveryBrowseViewController: UICollectionViewController {
             self?.reload()
         })
         configureDataSource()
+        coverWatch = .redrawing { [weak self] in self?.dataSource }
         availability.onResolved = { [weak self] item in self?.availabilityDidResolve(item) }
         observeSeerrRequests()
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (controller: DiscoveryBrowseViewController, _: UITraitCollection) in

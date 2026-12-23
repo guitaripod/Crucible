@@ -2,45 +2,57 @@ import CrucibleCore
 import CrucibleDesign
 @preconcurrency import UIKit
 
-/// A frosted cover over a comment marked as a spoiler, saying so and how to read it anyway.
-final class TraktSpoilerCoverView: UIVisualEffectView {
-    init(compact: Bool = false) {
-        super.init(effect: UIBlurEffect(style: .systemThinMaterial))
+/// A comment that cannot be read yet: its lines out of focus where they will stand, saying nothing, and a capsule over them that
+/// tells why.
+final class TraktCommentCoverView: UIView {
+    private let words = CoverableLabel()
+    private let badge = CoverBadgeView()
+
+    init() {
+        super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
-        layer.cornerRadius = Theme.Radius.s
-        layer.cornerCurve = .continuous
-        clipsToBounds = true
-        let icon = UIImageView(image: UIImage(systemName: "eye.slash.fill", withConfiguration: UIImage.SymbolConfiguration(textStyle: compact ? .subheadline : .title3)))
-        icon.tintColor = Theme.Color.labelSecondary
-        let title = UILabel()
-        title.text = TraktCommunityCopy.spoilerCover
-        title.font = Theme.Font.subheadlineSemibold
-        title.textColor = Theme.Color.label
-        title.adjustsFontForContentSizeCategory = true
-        let hint = UILabel()
-        hint.text = TraktCommunityCopy.tapToReveal
-        hint.font = Theme.Font.caption1Regular
-        hint.textColor = Theme.Color.labelSecondary
-        hint.adjustsFontForContentSizeCategory = true
-        let stack = UIStackView(arrangedSubviews: [icon, title, hint])
-        stack.axis = .vertical
-        stack.alignment = .center
-        stack.spacing = 4
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        contentView.addSubview(stack)
+        words.translatesAutoresizingMaskIntoConstraints = false
+        badge.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(words)
+        addSubview(badge)
+        let centred = badge.centerYAnchor.constraint(equalTo: words.centerYAnchor)
+        centred.priority = .defaultHigh
         NSLayoutConstraint.activate([
-            stack.centerXAnchor.constraint(equalTo: contentView.centerXAnchor),
-            stack.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
-            stack.leadingAnchor.constraint(greaterThanOrEqualTo: contentView.leadingAnchor, constant: Theme.Space.s),
+            words.topAnchor.constraint(equalTo: topAnchor),
+            words.leadingAnchor.constraint(equalTo: leadingAnchor),
+            words.trailingAnchor.constraint(equalTo: trailingAnchor),
+            words.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor),
+            badge.centerXAnchor.constraint(equalTo: centerXAnchor),
+            badge.topAnchor.constraint(greaterThanOrEqualTo: topAnchor),
+            badge.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor),
+            centred,
         ])
         isAccessibilityElement = true
-        accessibilityLabel = TraktCommunityCopy.spoilerCover
-        accessibilityHint = TraktCommunityCopy.tapToReveal
         accessibilityTraits = .button
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
+
+    /// Draws `text`, a stand-in for the comment, in `font` and at most `lines` high, under the reason it is covered.
+    func show(_ cover: CommentCover, over text: TraktCommentText, font: UIFont, lines: Int) {
+        words.font = font
+        words.numberOfLines = lines
+        words.show(CoverableText(text.plainText, isCovered: true)) { _ in
+            TraktCommentTextFormatter.attributed(text, font: font, color: Theme.Color.label, revealed: true)
+        }
+        title = cover.title
+        accessibilityLabel = cover.title
+        accessibilityHint = TraktCommunityCopy.tapToReveal
+        setNeedsLayout()
+    }
+
+    private var title: String?
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        badge.show(title, within: bounds.width)
+    }
 }
 
 /// The small capsules beside a member's name: VIP, Director, Review, Spoiler.

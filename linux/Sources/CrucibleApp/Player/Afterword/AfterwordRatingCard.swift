@@ -9,20 +9,27 @@ import Kiln
 @MainActor
 final class AfterwordRatingCard: View {
     var onRate: ((UserRating?) -> Void)?
+    /// The viewer asked to see the score and the votes they have blurred.
+    var onReveal: (() -> Void)?
 
     private let stars = StarRowView(halfStars: 0, starSide: 84, start: 8)
     private let clear = ButtonView(style: .plain, title: nil, symbol: "xmark.circle.fill")
     private let mark = BrandMarkView("trakt")
     private let histogram = RatingHistogramView(barHeight: 64, showsAxis: false)
+    /// Over a blurred score or votes, showing them.
+    private let reveal = ButtonView(style: .chip(selected: false), title: nil, symbol: "eye")
     private var question = ""
     private var rating: UserRating?
     private var standing: String?
     private var preview: UserRating?
-    private var snapshot: TraktCommunity.Snapshot?
+    private var covered: CoveredCommunity?
+    private var snapshot: TraktCommunity.Snapshot? { covered?.snapshot }
 
     override init(frame: Rect = .zero) {
         super.init(frame: frame)
-        [stars, clear, mark, histogram].forEach(addSubview)
+        [stars, clear, mark, histogram, reveal].forEach(addSubview)
+        reveal.isHidden = true
+        reveal.onPress = { [weak self] in self?.showNumbers() }
         stars.onPreview = { [weak self] step in self?.previewed(step) }
         stars.onCommit = { [weak self] step in self?.give(UserRating(halfStars: step)) }
         clear.spokenTitle = UserRatingCopy.clear
@@ -43,15 +50,26 @@ final class AfterwordRatingCard: View {
         question = page.question
         rating = page.rating
         standing = page.standing
-        snapshot = page.snapshot
+        covered = page.covered
         stars.show(rating?.halfStars)
         clear.isHidden = rating == nil
         mark.isHidden = snapshot?.score == nil
         histogram.isHidden = snapshot?.distribution == nil
         if let distribution = snapshot?.distribution { histogram.show(distribution, animated: animatesBars) }
-        histogram.mark(rating?.halfStars)
+        histogram.isBlurred = covered?.coversVotes ?? false
+        histogram.mark(histogram.isBlurred ? nil : rating?.halfStars)
+        let cover = covered?.pulseCover
+        reveal.isHidden = cover == nil
+        reveal.title = covered?.coversScore == true ? CoverCopy.openScores : CoverCopy.openVotes
+        reveal.spokenTitle = cover.map { [$0, reveal.title].compactMap { $0 }.joined(separator: ", ") }
         setNeedsLayout()
         setNeedsDisplay()
+    }
+
+    /// Shows the score and the votes; the button goes with them, so the keyboard returns to the stars.
+    private func showNumbers() {
+        if reveal.isFocused { window?.focus.focus(stars, animated: true) }
+        onReveal?()
     }
 
     private func previewed(_ step: Int?) {
@@ -126,6 +144,9 @@ final class AfterwordRatingCard: View {
         mark.frame = Rect(x: inset, y: top + ((scoreFont.size * 1.25 - markSide) / 2).rounded(), width: markSide, height: markSide)
         let bars = histogram.sizeThatFits(Size(width: barsWidth, height: 0))
         histogram.frame = Rect(x: frame.width - inset - barsWidth, y: top + numbersHeight - bars.height, width: barsWidth, height: bars.height)
+        let revealSize = reveal.sizeThatFits(Size(width: inner, height: 0))
+        let area = covered?.coversScore == true ? Rect(x: inset, y: top, width: inner, height: numbersHeight) : histogram.frame
+        reveal.frame = Rect(x: (area.midX - revealSize.width / 2).rounded(), y: (area.midY - revealSize.height / 2).rounded(), width: revealSize.width, height: revealSize.height)
     }
 
     private var numbersTop: Float { frame.height - inset - numbersHeight }
@@ -148,11 +169,12 @@ final class AfterwordRatingCard: View {
         let small = type.cardSubtitle
         var y = numbersTop
         if let score = snapshot?.score {
-            let value = TextLayout(TraktCopy.value(score), font: scoreFont, scale: rasterScale)
+            let isCovered = covered?.coversScore ?? false
+            let value = TextLayout(TraktCopy.value(score), font: scoreFont, scale: rasterScale).blurred(isCovered)
             let x = inset + markSide + metrics.tv(12)
             context.text(value, at: Point(x: x, y: y), color: palette.label)
             let votesX = x + value.size.width + metrics.tv(14)
-            let votes = TextLayout(TraktCopy.detail(score), font: small, maxWidth: max(inset + room - votesX, 1), scale: rasterScale)
+            let votes = TextLayout(TraktCopy.detail(score), font: small, maxWidth: max(inset + room - votesX, 1), scale: rasterScale).blurred(isCovered)
             context.text(votes, at: Point(x: votesX, y: y + value.baseline - votes.baseline), color: palette.labelSecondary)
             y += scoreFont.size * 1.25
         }

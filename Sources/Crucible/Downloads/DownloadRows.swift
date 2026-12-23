@@ -98,7 +98,7 @@ enum DownloadRowFactory {
     }
 
     static func movie(_ item: DownloadItem) -> DownloadRowConfiguration {
-        var config = DownloadRowConfiguration(posterKey: item.ratingKey, title: item.title)
+        var config = DownloadRowConfiguration(posterKey: item.ratingKey, title: item.visibleTitle)
         config.placeholderIcon = "film"
         var subtitle = [String(localized: "Movie")]
         let runtime = DownloadFormat.runtime(item.durationSecs)
@@ -111,7 +111,7 @@ enum DownloadRowFactory {
     }
 
     static func episode(_ item: DownloadItem) -> DownloadRowConfiguration {
-        var config = DownloadRowConfiguration(posterKey: item.ratingKey, title: item.title)
+        var config = DownloadRowConfiguration(posterKey: item.ratingKey, title: item.visibleTitle)
         config.placeholderIcon = "tv"
         config.subtitle = Formatters.episodeCode(item.seasonNumber, item.episodeNumber)
         config.status = completedMeta(item, includeWatchState: true)

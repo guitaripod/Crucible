@@ -71,14 +71,23 @@ struct DownloadItem: Codable, Sendable {
 
     var displayTitle: String {
         if mediaType == "episode", let show = showTitle { return show }
-        return title
+        return visibleTitle
+    }
+
+    var coverSubject: CoverSubject {
+        CoverSubject(plexKey: ratingKey, showKey: grandparentRatingKey, isWatched: isWatched)
+    }
+
+    /// The title to show: an episode whose title the viewer has blurred goes by its number.
+    var visibleTitle: String {
+        mediaType == "episode" && CoverBook.shared.covers(.episodeTitles, of: coverSubject) ? CoverCopy.episode(episodeNumber) : title
     }
 
     var episodeSubtitle: String? {
         guard mediaType == "episode" else { return year.map(String.init) }
         var parts = [String]()
         if let code = Formatters.episodeCode(seasonNumber, episodeNumber) { parts.append(code) }
-        parts.append(title)
+        if parts.isEmpty || visibleTitle == title { parts.append(visibleTitle) }
         return parts.joined(separator: " · ")
     }
 

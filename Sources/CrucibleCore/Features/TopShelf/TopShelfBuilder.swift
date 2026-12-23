@@ -151,7 +151,7 @@ package enum TopShelfBuilder {
     /// a movie's or show's own backdrop, the still or poster as a last resort.
     package static func imagePath(for item: PlexMetadata) -> String? {
         item.mediaType == "episode"
-            ? (item.grandparentArt ?? item.thumb ?? item.art)
+            ? (item.grandparentArt ?? item.plainThumb ?? item.art)
             : (item.art ?? item.thumb)
     }
 
@@ -183,7 +183,7 @@ package enum TopShelfBuilder {
 
     /// The item's own synopsis, trimmed to what a carousel card can show without a scroll.
     package static func summary(for item: PlexMetadata) -> String? {
-        guard let summary = item.summary?.trimmingCharacters(in: .whitespacesAndNewlines), !summary.isEmpty else { return nil }
+        guard let summary = item.plainSynopsis?.trimmingCharacters(in: .whitespacesAndNewlines), !summary.isEmpty else { return nil }
         guard summary.count > summaryLimit else { return summary }
         let cut = summary.prefix(summaryLimit)
         guard let space = cut.lastIndex(of: " ") else { return String(cut) + "…" }
@@ -203,7 +203,7 @@ package enum TopShelfBuilder {
             attributes.append(TopShelfAttribute(name: String(localized: "Episode"), values: [episodeLine(item)]))
             if let next = details.next {
                 let sameSeason = next.parentIndex == nil || next.parentIndex == item.parentIndex
-                let line = HomeFormat.episodeLine(season: sameSeason ? nil : next.parentIndex, episode: next.index, tail: next.title)
+                let line = HomeFormat.episodeLine(season: sameSeason ? nil : next.parentIndex, episode: next.index, tail: next.visibleTitle)
                 attributes.append(TopShelfAttribute(name: String(localized: "Next Episode"), values: [line]))
             }
         }
@@ -352,7 +352,7 @@ package enum TopShelfBuilder {
     }
 
     private static func episodeLine(_ episode: PlexMetadata) -> String {
-        HomeFormat.episodeLine(season: episode.parentIndex, episode: episode.index, tail: episode.title)
+        HomeFormat.episodeLine(season: episode.parentIndex, episode: episode.index, tail: episode.visibleTitle)
     }
 
     /// Captions carried in the video (EIA-608/708) or a track the server labels CC.

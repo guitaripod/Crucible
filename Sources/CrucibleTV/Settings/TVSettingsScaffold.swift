@@ -187,10 +187,12 @@ final class TVSettingsHeading: TVReadOnlyPanel {
         titleView.configure(content)
     }
 
-    /// Shows `body` under the title, cross-dissolving from the last one as the focus moves between rows.
-    func setBody(_ body: String?) {
-        guard body != content.detail else { return }
+    /// Shows `body` under the title, cross-dissolving from the last one as the focus moves between rows. With a `cover` it is a
+    /// stand-in, drawn out of focus.
+    func setBody(_ body: String?, cover: String? = nil) {
+        guard body != content.detail || cover != content.detailCover else { return }
         content.detail = body
+        content.detailCover = cover
         guard window != nil else {
             titleView.configure(content)
             return

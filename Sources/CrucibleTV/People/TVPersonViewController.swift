@@ -275,7 +275,7 @@ final class TVPersonViewController: TVScreenViewController {
             eyebrow: page.eyebrow,
             title: page.name,
             metaParts: [page.lifeLine, page.profile?.birthplace].compactMap { $0 },
-            synopsis: page.isEmpty ? noteText : nil,
+            synopsis: page.isEmpty ? CoverableText(noteText) : nil,
             titleStyle: .title1,
             accessibilityText: page.accessibilityLabel
         )
@@ -406,7 +406,7 @@ final class TVPersonViewController: TVScreenViewController {
     private func configureDataSource() {
         let hero = TVHeroCell.registration { [weak self] info in info.configure(self?.heroInfo) }
         let synopsis = TVDetailSynopsisCell.registration(
-            text: { [weak self] in self?.synopsisText },
+            text: { [weak self] in CoverableText(self?.synopsisText) },
             onMore: { [weak self] in self?.presentSynopsis() }
         )
         let link = TVPersonLinkCell.registration { [weak self] kind in self?.openLink(kind) }

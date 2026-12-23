@@ -229,6 +229,8 @@ final class AfterwordPanelViewController: UICollectionViewController {
             turnPage()
         case .rating:
             reconfigure([.rating, .pulse])
+        case .covers:
+            reconfigure([.rating, .pulse, .sentiments])
         case .ratingRefused:
             guard role == .panel else { return }
             Haptics.error()
@@ -365,8 +367,12 @@ final class AfterwordPanelViewController: UICollectionViewController {
         case .pulse:
             cell.contentConfiguration = pulseConfiguration()
         case .sentiments:
-            guard let sentiments = page.snapshot?.sentiments else { return }
-            var config = TraktSentimentsConfiguration(sentiments: sentiments, isLocked: !isUnlocked)
+            guard let covered = page.covered, let sentiments = covered.snapshot.sentiments else { return }
+            var config = TraktSentimentsConfiguration(sentiments: sentiments, isLocked: !isUnlocked, isCovered: covered.coversSentiments)
+            config.onReveal = { [weak self] in
+                self?.onViewerActed?()
+                CoverBook.shared.openSentiments(of: covered.snapshot.subject)
+            }
             config.onAspect = { [weak self] aspect in self?.openAspect(aspect) }
             config.onUnlock = { ProAccess.shared.requestUnlock(.traktCommunity) }
             cell.contentConfiguration = config
@@ -404,9 +410,10 @@ final class AfterwordPanelViewController: UICollectionViewController {
     /// The stars, with Trakt's numbers under them where the numbers have no card of their own. The comments start higher that way.
     private func ratingConfiguration() -> AfterwordRatingConfiguration {
         var config = AfterwordRatingConfiguration(question: page.question, rating: page.rating, standing: page.standing)
-        if role == .panel, let snapshot = page.snapshot {
-            config.numbers = snapshot
+        if role == .panel, let covered = page.covered {
+            config.numbers = covered
             config.animatesBars = barsAnimated.insert(page.scope).inserted
+            config.onReveal = { [weak self] in self?.revealPulse() }
         }
         config.onRate = { [weak self] rating in
             self?.onViewerActed?()
@@ -416,16 +423,20 @@ final class AfterwordPanelViewController: UICollectionViewController {
     }
 
     private func pulseConfiguration() -> TraktPulseConfiguration {
-        let snapshot = page.snapshot
-        var config = TraktPulseConfiguration(
-            score: snapshot?.score, distribution: snapshot?.distribution, stats: snapshot?.stats, watching: snapshot?.watching ?? [], mine: page.rating
-        )
+        var config = TraktPulseConfiguration(page.covered, mine: page.rating)
         config.animatesBars = barsAnimated.insert(page.scope).inserted
+        config.onReveal = { [weak self] in self?.revealPulse() }
         config.onWatching = { [weak self] in
             guard let self, let users = page.snapshot?.watching, !users.isEmpty else { return }
             TraktCommunityScreens.openWatching(users, titleName: page.name, from: host)
         }
         return config
+    }
+
+    private func revealPulse() {
+        guard let subject = page.snapshot?.subject else { return }
+        onViewerActed?()
+        CoverBook.shared.openPulse(of: subject)
     }
 
     /// Something said in the comments' place: a symbol, a line or two, and a button when there is something to do about it.
@@ -446,6 +457,7 @@ final class AfterwordPanelViewController: UICollectionViewController {
         var config = TraktCommentConfiguration(comment: comment, style: .row)
         config.isMine = community.isMine(comment)
         config.isRevealed = page.feed?.isOpen(comment) == true
+        config.areCommentsCovered = page.feed?.areCommentsCovered == true
         config.isLiked = community.isLiked(id)
         config.summary = community.cachedSummary(id)
         config.mine = community.reactions(of: id)

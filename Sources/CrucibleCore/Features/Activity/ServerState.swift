@@ -62,7 +62,7 @@ package struct ServerStateChange: Sendable, Equatable {
 /// land: a position this device never handed over is the one thing an entry cannot recover by reading.
 @MainActor
 package final class ServerStateSync {
-    package static let shared = ServerStateSync(serverWatch: .shared)
+    package static let shared = ServerStateSync(serverWatch: .shared, choiceSync: .shared)
 
     /// How long events from the server are gathered before screens hear of them: a scan or a remote session sends many at once.
     package static let eventGathering: Duration = .seconds(1)
@@ -87,11 +87,19 @@ package final class ServerStateSync {
     private let resumeStore: PlaybackResumeStore
     /// The Plex server's own state for the sidebars, which comes and goes with this session.
     private let serverWatch: PlexServerWatch?
+    /// The person's choices, kept the same as on their other devices while this session is in front.
+    private let choiceSync: ChoiceSync?
 
-    package init(hub: ServerEventHub = .shared, resumeStore: PlaybackResumeStore = .shared, serverWatch: PlexServerWatch? = nil) {
+    package init(
+        hub: ServerEventHub = .shared,
+        resumeStore: PlaybackResumeStore = .shared,
+        serverWatch: PlexServerWatch? = nil,
+        choiceSync: ChoiceSync? = nil
+    ) {
         self.hub = hub
         self.resumeStore = resumeStore
         self.serverWatch = serverWatch
+        self.choiceSync = choiceSync
     }
 
     package func addObserver(_ handler: @escaping @MainActor (ServerStateChange) -> Void) -> UUID {
@@ -148,6 +156,7 @@ package final class ServerStateSync {
             self?.serverWatch?.lookNow()
         }
         serverWatch?.attach(api: api)
+        if isInForeground { choiceSync?.start(plexToken: api.token) }
         if isInForeground, !resumeStore.pendingReports(server: server).isEmpty { keepOwing(api: api, server: server) }
     }
 
@@ -164,6 +173,7 @@ package final class ServerStateSync {
         api = nil
         server = nil
         serverWatch?.detach()
+        choiceSync?.stop()
     }
 
     /// The app left the foreground: the event stream would be cut by the system anyway. A position still owed is kept for the
@@ -174,6 +184,7 @@ package final class ServerStateSync {
         owedTask = nil
         hub.suspend()
         serverWatch?.enteredBackground()
+        choiceSync?.stop()
     }
 
     /// The app is back: whatever happened meanwhile on other devices was never heard, so the event stream opens again, the
@@ -183,6 +194,7 @@ package final class ServerStateSync {
         isInForeground = true
         serverWatch?.enteredForeground()
         guard let api, let server else { return }
+        choiceSync?.start(plexToken: api.token)
         APIClient.invalidateCaches(token: api.token)
         beginEntry(api: api, server: server)
     }

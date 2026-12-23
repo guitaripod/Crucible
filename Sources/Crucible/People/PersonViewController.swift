@@ -31,6 +31,7 @@ final class PersonViewController: UICollectionViewController {
     private(set) var seed: PersonSeed
     private(set) var page: PersonPage
     private(set) var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
+    private var coverWatch: CoverWatch?
     private var loadTask: Task<Void, Never>?
     private var department = 0
     private var showsWholeFilmography = false
@@ -63,6 +64,7 @@ final class PersonViewController: UICollectionViewController {
         refresher.addAction(UIAction { [weak self] _ in self?.load(force: true) }, for: .valueChanged)
         collectionView.refreshControl = refresher
         configureDataSource()
+        coverWatch = .redrawing { [weak self] in self?.dataSource }
         applySnapshot()
         load(force: false)
     }

@@ -1,3 +1,4 @@
+import CrucibleCore
 import UIKit
 
 /// View data for every card in the family. Screens map their Plex models onto it; the cells never
@@ -23,8 +24,8 @@ struct TVCardItem: Hashable, Sendable {
     var badgeTrailing = false
     /// A chart place drawn large in purple over the front of a Discover card.
     var rankText: String?
-    /// A Trakt score pill in the art's bottom-left corner.
-    var ratingText: String?
+    /// A Trakt score pill in the art's bottom-left corner, out of focus while the viewer has scores blurred.
+    var rating: CoverableText?
     var placeholderSymbol = "film"
     var accessibilityHint: String?
     var highlight: String?
@@ -68,7 +69,7 @@ struct TVCardItem: Hashable, Sendable {
     var hasProgress: Bool { (progress ?? 0) > 0 && (progress ?? 0) < 1 }
 
     var spokenLabel: String {
-        [eyebrow, rankText, title, subtitle, detail, ratingText, badgeText].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
+        [eyebrow, rankText, title, subtitle, detail, rating.map { $0.isCovered ? CoverCopy.spokenScores : $0.text }, badgeText].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
     var spokenValue: String? {

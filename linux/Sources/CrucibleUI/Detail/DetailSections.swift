@@ -6,22 +6,62 @@ import Kiln
 @MainActor
 public final class SynopsisView: View, TextSelecting {
     public var onMore: (() -> Void)?
+    /// The viewer asked to see a synopsis that is out of focus.
+    public var onReveal: (() -> Void)?
+    /// The synopsis is drawn out of focus: its words are then nobody's. Clicking it or the button under it shows it, and the
+    /// words come into focus.
+    public private(set) var isCovered = false
+    /// What the button under a covered synopsis says, and what is said of the synopsis itself.
+    public var revealTitle = ""
+    public var coveredName = ""
+    private var leaving: TextLayout?
+    private var focusing = Animated(1)
     private let more = ButtonView(style: .plain, title: Strings.lookup("More"))
     private let selector = TextSelector()
     public var text: String {
         didSet {
             guard text != oldValue else { return }
-            selector.clear()
-            setNeedsLayout()
-            superview?.setNeedsLayout()
-            setNeedsDisplay()
+            changed()
         }
+    }
+
+    private func changed() {
+        selector.clear()
+        setNeedsLayout()
+        superview?.setNeedsLayout()
+        setNeedsDisplay()
+    }
+
+    /// Shows `newText`, out of focus while `covered`; one giving way to the other dissolves.
+    public func show(_ newText: String, covered: Bool) {
+        if covered != isCovered, !text.isEmpty, let scale = window?.scale {
+            leaving = layout(scale: scale)
+            focusing.reset(0)
+            focusing.set(1, animation: .timed(duration: Durations.heroText, curve: .easeInOut))
+            startAnimating()
+        }
+        isCovered = covered
+        more.title = covered ? revealTitle : Strings.lookup("More")
+        more.symbol = covered ? "eye" : nil
+        more.hint = covered ? nil : Strings.lookup("Shows the full synopsis")
+        text = newText
+        changed()
+    }
+
+    public override func advanceAnimations(_ dt: Float) -> Bool {
+        let moving = focusing.advance(dt)
+        if !moving { leaving = nil }
+        setNeedsDisplay()
+        return moving
     }
 
     public init(text: String) {
         self.text = text
         super.init()
-        more.onPress = { [weak self] in self?.onMore?() }
+        more.onPress = { [weak self] in
+            guard let self else { return }
+            if self.isCovered { self.onReveal?() } else { self.onMore?() }
+        }
         more.hint = Strings.lookup("Shows the full synopsis")
         selector.onChange = { [weak self] in self?.setNeedsDisplay() }
         addSubview(more)
@@ -30,12 +70,23 @@ public final class SynopsisView: View, TextSelecting {
     public var selectedText: String? { selector.selectedText }
     public func clearSelection() { selector.clear() }
     public override var accessibilityRole: AccessibilityRole { text.isEmpty ? .none : .paragraph }
-    public override var accessibilityLabel: String? { text }
+    public override var accessibilityLabel: String? { isCovered ? coveredName : text }
     public override var isPointerInteractive: Bool { true }
-    public override func cursor(at point: Point) -> Cursor { SelectableText.cursor(at: point, selector: selector, otherwise: .default) }
+    public override func cursor(at point: Point) -> Cursor {
+        isOverCover(point) ? .pointer : SelectableText.cursor(at: point, selector: selector, otherwise: .default)
+    }
+
+    private func isOverCover(_ point: Point) -> Bool {
+        guard isCovered, let scale = window?.scale else { return false }
+        return Rect(origin: Point(x: leading, y: 0), size: layout(scale: scale).size).contains(point)
+    }
 
     public override func pointerPressed(_ button: MouseButton, at point: Point) -> Bool {
-        SelectableText.press(button, at: point, selector: selector, in: self)
+        if button == .primary, isOverCover(point) {
+            onReveal?()
+            return true
+        }
+        return SelectableText.press(button, at: point, selector: selector, in: self)
     }
 
     public override func pointerDragged(to point: Point) { selector.drag(to: point) }
@@ -50,21 +101,21 @@ public final class SynopsisView: View, TextSelecting {
     private var column: Float { Theme.current.metrics.heroTextColumn }
 
     private func layout(scale: Float) -> TextLayout {
-        TextLayout(text, font: Theme.current.type.body, maxWidth: column, maxLines: maxLines, scale: scale)
+        TextLayout(text, font: Theme.current.type.body, maxWidth: column, maxLines: maxLines, scale: scale).blurred(isCovered)
     }
 
-    private var isTruncated: Bool { layout(scale: window?.scale ?? 1).isTruncated }
+    private var hasButton: Bool { isCovered || layout(scale: window?.scale ?? 1).isTruncated }
 
     public override func sizeThatFits(_ size: Size) -> Size {
         let metrics = Theme.current.metrics
         let textHeight = layout(scale: window?.scale ?? 1).size.height
-        let moreHeight = isTruncated ? metrics.tv(12) + more.sizeThatFits(size).height : 0
+        let moreHeight = hasButton ? metrics.tv(12) + more.sizeThatFits(size).height : 0
         return Size(width: size.width, height: textHeight + moreHeight + metrics.tv(28))
     }
 
     public override func layoutSubviews() {
         let metrics = Theme.current.metrics
-        more.isHidden = !isTruncated
+        more.isHidden = !hasButton
         let size = more.sizeThatFits(bounds.size)
         more.frame = Rect(x: leading - metrics.plainControlInset, y: layout(scale: window?.scale ?? 1).size.height + metrics.tv(12),
                           width: size.width, height: size.height)
@@ -74,9 +125,13 @@ public final class SynopsisView: View, TextSelecting {
         guard let scale = window?.scale else { return }
         let laidOut = layout(scale: scale)
         let origin = Point(x: leading, y: 0)
+        let color = Theme.current.palette.labelSecondary
         selector.beginDrawing()
-        selector.draw(laidOut, key: "synopsis", at: origin, color: SelectableText.highlight, in: &context)
-        context.text(laidOut, at: origin, color: Theme.current.palette.labelSecondary)
+        if !isCovered { selector.draw(laidOut, key: "synopsis", at: origin, color: SelectableText.highlight, in: &context) }
+        if let leaving, focusing.value < 1 {
+            context.faded(1 - focusing.value) { $0.text(leaving, at: origin, color: color) }
+        }
+        context.faded(leaving == nil ? 1 : focusing.value) { $0.text(laidOut, at: origin, color: color) }
     }
 }
 

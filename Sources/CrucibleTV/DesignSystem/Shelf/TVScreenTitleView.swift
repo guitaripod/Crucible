@@ -1,3 +1,4 @@
+import CrucibleCore
 import CrucibleDesign
 import UIKit
 
@@ -7,6 +8,8 @@ struct TVScreenTitleContent: Hashable, Sendable {
     var title: String
     var summary: String?
     var detail: String?
+    /// Why the detail is drawn out of focus; it is a stand-in then, and this is what is read aloud.
+    var detailCover: String?
 
     init(title: String, summary: String? = nil, detail: String? = nil) {
         self.title = title
@@ -15,7 +18,7 @@ struct TVScreenTitleContent: Hashable, Sendable {
     }
 
     var spokenText: String {
-        [title, summary, detail].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ". ")
+        [title, summary, detailCover ?? detail].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ". ")
     }
 }
 
@@ -30,7 +33,7 @@ final class TVScreenTitleView: UIView {
 
     private let titleLabel = UILabel()
     private let summaryLabel = UILabel()
-    private let detailLabel = UILabel()
+    private let detailLabel = CoverableLabel()
     private var content = TVScreenTitleContent(title: "")
 
     init(clearsTabBar: Bool = true, column: CGFloat = TVMetrics.Column.wide) {
@@ -75,7 +78,7 @@ final class TVScreenTitleView: UIView {
         titleLabel.text = content.title
         summaryLabel.text = content.summary
         summaryLabel.isHidden = (content.summary ?? "").isEmpty
-        detailLabel.text = content.detail
+        detailLabel.show(content.detail.map { CoverableText(standIn: $0, isCovered: content.detailCover != nil) })
         detailLabel.isHidden = (content.detail ?? "").isEmpty
         accessibilityLabel = content.spokenText
     }

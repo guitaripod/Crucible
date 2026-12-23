@@ -1,3 +1,4 @@
+import CrucibleCore
 import CrucibleDesign
 @preconcurrency import UIKit
 
@@ -167,14 +168,15 @@ enum DiscoveryStyle {
         return label
     }
 
-    /// Trakt's score on a card: a red dot and the percentage, white on the near-black glass that reads over any poster.
-    static func ratingPill(_ text: String) -> UIView {
+    /// Trakt's score on a card: a red dot and the percentage, out of focus while the viewer has scores blurred, white on the
+    /// near-black glass that reads over any poster.
+    static func ratingPill(_ text: CoverableText) -> UIView {
         capsule(text: text, textColor: .white, dotColor: DiscoveryPalette.accentOnArt, font: DiscoveryType.score)
     }
 
     /// Where a title stands on the viewer's server, in the colour of that state, over the same near-black glass.
     static func availabilityPill(_ text: String, color: UIColor) -> UIView {
-        capsule(text: text, textColor: color, dotColor: color, font: DiscoveryType.pill)
+        capsule(text: CoverableText(text), textColor: color, dotColor: color, font: DiscoveryType.pill)
     }
 
     private static func primaryConfiguration(title: String, symbol: String) -> UIButton.Configuration {
@@ -221,7 +223,7 @@ enum DiscoveryStyle {
     }
 
     /// A capsule of near-black glass holding a coloured dot and a word, sized by the word so it grows with Dynamic Type.
-    private static func capsule(text: String, textColor: UIColor, dotColor: UIColor, font: UIFont) -> UIView {
+    private static func capsule(text: CoverableText, textColor: UIColor, dotColor: UIColor, font: UIFont) -> UIView {
         let container = DiscoveryCapsuleContainer()
         container.isAccessibilityElement = false
 
@@ -237,8 +239,8 @@ enum DiscoveryStyle {
         shade.translatesAutoresizingMaskIntoConstraints = false
         glass.contentView.addSubview(shade)
 
-        let label = UILabel()
-        label.text = text
+        let label = CoverableLabel()
+        label.show(text)
         label.font = font
         label.adjustsFontForContentSizeCategory = true
         label.textColor = textColor

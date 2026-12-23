@@ -382,6 +382,12 @@ final class TVHomeViewController: TVScreenViewController {
         return (media, bucket)
     }
 
+    override func coversChanged() {
+        super.coversChanged()
+        guard !feed.isEmpty, dataSource.snapshot().indexOfSection(.hero) != nil else { return }
+        syncHero(animated: true)
+    }
+
     /// Paints the feed: the grid and hero when there is content, the empty state otherwise.
     func render(animated: Bool, redrawingCards: Bool = true) {
         guard !feed.isEmpty else {

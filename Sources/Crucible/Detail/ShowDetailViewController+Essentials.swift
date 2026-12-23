@@ -3,7 +3,7 @@ import CrucibleDesign
 @preconcurrency import UIKit
 
 /// The show page's Essentials bar and its menu: how much of the show to list, the retold range and the skipped episodes,
-/// Highlights where there is no guide, and the spoiler shield.
+/// Highlights where there is no guide, and what is blurred about the show.
 extension ShowDetailViewController {
     func essentialsBarConfiguration(_ model: ShowDetailModel) -> EssentialsBarConfiguration {
         var config = EssentialsBarConfiguration()
@@ -61,14 +61,7 @@ extension ShowDetailViewController {
             }
             sections.append(UIMenu(options: .displayInline, children: filters))
         }
-        let shield = UIAction(title: SpoilerShield.title, image: UIImage(systemName: "eye.slash"), state: SpoilerShield.isOn(showRatingKey) ? .on : .off) { [weak self] _ in
-            guard let self else { return }
-            SpoilerShield.set(showRatingKey, on: !SpoilerShield.isOn(showRatingKey))
-            Haptics.selection()
-            refreshEpisodes()
-        }
-        shield.subtitle = SpoilerShield.subtitle
-        sections.append(UIMenu(options: .displayInline, children: [shield]))
+        sections.append(UIMenu(options: .displayInline, children: [CoverMenu.menu(for: model.show.coverSubject, isShow: true)]))
         if model.essentials != nil {
             sections.append(UIAction(title: EssentialsCopy.aboutGuides, image: UIImage(systemName: "info.circle")) { [weak self] _ in
                 self?.view.window?.windowScene?.open(EssentialsCopy.guidesURL, options: nil)

@@ -55,6 +55,8 @@ final class LibraryScreen: ScreenView {
         self?.applyArtworkShape()
     }
 
+    private var coverWatch: CoverWatch?
+
     init(api: APIClient, directory: PlexDirectory) {
         self.api = api
         self.directory = directory
@@ -68,6 +70,10 @@ final class LibraryScreen: ScreenView {
         page.onScroll = { [weak self] offset in
             self?.rootView?.contentScrolled(offset: offset)
             self?.loadMoreIfNeeded()
+        }
+        coverWatch = CoverWatch { [weak self] in
+            guard let self, self.hasRevealedContent else { return }
+            self.applyContent()
         }
         state.isHidden = true
         rail.isHidden = true

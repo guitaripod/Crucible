@@ -61,11 +61,11 @@ package struct MovieDetailModel: Sendable {
     }
 
     package var playAccessibilityLabel: String {
-        guard hasResumePosition else { return String(localized: "Play \(item.title)") }
+        guard hasResumePosition else { return String(localized: "Play \(item.visibleTitle)") }
         if let left = DetailFormat.spokenDuration(item.durationSecs - item.positionSecs), item.durationSecs > item.positionSecs {
-            return String(localized: "Resume \(item.title), \(left) left")
+            return String(localized: "Resume \(item.visibleTitle), \(left) left")
         }
-        return String(localized: "Resume \(item.title)")
+        return String(localized: "Resume \(item.visibleTitle)")
     }
 
     package var watchedToggleTitle: String {
@@ -122,13 +122,13 @@ package struct MovieDetailModel: Sendable {
             critic: item.rating,
             criticImage: item.ratingImage,
             trakt: trakt
-        )
+        ).covered(for: item.coverSubject)
         let meta = DetailMeta(leading: leading, ratings: ratings)
 
         let audio = DetailFormat.primaryAudioStream(item)
         let badges = DetailFormat.technicalBadges(for: item, contentRating: item.contentRating, audio: audio)
 
-        var spoken = [item.title]
+        var spoken = [item.visibleTitle]
         if isEpisode {
             if let show = item.grandparentTitle { spoken.append(show) }
             if let season = item.parentIndex, let episode = item.index { spoken.append(String(localized: "season \(season) episode \(episode)")) }
@@ -137,12 +137,12 @@ package struct MovieDetailModel: Sendable {
         }
         if let dateText { spoken.append(dateText) }
         if let duration = DetailFormat.spokenDuration(item.durationSecs) { spoken.append(duration) }
-        spoken.append(contentsOf: ratings.map(\.spoken))
+        spoken.append(contentsOf: ratings.spoken)
         spoken.append(contentsOf: badges)
 
         return DetailHeroInfo(
             eyebrow: eyebrow,
-            title: item.title,
+            title: item.visibleTitle,
             meta: meta,
             badges: badges,
             accessibilityText: spoken.joined(separator: ", ")
@@ -163,7 +163,7 @@ package struct MovieDetailModel: Sendable {
     /// Episodes show their still (or the season or show art behind it), everything else its backdrop or poster.
     package var heroArtwork: DetailArtwork {
         if isEpisode {
-            return DetailArtwork(path: item.thumb ?? item.art ?? item.grandparentArt, isBackdrop: item.thumb != nil || item.art != nil)
+            return DetailArtwork(path: item.visibleThumb ?? item.art ?? item.grandparentArt, isBackdrop: item.thumb != nil || item.art != nil)
         }
         return DetailArtwork(path: item.art ?? item.thumb, isBackdrop: item.art != nil)
     }
@@ -273,7 +273,7 @@ package struct MovieDetailModel: Sendable {
 
     /// The title a person's page names the cast it came from after: an episode's show, else the title itself.
     package var personContextTitle: String {
-        isEpisode ? item.grandparentTitle ?? item.title : item.title
+        isEpisode ? item.grandparentTitle ?? item.visibleTitle : item.visibleTitle
     }
 
     /// Crew first, then up to twenty cast, without the same person twice.
@@ -289,7 +289,7 @@ package struct MovieDetailModel: Sendable {
             guard let value, !value.isEmpty else { return }
             facts.append(DetailFact(key: key, value: value))
         }
-        add(UserRatingCopy.title, userRating.map(UserRatingCopy.detail))
+        add(UserRatingCopy.title, item.visibleRating.map(UserRatingCopy.detail))
         let directors = item.directors.prefix(Self.crewLimit)
         add(directors.count > 1 ? String(localized: "Directors") : String(localized: "Director", comment: "Crew role label for a film or episode director"), directors.isEmpty ? nil : directors.joined(separator: ", "))
         let writers = item.writers.prefix(Self.crewLimit)

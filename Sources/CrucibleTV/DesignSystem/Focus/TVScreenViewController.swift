@@ -1,3 +1,4 @@
+import CrucibleCore
 import CrucibleDesign
 import UIKit
 
@@ -27,6 +28,8 @@ class TVScreenViewController: UIViewController, UICollectionViewDelegate {
     private var identifierForIndexPath: ((IndexPath) -> AnyHashable?)?
     private var indexPathForIdentifier: ((AnyHashable) -> IndexPath?)?
     private var hasItems: (() -> Bool)?
+    private var coverWatch: CoverWatch?
+    private var redrawItems: (() -> Void)?
 
     /// A screen that has to constrain its scrolling passes its own `TVCollectionView` subclass,
     /// created with the same `layout`.
@@ -98,6 +101,17 @@ class TVScreenViewController: UIViewController, UICollectionViewDelegate {
             (identifier.base as? Item).flatMap { dataSource?.indexPath(for: $0) }
         }
         hasItems = { [weak dataSource] in (dataSource?.snapshot().numberOfItems ?? 0) > 0 }
+        redrawItems = { [weak dataSource] in
+            guard let dataSource else { return }
+            dataSource.applyReconfiguringExisting(dataSource.snapshot())
+        }
+        coverWatch = CoverWatch { [weak self] in self?.coversChanged() }
+    }
+
+    /// What the viewer has blurred changed: every item is drawn again where it stands. A screen that keeps what it drew makes it
+    /// again first.
+    func coversChanged() {
+        redrawItems?()
     }
 
     final func makeTaskSlot() -> TVTaskSlot {

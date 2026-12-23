@@ -27,6 +27,7 @@ final class DiscoveryViewController: UICollectionViewController {
     private var lastStatus: TraktAccount.Status?
     private var feedBarItems: [UIBarButtonItem] = []
     var dataSource: UICollectionViewDiffableDataSource<DiscoveryFeedSection, DiscoveryFeedItem>!
+    private var coverWatch: CoverWatch?
     lazy var availability = DiscoveryCardAvailabilityLoader(api: api)
     private lazy var connectView = DiscoveryConnectView { [weak self] in self?.presentConnect() }
 
@@ -98,6 +99,7 @@ final class DiscoveryViewController: UICollectionViewController {
         configureNavigation()
         registerCells()
         configureDataSource()
+        coverWatch = .redrawing { [weak self] in self?.dataSource }
         collectionView.collectionViewLayout = makeLayout()
         addConnectView()
         observe()

@@ -61,6 +61,7 @@ final class HomeViewController: UICollectionViewController {
         return item
     }()
     var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
+    private var coverWatch: CoverWatch?
     private var preloaded: PlexMediaContainer?
     private var visibilityObserver: UUID?
     var weekSummary: HomeWeekSummary?
@@ -147,6 +148,7 @@ final class HomeViewController: UICollectionViewController {
         collectionView.showsVerticalScrollIndicator = false
         configureNavButtons()
         configureDataSource()
+        coverWatch = .redrawing { [weak self] in self?.dataSource }
         _ = companionWatch
         collectionView.collectionViewLayout = createLayout()
 

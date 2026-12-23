@@ -8,7 +8,7 @@ package enum SearchFormat {
 
     /// The "S# E# · Title" line shown under an episode's show name.
     package static func episodeSubtitle(_ item: PlexMetadata) -> String {
-        [episodeCode(item), item.title].compactMap { $0 }.joined(separator: " · ")
+        [episodeCode(item), item.visibleTitle].compactMap { $0 }.joined(separator: " · ")
     }
 
     package static func typeLine(for item: PlexMetadata) -> String {
@@ -23,7 +23,7 @@ package enum SearchFormat {
         case "episode":
             parts.append(String(localized: "Episode"))
             if let code = episodeCode(item) { parts.append(code) }
-            if item.grandparentTitle != nil { parts.append(item.title) }
+            if item.grandparentTitle != nil { parts.append(item.visibleTitle) }
         default:
             parts.append(String(localized: "Movie"))
             if let year = item.year { parts.append("\(year)") }

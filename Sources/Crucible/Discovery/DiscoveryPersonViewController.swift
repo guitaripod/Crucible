@@ -25,6 +25,7 @@ final class DiscoveryPersonViewController: UICollectionViewController {
     private var failure: String?
     private var availability: [String: DiscoveryAvailability] = [:]
     private var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
+    private var coverWatch: CoverWatch?
     private var sections: [Section] = []
     private var loadTask: Task<Void, Never>?
 
@@ -47,6 +48,7 @@ final class DiscoveryPersonViewController: UICollectionViewController {
         collectionView.accessibilityIdentifier = "discover.person"
         collectionView.collectionViewLayout = makeLayout()
         configureDataSource()
+        coverWatch = .redrawing { [weak self] in self?.dataSource }
         load()
     }
 

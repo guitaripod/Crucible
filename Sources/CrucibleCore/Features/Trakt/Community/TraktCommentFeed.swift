@@ -33,7 +33,7 @@ package final class TraktCommentFeed {
     package var opensSpoilers = false {
         didSet {
             guard opensSpoilers != oldValue else { return }
-            onChange?(.comments(comments.filter(Self.hidesSomething).map(\.id)))
+            onChange?(.comments(comments.filter { $0.hidesSomething(isRevealed: false, areCommentsCovered: false) }.map(\.id)))
         }
     }
     package var onChange: ((Change) -> Void)?
@@ -45,7 +45,7 @@ package final class TraktCommentFeed {
     private var isLoadingPage = false
     private var summariesAsked: Set<Int> = []
     /// Removed in deinit, which runs off the main actor; NotificationCenter takes removals from any thread.
-    nonisolated(unsafe) private var observer: (any NSObjectProtocol)?
+    nonisolated(unsafe) private var observers: [any NSObjectProtocol] = []
 
     /// `seed` is shown until the first page lands: the comments a title's page already has, which are in the most liked order.
     package init(subject: TraktCommunitySubject, seed: [TraktComment] = [], sort: TraktCommentSort = Preferences.commentSort, community: TraktCommunity = .shared) {
@@ -53,15 +53,20 @@ package final class TraktCommentFeed {
         self.sort = sort
         self.community = community
         comments = sort == .likes ? seed : []
-        observer = NotificationCenter.default.addObserver(forName: .traktCommunityChanged, object: nil, queue: nil) { [weak self] note in
-            guard let change = note.object as? TraktCommunity.Change else { return }
-            MainActor.assumeIsolated { self?.follow(change) }
-        }
+        observers = [
+            NotificationCenter.default.addObserver(forName: .traktCommunityChanged, object: nil, queue: nil) { [weak self] note in
+                guard let change = note.object as? TraktCommunity.Change else { return }
+                MainActor.assumeIsolated { self?.follow(change) }
+            },
+            NotificationCenter.default.addObserver(forName: .coversChanged, object: nil, queue: nil) { [weak self] _ in
+                MainActor.assumeIsolated { self?.coversChanged() }
+            },
+        ]
     }
 
     deinit {
         loading?.cancel()
-        if let observer { NotificationCenter.default.removeObserver(observer) }
+        observers.forEach(NotificationCenter.default.removeObserver)
     }
 
     /// The comments to draw: all that are loaded, or the first few in full for a viewer without Pro.
@@ -149,18 +154,24 @@ package final class TraktCommentFeed {
         opensSpoilers || opened.contains(comment.id)
     }
 
-    /// Whether choosing a comment should open its spoilers before it opens its thread.
+    /// Whether the viewer has every comment on this title blurred.
+    package var areCommentsCovered: Bool { CoverBook.shared.coversComments(on: subject) }
+
+    /// Whether choosing a comment should show what is hidden in it before it opens its thread.
     package func isHiding(_ comment: TraktComment) -> Bool {
-        !isOpen(comment) && Self.hidesSomething(comment)
+        comment.hidesSomething(isRevealed: isOpen(comment), areCommentsCovered: areCommentsCovered)
     }
 
+    /// Shows what is hidden in a comment: all of the title's comments when they were blurred together, else its spoilers.
     package func open(_ id: Int) {
+        if areCommentsCovered { return CoverBook.shared.openComments(on: subject) }
         guard opened.insert(id).inserted else { return }
         onChange?(.comments([id]))
     }
 
-    private static func hidesSomething(_ comment: TraktComment) -> Bool {
-        comment.isSpoiler || TraktCommentText(comment.text).hasInlineSpoilers
+    /// Has every comment drawn again, as what the viewer has blurred changed.
+    func coversChanged() {
+        onChange?(.comments(comments.map(\.id)))
     }
 
     // MARK: - Following

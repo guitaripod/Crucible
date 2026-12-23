@@ -27,6 +27,7 @@ final class MediaGridViewController: UICollectionViewController {
     private var items: [PlexMetadata] = []
     private var itemsByID: [String: PlexMetadata] = [:]
     private var dataSource: UICollectionViewDiffableDataSource<Int, String>!
+    private var coverWatch: CoverWatch?
     private lazy var artworkShape = ArtworkShapeTracker { [weak self] in
         guard let self else { return [] }
         return items.map { item in
@@ -72,6 +73,7 @@ final class MediaGridViewController: UICollectionViewController {
             return Theme.gridLayout(environment: environment, aspect: artworkAspect)
         }
         configureDataSource()
+        coverWatch = .redrawing { [weak self] in self?.dataSource }
         serverState = ServerStateFollower(every: .seconds(5), isOnScreen: { [weak self] in
             self?.viewIfLoaded?.window != nil
         }, refresh: { [weak self] in

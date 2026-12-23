@@ -7,10 +7,9 @@ import CrucibleDesign
 extension ShowDetailViewController {
     /// A row for an episode that has aired but is not on the server: dimmed, with nothing to download or play.
     func missingConfiguration(_ missing: MissingEpisode) -> EpisodeContentConfiguration {
-        let shielded = SpoilerShield.isOn(showRatingKey)
-        var config = EpisodeContentConfiguration(status: EpisodeStatus(missing: missing, shielded: shielded))
-        config.summary = shielded ? nil : missing.summary
-        config.thumbPath = shielded ? nil : missing.thumb
+        var config = EpisodeContentConfiguration(status: EpisodeStatus(missing: missing, showKey: showRatingKey))
+        config.summary = missing.visibleSynopsis(showKey: showRatingKey)
+        config.thumbPath = missing.visibleThumb(showKey: showRatingKey)
         config.showsDownloadControl = false
         if SeerrAccount.shared.isConnected {
             config.accessibilityActions = [UIAccessibilityCustomAction(name: SeerrCopy.request) { [weak self] _ in

@@ -24,6 +24,10 @@ final class AfterwordScreen: ScreenView {
         super.init()
         addSubview(page)
         rating.onRate = { [weak self] rating in self?.afterword.rate(rating) }
+        rating.onReveal = { [weak self] in
+            guard let subject = self?.afterword.page.snapshot?.subject else { return }
+            CoverBook.shared.openPulse(of: subject)
+        }
         scopes.onSelect = { [weak self] chip in Afterword.Scope(rawValue: chip.id).map { self?.afterword.show($0) } }
         aspects.onSelect = { [weak self] chip in self?.openAspect(chip.id) }
         header.onSort = { [weak self] anchor in self?.chooseSort(from: anchor) }
@@ -54,6 +58,9 @@ final class AfterwordScreen: ScreenView {
             render()
         case .rating:
             showRating()
+        case .covers:
+            showRating()
+            showAspects()
         case .comments(.list):
             showComments()
         case .comments(.comments(let ids)):
@@ -86,10 +93,7 @@ final class AfterwordScreen: ScreenView {
     }
 
     private func showAspects() {
-        guard let sentiments = afterword.page.snapshot?.sentiments else { return aspects.setChips([]) }
-        let good = sentiments.good.enumerated().map { ChipRowView.Chip(id: "good.\($0.offset)", title: "👍  \($0.element.text)") }
-        let bad = sentiments.bad.enumerated().map { ChipRowView.Chip(id: "bad.\($0.offset)", title: "👎  \($0.element.text)") }
-        aspects.setChips(good + bad)
+        aspects.setChips(afterword.page.covered.map(CommunitySection.aspectChips) ?? [])
     }
 
     /// The comments the feed has, quieter while another order is on its way, and what stands in for them or ends them.
@@ -154,8 +158,8 @@ final class AfterwordScreen: ScreenView {
     private func refresh(_ id: Int) {
         guard let comment = feed?.comment(id) else { return }
         let community = TraktCommunity.shared
-        list.content(of: id)?.apply(comment: comment, isRevealed: feed?.isOpen(comment) ?? false, isLiked: community.isLiked(id),
-                                    summary: community.cachedSummary(id), mine: community.reactions(of: id), isMine: community.isMine(comment))
+        list.content(of: id)?.apply(comment: comment, isRevealed: feed?.isOpen(comment) ?? false, areCommentsCovered: feed?.areCommentsCovered ?? false,
+                                    isLiked: community.isLiked(id), summary: community.cachedSummary(id), mine: community.reactions(of: id), isMine: community.isMine(comment))
     }
 
     // MARK: - What the viewer does
@@ -179,6 +183,7 @@ final class AfterwordScreen: ScreenView {
     private func openAspect(_ id: String) {
         let parts = id.split(separator: ".")
         guard let snapshot = afterword.page.snapshot, let sentiments = snapshot.sentiments, parts.count == 2, let index = Int(parts[1]) else { return }
+        if CoveredCommunity(snapshot).coversSentiments { return CoverBook.shared.openSentiments(of: snapshot.subject) }
         let found = parts[0] == "good" ? sentiments.good : sentiments.bad
         guard found.indices.contains(index) else { return }
         navigation?.push(CommentsScreen(source: .aspect(found[index], snapshot.subject), titleName: afterword.page.name))

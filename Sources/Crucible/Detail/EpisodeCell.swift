@@ -4,7 +4,7 @@ import UIKit
 
 struct EpisodeContentConfiguration: UIContentConfiguration {
     var status: EpisodeStatus
-    var summary: String?
+    var summary: CoverableText?
     var thumbPath: String?
     var showsDownloadControl = true
     var downloadMenu: UIMenu?
@@ -37,7 +37,7 @@ final class EpisodeContentView: UIView, UIContentView {
     private let eyebrowLabel = UILabel()
     private let titleLabel = UILabel()
     private let metaLabel = UILabel()
-    private let summaryLabel = UILabel()
+    private let summaryLabel = CoverableLabel()
     private let ring = DownloadRingButton()
     private var imageTask: Task<Void, Never>?
     private var currentThumbPath: String? = "__unset__"
@@ -173,8 +173,8 @@ final class EpisodeContentView: UIView, UIContentView {
         let eyebrowColor = status.marker.isEmphasised ? Theme.Color.accentText : Theme.Color.labelTertiary
         eyebrowLabel.attributedText = DetailFormat.eyebrow(status.eyebrow, color: eyebrowColor)
         titleLabel.text = status.title
-        summaryLabel.text = config.summary
-        summaryLabel.isHidden = (config.summary ?? "").isEmpty
+        summaryLabel.show(config.summary)
+        summaryLabel.isHidden = config.summary == nil
 
         metaLabel.text = status.metaText
         metaLabel.isHidden = status.metaParts.isEmpty
@@ -198,9 +198,12 @@ final class EpisodeContentView: UIView, UIContentView {
         guard path != currentThumbPath else { return }
         imageTask?.cancel()
         imageTask = nil
+        let isSamePicture = path != nil && path.map(CoveredPicture.resolve)?.path == currentThumbPath.map(CoveredPicture.resolve)?.path
         currentThumbPath = path
-        thumbImageView.image = nil
-        placeholderIcon.isHidden = false
+        if !isSamePicture {
+            thumbImageView.image = nil
+            placeholderIcon.isHidden = false
+        }
 
         guard let path, !path.isEmpty else { return }
         imageTask = Task { [weak self] in
@@ -210,7 +213,8 @@ final class EpisodeContentView: UIView, UIContentView {
         }
     }
 
-    /// Fades a thumbnail that arrived after the row appeared in over its placeholder; one already cached shows at once.
+    /// Fades a thumbnail that arrived after the row appeared in over its placeholder, or over the same picture out of focus; one already
+    /// cached shows at once.
     private func reveal(_ image: UIImage) {
         let duration = UIAccessibility.isReduceMotionEnabled || window == nil ? 0 : 0.22
         UIView.transition(with: thumbImageView, duration: duration, options: [.transitionCrossDissolve, .allowUserInteraction]) {

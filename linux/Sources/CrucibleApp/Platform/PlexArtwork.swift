@@ -17,7 +17,10 @@ final class PlexArtworkPipeline: ArtworkPipeline {
         self.baseURL = baseURL
     }
 
-    func url(path: String, kind: CrucibleUI.ArtworkKind, pixelWidth: Int) -> URL? {
+    func isCovered(path: String) -> Bool { CoveredPicture.resolve(path).isCovered }
+
+    func url(path marked: String, kind: CrucibleUI.ArtworkKind, pixelWidth: Int) -> URL? {
+        let path = CoveredPicture.resolve(marked).path
         if path.hasPrefix("http://") || path.hasPrefix("https://") { return URL(string: path) }
         let ceiling = switch kind {
         case .poster: 720

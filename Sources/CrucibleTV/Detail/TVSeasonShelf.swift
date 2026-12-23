@@ -1,9 +1,10 @@
 import CrucibleCore
+import CrucibleDesign
 import MidgarCore
 import UIKit
 
-/// An episode page's own season, the shelf under its actions: the episodes as the show page draws them, under Spoiler Shield
-/// as it does there, with the page's episode lit, and the long-press menu of any other one.
+/// An episode page's own season, the shelf under its actions: the episodes as the show page draws them, blurred
+/// where they are there, with the page's episode lit, and the long-press menu of any other one.
 @MainActor
 struct TVSeasonShelf {
     /// The page's episode.
@@ -58,12 +59,8 @@ struct TVSeasonShelf {
     }
 
     func cards(of model: MovieDetailModel) -> [TVCardItem] {
-        let shield = model.showKey.map { SpoilerShield.isOn($0) } ?? false
-        return (episodes ?? []).map { episode in
-            let shielded = shield && !episode.isWatched
-            var status = EpisodeStatus(episode: episode, isUpNext: false)
-            if shielded { status.title = SpoilerShield.title(for: episode) }
-            var card = TVDetailMapping.episode(episode, status: status, shielded: shielded)
+        (episodes ?? []).map { episode in
+            var card = TVDetailMapping.episode(episode, status: EpisodeStatus(episode: episode, isUpNext: false))
             card.isCurrent = episode.id == ratingKey
             return card
         }
@@ -76,7 +73,7 @@ struct TVSeasonShelf {
         return TVSectionHeader(title: title, secondaryText: String(localized: "\(episodes.filter(\.isWatched).count) of \(episodes.count) watched"))
     }
 
-    /// Play, Play from Beginning for a started one, Mark Watched or Unwatched, and `share`.
+    /// Play, Play from Beginning for a started one, Mark Watched or Unwatched, Spoilers & Scores and `share`.
     static func menu(for episode: PlexMetadata, play: @escaping (TVPlaybackRequest) -> Void, markWatched: @escaping (Bool) -> Void, share: UIAction?) -> UIMenu {
         let status = EpisodeStatus(episode: episode, isUpNext: false)
         var children: [UIMenuElement] = [
@@ -91,6 +88,7 @@ struct TVSeasonShelf {
             title: episode.isWatched ? String(localized: "Mark Unwatched") : String(localized: "Mark Watched"),
             image: UIImage(systemName: episode.isWatched ? "eye.slash" : "checkmark.circle")
         ) { _ in markWatched(!episode.isWatched) })
+        children += CoverMenu.elements(for: episode)
         if let share { children.append(share) }
         return UIMenu(children: children)
     }

@@ -4,14 +4,13 @@ import Foundation
 /// says something new and the trailer, all from what Trakt answered for the title.
 package struct DiscoveryDetailModel: Sendable {
     package let detail: DiscoveryDetail
-    package var heroInfo: DetailHeroInfo
+    package var heroInfo: DetailHeroInfo { Self.heroInfo(for: detail) }
     package var facts: [DetailFact]
     package var translation: DiscoveryTranslation?
     package var trailerURL: URL?
 
     package init(detail: DiscoveryDetail) {
         self.detail = detail
-        heroInfo = Self.heroInfo(for: detail)
         facts = Self.facts(for: detail)
         translation = Self.translation(for: detail)
         trailerURL = (detail.videos.first { $0.kind == "trailer" } ?? detail.videos.first)?.url
@@ -30,14 +29,14 @@ package struct DiscoveryDetailModel: Sendable {
             critic: nil,
             criticImage: nil,
             trakt: detail.scores.filter { $0.source == .trakt }
-        )
+        ).covered(for: CoverSubject(item))
         let badges = DetailFormat.technicalBadges(for: nil, contentRating: item.certification, audio: nil)
         var spoken = [item.title, kind.lowercased()]
         if let year = item.year { spoken.append(year.description) }
         if let runtime = duration(of: item), let length = DetailFormat.spokenDuration(runtime) {
             spoken.append(length)
         }
-        spoken.append(contentsOf: ratings.map(\.spoken))
+        spoken.append(contentsOf: ratings.spoken)
         return DetailHeroInfo(
             eyebrow: kind.localizedUppercase,
             title: item.title,

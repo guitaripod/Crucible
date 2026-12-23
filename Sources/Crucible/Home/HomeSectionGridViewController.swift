@@ -10,6 +10,7 @@ final class HomeSectionGridViewController: UICollectionViewController {
     private var items: [PlexMetadata]
     private var mediaById: [String: PlexMetadata] = [:]
     private var dataSource: UICollectionViewDiffableDataSource<Int, String>!
+    private var coverWatch: CoverWatch?
     private lazy var artworkShape = ArtworkShapeTracker { [weak self] in
         guard let self else { return [] }
         let bucket = bucket
@@ -49,6 +50,7 @@ final class HomeSectionGridViewController: UICollectionViewController {
             Theme.gridLayout(environment: environment, aspect: self?.artworkAspect ?? Theme.Size.posterAspect)
         }
         configureDataSource()
+        coverWatch = .redrawing { [weak self] in self?.dataSource }
         update(items: items)
     }
 

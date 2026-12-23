@@ -18,7 +18,7 @@ package struct ContinueBannerModel: Equatable, Sendable {
         self.init(
             itemId: item.id,
             detail: detail,
-            artPath: item.art ?? item.grandparentArt ?? item.thumb,
+            artPath: item.art ?? item.grandparentArt ?? item.visibleThumb,
             spokenLabel: String(localized: "Continue \(detail)")
         )
     }

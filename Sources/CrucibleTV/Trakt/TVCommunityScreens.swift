@@ -41,6 +41,45 @@ enum TVCommunityScreens {
         unlocked { TVNavigation.push(TVTraktMembersViewController(title: TraktCommunityCopy.watchingNowTitle, detail: titleName, users: users), from: host) }
     }
 
+    /// Select on the pulse: what the viewer has blurred of it is shown, else it lists who is watching.
+    static func selectPulse(_ snapshot: TraktCommunity.Snapshot?, titleName: String, from host: UIViewController) {
+        guard let snapshot else { return }
+        if CoveredCommunity(snapshot).pulseCover != nil {
+            CoverBook.shared.openPulse(of: snapshot.subject)
+        } else if !snapshot.watching.isEmpty {
+            openWatching(snapshot.watching, titleName: titleName, from: host)
+        }
+    }
+
+    /// One thing people love ("good.0") or dislike ("bad.2") about a title, its words out of focus while the viewer has them blurred.
+    static func aspectChip(_ id: String, of community: CoveredCommunity?, isTrakt: Bool = false) -> TVChipItem {
+        let good = id.hasPrefix("good.")
+        let thumb = good ? "\u{1F44D}" : "\u{1F44E}"
+        let kind = good ? TraktCommunityCopy.theGood : TraktCommunityCopy.theBad
+        let aspect = aspect(id, of: community?.snapshot.sentiments)
+        guard let community, community.coversSentiments else {
+            let text = aspect.map(TraktSentimentsTranslation.text) ?? ""
+            return TVChipItem(id: id, title: "\(thumb)  \(text)", isTrakt: isTrakt, accessibilityLabel: "\(kind), \(text)")
+        }
+        var chip = TVChipItem(id: id, title: thumb, isTrakt: isTrakt, accessibilityLabel: "\(kind), \(CoverCopy.cover(.sentiments))", accessibilityHint: CoverCopy.openHint)
+        chip.coveredWords = aspect?.text
+        return chip
+    }
+
+    static func aspect(_ id: String, of sentiments: TraktSentiments?) -> TraktSentiments.Aspect? {
+        let parts = id.split(separator: ".")
+        guard let sentiments, parts.count == 2, let index = Int(parts[1]) else { return nil }
+        let list = parts[0] == "good" ? sentiments.good : sentiments.bad
+        return list.indices.contains(index) ? list[index] : nil
+    }
+
+    /// Select on such a chip: shows what people say while it is blurred, else opens the comments that say it.
+    static func selectAspect(_ id: String, of snapshot: TraktCommunity.Snapshot?, titleName: String, from host: UIViewController) {
+        guard let snapshot, let aspect = aspect(id, of: snapshot.sentiments) else { return }
+        guard !CoveredCommunity(snapshot).coversSentiments else { return CoverBook.shared.openSentiments(of: snapshot.subject) }
+        openAspect(aspect, on: snapshot.subject, titleName: titleName, from: host)
+    }
+
     static func compose(_ mode: TVCommentComposerViewController.Mode, from host: UIViewController) {
         TVNavigation.push(TVCommentComposerViewController(mode: mode), from: host)
     }
@@ -166,11 +205,22 @@ enum TVCommunityScreens {
         return parts.joined(separator: "  ")
     }
 
-    /// A comment's text for a row or a column, spoilers hidden unless `revealed`, in the reader's language once translated.
-    static func text(_ comment: TraktComment, revealed: Bool) -> String {
-        if comment.isSpoiler && !revealed { return TraktCommunityCopy.spoilerCover + " · " + TraktCommunityCopy.pressToReveal }
-        let text = TraktCommentText(TranslationCenter.shared.displayed(comment).text)
-        return revealed ? text.plainText : text.textHidingSpoilers
+    /// A comment's text for a row or a column in the reader's language once translated, or a stand-in to draw out of focus with
+    /// why: a spoiler that is not `revealed`, or the viewer has every comment on the title blurred.
+    static func text(_ comment: TraktComment, revealed: Bool, areCommentsCovered: Bool) -> (words: String, cover: String?) {
+        let shown = TranslationCenter.shared.displayed(comment)
+        if let cover = comment.cover(isRevealed: revealed, areCommentsCovered: areCommentsCovered) {
+            return (TraktCommentText(shown.disguised(by: cover).text).plainText, cover.title)
+        }
+        let text = TraktCommentText(shown.text)
+        return (revealed ? text.plainText : text.textHidingSpoilers, nil)
+    }
+
+    /// A row with a comment's text under its title.
+    static func row(_ row: TVRowItem, showing comment: TraktComment, revealed: Bool, areCommentsCovered: Bool) -> TVRowItem {
+        var row = row
+        (row.subtitle, row.subtitleCover) = text(comment, revealed: revealed, areCommentsCovered: areCommentsCovered)
+        return row
     }
 
     /// Translate, Show Original or Show Translation for a comment in another language, or nil for one in the reader's.
@@ -231,7 +281,9 @@ final class TVCommentColumn: TVReadOnlyPanel {
     private let avatar = TraktAvatarView(diameter: 96)
     private let name = UILabel()
     private let meta = UILabel()
-    private let body = UILabel()
+    private let body = CoverableLabel()
+    private let badge = CoverBadgeView()
+    private var cover: CommentCover?
     private let gif = TraktGIFView(cornerRadius: Theme.Radius.m)
     private var spoken: String?
 
@@ -254,6 +306,7 @@ final class TVCommentColumn: TVReadOnlyPanel {
         body.numberOfLines = 16
         body.lineBreakMode = .byTruncatingTail
         body.setContentCompressionResistancePriority(.defaultHigh - 1, for: .vertical)
+        body.showsOneThing = true
         gif.isHidden = true
         gif.heightAnchor.constraint(equalToConstant: 300).isActive = true
         let stack = UIStackView(arrangedSubviews: [header, body, gif])
@@ -261,11 +314,15 @@ final class TVCommentColumn: TVReadOnlyPanel {
         stack.spacing = 32
         stack.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(stack)
+        badge.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(badge)
         NSLayoutConstraint.activate([
             stack.topAnchor.constraint(equalTo: contentView.topAnchor),
             stack.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
             stack.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
             stack.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
+            badge.centerXAnchor.constraint(equalTo: body.centerXAnchor),
+            badge.centerYAnchor.constraint(equalTo: body.centerYAnchor),
         ])
         spokenLabel = { [weak self] in self?.spoken }
         accessibilityIdentifier = "trakt.thread.column"
@@ -274,9 +331,18 @@ final class TVCommentColumn: TVReadOnlyPanel {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    func show(_ written: TraktComment, revealed: Bool, isMine: Bool) {
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        badge.show(cover?.title, within: bounds.width)
+    }
+
+    func show(_ written: TraktComment, revealed: Bool, areCommentsCovered: Bool, isMine: Bool) {
         let translation = TranslationCenter.shared.presentation(for: written)
-        let comment = TranslationCenter.shared.displayed(written)
+        let readable = TranslationCenter.shared.displayed(written)
+        let cover = written.cover(isRevealed: revealed, areCommentsCovered: areCommentsCovered)
+        let comment = cover.map(readable.disguised) ?? readable
+        self.cover = cover
+        badge.isHidden = cover == nil
         avatar.configure(comment.user)
         name.text = isMine ? "\(comment.user.displayName) (\(TraktCommunityCopy.you))" : comment.user.displayName
         var facts = TVCommentCardView.tags(comment)
@@ -286,16 +352,16 @@ final class TVCommentColumn: TVReadOnlyPanel {
         if comment.wasEdited { facts.append(TraktCommunityCopy.edited) }
         if translation.showsTranslation, let language = translation.sourceName { facts.append(TranslationCopy.translatedFrom(language)) }
         meta.text = facts.map { $0.replacingOccurrences(of: " ", with: "\u{00A0}") }.joined(separator: "  ·  ")
-        if comment.isSpoiler && !revealed {
-            body.attributedText = NSAttributedString(string: TraktCommunityCopy.spoilerCover, attributes: [.font: Theme.Font.callout, .foregroundColor: Theme.Color.labelSecondary])
-        } else {
-            body.attributedText = TraktCommentTextFormatter.attributed(TraktCommentText(comment.text), font: Theme.Font.callout, color: Theme.Color.label, revealed: revealed, lineSpacing: 6)
+        let text = TraktCommentText(comment.text)
+        body.show(CoverableText(standIn: text.plainText, isCovered: cover != nil)) { _ in
+            TraktCommentTextFormatter.attributed(text, font: Theme.Font.callout, color: Theme.Color.label, revealed: revealed || cover != nil, lineSpacing: 6)
         }
-        let hasGIF = comment.gifURL != nil && !(comment.isSpoiler && !revealed)
+        let hasGIF = readable.gifURL != nil && cover == nil
         gif.isHidden = !hasGIF
-        gif.show(hasGIF ? comment.gifURL : nil)
+        gif.show(hasGIF ? readable.gifURL : nil)
         body.numberOfLines = hasGIF ? 8 : 16
-        spoken = TraktCommunityCopy.accessibilityLabel(comment, hidingSpoilers: !revealed)
+        spoken = TraktCommunityCopy.accessibilityLabel(readable, hidingSpoilers: !revealed, areCommentsCovered: areCommentsCovered)
+        setNeedsLayout()
     }
 }
 
@@ -359,7 +425,14 @@ final class TVCommentThreadViewController: TVSettingsScaffold {
 
     override var preferredFocusRowID: String? {
         if let focusAfterLoad { return focusAfterLoad }
-        return root.isSpoiler && !revealed ? "thread.reveal" : "thread.like"
+        return root.cover(isRevealed: revealed, areCommentsCovered: areCommentsCovered) != nil ? "thread.reveal" : "thread.like"
+    }
+
+    /// Whether the viewer has every comment on the title blurred.
+    private var areCommentsCovered: Bool { CoverBook.shared.coversComments(on: subject) }
+
+    override func coversChanged() {
+        render()
     }
 
     private func loadReplies() {
@@ -392,13 +465,15 @@ final class TVCommentThreadViewController: TVSettingsScaffold {
     private func render() {
         let community = TraktCommunity.shared
         let mine = community.isMine(root)
-        column.show(root, revealed: revealed, isMine: mine)
+        let areCovered = areCommentsCovered
+        column.show(root, revealed: revealed, areCommentsCovered: areCovered, isMine: mine)
         var rows: [TVRowItem] = []
         let text = TraktCommentText(TranslationCenter.shared.displayed(root).text)
-        if !revealed, root.isSpoiler || text.hasInlineSpoilers {
-            rows.append(TVRowItem(id: "thread.reveal", title: String(localized: "Reveal Spoilers", comment: "Row that shows a Trakt comment's hidden spoilers"), symbol: "eye"))
+        if root.hidesSomething(isRevealed: revealed, areCommentsCovered: areCovered) {
+            let title = areCovered ? CoverCopy.openComments : String(localized: "Reveal Spoilers", comment: "Row that shows a Trakt comment's hidden spoilers")
+            rows.append(TVRowItem(id: "thread.reveal", title: title, symbol: "eye"))
         }
-        if text.plainText.count > 520, revealed || !root.isSpoiler {
+        if text.plainText.count > 520, root.cover(isRevealed: revealed, areCommentsCovered: areCovered) == nil {
             rows.append(TVRowItem(id: "thread.read", title: String(localized: "Read in Full", comment: "Row that opens a long Trakt comment in a reader"), symbol: "text.alignleft", accessory: .chevron))
         }
         if let translation = TVCommunityScreens.translationRow(for: root) { rows.append(translation) }
@@ -412,14 +487,14 @@ final class TVCommentThreadViewController: TVSettingsScaffold {
         }
         rows.append(TVRowItem(id: "thread.author", title: root.user.displayName, subtitle: "@\(root.user.username)", symbol: "person.crop.circle", accessory: .chevron))
         for reply in replies {
-            rows.append(TVRowItem(
+            let row = TVRowItem(
                 id: "reply.\(reply.id)",
-                title: [reply.user.displayName, reply.authorRating.map { "★ \($0)" }].compactMap { $0 }.joined(separator: "  ·  "),
-                subtitle: TVCommunityScreens.text(reply, revealed: revealedReplies.contains(reply.id)),
+                title: [reply.user.displayName, areCovered ? nil : reply.authorRating.map { "★ \($0)" }].compactMap { $0 }.joined(separator: "  ·  "),
                 value: TVCommunityScreens.countsValue(reply, summary: community.cachedSummary(reply.id)),
                 symbol: "arrowshape.turn.up.left",
                 accessory: .chevron
-            ))
+            )
+            rows.append(TVCommunityScreens.row(row, showing: reply, revealed: revealedReplies.contains(reply.id), areCommentsCovered: areCovered))
         }
         if hasMore, !root.isReply {
             rows.append(TVRowItem(id: "thread.more", title: String(localized: "More Replies", comment: "Row that loads more replies to a Trakt comment"), symbol: "ellipsis.circle"))
@@ -436,6 +511,7 @@ final class TVCommentThreadViewController: TVSettingsScaffold {
     override func rowDidSelect(_ id: String) {
         switch id {
         case "thread.reveal":
+            if areCommentsCovered, let subject { return CoverBook.shared.openComments(on: subject) }
             revealed = true
             render()
         case "thread.read":
@@ -464,6 +540,7 @@ final class TVCommentThreadViewController: TVSettingsScaffold {
             TVCommunityScreens.report(root, from: self)
         default:
             guard id.hasPrefix("reply."), let replyID = Int(id.dropFirst(6)), let reply = replies.first(where: { $0.id == replyID }) else { return }
+            if areCommentsCovered, let subject { return CoverBook.shared.openComments(on: subject) }
             if reply.isSpoiler, !revealedReplies.contains(replyID) {
                 revealedReplies.insert(replyID)
                 return render()
@@ -573,6 +650,15 @@ final class TVCommentsViewController: TVSettingsScaffold {
 
     override var preferredFocusRowID: String? { focusAfterLoad ?? comments.first.map { "comment.\($0.id)" } ?? "comments.write" }
 
+    /// Whether the viewer has every comment on the title blurred.
+    private var areCommentsCovered: Bool { CoverBook.shared.coversComments(on: source.subject) }
+
+    override func coversChanged() {
+        guard page > 0 else { return }
+        render()
+        rowDidFocus(focusedRowID)
+    }
+
     private func reload() {
         page = 0
         hasMore = true
@@ -630,18 +716,19 @@ final class TVCommentsViewController: TVSettingsScaffold {
             rows.append(TVRowItem(id: "comments.empty", title: TraktCommunityCopy.emptyTitle, subtitle: TraktCommunityCopy.emptyMessage, symbol: "bubble.left", isStatic: true))
         }
         let community = TraktCommunity.shared
+        let areCovered = areCommentsCovered
         for comment in comments {
             var title = comment.user.displayName
             if comment.isReview { title += "  ·  " + TraktCommunityCopy.review }
-            if let rating = comment.authorRating { title += "  ·  ★ \(rating)" }
-            rows.append(TVRowItem(
+            if let rating = comment.authorRating, !areCovered { title += "  ·  ★ \(rating)" }
+            let row = TVRowItem(
                 id: "comment.\(comment.id)",
                 title: title,
-                subtitle: TVCommunityScreens.text(comment, revealed: revealed.contains(comment.id)),
                 value: TVCommunityScreens.countsValue(comment, summary: community.cachedSummary(comment.id)),
                 symbol: comment.isSpoiler ? "eye.slash" : "text.bubble",
                 accessory: .chevron
-            ))
+            )
+            rows.append(TVCommunityScreens.row(row, showing: comment, revealed: revealed.contains(comment.id), areCommentsCovered: areCovered))
         }
         if hasMore, !comments.isEmpty {
             rows.append(TVRowItem(id: "comments.more", title: String(localized: "More Comments", comment: "Row that loads more Trakt comments"), symbol: "ellipsis.circle"))
@@ -649,12 +736,21 @@ final class TVCommentsViewController: TVSettingsScaffold {
         setRows(rows)
     }
 
+    /// The row whose comment the heading reads out.
+    private var focusedRowID: String?
+
+    private func read(_ comment: TraktComment) {
+        let text = TVCommunityScreens.text(comment, revealed: revealed.contains(comment.id), areCommentsCovered: areCommentsCovered)
+        heading.setBody(text.words, cover: text.cover)
+    }
+
     override func rowDidFocus(_ id: String?) {
+        focusedRowID = id
         guard let id, id.hasPrefix("comment."), let commentID = Int(id.dropFirst(8)), let comment = comments.first(where: { $0.id == commentID }) else {
             heading.setBody(titleName)
             return
         }
-        heading.setBody(TVCommunityScreens.text(comment, revealed: revealed.contains(commentID)))
+        read(comment)
         if TraktCommunity.shared.cachedSummary(commentID) == nil {
             Task { [weak self] in
                 guard await TraktCommunity.shared.summary(for: commentID) != nil else { return }
@@ -674,9 +770,10 @@ final class TVCommentsViewController: TVSettingsScaffold {
             loadNextPage()
         default:
             guard id.hasPrefix("comment."), let commentID = Int(id.dropFirst(8)), let comment = comments.first(where: { $0.id == commentID }) else { return }
-            if comment.isSpoiler || TraktCommentText(comment.text).hasInlineSpoilers, !revealed.contains(commentID) {
+            if areCommentsCovered { return CoverBook.shared.openComments(on: source.subject) }
+            if comment.hidesSomething(isRevealed: revealed.contains(commentID), areCommentsCovered: false) {
                 revealed.insert(commentID)
-                heading.setBody(TVCommunityScreens.text(comment, revealed: true))
+                read(comment)
                 return render()
             }
             TVNavigation.push(TVCommentThreadViewController(comment: comment, subject: source.subject, titleName: titleName), from: self)
@@ -770,6 +867,11 @@ final class TVTraktMemberViewController: TVSettingsScaffold {
 
     private var isMe: Bool { TraktAccount.shared.profile?.username == user.username }
 
+    override func coversChanged() {
+        guard !isShowingState else { return }
+        render()
+    }
+
     private func render() {
         column.show(user)
         var rows: [TVRowItem] = []
@@ -787,14 +889,14 @@ final class TVTraktMemberViewController: TVSettingsScaffold {
             rows.append(TVRowItem(id: "member.watching", title: watching.title, subtitle: watching.subtitle, value: TraktCommunityCopy.watchingNowLabel, symbol: "play.tv.fill", isStatic: true))
         }
         for entry in comments {
-            rows.append(TVRowItem(
+            let row = TVRowItem(
                 id: "member.comment.\(entry.comment.id)",
                 title: entry.itemTitle ?? TraktCommunityCopy.comments,
-                subtitle: TVCommunityScreens.text(entry.comment, revealed: false),
                 value: TraktCommunityCopy.age(entry.comment.createdAt),
                 symbol: entry.comment.isReview ? "text.quote" : "text.bubble",
                 accessory: .chevron
-            ))
+            )
+            rows.append(TVCommunityScreens.row(row, showing: entry.comment, revealed: false, areCommentsCovered: CoverBook.shared.coversComments(on: entry.subject)))
         }
         if !isMe {
             if TraktCommunity.shared.isBlocked(user.handle) {
@@ -856,7 +958,7 @@ final class TVTraktMemberViewController: TVSettingsScaffold {
             present(sheet, animated: TVMotion.animationsEnabled)
         default:
             guard id.hasPrefix("member.comment."), let commentID = Int(id.dropFirst(15)), let entry = comments.first(where: { $0.comment.id == commentID }) else { return }
-            TVNavigation.push(TVCommentThreadViewController(comment: entry.comment, subject: nil, titleName: entry.itemTitle), from: self)
+            TVNavigation.push(TVCommentThreadViewController(comment: entry.comment, subject: entry.subject, titleName: entry.itemTitle), from: self)
         }
     }
 }

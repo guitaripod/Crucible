@@ -196,6 +196,9 @@ final class TVAfterwordPanelViewController: UIViewController, UICollectionViewDe
             refresh()
         case .rating:
             showRating()
+        case .covers:
+            showRating()
+            optionsButton.menu = options()
         case .ratingRefused:
             presentAlert(title: AfterwordCopy.couldNotSave)
         case .comments(.list):
@@ -211,6 +214,7 @@ final class TVAfterwordPanelViewController: UIViewController, UICollectionViewDe
     private func refresh() {
         for (scope, button) in scopeButtons { TVButton.setChipSelected(scope == page.scope, on: button) }
         question.text = page.question
+        optionsButton.menu = options()
         showRating()
         apply()
     }
@@ -218,7 +222,7 @@ final class TVAfterwordPanelViewController: UIViewController, UICollectionViewDe
     private func showRating() {
         stars.show(page.rating)
         clearButton.isHidden = page.rating == nil
-        score.show(page.snapshot, mine: page.rating)
+        score.show(page.covered, mine: page.rating)
         describe(nil)
     }
 
@@ -296,7 +300,8 @@ final class TVAfterwordPanelViewController: UIViewController, UICollectionViewDe
         })
     }
 
-    /// What the viewer sets once and keeps: whether the credits uncover spoilers, and what happens when they start.
+    /// What is blurred about the title shown for now, and what the viewer sets once and keeps: whether the credits uncover
+    /// spoilers, and what happens when they start.
     private func options() -> UIMenu {
         let spoilers = UIAction(title: AfterwordCopy.spoilers, image: UIImage(systemName: "eye"), state: afterword.showsSpoilers ? .on : .off) { [weak self] _ in
             self?.afterword.showsSpoilers.toggle()
@@ -308,7 +313,7 @@ final class TVAfterwordPanelViewController: UIViewController, UICollectionViewDe
                 self?.optionsButton.menu = self?.options()
             }
         })
-        return UIMenu(children: [spoilers, atCredits])
+        return UIMenu(children: [UIMenu(options: .displayInline, children: CoverMenu.momentActions(for: page.coverSubject)), spoilers, atCredits])
     }
 
     private func configureDataSource() {
@@ -359,7 +364,7 @@ final class TVAfterwordPanelViewController: UIViewController, UICollectionViewDe
         guard let feed = page.feed, let comment = feed.comment(id), let card = cell.hosted as? TVCommentCardView else { return }
         let community = TraktCommunity.shared
         card.apply(
-            comment: comment, isRevealed: feed.isOpen(comment), isLiked: community.isLiked(id), summary: community.cachedSummary(id),
+            comment: comment, isRevealed: feed.isOpen(comment), areCommentsCovered: feed.areCommentsCovered, isLiked: community.isLiked(id), summary: community.cachedSummary(id),
             mine: community.reactions(of: id), isMine: community.isMine(comment)
         )
         feed.loadReactions(to: id)

@@ -103,6 +103,7 @@ final class TVHomeActions {
                 TVPlaylistPicker.present(adding: [media], env: env, from: screen)
             })
         }
+        actions += CoverMenu.elements(for: media)
         if let share = TVShareActions.element(for: media, api: env.api, host: screen) { actions.append(share) }
         if let manage = manageMenu(for: media, from: screen) { actions.append(manage) }
         return UIMenu(children: actions)

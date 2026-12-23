@@ -105,6 +105,13 @@ final class MediaDetailScreen: DetailScreen {
         rebuild()
     }
 
+    override var coverSubject: CoverSubject? { model?.item.coverSubject }
+    override var synopsisTopic: CoverTopic { model?.isEpisode == true ? .episodeSynopses : .synopses }
+
+    override func coversDidChange() {
+        rebuild()
+    }
+
     override var boardPage: DetailBoard.Page? { .title }
 
     override func boardDidChange() {
@@ -161,15 +168,9 @@ final class MediaDetailScreen: DetailScreen {
         }
     }
 
-    /// The season's episodes as the show page lists them, under Spoiler Shield as it does there.
-    private func seasonCards(of model: MovieDetailModel) -> [CardItem] {
-        let shield = model.showKey.map { SpoilerShield.isOn($0) } ?? false
-        return seasonEpisodes.map { episode in
-            let shielded = shield && !episode.isWatched
-            var status = EpisodeStatus(episode: episode, isUpNext: false)
-            if shielded { status.title = SpoilerShield.title(for: episode) }
-            return ShowDetailScreen.episodeCard(for: episode, status: status, shielded: shielded)
-        }
+    /// The season's episodes as the show page lists them.
+    private func seasonCards() -> [CardItem] {
+        seasonEpisodes.map { ShowDetailScreen.episodeCard(for: $0, status: EpisodeStatus(episode: $0, isUpNext: false)) }
     }
 
     override func screenWillDisappear() {
@@ -214,7 +215,8 @@ final class MediaDetailScreen: DetailScreen {
         loadCopies(of: loaded.item)
         loadCard(for: loaded.item)
         loadSeason(of: loaded)
-        community.titleName = loaded.item.title
+        community.titleName = loaded.item.visibleTitle
+        community.coverSubject = loaded.item.coverSubject
         rebuild()
         community.load(ratingKey: ratingKey)
     }
@@ -241,7 +243,7 @@ final class MediaDetailScreen: DetailScreen {
             let watched = seasonEpisodes.filter(\.isWatched).count
             seasonList.header = SectionHeader(title: item.parentIndex.map { String(localized: "Season \($0)") } ?? String(localized: "Episodes"),
                                               secondaryText: String(localized: "\(watched) of \(seasonEpisodes.count) watched"))
-            seasonList.setItems(seasonCards(of: model))
+            seasonList.setItems(seasonCards())
             sections.append((.episodes, seasonList))
         }
         if !model.extras.isEmpty { sections.append((.extras, extras)) }
@@ -258,14 +260,14 @@ final class MediaDetailScreen: DetailScreen {
         sections.append((.related, related.view))
         if board == nil { sections += facts }
         present(hero: DetailMapping.hero(model.heroInfo(trakt: scores), progress: model.hasProgress ? model.progress.fraction : nil), artwork: model.heroArtwork,
-                synopsis: model.hasSummary ? synopsisText(item.summary) : nil, synopsisTitle: item.title, actions: actions(for: model),
+                synopsis: model.hasSummary ? synopsis(of: item) : nil, synopsisTitle: item.visibleTitle, actions: actions(for: model),
                 sections: sections.map(\.1), slots: sections.map(\.0))
     }
 
     /// The summary, without the bouts research lists after it once the fight card shows them.
-    private func synopsisText(_ summary: String?) -> String? {
-        guard let summary, card != nil else { return summary }
-        return SportsCardFormat.synopsis(summary)
+    private func synopsis(of item: PlexMetadata) -> CoverableText? {
+        guard let synopsis = item.visibleSynopsis, card != nil, !synopsis.isCovered else { return item.visibleSynopsis }
+        return CoverableText(SportsCardFormat.synopsis(synopsis.text))
     }
 
     /// Asks the paired Crucible Server once for the fight card of a researched sports video.
@@ -295,8 +297,9 @@ final class MediaDetailScreen: DetailScreen {
         list.append(DetailAction(id: "watched", title: model.watchedToggleTitle, symbol: item.isWatched ? "eye.slash" : "checkmark.circle",
                                  behaviour: .run { [weak self] in self?.markWatched(!item.isWatched) }))
         let current = rating.shown(served: model.userRating)
-        list.append(DetailAction(id: "rate", title: UserRatingCopy.actionTitle(for: current), symbol: current == nil ? "star" : "star.fill",
-                                 behaviour: .run { [weak self] in self?.presentRating(title: item.title, current: current) }))
+        let coversStars = current != nil && CoverBook.shared.covers(.stars, of: item.coverSubject)
+        list.append(DetailAction(id: "rate", title: UserRatingCopy.actionTitle(for: current, isCovered: coversStars), symbol: current == nil ? "star" : "star.fill",
+                                 behaviour: .run { [weak self] in self?.presentRating(title: item.visibleTitle, current: current) }))
         if let origin = ShareLinks.origin(of: item) {
             list.append(DetailAction(id: ShareLinks.item.id, title: SharingCopy.copyLink, symbol: ShareLinks.symbol, behaviour: .run { [weak self] in
                 guard let self else { return }
@@ -337,6 +340,7 @@ final class MediaDetailScreen: DetailScreen {
                                      symbol: onWatchlist ? "bookmark.slash" : "bookmark",
                                      behaviour: .run { [weak self] in self?.setOnWatchlist(!onWatchlist, guid: guid) }))
         }
+        list.append(CoverMenu.action(for: item.coverSubject, isShow: model.isEpisode))
         list.append(incompatibleAction(for: item))
         if let playback = playbackSettingsAction(for: item) { list.append(playback) }
         if let manage = manageAction(for: item) { list.append(manage) }

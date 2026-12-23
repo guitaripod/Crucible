@@ -17,7 +17,7 @@ package enum LibraryFormat {
         if item.mediaType == "episode", let show = item.grandparentTitle {
             return show
         }
-        return item.title
+        return item.visibleTitle
     }
 
     package static func continueDetail(_ item: PlexMetadata) -> String {

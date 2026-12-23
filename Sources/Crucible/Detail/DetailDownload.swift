@@ -40,7 +40,7 @@ enum DetailDownload {
             Haptics.medium()
             manager.requestResume(key)
         case .completed?:
-            confirmRemoval(title: metadata.title, ratingKey: key, from: host, sourceView: sourceView)
+            confirmRemoval(title: metadata.visibleTitle, ratingKey: key, from: host, sourceView: sourceView)
         }
     }
 

@@ -153,6 +153,7 @@ final class AppCoordinator: WindowDelegate {
         }
         ServerRouteMonitor.shared.mainAppReady()
         PlexServerWatch.shared.attach(api: payload.api)
+        ChoiceSync.shared.start(plexToken: payload.api.token)
         RecentPlayback.shared.follow(session: "\(payload.connection.machineIdentifier)/\(payload.connection.authToken)")
         self.payload = payload
         root = main

@@ -69,7 +69,7 @@ extension TVHomeViewController {
         currentHero = arrangement.nothingFits ? TVHeroInfo(
             eyebrow: TonightCopy.prompt,
             title: TonightCopy.nothingFitsTitle(arrangement.budget),
-            synopsis: TonightCopy.nothingFitsMessage(hidden: arrangement.setAside)
+            synopsis: CoverableText(TonightCopy.nothingFitsMessage(hidden: arrangement.setAside))
         ) : nil
         backdrop.show(path: nil)
         guard let currentHero, let sectionIndex = dataSource.snapshot().indexOfSection(.hero),

@@ -240,20 +240,20 @@ extension MediaDetailViewController {
             cell.contentConfiguration = DetailChipsConfiguration(chips: self?.model?.item.genres ?? [])
         }
         let translationReg = UICollectionView.CellRegistration<UICollectionViewCell, Item> { [weak self] cell, _, _ in
-            guard let translation = self?.discoveryModel?.translation else { return }
-            cell.contentConfiguration = DiscoveryTranslationConfiguration(title: translation.title, overview: translation.overview)
+            guard let self, let translation = discoveryModel?.translation else { return }
+            let isCovered = coverSubject.map { CoverBook.shared.covers(.synopses, of: $0) } ?? false
+            cell.contentConfiguration = DiscoveryTranslationConfiguration(title: translation.title, overview: CoverableText(translation.overview, isCovered: isCovered))
         }
         let scoreReg = UICollectionView.CellRegistration<UICollectionViewCell, Item> { [weak self] cell, _, item in
-            guard case .discoveryScore(let source) = item, let self,
-                  let score = discoveryDetail?.scores.first(where: { $0.source == source }) else { return }
+            guard case .discoveryScore(let source) = item, let self, let visible = discoveryDetail?.visibleScores,
+                  let score = visible.scores.first(where: { $0.source == source }) else { return }
             var configuration = DiscoveryScoreConfiguration(score: score)
-            configuration.highlightsDistribution = source == .trakt && discoveryDetail?.distribution != nil
+            configuration.isCovered = visible.coversScores
+            configuration.highlightsDistribution = source == .trakt && visible.distribution != nil
             cell.contentConfiguration = configuration
             cell.isAccessibilityElement = true
-            cell.accessibilityLabel = TraktCopy.accessibilityLabel(score)
-            cell.accessibilityHint = configuration.highlightsDistribution
-                ? String(localized: "Shows how Trakt's voters spread across the ten points", comment: "Hint on the Trakt score that opens its distribution")
-                : nil
+            cell.accessibilityLabel = visible.coversScores ? "\(TraktCopy.sourceName(source)), \(CoverCopy.spokenScores)" : TraktCopy.accessibilityLabel(score)
+            cell.accessibilityHint = configuration.spokenHint
             cell.accessibilityTraits = self.discoveryScoreIsSelectable(source) ? .button : .staticText
         }
         let castReg = UICollectionView.CellRegistration<UICollectionViewCell, Item> { [weak self] cell, _, item in
@@ -321,7 +321,8 @@ extension MediaDetailViewController {
             meta: info.meta.isEmpty ? nil : DetailFormat.metaLine(info.meta, traits: traitCollection),
             badges: info.badges,
             minimumHeight: hero.minimumHeroCellHeight,
-            accessibilityText: info.accessibilityText
+            accessibilityText: info.accessibilityText,
+            onReveal: info.meta.coversScores ? { [weak self] in self?.revealScores() } : nil
         )
     }
 
@@ -404,12 +405,15 @@ extension MediaDetailViewController {
 
     func discoveryScoreIsSelectable(_ source: TraktScore.Source) -> Bool {
         guard let detail = discoveryDetail, let score = detail.scores.first(where: { $0.source == source }) else { return false }
-        return (source == .trakt && detail.distribution != nil) || score.link != nil
+        return detail.visibleScores.coversScores || (source == .trakt && detail.distribution != nil) || score.link != nil
     }
 
     func openDiscoveryScore(_ source: TraktScore.Source) {
         guard let detail = discoveryDetail, let score = detail.scores.first(where: { $0.source == source }) else { return }
-        if source == .trakt, detail.distribution != nil {
+        if detail.visibleScores.coversScores {
+            Haptics.light()
+            revealScores()
+        } else if source == .trakt, detail.distribution != nil {
             presentDiscoveryDistribution()
         } else if let link = score.link {
             Haptics.light()
@@ -418,8 +422,8 @@ extension MediaDetailViewController {
     }
 
     private func presentDiscoveryDistribution() {
-        guard let distribution = discoveryDetail?.distribution, let titleName = discovery?.title else { return }
-        let sheet = DiscoveryDistributionViewController(distribution: distribution, titleName: titleName)
+        guard let detail = discoveryDetail, detail.distribution != nil else { return }
+        let sheet = DiscoveryDistributionViewController(detail: detail)
         let navigation = UINavigationController(rootViewController: sheet)
         navigation.modalPresentationStyle = .pageSheet
         navigation.sheetPresentationController?.detents = [.medium(), .large()]

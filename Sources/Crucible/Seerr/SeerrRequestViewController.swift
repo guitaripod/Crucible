@@ -230,7 +230,7 @@ final class SeerrRequestViewController: UICollectionViewController {
                 title: state?.title ?? item.title,
                 year: state?.year ?? item.year,
                 availability: state?.availability,
-                overview: state?.overview ?? item.summary,
+                overview: CoverableText(state?.overview ?? item.summary, isCovered: CoverBook.shared.covers(.synopses, of: item.coverSubject)),
                 poster: poster
             )
             cell.backgroundConfiguration = .clear()

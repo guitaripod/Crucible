@@ -31,6 +31,8 @@ package final class Afterword {
         case page
         /// The viewer's rating and how it compares.
         case rating
+        /// What the viewer has blurred of the score, the votes and what people say.
+        case covers
         case comments(TraktCommentFeed.Change)
         /// The server refused a rating, which went back to what it was.
         case ratingRefused
@@ -47,25 +49,31 @@ package final class Afterword {
         package fileprivate(set) var community = Community.loading
         package fileprivate(set) var snapshot: TraktCommunity.Snapshot?
         package fileprivate(set) var feed: TraktCommentFeed?
+        /// The title as the viewer's covers know it.
+        package fileprivate(set) var coverSubject: CoverSubject
         fileprivate var served: UserRating?
         fileprivate var hasServedRating = false
         fileprivate var saver: RatingSaver?
         fileprivate var loading: Task<Void, Never>?
 
-        fileprivate init(scope: Scope, ratingKey: String, name: String, question: String) {
+        fileprivate init(scope: Scope, ratingKey: String, showKey: String? = nil, name: String, question: String) {
             self.scope = scope
             self.ratingKey = ratingKey
             self.name = name
             self.question = question
+            coverSubject = CoverSubject(plexKey: ratingKey, showKey: showKey, isWatched: false)
         }
 
         deinit { loading?.cancel() }
 
         package var rating: UserRating? { saver?.shown(served: served) ?? served }
 
-        /// How the viewer's rating compares with the votes on Trakt; nil without a rating or without votes.
+        /// The community as it may be drawn, what the viewer has covered out of focus.
+        package var covered: CoveredCommunity? { snapshot.map { CoveredCommunity($0) } }
+
+        /// How the viewer's rating compares with the votes on Trakt; nil without a rating, without votes or while they are covered.
         package var standing: String? {
-            guard let rating, let distribution = snapshot?.distribution else { return nil }
+            guard let rating, let distribution = snapshot?.distribution, !CoverBook.shared.covers(.votes, of: coverSubject) else { return nil }
             return AfterwordCopy.standing(distribution.standing(of: rating.halfStars))
         }
 
@@ -90,7 +98,11 @@ package final class Afterword {
 
     /// The credits have started, so nothing in the title playing is left to spoil.
     package var isPastCredits = false {
-        didSet { if isPastCredits != oldValue { liftSpoilerCovers() } }
+        didSet {
+            guard isPastCredits != oldValue else { return }
+            liftSpoilerCovers()
+            finishedTitle()
+        }
     }
 
     private let api: APIClient
@@ -102,6 +114,7 @@ package final class Afterword {
     private var proObserver: UUID?
     /// Removed in deinit, which runs off the main actor; NotificationCenter takes removals from any thread.
     nonisolated(unsafe) private var changeObserver: (any NSObjectProtocol)?
+    nonisolated(unsafe) private var coverObserver: (any NSObjectProtocol)?
 
     /// Nil for a trailer or another extra, which has neither a rating nor a community of its own.
     package init?(request: PlaybackRequest, api: APIClient, community: TraktCommunity = .shared, account: TraktAccount = .shared) {
@@ -114,6 +127,7 @@ package final class Afterword {
         var pages = [Page(
             scope: .title,
             ratingKey: request.ratingKey,
+            showKey: request.isEpisode ? request.showRatingKey : nil,
             name: title,
             question: request.isEpisode ? AfterwordCopy.askEpisode : AfterwordCopy.askMovie
         )]
@@ -131,6 +145,7 @@ package final class Afterword {
 
     deinit {
         if let changeObserver { NotificationCenter.default.removeObserver(changeObserver) }
+        if let coverObserver { NotificationCenter.default.removeObserver(coverObserver) }
         Task { @MainActor [account, accountObserver, proObserver] in
             if let accountObserver { account.stopObserving(accountObserver) }
             if let proObserver { ProAccess.shared.stopObserving(proObserver) }
@@ -180,6 +195,21 @@ package final class Afterword {
         }
     }
 
+    /// A title whose credits run has been watched, before the server says so: what is blurred until then is shown.
+    private func finishedTitle() {
+        guard isPastCredits, let title = pages.first(where: { $0.scope == .title }) else { return }
+        noteWatched(title)
+    }
+
+    /// Has the covers know that the page's title, and so its community on Trakt, was watched.
+    private func noteWatched(_ page: Page) {
+        guard !page.coverSubject.isWatched else { return }
+        page.coverSubject = page.coverSubject.watched
+        if let subject = page.feed?.subject ?? page.snapshot?.subject { CoverBook.shared.know(CoverSubject(subject), as: page.coverSubject) }
+        page.feed?.coversChanged()
+        changed(.covers, on: page)
+    }
+
     func lifts(_ page: Page) -> Bool {
         page.scope == .title && isPastCredits && showsSpoilers
     }
@@ -215,6 +245,7 @@ package final class Afterword {
             let item = try await api.requestContainer(.metadata(ratingKey: page.ratingKey)).Metadata?.first
             page.served = UserRating(plexValue: item?.userRating)
             page.hasServedRating = true
+            if item?.coverSubject.isWatched == true { noteWatched(page) }
             changed(.rating, on: page)
         } catch {
             MidgarLog.notice("Rating of ratingKey=\(page.ratingKey) not loaded for the player: \(error.localizedDescription)", category: .networking)
@@ -285,6 +316,7 @@ package final class Afterword {
     /// Starts the page's comments in the order the viewer picked last.
     private func openFeed(on subject: TraktCommunitySubject, seed: [TraktComment], page: Page) {
         guard page.feed?.subject != subject else { return }
+        CoverBook.shared.know(CoverSubject(subject), as: page.coverSubject)
         let feed = TraktCommentFeed(subject: subject, seed: seed, community: community)
         feed.opensSpoilers = lifts(page)
         feed.onChange = { [weak self, weak page] change in self?.changed(.comments(change), on: page) }
@@ -313,6 +345,9 @@ package final class Afterword {
         changeObserver = NotificationCenter.default.addObserver(forName: .traktCommunityChanged, object: nil, queue: nil) { [weak self] note in
             guard let change = note.object as? TraktCommunity.Change else { return }
             MainActor.assumeIsolated { self?.communityChanged(change) }
+        }
+        coverObserver = NotificationCenter.default.addObserver(forName: .coversChanged, object: nil, queue: nil) { [weak self] _ in
+            MainActor.assumeIsolated { self?.onChange?(.covers) }
         }
     }
 

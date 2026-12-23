@@ -82,9 +82,9 @@ final class AfterwordUpNextBar: UIView {
         let episode = offer.episode
         let code = Formatters.episodeCode(episode.parentIndex, episode.index)
         eyebrow.text = [UpNextText.eyebrow(asksStillWatching: false), code].compactMap { $0 }.joined(separator: " \u{00B7} ")
-        title.text = episode.title
+        title.text = episode.visibleTitle
         imageTask?.cancel()
-        guard let path = episode.thumb else { return }
+        guard let path = episode.visibleThumb else { return }
         imageTask = Task { [weak self] in
             let image = await ImageLoader.shared.loadBackdrop(path: path, width: 256)
             guard !Task.isCancelled, let image else { return }

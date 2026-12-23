@@ -10,7 +10,8 @@ import MidgarCore
 final class TraktCommentComposerViewController: UIViewController, UITextViewDelegate, UIAdaptivePresentationControllerDelegate {
     enum Mode {
         case new(TraktCommunitySubject, titleName: String)
-        case reply(TraktComment)
+        /// `isCovered` is whether the viewer has the comments on the title blurred, which the one answered stays then.
+        case reply(TraktComment, isCovered: Bool)
         case edit(TraktComment)
     }
 
@@ -44,7 +45,7 @@ final class TraktCommentComposerViewController: UIViewController, UITextViewDele
     private var draftKey: String? {
         switch mode {
         case .new(let subject, _): return TraktCommunity.draftKey(subject: subject)
-        case .reply(let parent): return TraktCommunity.draftKey(replyingTo: parent.id)
+        case .reply(let parent, _): return TraktCommunity.draftKey(replyingTo: parent.id)
         case .edit: return nil
         }
     }
@@ -149,7 +150,7 @@ final class TraktCommentComposerViewController: UIViewController, UITextViewDele
             row.spacing = 8
             row.alignment = .center
             return row
-        case .reply(let parent):
+        case .reply(let parent, let isCovered):
             let avatar = TraktAvatarView(diameter: 28)
             avatar.configure(parent.user)
             let name = UILabel()
@@ -158,8 +159,7 @@ final class TraktCommentComposerViewController: UIViewController, UITextViewDele
             name.textColor = Theme.Color.labelSecondary
             name.adjustsFontForContentSizeCategory = true
             let quote = UILabel()
-            let text = TraktCommentText(parent.text)
-            quote.text = parent.isSpoiler ? TraktCommunityCopy.spoilerCover : text.textHidingSpoilers
+            quote.text = parent.cover(isRevealed: false, areCommentsCovered: isCovered)?.title ?? TraktCommentText(parent.text).textHidingSpoilers
             quote.font = Theme.Font.footnote
             quote.textColor = Theme.Color.labelSecondary
             quote.numberOfLines = 3
@@ -466,7 +466,7 @@ final class TraktCommentComposerViewController: UIViewController, UITextViewDele
                 case .new(let subject, _):
                     _ = try await TraktCommunity.shared.post(text, spoiler: spoiler, on: subject)
                     confirmation = TraktCommunityCopy.posted
-                case .reply(let parent):
+                case .reply(let parent, _):
                     _ = try await TraktCommunity.shared.reply(text, spoiler: spoiler, to: parent)
                     confirmation = TraktCommunityCopy.replied
                 case .edit(let comment):

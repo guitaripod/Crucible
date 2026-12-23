@@ -201,7 +201,7 @@ struct ShowDetailGapsTests {
 
     @Test func aMissingEpisodeReadsAsNotOnTheServerAndIsDimmedMost() {
         let missing = MissingEpisode(season: 2, episode: 5, title: "Gulls", airDate: "2026-11-07")
-        let status = EpisodeStatus(missing: missing)
+        let status = EpisodeStatus(missing: missing, showKey: "show")
         #expect(status.isMissing)
         #expect(status.marker == .missing)
         #expect(status.title == "Gulls")
@@ -209,7 +209,6 @@ struct ShowDetailGapsTests {
         #expect(status.metaParts.count == 1)
         #expect(status.contentAlpha < EpisodeStatus(episode: DetailFixtures.episode(1, watched: true), isUpNext: false).contentAlpha)
         #expect(status.spokenText.contains(ShowGapsCopy.notOnServer))
-        #expect(EpisodeStatus(missing: missing, shielded: true).title == "Episode 5")
         #expect(ShowGapsCopy.aired("not a date") == nil)
     }
 }

@@ -108,6 +108,12 @@ final class ShowDetailScreen: DetailScreen {
         configureBoard()
     }
 
+    override var coverSubject: CoverSubject? { model?.show.coverSubject }
+
+    override func coversDidChange() {
+        rebuild()
+    }
+
     override var boardPage: DetailBoard.Page? { .show }
     override var boardSeasonCount: Int { model?.seasonChips.count ?? 0 }
 
@@ -132,6 +138,10 @@ final class ShowDetailScreen: DetailScreen {
             self.push(.item(ratingKey: episode.id, mediaType: "episode", showRatingKey: self.showKey, seasonRatingKey: self.model?.selectedSeasonKey))
         }
         inspector.onContextMenu = { [weak self] card, point in self?.episodeList.onContextMenu?(card, point) }
+        inspector.onRevealSummary = { [weak self] card in
+            guard let subject = self?.episode(card.id)?.coverSubject else { return }
+            CoverBook.shared.open(.episodeSynopses, of: subject)
+        }
     }
 
     private func inspect(_ id: String) {
@@ -274,6 +284,7 @@ final class ShowDetailScreen: DetailScreen {
             related.load(page: kept.show)
             rating.loaded()
             community.titleName = kept.show.title
+            community.coverSubject = kept.show.coverSubject
             rebuild()
             community.load(ratingKey: showKey)
             if let follow { loadSeason(follow) }
@@ -304,7 +315,6 @@ final class ShowDetailScreen: DetailScreen {
         builtDensity = Theme.current.density
         guard let model else { return }
         if let episode = model.upNext?.episode { StreamWarmUp.shared.warm(api: api, item: episode, in: window) }
-        let shield = SpoilerShield.isOn(showKey)
         let highlightKeys = model.highlightKeys
         let rows = model.episodeRows(showingSkipped: showsSkipped, highlights: highlightsOnly && model.essentials == nil ? highlightKeys : nil)
         var cards: [CardItem] = []
@@ -312,11 +322,10 @@ final class ShowDetailScreen: DetailScreen {
         for row in rows {
             switch row {
             case .episode(let episode):
-                let shielded = shield && !episode.isWatched
-                cards.append(Self.episodeCard(for: episode, status: model.status(for: episode, shielded: shielded, highlights: highlightKeys), shielded: shielded))
+                cards.append(Self.episodeCard(for: episode, status: model.status(for: episode, highlights: highlightKeys)))
             case .missing(let missing):
                 missingByID[missing.id] = missing
-                cards.append(missingCard(missing, shielded: shield))
+                cards.append(missingCard(missing))
             }
         }
         seasons.setChips(Self.offersSeasonPicker(model) ? [Self.seasonPicker(model)] : [])
@@ -362,26 +371,27 @@ final class ShowDetailScreen: DetailScreen {
         sections += community.views.map { (.community, $0) }
         sections.append((.related, related.view))
         present(hero: DetailMapping.hero(model.heroInfo(trakt: scores), progress: nil), artwork: model.heroArtwork,
-                synopsis: model.hasSummary ? model.show.summary : nil, synopsisTitle: model.show.title, actions: actions(for: model),
+                synopsis: model.hasSummary ? model.show.visibleSynopsis : nil, synopsisTitle: model.show.title, actions: actions(for: model),
                 sections: sections.map(\.1), slots: sections.map(\.0))
     }
 
     /// An episode card as the Apple TV draws it: number and title, runtime or air date, an eyebrow for Continue and Up Next,
-    /// progress, and watched or skipped episodes dimmed; under Spoiler Shield an unwatched one is "Episode N" with no still.
-    static func episodeCard(for episode: PlexMetadata, status: EpisodeStatus, shielded: Bool) -> CardItem {
+    /// progress, and watched or skipped episodes dimmed; one whose title is covered is "Episode N", and a covered still or
+    /// synopsis is out of focus.
+    static func episodeCard(for episode: PlexMetadata, status: EpisodeStatus) -> CardItem {
         let number = status.episodeNumber.map { "\($0)  ·  " } ?? ""
-        return CardItem(id: "episode.\(episode.id)", artwork: shielded ? nil : episode.thumb.map { .path($0, .backdrop) },
-                        title: shielded ? status.title : number + status.title, subtitle: status.metaText.isEmpty ? nil : status.metaText,
+        return CardItem(id: "episode.\(episode.id)", artwork: episode.visibleThumb.map { .path($0, .backdrop) },
+                        title: status.isTitleCovered ? status.title : number + status.title, subtitle: status.metaText.isEmpty ? nil : status.metaText,
                         eyebrow: Self.eyebrow(for: status.marker), progress: status.progress, isWatched: status.isWatched,
-                        isDimmed: status.isWatched || status.isSkipped, placeholderSymbol: "tv").linked(to: episode).summarised(shielded ? nil : episode.summary)
+                        isDimmed: status.isWatched || status.isSkipped, placeholderSymbol: "tv").linked(to: episode).summarised(episode.visibleSynopsis)
     }
 
     /// An aired episode the server lacks, dimmed with "Not on your server" (`TVDetailMapping.missingEpisode`), offering a
     /// Seerr request where a server episode offers Play and no watched mark.
-    private func missingCard(_ missing: MissingEpisode, shielded: Bool) -> CardItem {
-        let status = EpisodeStatus(missing: missing, shielded: shielded)
-        var card = CardItem(id: missing.id, artwork: shielded ? nil : missing.thumb.map { .path($0, .backdrop) },
-                            title: shielded ? status.title : "\(missing.episode)  ·  " + status.title, subtitle: status.metaText.isEmpty ? nil : status.metaText,
+    private func missingCard(_ missing: MissingEpisode) -> CardItem {
+        let status = EpisodeStatus(missing: missing, showKey: showKey)
+        var card = CardItem(id: missing.id, artwork: missing.visibleThumb(showKey: showKey).map { .path($0, .backdrop) },
+                            title: status.isTitleCovered ? status.title : "\(missing.episode)  ·  " + status.title, subtitle: status.metaText.isEmpty ? nil : status.metaText,
                             eyebrow: Self.eyebrow(for: status.marker), isDimmed: true, placeholderSymbol: "tv")
         card.primarySymbol = "plus"
         card.primaryName = SeerrCopy.request
@@ -448,7 +458,8 @@ final class ShowDetailScreen: DetailScreen {
                                                    comment: "Button that turns on Skip Anime-Only, e.g. Skip 21 Anime-Only · Save 8 h 6 min"),
                                      symbol: "sparkles", behaviour: .run { [weak self] in self?.answerOffer() }))
         }
-        list.append(essentialsAction(for: model))
+        if let essentials = essentialsAction(for: model) { list.append(essentials) }
+        list.append(CoverMenu.action(for: model.show.coverSubject, isShow: true))
         let options = model.watchedOptions
         let watchedItems = (options.show + options.season).enumerated().map { index, option in
             MenuView.Item(id: "\(index)", title: option.title, symbol: option.watched ? "checkmark.circle" : "eye.slash")
@@ -463,7 +474,8 @@ final class ShowDetailScreen: DetailScreen {
                                      }))
         }
         let current = rating.shown(served: model.userRating)
-        list.append(DetailAction(id: "rate", title: UserRatingCopy.actionTitle(for: current), symbol: current == nil ? "star" : "star.fill",
+        let coversStars = current != nil && CoverBook.shared.covers(.stars, of: model.show.coverSubject)
+        list.append(DetailAction(id: "rate", title: UserRatingCopy.actionTitle(for: current, isCovered: coversStars), symbol: current == nil ? "star" : "star.fill",
                                  behaviour: .run { [weak self] in self?.presentRating(title: model.show.title, current: current) }))
         let shareOrigin = WatchCardOrigin(show: model.show, selectedSeason: model.selectedSeason)
         if SharedTitles.isAvailable {
@@ -499,8 +511,8 @@ final class ShowDetailScreen: DetailScreen {
     // MARK: Essentials
 
     /// The Episodes button: Essentials' levels with what each hides, the retold arc, Show Skipped, or without a guide the
-    /// Highlights filter; Spoiler Shield on every show. Its title says the level in use.
-    private func essentialsAction(for model: ShowDetailModel) -> DetailAction {
+    /// Highlights filter; nothing for a show with neither. Its title says the level in use.
+    private func essentialsAction(for model: ShowDetailModel) -> DetailAction? {
         var items: [MenuView.Item] = []
         if let plan = model.essentials {
             items += EssentialsLevel.allCases.map { level in
@@ -518,7 +530,7 @@ final class ShowDetailScreen: DetailScreen {
             items.append(MenuView.Item(id: "highlights.off", title: EssentialsLevel.all.title, isChecked: !highlightsOnly))
             items.append(MenuView.Item(id: "highlights.on", title: Highlights.title, detail: Highlights.subtitle, isChecked: highlightsOnly))
         }
-        items.append(MenuView.Item(id: "shield", title: SpoilerShield.title, detail: SpoilerShield.subtitle, symbol: "eye.slash", isChecked: SpoilerShield.isOn(showKey)))
+        guard !items.isEmpty else { return nil }
         let title = model.essentials.map { EssentialsCopy.title + " · " + EssentialsCopy.sourceLine($0.guide) } ?? EssentialsCopy.title
         let shown = model.essentials.map(EssentialsCopy.barTitle) ?? (highlightsOnly ? Highlights.title : EssentialsLevel.all.title)
         return DetailAction(id: "essentials", title: shown, symbol: "line.3.horizontal.decrease",
@@ -528,9 +540,6 @@ final class ShowDetailScreen: DetailScreen {
     private func chooseEssentials(_ id: String) {
         guard let model else { return }
         switch id {
-        case "shield":
-            SpoilerShield.set(showKey, on: !SpoilerShield.isOn(showKey))
-            rebuild()
         case "skipped":
             showsSkipped.toggle()
             rebuild()
@@ -681,9 +690,10 @@ final class ShowDetailScreen: DetailScreen {
         items.append(MenuView.Item(id: "details", title: String(localized: "Episode Details"), symbol: "info.circle"))
         let origin = ShareLinks.origin(of: episode)
         if origin != nil { items.append(ShareLinks.item) }
+        items += CoverMenu.momentItems(for: episode.coverSubject)
         let frame = card?.frameInWindow ?? frameInWindow
         let anchor = Rect(x: point?.x ?? frame.minX, y: point?.y ?? frame.maxY, width: 1, height: 1)
-        let menu = MenuView(title: episode.title, items: items, anchor: anchor)
+        let menu = MenuView(title: episode.visibleTitle, items: items, anchor: anchor)
         let seasonKey = model.selectedSeasonKey
         menu.onSelect = { [weak self] chosen in
             guard let self else { return }
@@ -700,7 +710,7 @@ final class ShowDetailScreen: DetailScreen {
                 self.push(.item(ratingKey: episode.id, mediaType: "episode", showRatingKey: self.showKey, seasonRatingKey: seasonKey))
             case ShareLinks.item.id:
                 if let origin { ShareLinks.copy(origin, api: self.api, from: self) }
-            default: break
+            default: CoverMenu.choose(chosen.id, for: episode.coverSubject)
             }
         }
         menu.present(in: window)

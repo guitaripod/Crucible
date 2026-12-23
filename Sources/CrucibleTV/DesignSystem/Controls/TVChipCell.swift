@@ -1,8 +1,11 @@
+import CrucibleDesign
 import UIKit
 
 struct TVChipItem: Hashable, Sendable {
     var id: String
     var title: String
+    /// Words after the title that are drawn out of focus.
+    var coveredWords: String?
     var symbol: String?
     var isSelected: Bool
     /// Drawn faint while not selected, for something listed that is not there, such as a season the server lacks.
@@ -80,6 +83,11 @@ final class TVChipCell: UICollectionViewCell {
         button.menu = menu?(item)
         let style: TVButton.Style = item.isTrakt ? .traktChip(selected: item.isSelected) : .chip(selected: item.isSelected)
         button.configuration = TVButton.configuration(style, title: item.title, symbol: item.symbol)
+        if let words = item.coveredWords {
+            button.configuration?.image = SoftFocus.words(words, font: TVFont.cardTitle)
+            button.configuration?.imagePlacement = .trailing
+            button.configuration?.imagePadding = Theme.Space.xs
+        }
         if item.isTrakt, item.isSelected {
             TVButton.applyTraktHighlight(to: button)
         } else {

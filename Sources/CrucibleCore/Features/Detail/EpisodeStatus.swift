@@ -22,6 +22,8 @@ package struct EpisodeStatus: Equatable, Sendable {
 
     package let episodeNumber: Int?
     package var title: String
+    /// The title is covered, so the episode goes by its number.
+    package let isTitleCovered: Bool
     package let isWatched: Bool
     package let isInProgress: Bool
     package let progress: Double?
@@ -73,7 +75,8 @@ package struct EpisodeStatus: Equatable, Sendable {
         if let downloadText = download.metaText { meta.append(downloadText) }
 
         self.episodeNumber = episode.index
-        self.title = episode.title
+        self.title = episode.visibleTitle
+        self.isTitleCovered = CoverBook.shared.covers(.episodeTitles, of: episode.coverSubject)
         self.isWatched = isWatched
         self.isInProgress = inProgress
         self.progress = progress
@@ -87,19 +90,20 @@ package struct EpisodeStatus: Equatable, Sendable {
         self.watchedToggleTitle = WatchedService.title(isWatched: isWatched)
     }
 
-    /// An episode the server lacks: its number and title (only its number behind Spoiler Shield), when it aired, and that
-    /// it is not on the server.
-    package init(missing: MissingEpisode, shielded: Bool = false) {
+    /// An episode of the show `showKey` the server lacks: its number and title (only its number while titles are covered), when
+    /// it aired, and that it is not on the server.
+    package init(missing: MissingEpisode, showKey: String) {
         let aired = ShowGapsCopy.aired(missing.airDate)
         episodeNumber = missing.episode
-        title = shielded ? String(localized: "Episode \(missing.episode)", comment: "A shielded episode's title, e.g. Episode 77") : missing.title
+        title = missing.visibleTitle(showKey: showKey)
+        isTitleCovered = CoverBook.shared.covers(.episodeTitles, of: CoverSubject(missing, showKey: showKey))
         isWatched = false
         isInProgress = false
         progress = nil
         marker = .missing
         eyebrow = ShowGapsCopy.eyebrow(episode: missing.episode)
         metaParts = [aired].compactMap { $0 }
-        spokenText = [String(localized: "Episode \(missing.episode)"), missing.title, ShowGapsCopy.notOnServer, aired].compactMap { $0 }.joined(separator: ", ")
+        spokenText = [String(localized: "Episode \(missing.episode)"), isTitleCovered ? nil : missing.title, ShowGapsCopy.notOnServer, aired].compactMap { $0 }.joined(separator: ", ")
         download = .idle
         playTitle = String(localized: "Play", comment: "Button or menu label that starts playback")
         canPlayFromBeginning = false
@@ -120,7 +124,7 @@ package struct EpisodeStatus: Equatable, Sendable {
     private static func spokenDescription(episode: PlexMetadata, inProgress: Bool, download: DownloadBadge) -> String {
         var parts: [String] = []
         if let number = episode.index { parts.append(String(localized: "Episode \(number)")) }
-        parts.append(episode.title)
+        if episode.index == nil || !CoverBook.shared.covers(.episodeTitles, of: episode.coverSubject) { parts.append(episode.visibleTitle) }
         if episode.isWatched {
             parts.append(String(localized: "watched"))
         } else if inProgress, let left = DetailFormat.spokenDuration(episode.durationSecs - episode.positionSecs) {

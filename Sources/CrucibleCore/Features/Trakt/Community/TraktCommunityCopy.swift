@@ -173,12 +173,12 @@ package enum TraktCommunityCopy {
 
     /// One line a screen reader speaks for a comment: who wrote it, their rating, the text with its spoilers hidden, and how
     /// many liked and replied.
-    package static func accessibilityLabel(_ comment: TraktComment, hidingSpoilers: Bool) -> String {
+    package static func accessibilityLabel(_ comment: TraktComment, hidingSpoilers: Bool, areCommentsCovered: Bool = false) -> String {
         var parts = [comment.user.displayName]
         if comment.isReview { parts.append(review) }
-        if let rating = comment.authorRating { parts.append(authorRating(rating)) }
-        if comment.isSpoiler && hidingSpoilers {
-            parts.append(spoilerCover)
+        if let rating = comment.authorRating, !areCommentsCovered { parts.append(authorRating(rating)) }
+        if let cover = comment.cover(isRevealed: !hidingSpoilers, areCommentsCovered: areCommentsCovered) {
+            parts.append(cover.title)
         } else {
             let text = TraktCommentText(comment.text)
             parts.append(hidingSpoilers ? text.textHidingSpoilers : text.plainText)

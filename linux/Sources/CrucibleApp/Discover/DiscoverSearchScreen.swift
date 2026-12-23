@@ -71,6 +71,7 @@ final class DiscoverSearchScreen: ScreenView {
     private let state = StateView()
     private let skeleton = SkeletonGridView()
     private let availability: DiscoverAvailabilityLoader
+    private var coverWatch: CoverWatch?
     private let retryTitle = String(localized: "Retry", comment: "Button that tries loading Trakt search results again")
 
     private var scope: DiscoverSearchScope = .both
@@ -117,6 +118,7 @@ final class DiscoverSearchScreen: ScreenView {
             self?.loadMoreIfNearEnd()
         }
         availability.onChange = { [weak self] in self?.updateCards() }
+        coverWatch = CoverWatch { [weak self] in self?.updateCards() }
         installTrending()
         installGrid()
         recentsList = DiscoverSearchRecents.load()

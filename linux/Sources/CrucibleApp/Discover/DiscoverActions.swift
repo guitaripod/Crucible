@@ -190,6 +190,7 @@ enum DiscoverActions {
                 items.append(.init(id: "trailer", title: DiscoveryCopy.trailer, symbol: "play.rectangle"))
             }
             items.append(ShareLinks.item)
+            items += CoverMenu.cardItems(for: CoverSubject(item))
             if allowsNotInterested {
                 items.append(.init(id: "notInterested", title: DiscoveryCopy.notInterested, symbol: "eye.slash", isDestructive: true))
             }
@@ -206,7 +207,7 @@ enum DiscoverActions {
                 case "trailer": trailer(item)
                 case ShareLinks.item.id: ShareLinks.copy(item, from: screen)
                 case "notInterested": notInterested(item, api: api, from: screen, after: onChange)
-                default: break
+                default: CoverMenu.chooseOnCard(choice.id, for: CoverSubject(item), isShow: item.kind != .movie, anchor: anchor, in: window)
                 }
             }
             menu.present(in: window)

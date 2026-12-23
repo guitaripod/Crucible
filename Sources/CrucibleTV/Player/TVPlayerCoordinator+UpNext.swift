@@ -69,7 +69,7 @@ extension TVPlayerCoordinator {
     }
 
     private static func loadPreview(for episode: PlexMetadata) async -> UIImage? {
-        guard let path = episode.thumb ?? episode.grandparentThumb else { return nil }
+        guard let path = episode.visibleThumb ?? episode.grandparentThumb else { return nil }
         return await ImageLoader.shared.loadBackdrop(path: path, width: 640)
     }
 
@@ -86,7 +86,7 @@ extension TVPlayerCoordinator {
     }
 
     private static func title(of episode: PlexMetadata) -> String {
-        [Formatters.episodeCode(episode.parentIndex, episode.index), episode.title].compactMap { $0 }.joined(separator: " · ")
+        [Formatters.episodeCode(episode.parentIndex, episode.index), episode.visibleTitle].compactMap { $0 }.joined(separator: " · ")
     }
 
     private var isItemNearEnd: Bool {

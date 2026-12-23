@@ -52,10 +52,17 @@ final class DiscoverScreen: ScreenView {
     private var observers: [NSObjectProtocol] = []
     private var accountObserver: UUID?
 
+    private var coverWatch: CoverWatch?
+
     init(api: APIClient) {
         self.api = api
         availability = DiscoverAvailabilityLoader(api: api)
         super.init()
+        hero.onReveal = { [weak self] in
+            guard let item = self?.heroEntry?.item else { return }
+            CoverBook.shared.open($0 == .ratings ? .scores : .synopses, of: CoverSubject(item))
+        }
+        coverWatch = CoverWatch { [weak self] in self?.coversChanged() }
         [backdrop, page, topEdge, hero, actions, chrome, state].forEach(addSubview)
         skeletons.forEach { $0.count = 4 }
         chrome.isHidden = true
@@ -491,11 +498,14 @@ final class DiscoverScreen: ScreenView {
         if let format = item.formatText { meta.append(format) }
         if let genre = item.displayGenres.first { meta.append(genre) }
         var ratings: [HeroRating] = []
-        if let score = DiscoveryCopy.rating(item.rating) {
-            ratings.append(HeroRating(mark: .brand("trakt", isWordmark: true), text: score, spoken: "\(TraktCopy.name) \(score)"))
+        if let score = item.visibleRating {
+            ratings.append(HeroRating(mark: .brand("trakt", isWordmark: true), text: score.text,
+                                      spoken: score.isCovered ? CoverCopy.spokenScores : "\(TraktCopy.name) \(score.text)", isCovered: score.isCovered))
         }
-        hero.configure(HeroInfo(eyebrow: DiscoveryCopy.heroEyebrow, title: item.title, metaParts: meta, ratings: ratings,
-                                synopsis: item.overview, titleStyle: .title1), animated: false)
+        let overview = item.visibleOverview
+        var info = HeroInfo(eyebrow: DiscoveryCopy.heroEyebrow, title: item.title, metaParts: meta, ratings: ratings, synopsis: overview?.text, titleStyle: .title1)
+        info.coversSynopsis = overview?.isCovered ?? false
+        hero.configure(info, animated: false)
         backdrop.show(DiscoverArt.backdrop(item) ?? DiscoverArt.poster(item), immediate: false)
         updateHeroActions()
     }
@@ -523,6 +533,11 @@ final class DiscoverScreen: ScreenView {
             row.refresh { [weak self] id in self?.availability.state(for: id) ?? .unknown }
         }
         updateHeroActions()
+    }
+
+    private func coversChanged() {
+        if let heroEntry { configureHero(heroEntry) }
+        updateCards()
     }
 
     private func makeRow() -> DiscoverShelfRow {

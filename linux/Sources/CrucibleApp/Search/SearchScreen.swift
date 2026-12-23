@@ -47,10 +47,16 @@ final class SearchScreen: ScreenView {
     private var isTourSearchPending = false
     private static let tourSearchSettle: Duration = .seconds(2)
 
+    private var coverWatch: CoverWatch?
+
     init(api: APIClient) {
         self.api = api
         session = SearchSession(loader: SearchLoader(api: api))
         super.init()
+        coverWatch = CoverWatch { [weak self] in
+            guard let self, let state = self.lastState, case .results = state else { return }
+            self.render(state)
+        }
         [page, state, field, letters].forEach(addSubview)
         letters.onPress = { [weak self] press in self?.typed(press) }
         state.isHidden = true
@@ -481,7 +487,7 @@ final class SearchScreen: ScreenView {
         if origin != nil { entries.append(ShareLinks.item) }
         let frame = window.focusedView?.frameInWindow ?? frameInWindow
         let anchor = Rect(x: point.map { $0.x } ?? frame.minX, y: point.map { $0.y } ?? frame.maxY, width: 1, height: 1)
-        let menu = MenuView(title: item.title, items: entries, anchor: anchor)
+        let menu = MenuView(title: item.visibleTitle, items: entries, anchor: anchor)
         menu.onSelect = { [weak self] chosen in
             guard let self else { return }
             switch chosen.id {

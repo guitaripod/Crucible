@@ -20,6 +20,7 @@ final class OfflineHomeViewController: UICollectionViewController {
     private let api: APIClient
     private let connection: PlexConnection
     private var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
+    private var coverWatch: CoverWatch?
     private var downloads: [String: DownloadItem] = [:]
     private var observerToken: UUID?
     private var playerCoordinator: PlayerCoordinator?
@@ -50,6 +51,7 @@ final class OfflineHomeViewController: UICollectionViewController {
         collectionView.showsVerticalScrollIndicator = false
         configureNavItems()
         configureDataSource()
+        coverWatch = .redrawing { [weak self] in self?.dataSource }
         collectionView.collectionViewLayout = createLayout()
         DownloadManager.shared.bootstrap()
         reload(animated: false)

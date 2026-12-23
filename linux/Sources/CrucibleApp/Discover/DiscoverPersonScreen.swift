@@ -19,6 +19,7 @@ final class DiscoverPersonScreen: ScreenView {
     private let shows = ShelfView(header: SectionHeader(title: DiscoveryCopy.shows), style: .discoverPoster)
     private let skeleton = SkeletonShelfView(style: .poster)
     private let availability: DiscoverAvailabilityLoader
+    private var coverWatch: CoverWatch?
 
     private var person: DiscoveryPerson?
     private var isLoading = true
@@ -36,6 +37,7 @@ final class DiscoverPersonScreen: ScreenView {
         page.onScroll = { [weak self] offset in self?.rootView?.contentScrolled(offset: offset) }
         header.configure(name: name ?? "", headshot: headshot, birthday: nil, birthplace: nil)
         availability.onChange = { [weak self] in self?.updateCards() }
+        coverWatch = CoverWatch { [weak self] in self?.updateCards() }
         movies.onActivate = { [weak self] card in self?.open(card) }
         shows.onActivate = { [weak self] card in self?.open(card) }
         movies.onContextMenu = { [weak self] card, point in self?.menu(card, at: point) }

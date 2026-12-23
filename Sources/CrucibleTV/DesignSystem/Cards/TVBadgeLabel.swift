@@ -1,13 +1,19 @@
+import CrucibleCore
 import CrucibleDesign
 import UIKit
 
 /// A short caption on a dark capsule for the corner of artwork (NEW, 4K, a runtime).
 final class TVBadgeLabel: UIView {
-    private let label = UILabel()
+    private let label = CoverableLabel()
 
     var text: String? {
         get { label.text }
-        set { label.text = newValue }
+        set { show(CoverableText(newValue)) }
+    }
+
+    /// Shows `words`, which may be out of focus.
+    func show(_ words: CoverableText?) {
+        label.show(words)
     }
 
     var tint: TVBadgeTint? {

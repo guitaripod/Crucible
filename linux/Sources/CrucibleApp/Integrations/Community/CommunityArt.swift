@@ -59,6 +59,15 @@ final class RatingHistogramView: View {
     private var distribution: TraktRatingDistribution?
     private var rise = Animated(1)
     private var marked: Int?
+    /// The votes are ones the viewer has blurred: the bars are drawn out of focus, with nothing written under them.
+    /// Once the viewer looks, the bars rise again as the real ones.
+    var isBlurred = false {
+        didSet {
+            guard isBlurred != oldValue else { return }
+            if !isBlurred, window != nil { raise() }
+            setNeedsDisplay()
+        }
+    }
     private let tallest: Float
     private let showsAxis: Bool
 
@@ -81,17 +90,19 @@ final class RatingHistogramView: View {
         guard distribution != self.distribution else { return }
         let first = self.distribution == nil
         self.distribution = distribution
-        if animated, first {
-            rise.reset(0)
-            rise.set(1, animation: .timed(duration: 0.7, curve: .easeOut))
-            startAnimating()
-        }
+        if animated, first { raise() }
         setNeedsDisplay()
+    }
+
+    private func raise() {
+        rise.reset(0)
+        rise.set(1, animation: .timed(duration: 0.7, curve: .easeOut))
+        startAnimating()
     }
 
     private var captionFont: Font { Theme.current.type.footnote }
 
-    override var accessibilityLabel: String? { distribution == nil ? nil : TraktCommunityCopy.ratingSpread }
+    override var accessibilityLabel: String? { distribution == nil ? nil : isBlurred ? CoverCopy.cover(.votes) : TraktCommunityCopy.ratingSpread }
 
     private var starSide: Float { Theme.current.metrics.tv(26) }
     /// The room a marked star needs over the tallest bar, kept whether or not there is one so the bars stay put.
@@ -119,15 +130,22 @@ final class RatingHistogramView: View {
         let width = (frame.width - gap * 9) / 10
         let peak = max(distribution.peakShare, 0.0001)
         let mode = distribution.mode
+        var soft = Path()
         for index in 0..<10 {
             let share = distribution.share(of: index + 1)
-            let staggered = min(1, max(0, rise.value * 1.4 - Float(index) * 0.04))
+            let staggered = isBlurred ? 1 : min(1, max(0, rise.value * 1.4 - Float(index) * 0.04))
             let height = max(3, barArea * Float(share / peak)) * staggered
             let color = index + 1 == mode ? palette.accent : palette.accent.withSRGBAlpha(0.22 + 0.5 * Float(share / peak))
             let bar = Rect(x: Float(index) * (width + gap), y: floor - height, width: width, height: height)
+            guard !isBlurred else {
+                soft.roundedRect(bar, radius: barArea / 18)
+                soft.fill(coverage: color.alpha)
+                continue
+            }
             context.fill(bar, radius: barArea / 18, color: color)
             if index + 1 == marked { drawStar(over: bar, context: &context) }
         }
+        context.shape(soft, in: Rect(x: 0, y: 0, width: frame.width, height: floor), color: palette.accent.withAlpha(1), blur: barArea / 14)
         guard showsAxis else { return }
         let low = TextLayout("1", font: captionFont, scale: scale)
         let high = TextLayout("10", font: captionFont, scale: scale)

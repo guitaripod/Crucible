@@ -42,15 +42,21 @@ final class TraktMemberViewController: UICollectionViewController {
         translationObserver = NotificationCenter.default.addObserver(forName: .translationChanged, object: nil, queue: .main) { [weak self] note in
             let key = note.object as? String
             MainActor.assumeIsolated {
-                guard let self, self.dataSource != nil else { return }
-                let changed = self.comments.filter { key == nil || TranslationCenter.key($0.comment) == key }.map { Item.comment($0.comment.id) }
-                var snapshot = self.dataSource.snapshot()
-                let present = changed.filter { snapshot.indexOfItem($0) != nil }
-                guard !present.isEmpty else { return }
-                snapshot.reconfigureItems(present)
-                self.dataSource.apply(snapshot, animatingDifferences: false)
+                self?.reconfigureComments { key == nil || TranslationCenter.key($0) == key }
             }
         }
+    }
+
+    private var coverWatch: CoverWatch?
+
+    /// Draws the comments `changed` picks again.
+    private func reconfigureComments(_ changed: (TraktComment) -> Bool) {
+        guard dataSource != nil else { return }
+        var snapshot = dataSource.snapshot()
+        let present = comments.filter { changed($0.comment) }.map { Item.comment($0.comment.id) }.filter { snapshot.indexOfItem($0) != nil }
+        guard !present.isEmpty else { return }
+        snapshot.reconfigureItems(present)
+        dataSource.apply(snapshot, animatingDifferences: false)
     }
 
     override func viewDidLoad() {
@@ -70,6 +76,7 @@ final class TraktMemberViewController: UICollectionViewController {
         navigationItem.leftBarButtonItem = more
         configureDataSource()
         observeTranslations()
+        coverWatch = CoverWatch { [weak self] in self?.reconfigureComments { _ in true } }
         Task { await apply() }
         load()
     }
@@ -107,7 +114,8 @@ final class TraktMemberViewController: UICollectionViewController {
             guard let entry = self?.comments.first(where: { $0.comment.id == id }) else { return }
             var content = UIListContentConfiguration.subtitleCell().textSized()
             let text = TraktCommentText(TranslationCenter.shared.displayed(entry.comment).text)
-            content.text = entry.comment.isSpoiler ? TraktCommunityCopy.spoilerCover : text.textHidingSpoilers
+            let cover = entry.comment.cover(isRevealed: false, areCommentsCovered: CoverBook.shared.coversComments(on: entry.subject))
+            content.text = cover?.title ?? text.textHidingSpoilers
             content.textProperties.numberOfLines = 3
             content.textProperties.font = Theme.Font.subheadline
             content.secondaryText = [entry.itemTitle, TraktCommunityCopy.age(entry.comment.createdAt)].compactMap { $0 }.joined(separator: " · ")
@@ -291,7 +299,7 @@ final class TraktMemberViewController: UICollectionViewController {
     override func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         collectionView.deselectItem(at: indexPath, animated: true)
         guard case .comment(let id) = dataSource.itemIdentifier(for: indexPath), let entry = comments.first(where: { $0.comment.id == id }) else { return }
-        navigationController?.pushViewController(TraktCommentThreadViewController(comment: entry.comment, subject: nil, titleName: entry.itemTitle), animated: true)
+        navigationController?.pushViewController(TraktCommentThreadViewController(comment: entry.comment, subject: entry.subject, titleName: entry.itemTitle), animated: true)
     }
 }
 

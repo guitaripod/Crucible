@@ -29,10 +29,10 @@ extension MediaDetailViewController {
         let activity = MediaActivity.make(
             ratingKey: ratingKey,
             mediaType: mediaType,
-            title: meta.title,
+            title: meta.visibleTitle,
             subtitle: meta.grandparentTitle,
-            summary: meta.summary,
-            thumbPath: meta.thumb ?? meta.grandparentThumb
+            summary: meta.plainSynopsis,
+            thumbPath: meta.plainThumb ?? meta.grandparentThumb
         )
         userActivity = activity
         activity.becomeCurrent()
@@ -57,7 +57,7 @@ extension MediaDetailViewController {
         rating.present(
             from: self,
             source: source ?? view,
-            title: model.item.title,
+            title: model.item.visibleTitle,
             served: model.userRating
         )
     }
@@ -122,6 +122,7 @@ extension MediaDetailViewController {
                 if let checkIn = TraktPhoneActions.checkInAction(ratingKey: ratingKey, mediaType: mediaType, durationSecs: item.durationSecs, api: api, host: self) {
                     watches.append(checkIn)
                 }
+                watches.append(CoverMenu.menu(for: item.coverSubject, isShow: item.mediaType == "episode"))
                 if let owner = TitleRulesStore.owner(of: item) { watches.append(TitleRulesViewController.action(for: owner, host: self)) }
                 var manage = [UIMenuElement]()
                 manage.append(IncompatibleMenuAction.action(for: item, api: api, host: self) { [weak self] in self?.loadData() })

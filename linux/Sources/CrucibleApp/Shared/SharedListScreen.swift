@@ -15,6 +15,7 @@ final class SharedListScreen: ScreenView {
     private let grid = CardGridView()
     private let heading: ScreenTitleView
     private let availability: DiscoverAvailabilityLoader
+    private var coverWatch: CoverWatch?
 
     init(list: SharedList, address: String, api: APIClient) {
         self.list = list
@@ -32,6 +33,7 @@ final class SharedListScreen: ScreenView {
         grid.onPlay = { [weak self] card in self?.play(card.id) ?? false }
         grid.onContextMenu = { [weak self] card, point in self?.presentMenu(card.id, at: point) }
         availability.onChange = { [weak self] in self?.updateCards() }
+        coverWatch = CoverWatch { [weak self] in self?.updateCards() }
         updateCards()
     }
 

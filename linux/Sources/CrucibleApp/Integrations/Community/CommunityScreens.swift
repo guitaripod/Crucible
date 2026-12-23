@@ -37,7 +37,7 @@ final class CommentsScreen: SettingsScaffold {
     private var revealed = Set<Int>()
     private var focusAfterLoad: String?
     private var loadTask: Task<Void, Never>?
-    private var observer: (any NSObjectProtocol)?
+    private var observers: [any NSObjectProtocol] = []
     private let panel: ContextPanel
 
     init(source: Source, titleName: String) {
@@ -54,16 +54,35 @@ final class CommentsScreen: SettingsScaffold {
     }
 
     override func screenDidAppear() {
-        guard observer == nil else { return }
-        observer = NotificationCenter.default.addObserver(forName: .traktCommunityChanged, object: nil, queue: .main) { [weak self] note in
-            guard let change = note.object as? TraktCommunity.Change else { return }
-            MainActor.assumeIsolated { self?.handle(change) }
-        }
+        guard observers.isEmpty else { return }
+        observers = [
+            NotificationCenter.default.addObserver(forName: .traktCommunityChanged, object: nil, queue: .main) { [weak self] note in
+                guard let change = note.object as? TraktCommunity.Change else { return }
+                MainActor.assumeIsolated { self?.handle(change) }
+            },
+            NotificationCenter.default.addObserver(forName: .coversChanged, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.coversChanged() }
+            },
+        ]
     }
 
     override func screenWillDisappear() {
-        if let observer { NotificationCenter.default.removeObserver(observer) }
-        observer = nil
+        observers.forEach(NotificationCenter.default.removeObserver)
+        observers = []
+    }
+
+    /// Whether the viewer has every comment on this title blurred.
+    private var areCommentsCovered: Bool { CoverBook.shared.coversComments(on: source.subject) }
+
+    private func cover(_ comment: TraktComment) -> CommentCover? {
+        comment.cover(isRevealed: revealed.contains(comment.id), areCommentsCovered: areCommentsCovered)
+    }
+
+    /// The rows and the comment read on the left are drawn again as the viewer now has them.
+    private func coversChanged() {
+        guard !comments.isEmpty else { return }
+        render()
+        readFocused()
     }
 
     private func reload() {
@@ -132,13 +151,16 @@ final class CommentsScreen: SettingsScaffold {
         }
         let community = TraktCommunity.shared
         for comment in comments {
+            let cover = cover(comment)
             var title = comment.user.displayName
             if comment.isReview { title += "  ·  " + TraktCommunityCopy.review }
-            if let rating = comment.authorRating { title += "  ·  ★ \(rating)" }
-            items.append(RowItem(id: RowID.prefix + String(comment.id), title: title,
-                                 subtitle: CommunityActions.text(comment, revealed: revealed.contains(comment.id)),
-                                 value: CommunityActions.countsValue(comment, summary: community.cachedSummary(comment.id)),
-                                 symbol: comment.isSpoiler ? "eye.slash" : "text.bubble", accessory: .chevron))
+            if let rating = comment.authorRating, cover != .comments { title += "  ·  ★ \(rating)" }
+            var row = RowItem(id: RowID.prefix + String(comment.id), title: title,
+                              subtitle: CommunityActions.text(comment, revealed: revealed.contains(comment.id), cover: cover),
+                              value: CommunityActions.countsValue(comment, summary: community.cachedSummary(comment.id)),
+                              symbol: comment.isSpoiler ? "eye.slash" : "text.bubble", accessory: .chevron)
+            row.coveredName = cover?.title
+            items.append(row)
         }
         if hasMore, !comments.isEmpty {
             items.append(RowItem(id: RowID.more, title: String(localized: "More Comments", comment: "Row that loads more Trakt comments"), symbol: "ellipsis.circle"))
@@ -155,9 +177,10 @@ final class CommentsScreen: SettingsScaffold {
     override func rowFocused(_ id: String) {
         guard let comment = comment(id) else {
             panel.content.body = nil
+            panel.content.coveredName = nil
             return
         }
-        panel.content.body = CommunityActions.text(comment, revealed: revealed.contains(comment.id))
+        read(comment)
         if TraktCommunity.shared.cachedSummary(comment.id) == nil {
             Task { [weak self] in
                 guard await TraktCommunity.shared.summary(for: comment.id) != nil else { return }
@@ -167,6 +190,20 @@ final class CommentsScreen: SettingsScaffold {
         if comments.last?.id == comment.id { loadNextPage() }
     }
 
+    /// Shows `comment` in full on the left, or out of focus while something covers it.
+    private func read(_ comment: TraktComment) {
+        let cover = cover(comment)
+        var content = panel.content
+        content.body = CommunityActions.text(comment, revealed: revealed.contains(comment.id), cover: cover)
+        content.coveredName = cover?.title
+        panel.content = content
+    }
+
+    private func readFocused() {
+        guard let focused = comments.first(where: { rows.row(id: RowID.prefix + String($0.id))?.containsFocus == true }) else { return }
+        read(focused)
+    }
+
     override func rowSelected(_ id: String) {
         switch id {
         case RowID.sort: chooseSort()
@@ -174,9 +211,10 @@ final class CommentsScreen: SettingsScaffold {
         case RowID.more: loadNextPage()
         default:
             guard let comment = comment(id) else { return }
-            if comment.isSpoiler || TraktCommentText(comment.text).hasInlineSpoilers, !revealed.contains(comment.id) {
+            if areCommentsCovered { return CoverBook.shared.openComments(on: source.subject) }
+            if comment.hidesSomething(isRevealed: revealed.contains(comment.id), areCommentsCovered: false) {
                 revealed.insert(comment.id)
-                panel.content.body = CommunityActions.text(comment, revealed: true)
+                read(comment)
                 return render()
             }
             navigation?.push(CommentThreadScreen(comment: comment, subject: source.subject, titleName: titleName))
@@ -230,6 +268,7 @@ final class CommentColumnView: View {
     private let avatar = TraktAvatarView()
     private let gif = GIFView()
     private var comment: TraktComment?
+    private var cover: CommentCover?
     private var revealed = false
     private var isMine = false
 
@@ -240,12 +279,13 @@ final class CommentColumnView: View {
         gif.isHidden = true
     }
 
-    func show(_ comment: TraktComment, revealed: Bool, isMine: Bool) {
-        self.comment = comment
+    func show(_ comment: TraktComment, revealed: Bool, cover: CommentCover?, isMine: Bool) {
+        self.cover = cover
+        self.comment = cover.map(comment.disguised) ?? comment
         self.revealed = revealed
         self.isMine = isMine
         avatar.configure(comment.user)
-        let shownGIF = comment.isSpoiler && !revealed ? nil : comment.gifURL
+        let shownGIF = cover == nil ? comment.gifURL : nil
         gif.isHidden = shownGIF == nil
         gif.url = shownGIF
         superview?.setNeedsLayout()
@@ -269,9 +309,9 @@ final class CommentColumnView: View {
         if comment.wasEdited { facts.append(TraktCommunityCopy.edited) }
         let name = TextLayout(nameText, font: type.title3, maxWidth: textWidth, maxLines: 2, scale: scale)
         let meta = TextLayout(facts.joined(separator: "  ·  "), font: type.cardSubtitle, maxWidth: textWidth, maxLines: 2, scale: scale)
-        let markup = comment.isSpoiler && !revealed ? TextLayout.escapingMarkup(TraktCommunityCopy.spoilerCover)
-            : CommentMarkup.markup(TraktCommentText(comment.text), revealed: revealed)
+        let markup = CommentMarkup.markup(TraktCommentText(comment.text), revealed: revealed)
         let body = TextLayout(markup, font: type.callout, maxWidth: width, maxLines: gif.isHidden ? 18 : 10, scale: scale, markup: true, inColor: true)
+            .blurred(cover != nil)
         return (name, meta, body)
     }
 
@@ -293,7 +333,7 @@ final class CommentColumnView: View {
     }
 
     override func draw(_ context: inout DrawContext) {
-        guard let laidOut = layouts(width: frame.width), let comment else { return }
+        guard let laidOut = layouts(width: frame.width) else { return }
         let palette = Theme.current.palette
         let headerText = laidOut.name.size.height + metrics.tv(4) + laidOut.meta.size.height
         let header = max(avatarSide, headerText)
@@ -301,8 +341,10 @@ final class CommentColumnView: View {
         let y = ((header - headerText) / 2).rounded()
         context.text(laidOut.name, at: Point(x: x, y: y), color: palette.label)
         context.text(laidOut.meta, at: Point(x: x, y: y + laidOut.name.size.height + metrics.tv(4)), color: palette.labelSecondary)
-        let covered = comment.isSpoiler && !revealed
-        context.text(laidOut.body, at: Point(x: 0, y: header + gap), color: covered ? palette.labelSecondary : palette.label)
+        context.text(laidOut.body, at: Point(x: 0, y: header + gap), color: palette.label)
+        guard let cover, let scale = window?.scale else { return }
+        let area = Rect(x: 0, y: header + gap, width: frame.width, height: laidOut.body.size.height)
+        CoverStyle.drawBadge(cover.title, in: area, scale: scale, context: &context)
     }
 }
 
@@ -321,7 +363,7 @@ final class CommentThreadScreen: SettingsScaffold {
     private var revealedReplies = Set<Int>()
     private var localChanges = 0
     private var loadTask: Task<Void, Never>?
-    private var observer: (any NSObjectProtocol)?
+    private var observers: [any NSObjectProtocol] = []
     private let column = CommentColumnView()
 
     init(comment: TraktComment, subject: TraktCommunitySubject?, titleName: String?) {
@@ -347,20 +389,42 @@ final class CommentThreadScreen: SettingsScaffold {
     }
 
     override var preferredFocusView: View? {
-        rows.row(id: root.isSpoiler && !revealed ? "thread.reveal" : "thread.like") ?? super.preferredFocusView
+        rows.row(id: cover == nil ? "thread.like" : "thread.reveal") ?? super.preferredFocusView
     }
 
-    override func screenDidAppear() {
-        guard observer == nil else { return }
-        observer = NotificationCenter.default.addObserver(forName: .traktCommunityChanged, object: nil, queue: .main) { [weak self] note in
-            guard let change = note.object as? TraktCommunity.Change else { return }
-            MainActor.assumeIsolated { self?.handle(change) }
+    /// Whether the viewer has every comment on this title blurred.
+    private var areCommentsCovered: Bool { CoverBook.shared.coversComments(on: subject) }
+    private var cover: CommentCover? { root.cover(isRevealed: revealed, areCommentsCovered: areCommentsCovered) }
+
+    /// Shows what is hidden here: every comment on the title when they were blurred together, else this one's spoilers.
+    private func reveal() {
+        if areCommentsCovered, let subject {
+            CoverBook.shared.openComments(on: subject)
+        } else {
+            revealed = true
+            render()
+        }
+        if let next = rows.row(id: root.hidesSomething(isRevealed: revealed, areCommentsCovered: areCommentsCovered) ? "thread.reveal" : "thread.like") {
+            window?.focus.focus(next, animated: false)
         }
     }
 
+    override func screenDidAppear() {
+        guard observers.isEmpty else { return }
+        observers = [
+            NotificationCenter.default.addObserver(forName: .traktCommunityChanged, object: nil, queue: .main) { [weak self] note in
+                guard let change = note.object as? TraktCommunity.Change else { return }
+                MainActor.assumeIsolated { self?.handle(change) }
+            },
+            NotificationCenter.default.addObserver(forName: .coversChanged, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.render() }
+            },
+        ]
+    }
+
     override func screenWillDisappear() {
-        if let observer { NotificationCenter.default.removeObserver(observer) }
-        observer = nil
+        observers.forEach(NotificationCenter.default.removeObserver)
+        observers = []
     }
 
     private func loadReplies() {
@@ -395,14 +459,15 @@ final class CommentThreadScreen: SettingsScaffold {
     private func render() {
         let community = TraktCommunity.shared
         let mine = community.isMine(root)
-        column.show(root, revealed: revealed, isMine: mine)
+        let areCommentsCovered = areCommentsCovered
+        column.show(root, revealed: revealed, cover: cover, isMine: mine)
         var items: [RowItem] = []
         let text = TraktCommentText(root.text)
-        if !revealed, root.isSpoiler || text.hasInlineSpoilers {
-            items.append(RowItem(id: "thread.reveal", title: String(localized: "Reveal Spoilers", comment: "Row that shows a Trakt comment's hidden spoilers"),
-                                 symbol: "eye"))
+        if root.hidesSomething(isRevealed: revealed, areCommentsCovered: areCommentsCovered) {
+            items.append(RowItem(id: "thread.reveal", title: areCommentsCovered ? CoverCopy.openComments
+                : String(localized: "Reveal Spoilers", comment: "Row that shows a Trakt comment's hidden spoilers"), symbol: "eye"))
         }
-        if text.plainText.count > 520 {
+        if cover == nil, text.plainText.count > 520 {
             items.append(RowItem(id: "thread.read", title: String(localized: "Read in Full", comment: "Row that opens a long Trakt comment in a reader"),
                                  symbol: "text.alignleft", accessory: .chevron))
         }
@@ -419,11 +484,15 @@ final class CommentThreadScreen: SettingsScaffold {
         items.append(RowItem(id: "thread.author", title: root.user.displayName, subtitle: "@\(root.user.username)", symbol: "person.crop.circle",
                              accessory: .chevron))
         for reply in replies {
-            items.append(RowItem(id: "reply.\(reply.id)",
-                                 title: [reply.user.displayName, reply.authorRating.map { "★ \($0)" }].compactMap { $0 }.joined(separator: "  ·  "),
-                                 subtitle: CommunityActions.text(reply, revealed: revealedReplies.contains(reply.id)),
-                                 value: CommunityActions.countsValue(reply, summary: community.cachedSummary(reply.id)),
-                                 symbol: "arrowshape.turn.up.left", accessory: .chevron))
+            let isRevealed = revealedReplies.contains(reply.id)
+            let cover = reply.cover(isRevealed: isRevealed, areCommentsCovered: areCommentsCovered)
+            let rating = cover == .comments ? nil : reply.authorRating.map { "★ \($0)" }
+            var row = RowItem(id: "reply.\(reply.id)", title: [reply.user.displayName, rating].compactMap { $0 }.joined(separator: "  ·  "),
+                              subtitle: CommunityActions.text(reply, revealed: isRevealed, cover: cover),
+                              value: CommunityActions.countsValue(reply, summary: community.cachedSummary(reply.id)),
+                              symbol: "arrowshape.turn.up.left", accessory: .chevron)
+            row.coveredName = cover?.title
+            items.append(row)
         }
         if hasMore, !root.isReply {
             items.append(RowItem(id: "thread.more", title: String(localized: "More Replies", comment: "Row that loads more replies to a Trakt comment"),
@@ -441,9 +510,7 @@ final class CommentThreadScreen: SettingsScaffold {
     override func rowSelected(_ id: String) {
         switch id {
         case "thread.reveal":
-            revealed = true
-            render()
-            if let like = rows.row(id: "thread.like") { window?.focus.focus(like, animated: false) }
+            reveal()
         case "thread.read":
             navigation?.push(ReaderScreen(title: root.user.displayName,
                                           markup: CommentMarkup.markup(TraktCommentText(root.text), revealed: revealed || !root.isSpoiler)))
@@ -465,6 +532,7 @@ final class CommentThreadScreen: SettingsScaffold {
             CommunityActions.report(root, from: self)
         default:
             guard id.hasPrefix("reply."), let replyID = Int(id.dropFirst(6)), let reply = replies.first(where: { $0.id == replyID }) else { return }
+            if areCommentsCovered, let subject { return CoverBook.shared.openComments(on: subject) }
             if reply.isSpoiler, !revealedReplies.contains(replyID) {
                 revealedReplies.insert(replyID)
                 return render()
@@ -607,6 +675,11 @@ final class TraktMemberScreen: SettingsScaffold {
 
     override var preferredFocusView: View? { rows.row(id: "member.follow") ?? super.preferredFocusView }
 
+    /// Coming back from a thread, whose comments may have been shown there.
+    override func screenDidAppear() {
+        if !comments.isEmpty { render() }
+    }
+
     private func render() {
         column.show(user)
         var items: [RowItem] = []
@@ -625,9 +698,12 @@ final class TraktMemberScreen: SettingsScaffold {
                                  symbol: "play.tv.fill", isStatic: true))
         }
         for entry in comments {
-            items.append(RowItem(id: "member.comment.\(entry.comment.id)", title: entry.itemTitle ?? TraktCommunityCopy.comments,
-                                 subtitle: CommunityActions.text(entry.comment, revealed: false), value: TraktCommunityCopy.age(entry.comment.createdAt),
-                                 symbol: entry.comment.isReview ? "text.quote" : "text.bubble", accessory: .chevron))
+            let cover = entry.comment.cover(isRevealed: false, areCommentsCovered: CoverBook.shared.coversComments(on: entry.subject))
+            var row = RowItem(id: "member.comment.\(entry.comment.id)", title: entry.itemTitle ?? TraktCommunityCopy.comments,
+                              subtitle: CommunityActions.text(entry.comment, revealed: false, cover: cover), value: TraktCommunityCopy.age(entry.comment.createdAt),
+                              symbol: entry.comment.isReview ? "text.quote" : "text.bubble", accessory: .chevron)
+            row.coveredName = cover?.title
+            items.append(row)
         }
         if !isMe {
             if TraktCommunity.shared.isBlocked(user.handle) {
@@ -675,7 +751,7 @@ final class TraktMemberScreen: SettingsScaffold {
             reportMember(handle)
         default:
             guard id.hasPrefix("member.comment."), let commentID = Int(id.dropFirst(15)), let entry = comments.first(where: { $0.comment.id == commentID }) else { return }
-            navigation?.push(CommentThreadScreen(comment: entry.comment, subject: nil, titleName: entry.itemTitle))
+            navigation?.push(CommentThreadScreen(comment: entry.comment, subject: entry.subject, titleName: entry.itemTitle))
         }
     }
 

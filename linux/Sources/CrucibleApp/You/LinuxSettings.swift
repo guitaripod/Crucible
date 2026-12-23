@@ -379,7 +379,8 @@ enum LinuxSettingsCatalog {
             var rows: [SettingsRow] = [.linux(.appearance), .linux(.layout)]
             if !LinuxDisplay.isCouch { rows.append(.linux(.sidebarSide)) }
             rows.append(.linux(.posterSize))
-            return [Section(title: nil, rows: rows)]
+            let shared = SettingsCatalog.sections(of: category, on: .linux).flatMap(\.entries).map(SettingsRow.entry)
+            return [Section(title: nil, rows: rows + shared)]
         }
         var sections: [Section] = SettingsCatalog.sections(of: category, on: .linux).map { group in
             var rows: [SettingsRow] = []

@@ -42,7 +42,7 @@ package struct HomeHeroModel: Hashable, Sendable {
             episode,
             timePhrase,
         ].compactMap { $0 }.joined(separator: ", ")
-        accessibilityText = [self.eyebrow, title, episode, timePhrase, item.summary]
+        accessibilityText = [self.eyebrow, title, episode, timePhrase, item.plainSynopsis]
             .compactMap { $0 }
             .filter { !$0.isEmpty }
             .joined(separator: ". ")
@@ -52,7 +52,7 @@ package struct HomeHeroModel: Hashable, Sendable {
     /// stands in on a cold launch, and the thumb is the last resort.
     package static func backdropPath(for item: PlexMetadata, cachedArt: [String: String]) -> String? {
         if item.mediaType == "episode" {
-            return item.grandparentArt ?? item.art ?? cachedArt[item.id] ?? item.thumb
+            return item.grandparentArt ?? item.art ?? cachedArt[item.id] ?? item.visibleThumb
         }
         return item.art ?? cachedArt[item.id] ?? item.thumb ?? item.grandparentThumb
     }
@@ -71,7 +71,7 @@ package struct HomeHeroModel: Hashable, Sendable {
         let parts: [String?]
         switch item.mediaType {
         case "episode":
-            parts = [HomeFormat.episodeLine(season: item.parentIndex, episode: item.index, tail: nil), item.title, time]
+            parts = [HomeFormat.episodeLine(season: item.parentIndex, episode: item.index, tail: nil), item.visibleTitle, time]
         case "season":
             parts = [item.title, year]
         case "show":

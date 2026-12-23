@@ -147,7 +147,7 @@ final class PersonScreen: DetailScreen {
         if !person.castmates.isEmpty, !person.isLoadingProfile, !person.isLoadingCredits { sections.append((.castmates, castmates)) }
         information.facts = person.facts.map { (key: $0.label, value: $0.value) }
         if !information.facts.isEmpty { sections.append((.information, information)) }
-        present(hero: hero(), remoteArtwork: nil, synopsis: synopsisText, synopsisTitle: person.name, actions: linkActions(),
+        present(hero: hero(), remoteArtwork: nil, synopsis: synopsisText.map { CoverableText($0) }, synopsisTitle: person.name, actions: linkActions(),
                 sections: sections.map(\.1), slots: sections.map(\.0))
     }
 

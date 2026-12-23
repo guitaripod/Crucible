@@ -23,6 +23,8 @@ public struct CardItem: Hashable, Sendable {
     public var rankMovement: Int?
     /// A title's score as a card shows it (`84%`), in a pill on the artwork's foot.
     public var score: String?
+    /// The score is drawn out of focus: it is then nobody's.
+    public var coversScore = false
     /// Where a title stands for the viewer's server (`In Crucible`, `Requested`), in a pill on the artwork's top-right.
     public var availability: String?
     /// The colour the availability pill carries for its meaning.
@@ -40,6 +42,8 @@ public struct CardItem: Hashable, Sendable {
     public var monogram: Monogram?
     /// A longer description where a list has room for it (an episode's synopsis in the desktop episode list).
     public var summary: String?
+    /// The description is drawn out of focus: its words are then nobody's.
+    public var coversSummary = false
     /// Whether the card offers the hover watched toggle: off where it keeps no watched state of its own to show (a show).
     public var canToggleWatched = true
     /// The hover button in the middle of the artwork, and its name: Play by default, Request for a title the server lacks.

@@ -27,6 +27,8 @@ struct IconRowContentConfiguration: UIContentConfiguration {
     var hint: String?
     var badge: String?
     var value: String?
+    /// The value sits under the text whatever its length, for a list of rows whose values would otherwise land in both places.
+    var keepsValueUnderText = false
     var menu: UIMenu?
     var toggle: Toggle?
     var exposesToAccessibility = true
@@ -273,7 +275,8 @@ final class IconRowContentView: UIView, UIContentView {
     }
 
     /// Puts the value beside the text or under it (`trailingShare`), and has the cell size itself again when that changes.
-    private func placeValue() {        let stacked = valueStacks()
+    private func placeValue() {
+        let stacked = valueStacks()
         guard stacked != valueStacked else { return }
         valueStacked = stacked
         valueLabel.removeFromSuperview()
@@ -300,6 +303,7 @@ final class IconRowContentView: UIView, UIContentView {
     /// both are measured on one line.
     private func valueStacks() -> Bool {
         guard let value = valueLabel.text, !value.isEmpty, !valueLabel.isHidden else { return false }
+        if (configuration as? IconRowContentConfiguration)?.keepsValueUnderText == true { return true }
         if traitCollection.preferredContentSizeCategory.isAccessibilityCategory { return true }
         let width = bounds.width > 0 ? bounds.width : window?.bounds.width ?? 0
         guard width > 0 else { return false }

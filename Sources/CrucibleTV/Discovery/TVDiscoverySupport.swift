@@ -274,6 +274,7 @@ enum TVDiscoveryActions {
         return UIMenu(children: [
             UIMenu(options: .displayInline, children: [primary]),
             UIMenu(options: .displayInline, children: saves),
+            UIMenu(options: .displayInline, children: [CoverMenu.menu(for: item)]),
             UIMenu(options: .displayInline, children: goes),
         ])
     }
@@ -507,7 +508,7 @@ enum TVDiscoverCards {
         card.badgeTint = availability.isOnServer ? .gold : .trakt
         card.badgeTrailing = true
         card.rankText = rank.map { DiscoveryCopy.rank($0) }
-        card.ratingText = DiscoveryCopy.rating(item.rating)
+        card.rating = item.visibleRating
         return card
     }
 
@@ -522,7 +523,6 @@ enum TVDiscoverCards {
         if let format = item.formatText { meta.append(format) }
         if let certification = item.certification { meta.append(certification) }
         if let genre = item.displayGenres.first { meta.append(genre) }
-        if let rating = DiscoveryCopy.rating(item.rating) { meta.append(rating) }
         if let rank { meta.append(DiscoveryCopy.rank(rank)) }
         var badges: [String] = []
         if let badge = DiscoveryCopy.badge(availability) { badges.append(badge) }
@@ -531,11 +531,19 @@ enum TVDiscoverCards {
             eyebrow: DiscoveryCopy.heroEyebrow,
             title: item.title,
             metaParts: meta,
+            ratings: ratings(of: item),
             badges: badges,
-            synopsis: item.overview,
+            synopsis: item.visibleOverview,
             titleStyle: .title1,
             accent: .trakt
         )
+    }
+
+    /// Trakt's score beside its mark, out of focus while the viewer has scores blurred.
+    private static func ratings(of item: DiscoveryItem) -> [DetailRating] {
+        guard let rating = item.rating, rating > 0 else { return [] }
+        let score = TraktScore(source: .trakt, value: rating, votes: item.votes, link: nil)
+        return DetailFormat.ratings(audience: nil, audienceImage: nil, critic: nil, criticImage: nil, trakt: [score]).covered(for: CoverSubject(item))
     }
 
     private static func accessibilityHint(delta: Int?, showsMovement: Bool) -> String {

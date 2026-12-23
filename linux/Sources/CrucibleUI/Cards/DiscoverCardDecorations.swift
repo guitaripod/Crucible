@@ -28,7 +28,7 @@ public enum DiscoverCardDecorations {
                             tone: item.availabilityTone, context: &context)
         }
         if let score = item.score, !score.isEmpty {
-            drawScore(score, in: art, inset: inset, scale: scale, context: &context)
+            drawScore(score, isCovered: item.coversScore, in: art, inset: inset, scale: scale, context: &context)
         }
     }
 
@@ -65,18 +65,21 @@ public enum DiscoverCardDecorations {
     }
 
     /// A title's score at the artwork's foot: a small purple dot and the number on a dark capsule.
-    private static func drawScore(_ text: String, in art: Rect, inset: Float, scale: Float, context: inout DrawContext) {
+    private static func drawScore(_ text: String, isCovered: Bool, in art: Rect, inset: Float, scale: Float, context: inout DrawContext) {
         let metrics = Theme.current.metrics
         let dot = metrics.tv(8)
         let gap = metrics.tv(8)
         let padding = metrics.badgeInsetHorizontal
         let chrome = padding * 2 + dot + gap
         let layout = TextLayout(text, font: Theme.current.type.badge, maxWidth: max(art.width - inset * 2 - chrome, 1), scale: scale)
+            .blurred(isCovered)
         let height = layout.size.height + metrics.badgeInsetVertical * 2
         let capsule = Rect(x: art.x + inset, y: art.maxY - inset - height, width: chrome + layout.size.width, height: height)
         context.fill(capsule, radius: height / 2, color: Color.shade(0.62))
         context.fill(Rect(x: capsule.x + padding, y: capsule.midY - dot / 2, width: dot, height: dot), radius: dot / 2, color: Brand.traktOnArt)
-        context.text(layout, at: Point(x: capsule.x + padding + dot + gap, y: capsule.y + metrics.badgeInsetVertical),
-                     color: Theme.current.palette.onArt)
+        context.clipped(to: capsule) { context in
+            context.text(layout, at: Point(x: capsule.x + padding + dot + gap, y: capsule.y + metrics.badgeInsetVertical),
+                         color: Theme.current.palette.onArt)
+        }
     }
 }

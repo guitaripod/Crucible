@@ -138,6 +138,7 @@ enum MediaGridActions {
                     }
                 })
             }
+            if titles { marks.append(contentsOf: CoverMenu.elements(for: item)) }
             var goes: [UIMenuElement] = [
                 UIAction(title: String(localized: "View Details"), image: UIImage(systemName: "info.circle")) { [weak grid] _ in
                     HomeMediaActions.openDetail(item, api: api, from: grid?.navigationController)

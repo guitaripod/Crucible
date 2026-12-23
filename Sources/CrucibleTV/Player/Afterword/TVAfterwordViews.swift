@@ -51,20 +51,22 @@ final class TVAfterwordUpNextView: TVFocusableSurface {
     required init?(coder: NSCoder) { fatalError() }
 
     func show(_ offer: UpNextOffer, preview: UIImage?) {
-        let name = [Formatters.episodeCode(offer.episode.parentIndex, offer.episode.index), offer.episode.title].compactMap { $0 }.joined(separator: " · ")
+        let name = [Formatters.episodeCode(offer.episode.parentIndex, offer.episode.index), offer.episode.visibleTitle].compactMap { $0 }.joined(separator: " · ")
         title.text = name
         if let preview { thumb.image = preview }
         accessibilityLabel = String(localized: "Up next: \(name)")
     }
 }
 
-/// Trakt's score with how its members spread, the viewer's own rating standing on its bar, beside the stars.
+/// Trakt's score with how its members spread, the viewer's own rating standing on its bar, beside the stars. What the viewer has
+/// blurred of them is out of focus.
 @MainActor
 final class TVAfterwordScoreView: UIView {
-    private let score = UILabel()
-    private let votes = UILabel()
+    private let score = CoverableLabel()
+    private let votes = CoverableLabel()
     private let watching = UILabel()
     private let histogram = TraktHistogramView(maxHeight: 96, showsAxis: false)
+    private lazy var spread = CoverableView(histogram, sigma: 12)
     private var shown: TraktRatingDistribution?
 
     override init(frame: CGRect) {
@@ -85,7 +87,7 @@ final class TVAfterwordScoreView: UIView {
         numbers.axis = .vertical
         numbers.alignment = .leading
         numbers.spacing = 2
-        let row = UIStackView(arrangedSubviews: [numbers, histogram])
+        let row = UIStackView(arrangedSubviews: [numbers, spread])
         row.spacing = 28
         row.alignment = .bottom
         row.translatesAutoresizingMaskIntoConstraints = false
@@ -93,7 +95,7 @@ final class TVAfterwordScoreView: UIView {
         NSLayoutConstraint.activate([
             mark.widthAnchor.constraint(equalToConstant: 40),
             mark.heightAnchor.constraint(equalToConstant: 40),
-            histogram.widthAnchor.constraint(equalToConstant: 220),
+            spread.widthAnchor.constraint(equalToConstant: 220),
             row.topAnchor.constraint(equalTo: topAnchor),
             row.bottomAnchor.constraint(equalTo: bottomAnchor),
             row.leadingAnchor.constraint(equalTo: leadingAnchor),
@@ -107,21 +109,24 @@ final class TVAfterwordScoreView: UIView {
     required init?(coder: NSCoder) { fatalError() }
 
     /// Shows what Trakt has on the title, and nothing at all where it has no votes. The bars rise the first time.
-    func show(_ snapshot: TraktCommunity.Snapshot?, mine: UserRating?) {
+    func show(_ community: CoveredCommunity?, mine: UserRating?) {
+        let snapshot = community?.snapshot
+        let coversScore = community?.coversScore == true, coversVotes = community?.coversVotes == true
         isHidden = snapshot?.score == nil && snapshot?.distribution == nil
-        score.text = snapshot?.score.map(TraktCopy.value)
-        votes.text = snapshot?.score.map(TraktCopy.detail)
+        score.show(snapshot?.score.map { CoverableText(standIn: TraktCopy.value($0), isCovered: coversScore) })
+        votes.show(snapshot?.score.map { CoverableText(standIn: TraktCopy.detail($0), isCovered: coversScore) })
         let count = snapshot?.watching.count ?? 0
         watching.isHidden = count == 0
         watching.attributedText = Self.live(TraktCommunityCopy.watchingNow(count))
-        histogram.isHidden = snapshot?.distribution == nil
-        histogram.mark(mine?.halfStars)
+        spread.isHidden = snapshot?.distribution == nil
+        histogram.mark(coversVotes ? nil : mine?.halfStars)
         if let distribution = snapshot?.distribution, distribution != shown {
-            histogram.show(distribution, animated: shown == nil && TVMotion.animationsEnabled)
+            histogram.show(distribution, animated: shown == nil && !coversVotes && TVMotion.animationsEnabled)
             shown = distribution
         }
+        spread.cover(coversVotes ? CoverCopy.cover(.votes) : nil, showsBadge: false)
         accessibilityLabel = [
-            snapshot?.score.map(TraktCopy.accessibilityLabel), count == 0 ? nil : TraktCommunityCopy.watchingNow(count),
+            community?.pulseCover, coversScore ? nil : snapshot?.score.map(TraktCopy.accessibilityLabel), count == 0 ? nil : TraktCommunityCopy.watchingNow(count),
         ].compactMap { $0 }.joined(separator: ", ")
     }
 

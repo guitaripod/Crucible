@@ -249,13 +249,13 @@ package enum TripPackCopy {
 
     /// The title a row shows: the show's name for an episode, with the episode's own name in the detail line.
     package static func title(_ pick: TripPack.Pick) -> String {
-        guard pick.item.mediaType == "episode", let show = pick.item.grandparentTitle else { return pick.item.title }
+        guard pick.item.mediaType == "episode", let show = pick.item.grandparentTitle else { return pick.item.visibleTitle }
         return show
     }
 
     /// What VoiceOver reads for a title in the pack.
     package static func spoken(_ pick: TripPack.Pick) -> String {
-        let name = pick.item.mediaType == "episode" ? "\(title(pick)), \(pick.item.title)" : pick.item.title
+        let name = pick.item.mediaType == "episode" ? "\(title(pick)), \(pick.item.visibleTitle)" : pick.item.title
         return "\(name), \(detail(pick))"
     }
 }
