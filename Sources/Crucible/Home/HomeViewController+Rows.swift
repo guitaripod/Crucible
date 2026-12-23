@@ -8,6 +8,10 @@ import os
 extension HomeViewController {
     // MARK: - Top 10 on Your Server
 
+    func shareTopTen() {
+        ShareActions.shareList(.top, name: SharingCopy.topTenName, items: topTen.entries.compactMap(\.item), api: api, from: self)
+    }
+
     func topTenItem(_ id: String) -> PlexMetadata? {
         topTen.entries.first { $0.id == id }?.item
     }

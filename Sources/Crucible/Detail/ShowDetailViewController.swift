@@ -552,9 +552,7 @@ final class ShowDetailViewController: UICollectionViewController {
             Task { @MainActor in
                 var goes = [UIMenuElement]()
                 let origin = WatchCardOrigin(show: show, selectedSeason: self.model?.selectedSeason)
-                if let share = WatchCardScreens.action(origin, api: api, host: self) {
-                    goes.append(share)
-                }
+                goes.append(contentsOf: ShareActions.elements(origin, scope: .show, api: api, host: self))
                 var saves = [UIMenuElement]()
                 saves.append(PlaylistMenu.addMenu(for: [show], api: api, host: self))
                 async let offersSeasons = SeerrPhoneActions.offersMoreSeasons(for: show, api: api)
@@ -988,9 +986,7 @@ final class ShowDetailViewController: UICollectionViewController {
                     navigationController?.pushViewController(detail, animated: true)
                 },
             ]
-            if episode.isWatched, let share = WatchCardScreens.action(WatchCardOrigin(item: episode), api: api, host: self) {
-                goes.append(share)
-            }
+            goes.append(contentsOf: ShareActions.elements(WatchCardOrigin(item: episode), api: api, host: self, card: episode.isWatched))
             return MenuSections.menu([plays, saves, marks, goes]).addingNewWindow(for: episode)
         })
     }

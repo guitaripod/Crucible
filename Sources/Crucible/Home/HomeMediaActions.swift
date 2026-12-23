@@ -123,9 +123,7 @@ enum HomeMediaActions {
                 navigationLookup()?.pushViewController(ShowDetailViewController(api: api, showRatingKey: showKey), animated: true)
             })
         }
-        if let host, let share = WatchCardScreens.action(WatchCardOrigin(item: item), api: api, host: host) {
-            goes.append(share)
-        }
+        goes.append(contentsOf: ShareActions.elements(WatchCardOrigin(item: item), api: api, host: host))
 
         return MenuSections.menu([plays, saves, marks, goes])
     }

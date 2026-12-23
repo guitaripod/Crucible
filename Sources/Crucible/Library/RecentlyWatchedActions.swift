@@ -51,9 +51,7 @@ enum RecentlyWatchedActions {
         if let watchlist = WatchlistMenu.element(for: item, api: api, host: host) {
             saves.append(watchlist)
         }
-        if let current = host, let share = WatchCardScreens.action(WatchCardOrigin(item: item), api: api, host: current) {
-            goes.append(share)
-        }
+        goes.append(contentsOf: ShareActions.elements(WatchCardOrigin(item: item), api: api, host: host))
         return MenuSections.menu([plays, saves, marks, goes])
     }
 }

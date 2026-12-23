@@ -191,7 +191,7 @@ enum DiscoveryActions {
             },
             UIAction(title: DiscoveryCopy.share, image: UIImage(systemName: "square.and.arrow.up")) { [weak host] _ in
                 guard let host else { return }
-                share(item, from: host)
+                ShareActions.share(item, from: host)
             },
         ]
         goes.append(contentsOf: extra)
@@ -220,16 +220,6 @@ enum DiscoveryActions {
 
     static func openOnTrakt(_ item: DiscoveryItem) {
         UIApplication.shared.open(item.webURL)
-    }
-
-    static func share(_ item: DiscoveryItem, from host: UIViewController) {
-        let controller = UIActivityViewController(activityItems: [item.title, item.webURL], applicationActivities: nil)
-        if let popover = controller.popoverPresentationController {
-            popover.sourceView = host.view
-            popover.sourceRect = CGRect(x: host.view.bounds.midX, y: host.view.bounds.midY, width: 0, height: 0)
-            popover.permittedArrowDirections = []
-        }
-        host.present(controller, animated: true)
     }
 
     static func playOnPlex(

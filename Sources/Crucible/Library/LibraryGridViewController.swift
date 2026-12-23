@@ -826,9 +826,7 @@ class LibraryGridViewController: UIViewController {
         if kind == .movie {
             saves.append(DownloadMenu.action(for: item))
         }
-        if let share = WatchCardScreens.action(WatchCardOrigin(item: item), api: api, host: self) {
-            goes.append(share)
-        }
+        goes.append(contentsOf: ShareActions.elements(WatchCardOrigin(item: item), api: api, host: self))
         var manage: [UIMenuElement] = [UIAction(title: SelectionCopy.select, image: UIImage(systemName: "checkmark.circle")) { [weak self] _ in
             self?.selection.begin(with: indexPath)
         }]

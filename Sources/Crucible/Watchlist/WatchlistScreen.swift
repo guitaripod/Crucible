@@ -41,6 +41,12 @@ enum WatchlistScreen {
                     SeerrRequestViewController.present(for: entry, api: api, isOnServer: false, from: grid)
                 })
             }
+            if SharedTitles.isAvailable {
+                request.append(UIAction(title: SharingCopy.share, image: UIImage(systemName: "square.and.arrow.up")) { [weak grid] _ in
+                    guard let grid else { return }
+                    ShareActions.share(watchlisted: entry, from: grid)
+                })
+            }
             return UIMenu(children: request + [
                 UIAction(title: WatchlistService.remove, image: UIImage(systemName: "bookmark.slash"), attributes: .destructive) { _ in
                     Task { @MainActor in
@@ -55,6 +61,15 @@ enum WatchlistScreen {
                     }
                 },
             ])
+        }
+        let list = ShareActions.listElement(.watchlist, name: SharingCopy.watchlistName, api: nil, host: grid) {
+            try await WatchlistService.items(token: token)
+        }
+        if let list {
+            let item = UIBarButtonItem(primaryAction: list)
+            item.title = nil
+            item.accessibilityLabel = SharingCopy.shareList
+            grid.navigationItem.rightBarButtonItem = item
         }
         return grid
     }

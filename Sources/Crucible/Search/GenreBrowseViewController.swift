@@ -150,9 +150,7 @@ final class GenreBrowseViewController: UICollectionViewController {
                 })
             }
             var goes = [UIMenuElement]()
-            if let share = WatchCardScreens.action(WatchCardOrigin(item: item), api: api, host: self) {
-                goes.append(share)
-            }
+            goes.append(contentsOf: ShareActions.elements(WatchCardOrigin(item: item), api: api, host: self))
             return MenuSections.menu([plays, saves, marks, goes]).addingNewWindow(for: item)
         })
     }

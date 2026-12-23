@@ -12,6 +12,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     private var pendingInvite: CompanionInvite?
     private var pendingDevice: CompanionDeviceInvite?
     private var pendingLive: LiveTVLink?
+    private var pendingShared: SharedLink?
     private var launchTask: Task<Void, Never>?
     private var traktObserver: (any NSObjectProtocol)?
 
@@ -38,7 +39,9 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.makeKeyAndVisible()
         traktObserver = TraktToast.observeWatched(in: window)
 
-        pendingActivity = connectionOptions.userActivities.first ?? (PhoneDebugSession.startsFresh ? nil : session.stateRestorationActivity)
+        pendingShared = connectionOptions.userActivities.lazy.compactMap(Self.sharedLink).first
+            ?? connectionOptions.urlContexts.lazy.compactMap { SharedLink(url: $0.url) }.first
+        pendingActivity = connectionOptions.userActivities.first { $0.activityType != NSUserActivityTypeBrowsingWeb } ?? (PhoneDebugSession.startsFresh ? nil : session.stateRestorationActivity)
         pendingInvite = connectionOptions.urlContexts.lazy.compactMap { CompanionInvite(url: $0.url) }.first
         pendingDevice = connectionOptions.urlContexts.lazy.compactMap { CompanionDeviceInvite(url: $0.url) }.first
         pendingLive = connectionOptions.urlContexts.lazy.compactMap { LiveTVLink(url: $0.url) }.first
@@ -65,11 +68,29 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
-        route(userActivity)
+        if let shared = Self.sharedLink(userActivity) {
+            openShared(shared)
+        } else {
+            route(userActivity)
+        }
     }
 
-    /// A `crucible://pair` link from a Crucible Server QR code the Camera scanned, or a `crucible://add-device` link from
-    /// the code an Apple TV shows.
+    /// The page of crucible.midgarcorp.cc a tapped web link leads to, when it is one Crucible opens itself.
+    private static func sharedLink(_ activity: NSUserActivity) -> SharedLink? {
+        guard activity.activityType == NSUserActivityTypeBrowsingWeb else { return nil }
+        return activity.webpageURL.flatMap(SharedLink.init(url:))
+    }
+
+    private func openShared(_ link: SharedLink) {
+        guard let tabBar = window?.rootViewController as? TabBarController else {
+            pendingShared = link
+            return
+        }
+        SharedLinkOpener.open(link, in: tabBar)
+    }
+
+    /// A `crucible://pair` link from a Crucible Server QR code the Camera scanned, a `crucible://add-device` link from the
+    /// code an Apple TV shows, or a title or list someone shared.
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
         if let invite = URLContexts.lazy.compactMap({ CompanionInvite(url: $0.url) }).first {
             offerPairing(invite)
@@ -77,6 +98,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             offerAdding(device)
         } else if let live = URLContexts.lazy.compactMap({ LiveTVLink(url: $0.url) }).first {
             openLiveTV(live)
+        } else if let shared = URLContexts.lazy.compactMap({ SharedLink(url: $0.url) }).first {
+            openShared(shared)
         }
     }
 
@@ -384,6 +407,10 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             } else if let live = self.pendingLive {
                 self.pendingLive = nil
                 self.openLiveTV(live)
+            } else if let shared = self.pendingShared {
+                self.pendingShared = nil
+                self.openShared(shared)
+                self.pendingActivity = nil
             }
             guard let pending = self.pendingActivity else { return }
             self.pendingActivity = nil

@@ -105,7 +105,7 @@ final class WatchCardStyleRow: UIView {
 /// What the card shows, as chips that turn on and off: the viewer's rating, the scores, the details and when it was watched.
 final class WatchCardOptionChips: UIView {
     enum Option: CaseIterable {
-        case rating, scores, details, watched
+        case rating, scores, details, watched, link
 
         var title: String {
             switch self {
@@ -113,6 +113,7 @@ final class WatchCardOptionChips: UIView {
             case .scores: return String(localized: "Scores", comment: "Chip on the watch card screen that shows or hides IMDb, Rotten Tomatoes and other scores on the card")
             case .details: return String(localized: "Details")
             case .watched: return String(localized: "When Watched", comment: "Chip on the watch card screen that shows or hides when the title was watched and how much of it")
+            case .link: return SharingCopy.link
             }
         }
 
@@ -122,6 +123,7 @@ final class WatchCardOptionChips: UIView {
             case .scores: return "chart.bar.fill"
             case .details: return "text.alignleft"
             case .watched: return "calendar"
+            case .link: return "link"
             }
         }
     }
@@ -175,6 +177,10 @@ final class WatchCardOptionChips: UIView {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
+
+    func hide(_ option: Option) {
+        buttons[option]?.isHidden = true
+    }
 
     func set(_ option: Option, isOn: Bool) {
         buttons[option]?.isSelected = isOn

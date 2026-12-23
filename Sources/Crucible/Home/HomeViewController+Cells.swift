@@ -131,6 +131,10 @@ extension HomeViewController {
                 config.title = WatchlistReleaseCopy.rowTitle
             case .topTen:
                 config.title = TopTenCopy.rowTitle(server: ServerBootstrap.connection()?.serverName)
+                if SharedTitles.isAvailable {
+                    config.actionTitle = SharingCopy.share
+                    config.onAction = { [weak self] in self?.shareTopTen() }
+                }
             case .rateWatched:
                 config.title = RatingAskCopy.rowTitle
                 config.actionTitle = String(localized: "See All")

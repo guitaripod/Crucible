@@ -640,9 +640,7 @@ final class ActivityHistoryViewController: UICollectionViewController, UISearchR
             groups.append(UIMenu(options: .displayInline, children: save))
         }
         groups.append(UIMenu(options: .displayInline, children: navigate))
-        if let share = WatchCardScreens.action(WatchCardOrigin(history: entry.destination), api: api, host: self) {
-            groups.append(UIMenu(options: .displayInline, children: [share]))
-        }
+        groups.append(UIMenu(options: .displayInline, children: ShareActions.elements(WatchCardOrigin(history: entry.destination), api: api, host: self)))
         if ServerOwnership.isOwner(), entry.historyKey != nil {
             groups.append(UIMenu(options: .displayInline, children: [
                 UIAction(title: String(localized: "Remove from History"), image: UIImage(systemName: "trash"), attributes: .destructive) { [weak self] _ in

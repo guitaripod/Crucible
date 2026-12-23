@@ -112,9 +112,7 @@ extension MediaDetailViewController {
             }
             Task { @MainActor in
                 var goes = [UIMenuElement]()
-                if let share = WatchCardScreens.action(WatchCardOrigin(item: item), api: api, host: self) {
-                    goes.append(share)
-                }
+                goes.append(contentsOf: ShareActions.elements(WatchCardOrigin(item: item), api: api, host: self))
                 var saves = [UIMenuElement]()
                 saves.append(PlaylistMenu.addMenu(for: [item], api: api, host: self))
                 if let watchlist = WatchlistMenu.element(for: item, api: api, host: self) {

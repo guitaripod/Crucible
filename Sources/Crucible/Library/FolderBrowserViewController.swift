@@ -254,9 +254,7 @@ final class FolderBrowserViewController: UICollectionViewController {
                         navigationController?.pushViewController(destination.viewController(api: api), animated: true)
                     })
                 }
-                if let share = WatchCardScreens.action(WatchCardOrigin(item: media), api: api, host: self) {
-                    goes.append(share)
-                }
+                goes.append(contentsOf: ShareActions.elements(WatchCardOrigin(item: media), api: api, host: self))
                 return MenuSections.menu([plays, saves, goes]).addingNewWindow(for: media)
             })
         }

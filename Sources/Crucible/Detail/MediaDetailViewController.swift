@@ -902,9 +902,7 @@ final class MediaDetailViewController: UICollectionViewController {
             goes.append(UIAction(title: String(localized: "View Details"), image: UIImage(systemName: "info.circle")) { [weak self] _ in
                 self?.openRelated(related)
             })
-            if let share = WatchCardScreens.action(WatchCardOrigin(item: related), api: api, host: self) {
-                goes.append(share)
-            }
+            goes.append(contentsOf: ShareActions.elements(WatchCardOrigin(item: related), api: api, host: self))
             if let open = WindowActivity.openInNewWindowAction(for: related) {
                 goes.append(open)
             }

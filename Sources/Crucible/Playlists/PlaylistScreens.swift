@@ -29,9 +29,10 @@ enum PlaylistScreens {
             grid?.navigationController?.pushViewController(entries(api: api, playlist: playlist), animated: true)
         }
         grid.contextMenu = { [weak grid] playlist in
-            UIMenu(children: [
-                UIMenu(options: .displayInline, children: playActions(for: playlist, api: api, grid: grid)),
-                deleteAction(playlist, api: api, host: grid, onDeleted: { grid?.reload() }),
+            MenuSections.menu([
+                playActions(for: playlist, api: api, grid: grid),
+                [shareAction(playlist, api: api, host: grid)].compactMap { $0 },
+                [deleteAction(playlist, api: api, host: grid, onDeleted: { grid?.reload() })],
             ])
         }
         return grid
@@ -107,16 +108,22 @@ enum PlaylistScreens {
         }
         let options = UIBarButtonItem(
             image: UIImage(systemName: "ellipsis.circle"),
-            menu: UIMenu(children: [
-                shuffle,
-                deleteAction(playlist, api: api, host: grid, onDeleted: { [weak grid] in
+            menu: MenuSections.menu([
+                [shuffle, shareAction(playlist, api: api, host: grid)].compactMap { $0 },
+                [deleteAction(playlist, api: api, host: grid, onDeleted: { [weak grid] in
                     grid?.navigationController?.popViewController(animated: true)
-                }),
+                })],
             ])
         )
         options.accessibilityLabel = String(localized: "Playlist Options")
         grid.navigationItem.rightBarButtonItems = [options, playItem]
         return grid
+    }
+
+    private static func shareAction(_ playlist: PlexMetadata, api: APIClient, host: UIViewController?) -> UIAction? {
+        ShareActions.listElement(.playlist, name: playlist.title, api: api, host: host) {
+            try await PlaylistsFeed.items(inPlaylist: playlist.id, api: api)
+        }
     }
 
     private static func moveAction(

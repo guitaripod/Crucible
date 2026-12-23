@@ -609,9 +609,7 @@ final class SearchViewController: UICollectionViewController, UISearchResultsUpd
                 self.navigationController?.pushViewController(ShowDetailViewController(api: self.api, showRatingKey: showKey), animated: true)
             })
         }
-        if let share = WatchCardScreens.action(WatchCardOrigin(item: item), api: api, host: self) {
-            goes.append(share)
-        }
+        goes.append(contentsOf: ShareActions.elements(WatchCardOrigin(item: item), api: api, host: self))
         return MenuSections.menu([plays, saves, marks, goes])
     }
 

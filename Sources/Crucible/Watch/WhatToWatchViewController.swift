@@ -549,9 +549,7 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
             groups.append(UIMenu(options: .displayInline, children: save))
         }
         groups.append(UIMenu(options: .displayInline, children: navigate))
-        if let share = WatchCardScreens.action(WatchCardOrigin(item: item), api: api, host: self) {
-            groups.append(UIMenu(options: .displayInline, children: [share]))
-        }
+        groups.append(UIMenu(options: .displayInline, children: ShareActions.elements(WatchCardOrigin(item: item), api: api, host: self)))
         return UIMenu(children: groups)
     }
 

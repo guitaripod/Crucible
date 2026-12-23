@@ -27,6 +27,7 @@ enum CollectionScreens {
         grid.onSelect = { [weak grid] collection in
             grid?.navigationController?.pushViewController(items(api: api, collection: collection), animated: true)
         }
+        grid.contextMenu = { [weak grid] collection in shareAction(collection, api: api, host: grid).map { UIMenu(children: [$0]) } }
         return grid
     }
 
@@ -38,7 +39,19 @@ enum CollectionScreens {
             try await CollectionsFeed.items(inCollection: collection.id, api: api)
         }
         MediaGridActions.install(on: grid, api: api)
+        if let share = shareAction(collection, api: api, host: grid) {
+            let item = UIBarButtonItem(primaryAction: share)
+            item.title = nil
+            item.accessibilityLabel = SharingCopy.shareList
+            grid.navigationItem.rightBarButtonItem = item
+        }
         return grid
+    }
+
+    private static func shareAction(_ collection: PlexMetadata, api: APIClient, host: UIViewController?) -> UIAction? {
+        ShareActions.listElement(.collection, name: collection.title, api: api, host: host) {
+            try await CollectionsFeed.items(inCollection: collection.id, api: api)
+        }
     }
 
     /// Opens the collection a title's tag names, found by name in the title's library; says so when it cannot be found.
@@ -130,8 +143,8 @@ enum MediaGridActions {
                     HomeMediaActions.openDetail(item, api: api, from: grid?.navigationController)
                 },
             ]
-            if titles, let share = WatchCardScreens.action(WatchCardOrigin(item: item), api: api, host: grid) {
-                goes.append(share)
+            if titles {
+                goes.append(contentsOf: ShareActions.elements(WatchCardOrigin(item: item), api: api, host: grid))
             }
             return MenuSections.menu([plays, saves, marks, goes, extra?(item) ?? []]).addingNewWindow(for: item)
         }

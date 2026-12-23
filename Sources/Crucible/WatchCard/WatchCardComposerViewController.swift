@@ -10,12 +10,14 @@ import MidgarCore
 final class WatchCardComposerViewController: UIViewController, UITextFieldDelegate {
     private static let typingDelay: Duration = .milliseconds(90)
     private static let minimumStageHeight: CGFloat = 240
+    private static let linkPatience: Duration = .seconds(3)
 
     private let api: APIClient
     private let origin: WatchCardOrigin
     private var scope: WatchCardScope
     private var facts: [WatchCardScope: WatchCardFacts] = [:]
     private var artworks: [WatchCardScope: WatchCardArtwork] = [:]
+    private var links: [WatchCardScope: Task<SharedTitleLink?, Never>] = [:]
     private var setRatings: [String: UserRating] = [:]
     private var options = WatchCardOptions.saved()
     private var take = ""
@@ -59,6 +61,7 @@ final class WatchCardComposerViewController: UIViewController, UITextFieldDelega
     deinit {
         loadTask?.cancel()
         renderTask?.cancel()
+        links.values.forEach { $0.cancel() }
     }
 
     override func viewDidLoad() {
@@ -243,6 +246,10 @@ final class WatchCardComposerViewController: UIViewController, UITextFieldDelega
             case .scores: options.showsScores = isOn
             case .details: options.showsDetails = isOn
             case .watched: options.showsWatched = isOn
+            case .link:
+                options.sendsLink = isOn
+                options.save()
+                return
             }
             optionsChanged(transition: false)
         }
@@ -323,6 +330,8 @@ final class WatchCardComposerViewController: UIViewController, UITextFieldDelega
         optionChips.set(.scores, isOn: options.showsScores)
         optionChips.set(.details, isOn: options.showsDetails)
         optionChips.set(.watched, isOn: options.showsWatched)
+        optionChips.set(.link, isOn: options.sendsLink)
+        if !SharedTitles.isAvailable { optionChips.hide(.link) }
         updateAspect()
     }
 
@@ -365,6 +374,7 @@ final class WatchCardComposerViewController: UIViewController, UITextFieldDelega
                     return
                 }
                 let loaded = WatchCardFacts(subject: subject)
+                self?.findLink(for: subject)
                 async let poster = Self.image(loaded.posterPath, width: 720)
                 async let backdrop = Self.image(loaded.backdropPath, width: 960)
                 let artwork = await WatchCardArtwork.prepare(poster: await poster, backdrop: await backdrop)
@@ -381,6 +391,12 @@ final class WatchCardComposerViewController: UIViewController, UITextFieldDelega
                 self?.showFailure(ConnectionError.message(for: error), retry: true)
             }
         }
+    }
+
+    /// Looks the title's page up while its card is drawn, so sharing does not wait for it.
+    private func findLink(for subject: WatchCardSubject) {
+        guard SharedTitles.isAvailable, links[subject.scope] == nil else { return }
+        links[subject.scope] = Task { [api] in try? await SharedTitles.shared.link(for: subject, api: api) }
     }
 
     private static func image(_ path: String?, width: Int) async -> UIImage? {
@@ -560,12 +576,40 @@ final class WatchCardComposerViewController: UIViewController, UITextFieldDelega
     // MARK: - Save and share
 
     private func share() {
-        guard let image, let facts = facts[scope] else { return }
+        guard let image, let facts = facts[scope], shareButton.isEnabled else { return }
         view.endEditing(true)
         Haptics.light()
-        let activity = UIActivityViewController(activityItems: [ImageShareItem(image: image, title: facts.shareTitle)], applicationActivities: nil)
+        guard options.sendsLink, SharedTitles.isAvailable else { return share(image, facts: facts, link: nil) }
+        let take = facts.sharedTake(rating: currentRating, options: options, words: take)
+        let scope = scope
+        let finding = links[scope] ?? Task { [api, origin] in try? await SharedTitles.shared.link(for: origin, scope: scope, api: api) }
+        shareButton.isEnabled = false
+        Task { [weak self] in
+            let link = await Self.answer(of: finding)
+            guard let self else { return }
+            links[scope] = link == nil ? nil : finding
+            shareButton.isEnabled = saveButton.isEnabled
+            share(image, facts: facts, link: link?.carrying(take).url)
+        }
+    }
+
+    /// The link when it is there in time. A card goes out without one rather than wait for a server that is slow to say.
+    private static func answer(of link: Task<SharedTitleLink?, Never>) async -> SharedTitleLink? {
+        let (answers, answer) = AsyncStream<SharedTitleLink?>.makeStream()
+        Task { answer.yield(await link.value) }
+        Task {
+            try? await Task.sleep(for: linkPatience)
+            answer.yield(nil)
+        }
+        for await link in answers { return link }
+        return nil
+    }
+
+    private func share(_ image: UIImage, facts: WatchCardFacts, link: URL?) {
+        let items: [Any] = [ImageShareItem(image: image, title: facts.shareTitle)] + (link.map { [CardLinkItem(url: $0)] } ?? [])
+        let activity = UIActivityViewController(activityItems: items, applicationActivities: nil)
         activity.popoverPresentationController?.sourceView = shareButton
-        let described = "scope=\(facts.scope.rawValue) format=\(options.format.rawValue) style=\(options.style.rawValue)"
+        let described = "scope=\(facts.scope.rawValue) format=\(options.format.rawValue) style=\(options.style.rawValue) link=\(link != nil)"
         activity.completionWithItemsHandler = { activityType, completed, _, _ in
             guard completed else { return }
             MidgarLog.info("Watch card shared \(described) to=\(activityType?.rawValue ?? "unknown")", category: .lifecycle)
