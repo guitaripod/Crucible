@@ -89,6 +89,12 @@ final class TVFocusMemory {
         self.identifier = identifier
     }
 
+    /// Remembers `identifier` as if focus had been on it.
+    func move(to identifier: AnyHashable, at indexPath: IndexPath) {
+        self.identifier = identifier
+        self.indexPath = indexPath
+    }
+
     /// The index path of the remembered item as `resolve` finds it now, or nil if it is gone.
     func preferredIndexPath(resolving resolve: (AnyHashable) -> IndexPath?) -> IndexPath? {
         identifier.flatMap(resolve)

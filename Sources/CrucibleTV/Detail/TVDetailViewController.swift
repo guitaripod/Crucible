@@ -17,6 +17,8 @@ import UIKit
 @MainActor
 class TVDetailViewController: TVScreenViewController {
     private var hasPlayed = false
+    /// How much of what the viewer watched on this Apple TV the page has drawn.
+    private(set) var playbackBookmark = PlaybackBookmark()
     enum Section: Hashable, Sendable {
         case header
         case synopsis
@@ -159,8 +161,18 @@ class TVDetailViewController: TVScreenViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        let news = playbackBookmark.take(inShow: landingShowKey)
+        if !news.isEmpty { catchUp(with: news) }
+        guard news.isEmpty || !hasContent || !news.awaitsServer() else { return }
         reload()
     }
+
+    /// The show whose episodes the page lists, which the cursor follows a viewer through.
+    var landingShowKey: String? { nil }
+
+    /// Draws what the viewer watched since the page was last seen, and puts the cursor where they left off. It runs while the
+    /// player still covers the page; the server is read again once it has heard of it.
+    func catchUp(with news: PlaybackBookmark.News) {}
 
     func fetch() async {}
 
@@ -245,25 +257,8 @@ class TVDetailViewController: TVScreenViewController {
         DispatchQueue.main.async { [weak self] in
             guard let self, let target = dataSource.indexPath(for: item), target.item > 0 else { return }
             collectionView.layoutIfNeeded()
-            let first = IndexPath(item: 0, section: target.section)
-            guard let shelf = collectionView.cellForItem(at: first).flatMap(Self.enclosingShelf),
-                  let start = collectionView.layoutAttributesForItem(at: first)?.frame.minX,
-                  let end = collectionView.layoutAttributesForItem(at: target)?.frame.minX
-            else { return }
-            let rest = -shelf.adjustedContentInset.left
-            let farthest = max(shelf.contentSize.width - shelf.bounds.width + shelf.adjustedContentInset.right, rest)
-            shelf.setContentOffset(CGPoint(x: min(rest + end - start, farthest), y: shelf.contentOffset.y), animated: false)
+            revealInShelf(target)
         }
-    }
-
-    /// The horizontal scroller a shelf's cell sits in, inside the page's own collection view.
-    private static func enclosingShelf(of cell: UICollectionViewCell) -> UIScrollView? {
-        var view = cell.superview
-        while let candidate = view, !(candidate is UICollectionView) {
-            if let scroller = candidate as? UIScrollView { return scroller }
-            view = candidate.superview
-        }
-        return nil
     }
 
     /// What the page's Play button would start right now, for Instant Start; nil while the page plays nothing.
@@ -630,16 +625,15 @@ class TVDetailViewController: TVScreenViewController {
         return super.preferredFocusEnvironments
     }
 
-    /// A move down onto the shelf of `shelfEntryItem` from outside it goes to that card instead of the nearest one.
+    /// A move onto a shelf that has a card of its own to enter by (`entryItem`) goes to that card instead of the nearest one.
     func collectionView(_ collectionView: UICollectionView, shouldUpdateFocusIn context: UICollectionViewFocusUpdateContext) -> Bool {
-        guard context.focusHeading == .down,
-              let entry = shelfEntryItem,
+        guard let entry = entryItem(heading: context.focusHeading),
               let target = dataSource.indexPath(for: entry),
               let next = context.nextFocusedIndexPath,
               next.section == target.section,
               next != target,
               context.previouslyFocusedIndexPath?.section != target.section,
-              let card = collectionView.cellForItem(at: target)
+              let card = shownCard(at: target)
         else { return true }
         focusOnEntry = card
         DispatchQueue.main.async { [weak self] in
@@ -649,6 +643,24 @@ class TVDetailViewController: TVScreenViewController {
             focusOnEntry = nil
         }
         return false
+    }
+
+    /// The card a move in `heading` onto its shelf lands on: down, the page's `shelfEntryItem`; up from the episodes, the
+    /// season they belong to.
+    private func entryItem(heading: UIFocusHeading) -> Item? {
+        switch heading {
+        case .down: shelfEntryItem
+        case .up: (content?.seasons.first { $0.isSelected }).map { .season($0.id) }
+        default: nil
+        }
+    }
+
+    /// The card at `path`, its shelf scrolled to it first when it is out of view.
+    private func shownCard(at path: IndexPath) -> UICollectionViewCell? {
+        if let card = collectionView.cellForItem(at: path) { return card }
+        revealInShelf(path)
+        collectionView.layoutIfNeeded()
+        return collectionView.cellForItem(at: path)
     }
 
     func collectionView(_ collectionView: UICollectionView, shouldSelectItemAt indexPath: IndexPath) -> Bool {

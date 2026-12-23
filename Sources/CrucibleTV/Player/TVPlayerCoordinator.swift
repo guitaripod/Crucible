@@ -20,8 +20,6 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
     static var current: TVPlayerCoordinator? { active }
     #endif
 
-    private static let stopGrace: Duration = .seconds(3)
-
     /// How long after the end of an item the system's Up Next card may still come before the engine's
     /// own answer (play the next episode, or close) takes over; a slow Apple TV can need more than a second.
     static let upNextCardGrace: Duration = .seconds(3)
@@ -55,12 +53,17 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
     /// in it. The app uses it to pick its moment for a Crucible Pro note.
     static var onEnded: (@MainActor (_ finishedAnItem: Bool) -> Void)?
 
-    /// Ends the playback on screen, if any, and waits until its session has stopped and it is off
-    /// screen, so a caller that is about to show something else never leaves a session running.
-    static func endActive() async {
+    /// Ends the playback on screen, if any, and waits until it is off screen, for a caller that is about to show something
+    /// else. `waitingForStop` also waits, for as long as `stopGrace`, until the server has heard of the end, for one that is
+    /// about to leave the server.
+    static func endActive(waitingForStop: Bool = false) async {
         guard let active else { return }
         await active.finish(animated: false)
+        if waitingForStop, let stop = active.stopTask { await active.waitForStop(stop) }
     }
+
+    /// The longest anything waits for a server that is slow to take the end of a playback.
+    private static let stopGrace: Duration = .seconds(3)
 
     let api: APIClient
     var request: PlaybackRequest
@@ -68,6 +71,8 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
     let playerVC = AVPlayerViewController()
     var preroll: TVPlayerPrerollViewController?
     weak var rootPresenter: UIViewController?
+    /// The screen the viewer pressed Play on, which gets to move on before the player leaves it (`TVPlaybackOrigin`).
+    private weak var origin: UIViewController?
     var eventsTask: Task<Void, Never>?
     var prepareTask: Task<Void, Never>?
     var metadataTask: Task<Void, Never>?
@@ -129,6 +134,7 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
     }
 
     private func present(from presenter: UIViewController) {
+        origin = presenter
         configurePlayerController()
         observeLifecycle()
         #if DEBUG
@@ -528,11 +534,10 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
         isUpNextCardVisible = false
     }
 
-    /// Pauses at once, stops the engine (final timeline report, transcode, cache invalidation) and, if
-    /// this is still the playback on screen, dismisses it so the screen underneath reloads fresh
-    /// watched state. A slow or unreachable server cannot hold the viewer on a black screen: the
-    /// wait for the stop is bounded and the stop finishes in the background. Then the Top Shelf is
-    /// refreshed so Continue Watching reflects what was just played.
+    /// Pauses at once, tells the screens underneath where the viewer left off (`RecentPlayback`) and, if this is still the
+    /// playback on screen, dismisses it to them. The engine stops meanwhile (final timeline report, transcode, cache
+    /// invalidation) and never holds the viewer up: the screens are already right, and read the server again once it has the
+    /// stop. Then the Top Shelf is refreshed so Continue Watching reflects what was just played.
     func finish(animated: Bool) async {
         guard !isFinishing else { return }
         isFinishing = true
@@ -542,28 +547,49 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
         let session = self.session
         let earlier = stopTask
         resetPresentationState()
+        session?.noteLeft()
         let stop = Task {
             await earlier?.value
             _ = await session?.stop(keepsLastFrame: true)
         }
         stopTask = stop
-        await waitForStop(stop)
+        Task {
+            await stop.value
+            TVTopShelfRefresher.refresh()
+        }
         if Self.active === self {
             Self.active = nil
-            let finishedAnItem = finishedAnItem
-            let after = afterDismiss
-            afterDismiss = nil
-            let endedBySleepTimer = endedBySleepTimer
-            dismissEverything(animated: animated) { [weak self] in
-                self?.releasePlayer()
-                after?()
-                guard !endedBySleepTimer else { return }
-                Self.onEnded?(finishedAnItem)
-            }
+            leave(animated: animated)
         } else {
+            await waitForStop(stop)
             releasePlayer()
         }
-        TVTopShelfRefresher.refresh()
+    }
+
+    private func waitForStop(_ stop: Task<Void, Never>) async {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            let gate = ResumeGate(continuation)
+            Task { await stop.value; gate.resume() }
+            Task { try? await Task.sleep(for: Self.stopGrace); gate.resume() }
+        }
+    }
+
+    /// Takes the player off screen, to a page that already shows where the viewer is, and hands on to what comes after it.
+    private func leave(animated: Bool) {
+        let finishedAnItem = finishedAnItem
+        let after = afterDismiss
+        afterDismiss = nil
+        let endedBySleepTimer = endedBySleepTimer
+        if after == nil, let page = origin as? any TVPlaybackOrigin {
+            let shown = page.playerWillLeave()
+            if rootPresenter === origin { rootPresenter = shown }
+        }
+        dismissEverything(animated: animated) { [weak self] in
+            self?.releasePlayer()
+            after?()
+            guard !endedBySleepTimer else { return }
+            Self.onEnded?(finishedAnItem)
+        }
     }
 
     /// Stops the picture where it is for a playback that is going away, without the transport bar the system player brings up
@@ -588,14 +614,6 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
         endedBySleepTimer = true
         MidgarLog.notice("Sleep timer closing the player ratingKey=\(request.ratingKey)", category: .playback)
         Task { await finish(animated: true) }
-    }
-
-    private func waitForStop(_ stop: Task<Void, Never>) async {
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            let gate = ResumeGate(continuation)
-            Task { await stop.value; gate.resume() }
-            Task { try? await Task.sleep(for: Self.stopGrace); gate.resume() }
-        }
     }
 
     /// Takes the pre-roll and the player off screen, back to the screen that started playback.

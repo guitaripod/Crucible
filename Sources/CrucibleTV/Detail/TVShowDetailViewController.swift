@@ -128,6 +128,37 @@ final class TVShowDetailViewController: TVDetailViewController {
         }
     }
 
+    override var landingShowKey: String? { showKey }
+
+    /// After an evening of episodes the page opens where the viewer stopped, in whatever season that is: on the episode they
+    /// left, or on the next one when they left in the credits.
+    override func catchUp(with news: PlaybackBookmark.News) {
+        guard let current = model else { return }
+        let updated = current.applying(news.titles)
+        guard let left = news.landing, let episode = updated.landingEpisode(for: left) else {
+            model = updated
+            rebuild()
+            return
+        }
+        seasonSlot.cancel()
+        loadingSeasonKey = nil
+        model = updated.showingSeason(of: episode)
+        let card = Item.episode("episode.\(episode.id)")
+        rebuild()
+        if !lists(card) {
+            showsSkipped = true
+            highlightsOnly = false
+            rebuild()
+        }
+        MidgarLog.notice("Back from the player: cursor to \(episode.id), left \(left.ratingKey) finished=\(left.finished)", category: .playback)
+        landFocus(on: card)
+    }
+
+    private func lists(_ card: Item) -> Bool {
+        guard case .episode(let id) = card else { return false }
+        return episodesByID[id] != nil
+    }
+
     override func didSelect(_ item: Item) {
         switch item {
         case .season(let id):
@@ -719,6 +750,13 @@ final class TVShowDetailViewController: TVDetailViewController {
         rebuild()
         if let missing = current.gaps.season(id: key) {
             openMissingSeason(missing, key: key)
+            return
+        }
+        if let known = current.knownEpisodes(inSeason: key) {
+            seasonSlot.cancel()
+            loadingSeasonKey = nil
+            model = model?.replacingEpisodes(known)
+            rebuild()
             return
         }
         seasonSlot.run { [weak self] in

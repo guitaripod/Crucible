@@ -20,6 +20,8 @@ class TVScreenViewController: UIViewController, UICollectionViewDelegate {
     final let stateView = TVStateView()
     final let focusMemory = TVFocusMemory()
 
+    /// Where focus goes when the viewer comes back to the screen, in place of where it was (`landFocus`).
+    private var landing: AnyHashable?
     private let hostAnchor = TVFocusAnchorView()
     private var slots: [TVTaskSlot] = []
     private var identifierForIndexPath: ((IndexPath) -> AnyHashable?)?
@@ -143,7 +145,76 @@ class TVScreenViewController: UIViewController, UICollectionViewDelegate {
     /// Handles Play/Pause on the focused item; return false to decline.
     func playFocused(at indexPath: IndexPath) -> Bool { false }
 
+    /// Puts the cursor on `item` when the screen next takes focus, for a viewer who comes back from a player that moved on
+    /// without it. The card is brought into view now, while something still covers the screen, so what is uncovered is
+    /// already where it stays. An item that is not on the screen changes nothing.
+    final func landFocus(on item: AnyHashable) {
+        guard let path = indexPathForIdentifier?(item) else { return }
+        landing = item
+        focusMemory.move(to: item, at: path)
+        restoresFocusAfterTransition = false
+        reveal(path)
+    }
+
+    /// Whether focus is on its way to a card of this screen (`landFocus`).
+    final var isLandingFocus: Bool { landing != nil }
+
+    /// Takes focus to the landing card if the transition did not.
+    private func settleLanding() {
+        guard landing != nil else { return }
+        requestFocusUpdate()
+        endLanding()
+    }
+
+    private func endLanding() {
+        landing = nil
+        restoresFocusAfterTransition = true
+    }
+
+    /// The card focus lands on, once it is on the screen.
+    private var landingCard: UICollectionViewCell? {
+        guard !isShowingState, let landing, let path = indexPathForIdentifier?(landing) else { return nil }
+        return collectionView.cellForItem(at: path)
+    }
+
+    /// Scrolls the page and the shelf `path` is on until its card is in view, without moving focus.
+    func reveal(_ path: IndexPath) {
+        collectionView.layoutIfNeeded()
+        collectionView.scrollToItem(at: path, at: .centeredVertically, animated: false)
+        collectionView.layoutIfNeeded()
+        revealInShelf(path)
+        collectionView.layoutIfNeeded()
+    }
+
+    /// Scrolls the shelf `target` is on until the card stands where the shelf's first card rests, leaving the page where it is.
+    final func revealInShelf(_ target: IndexPath) {
+        let visible = collectionView.indexPathsForVisibleItems.first { $0.section == target.section }
+        guard let shelf = visible.flatMap({ collectionView.cellForItem(at: $0) }).flatMap(Self.enclosingShelf),
+              let start = collectionView.layoutAttributesForItem(at: IndexPath(item: 0, section: target.section))?.frame.minX,
+              let end = collectionView.layoutAttributesForItem(at: target)?.frame.minX
+        else { return }
+        let rest = -shelf.adjustedContentInset.left
+        let farthest = max(shelf.contentSize.width - shelf.bounds.width + shelf.adjustedContentInset.right, rest)
+        shelf.setContentOffset(CGPoint(x: min(rest + end - start, farthest), y: shelf.contentOffset.y), animated: false)
+    }
+
+    /// The horizontal scroller a shelf's cell sits in, inside the page's own collection view.
+    private static func enclosingShelf(of cell: UICollectionViewCell) -> UIScrollView? {
+        var view = cell.superview
+        while let candidate = view, !(candidate is UICollectionView) {
+            if let scroller = candidate as? UIScrollView { return scroller }
+            view = candidate.superview
+        }
+        return nil
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        settleLanding()
+    }
+
     override var preferredFocusEnvironments: [UIFocusEnvironment] {
+        if let landingCard { return [landingCard] }
         if isShowingState { return [stateView] }
         if hasItems?() ?? true { return [collectionView] }
         return [hostAnchor]
@@ -159,6 +230,7 @@ class TVScreenViewController: UIViewController, UICollectionViewDelegate {
         with coordinator: UIFocusAnimationCoordinator
     ) {
         focusMemory.record(context, identifier: context.nextFocusedIndexPath.flatMap { identifierForIndexPath?($0) })
+        if let landing, let next = context.nextFocusedIndexPath, identifierForIndexPath?(next) == landing { endLanding() }
     }
 
     private var ownsFocus: Bool {

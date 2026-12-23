@@ -40,6 +40,11 @@ struct TVSeasonShelf {
         failed = episodes == nil
     }
 
+    /// Marks what the viewer just watched, before the season is read again.
+    mutating func apply(_ left: [LeftTitle]) {
+        episodes = episodes?.map { $0.applying(left) }
+    }
+
     /// The page's card the first time the season is there, for the shelf to scroll to; nil every time after.
     mutating func revealOnce() -> TVDetailViewController.Item? {
         guard !revealed, let current = currentItem else { return nil }

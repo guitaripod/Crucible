@@ -53,6 +53,8 @@ final class TVHomeViewController: TVScreenViewController {
     var topTen = ServerTopTen.Board.empty
     lazy var topTenSlot = makeTaskSlot()
     private var skipNextAppearanceLoad = true
+    /// How much of what the viewer watched on this Apple TV Home has drawn.
+    private var playbackBookmark = PlaybackBookmark()
     private var hasAwaitedFirstSync = false
     weak var seeAll: TVHomeSeeAllViewController?
 
@@ -170,11 +172,44 @@ final class TVHomeViewController: TVScreenViewController {
         loadReleases()
         loadTopTen()
         _ = serverState?.takeStale()
+        let news = playbackBookmark.take()
+        if !news.isEmpty { catchUp(with: news) }
         if skipNextAppearanceLoad {
             skipNextAppearanceLoad = false
-        } else {
+        } else if news.isEmpty || !news.awaitsServer() {
             reload()
         }
+    }
+
+    /// Moves Continue Watching and Up Next on past what the viewer just watched, and with them the cursor when it was on the
+    /// card they started from: that card is now the show's next episode, wherever it stands. The server is read again once it
+    /// has heard of it.
+    private func catchUp(with news: PlaybackBookmark.News) {
+        let startedHere = news.landing.map { wasOnCard(of: $0) } ?? false
+        feed.apply(left: news.titles)
+        render(animated: false)
+        guard startedHere, let left = news.landing, let place = feed.place(of: left) else { return }
+        MidgarLog.notice("Back from the player: Home's cursor to \(place.id), left \(left.ratingKey) finished=\(left.finished)", category: .playback)
+        landFocus(on: TVHomeItem.card(place.id, place.bucket))
+    }
+
+    /// Whether focus was last on the card, in Continue Watching or Up Next, that stands for `left`.
+    private func wasOnCard(of left: LeftTitle) -> Bool {
+        guard case .card(let id, let bucket)? = focusMemory.identifier?.base as? TVHomeItem, bucket != .recentlyAdded,
+              let media = feed.item(id: id) else { return false }
+        return HomeBuckets.stands(media, for: left)
+    }
+
+    /// The first rail sits under the hero without scrolling (`TVHomeCollectionView`); any other is scrolled to.
+    override func reveal(_ path: IndexPath) {
+        homeCollectionView.holdsHeroInPlace = path.section == firstRailSectionIndex
+        guard homeCollectionView.holdsHeroInPlace else {
+            super.reveal(path)
+            return
+        }
+        homeCollectionView.bringHeroBack()
+        collectionView.layoutIfNeeded()
+        revealInShelf(path)
     }
 
     override func initialFocusIndexPath() -> IndexPath? {

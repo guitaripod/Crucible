@@ -34,6 +34,16 @@ enum TVNavigation {
         return true
     }
 
+    /// Puts `controller` in the place of `presenter` while a full-screen player covers both, so the player leaves to it as if
+    /// it had been there all along. Returns whether the replacement happened.
+    static func replaceCovered(_ presenter: UIViewController, with controller: UIViewController) -> Bool {
+        guard let navigation = presenter.navigationController, navigation.topViewController === presenter,
+              presenter.presentedViewController != nil else { return false }
+        navigation.setNavigationBarHidden(true, animated: false)
+        navigation.setViewControllers(navigation.viewControllers.dropLast() + [controller], animated: false)
+        return true
+    }
+
     @discardableResult
     static func pop(from presenter: UIViewController) -> Bool {
         guard let navigation = presenter.navigationController,

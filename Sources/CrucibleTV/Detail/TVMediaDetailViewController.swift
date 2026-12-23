@@ -8,9 +8,11 @@ import UIKit
 /// this episode lit, then Cast & Crew, More Like This and the Information panel. The screen refreshes
 /// every time it appears, so it shows the new progress after playback.
 @MainActor
-final class TVMediaDetailViewController: TVDetailViewController {
+final class TVMediaDetailViewController: TVDetailViewController, TVPlaybackOrigin {
     private let ratingKey: String
     private var model: MovieDetailModel?
+    /// The page has read its title from the server, rather than opened on what another page knew of it.
+    private var hasRead = false
     private lazy var scores: [TraktScore] = TraktScores.shared.cached(ratingKey: ratingKey)
     private var audioID: Int?
     private var subtitleID: Int?
@@ -44,8 +46,46 @@ final class TVMediaDetailViewController: TVDetailViewController {
         super.init(env: env)
     }
 
+    /// The page of an episode the viewer reached in the player, opened on what is known of it so it is there at once, with the
+    /// season it is in when that is known too.
+    private convenience init(env: TVAppEnvironment, reached episode: PlexMetadata, showKey: String?, season episodes: [PlexMetadata]?) {
+        self.init(env: env, ratingKey: episode.id)
+        model = MovieDetailModel(item: episode, showRatingKey: showKey, seasonRatingKey: episode.parentRatingKey)
+        if let episodes { season.apply(episodes) }
+    }
+
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        guard model != nil else { return }
+        rebuild()
+        if let current = season.revealOnce() { scrollShelf(to: current) }
+    }
+
+    override var landingShowKey: String? { model.flatMap { $0.isEpisode ? $0.showKey : nil } }
+
+    override func catchUp(with news: PlaybackBookmark.News) {
+        guard let current = model, !news.titles.isEmpty else { return }
+        model = current.applying(news.titles)
+        season.apply(news.titles)
+        rebuild()
+    }
+
+    /// An episode page follows the viewer: when they went on to other episodes, or finished this one, the page of the episode
+    /// they are at now takes its place, with focus on Play. Menu still leads back to where this page was opened from.
+    func playerWillLeave() -> UIViewController {
+        guard let model, let showKey = landingShowKey else { return self }
+        let news = playbackBookmark.peek(inShow: showKey)
+        let listed = season.episodes?.map { $0.applying(news.titles) }
+        guard let left = news.landing, let episode = left.target(among: listed ?? [model.item]), episode.id != ratingKey else { return self }
+        let sameSeason = listed?.contains { $0.id == episode.id } == true
+        let page = TVMediaDetailViewController(env: env, reached: episode.applying(news.titles), showKey: showKey, season: sameSeason ? listed : nil)
+        guard TVNavigation.replaceCovered(self, with: page) else { return self }
+        MidgarLog.notice("Back from the player: the page of \(ratingKey) gave way to \(episode.id), left \(left.ratingKey) finished=\(left.finished)", category: .playback)
+        return page
+    }
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
@@ -70,9 +110,9 @@ final class TVMediaDetailViewController: TVDetailViewController {
     }
 
     override func fetch() async {
-        let isFirst = model == nil
+        let isFirst = !hasRead
         let scoresTask = isFirst ? startScores() : nil
-        let watchlistTask = isFirst && isOnWatchlist == nil ? startWatchlist() : nil
+        let watchlistTask = isFirst && isOnWatchlist == nil && model?.isEpisode != true ? startWatchlist() : nil
         do {
             guard let loaded = try await MovieDetailLoader.load(api: env.api, ratingKey: ratingKey) else {
                 if !hasContent { showUnavailable(DetailMessage.itemUnavailable) }
@@ -328,6 +368,7 @@ final class TVMediaDetailViewController: TVDetailViewController {
     }
 
     private func adopt(_ loaded: MovieDetailModel) {
+        hasRead = true
         model = loaded
         rating.loaded()
         let tracks = loaded.reconciledTracks(

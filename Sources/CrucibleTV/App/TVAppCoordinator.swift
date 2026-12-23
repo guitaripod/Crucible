@@ -119,7 +119,7 @@ final class TVAppCoordinator: TVSessionActions {
         TVTopShelfRefresher.deactivate()
         APIClient.onBaseURLChanged.withLock { $0 = nil }
         Task { @MainActor [weak self] in
-            await TVPlayerCoordinator.endActive()
+            await TVPlayerCoordinator.endActive(waitingForStop: true)
             await DemoMode.shared.exit(.tv)
             TVDemoState.clearIntro()
             self?.window.rootViewController?.dismiss(animated: false)
