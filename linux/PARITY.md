@@ -7,7 +7,7 @@ Each row: `[x]` done, `[ ]` open; **partial** rows say what is missing. Size: S 
 | Area | Done | Partial | Missing | n/a |
 | --- | --- | --- | --- | --- |
 | Sign in, launch, tabs and navigation | 57 | 0 | 0 | 1 |
-| Home and libraries | 78 | 0 | 0 | 0 |
+| Home and libraries | 79 | 0 | 0 | 0 |
 | Title pages, collections, playlists and server activity | 81 | 0 | 0 | 1 |
 | Player and What to Watch | 69 | 0 | 0 | 1 |
 | Search, Pro features (free on Linux) and demo | 55 | 0 | 0 | 8 |
@@ -16,7 +16,7 @@ Each row: `[x]` done, `[ ]` open; **partial** rows say what is missing. Size: S 
 | Design system | 97 | 0 | 0 | 0 |
 | Linux-only requirements (docs/LINUX.md) | 104 | 1 | 0 | 0 |
 | Live TV (Beta) | 9 | 0 | 0 | 0 |
-| **All** | 703 | 1 | 0 | 16 |
+| **All** | 704 | 1 | 0 | 16 |
 
 ## Sign in, launch, tabs and navigation
 
@@ -101,6 +101,7 @@ Each row: `[x]` done, `[ ]` open; **partial** rows say what is missing. Size: S 
 - [x] `browse-home-refresh-on-appear` (S) Home reloads its hubs every time it appears, keeping what is on screen when the reload fails. _Apple TV: Sources/CrucibleTV/Home/TVHomeViewController.swift:132-148 (viewIsAppearing calls reload, skipping only the first appearance)_
 - [x] `browse-home-live-server-refresh` (M) Home refreshes within seconds when the server reports a change to watch state or the library (ServerEventHub listener every 3 seconds, matching changesHome). _Apple TV: Sources/CrucibleTV/Home/TVHomeViewController.swift:143-147 (ServerEventHub.shared.listen .seconds(3), changesHome)_
 - [x] `browse-home-refresh-after-playback-or-tab-return` (S) Continue Watching and Up Next update after playback, when the player shrinks into its corner, and when the viewer returns to the Home tab: the screen under a player reads again every row it loads when it shows, This Week, Out Now, Rate What You Watched and the next episodes the server lacks included, not just the hubs the server's events reload. _Apple TV: Sources/CrucibleTV/Home/TVHomeViewController.swift:132-148 (refresh on appearance after playback); Linux: Sources/CrucibleApp/App/RootView.swift (pagesShownAgain, minimizePlayer)_
+- [x] `browse-return-from-binge` (M) Leaving the player lands where the viewer stopped before the server has answered: a show page opens the season they got to with focus on the episode they left, or on the next one when they left in the credits; an episode page becomes the page of that episode; Home keeps focus on the show's card, now its next episode. Shrinking the player into its corner does the same. _Apple TV: Sources/CrucibleTV/Detail/TVShowDetailViewController.swift (catchUp), Sources/CrucibleTV/Home/TVHomeViewController.swift (catchUp); Linux: Sources/CrucibleApp/Detail/ShowDetailScreen.swift, MediaDetailScreen.swift, Home/HomeScreen.swift (catchUp)_
 - [x] `browse-home-cold-launch-snapshot` (S) Home paints the saved snapshot from the last session instantly on launch, then refreshes it, and the snapshot is tied to the connected server. Matches the Apple TV: its launch gate holds until fresh hubs arrive and never paints the snapshot (TVAppCoordinator.launch: "The main UI is never on screen with a broken connection"); only the iPhone hydrates it. Linux saves the snapshot per server (HomeFeed.apply) and launches behind the same gate. _Apple TV: Sources/CrucibleTV/App/TVAppCoordinator.swift:167-196 (launch gate); iPhone: Sources/Crucible/Home/HomeViewController.swift:140,189 (hydrateFromSnapshot)_
 - [x] `browse-home-loading-skeleton` (S) While Home reloads from an empty or error state, two skeleton shelves stand in for the content, and focus returns once content loads. _Apple TV: Sources/CrucibleTV/Home/TVHomeViewController.swift:402-424 (showLoading, retry)_
 - [x] `browse-home-empty-state` (S) An empty Home explains why (filtered libraries or every content row turned off, from HomeStateCopy) with a Refresh button. _Apple TV: Sources/CrucibleTV/Home/TVHomeViewController.swift:382-393 (showEmpty with Refresh action, play.rectangle symbol)_

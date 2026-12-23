@@ -76,6 +76,35 @@ final class MediaDetailScreen: DetailScreen {
         play(from: nil)
     }
 
+    /// The page of an episode the viewer reached in the player, opened on what is known of it and of its season so it is there
+    /// at once.
+    private convenience init(api: APIClient, reached episode: PlexMetadata, showKey: String?, season: [PlexMetadata]) {
+        self.init(api: api, ratingKey: episode.id, showRatingKey: showKey, seasonRatingKey: episode.parentRatingKey, placeholder: episode)
+        model = MovieDetailModel(item: episode, showRatingKey: showKey, seasonRatingKey: episode.parentRatingKey)
+        seasonEpisodes = season
+        rebuild()
+    }
+
+    override var listedShow: String? { model.flatMap { $0.isEpisode ? $0.showKey : nil } }
+
+    /// The title's progress is right at once, and an episode's page gives way to the page of the episode the viewer is at now,
+    /// with Play in focus; Back still leads where this page was opened from.
+    override func catchUp(with news: PlaybackBookmark.News) {
+        guard let current = model else { return }
+        seasonEpisodes = seasonEpisodes.map { $0.applying(news.titles) }
+        if let show = listedShow, let left = news.landing,
+           let episode = left.target(among: seasonEpisodes.isEmpty ? [current.item] : seasonEpisodes), episode.id != ratingKey {
+            MidgarLog.notice("Back from the player: the page of \(ratingKey) gives way to \(episode.id), left \(left.ratingKey) finished=\(left.finished)", category: .playback)
+            let sameSeason = seasonEpisodes.contains { $0.id == episode.id }
+            navigation?.replaceTop(with: MediaDetailScreen(api: api, reached: episode.applying(news.titles), showKey: show, season: sameSeason ? seasonEpisodes : []),
+                                   animated: false)
+            return
+        }
+        guard !news.titles.isEmpty else { return }
+        model = current.applying(news.titles)
+        rebuild()
+    }
+
     override var boardPage: DetailBoard.Page? { .title }
 
     override func boardDidChange() {

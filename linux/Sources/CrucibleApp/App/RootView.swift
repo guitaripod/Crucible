@@ -602,14 +602,14 @@ final class RootView: View, WindowRestoration.Restorable {
             screen?.removeFromSuperview()
             self?.player = nil
             self?.play(item: episode, api: api, from: 0, run: run)
-            if wasMini { self?.minimizePlayer() }
+            if wasMini { self?.minimizePlayer(handingOver: true) }
         }
         screen.onPlayTitle = { [weak self, weak screen] title, run in
             let wasMini = screen?.isMini == true
             screen?.removeFromSuperview()
             self?.player = nil
             self?.play(item: title, api: api, run: run)
-            if wasMini { self?.minimizePlayer() }
+            if wasMini { self?.minimizePlayer(handingOver: true) }
         }
         screen.onOpenTitle = { [weak self] title in
             self?.push(DetailScreen.make(api: api, item: title))
@@ -630,7 +630,7 @@ final class RootView: View, WindowRestoration.Restorable {
             screen?.removeFromSuperview()
             self?.player = nil
             self?.playWeb(next, run: run)
-            if wasMini { self?.minimizePlayer() }
+            if wasMini { self?.minimizePlayer(handingOver: true) }
         }
         present(screen)
     }
@@ -664,9 +664,23 @@ final class RootView: View, WindowRestoration.Restorable {
         ]).present(in: window)
     }
 
-    /// Puts a player over everything; focus returns where it was when it closes.
+    /// Where focus was on the pages when the player came over them. A player that hands on to the next title leaves it as it
+    /// was, since the focus of that moment is the player's own.
+    private weak var pageFocus: View?
+
+    /// Puts focus back where it was on the pages, or on the page showing now when that place is gone.
+    private func returnFocusToPage() {
+        guard let window else { return }
+        if let pageFocus, let current, pageFocus.window != nil, pageFocus.isDescendant(of: current) {
+            window.focus.focus(pageFocus, animated: false)
+        } else {
+            window.focus.focus(current, animated: false)
+        }
+    }
+
+    /// Puts a player over everything; focus returns where it was when it closes, or where the page moves it (`PlaybackFollower`).
     private func present(_ screen: PlayerScreen) {
-        let returnFocus = window?.focusedView
+        if let focused = window?.focusedView, let current, focused.isDescendant(of: current) { pageFocus = focused }
         screen.onClose = { [weak self, weak screen] in
             let wasMini = screen?.isMini == true
             self?.showUnderPlayer(true)
@@ -675,11 +689,7 @@ final class RootView: View, WindowRestoration.Restorable {
                 self?.player = nil
                 return
             }
-            if let returnFocus, returnFocus.window != nil {
-                self?.window?.focus.focus(returnFocus, animated: false)
-            } else {
-                self?.window?.focus.focus(self?.current, animated: false)
-            }
+            self?.returnFocusToPage()
             screen?.removeFromSuperview()
             self?.player = nil
             self?.pagesShownAgain()
@@ -772,14 +782,16 @@ final class RootView: View, WindowRestoration.Restorable {
     private var miniOffset = Point(x: 0, y: 0)
 
     /// Shrinks the player into a corner of the window so the viewer can browse while it plays on; the pages come back
-    /// under it with the keyboard on them, reading again what changed while they were covered.
-    func minimizePlayer() {
+    /// under it with the keyboard on them, reading again what changed while they were covered. `handingOver` puts the next
+    /// title straight into the corner the one before it played in, which leaves the pages where the viewer has them.
+    func minimizePlayer(handingOver: Bool = false) {
         guard let player, !player.isMini else { return }
+        if !handingOver { player.noteShrank() }
         player.isMini = true
         miniOffset = Point(x: 0, y: 0)
         showUnderPlayer(true)
         layoutSubviews()
-        window?.focus.focus(current, animated: false)
+        returnFocusToPage()
         pagesShownAgain()
     }
 

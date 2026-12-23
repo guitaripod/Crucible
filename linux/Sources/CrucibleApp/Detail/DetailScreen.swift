@@ -97,8 +97,32 @@ class DetailScreen: ScreenView {
     override var preferredFocusView: View? { !skeleton.isHidden ? skeleton : state.isHidden ? actions : state }
     override var remembersFocus: Bool { true }
 
+    /// What the viewer watched here since the page was last seen, which it draws before the server has said so.
+    private(set) lazy var playback = PlaybackFollower(show: { [weak self] in
+        self?.listedShow
+    }, isOnScreen: { [weak self] in
+        self?.isShowing ?? false
+    }, catchUp: { [weak self] news in
+        self?.catchUp(with: news)
+    }, confirmed: { [weak self] in
+        self?.reload()
+    })
+
+    /// The show whose episodes the page follows the viewer through.
+    var listedShow: String? { nil }
+
+    /// Draws what was watched since the page was last seen, and puts the focus where the viewer left off.
+    func catchUp(with news: PlaybackBookmark.News) {}
+
+    /// The page is the one in front, with no player over it.
+    var isShowing: Bool {
+        window != nil && navigation?.top === self && rootView?.isCovered == false
+    }
+
     override func screenDidAppear() {
-        reload()
+        let asksServer = playback.settle()
+        guard navigation?.top === self else { return }
+        if asksServer || !hasContent { reload() }
         community.start()
     }
 

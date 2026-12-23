@@ -121,12 +121,14 @@ extension PlayerScreen {
         closeLive()
         let finished = WatchedRule.isFinished(positionSecs: position, durationSecs: duration, creditsStartSecs: upNext?.creditsStartSecs)
         keepPosition(finished: finished)
+        noteLeft(finished: finished)
         if returnCheck == nil { watchers.forEach { $0.playback(.stopped(position: position, finished: finished, at: Date())) } }
         if finished { recordFinish() }
         watchers = []
         if let stopped = report("stopped") {
             let pending = Task { @MainActor in
                 await stopped.value
+                self.noteLanded()
                 PlayerScreen.pendingStop = nil
             }
             PlayerScreen.pendingStop = pending
@@ -148,6 +150,54 @@ extension PlayerScreen {
         window?.onOutputChange = nil
         restoreWindow()
         onClose?()
+    }
+
+    /// Tells the pages under the player where the viewer leaves the title (`RecentPlayback`), before any request: they draw it
+    /// as the player goes. A mini player covers no page, so closing one moves no cursor, and a player closed while the server
+    /// is still being asked what happened during a sleep only says where the cursor belongs.
+    private func noteLeft(finished: Bool) {
+        guard let title = leftTitle(finished: finished) else { return }
+        guard returnCheck == nil else {
+            if !isMini { RecentPlayback.shared.shrank(title) }
+            return
+        }
+        RecentPlayback.shared.left(title, landsCursor: !isMini)
+    }
+
+    /// Moves the cursor of the pages under a player that shrinks into its corner to the title it plays on with.
+    func noteShrank() {
+        guard let title = leftTitle(finished: false) else { return }
+        RecentPlayback.shared.shrank(title)
+    }
+
+    /// Ends the overlay for the title once the server confirmed the stop.
+    private func noteLanded() {
+        guard case .plex(_, let item, _) = source, let server = ServerBootstrap.savedMachineIdentifier,
+              PlaybackResumeStore.shared.point(server: server, ratingKey: item.id)?.needsReport == false else { return }
+        RecentPlayback.shared.landed(item.id)
+    }
+
+    /// Where the title stands now, as the pages want to know it; nil for an extra, a web video or a live channel.
+    private func leftTitle(finished: Bool) -> LeftTitle? {
+        guard case .plex(_, let item, _) = source, ["movie", "episode"].contains(item.mediaType) else { return nil }
+        var next: PlexMetadata?
+        var isLast = false
+        switch nextKnown {
+        case .offer(let offer): next = offer.episode
+        case .nothingNext: isLast = run.queue == nil
+        case nil: break
+        }
+        return LeftTitle(
+            ratingKey: item.id,
+            seasonRatingKey: item.parentRatingKey,
+            showRatingKey: item.mediaType == "episode" ? item.grandparentRatingKey : nil,
+            positionSecs: position,
+            durationSecs: duration,
+            finished: finished,
+            item: item,
+            next: next,
+            isLast: isLast
+        )
     }
 
     /// Takes the window back out of full screen as the sitting's last title closes, whichever way it closes, when the sitting

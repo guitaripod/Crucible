@@ -34,6 +34,15 @@ final class HomeScreen: ScreenView {
     private var asksTask: Task<Void, Never>?
     private var releasesTask: Task<Void, Never>?
     private var skipNextAppearanceLoad = true
+    /// What the viewer watched here since Home was last seen, which it draws before the server has said so.
+    private lazy var playback = PlaybackFollower(isOnScreen: { [weak self] in
+        guard let self else { return false }
+        return window != nil && navigation?.top === self && rootView?.isCovered == false
+    }, catchUp: { [weak self] news in
+        self?.catchUp(with: news)
+    }, confirmed: { [weak self] in
+        self?.reload()
+    })
     private lazy var rateFeed = RatingAsksFeed(api: payload.api)
     private var asks: [RatingAsk] = []
     private var pendingRated = Set<String>()
@@ -122,15 +131,40 @@ final class HomeScreen: ScreenView {
         loadReleases()
         loadMissingNext()
         web.refresh()
+        let asksServer = playback.settle()
         if skipNextAppearanceLoad {
             skipNextAppearanceLoad = false
-        } else {
+        } else if asksServer {
             reload()
         }
         let api = payload.api
         liveTask?.cancel()
         liveTask = Task { [weak self] in
             await ServerEventHub.shared.listen(api: api, every: .seconds(3), matching: \.changesHome) { self?.reload() }.hold()
+        }
+    }
+
+    /// Moves Continue Watching and Up Next on past what the viewer just watched, and with them the focus when it was on the
+    /// card they started from: that card is now the show's next episode, wherever it stands.
+    private func catchUp(with news: PlaybackBookmark.News) {
+        guard !news.titles.isEmpty, !feed.isEmpty else { return }
+        let startedHere = news.landing.map { isOnCard(of: $0) } ?? false
+        feed.apply(left: news.titles)
+        render()
+        guard startedHere, let left = news.landing, let place = feed.place(of: left),
+              let shelf = shelves[place.bucket == .upNext ? .upNext : .continueWatching] else { return }
+        rootView?.layoutIfNeeded()
+        window?.focus.focus(shelf.card(for: place.id), animated: false)
+    }
+
+    /// Whether focus is on the card, in Continue Watching or Up Next, that stands for `left`.
+    private func isOnCard(of left: LeftTitle) -> Bool {
+        [Row.continueWatching, .upNext].contains { row in
+            guard let shelf = shelves[row], shelf.containsFocus else { return false }
+            return shelf.items.contains { item in
+                guard let media = feed.item(id: item.id), let card = shelf.card(for: item.id), card.containsFocus else { return false }
+                return HomeBuckets.stands(media, for: left)
+            }
         }
     }
 

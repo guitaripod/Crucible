@@ -205,6 +205,50 @@ final class ShowDetailScreen: DetailScreen {
         super.screenWillDisappear()
     }
 
+    override var listedShow: String? { showKey }
+
+    /// After an evening of episodes the page opens where the viewer stopped, in whatever season that is: on the episode they
+    /// left, or on the next one when they left in the credits.
+    override func catchUp(with news: PlaybackBookmark.News) {
+        guard let current = model else { return }
+        let updated = current.applying(news.titles)
+        guard let left = news.landing, let episode = updated.landingEpisode(for: left) else {
+            model = updated
+            rebuild()
+            return
+        }
+        seasonTask?.cancel()
+        loadingSeasonKey = nil
+        model = updated.showingSeason(of: episode)
+        let card = "episode.\(episode.id)"
+        inspectedID = card
+        rebuild()
+        if !episodes.items.contains(where: { $0.id == card }) {
+            showsSkipped = true
+            highlightsOnly = false
+            rebuild()
+        }
+        MidgarLog.notice("Back from the player: at \(episode.id), left \(left.ratingKey) finished=\(left.finished)", category: .playback)
+        guard window?.isFocusVisible == true || news.movedOn(to: episode.id) || model?.selectedSeasonKey != current.selectedSeasonKey else { return }
+        land(on: card)
+    }
+
+    /// Focuses an episode in the middle of its column, once the page is laid out with it.
+    private func land(on card: String) {
+        rootView?.layoutIfNeeded()
+        guard let target: View = Theme.current.density == .desk ? episodeList.row(for: card) : episodes.card(for: card) else { return }
+        centre(target)
+        window?.focus.focus(target, animated: false)
+    }
+
+    /// Scrolls the column `view` is in until it stands in the middle, where neither the window's edge nor a mini player covers it.
+    private func centre(_ view: View) {
+        let column = sequence(first: view, next: \.superview).lazy.compactMap { $0 as? ScrollView }.first { $0.axis == .vertical }
+        guard let column else { return }
+        let room = max(0, (column.bounds.height - view.bounds.height) / 2)
+        view.reveal(view.bounds.insetBy(0, -room), of: view, animated: false)
+    }
+
     override func fetch() async {
         fetchScores(ratingKey: showKey, cached: scores) { [weak self] in
             self?.scores = $0
@@ -717,6 +761,13 @@ final class ShowDetailScreen: DetailScreen {
     /// dropped, so a slow earlier pick cannot replace a later one.
     private func loadSeason(_ key: String) {
         guard let current = model else { return }
+        if let known = current.knownEpisodes(inSeason: key) {
+            seasonTask?.cancel()
+            loadingSeasonKey = nil
+            model = current.selectingSeason(key).replacingEpisodes(known)
+            rebuild()
+            return
+        }
         model = current.loadingSeason(key)
         loadingSeasonKey = key
         rebuild()

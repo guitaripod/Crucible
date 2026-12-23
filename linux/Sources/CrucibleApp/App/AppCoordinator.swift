@@ -153,6 +153,7 @@ final class AppCoordinator: WindowDelegate {
         }
         ServerRouteMonitor.shared.mainAppReady()
         PlexServerWatch.shared.attach(api: payload.api)
+        RecentPlayback.shared.follow(session: "\(payload.connection.machineIdentifier)/\(payload.connection.authToken)")
         self.payload = payload
         root = main
         install(main)
