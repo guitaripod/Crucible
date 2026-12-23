@@ -18,6 +18,9 @@ TV pairs with it once and then gets:
 - **Request downloads**: a title asked for in Seerr shows how its download is going, live, on Crucible's request and
   Discover cards (how far, how fast, when it will be ready, or why it is stuck), read from your qBittorrent
   ([Request downloads](#request-downloads)).
+- **One set of choices on every device**: what a person has Crucible blur, and the shows they made an exception for,
+  is the same on their iPhone, iPad, Apple TV and Linux, a moment after they change it
+  ([Choices](#choices)).
 
 With a model on this machine or on a computer on your own tailnet, nothing leaves your network. No such computer?
 Point it at a hosted model with your own key instead ([The model](#the-model)); it says what would be sent before
@@ -254,6 +257,21 @@ crucible-server subtitles 22735 --from-speech      # listen even when the file h
 
 With Optimus Crime on an RTX PRO 6000 a 24-minute episode takes about 80 seconds. A file the server did not write is
 never replaced.
+
+## Choices
+
+What a person sets under **Spoilers & Scores** follows them. Each of their devices keeps its own copy, so nothing
+waits for the server, and hands it over when the server is there:
+
+- `GET /crucible/v1/choices` answers `{"revision": 7, "choices": {"cover.scores": {"value": "always", "changed":
+  1798020614419}}}`. With `?since=7&wait=25` it answers when there is something later than revision 7, or after 25
+  seconds, which is how the other devices change while you watch.
+- `PUT /crucible/v1/choices` takes the same `choices` and keeps the later of each, by the moment it was made; a
+  device whose clock runs ahead cannot win for longer than now. It answers everything kept.
+
+They are kept by Plex account, so two devices signed in to one account share them and two people never do. Someone the
+server is shared with, whom plex.tv does not name by their token for it, keeps them by that token. The server stores
+names, values and times, at most 4,000 a person, and reads nothing into them.
 
 ## How it keeps you safe
 

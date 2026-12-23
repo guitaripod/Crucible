@@ -8,6 +8,8 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
+use crate::choices::{later, Book, Choice, Choices, MOST_CHOICES};
+
 const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS devices (
     id TEXT PRIMARY KEY,
@@ -55,6 +57,21 @@ CREATE TABLE IF NOT EXISTS summaries (
     grounded INTEGER NOT NULL,
     created INTEGER NOT NULL,
     PRIMARY KEY (rating_key, source_hash, model, prompt_version)
+);
+CREATE TABLE IF NOT EXISTS people (
+    token_hash TEXT PRIMARY KEY,
+    person TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS choices (
+    person TEXT NOT NULL,
+    name TEXT NOT NULL,
+    value TEXT,
+    changed INTEGER NOT NULL,
+    PRIMARY KEY (person, name)
+);
+CREATE TABLE IF NOT EXISTS choice_revisions (
+    person TEXT PRIMARY KEY,
+    revision INTEGER NOT NULL
 );
 ";
 
@@ -125,6 +142,17 @@ pub fn now() -> i64 {
 /// How a device token is kept: its SHA-256, so the database never holds a working token.
 pub fn hash_token(token: &str) -> String {
     hex::encode(Sha256::digest(token.as_bytes()))
+}
+
+fn revision_of(connection: &Connection, person: &str) -> rusqlite::Result<i64> {
+    let revision = connection.query_row("SELECT revision FROM choice_revisions WHERE person = ?1", params![person], |row| row.get(0)).optional()?;
+    Ok(revision.unwrap_or(0))
+}
+
+fn book_of(connection: &Connection, person: &str) -> rusqlite::Result<Book> {
+    let mut statement = connection.prepare("SELECT name, value, changed FROM choices WHERE person = ?1")?;
+    let rows = statement.query_map(params![person], |row| Ok((row.get(0)?, Choice { value: row.get(1)?, changed: row.get(2)? })))?;
+    Ok(Book { revision: revision_of(connection, person)?, choices: rows.collect::<rusqlite::Result<Choices>>()? })
 }
 
 impl Store {
@@ -234,6 +262,54 @@ impl Store {
             connection.query_row("SELECT secret, expires FROM pending_pairings WHERE id = ?1", params![id], |row| Ok((row.get(0)?, row.get(1)?))).optional()?;
         connection.execute("DELETE FROM pending_pairings WHERE id = ?1", params![id])?;
         Ok(found.and_then(|(secret, expires)| hex::decode(secret).ok()?.try_into().ok().map(|secret| (secret, expires))))
+    }
+
+    /// Who a Plex token was found to belong to, by the token's hash, so plex.tv is asked about a token only once.
+    pub fn person_for(&self, token: &str) -> rusqlite::Result<Option<String>> {
+        self.lock().query_row("SELECT person FROM people WHERE token_hash = ?1", params![hash_token(token)], |row| row.get(0)).optional()
+    }
+
+    pub fn remember_person(&self, token: &str, person: &str) -> rusqlite::Result<()> {
+        self.lock().execute("INSERT OR REPLACE INTO people (token_hash, person) VALUES (?1, ?2)", params![hash_token(token), person])?;
+        Ok(())
+    }
+
+    /// How often a person's choices have changed: 0 before their first.
+    pub fn choices_revision(&self, person: &str) -> rusqlite::Result<i64> {
+        revision_of(&self.lock(), person)
+    }
+
+    pub fn choices(&self, person: &str) -> rusqlite::Result<Book> {
+        book_of(&self.lock(), person)
+    }
+
+    /// Takes the choices among `sent` that are later than the kept ones and returns what is kept now, with whether that
+    /// changed; none when the person would have more than `MOST_CHOICES`, and then nothing is taken.
+    pub fn merge_choices(&self, person: &str, sent: Choices, now_ms: i64) -> rusqlite::Result<Option<(Book, bool)>> {
+        let mut connection = self.lock();
+        let transaction = connection.transaction()?;
+        let kept = book_of(&transaction, person)?;
+        let taken = later(&kept.choices, sent, now_ms);
+        if taken.is_empty() {
+            return Ok(Some((kept, false)));
+        }
+        let added = taken.keys().filter(|name| !kept.choices.contains_key(*name)).count();
+        if kept.choices.len() + added > MOST_CHOICES {
+            return Ok(None);
+        }
+        for (name, choice) in &taken {
+            transaction.execute(
+                "INSERT OR REPLACE INTO choices (person, name, value, changed) VALUES (?1, ?2, ?3, ?4)",
+                params![person, name, choice.value, choice.changed],
+            )?;
+        }
+        transaction.execute(
+            "INSERT INTO choice_revisions (person, revision) VALUES (?1, 1) ON CONFLICT (person) DO UPDATE SET revision = revision + 1",
+            params![person],
+        )?;
+        let book = book_of(&transaction, person)?;
+        transaction.commit()?;
+        Ok(Some((book, true)))
     }
 
     pub fn sports_item(&self, rating_key: &str) -> rusqlite::Result<Option<SportsItem>> {
@@ -604,6 +680,40 @@ mod tests {
         store.save_sports_event("card:ufc:2026-12-12:ufc 335", "{}").unwrap();
         store.save_summary("1", "h", "m", 1, &Summary { text: "t".into(), grounded: true }).unwrap();
         assert_eq!(store.tallies().unwrap(), Tallies { summaries: 1, events: 1, cards: 2 });
+    }
+
+    #[test]
+    fn choices_are_kept_per_person_and_numbered_by_change() {
+        let store = Store::in_memory().unwrap();
+        let sent = |value: Option<&str>, changed| Choices::from([("cover.scores".to_string(), Choice { value: value.map(String::from), changed })]);
+        assert_eq!(store.choices("a").unwrap(), Book::default());
+        let (book, changed) = store.merge_choices("a", sent(Some("always"), 100), 1000).unwrap().unwrap();
+        assert!(changed && book.revision == 1 && book.choices == sent(Some("always"), 100));
+        let (book, changed) = store.merge_choices("a", sent(Some("shown"), 50), 1000).unwrap().unwrap();
+        assert!(!changed && book.revision == 1 && book.choices == sent(Some("always"), 100));
+        let (book, _) = store.merge_choices("a", sent(None, 200), 1000).unwrap().unwrap();
+        assert!(book.revision == 2 && book.choices == sent(None, 200));
+        assert_eq!(store.choices("b").unwrap(), Book::default());
+        assert_eq!(store.choices_revision("a").unwrap(), 2);
+    }
+
+    #[test]
+    fn nobody_keeps_more_choices_than_the_most() {
+        let store = Store::in_memory().unwrap();
+        let many = |from: usize, count: usize| -> Choices {
+            (from..from + count).map(|index| (format!("cover.title/s/{index}"), Choice { value: Some("open".into()), changed: 1 })).collect()
+        };
+        assert!(store.merge_choices("a", many(0, MOST_CHOICES), 10).unwrap().is_some());
+        assert!(store.merge_choices("a", many(MOST_CHOICES, 1), 10).unwrap().is_none());
+        assert_eq!(store.choices("a").unwrap().choices.len(), MOST_CHOICES);
+    }
+
+    #[test]
+    fn a_person_is_remembered_by_their_token() {
+        let store = Store::in_memory().unwrap();
+        assert_eq!(store.person_for("token").unwrap(), None);
+        store.remember_person("token", "account:1").unwrap();
+        assert_eq!(store.person_for("token").unwrap(), Some("account:1".into()));
     }
 
     #[test]

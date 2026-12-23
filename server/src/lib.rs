@@ -2,6 +2,7 @@
 
 pub mod api;
 pub mod brain;
+pub mod choices;
 pub mod claim;
 pub mod config;
 pub mod converse;

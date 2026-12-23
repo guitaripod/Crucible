@@ -93,6 +93,17 @@ impl Home {
         account
     }
 
+    /// The plex.tv account behind a Plex token, or none when plex.tv answered that the token is no account's: Plex gives
+    /// someone a server is shared with a token for that server alone. An error when plex.tv could not be asked.
+    pub async fn account(&self, token: &str) -> Result<Option<String>, PlexTvError> {
+        match self.plextv.account(token).await {
+            Ok(account) if account.uuid.is_empty() => Err(PlexTvError::Decode("an account without an id".into())),
+            Ok(account) => Ok(Some(account.uuid)),
+            Err(PlexTvError::Status(401 | 403 | 404 | 422)) => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+
     fn accounts(&self) -> std::sync::MutexGuard<'_, HashMap<String, Looked>> {
         self.accounts.lock().unwrap_or_else(PoisonError::into_inner)
     }

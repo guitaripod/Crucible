@@ -15,6 +15,7 @@ use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
+use crate::choices::{self, Bell, Choices};
 use crate::config::{Config, Policy};
 use crate::home::Home;
 use crate::jobs::{Jobs, State as JobState};
@@ -46,6 +47,7 @@ pub struct AppState {
     pub subtitler: Option<Arc<Subtitler>>,
     pub torrents: Arc<crate::torrents::TorrentLink>,
     pub started: i64,
+    bell: Bell,
     accepted: Mutex<HashMap<String, Instant>>,
 }
 
@@ -72,6 +74,7 @@ impl AppState {
             subtitler: None,
             torrents: Arc::new(crate::torrents::TorrentLink::new(None, None)),
             started: crate::store::now(),
+            bell: Bell::default(),
             accepted: Mutex::new(HashMap::new()),
         }
     }
@@ -136,6 +139,7 @@ pub fn router(state: Shared) -> Router {
         .route("/overview", get(overview))
         .route("/segments/{rating_key}", get(segments_for))
         .route("/arrivals", post(arrivals))
+        .route("/choices", get(read_choices).put(keep_choices))
         .route("/recaps", post(start_recap))
         .route("/recaps/{id}", get(collect))
         .route("/questions", post(start_question))
@@ -244,6 +248,7 @@ async fn hello(State(state): State<Shared>) -> Json<Value> {
         "subtitles": state.subtitler.is_some(),
         "sportsVersion": 4,
         "arrivals": !state.torrents.is_off(),
+        "choices": true,
         "plexMachineIdentifier": state.config.machine_identifier,
         "addresses": crate::net::reachable_addresses().into_iter().map(|ip| crate::net::host_port(ip, state.config.port)).collect::<Vec<_>>(),
     }))
@@ -421,6 +426,70 @@ async fn arrivals(State(state): State<Shared>, headers: HeaderMap, Json(ask): Js
     let found: serde_json::Map<String, Value> =
         ask.titles.iter().filter_map(|wanted| crate::torrents::arrival(wanted, &list).map(|arrival| (wanted.id.clone(), json!(arrival)))).collect();
     Ok(Json(json!({"arrivals": found})))
+}
+
+fn database(error: rusqlite::Error) -> ApiError {
+    ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "database", error.to_string())
+}
+
+/// The name the caller's choices are kept under, the same on all of their devices. A token nobody has asked plex.tv about
+/// is asked about once and then remembered; while plex.tv cannot say, nobody is guessed, so choices never land under two
+/// names.
+async fn chooser(state: &AppState, headers: &HeaderMap) -> Result<String, ApiError> {
+    let caller = caller(state, headers).await?;
+    if let Some(person) = state.store.person_for(&caller.plex_token).map_err(database)? {
+        return Ok(person);
+    }
+    let account = state.home.account(&caller.plex_token).await.map_err(|error| {
+        tracing::warn!(%error, "could not ask plex.tv whose choices these are");
+        ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "person_unknown", "Crucible Server could not ask plex.tv who you are.").hint("Try again in a minute.")
+    })?;
+    let person = choices::person(account.as_deref(), &caller.plex_token);
+    state.store.remember_person(&caller.plex_token, &person).map_err(database)?;
+    Ok(person)
+}
+
+#[derive(Deserialize)]
+struct ChoicesAsk {
+    /// The revision the device already has: with it and `wait`, the answer waits until there is a later one.
+    since: Option<i64>,
+    wait: Option<u64>,
+}
+
+/// The caller's choices, at once or as soon as another of their devices changes one.
+async fn read_choices(State(state): State<Shared>, headers: HeaderMap, Query(ask): Query<ChoicesAsk>) -> Result<Json<Value>, ApiError> {
+    let person = chooser(&state, &headers).await?;
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(ask.wait.unwrap_or(0)).min(MAX_WAIT);
+    let bell = state.bell.of(&person);
+    loop {
+        let rung = bell.notified();
+        if ask.since != Some(state.store.choices_revision(&person).map_err(database)?) || tokio::time::timeout_at(deadline, rung).await.is_err() {
+            return Ok(Json(json!(state.store.choices(&person).map_err(database)?)));
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct ChoicesSent {
+    choices: Choices,
+}
+
+/// Takes the choices a device made that are later than the kept ones, answers with everything kept, and wakes the
+/// person's other devices.
+async fn keep_choices(State(state): State<Shared>, headers: HeaderMap, Json(sent): Json<ChoicesSent>) -> Result<Json<Value>, ApiError> {
+    let person = chooser(&state, &headers).await?;
+    if let Some((name, _)) = sent.choices.iter().find(|(name, choice)| !choices::is_sound(name, choice)) {
+        let name: String = name.chars().filter(|c| !c.is_control()).take(40).collect();
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "bad_choice", format!("Crucible Server cannot keep the choice {name}.")));
+    }
+    let now_ms = crate::store::now() * 1000 + 999;
+    let (book, changed) = state.store.merge_choices(&person, sent.choices, now_ms).map_err(database)?.ok_or_else(|| {
+        ApiError::new(StatusCode::PAYLOAD_TOO_LARGE, "too_many_choices", format!("Crucible Server keeps at most {} choices a person.", choices::MOST_CHOICES))
+    })?;
+    if changed {
+        state.bell.of(&person).notify_waiters();
+    }
+    Ok(Json(json!(book)))
 }
 
 /// Where ffmpeg reads the item's file: on this machine when the path resolves here, else through Plex.
