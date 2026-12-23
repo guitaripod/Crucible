@@ -68,6 +68,8 @@ final class PlayerCoordinator: NSObject {
     private var skipToast: SkipToastView?
     private var advanceIndicator: AdvanceIndicator?
     var isInPiP = false
+    /// The end of playback under way once the player has closed, which a title about to start waits for.
+    private var ending: Task<Void, Never>?
     var pipRestoreInProgress = false
     weak var presentingVC: UIViewController?
     private weak var windowScene: UIWindowScene?
@@ -731,6 +733,7 @@ final class PlayerCoordinator: NSObject {
         advanceTask?.cancel()
         advanceTask = Task { [weak self] in
             guard let self else { return }
+            noteLeft()
             await previous.stop(keepsLastFrame: true)
             guard !Task.isCancelled, !isFinishing else { return await abandonAdvance() }
             let nextSession = Self.makeSession(api: api, request: next)
@@ -823,16 +826,38 @@ final class PlayerCoordinator: NSObject {
         await dismissPlayer()
     }
 
+    /// Closes the player at once, to screens that already show where the viewer left off (`PlaybackSession.noteLeft`), and
+    /// returns once the server has heard of it, which nobody but a title about to start waits for.
     func dismissPlayer() async {
-        guard !isFinishing else { return }
+        guard !isFinishing else {
+            await ending?.value
+            return
+        }
         isFinishing = true
         advanceTask?.cancel()
         advanceTask = nil
-        let shown: UIViewController? = screen ?? playerVC
-        let wasDocked = isDocked
-        await cleanup()
-        guard !wasDocked else { return }
-        (shown?.presentingViewController ?? shown)?.dismiss(animated: true)
+        session.player?.pause()
+        noteLeft()
+        if !isDocked {
+            let shown: UIViewController? = screen ?? playerVC
+            (shown?.presentingViewController ?? shown)?.dismiss(animated: true)
+        }
+        await end()
+    }
+
+    /// Tells the screens under the player where the viewer leaves the title playing now, and lets the one it was opened from
+    /// follow them while it is still covered.
+    func noteLeft() {
+        let covers = coversScreens
+        session.noteLeft(landsCursor: covers)
+        guard covers else { return }
+        (presentingVC as? any PlaybackOrigin)?.playerMovedOn(self)
+    }
+
+    /// Whether the player is over the screens it was opened from, so the viewer comes back to them when it goes. A player in
+    /// the bar, or one left in Picture in Picture after its full screen closed, covers nothing.
+    var coversScreens: Bool {
+        !isDocked && (screen ?? playerVC)?.presentingViewController != nil
     }
 
     func removeUpNextOverlay() {
@@ -848,14 +873,21 @@ final class PlayerCoordinator: NSObject {
     func finishAfterDismissal() async {
         guard !isFinishing else { return }
         isFinishing = true
-        removeUpNextOverlay()
+        session.noteLeft()
         let candidate: UIViewController? = screen ?? playerVC
-        let presenter = candidate?.presentingViewController
-        await cleanup()
-        presenter?.dismiss(animated: true)
+        candidate?.presentingViewController?.dismiss(animated: true)
+        await end()
     }
 
-    private func cleanup() async {
+    /// Takes the controls down now and ends the playback behind them.
+    private func end() async {
+        tearDown()
+        let ending = Task { await stopPlayback() }
+        self.ending = ending
+        await ending.value
+    }
+
+    private func tearDown() {
         isDocked = false
         dock?.release(self)
         removeUpNextOverlay()
@@ -884,9 +916,13 @@ final class PlayerCoordinator: NSObject {
         foregroundObserver = nil
         suspensionObservers.forEach { NotificationCenter.default.removeObserver($0) }
         suspensionObservers.removeAll()
+    }
 
-        let finalPosition = await session.stop()
-        playerVC?.player = nil
+    /// Stops the session and reports where it ended. The last frame stays on the player until the player has left the screen.
+    private func stopPlayback() async {
+        let player = session.player
+        let finalPosition = await session.stop(keepsLastFrame: true)
+        Self.release(player, from: playerVC)
 
         if request.offline != nil, let finalPosition {
             DownloadManager.shared.recordOfflineProgress(
@@ -909,10 +945,28 @@ final class PlayerCoordinator: NSObject {
         }
     }
 
+    /// Empties `player` once `screen` has gone, so the picture does not turn black on its way out.
+    private static func release(_ player: AVPlayer?, from screen: AVPlayerViewController?) {
+        Task {
+            for _ in 0..<40 where screen?.viewIfLoaded?.window != nil {
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+            screen?.player = nil
+            player?.replaceCurrentItem(with: nil)
+        }
+    }
+
     /// The main screen of the window this player plays in, whose title follows what it shows.
     private var windowTabBar: TabBarController? {
         dock?.tabBarController ?? presentingVC?.tabBarController as? TabBarController
     }
+}
+
+/// A screen the player opens over that moves on with the viewer: an episode's page follows them to the next one.
+@MainActor
+protocol PlaybackOrigin: UIViewController {
+    /// The viewer left a title of the player covering this screen, for the next one or for good (`RecentPlayback` has it).
+    func playerMovedOn(_ coordinator: PlayerCoordinator)
 }
 
 /// The system player, which says when its window has been given a new shape: a phone folded open while something plays hands the

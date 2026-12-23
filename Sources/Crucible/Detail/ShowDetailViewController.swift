@@ -64,6 +64,9 @@ final class ShowDetailViewController: UICollectionViewController {
     var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
     private var downloadObserver: UUID?
     var serverState: ServerStateFollower?
+    var playback: PlaybackFollower?
+    /// The episode the viewer is brought back to, pointed out once the page is on screen.
+    var landedEpisode: String?
     private var pendingFullReconfigure = false
     private var isOverviewExpanded = false
     var showsSkipped = false
@@ -105,6 +108,7 @@ final class ShowDetailViewController: UICollectionViewController {
         configureMultiSelect()
         updateBarButtons()
         followServerState()
+        followPlayback()
         configureRelated()
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (controller: ShowDetailViewController, _: UITraitCollection) in
             controller.reconfigure(controller.dataSource.snapshot().itemIdentifiers)
@@ -115,6 +119,7 @@ final class ShowDetailViewController: UICollectionViewController {
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         MidgarSignals.noteScreen("show")
+        pointOutLanding()
     }
 
     private func configureMultiSelect() {
@@ -147,6 +152,7 @@ final class ShowDetailViewController: UICollectionViewController {
                 self?.handleDownloadEvent(event)
             }
         }
+        guard playback?.settle() != false || model == nil else { return }
         loadData()
     }
 
@@ -350,6 +356,7 @@ final class ShowDetailViewController: UICollectionViewController {
             guard let self, let model = self.model else { return }
             let episode = model.episodes.first { $0.id == item.id } ?? item
             cell.contentConfiguration = self.episodeConfiguration(episode, model: model)
+            cell.accessibilityIdentifier = "detail.episode.\(episode.id)"
             cell.accessories = self.collectionView.isEditing ? [.multiselect(displayed: .whenEditing)] : []
             cell.hoverStyle = UIHoverStyle(effect: .highlight, shape: .rect(cornerRadius: Theme.Radius.s, cornerCurve: .continuous))
             cell.configurationUpdateHandler = { cell, state in
@@ -661,7 +668,20 @@ final class ShowDetailViewController: UICollectionViewController {
     func applySnapshot(animated: Bool = false) async {
         guard let model else { return }
         if playerCoordinator == nil, viewIfLoaded?.window != nil, let episode = model.upNext?.episode { InstantStart.warm(api: api, item: episode, intent: .poised) }
+        await dataSource.apply(pageSnapshot(of: model), animatingDifferences: animated)
+        await dataSource.apply(redrawn(dataSource.snapshot()), animatingDifferences: false)
+        refreshChrome(model)
+    }
 
+    /// Draws the page as `model` has it now, before this returns, for a page that has to be right when it is uncovered.
+    func applyAtOnce() {
+        guard let model else { return }
+        dataSource.apply(pageSnapshot(of: model), animatingDifferences: false)
+        dataSource.apply(redrawn(dataSource.snapshot()), animatingDifferences: false)
+        refreshChrome(model)
+    }
+
+    private func pageSnapshot(of model: ShowDetailModel) -> NSDiffableDataSourceSnapshot<Section, Item> {
         var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
         snapshot.appendSections([.hero, .actions])
         snapshot.appendItems([.hero], toSection: .hero)
@@ -715,19 +735,22 @@ final class ShowDetailViewController: UICollectionViewController {
             snapshot.appendItems(related, toSection: .related)
         }
 
-        await dataSource.apply(snapshot, animatingDifferences: animated)
+        return snapshot
+    }
 
-        var refreshed = dataSource.snapshot()
-        let dynamic = refreshed.itemIdentifiers.filter { item in
+    /// `snapshot` with everything drawn again that shows the show's progress, which its identifiers do not carry.
+    private func redrawn(_ snapshot: NSDiffableDataSourceSnapshot<Section, Item>) -> NSDiffableDataSourceSnapshot<Section, Item> {
+        var refreshed = snapshot
+        refreshed.reconfigureItems(refreshed.itemIdentifiers.filter { item in
             switch item {
             case .hero, .actions, .offer, .overview, .essentials, .seasonBar, .episode, .missing: return true
             case .related, .discoveryRelated, .community, .serverInvite: return false
             }
-        }
-        if !dynamic.isEmpty {
-            refreshed.reconfigureItems(dynamic)
-            await dataSource.apply(refreshed, animatingDifferences: false)
-        }
+        })
+        return refreshed
+    }
+
+    private func refreshChrome(_ model: ShowDetailModel) {
         hero.chrome.setPlay(label: model.primaryAccessibilityLabel, available: model.isPrimaryEnabled)
         footPlayItem.title = model.primaryTitle
         footPlayItem.isEnabled = model.isPrimaryEnabled
@@ -745,6 +768,11 @@ final class ShowDetailViewController: UICollectionViewController {
         seasonTask?.cancel()
         if let missing = current.gaps.season(id: key) {
             openMissingSeason(missing, key: key)
+            return
+        }
+        if let known = current.knownEpisodes(inSeason: key) {
+            model = model?.replacingEpisodes(known)
+            applyAtOnce()
             return
         }
         seasonTask = Task { [weak self] in

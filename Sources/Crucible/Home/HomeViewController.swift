@@ -67,6 +67,7 @@ final class HomeViewController: UICollectionViewController {
     var isShowingSkeleton = false
     private var skipNextAppearanceLoad = false
     var playerCoordinator: PlayerCoordinator?
+    private var playback: PlaybackFollower?
     private var pointerRest: PointerRest?
     let leadRest = RestWatch { InstantStart.cool($0) }
     /// Whether the title Home leads with has been made ready since Home last appeared (`warmLead`).
@@ -185,6 +186,7 @@ final class HomeViewController: UICollectionViewController {
         }
         asks = rateFeed.current()
         followServerState()
+        followPlayback()
 
         if let preloaded {
             self.preloaded = nil
@@ -205,9 +207,10 @@ final class HomeViewController: UICollectionViewController {
         loadTopTen(force: false)
         _ = serverState?.takeStale()
         hasWarmedLead = false
+        let asksServer = playback?.settle() != false
         if skipNextAppearanceLoad {
             skipNextAppearanceLoad = false
-        } else {
+        } else if asksServer {
             loadData()
         }
     }
@@ -239,6 +242,18 @@ final class HomeViewController: UICollectionViewController {
         }, refresh: { [weak self] in
             self?.loadData()
             self?.loadWeek()
+        })
+    }
+
+    /// Continue Watching and Up Next move on past what the viewer just watched before the player has left the screen, and the
+    /// server is read again once it has heard of it.
+    private func followPlayback() {
+        playback = PlaybackFollower(isOnScreen: { [weak self] in
+            self?.isUncovered ?? false
+        }, catchUp: { [weak self] news in
+            guard let self, !news.titles.isEmpty, !isShowingSkeleton, !feed.isEmpty else { return }
+            feed.apply(left: news.titles)
+            presentLoadedContent(animated: false)
         })
     }
 

@@ -31,6 +31,7 @@ extension PlayerCoordinator {
         MainActor.assumeIsolated {
             let wasPlaying = (session.player?.rate ?? 0) > 0
             let swipedDown = coordinator.initiallyInteractive
+            noteFullScreenEnding(swipedDown: swipedDown)
             MidgarLog.notice("Player full screen ending swipedDown=\(swipedDown) playing=\(wasPlaying)", category: .playback)
             if !isInPiP, swipedDown {
                 coordinator.notifyWhenInteractionChanges { [weak self] context in
@@ -50,6 +51,23 @@ extension PlayerCoordinator {
                 }
             }
         }
+    }
+
+    /// Tells the screens under the player where it is before they are uncovered: the title it was closed on, or the one it
+    /// plays on with in the bar or in Picture in Picture.
+    private func noteFullScreenEnding(swipedDown: Bool) {
+        guard !isFinishing, !isDocked, !isChangingPresentation else { return }
+        if isInPiP || (swipedDown && canMinimize) {
+            noteShrank()
+        } else if !swipedDown {
+            noteLeft()
+        }
+    }
+
+    /// Brings the screens under the player to the title it plays on with.
+    private func noteShrank() {
+        session.noteShrank()
+        (presentingVC as? any PlaybackOrigin)?.playerMovedOn(self)
     }
 
     /// The bar a swipe's own reveal was bringing up has to go when the swipe changed its mind, or it would be left over a player
@@ -91,6 +109,7 @@ extension PlayerCoordinator {
         let shown = screen ?? playerVC
         let wasPlaying = player.rate > 0
         Haptics.light()
+        noteShrank()
         isDocked = true
         dock?.dock(self, player: player)
         stopDeckClock()

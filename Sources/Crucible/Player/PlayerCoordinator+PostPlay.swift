@@ -43,16 +43,13 @@ extension PlayerCoordinator {
         return true
     }
 
-    /// A movie plays in this player, as the next episode would; a show opens its screen once the player has closed.
+    /// A movie plays in this player, as the next episode would; a show opens its screen, which the player closes onto.
     private func playSuggestion(_ item: PlexMetadata) {
         viewerActed()
         guard item.mediaType == "movie" else {
             let navigation = Self.navigation(under: presentingVC ?? dock?.tabBarController)
-            let screen = DetailRouter.viewController(for: .related(item), api: api)
-            Task {
-                await dismissPlayer()
-                navigation?.pushViewController(screen, animated: true)
-            }
+            navigation?.pushViewController(DetailRouter.viewController(for: .related(item), api: api), animated: false)
+            close()
             return
         }
         removePostPlay()
@@ -66,10 +63,9 @@ extension PlayerCoordinator {
     /// Closes the player and, once it has gone, opens the card for what just ended over the screen it was opened from.
     private func shareCard(_ origin: WatchCardOrigin) {
         viewerActed()
-        let host = presentingVC
-        Task { [api] in
-            await dismissPlayer()
-            guard let host else { return }
+        close()
+        Task { [api, weak self] in
+            guard let host = self?.presentingVC else { return }
             for _ in 0..<40 where host.presentedViewController != nil {
                 try? await Task.sleep(for: .milliseconds(50))
             }

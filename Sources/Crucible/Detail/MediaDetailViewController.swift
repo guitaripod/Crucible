@@ -71,6 +71,7 @@ final class MediaDetailViewController: UICollectionViewController {
     private lazy var mediaDrag = MediaDragSource { [weak self] indexPath in self?.related(at: indexPath) }
     private var downloadObserver: UUID?
     var serverState: ServerStateFollower?
+    var playback: PlaybackFollower?
     private var isOverviewExpanded = false
     private var lastLayoutWidth: CGFloat = 0
     var loadedFromServer = false
@@ -141,6 +142,12 @@ final class MediaDetailViewController: UICollectionViewController {
         super.init(collectionViewLayout: UICollectionViewLayout())
     }
 
+    /// The page of an episode the viewer reached in the player, opened on what is known of it so it is there at once.
+    convenience init(api: APIClient, reached episode: PlexMetadata, showRatingKey: String?) {
+        self.init(api: api, ratingKey: episode.id, mediaType: episode.mediaType, showRatingKey: showRatingKey, seasonRatingKey: episode.parentRatingKey)
+        model = MovieDetailModel(item: episode, showRatingKey: showRatingKey, seasonRatingKey: episode.parentRatingKey)
+    }
+
     /// A Discover title's page, shown through the same layout as a server title's: it keeps Trakt's words, scores, cast,
     /// community and related titles, while the synthetic rating key is never sent to the server.
     init(api: APIClient, discovery: DiscoveryItem) {
@@ -180,7 +187,9 @@ final class MediaDetailViewController: UICollectionViewController {
         VerticalBar.observe(self) { (controller: MediaDetailViewController) in controller.updateBarChrome() }
         if discovery == nil {
             followServerState()
+            followPlayback()
             configureRelated()
+            if let model { showKnown(model) }
         } else {
             observeDiscoveryChanges()
         }
@@ -202,6 +211,7 @@ final class MediaDetailViewController: UICollectionViewController {
                 self?.handleDownloadEvent(event)
             }
         }
+        guard playback?.settle() != false || !loadedFromServer else { return }
         loadData()
     }
 
@@ -575,12 +585,7 @@ final class MediaDetailViewController: UICollectionViewController {
                 Task { await self.applySnapshot(animated: true) }
             }
         }
-        title = model.item.title
-        hero.chrome.setTitle(model.item.title)
-        (tabBarController as? TabBarController)?.updateWindowTitle()
-        hero.chrome.setPlay(label: model.playAccessibilityLabel, available: true)
-        footPlayItem.title = model.playTitle
-        updateBarChrome()
+        showHeadline(model)
         let remembered = model.isEpisode ? ShowTrackMemory.languages(forShow: model.showKey, server: ServerBootstrap.savedMachineIdentifier) : nil
         let tracks = model.reconciledTracks(
             audioId: selectedAudioTrackId,
@@ -592,16 +597,39 @@ final class MediaDetailViewController: UICollectionViewController {
         selectedAudioTrackId = tracks.audioId
         selectedSubtitleId = tracks.subtitleId
         selectDownloadedSubtitle(in: model)
+        showArtwork(model)
+        seedRelated(model)
+        await applySnapshot()
+        revealLoadedPage()
+        warmPlay()
+    }
+
+    /// Draws a title before the server was asked for it, or where the viewer has just left it, before this returns.
+    func showKnown(_ model: MovieDetailModel) {
+        self.model = model
+        showHeadline(model)
+        showArtwork(model)
+        dataSource.apply(pageSnapshot(of: model), animatingDifferences: false)
+        dataSource.apply(redrawn(dataSource.snapshot()), animatingDifferences: false)
+        hero.scrolled(collectionView)
+    }
+
+    private func showHeadline(_ model: MovieDetailModel) {
+        title = model.item.title
+        hero.chrome.setTitle(model.item.title)
+        (tabBarController as? TabBarController)?.updateWindowTitle()
+        hero.chrome.setPlay(label: model.playAccessibilityLabel, available: true)
+        footPlayItem.title = model.playTitle
+        updateBarChrome()
+    }
+
+    private func showArtwork(_ model: MovieDetailModel) {
         let artwork = model.heroArtwork
         hero.backdrop.loadImage(
             path: artwork.path,
             isBackdrop: artwork.isBackdrop,
             offlineRatingKey: DownloadManager.shared.item(for: ratingKey) != nil ? ratingKey : nil
         )
-        seedRelated(model)
-        await applySnapshot()
-        revealLoadedPage()
-        warmPlay()
     }
 
     /// Starts fetching Trakt's scores alongside the page, when Trakt is connected and none are cached.
@@ -649,6 +677,12 @@ final class MediaDetailViewController: UICollectionViewController {
             return
         }
         guard let model else { return }
+        await dataSource.apply(pageSnapshot(of: model), animatingDifferences: animated)
+        await dataSource.apply(redrawn(dataSource.snapshot()), animatingDifferences: false)
+        hero.scrolled(collectionView)
+    }
+
+    private func pageSnapshot(of model: MovieDetailModel) -> NSDiffableDataSourceSnapshot<Section, Item> {
         var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
 
         snapshot.appendSections([.hero, .actions])
@@ -704,16 +738,14 @@ final class MediaDetailViewController: UICollectionViewController {
             snapshot.appendItems(relatedItems, toSection: .related)
         }
 
-        await dataSource.apply(snapshot, animatingDifferences: animated)
+        return snapshot
+    }
 
-        var refreshed = dataSource.snapshot()
-        let dynamic: [Item] = [.hero, .actions, .progress, .links, .tracks, .overview, .genres]
-            .filter { refreshed.indexOfItem($0) != nil }
-        if !dynamic.isEmpty {
-            refreshed.reconfigureItems(dynamic)
-            await dataSource.apply(refreshed, animatingDifferences: false)
-        }
-        hero.scrolled(collectionView)
+    /// `snapshot` with everything drawn again that the title's own model fills in, which its identifiers do not carry.
+    private func redrawn(_ snapshot: NSDiffableDataSourceSnapshot<Section, Item>) -> NSDiffableDataSourceSnapshot<Section, Item> {
+        var refreshed = snapshot
+        refreshed.reconfigureItems([.hero, .actions, .progress, .links, .tracks, .overview, .genres].filter { refreshed.indexOfItem($0) != nil })
+        return refreshed
     }
 
     /// The fight card of a researched sports event: where it is held, then each part of the card under its heading, the
