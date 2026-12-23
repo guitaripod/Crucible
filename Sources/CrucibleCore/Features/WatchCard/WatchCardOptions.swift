@@ -53,6 +53,8 @@ package struct WatchCardOptions: Equatable, Sendable {
     package var showsScores: Bool
     package var showsWatched: Bool
     package var showsDetails: Bool
+    /// Whether a link to the title's page goes out with the picture.
+    package var sendsLink: Bool
 
     package init(
         format: WatchCardFormat = .card,
@@ -60,7 +62,8 @@ package struct WatchCardOptions: Equatable, Sendable {
         showsRating: Bool = true,
         showsScores: Bool = true,
         showsWatched: Bool = true,
-        showsDetails: Bool = true
+        showsDetails: Bool = true,
+        sendsLink: Bool = true
     ) {
         self.format = format
         self.style = style
@@ -68,6 +71,7 @@ package struct WatchCardOptions: Equatable, Sendable {
         self.showsScores = showsScores
         self.showsWatched = showsWatched
         self.showsDetails = showsDetails
+        self.sendsLink = sendsLink
     }
 
     package static func saved(in defaults: UserDefaults = .standard) -> WatchCardOptions {
@@ -79,7 +83,8 @@ package struct WatchCardOptions: Equatable, Sendable {
             showsRating: stored["rating"] as? Bool ?? fallback.showsRating,
             showsScores: stored["scores"] as? Bool ?? fallback.showsScores,
             showsWatched: stored["watched"] as? Bool ?? fallback.showsWatched,
-            showsDetails: stored["details"] as? Bool ?? fallback.showsDetails
+            showsDetails: stored["details"] as? Bool ?? fallback.showsDetails,
+            sendsLink: stored["link"] as? Bool ?? fallback.sendsLink
         )
     }
 
@@ -91,6 +96,7 @@ package struct WatchCardOptions: Equatable, Sendable {
             "scores": showsScores,
             "watched": showsWatched,
             "details": showsDetails,
+            "link": sendsLink,
         ], forKey: Self.storageKey)
     }
 }

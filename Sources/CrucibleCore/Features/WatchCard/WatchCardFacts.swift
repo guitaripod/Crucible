@@ -60,6 +60,10 @@ package struct WatchCardFacts: Equatable, Sendable {
     package let scores: [DetailRating]
     package let servedRating: UserRating?
     package let watched: [String]
+    /// How many days a finished season or show took, when that was few enough to say.
+    package let bingeDays: Int?
+    /// How many times a movie or an episode was watched, when more than once.
+    package let timesSeen: Int?
     package let progress: Progress?
     package let posterPath: String?
     package let backdropPath: String?
@@ -83,6 +87,8 @@ package struct WatchCardFacts: Equatable, Sendable {
             facts = Self.capped([item.year.map(String.init), DetailFormat.runtime(item.durationSecs), item.contentRating])
             credit = WatchCardCopy.directed(by: item.Director)
             watched = Self.watched(single: item, calendar: calendar, locale: locale)
+            timesSeen = Self.timesSeen(item)
+            bingeDays = nil
             progress = nil
             posterPath = item.thumb
             backdropPath = item.art ?? item.thumb
@@ -96,6 +102,8 @@ package struct WatchCardFacts: Equatable, Sendable {
             facts = Self.capped([aired, DetailFormat.runtime(item.durationSecs), item.contentRating ?? show?.contentRating])
             credit = WatchCardCopy.directed(by: item.Director)
             watched = Self.watched(single: item, calendar: calendar, locale: locale)
+            timesSeen = Self.timesSeen(item)
+            bingeDays = nil
             progress = nil
             posterPath = item.thumb
             backdropPath = item.thumb ?? item.art ?? item.grandparentArt ?? show?.art
@@ -114,7 +122,9 @@ package struct WatchCardFacts: Equatable, Sendable {
             ])
             credit = nil
             progress = Self.seasonProgress(item: item, episodes: episodes)
-            watched = Self.watched(span: episodes, finished: progress?.isComplete ?? false, calendar: calendar, locale: locale)
+            bingeDays = progress?.isComplete == true ? Self.bingeDays(episodes, calendar: calendar) : nil
+            timesSeen = nil
+            watched = Self.watched(span: episodes, bingeDays: bingeDays, calendar: calendar, locale: locale)
             posterPath = item.thumb ?? item.parentThumb ?? show?.thumb
             backdropPath = item.art ?? show?.art ?? item.thumb
             shareTitle = "\(showTitle) · \(seasonTitle)"
@@ -133,7 +143,9 @@ package struct WatchCardFacts: Equatable, Sendable {
                 Self.totalRuntime(episodes),
             ])
             credit = nil
-            watched = Self.watched(span: episodes, finished: complete, calendar: calendar, locale: locale)
+            bingeDays = complete ? Self.bingeDays(episodes, calendar: calendar) : nil
+            timesSeen = nil
+            watched = Self.watched(span: episodes, bingeDays: bingeDays, calendar: calendar, locale: locale)
             progress = Self.showProgress(item: item, seasons: seasons)
             posterPath = item.thumb
             backdropPath = item.art ?? item.thumb
@@ -151,6 +163,17 @@ package struct WatchCardFacts: Equatable, Sendable {
         if let take = WatchCardTake.clean(take) { parts.append(take) }
         parts.append(contentsOf: watched)
         return parts.joined(separator: ", ")
+    }
+
+    /// What the card says that its link can say too: the stars and the watching only when the card shows them.
+    package func sharedTake(rating: UserRating?, options: WatchCardOptions, words: String?) -> SharedTake? {
+        SharedTake(
+            rating: options.showsRating ? rating : nil,
+            watched: options.showsWatched ? progress.flatMap { SharedTake.Watched(seen: $0.watched, total: $0.total) } : nil,
+            days: options.showsWatched ? bingeDays : nil,
+            times: options.showsWatched ? timesSeen : nil,
+            note: words
+        )
     }
 
     private static func capped(_ values: [String?]) -> [String] {
@@ -222,24 +245,38 @@ package struct WatchCardFacts: Equatable, Sendable {
         guard let viewed = item.lastViewedAt, viewed > 0 else { return [] }
         let date = Date(timeIntervalSince1970: TimeInterval(viewed))
         var lines = [WatchCardCopy.watched(on: WatchCardDates.day(date, calendar: calendar, locale: locale))]
-        if let count = item.viewCount, count > 1 { lines.append(WatchCardCopy.seen(times: count)) }
+        if let count = timesSeen(item) { lines.append(WatchCardCopy.seen(times: count)) }
         return lines
     }
 
-    /// The days a season or show was watched across, and, once it is finished, how fast when that took two weeks at
-    /// most. Plex keeps only the last time an episode was watched, so an episode watched again later would stretch the
-    /// span to the rewatch: those are left out while any episode was watched just once.
-    private static func watched(span episodes: [PlexMetadata], finished: Bool, calendar: Calendar, locale: Locale) -> [String] {
+    private static func timesSeen(_ item: PlexMetadata) -> Int? {
+        guard (item.lastViewedAt ?? 0) > 0, let count = item.viewCount, count > 1 else { return nil }
+        return count
+    }
+
+    /// When the episodes were watched. Plex keeps only the last time an episode was watched, so an episode watched again
+    /// later would stretch the span to the rewatch: those are left out while any episode was watched just once.
+    private static func watchedDates(_ episodes: [PlexMetadata]) -> [Date] {
         let viewed = episodes.filter { ($0.lastViewedAt ?? 0) > 0 }
         let once = viewed.filter { ($0.viewCount ?? 0) <= 1 }
-        let dates = (once.isEmpty ? viewed : once).compactMap { $0.lastViewedAt.map { Date(timeIntervalSince1970: TimeInterval($0)) } }
-        guard let first = dates.min(), let last = dates.max() else { return [] }
+        return (once.isEmpty ? viewed : once).compactMap { $0.lastViewedAt.map { Date(timeIntervalSince1970: TimeInterval($0)) } }
+    }
+
+    /// How many days a finished season or show was watched in, when that took two weeks at most.
+    private static func bingeDays(_ episodes: [PlexMetadata], calendar: Calendar) -> Int? {
+        let dates = watchedDates(episodes)
+        guard dates.count >= WatchCardDates.bingeMinimum, let first = dates.min(), let last = dates.max() else { return nil }
         let days = WatchCardDates.daysSpanned(from: first, to: last, calendar: calendar)
+        return days <= WatchCardDates.bingeDays ? days : nil
+    }
+
+    /// The days a season or show was watched across, and how fast when it was a binge.
+    private static func watched(span episodes: [PlexMetadata], bingeDays: Int?, calendar: Calendar, locale: Locale) -> [String] {
+        let dates = watchedDates(episodes)
+        guard let first = dates.min(), let last = dates.max() else { return [] }
         let span = WatchCardDates.span(from: first, to: last, calendar: calendar, locale: locale)
         var lines = [calendar.isDate(first, inSameDayAs: last) ? WatchCardCopy.watched(on: span) : WatchCardCopy.watched(across: span)]
-        if finished, dates.count >= WatchCardDates.bingeMinimum, days <= WatchCardDates.bingeDays {
-            lines.append(days == 1 ? WatchCardCopy.inOneDay : WatchCardCopy.inDays(days))
-        }
+        if let bingeDays { lines.append(bingeDays == 1 ? WatchCardCopy.inOneDay : WatchCardCopy.inDays(bingeDays)) }
         return lines
     }
 

@@ -328,6 +328,35 @@ struct WatchCardTests {
         #expect(WatchCardOrigin(finished: PlaybackRequest(ratingKey: "1", mediaType: "clip", showRatingKey: nil, seasonRatingKey: nil, resumePosition: 0)) == nil)
     }
 
+    // MARK: - What the link says
+
+    @Test func theLinkSaysWhatTheCardShows() throws {
+        let season = F.item(["ratingKey": "3001", "type": "season", "title": "Season 1", "index": 1, "leafCount": 3, "viewedLeafCount": 3])
+        let episodes = [episode(1, watchedDay: 0), episode(2, watchedDay: 1), episode(3, watchedDay: 1)]
+        let result = facts(WatchCardSubject(scope: .season, item: season, show: show, episodes: episodes))
+        let rating = UserRating(halfStars: 9)
+        let everything = try #require(result.sharedTake(rating: rating, options: WatchCardOptions(), words: " Loved it "))
+        #expect(everything == SharedTake(rating: rating, watched: .init(seen: 3, total: 3), days: 2, note: "Loved it"))
+
+        let quiet = WatchCardOptions(showsRating: false, showsWatched: false)
+        #expect(result.sharedTake(rating: rating, options: quiet, words: nil) == nil)
+        #expect(result.sharedTake(rating: rating, options: quiet, words: "Hm") == SharedTake(note: "Hm"))
+    }
+
+    @Test func theLinkCountsRewatchesOfAMovieAndNoPaceForASlowOrUnfinishedSeason() {
+        let again = facts(WatchCardSubject(scope: .movie, item: movie(["viewCount": 3, "lastViewedAt": Self.start])))
+        #expect(again.timesSeen == 3)
+        #expect(again.sharedTake(rating: nil, options: WatchCardOptions(), words: nil) == SharedTake(times: 3))
+        #expect(facts(WatchCardSubject(scope: .movie, item: movie(["viewCount": 1, "lastViewedAt": Self.start]))).timesSeen == nil)
+
+        let season = F.item(["ratingKey": "3001", "type": "season", "title": "Season 1", "index": 1, "leafCount": 3, "viewedLeafCount": 3])
+        let slow = [episode(1, watchedDay: 0), episode(2, watchedDay: 20), episode(3, watchedDay: 40)]
+        #expect(facts(WatchCardSubject(scope: .season, item: season, show: show, episodes: slow)).bingeDays == nil)
+        let half = F.item(["ratingKey": "3001", "type": "season", "title": "Season 1", "index": 1, "leafCount": 10, "viewedLeafCount": 3])
+        let quick = [episode(1, watchedDay: 5), episode(2, watchedDay: 5), episode(3, watchedDay: 5)]
+        #expect(facts(WatchCardSubject(scope: .season, item: half, show: show, episodes: quick)).bingeDays == nil)
+    }
+
     // MARK: - Options, words and dates
 
     @Test func optionsSurviveASaveAndFallBackWhenMissing() {
@@ -336,7 +365,7 @@ struct WatchCardTests {
         defer { defaults.removePersistentDomain(forName: name) }
         #expect(WatchCardOptions.saved(in: defaults) == WatchCardOptions())
 
-        let chosen = WatchCardOptions(format: .story, style: .noir, showsRating: false, showsScores: false, showsWatched: true, showsDetails: false)
+        let chosen = WatchCardOptions(format: .story, style: .noir, showsRating: false, showsScores: false, showsWatched: true, showsDetails: false, sendsLink: false)
         chosen.save(in: defaults)
         #expect(WatchCardOptions.saved(in: defaults) == chosen)
 
