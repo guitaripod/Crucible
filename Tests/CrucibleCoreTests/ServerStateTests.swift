@@ -198,7 +198,7 @@ struct ServerStateTests {
 
         try await settle(until: { server.requests.contains("/:/timeline") }, timeout: .seconds(10))
         #expect(server.requestedURLs.first { $0.contains("/:/timeline") }?.contains("time=1312600") == true)
-        #expect(store.pendingReports(server: "srv").isEmpty)
+        try await settle(until: { store.pendingReports(server: "srv").isEmpty }, timeout: .seconds(10))
         try await settle(until: { heard.contains { $0.everything } }, timeout: .seconds(10))
         center.removeObserver(token)
         center.detach()
