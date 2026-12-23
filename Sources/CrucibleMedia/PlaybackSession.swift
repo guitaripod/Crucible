@@ -29,6 +29,10 @@ package final class PlaybackSession {
     private var holdsPlayingTitle = false
     /// How long a start waits to learn where the server has the title before it goes with the screen's copy.
     private static let serverStartGrace: Duration = .seconds(2)
+    /// The longest a stream waits for the stop of the title before it (`waitForStops`).
+    private static let stopGrace: Duration = .seconds(3)
+    /// How many stop reports are on their way to the server.
+    private static var stopsInFlight = 0
     package let events: AsyncStream<PlaybackEvent>
     package internal(set) var player: AVPlayer?
     package internal(set) var stream: ResolvedStream?
@@ -82,6 +86,8 @@ package final class PlaybackSession {
     var returnCheck: Task<Void, Never>?
     /// Whether another client finished the item while this player was away, which ends its reporting for good.
     var isFinishedElsewhere = false
+    /// Whether the screens under the player know where the viewer left this title (`noteLeft`).
+    private var hasNotedLeft = false
     /// Where another client had watched on to, taken by a player that was stopped while the server was being asked.
     var positionTakenWhileStopping: Double?
     /// Where the playhead was, on the player's clock, when the viewer put a finger on the scrubber; nil with no finger down.
@@ -325,6 +331,7 @@ package final class PlaybackSession {
             honorsServerSelection: languages == nil,
             captionLanguage: SystemCaptions.alwaysOnLanguage
         )
+        await Self.waitForStops()
         guard !Task.isCancelled, !isStopped else {
             discardTranscode(of: resolved)
             throw CancellationError()
@@ -334,6 +341,16 @@ package final class PlaybackSession {
         selectedAudioStreamId = resolved.chosenAudioStreamId
         subtitlesTurnedOff = resolved.chosenSubtitleId == nil && languages?.subtitlesOff == true
         return resolved
+    }
+
+    /// Holds a stream back until the title before it has told the server it stopped. Plex keeps one stream per device and ends
+    /// it on any stop report the device sends, and a player closes before its report has landed, so a title started right
+    /// after would lose its stream to the one before. A server that is slow to take the report is not waited for long.
+    private static func waitForStops() async {
+        let deadline = ContinuousClock.now.advanced(by: stopGrace)
+        while stopsInFlight > 0, ContinuousClock.now < deadline, !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(20))
+        }
     }
 
     /// A start read off a screen's copy of the title moves to where the title is now: the server's place, or this device's
@@ -461,8 +478,12 @@ package final class PlaybackSession {
     @discardableResult
     package func stop(keepsLastFrame: Bool = false) async -> Double? {
         guard !isStopped else { return nil }
+        noteLeft()
         isStopped = true
-        await returnCheck?.value
+        if let returnCheck {
+            await returnCheck.value
+            noteLeft(again: true)
+        }
         returnCheck = nil
         let finalPosition = positionTakenWhileStopping ?? finalPlayhead()
         let finished = finalPosition.map { hasFinished(at: $0) } ?? false
@@ -488,9 +509,12 @@ package final class PlaybackSession {
         await invalidateCaches()
         if player != nil, !isFinishedElsewhere { keepPosition(finalPosition, finished: finished) }
         let reported = reporter != nil
+        Self.stopsInFlight += 1
         await reporter?.stop(positionSecs: Self.reportPosition(for: finalPosition, finished: finished, duration: request.durationSecs))
+        Self.stopsInFlight -= 1
         reporter = nil
         releasePlayingTitle()
+        noteLanded()
         if reported { announceStop() }
         if finished { recordFinish() }
         removePlayheadObservers()
@@ -505,6 +529,51 @@ package final class PlaybackSession {
         stream = nil
         continuation.finish()
         return finalPosition
+    }
+
+    /// Tells the screens under the player where the viewer leaves the title (`RecentPlayback`), at once and before any request:
+    /// they draw it while the player goes. A surface calls this as it closes; `stop()` does it for one that did not, and
+    /// `again` corrects it when the server knew better. `landsCursor` is false for a player that covers no screen.
+    package func noteLeft(landsCursor: Bool = true, again: Bool = false) {
+        guard !request.isExtra, again || !hasNotedLeft else { return }
+        guard let title = leftTitle else { return }
+        RecentPlayback.shared.left(title, landsCursor: landsCursor && !hasNotedLeft)
+        hasNotedLeft = true
+    }
+
+    /// Moves the cursor of the screens under the player to this title while it plays on, for a player that only shrank.
+    package func noteShrank() {
+        guard !request.isExtra, !isStopped, let title = leftTitle else { return }
+        RecentPlayback.shared.shrank(title)
+    }
+
+    /// Where the title stands right now, as the screens want to know it.
+    private var leftTitle: LeftTitle? {
+        let position = positionTakenWhileStopping ?? (player == nil ? 0 : finalPlayhead() ?? 0)
+        var next: PlexMetadata?
+        var isLast = false
+        switch upNextOutcome {
+        case .offer(let offer): next = offer.episode
+        case .nothingNext: isLast = request.queue == nil
+        case .failed, nil: break
+        }
+        return LeftTitle(
+            ratingKey: request.ratingKey,
+            seasonRatingKey: request.seasonRatingKey,
+            showRatingKey: request.isEpisode ? request.showRatingKey : nil,
+            positionSecs: position,
+            durationSecs: request.durationSecs,
+            finished: isFinishedElsewhere || (player != nil && hasFinished(at: position)),
+            next: next,
+            isLast: isLast
+        )
+    }
+
+    /// Ends the overlay for the title once the server confirmed the stop. A report that never arrived keeps it: the saved
+    /// position is sent again later, and says so then.
+    private func noteLanded() {
+        guard isFinishedElsewhere || resumeStore.point(server: serverID, ratingKey: request.ratingKey)?.needsReport == false else { return }
+        RecentPlayback.shared.landed(request.ratingKey)
     }
 
     /// What the integrations are told this playback is of.

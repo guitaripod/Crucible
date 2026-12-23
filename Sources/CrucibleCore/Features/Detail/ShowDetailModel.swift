@@ -338,8 +338,9 @@ package struct ShowDetailModel: Sendable {
         DetailRelated.items(in: show)
     }
 
-    /// The season to show first: the one the caller came from, else the first with unwatched episodes, else the first.
-    package static func initialSeasonKey(seasons: [PlexMetadata], preferred: String?) -> String? {
+    /// The season to show first: the one the caller came from, else the one the viewer is in the middle of, else the first with
+    /// unwatched episodes, else the first.
+    package static func initialSeasonKey(seasons: [PlexMetadata], preferred: String?, upNext: UpNext? = nil) -> String? {
         let firstUnwatched = seasons.first {
             let watched = $0.viewedLeafCount ?? 0
             let total = $0.leafCount ?? 0
@@ -348,15 +349,19 @@ package struct ShowDetailModel: Sendable {
         if let preferred, seasons.contains(where: { $0.id == preferred }) {
             return preferred
         }
+        if let upNext, upNext.kind != .start,
+           let season = seasons.first(where: { $0.id == upNext.episode.parentRatingKey || ($0.index != nil && $0.index == upNext.episode.parentIndex) }) {
+            return season.id
+        }
         return firstUnwatched?.id ?? seasons.first?.id
     }
 
     /// Keeps `current` while it still exists among `seasons`, else falls back to `initialSeasonKey`.
-    package static func resolvedSeasonKey(current: String?, seasons: [PlexMetadata], preferred: String?) -> String? {
+    package static func resolvedSeasonKey(current: String?, seasons: [PlexMetadata], preferred: String?, upNext: UpNext? = nil) -> String? {
         if let current, seasons.contains(where: { $0.id == current }) {
             return current
         }
-        return initialSeasonKey(seasons: seasons, preferred: preferred)
+        return initialSeasonKey(seasons: seasons, preferred: preferred, upNext: upNext)
     }
 
     /// The episode the primary button plays: the episode the viewer touched most recently when it is still

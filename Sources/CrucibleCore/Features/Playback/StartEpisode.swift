@@ -17,15 +17,18 @@ package enum StartEpisode {
 
     /// The episode Play starts for a show or season and whether it resumes; nil when it has none or is neither.
     package static func resolve(_ item: PlexMetadata, api: APIClient) async throws -> ShowDetailModel.UpNext? {
+        let overlay = await PlaybackOverlay.begin()
         switch item.mediaType {
         case "show":
             let leaves = try await api.requestContainer(.folderPath("/library/metadata/\(item.id)/allLeaves"))
-            let episodes = (leaves.Metadata ?? []).filter { $0.mediaType == "episode" }
+            let left = await overlay.titles()
+            let episodes = (leaves.Metadata ?? []).filter { $0.mediaType == "episode" }.map { $0.applying(left) }
             let essentials = await EssentialsCenter.shared.plan(show: item, episodes: episodes)
             return ShowDetailModel.computeUpNext(in: episodes, hidden: essentials?.hiddenKeys ?? [])
         case "season":
             let children = try await api.requestContainer(.children(ratingKey: item.id))
-            return ShowDetailModel.computeUpNext(in: (children.Metadata ?? []).filter { $0.mediaType == "episode" })
+            let left = await overlay.titles()
+            return ShowDetailModel.computeUpNext(in: (children.Metadata ?? []).filter { $0.mediaType == "episode" }.map { $0.applying(left) })
         default:
             return nil
         }

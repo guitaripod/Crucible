@@ -166,9 +166,9 @@ package struct PlexMetadata: Decodable, Sendable {
     /// The path a history row is deleted by, on rows from `/status/sessions/history/all`.
     package let historyKey: String?
     package let duration: Int?
-    package let viewOffset: Int?
-    package let viewCount: Int?
-    package let lastViewedAt: Int?
+    package internal(set) var viewOffset: Int?
+    package internal(set) var viewCount: Int?
+    package internal(set) var lastViewedAt: Int?
     package var viewedAt: Int?
     package var accountID: Int?
     package var deviceID: Int?
@@ -177,7 +177,7 @@ package struct PlexMetadata: Decodable, Sendable {
     package let thumb: String?
     package let art: String?
     package let leafCount: Int?
-    package let viewedLeafCount: Int?
+    package internal(set) var viewedLeafCount: Int?
     package let childCount: Int?
     package let librarySectionID: Int?
     package let librarySectionTitle: String?

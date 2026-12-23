@@ -136,6 +136,7 @@ package final class ServerStateSync {
     package func attach(api: APIClient, server: String) {
         guard self.api !== api || self.server != server else { return }
         detach()
+        RecentPlayback.shared.follow(session: "\(server)/\(api.token)")
         self.api = api
         self.server = server
         listening = hub.follow(api: api) { [weak self] event in

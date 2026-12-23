@@ -17,10 +17,11 @@ package enum MovieDetailLoader {
         showRatingKey: String? = nil,
         seasonRatingKey: String? = nil
     ) async throws -> MovieDetailModel? {
+        let overlay = await PlaybackOverlay.begin()
         let container = try await api.requestContainer(.metadata(ratingKey: ratingKey))
         try Task.checkCancellation()
         guard let item = container.Metadata?.first else { return nil }
-        return MovieDetailModel(item: item, showRatingKey: showRatingKey, seasonRatingKey: seasonRatingKey)
+        return MovieDetailModel(item: item.applying(await overlay.titles()), showRatingKey: showRatingKey, seasonRatingKey: seasonRatingKey)
     }
 
     /// The episode after `ratingKey` within the season `seasonKey`; nil at the end of the season.
@@ -30,18 +31,21 @@ package enum MovieDetailLoader {
 
     /// The episodes of the season `seasonKey` that the app can play, in the server's order.
     package static func seasonEpisodes(_ seasonKey: String, api: APIClient) async throws -> [PlexMetadata] {
+        let overlay = await PlaybackOverlay.begin()
         let container = try await api.requestContainer(.children(ratingKey: seasonKey))
-        return IncompatibleTitles.shown(container.Metadata ?? [])
+        let left = await overlay.titles()
+        return IncompatibleTitles.shown(container.Metadata ?? []).map { $0.applying(left) }
     }
 }
 
 /// Loads the show, its seasons and episodes behind a show detail screen.
 package enum ShowDetailLoader {
-    /// Fetches the show, its seasons, the episodes of the selected season and every episode of the
-    /// show. Returns nil when the server no longer has the show; throws on a failed show or season
-    /// request and `CancellationError` when the task was cancelled. A failing season or all-episodes
-    /// request does not fail the load: the season shows no episodes and up next falls back to the season.
-    /// A season picked while the load was in flight wins, with its own episodes.
+    /// Fetches the show, its seasons and every episode of the show, all at once. Returns nil when the server no longer has the
+    /// show; throws on a failed show or season request and `CancellationError` when the task was cancelled. The selected
+    /// season is listed out of every episode, and only asked for by itself when those did not arrive or hold none of it: a
+    /// season that then fails shows no episodes, and up next falls back to the season.
+    /// A season picked while the load was in flight wins, with its own episodes. What the viewer just watched here is laid over
+    /// an answer from before the server heard of it (`PlaybackOverlay`).
     ///
     /// `onShow` runs as soon as the show itself arrives, so the screen can set its title and artwork
     /// while seasons are still loading. `selectedSeasonKey` is read once the seasons have arrived so a
@@ -53,54 +57,36 @@ package enum ShowDetailLoader {
         selectedSeasonKey: @MainActor () -> String?,
         onShow: @MainActor (PlexMetadata) -> Void
     ) async throws -> ShowDetailModel? {
-        let showContainer = try await api.requestContainer(.metadata(ratingKey: showRatingKey))
+        let overlay = await PlaybackOverlay.begin()
+        async let showRequest = api.requestContainer(.metadata(ratingKey: showRatingKey))
+        async let seasonsRequest = api.requestContainer(.children(ratingKey: showRatingKey))
+        async let leavesRequest = try? api.requestContainer(.folderPath("/library/metadata/\(showRatingKey)/allLeaves"))
+
+        let show = try await showRequest.Metadata?.first
         try Task.checkCancellation()
-        guard let show = showContainer.Metadata?.first else { return nil }
+        guard let show else { return nil }
         await onShow(show)
 
-        async let leaves = try? api.requestContainer(.folderPath("/library/metadata/\(showRatingKey)/allLeaves"))
-        let seasonsContainer = try await api.requestContainer(.children(ratingKey: showRatingKey))
+        let seasons = (try await seasonsRequest.Metadata ?? []).filter { $0.mediaType == "season" }
+        let allEpisodes = (await leavesRequest)?.Metadata?.filter { $0.mediaType == "episode" } ?? []
         try Task.checkCancellation()
-        let seasons = (seasonsContainer.Metadata ?? []).filter { $0.mediaType == "season" }
 
-        var selected = ShowDetailModel.resolvedSeasonKey(
-            current: await selectedSeasonKey(),
-            seasons: seasons,
-            preferred: initialSeasonKey
-        )
-
-        var seasonEpisodes: [PlexMetadata] = []
-        var seasonFailed = false
-        if let selected {
-            switch await loadSeason(selected, api: api) {
-            case .loaded(let loaded): seasonEpisodes = loaded
-            case .failed: seasonFailed = true
-            case .cancelled: throw CancellationError()
-            }
-        }
-        let allEpisodes = (await leaves)?.Metadata?.filter { $0.mediaType == "episode" } ?? []
-        try Task.checkCancellation()
-        if let latest = await selectedSeasonKey(), latest != selected, seasons.contains(where: { $0.id == latest }) {
-            seasonFailed = false
-            switch await loadSeason(latest, api: api) {
-            case .loaded(let loaded): seasonEpisodes = loaded
-            case .failed:
-                seasonEpisodes = []
-                seasonFailed = true
-            case .cancelled: throw CancellationError()
-            }
-            selected = latest
-        }
         let essentials = await EssentialsCenter.shared.plan(show: show, episodes: allEpisodes)
-        return ShowDetailModel(
-            show: show,
-            seasons: seasons,
-            selectedSeasonKey: selected,
-            episodes: seasonEpisodes,
-            allEpisodes: allEpisodes,
-            episodesFailed: seasonFailed,
-            essentials: essentials
-        )
+        var model = ShowDetailModel(show: show, seasons: seasons, allEpisodes: allEpisodes, essentials: essentials)
+        var picked = await selectedSeasonKey()
+        while true {
+            let selected = ShowDetailModel.resolvedSeasonKey(
+                current: picked,
+                seasons: seasons,
+                preferred: initialSeasonKey,
+                upNext: model.applying(await overlay.titles()).upNext
+            )
+            if let selected { model = try await model.listingSeason(selected, api: api) }
+            let latest = await selectedSeasonKey()
+            guard let latest, latest != picked, latest != selected, seasons.contains(where: { $0.id == latest }) else { break }
+            picked = latest
+        }
+        return model.applying(await overlay.titles())
     }
 
     /// How fetching one season's episodes ended: with episodes (possibly none), with a failed request, or cancelled.
@@ -114,9 +100,11 @@ package enum ShowDetailLoader {
     /// screen can tell apart from a season that genuinely has no episodes.
     package static func loadSeason(_ seasonKey: String, api: APIClient) async -> SeasonResult {
         do {
+            let overlay = await PlaybackOverlay.begin()
             let container = try await api.requestContainer(.children(ratingKey: seasonKey))
+            let left = await overlay.titles()
             guard !Task.isCancelled else { return .cancelled }
-            return .loaded(IncompatibleTitles.shown(container.Metadata ?? []))
+            return .loaded(IncompatibleTitles.shown(container.Metadata ?? []).map { $0.applying(left) })
         } catch {
             guard !Task.isCancelled else { return .cancelled }
             MidgarLog.error("Season load failed ratingKey=\(seasonKey): \(error.localizedDescription)", category: .networking)
@@ -130,6 +118,18 @@ package enum ShowDetailLoader {
         case .loaded(let episodes): return episodes
         case .failed: return []
         case .cancelled: return nil
+        }
+    }
+}
+
+extension ShowDetailModel {
+    /// The same screen on the season `key`, its episodes taken from the whole show or, failing that, asked for.
+    fileprivate func listingSeason(_ key: String, api: APIClient) async throws -> ShowDetailModel {
+        if let known = knownEpisodes(inSeason: key) { return selectingSeason(key).replacingEpisodes(known) }
+        switch await ShowDetailLoader.loadSeason(key, api: api) {
+        case .loaded(let loaded): return selectingSeason(key).replacingEpisodes(loaded)
+        case .failed: return selectingSeason(key).failingEpisodes()
+        case .cancelled: throw CancellationError()
         }
     }
 }

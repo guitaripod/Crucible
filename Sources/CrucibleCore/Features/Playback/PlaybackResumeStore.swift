@@ -285,6 +285,7 @@ package enum PlaybackResumeSync {
                 durationMs: Int(point.durationSecs * 1000)
             ))
             store.recordReport(server: point.server, ratingKey: point.ratingKey, positionSecs: point.reportSecs)
+            await RecentPlayback.shared.landed(point.ratingKey)
             await ServerStateSync.shared.post(.titles([point.ratingKey]))
             MidgarLog.notice("Reported the saved position of \(point.ratingKey) to the server: \(Int(point.reportSecs)) s finished=\(point.finished)", category: .playback)
             return true

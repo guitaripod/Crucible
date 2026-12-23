@@ -106,15 +106,29 @@ struct DetailLoaderTests {
         #expect(model.episodes.map(\.id) == ["e11"])
     }
 
-    @Test func showArrivesBeforeTheSeasonsAreRequested() async throws {
+    @Test func aShowIsReadInOneRoundOfRequests() async throws {
         seasonLists()
         _ = try await loadShow()
-        let log = server.requests
-        let arrived = try #require(log.firstIndex(of: "onShow The Show"))
-        let metadata = try #require(log.firstIndex(of: "/library/metadata/show"))
-        let seasons = try #require(log.firstIndex(of: "/library/metadata/show/children"))
-        #expect(metadata < arrived)
-        #expect(arrived < seasons)
+        let requests = server.requests.filter { !$0.hasPrefix("onShow") }
+        #expect(requests.sorted() == ["/library/metadata/show", "/library/metadata/show/allLeaves", "/library/metadata/show/children"])
+        #expect(server.requests.filter { $0.hasPrefix("onShow") } == ["onShow The Show"])
+    }
+
+    @Test func aFreshPageOpensOnTheSeasonTheViewerIsIn() async throws {
+        seasonLists()
+        server.reply(path: "/library/metadata/show/children", items: [
+            DetailFixtures.season(1, watched: 1, total: 2),
+            DetailFixtures.season(2, watched: 1, total: 2),
+        ])
+        server.reply(path: "/library/metadata/show/allLeaves", items: [
+            DetailFixtures.episode(1, season: 1),
+            DetailFixtures.episode(2, season: 1, watched: true),
+            DetailFixtures.episode(1, season: 2, watched: true),
+            DetailFixtures.episode(2, season: 2),
+        ])
+        let model = try #require(await loadShow())
+        #expect(model.upNext?.episode.id == "e22")
+        #expect(model.selectedSeasonKey == "s2")
     }
 
     @Test func showLoadSurvivesAFailingLeavesRequest() async throws {
@@ -140,6 +154,7 @@ struct DetailLoaderTests {
 
     @Test func showLoadFlagsAFailedSelectedSeason() async throws {
         seasonLists()
+        server.reply(path: "/library/metadata/show/allLeaves", status: 404)
         server.reply(path: "/library/metadata/s2/children", status: 404)
         let failed = try #require(await loadShow())
         #expect(failed.episodesFailed)
@@ -155,8 +170,8 @@ struct DetailLoaderTests {
         server.reply(path: "/library/metadata/s2/children", status: 404)
         let model = try #require(await loadShow())
         #expect(model.selectedSeasonKey == "s2")
-        #expect(model.episodes.isEmpty)
-        #expect(model.allEpisodes.count == 3)
+        #expect(model.episodes.map(\.id) == ["e21", "e22"])
+        #expect(!model.episodesFailed)
     }
 
     @Test func showLoadWithoutSeasonsHasNoSelection() async throws {

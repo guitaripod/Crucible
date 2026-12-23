@@ -10,7 +10,9 @@ extension PlaybackSession {
     /// for a movie or a last episode, or a failure when the server did not answer even on a second try.
     package func lookUpNextEpisode() async -> UpNextLookup {
         guard upNext.canOfferNext else { return .nothingNext }
-        return await Self.lookUpOffer(resolver: upNext, api: api, reason: .credits)
+        let found = await Self.lookUpOffer(resolver: upNext, api: api, reason: .credits)
+        if case .offer = found, upNextOutcome == nil { upNextOutcome = found }
+        return found
     }
 
     /// Keeps the viewer's pick on an episode for its show, so the show's other episodes start in the same languages.

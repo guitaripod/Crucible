@@ -20,6 +20,7 @@ package enum WatchedService {
             }
             await api.invalidateCache()
             await MainActor.run {
+                RecentPlayback.shared.forget(ratingKey)
                 Integrations.watchedChanged(ratingKey, watched: watched, api: api)
                 ServerStateSync.shared.post(.titles([ratingKey]))
             }

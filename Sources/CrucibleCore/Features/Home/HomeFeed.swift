@@ -95,17 +95,34 @@ package final class HomeFeed {
         return true
     }
 
-    /// Fetches `/hubs` and applies it; throws, leaving the current content untouched, when the
-    /// request fails or the calling task was cancelled meanwhile.
+    /// Fetches `/hubs` and applies it, with what the viewer just watched here laid over an answer from before the server heard
+    /// of it; throws, leaving the current content untouched, when the request fails or the calling task was cancelled meanwhile.
     package func refresh() async throws {
+        let overlay = await PlaybackOverlay.begin()
         let container = try await environment.fetchHubs()
+        let left = await overlay.titles()
         try Task.checkCancellation()
-        apply(container: container)
+        apply(container: container, left: left)
+    }
+
+    /// Moves Continue Watching and Up Next on past what the viewer just watched, for a Home that comes back from the player.
+    package func apply(left: [LeftTitle]) {
+        guard !left.isEmpty else { return }
+        setContent(fetched.applying(left))
+    }
+
+    /// The card that stands for a title the viewer left, where a Home with a cursor puts it: the title itself, or its show's
+    /// next episode.
+    package func place(of left: LeftTitle) -> (id: String, bucket: HomeBucket)? {
+        for bucket in [HomeBucket.continueWatching, .upNext] {
+            if let card = arrangement.shelf(for: bucket).first(where: { HomeBuckets.stands($0, for: left) }) { return (card.id, bucket) }
+        }
+        return nil
     }
 
     /// Applies an already fetched `/hubs` response and saves it as the cold-launch snapshot.
-    package func apply(container: PlexMediaContainer) {
-        let visible = setContent(HomeBuckets(hubs: container.Hub))
+    package func apply(container: PlexMediaContainer, left: [LeftTitle] = []) {
+        let visible = setContent(HomeBuckets(hubs: container.Hub).applying(left))
         MidgarLog.info(
             "Home loaded: cw=\(visible.continueWatching.count) od=\(visible.onDeck.count) ra=\(visible.recent.count)",
             category: .networking
