@@ -78,7 +78,8 @@ public struct DrawContext {
         let placed = transform.apply(Rect(origin: origin, size: layout.size))
         if let sharp = renderer.sharpText(layout, pixelScale: transform.scale) {
             applyClip()
-            renderer.painter.mask(sharp, in: Rect(x: placed.x, y: placed.y, width: Float(sharp.width), height: Float(sharp.height)),
+            let margin = Float(layout.style(atScale: (transform.scale * 64).rounded() / 64).blurMargin)
+            renderer.painter.mask(sharp, in: Rect(x: placed.x - margin, y: placed.y - margin, width: Float(sharp.width), height: Float(sharp.height)),
                                   color: color.multipliedAlpha(alpha))
             return
         }
@@ -86,7 +87,9 @@ public struct DrawContext {
         applyClip()
         let pixelWidth = Float(texture.width) * transform.scale / renderer.scale
         let pixelHeight = Float(texture.height) * transform.scale / renderer.scale
-        renderer.painter.mask(texture, in: Rect(x: placed.x, y: placed.y, width: pixelWidth, height: pixelHeight), color: color.multipliedAlpha(alpha))
+        let margin = Float(layout.style.blurMargin) * transform.scale / renderer.scale
+        renderer.painter.mask(texture, in: Rect(x: placed.x - margin, y: placed.y - margin, width: pixelWidth, height: pixelHeight),
+                              color: color.multipliedAlpha(alpha))
     }
 
     /// A layout drawn in colour: its glyphs in `color`, its emoji in their own colours, at `color`'s opacity.
@@ -101,14 +104,17 @@ public struct DrawContext {
     }
 
     /// `path`, drawn in a box of `rect.size` points placed at `rect`'s origin, tinted with `color`: each fill and stroke adds
-    /// its coverage of the colour.
-    public func shape(_ path: Path, in rect: Rect, color: Color) {
-        guard let texture = renderer.shapes.texture(for: path, size: rect.size, scale: renderer.scale) else { return }
+    /// its coverage of the colour. `blur` draws it out of focus, as a Gaussian's sigma in points; it runs out past `rect`.
+    public func shape(_ path: Path, in rect: Rect, color: Color, blur: Float = 0) {
+        let sigma = Double(blur * renderer.scale)
+        guard let texture = renderer.shapes.texture(for: path, size: rect.size, scale: renderer.scale, blur: sigma) else { return }
         applyClip()
         let placed = transform.apply(rect)
         let pixelWidth = Float(texture.width) * transform.scale / renderer.scale
         let pixelHeight = Float(texture.height) * transform.scale / renderer.scale
-        renderer.painter.mask(texture, in: Rect(x: placed.x, y: placed.y, width: pixelWidth, height: pixelHeight), color: color.multipliedAlpha(alpha))
+        let margin = Float(SoftBlur.margin(sigma: sigma)) * transform.scale / renderer.scale
+        renderer.painter.mask(texture, in: Rect(x: placed.x - margin, y: placed.y - margin, width: pixelWidth, height: pixelHeight),
+                              color: color.multipliedAlpha(alpha))
     }
 
     /// A coverage texture (a QR code, a mark) tinted into `rect`; `nearest` keeps hard module edges when scaled.

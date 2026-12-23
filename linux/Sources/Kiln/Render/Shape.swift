@@ -110,6 +110,7 @@ final class ShapeRenderer {
         let width: Int
         let height: Int
         let scale: Float
+        let blur: Double
     }
 
     private let gpu: GPU
@@ -120,12 +121,13 @@ final class ShapeRenderer {
         self.gpu = gpu
     }
 
-    /// The coverage texture of `path` drawn into a box of `size` points at `scale` pixels per point.
-    func texture(for path: Path, size: Size, scale: Float) -> Texture? {
+    /// The coverage texture of `path` drawn into a box of `size` points at `scale` pixels per point, out of focus by `blur`
+    /// pixels' sigma, which takes `SoftBlur.margin` around it on every side.
+    func texture(for path: Path, size: Size, scale: Float, blur: Double = 0) -> Texture? {
         let width = Int((size.width * scale).rounded(.up))
         let height = Int((size.height * scale).rounded(.up))
         guard width > 0, height > 0, !path.isEmpty else { return nil }
-        let key = Key(path: path, width: width, height: height, scale: scale)
+        let key = Key(path: path, width: width, height: height, scale: scale, blur: blur)
         if let cached = cache[key] {
             cache[key]?.frame = frame
             return cached.texture
@@ -136,8 +138,10 @@ final class ShapeRenderer {
         let rendered = raw.withUnsafeBufferPointer { ops in
             kiln_shape_render(ops.baseAddress, Int32(ops.count), Double(scale), &pixels, Int32(width), Int32(height), Int32(stride))
         }
-        guard rendered, let texture = try? gpu.texture(width: width, height: height, format: .r8, renderable: false) else { return nil }
-        _ = pixels.withUnsafeBytes { texture.upload($0.baseAddress!, rowBytes: stride) }
+        var drawn = (width: width, height: height, stride: stride)
+        if blur > 0 { (pixels, drawn) = SoftBlur.coverage(pixels, size: drawn, sigma: blur) }
+        guard rendered, let texture = try? gpu.texture(width: drawn.width, height: drawn.height, format: .r8, renderable: false) else { return nil }
+        _ = pixels.withUnsafeBytes { texture.upload($0.baseAddress!, rowBytes: drawn.stride) }
         cache[key] = (texture, frame)
         return texture
     }

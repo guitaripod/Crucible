@@ -21,6 +21,10 @@ public struct TextStyle: Hashable, Sendable {
     public var markup = false
     /// The text is drawn in colour, its colour glyphs (emoji) in their own colours, instead of as a tinted coverage mask.
     public var inColor = false
+    /// How far out of focus the text is drawn, as a Gaussian's sigma in pixels; the text is laid out as if it were sharp.
+    var blurPixels = 0.0
+    /// The room its blur takes around the text on every side, in pixels.
+    var blurMargin: Int { SoftBlur.margin(sigma: blurPixels) }
 
     public init(sizePixels: Double, weight: Int, opticalSize: Double, maxWidthPixels: Int = 0, maxLines: Int = 0, alignment: Alignment = .leading) {
         self.sizePixels = sizePixels
@@ -166,11 +170,13 @@ public final class TextRenderer {
         let rendered = Self.withRawStyle(style) { raw in
             text.withCString { kiln_text_render($0, &raw, &pixels, Int32(metrics.width), Int32(metrics.height), Int32(stride)) }
         }
+        var size = (width: metrics.width, height: metrics.height, stride: stride)
+        if style.blurPixels > 0 { (pixels, size) = SoftBlur.coverage(pixels, size: size, sigma: style.blurPixels) }
         let rasterised = Window.now()
         FrameTrace.rasterTime += rasterised - started
         guard rendered else { return nil }
-        let texture = try gpu.texture(width: metrics.width, height: metrics.height, format: .r8, renderable: false)
-        _ = pixels.withUnsafeBytes { texture.upload($0.baseAddress!, rowBytes: stride) }
+        let texture = try gpu.texture(width: size.width, height: size.height, format: .r8, renderable: false)
+        _ = pixels.withUnsafeBytes { texture.upload($0.baseAddress!, rowBytes: size.stride) }
         FrameTrace.textureTime += Window.now() - rasterised
         cache[key] = (texture, metrics, frame)
         return (texture, metrics)

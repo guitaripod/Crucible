@@ -125,11 +125,14 @@ public struct ImageRequest: Hashable, Sendable {
     public let url: URL
     public let pixelWidth: Int
     public let pixelHeight: Int
+    /// The picture is shown past recognition; the clear one, if it is resident too, stays apart from it.
+    public let isBlurred: Bool
 
-    public init(url: URL, pixelWidth: Int, pixelHeight: Int) {
+    public init(url: URL, pixelWidth: Int, pixelHeight: Int, isBlurred: Bool = false) {
         self.url = url
         self.pixelWidth = pixelWidth
         self.pixelHeight = pixelHeight
+        self.isBlurred = isBlurred
     }
 }
 
@@ -207,7 +210,7 @@ public final class ImageStore {
     }
 
     public func cached(_ request: ImageRequest) -> Texture? {
-        if let texture = preloaded[request.url] { return texture }
+        if !request.isBlurred, let texture = preloaded[request.url] { return texture }
         guard var entry = entries[request] else { return nil }
         clock += 1
         entry.lastUse = clock
@@ -243,9 +246,7 @@ public final class ImageStore {
                 data = try? await fetch(request.url)
                 if let data, let diskURL { try? data.write(to: diskURL, options: .atomic) }
             }
-            guard let data, let decoded = try? ImageDecoder.decode(data, minimumWidth: request.pixelWidth, minimumHeight: request.pixelHeight) else {
-                return nil
-            }
+            guard let data, let decoded = Self.decode(data, for: request) else { return nil }
             guard let uploader else { return .decoded(decoded) }
             let detached = decoded.pixels.withUnsafeBytes {
                 uploader.rgba8(width: decoded.width, height: decoded.height, pixels: $0.baseAddress!, rowBytes: decoded.width * 4)
@@ -264,6 +265,12 @@ public final class ImageStore {
             Self.trimDisk(diskDirectory, budget: diskBudgetBytes)
         }
         return texture
+    }
+
+    /// The picture as `request` shows it: at the size it is drawn, or small and out of focus.
+    private nonisolated static func decode(_ data: Data, for request: ImageRequest) -> DecodedImage? {
+        guard request.isBlurred else { return try? ImageDecoder.decode(data, minimumWidth: request.pixelWidth, minimumHeight: request.pixelHeight) }
+        return (try? ImageDecoder.decode(data, minimumWidth: 192, minimumHeight: 108))?.outOfFocus()
     }
 
     /// The texture for a loaded image: adopted when the worker already uploaded it, uploaded here otherwise.

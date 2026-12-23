@@ -73,6 +73,16 @@ public struct TextLayout {
         return shown
     }
 
+    /// The same layout drawn out of focus when `isBlurred`: words are still words, but none can be read. Large text needs less
+    /// for its size, or it would be a cloud rather than words (`SoftFocus` on the Apple clients).
+    public func blurred(_ isBlurred: Bool = true) -> TextLayout {
+        guard isBlurred else { return self }
+        var soft = self
+        soft.style.blurPixels = Double(min(font.size * 0.3, 3 + font.size * 0.12) * scale)
+        soft.style.inColor = false
+        return soft
+    }
+
     /// The size in points (whole pixels at this scale).
     public var size: Size { Size(width: Float(metrics.width) / scale, height: Float(metrics.height) / scale) }
 
@@ -114,6 +124,7 @@ public struct TextLayout {
         let factor = Double(pixelScale / scale)
         scaled.sizePixels *= factor
         scaled.letterSpacingPixels *= factor
+        scaled.blurPixels *= factor
         let width = maxWidth * pixelScale
         scaled.maxWidthPixels = maxWidth > 0 ? Int(width.rounded(.up) + 2 + width * 0.01) : 0
         return scaled
