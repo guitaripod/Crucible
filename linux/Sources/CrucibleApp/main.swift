@@ -7,7 +7,7 @@ import Kiln
 import MidgarCore
 
 enum CrucibleLinux {
-    static let version = "2.27.0"
+    static let version = "2.28.0"
     static let build = "37"
 }
 
