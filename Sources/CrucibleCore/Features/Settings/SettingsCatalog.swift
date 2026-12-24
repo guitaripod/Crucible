@@ -119,7 +119,7 @@ package enum SettingsCategory: String, CaseIterable, Sendable {
         case .downloads: return "arrow.down.circle"
         case .notifications: return "bell.badge"
         case .integrations: return "puzzlepiece.extension"
-        case .translation: return "translate"
+        case .translation: return TranslationCopy.symbol
         case .appearance: return "circle.lefthalf.filled"
         case .connection: return "server.rack"
         case .privacy: return "hand.raised"

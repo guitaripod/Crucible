@@ -228,11 +228,11 @@ enum TVCommunityScreens {
         let center = TranslationCenter.shared
         switch center.presentation(for: comment).phase {
         case .offer, .failed:
-            return UIAction(title: TranslationCopy.translate, image: UIImage(systemName: "translate")) { _ in center.translate(comment) }
+            return UIAction(title: TranslationCopy.translate, image: UIImage(systemName: TranslationCopy.symbol)) { _ in center.translate(comment) }
         case .translated:
             return UIAction(title: TranslationCopy.showOriginal, image: UIImage(systemName: "text.bubble")) { _ in center.toggleOriginal(comment) }
         case .original:
-            return UIAction(title: TranslationCopy.showTranslation, image: UIImage(systemName: "translate")) { _ in center.toggleOriginal(comment) }
+            return UIAction(title: TranslationCopy.showTranslation, image: UIImage(systemName: TranslationCopy.symbol)) { _ in center.toggleOriginal(comment) }
         case .translating, .none:
             return nil
         }
@@ -251,15 +251,15 @@ enum TVCommunityScreens {
         guard let language = shown.sourceName else { return nil }
         switch shown.phase {
         case .offer:
-            return TVRowItem(id: "thread.translation", title: TranslationCopy.translateFrom(language), symbol: "translate")
+            return TVRowItem(id: "thread.translation", title: TranslationCopy.translateFrom(language), symbol: TranslationCopy.symbol)
         case .translating:
-            return TVRowItem(id: "thread.translation", title: TranslationCopy.translating, symbol: "translate", isEnabled: false)
+            return TVRowItem(id: "thread.translation", title: TranslationCopy.translating, symbol: TranslationCopy.symbol, isEnabled: false)
         case .translated:
             return TVRowItem(id: "thread.translation", title: TranslationCopy.showOriginal, subtitle: TranslationCopy.translatedFrom(language), symbol: "text.bubble")
         case .original:
-            return TVRowItem(id: "thread.translation", title: TranslationCopy.showTranslation, symbol: "translate")
+            return TVRowItem(id: "thread.translation", title: TranslationCopy.showTranslation, symbol: TranslationCopy.symbol)
         case .failed:
-            return TVRowItem(id: "thread.translation", title: TranslationCopy.tryAgain, subtitle: TranslationCopy.failed, symbol: "translate")
+            return TVRowItem(id: "thread.translation", title: TranslationCopy.tryAgain, subtitle: TranslationCopy.failed, symbol: TranslationCopy.symbol)
         case .none:
             return nil
         }

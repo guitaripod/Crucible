@@ -52,7 +52,7 @@ final class TranslationLineButton: UIButton {
         }
         var button = UIButton.Configuration.plain()
         button.attributedTitle = title
-        button.image = UIImage(systemName: "translate", withConfiguration: UIImage.SymbolConfiguration(font: font, scale: .small))
+        button.image = UIImage(systemName: TranslationCopy.symbol, withConfiguration: UIImage.SymbolConfiguration(font: font, scale: .small))
         button.imagePadding = 5
         button.baseForegroundColor = Theme.Color.labelSecondary
         button.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0)

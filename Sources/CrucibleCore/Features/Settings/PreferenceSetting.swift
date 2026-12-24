@@ -201,7 +201,7 @@ package enum PreferenceSetting: CaseIterable, Sendable {
         case .preferLocalConnection: return "house.and.flag"
         case .allowRelayConnection: return "arrow.triangle.branch"
         case .translateAutomatically: return "character.bubble"
-        case .translationLanguage: return "translate"
+        case .translationLanguage: return TranslationCopy.symbol
         case .usageCounts: return "chart.bar"
         }
     }

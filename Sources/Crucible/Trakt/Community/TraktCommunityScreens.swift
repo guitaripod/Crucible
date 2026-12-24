@@ -111,11 +111,11 @@ enum TraktCommunityScreens {
         let shown = center.presentation(for: comment)
         switch shown.phase {
         case .offer, .failed:
-            return UIAction(title: TranslationCopy.translate, image: UIImage(systemName: "translate")) { _ in center.translate(comment) }
+            return UIAction(title: TranslationCopy.translate, image: UIImage(systemName: TranslationCopy.symbol)) { _ in center.translate(comment) }
         case .translated:
             return UIAction(title: TranslationCopy.showOriginal, image: UIImage(systemName: "text.bubble")) { _ in center.toggleOriginal(comment) }
         case .original:
-            return UIAction(title: TranslationCopy.showTranslation, image: UIImage(systemName: "translate")) { _ in center.toggleOriginal(comment) }
+            return UIAction(title: TranslationCopy.showTranslation, image: UIImage(systemName: TranslationCopy.symbol)) { _ in center.toggleOriginal(comment) }
         case .translating, .none:
             return nil
         }

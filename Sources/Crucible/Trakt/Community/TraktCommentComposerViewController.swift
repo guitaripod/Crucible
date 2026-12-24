@@ -304,7 +304,7 @@ final class TraktCommentComposerViewController: UIViewController, UITextViewDele
         let spacer = UIView()
         spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
         var translate = UIButton.Configuration.plain()
-        translate.image = UIImage(systemName: "translate")
+        translate.image = UIImage(systemName: TranslationCopy.symbol)
         translate.cornerStyle = .capsule
         translate.background.backgroundColor = Theme.Color.surfaceRaised
         translate.baseForegroundColor = Theme.Color.accentText
@@ -369,14 +369,14 @@ final class TraktCommentComposerViewController: UIViewController, UITextViewDele
             guard let self else { return }
             self.isTranslating = false
             self.translateButton.configuration?.showsActivityIndicator = false
-            self.translateButton.configuration?.image = UIImage(systemName: "translate")
+            self.translateButton.configuration?.image = UIImage(systemName: TranslationCopy.symbol)
             switch result {
             case .success(let english?) where (self.textView.text ?? "") == text:
                 if let all = self.textView.textRange(from: self.textView.beginningOfDocument, to: self.textView.endOfDocument) {
                     self.textView.replace(all, withText: english)
                 }
                 Haptics.success()
-                TraktToast.show(TranslationCopy.translatedToEnglish, symbol: "translate", in: self.navigationController?.view ?? self.view, belowBar: true)
+                TraktToast.show(TranslationCopy.translatedToEnglish, symbol: TranslationCopy.symbol, in: self.navigationController?.view ?? self.view, belowBar: true)
             case .success:
                 self.refresh()
             case .failure(let failure):

@@ -2,6 +2,12 @@ import Foundation
 
 /// The words of on-device translation, shared by iPhone, iPad and Apple TV.
 package enum TranslationCopy {
+    /// The picture beside anything that translates. Apple's own came with iOS 17.4, and the systems before it draw nothing for its name.
+    package static var symbol: String {
+        guard #available(iOS 17.4, tvOS 17.4, macOS 14.4, *) else { return "character.bubble" }
+        return "translate"
+    }
+
     package static let title = String(localized: "Translation", comment: "Settings category for translating comments, reviews and descriptions")
     package static let translate = String(localized: "Translate", comment: "Button that translates a comment or description into the reader's language")
     package static let translating = String(localized: "Translating…", comment: "Shown while a comment or description is being translated")

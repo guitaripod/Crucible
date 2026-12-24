@@ -97,7 +97,7 @@ final class TVCommentComposerViewController: TVSettingsScaffold {
         ]
         if offersTranslation(draft) {
             let title = isTranslating ? TranslationCopy.translating : TranslationCopy.translateToEnglish
-            rows.insert(TVRowItem(id: "composer.translate", title: title, symbol: "translate", isEnabled: !isTranslating && !isPosting), at: 1)
+            rows.insert(TVRowItem(id: "composer.translate", title: title, symbol: TranslationCopy.symbol, isEnabled: !isTranslating && !isPosting), at: 1)
         }
         setRows(rows)
     }
