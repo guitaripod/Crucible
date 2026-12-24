@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/guitaripod/MidgarKit.git",
       "state" : {
-        "revision" : "fbacef512a0f081039f910e04483a2fb2862c5e0",
-        "version" : "4.32.0"
+        "revision" : "1952135479bbc77fe500450ec53603b995248e94",
+        "version" : "4.33.0"
       }
     },
     {
