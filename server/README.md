@@ -130,7 +130,9 @@ the event's artwork, and does it again on its own whenever a new file arrives. Y
   catalog does not have is never searched by date alone. A performer the catalog's birthdays put under 18 on the
   release date keeps the file untouched. Adult studios' own pages sit behind age gates and scripts a plain page reader
   cannot pass, so without the catalog many files stay unidentified; with it, every one research could not identify is
-  looked at again at once. The summary is a neutral, non-graphic listing. A file whose name suggests someone under 18
+  looked at again at once. Performers get their faces from the catalog too, one write per person covering all their
+  videos; when several share a name, the scenes of theirs in your library decide which one it is, and a face that
+  cannot be told for certain is left out and looked for again a month later. The summary is a neutral, non-graphic listing. A file whose name suggests someone under 18
   is not researched; after research, every sentence of the record and of the pages read that mentions a young age,
   minors, school or a birth date is judged by your model against the work's cast and date (a site's age gate is not
   counted), and a work any sentence counts against is not written. The same check covers a file in another library

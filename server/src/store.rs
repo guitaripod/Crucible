@@ -62,6 +62,10 @@ CREATE TABLE IF NOT EXISTS people (
     token_hash TEXT PRIMARY KEY,
     person TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS faceless (
+    name TEXT PRIMARY KEY,
+    asked INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS choices (
     person TEXT NOT NULL,
     name TEXT NOT NULL,
@@ -444,6 +448,27 @@ impl Store {
         rows.collect()
     }
 
+    /// Remembers that the catalog had no face for a performer, so they are not asked about on every look.
+    pub fn save_faceless(&self, name: &str, at: i64) -> rusqlite::Result<()> {
+        self.lock().execute("INSERT OR REPLACE INTO faceless (name, asked) VALUES (?1, ?2)", params![name, at])?;
+        Ok(())
+    }
+
+    /// The performers the catalog had no face for since `since`, forgetting those asked about earlier.
+    pub fn faceless_since(&self, since: i64) -> rusqlite::Result<std::collections::HashSet<String>> {
+        let connection = self.lock();
+        connection.execute("DELETE FROM faceless WHERE asked < ?1", params![since])?;
+        let mut statement = connection.prepare("SELECT name FROM faceless")?;
+        let rows = statement.query_map([], |row| row.get(0))?;
+        rows.collect()
+    }
+
+    /// Forgets which performers the catalog had no face for, so all of them are asked about again.
+    pub fn forget_faceless(&self) -> rusqlite::Result<()> {
+        self.lock().execute("DELETE FROM faceless", [])?;
+        Ok(())
+    }
+
     pub fn sports_counts(&self) -> rusqlite::Result<Vec<(String, i64)>> {
         let connection = self.lock();
         let mut statement = connection.prepare("SELECT state, COUNT(*) FROM sports_items GROUP BY state ORDER BY state")?;
@@ -680,6 +705,17 @@ mod tests {
         store.save_sports_event("card:ufc:2026-12-12:ufc 335", "{}").unwrap();
         store.save_summary("1", "h", "m", 1, &Summary { text: "t".into(), grounded: true }).unwrap();
         assert_eq!(store.tallies().unwrap(), Tallies { summaries: 1, events: 1, cards: 2 });
+    }
+
+    #[test]
+    fn a_performer_without_a_face_is_asked_about_again_after_a_while() {
+        let store = Store::in_memory().unwrap();
+        store.save_faceless("janedoe", 100).unwrap();
+        store.save_faceless("kimroe", 200).unwrap();
+        assert_eq!(store.faceless_since(100).unwrap().len(), 2);
+        assert_eq!(store.faceless_since(150).unwrap(), std::collections::HashSet::from(["kimroe".to_string()]));
+        store.forget_faceless().unwrap();
+        assert!(store.faceless_since(0).unwrap().is_empty());
     }
 
     #[test]

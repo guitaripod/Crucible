@@ -9,6 +9,7 @@ pub mod card;
 pub mod catalog;
 pub mod checks;
 pub mod cli;
+pub mod portraits;
 pub mod record;
 pub mod release;
 pub mod research;

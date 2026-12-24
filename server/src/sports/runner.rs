@@ -13,8 +13,9 @@ use tokio::sync::Notify;
 
 use super::apply::{apply, artwork_of, edited_by_owner, undo_pairs, Original};
 use super::card::{self, Card, UfcCards};
-use super::catalog::{self as adult_catalog, Catalog};
+use super::catalog::{self as adult_catalog, fold, Catalog};
 use super::checks::{self, Check, Inputs};
+use super::portraits;
 use super::record::{days_from_civil, Desired, Record};
 use super::release::Release;
 use super::research::{research, ResearchError, Step};
@@ -33,6 +34,9 @@ const EVERY: Duration = Duration::from_secs(20 * 60);
 const SEARCH_PAUSE: i64 = 10 * 60;
 /// How long checks are trusted before they run again on their own.
 const CHECKS_KEPT: i64 = 10 * 60;
+
+/// How long a performer the catalog has no face for is left before it is asked again.
+const FACELESS_KEPT: i64 = 30 * 86_400;
 
 /// How handling one item ended, for the pass to decide whether to go on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -232,6 +236,8 @@ pub struct Sports {
     status: Mutex<Status>,
     checked: Mutex<Option<(i64, Vec<Check>)>>,
     wake: Notify,
+    /// Woken after each look at the libraries, when new performers may need a face.
+    cast_changed: Notify,
     /// Set while a pass the owner asked for runs outside the schedule's hours.
     by_hand: AtomicBool,
     /// Counts every change of the settings, so research running in a library the owner took out stops at once.
@@ -373,6 +379,7 @@ impl Sports {
             status: Mutex::new(Status { phase: "idle".into(), ..Status::default() }),
             checked: Mutex::new(None),
             wake: Notify::new(),
+            cast_changed: Notify::new(),
             by_hand: AtomicBool::new(false),
             changed: tokio::sync::watch::channel(0).0,
             item_locks: Mutex::new(HashMap::new()),
@@ -424,6 +431,7 @@ impl Sports {
         crate::paths::write_private(&self.paths.catalog_key(), key.as_bytes()).map_err(|error| error.to_string())?;
         *self.catalog.write().unwrap_or_else(PoisonError::into_inner) = Some(catalog);
         *self.catalog_state.lock().unwrap_or_else(PoisonError::into_inner) = CatalogState { account: Some(account.clone()), problem: None, checked: now() };
+        let _ = self.store.forget_faceless();
         let requeued = self.requeue_for_catalog();
         tracing::info!(requeued, "the owner gave research a ThePornDB key");
         self.wake();
@@ -589,10 +597,108 @@ impl Sports {
 
     /// Runs for as long as the server does.
     pub async fn run(self: Arc<Self>) {
+        futures_util::join!(self.keep_researching(), self.keep_faces());
+    }
+
+    /// Gives performers their faces beside the research, so neither waits for the other.
+    async fn keep_faces(&self) {
+        loop {
+            tokio::select! {
+                _ = self.cast_changed.notified() => {}
+                _ = tokio::time::sleep(EVERY) => {}
+            }
+            self.give_faces().await;
+        }
+    }
+
+    /// Gives every performer of the adult libraries that Plex shows as a grey figure the face the catalog has of them.
+    async fn give_faces(&self) {
+        let (Some(token), Some(catalog), Some(web)) = (self.owner_token.as_deref(), self.catalog(), self.web()) else { return };
+        let settings = self.settings();
+        for section in settings.libraries.iter().filter(|section| settings.kind_of(section) == Kind::Adult) {
+            if self.left_research(section) {
+                continue;
+            }
+            let cast = match self.plex.section_cast(section, token).await {
+                Ok(cast) => cast,
+                Err(error) => {
+                    tracing::warn!(%section, %error, "could not list a library's performers");
+                    continue;
+                }
+            };
+            let asked = self.store.faceless_since(now() - FACELESS_KEPT).unwrap_or_default();
+            let credits = portraits::credits(&self.store.sports_items_in(section).unwrap_or_default());
+            let (mut given, mut missing) = (0, 0);
+            for person in cast.iter().filter(|person| portraits::is_faceless(person)) {
+                let name = fold(&person.title);
+                let Some(credit) = credits.get(&name).filter(|_| !asked.contains(&name)) else { continue };
+                if self.left_research(section) {
+                    break;
+                }
+                let face = match portraits::face(&catalog, &person.title, credit).await {
+                    Ok(face) => face,
+                    Err(error) if portraits::only_this_one(&error) => {
+                        tracing::warn!(%error, "could not look up a performer's face");
+                        None
+                    }
+                    Err(error) => {
+                        tracing::warn!(%error, "stopped looking for performers' faces for now");
+                        self.note_catalog_refusal(&catalog);
+                        break;
+                    }
+                };
+                let opened = match face {
+                    Some(face) => match portraits::opens(&web, &face).await {
+                        Ok(opens) => opens.then_some(face),
+                        Err(error) => {
+                            tracing::warn!(%error, "could not open a performer's face, which is tried again later");
+                            continue;
+                        }
+                    },
+                    None => None,
+                };
+                let Some(face) = opened else {
+                    missing += 1;
+                    let _ = self.store.save_faceless(&name, now());
+                    continue;
+                };
+                if self.give_face(section, &person.title, &face, credit, token).await {
+                    given += 1;
+                }
+            }
+            if given + missing > 0 {
+                tracing::info!(%section, given, missing, "looked for performers' faces");
+            }
+        }
+    }
+
+    /// Writes a performer's face on the first of their files that still has them, which shows it on all of them.
+    async fn give_face(&self, section: &str, name: &str, face: &str, credit: &portraits::Credit, token: &str) -> bool {
+        for rating_key in &credit.files {
+            let lock = self.item_lock(rating_key);
+            let _writing = lock.lock().await;
+            if self.taken_back(rating_key) {
+                continue;
+            }
+            let Ok(item) = self.plex.item(rating_key, token).await else { continue };
+            let Some(pairs) = portraits::face_pairs(&item, name, face) else { continue };
+            return match self.plex.edit(section, rating_key, &pairs, token).await {
+                Ok(()) => true,
+                Err(error) => {
+                    tracing::warn!(%error, rating_key, "Plex did not take a performer's face");
+                    false
+                }
+            };
+        }
+        false
+    }
+
+    async fn keep_researching(&self) {
         tokio::time::sleep(Duration::from_secs(15)).await;
         loop {
             if self.settings().on && self.in_hours() {
                 self.pass().await;
+                self.cast_changed.notify_one();
             }
             self.by_hand.store(false, Ordering::Relaxed);
             let mut wait = self.status().paused_until.map_or(EVERY, |until| Duration::from_secs((until - now()).clamp(60, EVERY.as_secs() as i64) as u64));

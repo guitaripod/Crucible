@@ -158,6 +158,21 @@ struct SectionsContainer {
     directories: Vec<Section>,
 }
 
+/// A person in a library's cast, as Plex lists them for filtering.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+pub struct Person {
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub thumb: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct PeopleContainer {
+    #[serde(rename = "Directory", default)]
+    people: Vec<Person>,
+}
+
 impl Section {
     /// An "Other Videos" library: movies kept by Plex's Personal Media agent, which names items after their files.
     pub fn is_other_videos(&self) -> bool {
@@ -385,6 +400,15 @@ impl Plex {
     pub async fn section_videos(&self, section: &str, token: &str) -> Result<Vec<Item>, PlexError> {
         let key = sanitize_key(section).ok_or_else(|| PlexError::NotFound(section.into()))?;
         Ok(self.container(&format!("/library/sections/{key}/all?type=1"), token).await?.metadata)
+    }
+
+    /// Everyone in the cast of a library's videos, with the picture Plex shows for them.
+    pub async fn section_cast(&self, section: &str, token: &str) -> Result<Vec<Person>, PlexError> {
+        let key = sanitize_key(section).ok_or_else(|| PlexError::NotFound(section.into()))?;
+        let response = self.send(&format!("/library/sections/{key}/actor"), Some(token)).await?;
+        Self::accepted(response.status())?;
+        let body: Envelope<PeopleContainer> = response.json().await.map_err(|error| PlexError::Decode(error.to_string()))?;
+        Ok(body.container.people)
     }
 
     /// Writes fields of one video in a movie-type library: `pairs` are Plex's own edit parameters, such as

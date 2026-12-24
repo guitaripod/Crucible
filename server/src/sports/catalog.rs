@@ -23,6 +23,8 @@ const API: &str = "https://api.theporndb.net";
 pub const NAME: &str = "ThePornDB";
 /// Entries one catalog search hands the model.
 const ENTRIES: usize = 8;
+/// Performers one search by name returns, enough to see when several share it.
+const PERFORMERS: usize = 20;
 /// Characters of an entry's description the model reads.
 const DESCRIPTION: usize = 400;
 /// About how many characters one catalog search's answer takes in the model's window.
@@ -102,6 +104,30 @@ pub struct Entry {
     /// Each performer's birthday as the catalog gives it (YYYY-MM-DD), for those it knows one of.
     #[serde(skip)]
     pub born: Vec<(String, String)>,
+    /// Each performer's face, by the name they are credited under and the name the catalog knows them by.
+    #[serde(skip)]
+    pub faces: Vec<(String, String)>,
+}
+
+/// A performer as the catalog lists them.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Performer {
+    /// Their name, and their full name when the catalog has another.
+    pub names: Vec<String>,
+    /// Other names they went by.
+    pub aliases: Vec<String>,
+    /// A picture cropped to their face.
+    pub face: Option<String>,
+}
+
+impl Performer {
+    fn read(data: &Value) -> Performer {
+        Performer {
+            names: ["name", "full_name"].into_iter().map(|key| text(data, key)).filter(|name| !name.is_empty()).collect(),
+            aliases: data["aliases"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect(),
+            face: address(data, "face"),
+        }
+    }
 }
 
 /// A name as the catalog's names compare: lower case letters and digits only, without a web address's ending, so
@@ -151,8 +177,12 @@ impl Entry {
             .unwrap_or_default();
         let mut performers: Vec<String> = Vec::new();
         let mut born = Vec::new();
+        let mut faces = Vec::new();
         for performer in data["performers"].as_array().into_iter().flatten() {
             let name = Some(text(&performer["parent"], "name")).filter(|name| !name.is_empty()).unwrap_or_else(|| text(performer, "name"));
+            if let Some(face) = address(&performer["parent"], "face") {
+                faces.extend([text(performer, "name"), name.clone()].into_iter().filter(|name| !name.is_empty()).map(|name| (name, face.clone())));
+            }
             if !name.is_empty() && !performers.iter().any(|known| known.eq_ignore_ascii_case(&name)) {
                 let birthday = Some(text(&performer["parent"]["extras"], "birthday"))
                     .filter(|day| super::record::parse_date(day).is_some())
@@ -181,6 +211,7 @@ impl Entry {
             poster,
             background: background.filter(|background| address(data, "poster").as_deref() != Some(background.as_str())),
             born,
+            faces,
         })
     }
 
@@ -425,6 +456,17 @@ impl Catalog {
         self.by_fingerprint(&oshash).await.is_ok_and(|found| !found.is_empty())
     }
 
+    /// The performers the catalog finds for a name, whatever they are called.
+    pub async fn performers(&self, name: &str) -> Result<Vec<Performer>, CatalogError> {
+        let answer = self.get("performers", &[("q", name.trim().to_string()), ("per_page", PERFORMERS.to_string())]).await?;
+        Ok(answer.as_ref().and_then(|answer| answer["data"].as_array()).map(|list| list.iter().map(Performer::read).collect()).unwrap_or_default())
+    }
+
+    /// The scene or movie at `path`, such as `scenes/office-hours`.
+    pub async fn entry(&self, path: &str) -> Result<Option<Entry>, CatalogError> {
+        Ok(self.get(path, &[]).await?.and_then(|answer| Entry::read(&answer["data"])))
+    }
+
     async fn ask_fingerprint(&self, oshash: &str) -> Result<Vec<Entry>, CatalogError> {
         for shelf in [Shelf::Scenes, Shelf::Movies] {
             let answer = self.get(&format!("{}/hash/{oshash}", shelf.path()), &[("type", "OSHASH".to_string())]).await?;
@@ -560,7 +602,7 @@ pub(crate) mod tests {
             "background": {"large": "https://cdn.theporndb.net/bg.jpg", "full": null},
             "site": {"name": "Big Tits At Work", "network": {"name": "Brazzers"}, "parent": {"name": "Brazzers"}},
             "performers": [
-                {"name": "Jane D", "parent": {"name": "Jane Doe", "extras": {"birthday": "1990-02-03"}}},
+                {"name": "Jane D", "parent": {"name": "Jane Doe", "face": "https://cdn.theporndb.net/jane.jpg", "extras": {"birthday": "1990-02-03"}}},
                 {"name": "Jane Doe"},
                 {"name": "John Smith", "parent": null, "extra": {"birthday": null}}
             ],
@@ -677,6 +719,27 @@ pub(crate) mod tests {
                         let hit = query.iter().any(|(key, value)| (key == "site_id" && value == "106") || (key == "q" && value == "Jane Doe") || key == "parse");
                         axum::Json(json!({"data": if hit { vec![scene()] } else { Vec::new() }, "meta": {"total": usize::from(hit)}}))
                     }
+                }),
+            )
+            .route(
+                "/scenes/{slug}",
+                get(|UrlPath(slug): UrlPath<String>| async move {
+                    if slug == "brazzers-office-hours" {
+                        (StatusCode::OK, axum::Json(json!({"data": scene()})))
+                    } else {
+                        (StatusCode::NOT_FOUND, axum::Json(json!({"message": "Not found"})))
+                    }
+                }),
+            )
+            .route(
+                "/performers",
+                get(|UrlQuery(query): UrlQuery<Vec<(String, String)>>| async move {
+                    let wanted = query.iter().find(|(key, _)| key == "q").map(|(_, value)| value.clone()).unwrap_or_default();
+                    axum::Json(match wanted.as_str() {
+                        "Solo Star" => json!({"data": [{"name": "Solo Star", "face": "https://cdn.theporndb.net/solo.jpg"}, {"name": "Solo Starr"}]}),
+                        "Jane Doe" => json!({"data": [{"name": "Jane Doe", "face": "https://cdn.theporndb.net/one.jpg"}, {"name": "Jane Doe", "face": "https://cdn.theporndb.net/two.jpg"}]}),
+                        _ => json!({"data": []}),
+                    })
                 }),
             )
             .route(
