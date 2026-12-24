@@ -488,14 +488,21 @@ mod tests {
         (url, asked)
     }
 
+    /// The same client without time limits. A paused clock jumps to the next timer whenever nothing else is ready, and on
+    /// macOS that was the connect timeout, before the kernel had said that the connection to the test's server stood.
+    fn waiting_for_ever(mut web: Web) -> Web {
+        web.http = reqwest::Client::new();
+        web
+    }
+
     #[tokio::test(start_paused = true)]
     async fn a_search_turned_away_is_asked_again_before_research_pauses() {
         let (url, asked) = searxng(2).await;
-        let web = Web::new(Engine::Searxng { url }, None);
+        let web = waiting_for_ever(Web::new(Engine::Searxng { url }, None));
         assert_eq!(web.search("UFC 334").await.unwrap().len(), 1);
         assert_eq!(asked.load(std::sync::atomic::Ordering::SeqCst), 3);
         let (url, asked) = searxng(9).await;
-        let web = Web::new(Engine::Searxng { url }, None);
+        let web = waiting_for_ever(Web::new(Engine::Searxng { url }, None));
         assert!(matches!(web.search("UFC 334").await, Err(WebError::Busy(_))));
         assert_eq!(asked.load(std::sync::atomic::Ordering::SeqCst), 3);
         assert!(matches!(web.works().await, Err(WebError::Busy(_))), "the checklist asks once");
