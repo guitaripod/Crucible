@@ -82,6 +82,7 @@ package final class ClipPlayer {
 
     package func play() {
         prepare()
+        PlaybackAudio.shared.claim(for: self)
         player.play()
     }
 
@@ -110,6 +111,7 @@ package final class ClipPlayer {
         readiness = nil
         player.pause()
         player.replaceCurrentItem(with: nil)
+        PlaybackAudio.shared.resign(self)
         guard hasStarted else { return }
         let api = api
         let session = session

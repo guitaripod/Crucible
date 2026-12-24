@@ -43,6 +43,7 @@ package final class LiveTVPlayback {
     private var token: String { guide?.context.token ?? "" }
 
     package func start() {
+        PlaybackAudio.shared.claim(for: self)
         installRemoteCommands()
         tune(channel)
     }
@@ -161,6 +162,7 @@ package final class LiveTVPlayback {
         statusObservation = nil
         player.pause()
         player.replaceCurrentItem(with: nil)
+        PlaybackAudio.shared.resign(self)
         relay?.stop()
         relay = nil
         if let plan {

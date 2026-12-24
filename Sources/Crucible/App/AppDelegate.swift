@@ -1,4 +1,3 @@
-import AVFoundation
 import CrucibleCore
 import CrucibleDesign
 import CrucibleIntelligence
@@ -17,8 +16,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         CrucibleLog.logUncaughtExceptions()
         MidgarTheme.install(.crucible)
         MidgarLog.notice("App launched (log: \(MidgarLog.logFileURLs.first?.path ?? "none"))", category: .lifecycle)
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
-        application.beginReceivingRemoteControlEvents()
         #if DEBUG
         PhoneDebugSession.bootstrapIfRequested()
         #endif

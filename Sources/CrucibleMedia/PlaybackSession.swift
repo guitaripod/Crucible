@@ -408,6 +408,7 @@ package final class PlaybackSession {
         tracker.beginStream(start: start, isTranscode: !stream.isDirectPlay)
         tracker.moved(to: request.resumePosition)
         if !stream.isDirectPlay { lastPlayhead = start - streamOffset }
+        PlaybackAudio.shared.claim(for: self)
         let ready = takePreload()
         let player = ready ?? AVPlayer(url: stream.url)
         player.allowsExternalPlayback = true
@@ -525,6 +526,7 @@ package final class PlaybackSession {
         } else {
             player?.replaceCurrentItem(with: nil)
         }
+        PlaybackAudio.shared.resign(self)
         player = nil
         stream = nil
         continuation.finish()
