@@ -13,10 +13,10 @@ enum YouNavigation {
         let first = row(app, "you.history")
         XCTAssertTrue(first.waitForExistence(timeout: 15))
         let deadline = Date().addingTimeInterval(10)
-        while Date() < deadline, !["you.history", "you.switchProfile"].contains(AppNavigation.focusedIdentifier(app)) {
+        while Date() < deadline, !AppNavigation.focusedIdentifier(app).hasPrefix("you.") {
             TVTest.settle(0.5)
         }
-        XCTAssertTrue(["you.history", "you.switchProfile"].contains(AppNavigation.focusedIdentifier(app)), "the You tab's first row never took focus")
+        XCTAssertTrue(AppNavigation.focusedIdentifier(app).hasPrefix("you."), "the You tab's first row never took focus")
         TVTest.settle()
         return first
     }

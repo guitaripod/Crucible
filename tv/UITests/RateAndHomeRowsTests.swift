@@ -93,7 +93,7 @@ final class RateAndHomeRowsTests: TVTestCase {
         TVTest.settle(1.0)
         XCTAssertTrue(app.descendants(matching: .any)["Remove from Up Next"].waitForExistence(timeout: 5), "the long-press menu offers Remove from Up Next")
         TVTest.capture("01-remove-from-up-next-menu", in: self)
-        pickMenuItem(app, steps: 4)
+        pickMenuItem(app, steps: 5)
         XCTAssertTrue(vanishes(element(app, identifier)), "the removed episode stayed in Up Next")
         TVTest.capture("02-removed-from-up-next", in: self)
     }
@@ -108,7 +108,7 @@ final class RateAndHomeRowsTests: TVTestCase {
         TVTest.settle(1.0)
         XCTAssertTrue(app.descendants(matching: .any)["Remove from Continue Watching"].waitForExistence(timeout: 5), "the long-press menu offers Remove from Continue Watching")
         TVTest.capture("01-remove-menu", in: self)
-        pickMenuItem(app, steps: 4)
+        pickMenuItem(app, steps: 5)
         XCTAssertTrue(vanishes(card), "the removed title stayed in Continue Watching")
         TVTest.capture("02-removed", in: self)
     }

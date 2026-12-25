@@ -443,13 +443,14 @@ def env_sections(name):
 
 
 def padded(items, count):
-    """Repeats the section's movies as numbered copies (two thirds unwatched) until it holds `count` items."""
+    """Repeats the section's movies as numbered titles of their own (two thirds unwatched) until it holds `count` items."""
     out = list(items)
     for n in range(len(items), count):
         base = items[n % len(items)]
         clone = dict(base)
         clone["ratingKey"] = str(900000 + n)
         clone["key"] = f"/library/metadata/{clone['ratingKey']}"
+        clone["guid"] = f"plex://movie/{clone['ratingKey']}"
         clone["title"] = f"{base['title']} {n // len(items) + 1}"
         clone["titleSort"] = f"{base['titleSort']} {n // len(items) + 1}"
         if n % 3:

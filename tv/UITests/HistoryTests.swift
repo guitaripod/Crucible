@@ -195,8 +195,8 @@ final class HistoryTests: TVTestCase {
 
     func testMenuWhileLoadingPopsBackToTheYouList() {
         let app = AppNavigation.launchHome()
-        AppNavigation.selectTab("You", in: app)
-        XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "you.history"))
+        YouNavigation.openYouTab(app)
+        YouNavigation.moveFocus(app, to: "you.history")
         AppNavigation.setMockFlags("latency_ms=6000")
         TVTest.remote.press(.select)
         TVTest.settle(1.5)
