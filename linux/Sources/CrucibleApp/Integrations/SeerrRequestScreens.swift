@@ -104,6 +104,11 @@ final class SeerrRequestsScreen: SettingsScaffold {
         let connection = SeerrAccount.shared.connection?.displayName
         panel.content = .init(symbol: "tray.full", title: SeerrCopy.requests, subtitle: connection)
         var items: [RowItem] = []
+        let sortable = SortableList.requests
+        SortMenu.show(sortable.menu(for: entries), on: heading) { [weak self] key in
+            sortable.select(key: key)
+            self?.render()
+        }
         if SeerrAccount.shared.managesRequests {
             items.append(RowItem(id: Self.filterID, title: String(localized: "Show", comment: "Apple TV row that switches which Seerr requests are listed"),
                                  value: filter.title, symbol: "line.3.horizontal.decrease.circle", accessory: .chevron))
@@ -111,7 +116,7 @@ final class SeerrRequestsScreen: SettingsScaffold {
         if loaded, entries.isEmpty, reports.isEmpty {
             items.append(RowItem(id: "seerr.requests.empty", title: SeerrCopy.noRequestsTitle, subtitle: SeerrCopy.noRequestsText, symbol: "tray", isStatic: true))
         }
-        for entry in entries {
+        for entry in sortable.sorted(entries) {
             var lines = [[SeerrCopy.label(entry.availability), entry.seasonsLabel].compactMap { $0 }.joined(separator: " · ")]
             if let detail = SeerrCopy.detail(entry.availability) { lines.append(detail) }
             let unfetched = entry.unfetchedSince()

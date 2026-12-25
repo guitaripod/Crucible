@@ -61,9 +61,15 @@ final class SharedListScreen: ScreenView {
     }
 
     private func updateCards() {
-        grid.setItems(titles.enumerated().map { index, item in
+        let sortable = SortableList.sharedList
+        let isRanked = list.kind == .top && sortable.isStandard()
+        SortMenu.show(sortable.menu(for: titles), on: heading) { [weak self] key in
+            sortable.select(key: key)
+            self?.updateCards()
+        }
+        grid.setItems(sortable.sorted(titles).enumerated().map { index, item in
             var card = DiscoverCards.card(for: item, availability: availability.state(for: item.id))
-            if list.kind == .top { card.rank = index + 1 }
+            if isRanked { card.rank = index + 1 }
             return card
         })
     }

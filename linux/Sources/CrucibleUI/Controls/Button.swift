@@ -136,7 +136,15 @@ public final class ButtonView: View {
     public var isDestructive = false { didSet { setNeedsDisplay() } }
     public var onPress: (() -> Void)?
     public var onContextMenu: ((Point?) -> Void)?
+    /// Moves the button about its row by hand, when it can.
+    weak var arranger: Arranger?
+    /// Picked up to be moved, drawn as the light pill whether or not the keyboard has the focus.
+    var isCarried = false { didSet { if isCarried != oldValue { updateLift() } } }
+    /// Holding the button down, with the pointer, Enter or a gamepad's A; it then does not press it.
+    public var onHold: (() -> Void)?
 
+    private var holding: Task<Void, Never>?
+    private static let holdDelay = Duration.milliseconds(420)
     private var lift = Animated(0)
     private var tone = GlassTone()
     private var focus = Animated(0)
@@ -226,8 +234,8 @@ public final class ButtonView: View {
     /// Keyboard focus turns glass into the light pill; the pointer only lifts it and lights the glass under it, so the
     /// pill never chases the mouse.
     private func updateLift() {
-        let focused = isFocused && (window?.isFocusVisible ?? false)
-        lift.set(isLifted ? 1 : 0, animation: .focus)
+        let focused = isCarried || isFocused && (window?.isFocusVisible ?? false)
+        lift.set(isLifted || isCarried ? 1 : 0, animation: .focus)
         focus.set(focused ? 1 : 0, animation: .focus)
         hover.set(isHovered && !focused ? 1 : 0, animation: .focus)
         startAnimating()
@@ -258,19 +266,46 @@ public final class ButtonView: View {
         pressedByPointer = true
         press.set(1, animation: .press)
         startAnimating()
+        arranger?.pressed(self, at: transformToWindow.apply(point))
+        waitForHold()
         return true
+    }
+
+    public override func pointerDragged(to point: Point) {
+        arranger?.dragged(to: transformToWindow.apply(point))
     }
 
     public override func pointerReleased(_ button: MouseButton, at point: Point, inside: Bool) {
         guard button == .primary else { return }
         press.set(0, animation: .press)
         startAnimating()
-        if pressedByPointer && inside && isEnabled { onPress?() }
+        holding?.cancel()
+        let wasHeld = arranger?.released() ?? false
+        if pressedByPointer && inside && isEnabled && !wasHeld { onPress?() }
         pressedByPointer = false
+    }
+
+    /// Runs `onHold` once the pointer has rested on the button long enough, which uses the press up.
+    private func waitForHold() {
+        guard onHold != nil else { return }
+        holding?.cancel()
+        holding = Task { [weak self] in
+            try? await Task.sleep(for: Self.holdDelay)
+            guard !Task.isCancelled, let self, self.pressedByPointer else { return }
+            self.pressedByPointer = false
+            self.onHold?()
+        }
+    }
+
+    public override var takesHold: Bool { isEnabled && (onHold != nil || arranger?.canHold(self) == true) }
+
+    public override func heldDown() {
+        if let onHold { onHold() } else { arranger?.held(self) }
     }
 
     public override func activate() {
         guard isEnabled else { return }
+        if let arranger, arranger.isArranging, arranger.takes(self) { return arranger.toggle(self) }
         press.reset(1)
         press.set(0, animation: .press)
         startAnimating()
@@ -352,7 +387,8 @@ public final class ButtonView: View {
 }
 
 /// A row of chips (filters, seasons, recent searches) that wraps onto further lines where the width ends, so every chip is in
-/// reach of a mouse without scrolling sideways.
+/// reach of a mouse without scrolling sideways. With `allowArranging` the viewer puts them in another order (`Arranger`), and
+/// Done and Reset Order stand after them meanwhile.
 @MainActor
 public final class ChipRowView: View {
     public struct Chip: Hashable, Sendable {
@@ -386,8 +422,81 @@ public final class ChipRowView: View {
             for button in buttons.values { button.tint = tint }
         }
     }
+    /// Whether the chips stand in an order of the viewer's own, so Reset Order shows while they are arranged.
+    public var isCustomized: () -> Bool = { false }
+    /// Arranging started or ended.
+    public var onArranging: ((Bool) -> Void)?
     private var chips: [Chip] = []
     private var buttons: [String: ButtonView] = [:]
+    private let doneButton = ButtonView(style: .chip(selected: true), title: nil, symbol: "checkmark")
+    private let resetButton = ButtonView(style: .chip(selected: false), title: nil, symbol: "arrow.counterclockwise")
+    private lazy var arranger = makeArranger()
+
+    /// Lets the viewer arrange the chips: `onMove` gets every new order of their ids, `onReset` puts the default back.
+    public func allowArranging(onMove: @escaping ([String]) -> Void, onReset: @escaping () -> Void) {
+        arranger.isEnabled = true
+        arranger.onMove = onMove
+        doneButton.title = Strings.text("Done")
+        doneButton.onPress = { [weak self] in self?.endArranging() }
+        resetButton.title = Strings.text("Reset Order")
+        resetButton.onPress = { [weak self] in
+            guard let self else { return }
+            self.window?.focus.focus(self.doneButton, animated: true, reveal: false)
+            onReset()
+            self.arrangingChanged()
+        }
+        for button in buttons.values { button.arranger = arranger }
+    }
+
+    public var isArranging: Bool { arranger.isArranging }
+
+    /// Starts arranging, with the chip `id` picked up when it is given.
+    public func beginArranging(carrying id: String? = nil) { arranger.begin(carrying: id) }
+    public func endArranging() { arranger.end() }
+
+    private func makeArranger() -> Arranger {
+        let arranger = Arranger(host: self, axis: .across)
+        arranger.ids = { [weak self] in self?.chips.map(\.id) ?? [] }
+        arranger.view = { [weak self] in self?.buttons[$0] }
+        arranger.apply = { [weak self] in self?.stand($0) }
+        arranger.onChange = { [weak self] in self?.arrangingChanged() }
+        return arranger
+    }
+
+    private func stand(_ order: [String]) {
+        let known = Dictionary(uniqueKeysWithValues: chips.map { ($0.id, $0) })
+        chips = order.compactMap { known[$0] }
+        setNeedsLayout()
+    }
+
+    /// Shows the chips as arranging has them: the carried one marked, every menu chevron gone, Done and Reset Order after them.
+    private func arrangingChanged() {
+        let arranging = arranger.isArranging
+        let hadFocus = doneButton.isFocused || resetButton.isFocused
+        for (button, shown) in [(doneButton, arranging), (resetButton, arranging && isCustomized())] {
+            if shown, button.superview == nil { addSubview(button) }
+        }
+        if !arranging, hadFocus, let target = preferredFocusView { window?.focus.focus(target, animated: true, reveal: false) }
+        if !arranging { doneButton.removeFromSuperview() }
+        if !arranging || !isCustomized() { resetButton.removeFromSuperview() }
+        chips.forEach(dress)
+        setNeedsLayout()
+        superview?.setNeedsLayout()
+        if arranging != wasArranging {
+            wasArranging = arranging
+            onArranging?(arranging)
+        }
+    }
+
+    private var wasArranging = false
+
+    public override func keyPressed(_ event: KeyEvent) -> Bool { arranger.keyPressed(event) }
+
+    public override func descendantFocusDidChange(to view: View?) {
+        if let view, !view.isDescendant(of: self) { arranger.end() }
+    }
+
+    public override func advanceAnimations(_ dt: Float) -> Bool { arranger.advance(dt) }
 
     public override var remembersFocus: Bool { true }
     public override var preferredFocusView: View? {
@@ -404,14 +513,10 @@ public final class ChipRowView: View {
         var next: [String: ButtonView] = [:]
         for chip in newChips {
             let button = buttons[chip.id] ?? ButtonView(style: .chip(selected: chip.isSelected), title: chip.title, symbol: chip.symbol)
-            button.style = .chip(selected: chip.isSelected)
-            button.title = chip.title
-            button.symbol = chip.opensMenu ? "chevron.down" : chip.symbol
-            button.symbolTrailing = chip.opensMenu
-            button.isDimmed = chip.isDimmed
-            button.isTitleBlurred = chip.coveredName != nil
-            button.spokenTitle = chip.coveredName
+            buttons[chip.id] = button
+            dress(chip)
             button.tint = tint
+            button.arranger = arranger.isEnabled ? arranger : nil
             button.onPress = { [weak self] in self?.onSelect?(chip) }
             button.onContextMenu = onContextMenu == nil ? nil : { [weak self, weak button] point in
                 guard let self, let button else { return }
@@ -426,6 +531,20 @@ public final class ChipRowView: View {
         setNeedsLayout()
     }
 
+    /// Gives a chip's button its look: its own, or while arranging one that says whether it is picked up.
+    private func dress(_ chip: Chip) {
+        guard let button = buttons[chip.id] else { return }
+        let isCarried = arranger.carriedID == chip.id
+        button.isCarried = isCarried
+        button.style = .chip(selected: chip.isSelected && !isCarried)
+        button.title = chip.title
+        button.symbol = isCarried ? "arrow.left.arrow.right" : chip.opensMenu ? (arranger.isArranging ? nil : "chevron.down") : chip.symbol
+        button.symbolTrailing = chip.opensMenu && !isCarried
+        button.isDimmed = chip.isDimmed
+        button.isTitleBlurred = chip.coveredName != nil
+        button.spokenTitle = chip.coveredName
+    }
+
     private var padding: Float { Theme.current.metrics.tv(48) }
 
     private func flow(width: Float) -> FlowLayout {
@@ -433,7 +552,9 @@ public final class ChipRowView: View {
         return FlowLayout(leading: pageSideMargin, width: width - pageSideMargin * 2, spacing: metrics.tv(24), lineSpacing: metrics.tv(16))
     }
 
-    private var buttonsInOrder: [ButtonView] { chips.compactMap { buttons[$0.id] } }
+    private var buttonsInOrder: [ButtonView] {
+        chips.compactMap { buttons[$0.id] } + [doneButton, resetButton].filter { $0.superview != nil }
+    }
 
     /// Each chip's size, which is its own: a chip is as wide as its title, and one too wide for a line of `width` is cut to
     /// the line, its title ending in an ellipsis.

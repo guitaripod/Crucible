@@ -11,6 +11,7 @@ import MidgarCore
 final class FolderBrowserScreen: ScreenView {
     private let api: APIClient
     private let source: LibraryFolderListing.Source
+    private let sectionId: String
     private let kind: LibraryGridKind
     private let page = PageView()
     private let heading: ScreenTitleView
@@ -30,8 +31,9 @@ final class FolderBrowserScreen: ScreenView {
         self?.applyArtworkShape()
     }
 
-    init(api: APIClient, source: LibraryFolderListing.Source, title: String, kind: LibraryGridKind) {
+    init(api: APIClient, source: LibraryFolderListing.Source, title: String, sectionId: String, kind: LibraryGridKind) {
         self.api = api
+        self.sectionId = sectionId
         self.source = source
         self.kind = kind
         heading = ScreenTitleView(title: title)
@@ -59,7 +61,7 @@ final class FolderBrowserScreen: ScreenView {
         state.isHidden = true
     }
 
-    override var preferredFocusView: View? { state.isHidden ? page : state }
+    override var preferredFocusView: View? { state.isHidden ? (folders.items.isEmpty ? grid : folders) : state }
     override var remembersFocus: Bool { true }
 
     override func screenDidAppear() {
@@ -139,8 +141,16 @@ final class FolderBrowserScreen: ScreenView {
         }
     }
 
+    private var sortable: SortableList { .folders(section: sectionId) }
+
     private func display(_ loaded: LibraryFolderListing) {
         listing = loaded
+        let loaded = loaded.sorted(by: sortable.current())
+        SortMenu.show(sortable.menu(for: loaded.media), on: heading) { [weak self] key in
+            guard let self, let listing = self.listing else { return }
+            self.sortable.select(key: key)
+            self.display(listing)
+        }
         mediaById = Dictionary(loaded.media.map { ($0.id, $0) }, uniquingKeysWith: { _, latest in latest })
         folders.setItems(loaded.folders.map { RowItem(id: $0.key, title: $0.title, symbol: "folder.fill", accessory: .chevron) })
         artworkShape.update()
@@ -160,7 +170,7 @@ final class FolderBrowserScreen: ScreenView {
 
     private func openFolder(key: String) {
         guard let folder = listing?.folders.first(where: { $0.key == key }) else { return }
-        rootView?.push(FolderBrowserScreen(api: api, source: .folder(folder.key), title: folder.title, kind: kind))
+        rootView?.push(FolderBrowserScreen(api: api, source: .folder(folder.key), title: folder.title, sectionId: sectionId, kind: kind))
     }
 
     private func showState(_ newState: StateView.State) {
@@ -175,7 +185,7 @@ final class FolderBrowserScreen: ScreenView {
         let hadFocus = containsFocus
         state.isHidden = true
         page.isHidden = false
-        if hadFocus { window?.focus.focus(page, animated: false) }
+        if hadFocus, let target = preferredFocusView { window?.focus.focus(target, animated: false) }
     }
 
     override func layoutSubviews() {

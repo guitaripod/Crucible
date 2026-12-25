@@ -5,7 +5,7 @@ import Foundation
 import Kiln
 
 /// The videos saved to this computer: those being saved right now, with how far each has got and a way to stop it, above
-/// the ones already here, newest first, which play from their files. The page follows the downloads as they move and
+/// the ones already here, newest first until sorted otherwise, which play from their files. The page follows the downloads as they move and
 /// reads nothing from the network.
 @MainActor
 final class WebDownloadsScreen: ScreenView, Reloadable {
@@ -82,8 +82,15 @@ final class WebDownloadsScreen: ScreenView, Reloadable {
         running = shown.running
         saved = shown.saved
         downloadsPage.model = shown.page
+        SortMenu.show(Self.sortable.menu(for: WebService.shared.library.downloads), on: downloadsPage.heading) { [weak self] key in
+            Self.sortable.select(key: key)
+            self?.render()
+        }
         setNeedsLayout()
     }
+
+    private static let sortable = SortableList(scope: "webDownloads", fields: [.standard, .title, .size, .duration],
+                                               standard: .newestFirst(ListSortField.dateAdded.title))
 
     /// What the page shows now, and the videos behind its rows: the running ones by their own id, the saved ones by their
     /// card's.
@@ -98,7 +105,7 @@ final class WebDownloadsScreen: ScreenView, Reloadable {
                                              fraction: progress.fraction, detail: detail(for: progress))
         }
         var saved: [String: WebEntry] = [:]
-        let completed = downloads.map { download -> CardItem in
+        let completed = sortable.sorted(downloads).map { download -> CardItem in
             saved[WebCards.prefix + download.entry.id] = download.entry
             return WebCards.card(download.entry, showsChannel: true, inGrid: true)
         }
@@ -160,5 +167,16 @@ final class WebDownloadsScreen: ScreenView, Reloadable {
 
     override func draw(_ context: inout DrawContext) {
         context.fill(bounds, color: Theme.current.palette.canvas)
+    }
+}
+
+extension WebDownload: ListSortable {
+    package func sortValue(_ field: ListSortField) -> ListSortValue? {
+        switch field {
+        case .title: .text(entry.title)
+        case .size: ((try? FileManager.default.attributesOfItem(atPath: path))?[.size] as? NSNumber).map { .number($0.doubleValue) }
+        case .duration: entry.duration.map { .number(Double($0)) }
+        default: nil
+        }
     }
 }

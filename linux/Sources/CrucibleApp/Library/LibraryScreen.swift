@@ -56,6 +56,9 @@ final class LibraryScreen: ScreenView {
     }
 
     private var coverWatch: CoverWatch?
+    /// The buttons' ids in the order they stand in until the viewer gives them another.
+    private var defaultControls: [String] = []
+    private var orderObserver: UUID?
 
     init(api: APIClient, directory: PlexDirectory) {
         self.api = api
@@ -79,12 +82,17 @@ final class LibraryScreen: ScreenView {
         rail.isHidden = true
         rail.onSelect = { [weak self] letter in self?.jump(to: letter) }
         controls.onSelect = { [weak self] chip in self?.controlSelected(chip.id) }
+        installArranging()
         installGrid()
         installRecents()
         installSelection()
         model.onUpdate = { [weak self] update in self?.updated(update) }
         updateControls()
         model.loadGenres()
+    }
+
+    isolated deinit {
+        orderObserver.map(ControlOrder.removeObserver)
     }
 
     override var preferredFocusView: View? {
@@ -109,6 +117,10 @@ final class LibraryScreen: ScreenView {
     }
 
     override func handleBack() -> Bool {
+        if controls.isArranging {
+            controls.endArranging()
+            return true
+        }
         guard selection.isActive else { return false }
         selection.end()
         return true
@@ -385,6 +397,33 @@ final class LibraryScreen: ScreenView {
 
     // MARK: Header controls
 
+    /// Holding a button, or Arrange Buttons in its menu, makes the row jiggle until every button is where the viewer wants
+    /// it; every library keeps the one order.
+    private func installArranging() {
+        controls.allowArranging(onMove: { [weak self] ids in
+            guard let self else { return }
+            ControlOrder.library.save(ids, defaultOrder: self.defaultControls)
+        }, onReset: { ControlOrder.library.reset() })
+        controls.isCustomized = { ControlOrder.library.isCustomized }
+        controls.onArranging = { [weak self] arranging in
+            self?.heading.detail = arranging ? DesktopArrangeCopy.buttons : nil
+        }
+        controls.onContextMenu = { [weak self] chip, point in self?.presentArrange(chip.id, at: point) }
+        orderObserver = ControlOrder.addObserver { [weak self] scope in
+            if scope == ControlOrder.library.scope { self?.updateControls() }
+        }
+    }
+
+    private func presentArrange(_ id: String, at point: Point?) {
+        guard let window, !controls.isArranging else { return }
+        let frame = controls.frameInWindow(of: id) ?? controls.frameInWindow
+        let entries: [ContextMenuView.Entry] = [.action(.init(ArrangeCopy.arrangeButtons, symbol: "arrow.left.arrow.right") { [weak self] in
+            self?.controls.beginArranging(carrying: id)
+        })] + (ControlOrder.library.isCustomized ? [.action(.init(ArrangeCopy.reset, symbol: "arrow.counterclockwise") { ControlOrder.library.reset() })] : [])
+        let menu = point.map { ContextMenuView(at: $0, highlightingFirstRow: false) { entries } } ?? ContextMenuView(anchor: frame) { entries }
+        menu.present(in: window)
+    }
+
     private func updateControls() {
         let options = model.options
         var chips = LibraryWatchFilter.allCases.map { filter in
@@ -394,8 +433,7 @@ final class LibraryScreen: ScreenView {
             chips.append(.init(id: Control.genre, title: options.genre == nil ? String(localized: "Genre") : options.genreTitle(in: model.genres),
                                symbol: "theatermasks", isSelected: options.genre != nil, opensMenu: true))
         }
-        chips.append(.init(id: Control.sort, title: String(localized: "Sort", comment: "Button that opens the sort menu, not the verb"),
-                           symbol: "arrow.up.arrow.down", opensMenu: true))
+        chips.append(.init(id: Control.sort, title: SortMenu.title(sortMenu), opensMenu: true))
         if !model.availableFacets.isEmpty {
             chips.append(.init(id: Control.filters, title: String(localized: "Filters", comment: "Button that opens the menu of extra library filters"),
                                symbol: "line.3.horizontal.decrease", isSelected: !options.facets.isEmpty, opensMenu: true))
@@ -408,7 +446,9 @@ final class LibraryScreen: ScreenView {
             chips.append(.init(id: Control.cleanUp, title: CleanupCopy.title, symbol: "sparkles"))
             chips.append(.init(id: Control.manage, title: ManageCopy.menuTitle, symbol: "wrench.and.screwdriver", opensMenu: true))
         }
-        controls.setChips(chips)
+        defaultControls = chips.map(\.id)
+        let known = Dictionary(uniqueKeysWithValues: chips.map { ($0.id, $0) })
+        controls.setChips(ControlOrder.library.arranged(defaultControls).compactMap { known[$0] })
         heading.summary = countText()
     }
 
@@ -454,12 +494,12 @@ final class LibraryScreen: ScreenView {
     }
 
     private func presentSorts() {
-        let selected = model.options.sort
-        let items = kind.sortOptions(sources: model.ratingSources).map { MenuView.Item(id: $0.key, title: $0.title, isChecked: selected == $0.key) }
-        present(String(localized: "Sort By"), items: items, from: Control.sort) { [weak self] item in
-            self?.model.setSort(item.id)
+        SortMenu.present(sortMenu, from: controls.frameInWindow(of: Control.sort) ?? controls.frameInWindow, in: window) { [weak self] key in
+            self?.model.setSort(key)
         }
     }
+
+    private var sortMenu: ListSortMenu { model.options.sortMenu(for: kind, sources: model.ratingSources) }
 
     /// Decade, Rated and Resolution, each showing what is chosen; picking one opens its values.
     private func presentFacets() {
@@ -498,7 +538,8 @@ final class LibraryScreen: ScreenView {
     }
 
     private func browseFolders() {
-        rootView?.push(FolderBrowserScreen(api: api, source: .section(model.sectionId), title: String(localized: "Browse Folders"), kind: kind))
+        rootView?.push(FolderBrowserScreen(api: api, source: .section(model.sectionId), title: String(localized: "Browse Folders"),
+                                           sectionId: model.sectionId, kind: kind))
     }
 
     private func showAllRecent() {

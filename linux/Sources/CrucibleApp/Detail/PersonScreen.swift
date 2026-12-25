@@ -23,6 +23,7 @@ final class PersonScreen: DetailScreen {
     private let departmentChips = ChipRowView()
     private let filmography = ShelfView(header: nil, style: .poster)
     private var department: String?
+    private static let sortID = "sort"
 
     init(api: APIClient, seed: PersonSeed) {
         self.seed = seed
@@ -44,6 +45,7 @@ final class PersonScreen: DetailScreen {
         filmography.collapsedLines = nil
         departmentChips.onSelect = { [weak self] chip in
             guard let self, self.department != chip.id else { return }
+            guard chip.id != Self.sortID else { return self.presentSort() }
             self.department = chip.id
             self.rebuild()
         }
@@ -132,10 +134,14 @@ final class PersonScreen: DetailScreen {
         if board != nil, !person.filmography.isEmpty {
             sections += boardFilmography()
         } else {
+            if let sort = sortChip {
+                departmentChips.setChips([sort])
+                sections.append((.filmography, departmentChips))
+            }
             for section in person.filmography {
                 let shelf = department(section.type)
                 shelf.header = SectionHeader(title: section.title, secondaryText: PersonCopy.credits(section.cards.count))
-                shelf.setItems(section.cards.map(Self.posterCard))
+                shelf.setItems(SortableList.filmography.sorted(section.cards).map(Self.posterCard))
                 sections.append((.filmography, shelf))
             }
         }
@@ -158,12 +164,29 @@ final class PersonScreen: DetailScreen {
         let chosen = sections.first { $0.type == department } ?? sections[0]
         department = chosen.type
         filmography.header = SectionHeader(title: chosen.title, secondaryText: PersonCopy.credits(chosen.cards.count))
-        filmography.setItems(chosen.cards.map(Self.posterCard))
-        guard sections.count > 1 else { return [(.filmography, filmography)] }
-        departmentChips.setChips(sections.map {
+        filmography.setItems(SortableList.filmography.sorted(chosen.cards).map(Self.posterCard))
+        let departments = sections.count > 1 ? sections.map {
             ChipRowView.Chip(id: $0.type, title: "\($0.title)  ·  \($0.cards.count)", isSelected: $0.type == chosen.type)
-        })
+        } : []
+        let chips = departments + [sortChip].compactMap { $0 }
+        guard !chips.isEmpty else { return [(.filmography, filmography)] }
+        departmentChips.setChips(chips)
         return [(.filmography, departmentChips), (.filmography, filmography)]
+    }
+
+    /// The filmography's order is the same for every department, so its menu offers what any of them can be sorted by.
+    private var sortMenu: ListSortMenu { SortableList.filmography.menu(for: person.filmography.flatMap(\.cards)) }
+
+    private var sortChip: ChipRowView.Chip? {
+        let menu = sortMenu
+        return menu.isWorthShowing ? ChipRowView.Chip(id: Self.sortID, title: SortMenu.title(menu), opensMenu: true) : nil
+    }
+
+    private func presentSort() {
+        SortMenu.present(sortMenu, from: departmentChips.frameInWindow(of: Self.sortID) ?? departmentChips.frameInWindow, in: window) { [weak self] key in
+            SortableList.filmography.select(key: key)
+            self?.rebuild()
+        }
     }
 
     private func hero() -> HeroInfo {

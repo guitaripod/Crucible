@@ -354,6 +354,8 @@ final class LiveTVScreen: ScreenView, Reloadable {
             let current: String? = if case .group(let name) = guide.filter { name } else { nil }
             list.append(ChipRowView.Chip(id: "categories", title: current ?? LiveTVCopy.categories, isSelected: current != nil, opensMenu: true))
         }
+        let sort = guide.sortMenu
+        if sort.isWorthShowing { list.append(ChipRowView.Chip(id: "sort", title: SortMenu.title(sort), opensMenu: true)) }
         list.append(ChipRowView.Chip(id: "now", title: LiveTVCopy.jumpToNow, symbol: "clock"))
         if guide.canRecord { list.append(ChipRowView.Chip(id: "recordings", title: LiveTVCopy.recordings, symbol: "record.circle")) }
         list.append(ChipRowView.Chip(id: "playlists", title: LiveTVCopy.playlists, symbol: "list.bullet"))
@@ -384,6 +386,10 @@ final class LiveTVScreen: ScreenView, Reloadable {
         switch id {
         case "now": jumpToNowAndRefresh()
         case "categories": presentCategories()
+        case "sort":
+            SortMenu.present(guide.sortMenu, from: chips.frameInWindow(of: "sort") ?? chips.frameInWindow, in: window) { [weak self] key in
+                self?.guide.setSort(key: key)
+            }
         case "recordings": rootView?.push(LiveRecordingsScreen(api: payload.api))
         case "playlists": openPlaylists(adding: false)
         default:

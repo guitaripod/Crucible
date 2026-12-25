@@ -344,8 +344,8 @@ final class TitleRulesScreen: GroupedSettingsPage {
     }
 }
 
-/// Settings › Playback › Shows & Movies: every show and movie with settings of its own, the last changed first, each
-/// summing up what it does its own way. A click opens its page; a right click lets it follow Settings again. Titles kept
+/// Settings › Playback › Shows & Movies: every show and movie with settings of its own, the last changed first until sorted
+/// otherwise, each summing up what it does its own way. A click opens its page; a right click lets it follow Settings again. Titles kept
 /// before names were (Match Content's from 0.19.0) get theirs from the server.
 @MainActor
 final class TitleRulesListScreen: GroupedSettingsPage {
@@ -368,7 +368,12 @@ final class TitleRulesListScreen: GroupedSettingsPage {
     }
 
     private func render() {
-        entries = TitleRulesStore.all()
+        let sortable = SortableList.titleRules
+        entries = sortable.sorted(TitleRulesStore.all())
+        SortMenu.show(sortable.menu(for: entries), on: heading) { [weak self] key in
+            sortable.select(key: key)
+            self?.render()
+        }
         guard !entries.isEmpty else {
             show(.empty(title: TitleRulesCopy.listTitle, message: TitleRulesCopy.noneYet, symbol: "slider.horizontal.3", action: nil))
             return

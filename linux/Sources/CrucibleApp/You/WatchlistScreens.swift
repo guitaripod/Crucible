@@ -80,6 +80,7 @@ enum WatchlistScreens {
             }
             return true
         }
+        grid.sortable = .watchlist
         return grid
     }
 

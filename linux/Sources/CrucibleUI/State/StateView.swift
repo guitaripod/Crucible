@@ -260,13 +260,23 @@ public final class SkeletonShelfView: View {
 /// below, starting at the tab bar's clearance.
 @MainActor
 public final class ScreenTitleView: View {
-    public var title: String { didSet { superview?.setNeedsLayout(); setNeedsDisplay() } }
-    public var summary: String? { didSet { superview?.setNeedsLayout(); setNeedsDisplay() } }
+    public var title: String { didSet { superview?.setNeedsLayout(); setNeedsLayout(); setNeedsDisplay() } }
+    public var summary: String? { didSet { superview?.setNeedsLayout(); setNeedsLayout(); setNeedsDisplay() } }
     public var detail: String? { didSet { superview?.setNeedsLayout(); setNeedsDisplay() } }
     /// Lines the title up with a centred column of this width (a settings list) instead of the screen's margin.
     public var columnWidth: Float? { didSet { setNeedsDisplay() } }
     /// Lines the title up with a column that starts at the screen's margin (a desk's settings cards) instead of a centred one.
     public var isLeadingAligned = false { didSet { if isLeadingAligned != oldValue { setNeedsDisplay() } } }
+    /// A button on the title's line, after the summary (a list's Sort).
+    public var accessory: ButtonView? {
+        didSet {
+            guard accessory !== oldValue else { return }
+            oldValue?.removeFromSuperview()
+            if let accessory { addSubview(accessory) }
+            superview?.setNeedsLayout()
+            setNeedsLayout()
+        }
+    }
 
     public init(title: String, summary: String? = nil, detail: String? = nil) {
         self.title = title
@@ -296,8 +306,11 @@ public final class ScreenTitleView: View {
         let type = Theme.current.type
         let metrics = Theme.current.metrics
         let column = width - leading - pageSideMargin
-        let titleLayout = TextLayout(title, font: type.screenTitle, maxWidth: column, scale: rasterScale)
-        let summaryLayout = summary.map { TextLayout($0, font: type.screenSummary, maxWidth: column - titleLayout.size.width - metrics.tv(32), scale: rasterScale) }
+        let line = column - (accessorySize.width > 0 ? accessorySize.width + metrics.tv(40) : 0)
+        let titleLayout = TextLayout(title, font: type.screenTitle, maxWidth: max(line, 1), scale: rasterScale)
+        let summaryRoom = line - titleLayout.size.width - metrics.tv(32)
+        let summaryLayout = summaryRoom < metrics.tv(80) && accessory != nil ? nil
+            : summary.map { TextLayout($0, font: type.screenSummary, maxWidth: summaryRoom, scale: rasterScale) }
         let detailLayout = detail.map { TextLayout($0, font: type.screenDetail, maxWidth: min(column, metrics.messageColumn), maxLines: 3, scale: rasterScale) }
         return (titleLayout, summaryLayout, detailLayout)
     }
@@ -306,7 +319,27 @@ public final class ScreenTitleView: View {
         let (title, _, detail) = layouts(width: size.width)
         let metrics = Theme.current.metrics
         let titleHeight = self.title.isEmpty ? 0 : title.size.height
-        return Size(width: size.width, height: titleHeight + (detail.map { (titleHeight > 0 ? metrics.tv(16) : 0) + $0.size.height } ?? 0) + metrics.tv(24))
+        return Size(width: size.width, height: titleDrop * 2 + titleHeight + (detail.map { (titleHeight > 0 ? metrics.tv(16) : 0) + $0.size.height } ?? 0) + metrics.tv(24))
+    }
+
+    private var accessorySize: Size {
+        accessory?.sizeThatFits(Size(width: 2000, height: Theme.current.metrics.chipHeight)) ?? Size(width: 0, height: 0)
+    }
+
+    /// How far the title sits below the top so an accessory taller than its line stays centred on it.
+    private var titleDrop: Float {
+        guard accessory != nil else { return 0 }
+        let title = TextLayout(self.title, font: Theme.current.type.screenTitle, scale: rasterScale).size.height
+        return max(0, ((accessorySize.height - title) / 2).rounded(.up))
+    }
+
+    public override func layoutSubviews() {
+        guard let accessory else { return }
+        let (title, summary, _) = layouts(width: frame.width)
+        let gap = Theme.current.metrics.tv(40)
+        let end = leading + title.size.width + (summary.map { $0.size.width + Theme.current.metrics.tv(32) } ?? 0)
+        let size = accessorySize
+        accessory.frame = Rect(x: end + gap, y: (titleDrop + title.size.height / 2 - size.height / 2).rounded(), width: size.width, height: size.height)
     }
 
     public override func draw(_ context: inout DrawContext) {
@@ -314,10 +347,11 @@ public final class ScreenTitleView: View {
         let metrics = Theme.current.metrics
         let (title, summary, detail) = layouts(width: frame.width)
         let x = leading
-        let titleHeight = self.title.isEmpty ? 0 : title.size.height
-        if !self.title.isEmpty { context.text(title, at: Point(x: x, y: 0), color: palette.label) }
+        let drop = titleDrop
+        let titleHeight = self.title.isEmpty ? 0 : title.size.height + drop * 2
+        if !self.title.isEmpty { context.text(title, at: Point(x: x, y: drop), color: palette.label) }
         if let summary {
-            let baselineShift = title.baseline - summary.baseline
+            let baselineShift = drop + title.baseline - summary.baseline
             context.text(summary, at: Point(x: x + title.size.width + metrics.tv(32), y: baselineShift), color: palette.labelSecondary)
         }
         if let detail {

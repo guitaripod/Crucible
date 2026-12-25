@@ -153,6 +153,14 @@ open class View {
         insertSubview(view, at: subviews.firstIndex { $0 === sibling } ?? 0)
     }
 
+    /// Draws `view`, a subview already, over its siblings, without it leaving the window: it keeps the focus and the press.
+    public func bringSubviewToFront(_ view: View) {
+        guard let index = subviews.firstIndex(where: { $0 === view }) else { return }
+        subviews.append(subviews.remove(at: index))
+        raiseViewsStayingAboveSiblings()
+        setNeedsDisplay()
+    }
+
     public func removeFromSuperview() {
         guard let superview else { return }
         let oldWindow = window
@@ -341,6 +349,13 @@ open class View {
 
     /// The primary action: Enter, a click, the A button.
     open func activate() {}
+
+    /// Whether holding the primary action down on this view does something of its own (`heldDown`); the action then runs when
+    /// the key or button is let go rather than as it goes down.
+    open var takesHold: Bool { false }
+
+    /// Enter, Space or a gamepad's A held down on this view.
+    open func heldDown() {}
 
     /// The context menu: right click, the Menu key, Y on a gamepad.
     open func showContextMenu(at point: Point?) -> Bool { false }

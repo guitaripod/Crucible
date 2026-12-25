@@ -32,6 +32,7 @@ enum LibraryScreens {
             menu.present(in: window)
         }
         grid.onPlay = nil
+        grid.sortable = .collections
         return grid
     }
 
@@ -47,6 +48,7 @@ enum LibraryScreens {
             })] : []
             ItemActions.present(for: item, api: api, at: point, in: grid, extras: share) { [weak grid] in grid?.reload() }
         }
+        grid.sortable = .collection(collection.id)
         return grid
     }
 
@@ -78,6 +80,7 @@ enum LibraryScreens {
         grid.onSelect = { actions.select($0, isRecent: true) }
         grid.onPlay = { actions.play($0, isRecent: true) }
         grid.onMenu = { actions.presentMenu(for: $0, isRecent: true, at: $1) }
+        grid.sortable = .recentlyWatched(section: sectionId)
         return grid
     }
 }

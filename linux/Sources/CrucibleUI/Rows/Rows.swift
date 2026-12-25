@@ -89,6 +89,10 @@ public final class RowView: View {
     /// The row is one of a card's (a desk's settings): its plates sit inset with the card's smaller corners, and focus
     /// does not lift it out of the card.
     public var isInGroup = false { didSet { if isInGroup != oldValue { setNeedsDisplay() } } }
+    /// Moves the row about its list by hand, when it can.
+    weak var arranger: Arranger?
+    /// Picked up to be moved, drawn as the light plate whether or not the keyboard has the focus.
+    var isCarried = false { didSet { if isCarried != oldValue { update() } } }
 
     private var focus = Animated(0)
     private var hover = Animated(0)
@@ -259,7 +263,7 @@ public final class RowView: View {
     }
 
     private func update() {
-        let focused = isFocused && (window?.isFocusVisible ?? false)
+        let focused = isCarried || isFocused && (window?.isFocusVisible ?? false)
         focus.set(focused ? 1 : 0, animation: .timed(duration: Durations.focus, curve: .easeInOut))
         hover.set(isHovered && !focused ? 1 : 0, animation: .focus)
         startAnimating()
@@ -316,13 +320,25 @@ public final class RowView: View {
         pressedByPointer = true
         press.set(1, animation: .press)
         startAnimating()
+        arranger?.pressed(self, at: transformToWindow.apply(point))
         return true
     }
+
+    public override func pointerDragged(to point: Point) {
+        arranger?.dragged(to: transformToWindow.apply(point))
+    }
+
+    public override var takesHold: Bool { arranger?.canHold(self) ?? false }
+    public override func heldDown() { arranger?.held(self) }
 
     public override func pointerReleased(_ button: MouseButton, at point: Point, inside: Bool) {
         guard button == .primary else { return }
         press.set(0, animation: .press)
         startAnimating()
+        if arranger?.released() == true {
+            pressedByPointer = false
+            return
+        }
         if let zone = pressedZone {
             pressedZone = nil
             setNeedsDisplay()
@@ -344,6 +360,7 @@ public final class RowView: View {
     }
 
     public override func activate() {
+        if let arranger, arranger.isArranging, arranger.takes(self) { return arranger.toggle(self) }
         press.reset(1)
         press.set(0, animation: .press)
         startAnimating()
@@ -524,6 +541,55 @@ public final class RowListView: View {
         }
     }
     private var rows: [String: RowView] = [:]
+    /// Which rows can be put in another order.
+    private var movable: (String) -> Bool = { _ in false }
+    /// Arranging started or ended, or another row was picked up.
+    public var onArranging: (() -> Void)?
+    private lazy var arranger = makeArranger()
+
+    /// Lets the viewer arrange the rows `movable` names by hand (`Arranger`): `onMove` gets every new order of their ids.
+    public func allowArranging(_ movable: @escaping (String) -> Bool, onMove: @escaping ([String]) -> Void) {
+        self.movable = movable
+        arranger.isEnabled = true
+        arranger.onMove = onMove
+    }
+
+    public var isArranging: Bool { arranger.isArranging }
+    /// The row that is picked up.
+    public var carriedID: String? { arranger.carriedID }
+
+    /// Starts arranging, with the row `id` picked up when it is given.
+    public func beginArranging(carrying id: String? = nil) { arranger.begin(carrying: id) }
+    public func endArranging() { arranger.end() }
+
+    private func makeArranger() -> Arranger {
+        let arranger = Arranger(host: self, axis: .down)
+        arranger.ids = { [weak self] in self?.items.map(\.id).filter { self?.movable($0) ?? false } ?? [] }
+        arranger.view = { [weak self] in self?.rows[$0] }
+        arranger.apply = { [weak self] in self?.stand($0) }
+        arranger.onChange = { [weak self] in
+            guard let self else { return }
+            for (id, row) in self.rows { row.isCarried = id == self.arranger.carriedID }
+            self.onArranging?()
+        }
+        return arranger
+    }
+
+    /// Puts the movable rows in `order` in the places they have between them, the others staying where they are.
+    private func stand(_ order: [String]) {
+        let known = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
+        var next = order[...]
+        items = items.map { movable($0.id) ? next.popFirst().flatMap { known[$0] } ?? $0 : $0 }
+        setNeedsLayout()
+    }
+
+    public override func keyPressed(_ event: KeyEvent) -> Bool { arranger.keyPressed(event) }
+
+    public override func descendantFocusDidChange(to view: View?) {
+        if let view, !view.isDescendant(of: self) { arranger.end() }
+    }
+
+    public override func advanceAnimations(_ dt: Float) -> Bool { arranger.advance(dt) }
 
     public override var remembersFocus: Bool { true }
     public override var preferredFocusView: View? { items.first { $0.isEnabled && !$0.isStatic }.flatMap { rows[$0.id] } }
@@ -545,6 +611,7 @@ public final class RowListView: View {
             row.onContextMenu = { [weak self] item, anchor in self?.onContextMenu?(item, anchor) ?? false }
             row.onChoose = { [weak self] item, index, anchor in self?.onChoose?(item, index, anchor) }
             row.isInGroup = isGrouped
+            row.arranger = arranger.isEnabled && movable(item.id) ? arranger : nil
             if row.superview == nil { addSubview(row) }
             next[item.id] = row
         }

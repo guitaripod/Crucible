@@ -48,18 +48,20 @@ enum PlaylistScreens {
             }
             menu.present(in: window)
         }
+        grid.sortable = .playlists
         return grid
     }
 
-    /// A playlist's entries: Play/Pause plays from the entry on, and an entry's menu adds Play from Here, Shuffle, and for a
-    /// playlist the viewer made, Move to Top, Move to End and Remove from Playlist; Share List and Delete Playlist end
-    /// every menu.
+    /// A playlist's entries: Play/Pause plays from the entry on in the order shown, and an entry's menu adds Play from Here,
+    /// Shuffle, and for a playlist the viewer made, Move to Top, Move to End (in the playlist's own order only) and Remove
+    /// from Playlist; Share List and Delete Playlist end every menu.
     static func entries(api: APIClient, playlist: PlexMetadata) -> TitleGridScreen {
         let grid = TitleGridScreen(api: api, title: playlist.title, empty: .init(
             symbol: "list.bullet.rectangle",
             title: String(localized: "Empty Playlist"),
             message: String(localized: "Add titles to this playlist from their menus.")
         )) { try await PlaylistsFeed.items(inPlaylist: playlist.id, api: api) }
+        let sortable = SortableList.playlist(playlist.id)
         let loaded = LoadedEntries()
         grid.onLoaded = { loaded.entries = $0 }
         grid.onPlay = { [weak grid] entry in
@@ -69,7 +71,7 @@ enum PlaylistScreens {
         }
         grid.onMenu = { [weak grid] entry, point in
             guard let grid else { return }
-            let extras = entryActions(for: entry, in: loaded.entries, playlist: playlist, api: api, grid: grid)
+            let extras = entryActions(for: entry, in: loaded.entries, playlist: playlist, canMove: sortable.isStandard(), api: api, grid: grid)
             ItemActions.present(for: entry, api: api, at: point, in: grid, extras: extras) { [weak grid] in grid?.reload() }
         }
         grid.onKey = { [weak grid] entry, event in
@@ -78,24 +80,26 @@ enum PlaylistScreens {
             switch (event.key, event.modifiers) {
             case (.delete, []):
                 update(grid) { try await PlaylistService.remove(playlistItemID: itemID, fromPlaylist: playlist.id, api: api) }
-            case (.up, .alt) where index > 0, (.left, .alt) where index > 0:
+            case (.up, .alt) where index > 0 && sortable.isStandard(), (.left, .alt) where index > 0 && sortable.isStandard():
                 move(itemID, from: index, to: index - 1, in: loaded.entries, playlist: playlist, api: api, grid: grid)
-            case (.down, .alt) where index < loaded.entries.count - 1, (.right, .alt) where index < loaded.entries.count - 1:
+            case (.down, .alt) where index < loaded.entries.count - 1 && sortable.isStandard(),
+                 (.right, .alt) where index < loaded.entries.count - 1 && sortable.isStandard():
                 move(itemID, from: index, to: index + 1, in: loaded.entries, playlist: playlist, api: api, grid: grid)
             default:
                 return false
             }
             return true
         }
+        grid.sortable = sortable
         return grid
     }
 
-    /// The entries a playlist screen last loaded, in order, shared by its actions.
+    /// The entries a playlist screen shows, in order, shared by its actions.
     private final class LoadedEntries {
         var entries: [PlexMetadata] = []
     }
 
-    private static func entryActions(for entry: PlexMetadata, in entries: [PlexMetadata], playlist: PlexMetadata, api: APIClient,
+    private static func entryActions(for entry: PlexMetadata, in entries: [PlexMetadata], playlist: PlexMetadata, canMove: Bool, api: APIClient,
                                      grid: TitleGridScreen) -> [(item: MenuView.Item, run: () -> Void)] {
         var actions: [(item: MenuView.Item, run: () -> Void)] = []
         if PlaybackQueue.isPlayable(entry), let queue = PlaybackQueue.starting(at: entry, in: entries) {
@@ -107,7 +111,7 @@ enum PlaylistScreens {
             }))
         }
         if !playlist.isSmart, let itemID = entry.playlistItemID, let index = entries.firstIndex(where: { $0.playlistItemID == itemID }) {
-            if index > 0 {
+            if canMove, index > 0 {
                 actions.append((MenuView.Item(id: "moveUp", title: String(localized: "Move Up"), symbol: "arrow.up", shortcut: "Alt+↑"), { [weak grid] in
                     if let grid { move(itemID, from: index, to: index - 1, in: entries, playlist: playlist, api: api, grid: grid) }
                 }))
@@ -115,7 +119,7 @@ enum PlaylistScreens {
                     if let grid { move(itemID, from: index, to: 0, in: entries, playlist: playlist, api: api, grid: grid) }
                 }))
             }
-            if index < entries.count - 1 {
+            if canMove, index < entries.count - 1 {
                 actions.append((MenuView.Item(id: "moveDown", title: String(localized: "Move Down"), symbol: "arrow.down", shortcut: "Alt+↓"), { [weak grid] in
                     if let grid { move(itemID, from: index, to: index + 1, in: entries, playlist: playlist, api: api, grid: grid) }
                 }))

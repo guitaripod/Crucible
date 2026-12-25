@@ -13,6 +13,17 @@ import MidgarCore
 final class HomeScreen: ScreenView {
     private enum Row: String {
         case continueWatching, upNext, recentlyAdded, releases, rate
+
+        /// The row as Settings › Home Rows names it.
+        var homeRow: HomeRow {
+            switch self {
+            case .continueWatching: .continueWatching
+            case .upNext: .upNext
+            case .recentlyAdded: .recentlyAdded
+            case .releases: .watchlistReleases
+            case .rate: .rateWatched
+            }
+        }
     }
 
     private let payload: LaunchPayload
@@ -368,9 +379,18 @@ final class HomeScreen: ScreenView {
             return ItemActions.playPause(media, api: self.payload.api, from: self)
         }
         shelf.onContextMenu = { [weak self] item, point in self?.presentMenu(for: item.id, in: row, at: point) }
+        shelf.onHoldHeader = { [weak self] in self?.arrangeRows(carrying: row) }
         shelves[row] = shelf
         return shelf
     }
+
+    /// Home Rows with every row jiggling and `row` picked up; Done or Back comes back to Home in the new order.
+    private func arrangeRows(carrying row: Row) {
+        rootView?.push(HomeRowsScreen(arranging: true, carrying: row.homeRow))
+    }
+
+    /// The way to arrange Home's rows from a card's menu, for a keyboard or a gamepad.
+    private static let arrangeItem = MenuView.Item(id: "arrangeRows", title: ArrangeCopy.arrangeRows, symbol: "arrow.up.arrow.down")
 
     /// Instant Start: focus or the pointer that stops on a card which plays when chosen has that title made ready, while
     /// Home is the screen in the window; Home is also built, and given focus, behind another tab the app opened on.
@@ -421,7 +441,10 @@ final class HomeScreen: ScreenView {
         default:
             if let entry = missingNext.first(where: { $0.id == id }) { return presentMissingNextMenu(entry, at: point) }
             guard let media = feed.item(id: id) else { return }
-            ItemActions.present(for: media, bucket: Self.bucket(row), api: payload.api, at: point, in: self) { [weak self] in self?.reload() }
+            let arrange = (item: Self.arrangeItem, run: { [weak self] in self?.arrangeRows(carrying: row) ?? () })
+            ItemActions.present(for: media, bucket: Self.bucket(row), api: payload.api, at: point, in: self, extras: [arrange]) { [weak self] in
+                self?.reload()
+            }
         }
     }
 
@@ -800,8 +823,13 @@ final class HomeSeeAllScreen: ScreenView {
     }
 
     private func refresh() {
-        let current = items()
+        let sortable = SortableList.homeRow(bucket)
+        let current = sortable.sorted(items())
         shown = current
+        SortMenu.show(sortable.menu(for: current), on: heading) { [weak self] key in
+            sortable.select(key: key)
+            self?.refresh()
+        }
         byID = Dictionary(current.map { ($0.id, $0) }, uniquingKeysWith: { _, latest in latest })
         if bucket == .recentlyAdded {
             artworkShape.update()

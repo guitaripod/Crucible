@@ -58,7 +58,13 @@ final class LiveRecordingsScreen: SettingsScaffold {
     }
 
     private func render() {
-        let upcoming = scheduled.filter { $0.status != .complete }
+        let sortable = SortableList.recordings
+        let upcoming = sortable.sorted(scheduled.filter { $0.status != .complete })
+        let menus = [sortable.menu(for: upcoming), sortable.menu(for: rules)]
+        SortMenu.show(menus.first(where: \.isWorthShowing), on: heading) { [weak self] key in
+            sortable.select(key: key)
+            self?.render()
+        }
         guard !upcoming.isEmpty || !rules.isEmpty else {
             presentState(.empty(title: LiveTVCopy.noRecordings, message: LiveTVCopy.noRecordingsText, symbol: "record.circle", action: nil))
             return
@@ -75,7 +81,7 @@ final class LiveRecordingsScreen: SettingsScaffold {
             items.append(RowItem(id: "r.\(recording.id)", title: recording.title, subtitle: subtitle.isEmpty ? nil : subtitle, value: status,
                                  symbol: recording.status == .recording ? "record.circle.fill" : "calendar"))
         }
-        for rule in rules {
+        for rule in sortable.sorted(rules) {
             items.append(RowItem(id: "s.\(rule.id)", title: rule.title, subtitle: [rule.airings, rule.library].compactMap { $0 }.joined(separator: " · "),
                                  value: rule.isSeries ? LiveTVCopy.recordSeries : LiveTVCopy.recordEpisode, symbol: "repeat"))
         }

@@ -80,6 +80,8 @@ public final class GamepadDriver {
                     dpad.removeAll { $0 == direction }
                 }
                 settle(at: time, in: window)
+            } else if button == .south, window.handleHold(KeyEvent(key: .return), pressed: down) {
+                return
             } else if down {
                 press(button, in: window)
             }

@@ -400,6 +400,7 @@ class DetailScreen: ScreenView {
                 let grid = TitleGridScreen(api: api, title: collection.title, empty: .init(
                     symbol: "rectangle.stack", title: String(localized: "Empty Collection"), message: String(localized: "This collection has no titles.")
                 )) { try await CollectionsFeed.items(inCollection: collection.id, api: api) }
+                grid.sortable = .collection(collection.id)
                 self?.rootView?.push(grid)
             } catch {
                 self?.alert(String(localized: "Couldn’t Load"), message: ConnectionError.message(for: error))

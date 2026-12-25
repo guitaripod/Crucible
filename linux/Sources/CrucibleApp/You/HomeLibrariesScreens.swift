@@ -4,28 +4,68 @@ import Foundation
 import Kiln
 import MidgarCore
 
-/// Home's rows in the order Home draws them (`TVHomeRowsViewController`): Select turns a row on or off, its menu
-/// (right-click or the Menu key) or Alt+Up and Alt+Down move it, and Reset Order puts every row back on in the default order.
+/// Home's rows in the order Home draws them (`TVHomeRowsViewController`): Select turns a row on or off. Holding a row, with the
+/// mouse, Enter or a gamepad's A, makes them all jiggle with that one picked up to drag or carry (`Arranger`), until Done or
+/// Back; its menu (right-click or the Menu key) and Alt+Up and Alt+Down move it too, and Reset Order puts every row back on in
+/// the default order. Opened from Home by holding a row's title there, it starts jiggling, and Done or Back returns to Home.
 @MainActor
 final class HomeRowsScreen: SettingsScaffold {
     private static let resetID = "homeRows.reset"
+    private static let doneID = "homeRows.done"
     private static let prefix = "homeRows."
 
-    private static let moving = String(localized: "Right-click a row or press the Menu key to move it, or use Alt+Up and Alt+Down.",
-                                       comment: "How to reorder Home rows with a mouse or keyboard on Linux")
+    private static let moving = String(localized: "Hold a row to rearrange them, or use Alt+Up and Alt+Down.",
+                                       comment: "How to reorder Home rows with a mouse, keyboard or gamepad on Linux")
     private static var intro: String { "\(SettingsCatalog.explanation(.homeRows) ?? "")\n\(moving)" }
 
-    init() {
+    /// The row to pick up once the screen shows, when it was opened to arrange the rows.
+    private var opening: HomeRow?
+    private let opensArranging: Bool
+
+    /// `arranging` opens the list with its rows jiggling and `row` picked up, if one is named.
+    init(arranging: Bool = false, carrying row: HomeRow? = nil) {
+        opensArranging = arranging
+        opening = row
         super.init(title: SettingsCatalog.title(.homeRows), detail: Self.intro)
+        rows.allowArranging({ Self.row(for: $0) != nil }, onMove: { [weak self] in self?.save($0) })
+        rows.onArranging = { [weak self] in self?.arrangingChanged() }
         rows.onContextMenu = { [weak self] item, anchor in self?.presentMoves(for: item.id, anchor: anchor) ?? false }
         refreshRows()
     }
 
     override func screenDidAppear() {
         refreshRows()
+        guard opensArranging, !rows.isArranging else { return }
+        rows.beginArranging(carrying: opening.map { Self.prefix + $0.rawValue })
+    }
+
+    override func handleBack() -> Bool {
+        guard rows.isArranging else { return false }
+        rows.endArranging()
+        return true
+    }
+
+    /// Follows the rows' arranging: what to press meanwhile, Done under the rows, and back to Home once it ends there.
+    private func arrangingChanged() {
+        heading.detail = rows.isArranging ? DesktopArrangeCopy.rows : Self.intro
+        refreshRows()
+        if opensArranging, !rows.isArranging, navigation?.top === self { _ = navigation?.pop() }
+    }
+
+    /// Keeps the order the rows were put in.
+    private func save(_ ids: [String]) {
+        for (target, row) in ids.compactMap(Self.row).enumerated() {
+            guard let source = HomeLayout.entries().firstIndex(where: { $0.row == row }), source != target else { continue }
+            HomeLayout.move(from: source, to: target)
+        }
+        refreshRows()
     }
 
     override func rowSelected(_ id: String) {
+        if id == Self.doneID {
+            rows.endArranging()
+            return
+        }
         if id == Self.resetID {
             HomeLayout.reset()
         } else if let row = Self.row(for: id) {
@@ -36,7 +76,7 @@ final class HomeRowsScreen: SettingsScaffold {
 
     /// The heading explains the focused row, keeping the way to move it underneath; focus leaving for a menu changes nothing.
     override func descendantFocusDidChange(to view: View?) {
-        guard let view, view.isDescendant(of: self) else { return }
+        guard let view, view.isDescendant(of: self), !rows.isArranging else { return }
         let focused = view.enclosing(RowView.self).flatMap { Self.row(for: $0.item.id) }
         heading.detail = focused.map { "\($0.explanation)\n\(Self.moving)" } ?? Self.intro
     }
@@ -50,7 +90,7 @@ final class HomeRowsScreen: SettingsScaffold {
 
     /// Move Up and Move Down for the row `id`, whichever apply; nothing for Reset Order.
     private func presentMoves(for id: String, anchor: Rect) -> Bool {
-        guard let window, let row = Self.row(for: id), let index = HomeLayout.entries().firstIndex(where: { $0.row == row }) else { return false }
+        guard let window, !rows.isArranging, let row = Self.row(for: id), let index = HomeLayout.entries().firstIndex(where: { $0.row == row }) else { return false }
         var items: [MenuView.Item] = []
         if index > 0 {
             items.append(MenuView.Item(id: "up", title: String(localized: "Move Up", comment: "Menu item that moves a Home row up"),
@@ -77,9 +117,11 @@ final class HomeRowsScreen: SettingsScaffold {
 
     private func refreshRows() {
         let items = HomeLayout.entries().map { entry in
-            RowItem.onOff(id: Self.prefix + entry.row.rawValue, title: entry.row.title, isOn: entry.isOn, symbol: Symbol(entry.row.symbol))
+            RowItem.onOff(id: Self.prefix + entry.row.rawValue, title: entry.row.title, isOn: entry.isOn,
+                          symbol: rows.carriedID == Self.prefix + entry.row.rawValue ? "arrow.up.arrow.down" : Symbol(entry.row.symbol))
         }
-        setRows(items + [RowItem(id: Self.resetID, title: String(localized: "Reset Order", comment: "Row that puts Home's rows back in their default order and turns them all on"),
+        let done = rows.isArranging ? [RowItem(id: Self.doneID, title: ArrangeCopy.done, symbol: "checkmark")] : []
+        setRows(items + done + [RowItem(id: Self.resetID, title: String(localized: "Reset Order", comment: "Row that puts Home's rows back in their default order and turns them all on"),
                                  symbol: "arrow.counterclockwise")])
     }
 

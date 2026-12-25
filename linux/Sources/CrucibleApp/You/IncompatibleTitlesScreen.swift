@@ -77,7 +77,12 @@ final class IncompatibleTitlesScreen: SettingsScaffold {
     }
 
     private func render() {
-        let marks = IncompatibleTitles.marks
+        let sortable = SortableList.incompatibleTitles
+        let marks = sortable.sorted(IncompatibleTitles.marks)
+        SortMenu.show(sortable.menu(for: marks), on: heading) { [weak self] key in
+            sortable.select(key: key)
+            self?.render()
+        }
         guard !marks.isEmpty else {
             show(.empty(title: IncompatibleCopy.emptyTitle, message: IncompatibleCopy.emptyExplanation, symbol: "exclamationmark.triangle", action: nil))
             return

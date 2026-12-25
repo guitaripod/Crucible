@@ -15,6 +15,7 @@ final class CleanupScreen: ScreenView {
         static let mergeAll = "mergeAll"
         static let keepBestAll = "keepBestAll"
         static let select = "select"
+        static let sort = "sort"
     }
 
     private let api: APIClient
@@ -208,12 +209,12 @@ final class CleanupScreen: ScreenView {
         if shown == .duplicates {
             groupsById = Dictionary(report.duplicates.map { ($0.id, $0) }) { first, _ in first }
             itemsById = Dictionary(report.duplicates.map { ($0.id, $0.keeper) }) { first, _ in first }
-            kindIds = report.duplicates.map(\.id)
+            kindIds = SortableList.cleanup.sorted(report.duplicates).map(\.id)
         } else {
             let items = report.items(shown)
             groupsById = [:]
             itemsById = Dictionary(items.map { ($0.id, $0) }) { first, _ in first }
-            kindIds = items.map(\.id)
+            kindIds = SortableList.cleanup.sorted(items).map(\.id)
         }
         applyCards()
     }
@@ -248,7 +249,20 @@ final class CleanupScreen: ScreenView {
         default:
             chips.append(.init(id: Control.select, title: SelectionCopy.select, symbol: Symbol(SelectionCopy.symbol), isSelected: selection.isActive))
         }
+        if let menu = sortMenu, menu.isWorthShowing { chips.append(.init(id: Control.sort, title: SortMenu.title(menu), opensMenu: true)) }
         tools.setChips(chips)
+    }
+
+    private var sortMenu: ListSortMenu? {
+        report.map { shown == .duplicates ? SortableList.cleanup.menu(for: $0.duplicates) : SortableList.cleanup.menu(for: $0.items(shown)) }
+    }
+
+    private func presentSort() {
+        guard let menu = sortMenu else { return }
+        SortMenu.present(menu, from: tools.frameInWindow(of: Control.sort) ?? tools.frameInWindow, in: window) { [weak self] key in
+            SortableList.cleanup.select(key: key)
+            self?.applyKind()
+        }
     }
 
     /// A duplicate as one card: its best copy's poster, with how many copies there are and what the spare ones take.
@@ -342,6 +356,7 @@ final class CleanupScreen: ScreenView {
     private func tool(_ id: String) {
         guard let report, let window else { return }
         switch id {
+        case Control.sort: presentSort()
         case Control.select:
             if selection.isActive { selection.end() } else { selection.begin() }
         case Control.mergeAll:

@@ -98,6 +98,9 @@ public final class Window {
     var repeatRate: Int32 = 25
     var repeatDelay: Int32 = 600
     var repeatTask: Task<Void, Never>?
+    /// The activation key that is down on a view that takes a hold, until it is let go or held long enough.
+    private var pendingHold: (event: KeyEvent, view: View, task: Task<Void, Never>)?
+    private static let holdDelay = Duration.milliseconds(450)
     private var closed = false
     private var pumpDepth = 0
     private var surfaceCloseDeferred = false
@@ -934,9 +937,35 @@ public final class Window {
         }
     }
 
+    /// Takes an activation key on its way down on a view that tells a hold from a press (`View.takesHold`), and on its way up
+    /// again: let go in time it is the press it would have been, and held it is `View.heldDown`. Returns whether it took it.
+    public func handleHold(_ event: KeyEvent, pressed isPressed: Bool) -> Bool {
+        if isPressed {
+            pendingHold?.task.cancel()
+            pendingHold = nil
+            guard event.key.isActivation, event.modifiers.isEmpty, let view = focus.focusedView, view.takesHold else { return false }
+            let task = Task { [weak self] in
+                try? await Task.sleep(for: Window.holdDelay)
+                guard !Task.isCancelled, let self, let held = self.pendingHold else { return }
+                self.pendingHold = nil
+                guard held.view === self.focus.focusedView else { return }
+                self.focus.setVisible(true)
+                held.view.heldDown()
+            }
+            pendingHold = (event, view, task)
+            return true
+        }
+        guard let pending = pendingHold, pending.event.key == event.key else { return false }
+        pending.task.cancel()
+        pendingHold = nil
+        if pending.view === focus.focusedView { handleKey(pending.event) }
+        return true
+    }
+
     func keyFromSurface(_ event: KeyEvent, pressed isPressed: Bool, repeats: Bool) {
         repeatTask?.cancel()
         repeatTask = nil
+        if handleHold(event, pressed: isPressed) { return }
         guard isPressed else { return }
         handleKey(event)
         guard repeats, repeatRate > 0 else { return }

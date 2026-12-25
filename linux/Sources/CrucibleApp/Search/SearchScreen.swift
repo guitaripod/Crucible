@@ -695,6 +695,8 @@ final class GenreScreen: ScreenView {
     private let api: APIClient
     private let genre: SearchGenre
     private let model: GenreGridModel
+    /// The titles are being read again in another order, so the focus goes back to the Sort button.
+    private var isSorting = false
     private let page = PageView()
     private let heading: ScreenTitleView
     private let grid = CardGridView()
@@ -749,7 +751,8 @@ final class GenreScreen: ScreenView {
             if !state.isHidden { page.fadeIn() }
             state.isHidden = true
             page.isHidden = false
-            if hadFocus { window?.focus.focus(grid, animated: false) }
+            if hadFocus { window?.focus.focus(isSorting ? heading.accessory ?? grid : grid, animated: false) }
+            isSorting = false
         case .empty:
             showState(.empty(title: SearchCopy.genreEmptyTitle(genre.title), message: SearchCopy.genreEmptyMessage, symbol: "film.stack",
                              action: StateView.Action(title: String(localized: "Back")) { [weak self] in _ = self?.navigation?.pop() }))
@@ -766,6 +769,10 @@ final class GenreScreen: ScreenView {
                             progress: poster.progress, isUnwatched: poster.isUnwatched, placeholderSymbol: Symbol(poster.placeholderIcon)).linked(to: item)
         })
         heading.summary = countText
+        SortMenu.show(model.sortMenu, on: heading) { [weak self] key in
+            self?.isSorting = true
+            self?.model.setSort(key: key)
+        }
         page.setNeedsLayout()
     }
 

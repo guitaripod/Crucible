@@ -53,6 +53,13 @@ public final class ShelfView: View, NaturalWidthProviding {
         }
     }
 
+    /// Holding the header down (its title with the pointer, or See All with Enter or a gamepad's A), or right-clicking it.
+    public var onHoldHeader: (() -> Void)? {
+        didSet { seeAll.onHold = onHoldHeader }
+    }
+    private var holding: Task<Void, Never>?
+    private static let holdDelay = Duration.milliseconds(420)
+
     public let scroller = ScrollView(axis: .horizontal)
     private var cards: [String: CardView] = [:]
     private var order: [String] = []
@@ -340,6 +347,26 @@ public final class ShelfView: View, NaturalWidthProviding {
     public override func pointerExited() {
         hovering = false
         updateArrows()
+    }
+
+    public override func pointerPressed(_ button: MouseButton, at point: Point) -> Bool {
+        guard let onHoldHeader, header != nil, point.y < headerHeight else { return false }
+        if button == .secondary {
+            onHoldHeader()
+            return true
+        }
+        guard button == .primary else { return false }
+        holding?.cancel()
+        holding = Task { [weak self] in
+            try? await Task.sleep(for: Self.holdDelay)
+            guard !Task.isCancelled else { return }
+            self?.onHoldHeader?()
+        }
+        return true
+    }
+
+    public override func pointerReleased(_ button: MouseButton, at point: Point, inside: Bool) {
+        holding?.cancel()
     }
 }
 

@@ -4,7 +4,7 @@ import Foundation
 import Kiln
 import MidgarCore
 
-/// Watch History (`HistoryViewController`): the plays newest first, grouped by day, with All, Movies and TV chips, Refresh,
+/// Watch History (`HistoryViewController`): the plays grouped by day, newest first unless its Sort button says otherwise, with All, Movies and TV chips, Refresh,
 /// the weekly summary and a play-again button on every row. Select opens the title's page; the Play/Pause key or the row's
 /// button plays it again. Coming back from a page or the player reloads the list in place. A wide desk window deals the days
 /// into columns, so a week of plays reads at a glance instead of down one narrow list.
@@ -26,6 +26,8 @@ final class HistoryScreen: ScreenView {
     private var hasRequestedFirstPage = false
     private var hasAppeared = false
     private var isRefreshing = false
+    /// The plays are being read again from the other end, so the focus goes back to the Sort button.
+    private var isSorting = false
     private var playTask: Task<Void, Never>?
     private let packer = SectionPacker()
     /// What the page shows above the days, the days themselves, and the width they were dealt into columns for.
@@ -113,7 +115,12 @@ final class HistoryScreen: ScreenView {
         }
         let visible = feed.items(matching: filter)
         positions = Dictionary(visible.enumerated().map { ($1.uniqueId, $0) }, uniquingKeysWith: { first, _ in first })
-        heading.summary = current == .populated ? HistorySummary.text(for: visible, now: Date()) : nil
+        heading.summary = current == .populated && feed.isNewestFirst ? HistorySummary.text(for: visible, now: Date()) : nil
+        SortMenu.show(feed.sortMenu, on: heading) { [weak self] key in
+            self?.isSorting = true
+            self?.feed.setSort(key: key)
+            self?.render()
+        }
         chips.setChips(HistoryFilter.allCases.map { ChipRowView.Chip(id: $0.rawValue, title: $0.title, isSelected: $0 == filter) }
                        + [ChipRowView.Chip(id: Self.refreshID, title: isRefreshing ? String(localized: "Refreshing") : String(localized: "Refresh"),
                                            symbol: "arrow.clockwise")])
@@ -139,7 +146,8 @@ final class HistoryScreen: ScreenView {
         page.isHidden = false
         lead = shown
         repackDays()
-        if hadFocus, let target = preferredFocusView { window?.focus.focus(target, animated: false) }
+        if hadFocus, let target = isSorting ? heading.accessory : preferredFocusView { window?.focus.focus(target, animated: false) }
+        isSorting = false
         setNeedsLayout()
         feed.loadMoreIfNeeded(visibleCount: visible.count)
     }

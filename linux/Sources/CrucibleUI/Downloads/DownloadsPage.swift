@@ -68,7 +68,7 @@ public final class DownloadsPage: View {
     public var onScroll: ((Float) -> Void)?
 
     private let page = PageView()
-    private let heading = ScreenTitleView(title: "")
+    public let heading = ScreenTitleView(title: "")
     private let activeHeader = SectionTitleView(title: "")
     private let activeList = DownloadsActiveList()
     private let completedHeader = SectionTitleView(title: "")

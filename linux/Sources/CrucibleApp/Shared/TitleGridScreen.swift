@@ -33,7 +33,12 @@ final class TitleGridScreen: ScreenView {
     }
     /// A key on the focused card that the screen acts on (Delete, Alt with Up or Down); returns whether it took it.
     var onKey: ((PlexMetadata, KeyEvent) -> Bool)?
-    /// Every load's titles in their order, for actions that need the whole list (a playlist's queue).
+    /// The list's remembered order; giving one puts a Sort button beside the title. A key that moves titles by hand has to
+    /// check `SortableList.isStandard()` itself.
+    var sortable: SortableList? {
+        didSet { if hasLoaded { display(loaded) } }
+    }
+    /// The titles in the order they are shown, for actions that need the whole list (a playlist's queue).
     var onLoaded: (([PlexMetadata]) -> Void)?
     /// Loads again this often while the screen is up (Server Activity's live list).
     var refreshInterval: Duration?
@@ -57,6 +62,7 @@ final class TitleGridScreen: ScreenView {
     private let state = StateView()
     private let skeleton = SkeletonGridView()
     private var items: [String: PlexMetadata] = [:]
+    private var loaded: [PlexMetadata] = []
     private var shown: [PlexMetadata] = []
     private var hasLoaded = false
     private var loadTask: Task<Void, Never>?
@@ -162,12 +168,17 @@ final class TitleGridScreen: ScreenView {
 
     private func display(_ all: [PlexMetadata]) {
         var seen = Set<String>()
-        let loaded = all.filter { seen.insert($0.entryID).inserted }
+        loaded = all.filter { seen.insert($0.entryID).inserted }
         items = Dictionary(loaded.map { ($0.entryID, $0) }, uniquingKeysWith: { first, _ in first })
-        shown = loaded
+        shown = sortable?.sorted(loaded) ?? loaded
         refreshCards()
-        heading.summary = summary(loaded)
-        onLoaded?(loaded)
+        heading.summary = summary(shown)
+        SortMenu.show(sortable?.menu(for: loaded), on: heading) { [weak self] key in
+            guard let self else { return }
+            self.sortable?.select(key: key)
+            self.display(self.loaded)
+        }
+        onLoaded?(shown)
         if loaded.isEmpty {
             skeleton.isHidden = true
             state.isHidden = false
