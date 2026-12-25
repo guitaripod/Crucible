@@ -71,6 +71,7 @@ final class DiscoveryFeedHeaderCell: UICollectionViewCell {
 
         chips.accessibilityIdentifier = "discover.genres"
         chips.sideInset = 0
+        chips.order = ControlOrder(scope: "discoverGenres")
         chips.onSelect = { [weak self] identifier in
             self?.onGenre?(identifier == Self.allChipID ? nil : identifier)
         }

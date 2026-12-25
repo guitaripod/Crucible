@@ -26,7 +26,7 @@ class LibraryGridViewController: UIViewController {
     let kind: LibraryGridKind
     let sectionId: String
     private let api: APIClient
-    private let model: LibraryGridModel
+    let model: LibraryGridModel
     private let scrubber = AlphabetScrubberView()
     private var showsIndex = false
     private var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
@@ -100,7 +100,7 @@ class LibraryGridViewController: UIViewController {
 
     var isFiltering: Bool { model.options.isFiltering }
 
-    private var host: LibraryGridHosting? { parent as? LibraryGridHosting }
+    var host: LibraryGridHosting? { parent as? LibraryGridHosting }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -552,103 +552,6 @@ class LibraryGridViewController: UIViewController {
         updateScrubberVisibility()
     }
 
-    private func selectChip(_ id: String) {
-        if id == Self.collectionsChip {
-            openCollections()
-            return
-        }
-        guard let filter = LibraryWatchFilter(rawValue: id) else { return }
-        model.selectChip(filter)
-    }
-
-    private func chips() -> [FilterChipsView.Chip] {
-        let options = model.options
-        var chips = LibraryWatchFilter.allCases.map { filter in
-            FilterChipsView.Chip(id: filter.rawValue, title: filter.title, isSelected: options.isChipSelected(filter))
-        }
-        if !model.genres.isEmpty {
-            chips.append(FilterChipsView.Chip(id: "genre", title: options.genreTitle(in: model.genres), isSelected: options.genre != nil, menu: genreMenu(title: String(localized: "Genre"))))
-        }
-        for facet in model.availableFacets {
-            let choices = model.facetChoices[facet] ?? []
-            chips.append(FilterChipsView.Chip(
-                id: "facet.\(facet.rawValue)",
-                title: options.facetTitle(facet, in: choices),
-                isSelected: options.facets[facet] != nil,
-                menu: facetMenu(facet, title: facet.title)
-            ))
-        }
-        chips.append(FilterChipsView.Chip(id: Self.collectionsChip, title: String(localized: "Collections")))
-        chips.append(FilterChipsView.Chip(id: "sort", title: String(localized: "Sort: \(options.sortTitle(for: kind, sources: model.ratingSources))"), menu: sortMenu(title: String(localized: "Sort By"), inline: false)))
-        return chips
-    }
-
-    func optionsMenu() -> UIMenu {
-        var children: [UIMenuElement] = [
-            sortMenu(title: String(localized: "Sort By"), inline: true),
-            UIMenu(title: String(localized: "Show"), options: .displayInline, children: LibraryWatchFilter.allCases.map { filter in
-                UIAction(title: filter.title, image: UIImage(systemName: filter.symbol), state: model.options.watch == filter ? .on : .off) { [weak self] _ in
-                    Haptics.selection()
-                    self?.model.setWatch(filter)
-                }
-            }),
-        ]
-        if !model.genres.isEmpty {
-            children.append(genreMenu(title: model.options.genreTitle(in: model.genres), image: UIImage(systemName: "tag")))
-        }
-        for facet in model.availableFacets {
-            children.append(facetMenu(facet, title: model.options.facetTitle(facet, in: model.facetChoices[facet] ?? []), image: UIImage(systemName: facet.symbol)))
-        }
-        if host == nil {
-            children.append(UIMenu(options: .displayInline, children: [
-                UIAction(title: String(localized: "Collections"), image: UIImage(systemName: "rectangle.stack")) { [weak self] _ in
-                    self?.openCollections()
-                },
-                UIAction(title: String(localized: "Browse Folders"), image: UIImage(systemName: "folder")) { [weak self] _ in
-                    self?.openFolderBrowser()
-                },
-            ]))
-        }
-        return UIMenu(children: children)
-    }
-
-    private func sortMenu(title: String, inline: Bool) -> UIMenu {
-        UIMenu(title: title, options: inline ? .displayInline : [], children: kind.sortOptions(sources: model.ratingSources).map { option in
-            UIAction(title: option.title, image: option.source.flatMap(BrandMark.init(source:))?.menuImage, state: model.options.sort == option.key ? .on : .off) { [weak self] _ in
-                Haptics.selection()
-                self?.model.setSort(option.key)
-            }
-        })
-    }
-
-    private func genreMenu(title: String, image: UIImage? = nil) -> UIMenu {
-        var actions = [UIAction(title: String(localized: "All Genres"), state: model.options.genre == nil ? .on : .off) { [weak self] _ in
-            Haptics.selection()
-            self?.model.setGenre(nil)
-        }]
-        actions += model.genres.map { genre in
-            UIAction(title: genre.title, state: model.options.genre == genre.key ? .on : .off) { [weak self] _ in
-                Haptics.selection()
-                self?.model.setGenre(genre.key)
-            }
-        }
-        return UIMenu(title: title, image: image, children: actions)
-    }
-
-    private func facetMenu(_ facet: LibraryFacet, title: String, image: UIImage? = nil) -> UIMenu {
-        var actions = [UIAction(title: facet.allTitle, state: model.options.facets[facet] == nil ? .on : .off) { [weak self] _ in
-            Haptics.selection()
-            self?.model.setFacet(facet, nil)
-        }]
-        actions += (model.facetChoices[facet] ?? []).map { choice in
-            UIAction(title: facet.display(choice.title), state: model.options.facets[facet] == choice.key ? .on : .off) { [weak self] _ in
-                Haptics.selection()
-                self?.model.setFacet(facet, choice.key)
-            }
-        }
-        return UIMenu(title: title, image: image, children: actions)
-    }
-
     /// Stand-alone grids (pushed from Settings) have no library host, so they carry the options, grid-size and
     /// folders buttons themselves.
     private func installControls() {
@@ -721,7 +624,7 @@ class LibraryGridViewController: UIViewController {
         collectionView.scrollToItem(at: target, at: .top, animated: false)
     }
 
-    private func scrollToTop() {
+    func scrollToTop() {
         let top = -collectionView.adjustedContentInset.top
         guard collectionView.contentOffset.y > top else { return }
         collectionView.setContentOffset(CGPoint(x: collectionView.contentOffset.x, y: top), animated: false)
@@ -748,7 +651,7 @@ class LibraryGridViewController: UIViewController {
     }
 
 
-    private static let collectionsChip = "collections"
+    static let collectionsChip = "collections"
 
     func openCollections() {
         MidgarLog.info("Collections tapped section=\(sectionId)", category: .ui)
@@ -757,7 +660,7 @@ class LibraryGridViewController: UIViewController {
 
     func openFolderBrowser() {
         MidgarLog.info("Folder browse tapped section=\(sectionId)", category: .ui)
-        navigationController?.pushViewController(FolderBrowserViewController(api: api, source: .section(sectionId), folderTitle: String(localized: "Browse Folders")), animated: true)
+        navigationController?.pushViewController(FolderBrowserViewController(api: api, source: .section(sectionId), sectionId: sectionId, folderTitle: String(localized: "Browse Folders")), animated: true)
     }
 
     private func showAllRecent() {

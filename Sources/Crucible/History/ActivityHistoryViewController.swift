@@ -66,6 +66,7 @@ final class ActivityHistoryViewController: UICollectionViewController, UISearchR
         collectionView.collectionViewLayout = makeLayout()
 
         configureSearchController()
+        navigationItem.rightBarButtonItem = SortMenu.barButtonItem({ [feed] in feed.sortMenu }, onSelect: { [weak self] in self?.changeOrder($0) })
         configureDataSource()
 
         let refresh = UIRefreshControl()
@@ -276,6 +277,12 @@ final class ActivityHistoryViewController: UICollectionViewController, UISearchR
         )
     }
 
+    /// Reads the history from its other end; the rows on screen go at once, since none of them lead it any more.
+    private func changeOrder(_ key: String) {
+        feed.setSort(key: key)
+        applySnapshot()
+    }
+
     private var activeItems: [HistoryItem] {
         let items = feed.items(matching: filter)
         guard !searchQuery.isEmpty else { return items }
@@ -291,7 +298,7 @@ final class ActivityHistoryViewController: UICollectionViewController, UISearchR
     private func applySnapshot() {
         let visible = activeItems
         searchResultCount = visible.count
-        week = searchQuery.isEmpty ? HistoryWeek.make(for: visible, now: Date()) : nil
+        week = searchQuery.isEmpty && feed.isNewestFirst ? HistoryWeek.make(for: visible, now: Date()) : nil
 
         var snapshot = NSDiffableDataSourceSnapshot<Section, Entry>()
         snapshot.appendSections([.controls])

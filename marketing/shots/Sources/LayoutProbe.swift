@@ -47,7 +47,7 @@ enum LayoutProbe {
         probe("traktMemberRow", TraktMemberRowContentView(configuration: member), width: 340)
         member.user = TraktUser(username: "marcus", name: "Marcus", isVIP: true, isDirector: true)
         probe("traktMemberRow.badges", TraktMemberRowContentView(configuration: member), width: 340)
-        probe("seerrHeader", SeerrTitleHeaderView(configuration: SeerrTitleHeaderConfiguration(title: "Deep Field", year: 2021, availability: nil, overview: "A crew reads the sound of the ice.", poster: nil)), width: 340)
+        probe("seerrHeader", SeerrTitleHeaderView(configuration: SeerrTitleHeaderConfiguration(title: "Deep Field", year: 2021, availability: nil, overview: CoverableText("A crew reads the sound of the ice."), poster: nil)), width: 340)
         probe("seerrGuideCommand", GuideCommandView(configuration: GuideCommandConfiguration(command: "docker pull lscr.io/linuxserver/seerr:latest", copied: false, onCopy: {})), width: 440)
         probe("watchPick", WatchPickContentView(configuration: WatchPickConfiguration(title: "Deep Field", facts: "2019 · 1 h 48 m · Science", why: "It fits the quiet evening you asked for.")), width: 340)
         probe("sportsPill", SportsPillView(configuration: SportsPillConfiguration(symbol: "bolt", tint: .systemBlue, title: "Researching", detail: "Reading 1 file", progress: nil, working: true, action: nil)), width: 440)

@@ -1,3 +1,4 @@
+import CrucibleCore
 import CrucibleDesign
 import UIKit
 
@@ -5,6 +6,10 @@ struct SectionHeaderConfiguration: UIContentConfiguration, Hashable {
     var title: String = ""
     var actionTitle: String?
     var onAction: (() -> Void)?
+    /// A menu the action button opens in place of running `onAction`.
+    var actionMenu: UIMenu?
+    /// Runs when the title is touched and held.
+    var onHold: (() -> Void)?
 
     static func == (lhs: SectionHeaderConfiguration, rhs: SectionHeaderConfiguration) -> Bool {
         lhs.title == rhs.title && lhs.actionTitle == rhs.actionTitle
@@ -32,6 +37,7 @@ final class SectionHeaderContentView: UIView, UIContentView {
     private let titleLabel = UILabel()
     private let actionButton = UIButton(configuration: .plain())
     private var onAction: (() -> Void)?
+    private lazy var hold = HoldGesture()
 
     init(configuration: SectionHeaderConfiguration) {
         self.configuration = configuration
@@ -72,6 +78,9 @@ final class SectionHeaderContentView: UIView, UIContentView {
         guard let config = configuration as? SectionHeaderConfiguration else { return }
         titleLabel.text = config.title
         onAction = config.onAction
+        actionButton.menu = config.actionMenu
+        actionButton.showsMenuAsPrimaryAction = config.actionMenu != nil
+        applyHold(config.onHold)
 
         guard let actionTitle = config.actionTitle else {
             actionButton.isHidden = true
@@ -80,7 +89,7 @@ final class SectionHeaderContentView: UIView, UIContentView {
         actionButton.isHidden = false
         var button = UIButton.Configuration.plain()
         button.title = actionTitle
-        button.image = UIImage(systemName: "chevron.right", withConfiguration: UIImage.SymbolConfiguration(pointSize: 12, weight: .bold))
+        button.image = UIImage(systemName: config.actionMenu == nil ? "chevron.right" : "chevron.up.chevron.down", withConfiguration: UIImage.SymbolConfiguration(pointSize: 12, weight: .bold))
         button.imagePlacement = .trailing
         button.imagePadding = 3
         button.baseForegroundColor = Theme.Color.accentText
@@ -92,5 +101,19 @@ final class SectionHeaderContentView: UIView, UIContentView {
         }
         actionButton.configuration = button
         actionButton.accessibilityLabel = String(localized: "\(actionTitle) \(config.title)")
+    }
+
+    private func applyHold(_ action: (() -> Void)?) {
+        guard let action else {
+            if hold.view != nil { removeGestureRecognizer(hold) }
+            titleLabel.accessibilityCustomActions = nil
+            return
+        }
+        hold.onHold = action
+        if hold.view == nil { addGestureRecognizer(hold) }
+        titleLabel.accessibilityCustomActions = [UIAccessibilityCustomAction(name: ArrangeCopy.arrangeRows) { _ in
+            action()
+            return true
+        }]
     }
 }

@@ -42,6 +42,9 @@ final class IncompatibleTitlesViewController: UICollectionViewController {
         collectionView.allowsKeyboardFocus()
         collectionView.showsVerticalScrollIndicator = false
         collectionView.collectionViewLayout = makeLayout()
+        navigationItem.rightBarButtonItem = SortMenu.barButtonItem(.incompatibleTitles, items: { IncompatibleTitles.marks }, onChange: { [weak self] in
+            self?.applySnapshot()
+        })
         configureDataSource()
         applySnapshot()
         changeObserver = NotificationCenter.default.addObserver(
@@ -92,7 +95,7 @@ final class IncompatibleTitlesViewController: UICollectionViewController {
     private func applySnapshot() {
         var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
         snapshot.appendSections([.titles])
-        snapshot.appendItems(IncompatibleTitles.marks.map { .title($0.ratingKey) }, toSection: .titles)
+        snapshot.appendItems(SortableList.incompatibleTitles.sorted(IncompatibleTitles.marks).map { .title($0.ratingKey) }, toSection: .titles)
         snapshot.reconfigureItems(snapshot.itemIdentifiers)
         dataSource.apply(snapshot, animatingDifferences: view.window != nil && !UIAccessibility.isReduceMotionEnabled)
         updateEmptyState()

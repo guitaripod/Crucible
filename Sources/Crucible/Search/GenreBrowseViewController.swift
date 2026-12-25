@@ -33,6 +33,10 @@ final class GenreBrowseViewController: UICollectionViewController {
         collectionView.collectionViewLayout = UICollectionViewCompositionalLayout { _, environment in
             Theme.gridLayout(environment: environment)
         }
+        navigationItem.rightBarButtonItem = SortMenu.barButtonItem(.genre, items: { [weak self] in self?.loadedItems ?? [] }, onChange: { [weak self] in
+            guard let self else { return }
+            applySnapshot(loadedItems)
+        })
         configureDataSource()
         coverWatch = .redrawing { [weak self] in self?.dataSource }
         session.onChange = { [weak self] state in self?.render(state) }
@@ -54,6 +58,11 @@ final class GenreBrowseViewController: UICollectionViewController {
         }
     }
 
+    private var loadedItems: [PlexMetadata] {
+        guard case .loaded(let items) = session.state else { return [] }
+        return items
+    }
+
     private func render(_ state: GenreBrowseState) {
         switch state {
         case .loading: contentUnavailableConfiguration = UIContentUnavailableConfiguration.loading()
@@ -66,7 +75,7 @@ final class GenreBrowseViewController: UICollectionViewController {
     private func applySnapshot(_ items: [PlexMetadata]) {
         var snapshot = NSDiffableDataSourceSnapshot<Int, PlexMetadata>()
         snapshot.appendSections([0])
-        snapshot.appendItems(items, toSection: 0)
+        snapshot.appendItems(SortableList.genre.sorted(items), toSection: 0)
         dataSource.apply(snapshot, animatingDifferences: false)
 
         if items.isEmpty {

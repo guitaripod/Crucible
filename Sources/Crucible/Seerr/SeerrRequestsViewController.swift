@@ -78,6 +78,9 @@ final class SeerrRequestsViewController: UICollectionViewController {
             return section
         }
         collectionView.refreshControl = UIRefreshControl(frame: .zero, primaryAction: UIAction { [weak self] _ in self?.reload() })
+        navigationItem.rightBarButtonItem = SortMenu.barButtonItem(.requests, items: { [weak self] in self?.entries ?? [] }, onChange: { [weak self] in
+            self?.applySnapshot()
+        })
         configureDataSource()
         applySnapshot()
         reload()
@@ -164,7 +167,7 @@ final class SeerrRequestsViewController: UICollectionViewController {
         } else if loaded, entries.isEmpty, reports.isEmpty {
             snapshot.appendItems([.empty])
         } else {
-            snapshot.appendItems(entries.map { .entry($0.id) } + reports.map { .report($0.id) })
+            snapshot.appendItems(SortableList.requests.sorted(entries).map { .entry($0.id) } + reports.map { .report($0.id) })
         }
         snapshot.reconfigureItems(snapshot.itemIdentifiers)
         dataSource.apply(snapshot, animatingDifferences: false)

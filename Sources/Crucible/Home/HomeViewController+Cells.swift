@@ -142,6 +142,7 @@ extension HomeViewController {
             case .skeleton, .tonight, .hero, .nothingFits, .week, .serverInvite:
                 break
             }
+            config.onHold = { [weak self] in self?.arrangeRows() }
             cell.contentConfiguration = config
         }
 

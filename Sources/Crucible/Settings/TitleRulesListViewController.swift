@@ -35,6 +35,9 @@ final class TitleRulesListViewController: UICollectionViewController {
         collectionView.showsVerticalScrollIndicator = false
         collectionView.accessibilityIdentifier = "titleRules.list"
         collectionView.collectionViewLayout = makeLayout()
+        navigationItem.rightBarButtonItem = SortMenu.barButtonItem(.titleRules, items: { TitleRulesStore.all() }, onChange: { [weak self] in
+            self?.render()
+        })
         configureDataSource()
         observer = NotificationCenter.default.addObserver(forName: TitleRulesStore.didChange, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.render() }
@@ -59,7 +62,7 @@ final class TitleRulesListViewController: UICollectionViewController {
     }
 
     private func render() {
-        entries = TitleRulesStore.all()
+        entries = SortableList.titleRules.sorted(TitleRulesStore.all())
         var snapshot = NSDiffableDataSourceSnapshot<Int, String>()
         if !entries.isEmpty {
             snapshot.appendSections([0])

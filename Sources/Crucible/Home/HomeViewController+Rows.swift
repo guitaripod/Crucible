@@ -103,4 +103,24 @@ extension HomeViewController {
         releases = current
         if !isShowingSkeleton { rebuildSnapshot(animated: true) }
     }
+
+    // MARK: - Arranging
+
+    /// Folds Home's rows to tiles that can be moved, over Home itself.
+    func arrangeRows() {
+        HomeArrangeViewController.present(over: self) { [weak self] row in self?.artwork(of: row) ?? [] }
+    }
+
+    private func artwork(of row: HomeRow) -> [String] {
+        let paths: [String?] = switch row {
+        case .continueWatching: feed.arrangement.items(for: .continueWatching).map { $0.art ?? $0.posterPath }
+        case .upNext: feed.arrangement.items(for: .upNext).map { $0.grandparentThumb ?? $0.posterPath }
+        case .recentlyAdded: feed.arrangement.items(for: .recentlyAdded).map { $0.grandparentThumb ?? $0.posterPath }
+        case .topTen: topTen.entries.map { $0.item?.posterPath }
+        case .watchlistReleases: []
+        case .rateWatched: visibleAsks.map(\.posterPath)
+        case .thisWeek: []
+        }
+        return Array(paths.compactMap { $0 }.prefix(5))
+    }
 }

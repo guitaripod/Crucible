@@ -49,6 +49,10 @@ final class HomeSectionGridViewController: UICollectionViewController {
         collectionView.collectionViewLayout = UICollectionViewCompositionalLayout { [weak self] _, environment in
             Theme.gridLayout(environment: environment, aspect: self?.artworkAspect ?? Theme.Size.posterAspect)
         }
+        navigationItem.rightBarButtonItem = SortMenu.barButtonItem(.homeRow(bucket), items: { [weak self] in self?.items ?? [] }, onChange: { [weak self] in
+            guard let self else { return }
+            update(items: items)
+        })
         configureDataSource()
         coverWatch = .redrawing { [weak self] in self?.dataSource }
         update(items: items)
@@ -64,7 +68,7 @@ final class HomeSectionGridViewController: UICollectionViewController {
         guard isViewLoaded else { return }
         mediaById = Dictionary(newItems.map { ($0.id, $0) }, uniquingKeysWith: { _, latest in latest })
         var seen = Set<String>()
-        let ids = newItems.map(\.id).filter { seen.insert($0).inserted }
+        let ids = SortableList.homeRow(bucket).sorted(newItems).map(\.id).filter { seen.insert($0).inserted }
         if artworkShape.update() { collectionView.collectionViewLayout.invalidateLayout() }
         var snapshot = NSDiffableDataSourceSnapshot<Int, String>()
         snapshot.appendSections([0])

@@ -16,6 +16,7 @@ enum CollectionScreens {
         ) {
             try await CollectionsFeed.collections(inSection: sectionId, api: api)
         }
+        grid.sortable = .collections
         grid.configuration = { collection in
             PosterContentConfiguration(
                 posterPath: collection.posterPath,
@@ -38,6 +39,7 @@ enum CollectionScreens {
         ) {
             try await CollectionsFeed.items(inCollection: collection.id, api: api)
         }
+        grid.sortable = .collection(collection.id)
         MediaGridActions.install(on: grid, api: api)
         if let share = shareAction(collection, api: api, host: grid) {
             let item = UIBarButtonItem(primaryAction: share)

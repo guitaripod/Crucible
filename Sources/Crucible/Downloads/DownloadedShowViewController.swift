@@ -35,6 +35,9 @@ final class DownloadedShowViewController: UICollectionViewController {
         collectionView.allowsKeyboardFocus()
         view.backgroundColor = Theme.Color.canvas
         collectionView.collectionViewLayout = makeLayout()
+        navigationItem.rightBarButtonItem = SortMenu.barButtonItem(.downloadedShow, items: { [weak self] in self?.group?.items ?? [] }, onChange: { [weak self] in
+            self?.applySnapshot()
+        })
         configureDataSource()
         coverWatch = .redrawing { [weak self] in self?.dataSource }
     }
@@ -110,7 +113,7 @@ final class DownloadedShowViewController: UICollectionViewController {
         }
         var snapshot = NSDiffableDataSourceSnapshot<Int, String>()
         snapshot.appendSections([0])
-        snapshot.appendItems(group.ratingKeys, toSection: 0)
+        snapshot.appendItems(SortableList.downloadedShow.sorted(group.items).map(\.ratingKey), toSection: 0)
         snapshot.reconfigureItems(group.ratingKeys)
         dataSource.apply(snapshot, animatingDifferences: false)
     }

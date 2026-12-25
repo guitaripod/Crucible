@@ -16,6 +16,10 @@ final class MediaGridViewController: UICollectionViewController {
     private var sideSafeArea = SideSafeAreaWatch()
     var onLoaded: (([PlexMetadata]) -> Void)?
     var refreshInterval: Duration?
+    /// The orders this list can be put in; its Sort button joins the bar when it is set before the screen loads.
+    var sortable: SortableList?
+    /// The titles in the order the screen shows them, which is the order a playlist plays in.
+    var shownItems: [PlexMetadata] { items }
     /// Reloads as soon as the server announces an event that matters to this list, besides the regular refresh.
     var liveRefresh: (api: APIClient, matches: @Sendable (ServerEvent) -> Bool)?
     var retainedPlayer: PlayerCoordinator?
@@ -25,6 +29,8 @@ final class MediaGridViewController: UICollectionViewController {
     private let load: () async throws -> [PlexMetadata]
     private let empty: Empty
     private var items: [PlexMetadata] = []
+    private var loadedItems: [PlexMetadata] = []
+    private var sortItem: UIBarButtonItem?
     private var itemsByID: [String: PlexMetadata] = [:]
     private var dataSource: UICollectionViewDiffableDataSource<Int, String>!
     private var coverWatch: CoverWatch?
@@ -72,6 +78,7 @@ final class MediaGridViewController: UICollectionViewController {
             guard let self else { return nil }
             return Theme.gridLayout(environment: environment, aspect: artworkAspect)
         }
+        installSortButton()
         configureDataSource()
         coverWatch = .redrawing { [weak self] in self?.dataSource }
         serverState = ServerStateFollower(every: .seconds(5), isOnScreen: { [weak self] in
@@ -138,9 +145,28 @@ final class MediaGridViewController: UICollectionViewController {
         }
     }
 
+    private func installSortButton() {
+        guard let sortable else { return }
+        let button = SortMenu.barButtonItem(sortable, items: { [weak self] in self?.loadedItems ?? [] }, onChange: { [weak self] in
+            guard let self else { return }
+            show(loadedItems)
+            collectionView.setContentOffset(CGPoint(x: 0, y: -collectionView.adjustedContentInset.top), animated: false)
+        })
+        button.isEnabled = false
+        sortItem = button
+        navigationItem.rightBarButtonItems = (navigationItem.rightBarButtonItems ?? []) + [button]
+    }
+
     private func display(_ loaded: [PlexMetadata]) {
-        items = loaded
+        loadedItems = loaded
+        sortItem?.isEnabled = loaded.count > 1
+        show(loaded)
         onLoaded?(loaded)
+    }
+
+    private func show(_ given: [PlexMetadata]) {
+        let loaded = sortable?.sorted(given) ?? given
+        items = loaded
         itemsByID = Dictionary(loaded.map { ($0.entryID, $0) }, uniquingKeysWith: { _, latest in latest })
         var seen = Set<String>()
         let ids = loaded.map(\.entryID).filter { seen.insert($0).inserted }

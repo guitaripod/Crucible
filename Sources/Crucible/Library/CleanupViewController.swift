@@ -70,7 +70,13 @@ final class CleanupViewController: UIViewController {
         title = CleanupCopy.title
         view.backgroundColor = Theme.Color.canvas
         navigationItem.largeTitleDisplayMode = .always
-        navigationItem.rightBarButtonItem = toolsItem
+        navigationItem.rightBarButtonItems = [toolsItem, SortMenu.barButtonItem({ [weak self] in
+            guard let self, let report else { return ListSortMenu(fields: [], directions: []) }
+            return shown == .duplicates ? SortableList.cleanup.menu(for: report.duplicates) : SortableList.cleanup.menu(for: report.items(shown))
+        }, onSelect: { [weak self] key in
+            SortableList.cleanup.select(key: key)
+            self?.applyKind()
+        })]
         collectionView.collectionViewLayout = makeLayout()
         collectionView.backgroundColor = Theme.Color.canvas
         collectionView.allowsKeyboardFocus()
@@ -175,12 +181,12 @@ final class CleanupViewController: UIViewController {
         if shown == .duplicates {
             groupsById = Dictionary(report.duplicates.map { ($0.id, $0) }) { first, _ in first }
             itemsById = Dictionary(report.duplicates.map { ($0.id, $0.keeper) }) { first, _ in first }
-            kindIds = report.duplicates.map(\.id)
+            kindIds = SortableList.cleanup.sorted(report.duplicates).map(\.id)
         } else {
             let items = report.items(shown)
             groupsById = [:]
             itemsById = Dictionary(items.map { ($0.id, $0) }) { first, _ in first }
-            kindIds = items.map(\.id)
+            kindIds = SortableList.cleanup.sorted(items).map(\.id)
         }
         if artworkShape.update() { collectionView.collectionViewLayout.invalidateLayout() }
         applySnapshot(ids: kindIds)

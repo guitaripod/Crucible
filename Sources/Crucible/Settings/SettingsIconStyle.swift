@@ -37,7 +37,7 @@ enum SettingsIconStyle {
     static func tint(for destination: SettingsDestination) -> UIColor? {
         switch destination {
         case .trakt, .seerr: return nil
-        case .homeRows, .libraries: return .systemGreen
+        case .homeRows, .libraries, .tileSize: return .systemGreen
         case .incompatibleTitles: return .systemOrange
         case .serverConnection: return .systemGray
         case .crucibleServer, .exactSkips: return .systemPurple

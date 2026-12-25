@@ -43,6 +43,11 @@ final class RecentlyWatchedGridViewController: UICollectionViewController {
         collectionView.allowsKeyboardFocus()
         collectionView.dragDelegate = mediaDrag
         view.backgroundColor = Theme.Color.canvas
+        let sortable = SortableList.recentlyWatched(section: sectionId)
+        navigationItem.rightBarButtonItem = SortMenu.barButtonItem(sortable, items: { [weak self] in self?.items ?? [] }, onChange: { [weak self] in
+            guard let self else { return }
+            apply(items)
+        })
         configureDataSource()
         apply(items)
         serverState = ServerStateFollower(matching: { [sectionId] in $0.touchesLibrary(sectionId) }, isOnScreen: { [weak self] in
@@ -83,7 +88,7 @@ final class RecentlyWatchedGridViewController: UICollectionViewController {
         items = newItems
         itemsById = Dictionary(newItems.map { ($0.id, $0) }, uniquingKeysWith: { _, latest in latest })
         var seen = Set<String>()
-        let ids = newItems.map(\.id).filter { seen.insert($0).inserted }
+        let ids = SortableList.recentlyWatched(section: sectionId).sorted(newItems).map(\.id).filter { seen.insert($0).inserted }
         var snapshot = NSDiffableDataSourceSnapshot<Int, String>()
         snapshot.appendSections([0])
         snapshot.appendItems(ids, toSection: 0)

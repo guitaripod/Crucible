@@ -210,7 +210,8 @@ final class LiveTVViewController: UIViewController, UICollectionViewDelegate {
             }
             items.append(UIAction(title: LiveTVCopy.playlists, image: UIImage(systemName: "list.bullet")) { [weak self] _ in self?.openPlaylists(adding: false) })
             items.append(UIAction(title: LiveTVCopy.refreshPlaylists, image: UIImage(systemName: "arrow.clockwise")) { [weak self] _ in self?.guide.load(force: true) })
-            completion(items)
+            let sort = SortMenu.menu(self.guide.sortMenu, onSelect: { [weak self] in self?.guide.setSort(key: $0) })
+            completion([UIMenu(options: .displayInline, children: items), sort])
         }])
     }
 

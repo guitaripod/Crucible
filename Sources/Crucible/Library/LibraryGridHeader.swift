@@ -40,7 +40,13 @@ final class LibraryHeaderContentView: UIView, UIContentView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
+    /// Makes the chips wiggle, ready to be moved.
+    func arrangeChips() {
+        chipsView.beginArranging()
+    }
+
     private func setupViews() {
+        chipsView.order = .library
         banner.translatesAutoresizingMaskIntoConstraints = false
         bannerContainer.addSubview(banner)
         NSLayoutConstraint.activate([

@@ -160,6 +160,8 @@ final class SettingsNavigator {
             UIApplication.shared.open(MidgarSettingsRow.writeReviewURL(appStoreID: AppInfo.appStoreID))
         case .diagnostics:
             perform(.shareLogs, source: source)
+        case .tileSize:
+            break
         }
     }
 

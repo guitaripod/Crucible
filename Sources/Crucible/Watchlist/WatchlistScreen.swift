@@ -15,6 +15,7 @@ enum WatchlistScreen {
         ) {
             try await WatchlistService.items(token: token)
         }
+        grid.sortable = .watchlist
         let releases = WatchlistReleaseWatcher()
         releases.changed = { [weak grid] ids in grid?.reconfigure(ids) }
         grid.configuration = { item in

@@ -5,9 +5,11 @@ import MidgarCore
 
 /// The titles someone sent together, as posters that say which of them the viewer's own server has.
 final class SharedListViewController: UICollectionViewController {
-    private struct Row: Hashable {
+    private struct Row: Hashable, ListSortable {
         let item: DiscoveryItem
         let rank: Int?
+
+        func sortValue(_ field: ListSortField) -> ListSortValue? { item.sortValue(field) }
     }
 
     private enum Item: Hashable {
@@ -18,6 +20,7 @@ final class SharedListViewController: UICollectionViewController {
     private let api: APIClient
     private let address: String
     private var list: SharedList?
+    private var rows: [Row] = []
     private var dataSource: UICollectionViewDiffableDataSource<Int, Item>!
     private var coverWatch: CoverWatch?
     private var sideSafeArea = SideSafeAreaWatch()
@@ -52,7 +55,9 @@ final class SharedListViewController: UICollectionViewController {
             guard let self else { return }
             ShareActions.present([SharedLink.list(address).url], from: self)
         })
-        navigationItem.rightBarButtonItem = share
+        navigationItem.rightBarButtonItems = [share, SortMenu.barButtonItem(.sharedList, items: { [weak self] in self?.rows ?? [] }, onChange: { [weak self] in
+            self?.showRows()
+        })]
         configureDataSource()
         coverWatch = .redrawing { [weak self] in self?.dataSource }
         availability.onResolved = { [weak self] item in self?.redraw(item) }
@@ -123,9 +128,15 @@ final class SharedListViewController: UICollectionViewController {
             guard let list else { return showFailure() }
             self.list = list
             title = list.name
-            show(list.entries.enumerated().map { index, entry in .title(Row(item: entry.discovery, rank: list.kind == .top ? index + 1 : nil)) })
+            rows = list.entries.enumerated().map { index, entry in Row(item: entry.discovery, rank: list.kind == .top ? index + 1 : nil) }
+            showRows()
             availability.resolve(list.entries.map(\.discovery))
         }
+    }
+
+    private func showRows() {
+        guard !rows.isEmpty else { return }
+        show(SortableList.sharedList.sorted(rows).map(Item.title))
     }
 
     private func show(_ items: [Item]) {

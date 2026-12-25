@@ -65,6 +65,9 @@ final class LiveRecordingsViewController: UICollectionViewController {
         dataSource.supplementaryViewProvider = { collectionView, _, indexPath in
             collectionView.dequeueConfiguredReusableSupplementary(using: header, for: indexPath)
         }
+        navigationItem.rightBarButtonItem = SortMenu.barButtonItem(.recordings, items: { [weak self] in self?.scheduled ?? [] }, onChange: { [weak self] in
+            self?.applySnapshot()
+        })
         let refresh = UIRefreshControl()
         refresh.addAction(UIAction { [weak self] _ in self?.load() }, for: .valueChanged)
         collectionView.refreshControl = refresh
@@ -103,11 +106,11 @@ final class LiveRecordingsViewController: UICollectionViewController {
         } else {
             if !scheduled.isEmpty {
                 snapshot.appendSections([.scheduled])
-                snapshot.appendItems(scheduled.map { .recording($0.id) }, toSection: .scheduled)
+                snapshot.appendItems(SortableList.recordings.sorted(scheduled).map { .recording($0.id) }, toSection: .scheduled)
             }
             if !rules.isEmpty {
                 snapshot.appendSections([.rules])
-                snapshot.appendItems(rules.map { .rule($0.id) }, toSection: .rules)
+                snapshot.appendItems(SortableList.recordings.sorted(rules).map { .rule($0.id) }, toSection: .rules)
             }
         }
         snapshot.reconfigureItems(snapshot.itemIdentifiers)

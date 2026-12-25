@@ -26,6 +26,10 @@ final class DownloadsViewController: UICollectionViewController {
 
     private let api: APIClient
     private var dataSource: UICollectionViewDiffableDataSource<SectionID, Row>!
+    private var ready: [ReadyDownload] = []
+    private lazy var sortItem = SortMenu.barButtonItem(.downloads, items: { [weak self] in self?.ready ?? [] }, onChange: { [weak self] in
+        self?.applySnapshot()
+    })
     private var coverWatch: CoverWatch?
     private var observerToken: UUID?
     private var pendingSnapshot = false
@@ -305,11 +309,13 @@ final class DownloadsViewController: UICollectionViewController {
 
     /// Shows and movies interleaved alphabetically, the way the library lists them.
     private func readyRows(groups: [DownloadedShowGroup], movies: [DownloadItem]) -> [Row] {
-        let entries: [(title: String, row: Row)] =
-            groups.map { ($0.title, Row.show($0.key)) } + movies.map { ($0.title, Row.download($0.ratingKey)) }
-        return entries
-            .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
-            .map(\.row)
+        ready = groups.map(ReadyDownload.show) + movies.map(ReadyDownload.movie)
+        return SortableList.downloads.sorted(ready).map { entry in
+            switch entry {
+            case .movie(let item): Row.download(item.ratingKey)
+            case .show(let group): Row.show(group.key)
+            }
+        }
     }
 
     private func updateEmptyState(isEmpty: Bool) {
@@ -360,7 +366,7 @@ final class DownloadsViewController: UICollectionViewController {
         ])
         let menuButton = UIBarButtonItem(image: UIImage(systemName: "ellipsis"), menu: menu)
         menuButton.accessibilityLabel = String(localized: "More")
-        navigationItem.rightBarButtonItems = [multiSelect.barButton, menuButton] + (packsInNavigation ? [packItem] : [])
+        navigationItem.rightBarButtonItems = [multiSelect.barButton, menuButton, sortItem] + (packsInNavigation ? [packItem] : [])
     }
 
     /// With a vertical bar Pack for a Trip sits at the bar's foot, unless choosing downloads has the toolbar for Delete.

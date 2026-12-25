@@ -228,7 +228,8 @@ final class HistoryDayHeaderContentView: UIView, UIContentView {
     }
 }
 
-struct HistoryControlsConfiguration: UIContentConfiguration {    var chips: [FilterChipsView.Chip]
+struct HistoryControlsConfiguration: UIContentConfiguration {
+    var chips: [FilterChipsView.Chip]
     var summary: String?
     var onSelect: (String) -> Void
 
@@ -246,6 +247,7 @@ final class HistoryControlsContentView: UIView, UIContentView {
         self.configuration = configuration
         super.init(frame: .zero)
         preferContentHeight()
+        chipsView.order = ControlOrder(scope: "history")
 
         summaryLabel.font = Theme.Font.footnote
         summaryLabel.textColor = Theme.Color.labelSecondary

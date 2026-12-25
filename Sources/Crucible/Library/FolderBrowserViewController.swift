@@ -31,6 +31,8 @@ final class FolderBrowserViewController: UICollectionViewController {
     private let api: APIClient
     private let source: LibraryFolderListing.Source
     private let folderTitle: String?
+    private let sectionId: String
+    private var sortable: SortableList { .folders(section: sectionId) }
     private var dataSource: UICollectionViewDiffableDataSource<SectionKind, Item>!
     private var coverWatch: CoverWatch?
     private var listing: LibraryFolderListing?
@@ -47,10 +49,11 @@ final class FolderBrowserViewController: UICollectionViewController {
     private var serverState: ServerStateFollower?
     private var playerCoordinator: PlayerCoordinator?
 
-    init(api: APIClient, source: LibraryFolderListing.Source, folderTitle: String? = nil) {
+    init(api: APIClient, source: LibraryFolderListing.Source, sectionId: String, folderTitle: String? = nil) {
         self.api = api
         self.source = source
         self.folderTitle = folderTitle
+        self.sectionId = sectionId
         super.init(collectionViewLayout: UICollectionViewLayout())
     }
 
@@ -63,6 +66,9 @@ final class FolderBrowserViewController: UICollectionViewController {
         navigationItem.largeTitleDisplayMode = .never
         collectionView.backgroundColor = Theme.Color.canvas
         collectionView.allowsKeyboardFocus()
+        navigationItem.rightBarButtonItem = SortMenu.barButtonItem(sortable, items: { [weak self] in self?.listing?.media ?? [] }, onChange: { [weak self] in
+            Task { await self?.show() }
+        })
         configureDataSource()
         coverWatch = .redrawing { [weak self] in self?.dataSource }
         collectionView.collectionViewLayout = createLayout()
@@ -139,28 +145,31 @@ final class FolderBrowserViewController: UICollectionViewController {
         }
     }
 
+    /// Lists the folder in the chosen order, its sub-folders first.
+    private func show() async {
+        guard let listing = listing?.sorted(by: sortable.current()) else { return }
+        artworkShape.update()
+        var snapshot = NSDiffableDataSourceSnapshot<SectionKind, Item>()
+        if !listing.folders.isEmpty {
+            snapshot.appendSections([.folders])
+            snapshot.appendItems(listing.folders.map { Item.folder(key: $0.key, title: $0.title) }, toSection: .folders)
+        }
+        if !listing.media.isEmpty {
+            snapshot.appendSections([.media])
+            snapshot.appendItems(listing.media.map(Item.media), toSection: .media)
+        }
+        await dataSource.apply(snapshot, animatingDifferences: false)
+        collectionView.collectionViewLayout.invalidateLayout()
+    }
+
     private func loadData() {
         loadTask?.cancel()
         loadTask = Task { [weak self] in
             guard let self else { return }
             do {
                 let listing = try await LibraryFolderListing.load(source, api: api)
-                let folders = listing.folders.map { Item.folder(key: $0.key, title: $0.title) }
-                let media = listing.media.map(Item.media)
                 self.listing = listing
-                artworkShape.update()
-
-                var snapshot = NSDiffableDataSourceSnapshot<SectionKind, Item>()
-                if !folders.isEmpty {
-                    snapshot.appendSections([.folders])
-                    snapshot.appendItems(folders, toSection: .folders)
-                }
-                if !media.isEmpty {
-                    snapshot.appendSections([.media])
-                    snapshot.appendItems(media, toSection: .media)
-                }
-                await dataSource.apply(snapshot, animatingDifferences: false)
-                collectionView.collectionViewLayout.invalidateLayout()
+                await show()
                 collectionView.refreshControl?.endRefreshing()
 
                 if listing.isEmpty {
@@ -206,7 +215,7 @@ final class FolderBrowserViewController: UICollectionViewController {
 
         switch item {
         case .folder(let key, let title):
-            let vc = FolderBrowserViewController(api: api, source: .folder(key), folderTitle: title)
+            let vc = FolderBrowserViewController(api: api, source: .folder(key), sectionId: sectionId, folderTitle: title)
             navigationController?.pushViewController(vc, animated: true)
         case .media(let m):
             guard let destination = LibraryDestination(browsing: m) else { return }
@@ -226,7 +235,7 @@ final class FolderBrowserViewController: UICollectionViewController {
                 UIMenu(children: [UIAction(title: String(localized: "Open"), image: UIImage(systemName: "folder")) { [weak self] _ in
                     guard let self else { return }
                     navigationController?.pushViewController(
-                        FolderBrowserViewController(api: api, source: .folder(key), folderTitle: title),
+                        FolderBrowserViewController(api: api, source: .folder(key), sectionId: sectionId, folderTitle: title),
                         animated: true
                     )
                 }])

@@ -50,6 +50,10 @@ final class RateWatchedViewController: UICollectionViewController {
         collectionView.backgroundColor = Theme.Color.canvas
         collectionView.accessibilityIdentifier = "rateWatched.list"
         collectionView.collectionViewLayout = makeLayout()
+        navigationItem.rightBarButtonItem = SortMenu.barButtonItem(.rateWatched, items: { [weak self] in self?.asks ?? [] }, onChange: { [weak self] in
+            guard let self else { return }
+            adopt(feed.current(), sorting: true)
+        })
         configureDataSource()
         ledgerObserver = FinishedTitlesLedger.shared.addObserver { [weak self] in
             guard let self else { return }
@@ -123,14 +127,14 @@ final class RateWatchedViewController: UICollectionViewController {
 
     /// Takes what the ledger asks about now. Rows rated on this screen stay where they were, so the list holds still while
     /// the viewer works down it.
-    private func adopt(_ current: [RatingAsk]) {
+    private func adopt(_ current: [RatingAsk], sorting: Bool = false) {
         let currentIDs = Set(current.map(\.id))
         let ratedHere = asks.enumerated().filter { ratings[$0.element.id] != nil && !currentIDs.contains($0.element.id) }
-        var next = leadingFirst(current)
+        var next = leadingFirst(SortableList.rateWatched.sorted(current))
         for (index, ask) in ratedHere {
             next.insert(ask, at: min(index, next.count))
         }
-        guard next != asks || dataSource.snapshot().numberOfSections == 0 else { return }
+        guard sorting || next != asks || dataSource.snapshot().numberOfSections == 0 else { return }
         let changed = Set(next.filter { new in asks.contains { $0.id == new.id && $0 != new } }.map(\.id))
         asks = next
         var snapshot = NSDiffableDataSourceSnapshot<Section, String>()

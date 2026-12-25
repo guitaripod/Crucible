@@ -17,6 +17,7 @@ enum PlaylistScreens {
         ) {
             try await PlaylistsFeed.playlists(api: api)
         }
+        grid.sortable = .playlists
         grid.configuration = { playlist in
             PosterContentConfiguration(
                 posterPath: playlist.posterPath,
@@ -38,13 +39,13 @@ enum PlaylistScreens {
         return grid
     }
 
-    /// Play and Shuffle for a whole playlist, whose entries are fetched when one is chosen.
+    /// Play and Shuffle for a whole playlist, whose entries are fetched when one is chosen and play in the order it was last put in.
     private static func playActions(for playlist: PlexMetadata, api: APIClient, grid: MediaGridViewController?) -> [UIAction] {
         [(PlaylistFormat.play, "play.fill", false), (PlaylistFormat.shuffle, "shuffle", true)].map { title, symbol, shuffled in
             UIAction(title: title, image: UIImage(systemName: symbol)) { _ in
                 Task { @MainActor in
                     do {
-                        let entries = try await PlaylistsFeed.items(inPlaylist: playlist.id, api: api)
+                        let entries = SortableList.playlist(playlist.id).sorted(try await PlaylistsFeed.items(inPlaylist: playlist.id, api: api))
                         guard let queue = shuffled ? PlaybackQueue.shuffled(entries) : PlaybackQueue.starting(in: entries) else {
                             grid?.presentSimpleAlert(title: playlist.title, message: String(localized: "This playlist has nothing to play."))
                             return
@@ -70,31 +71,34 @@ enum PlaylistScreens {
             title: playlist.title,
             empty: .init(symbol: "list.bullet.rectangle", title: String(localized: "Empty Playlist"), text: String(localized: "Add titles to this playlist from their menus."))
         ) { try await load() }
-        var latest: [PlexMetadata] = []
+        let sortable = SortableList.playlist(playlist.id)
+        grid.sortable = sortable
+        let shown: @MainActor () -> [PlexMetadata] = { [weak grid] in grid?.shownItems ?? [] }
         let playItem = UIBarButtonItem(image: UIImage(systemName: "play.fill"), primaryAction: UIAction { [weak grid] _ in
-            guard let queue = PlaybackQueue.starting(in: latest) else { return }
+            guard let queue = PlaybackQueue.starting(in: shown()) else { return }
             play(queue, api: api, grid: grid)
         })
         playItem.accessibilityLabel = PlaylistFormat.play
         playItem.isEnabled = false
         grid.onLoaded = { entries in
-            latest = entries
             playItem.isEnabled = PlaybackQueue.starting(in: entries) != nil
         }
         MediaGridActions.install(on: grid, api: api, extra: { [weak grid] entry in
             var actions: [UIMenuElement] = []
-            if PlaybackQueue.isPlayable(entry), let queue = PlaybackQueue.starting(at: entry, in: latest) {
+            if PlaybackQueue.isPlayable(entry), let queue = PlaybackQueue.starting(at: entry, in: shown()) {
                 actions.append(UIAction(title: PlaylistFormat.playFromHere, image: UIImage(systemName: "play.fill")) { _ in
                     play(queue, api: api, grid: grid)
                 })
             }
+            let latest = shown()
             guard !playlist.isSmart, let itemID = entry.playlistItemID, let index = latest.firstIndex(where: { $0.playlistItemID == itemID }) else {
                 return actions.isEmpty ? [] : [UIMenu(options: .displayInline, children: actions)]
             }
-            if index > 0 {
+            let isOwnOrder = sortable.isStandard()
+            if isOwnOrder, index > 0 {
                 actions.append(moveAction(String(localized: "Move to Top"), symbol: "arrow.up.to.line", from: index, to: 0, entries: latest, playlist: playlist, api: api, grid: grid))
             }
-            if index < latest.count - 1 {
+            if isOwnOrder, index < latest.count - 1 {
                 actions.append(moveAction(String(localized: "Move to End"), symbol: "arrow.down.to.line", from: index, to: latest.count - 1, entries: latest, playlist: playlist, api: api, grid: grid))
             }
             actions.append(UIAction(title: String(localized: "Remove from Playlist"), image: UIImage(systemName: "minus.circle"), attributes: .destructive) { _ in
@@ -103,7 +107,7 @@ enum PlaylistScreens {
             return [UIMenu(options: .displayInline, children: actions)]
         })
         let shuffle = UIAction(title: PlaylistFormat.shuffle, image: UIImage(systemName: "shuffle")) { [weak grid] _ in
-            guard let queue = PlaybackQueue.shuffled(latest) else { return }
+            guard let queue = PlaybackQueue.shuffled(shown()) else { return }
             play(queue, api: api, grid: grid)
         }
         let options = UIBarButtonItem(

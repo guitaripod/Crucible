@@ -133,7 +133,8 @@ final class PersonViewController: UICollectionViewController {
 
     var shownCredits: [PersonCreditCard] {
         guard let section = currentSection else { return [] }
-        return showsWholeFilmography ? section.cards : Array(section.cards.prefix(PersonPage.filmographyPreview))
+        let cards = SortableList.filmography.sorted(section.cards)
+        return showsWholeFilmography ? cards : Array(cards.prefix(PersonPage.filmographyPreview))
     }
 
     private func applySnapshot() {
@@ -341,7 +342,18 @@ final class PersonViewController: UICollectionViewController {
         }
         let header = UICollectionView.SupplementaryRegistration<UICollectionViewCell>(elementKind: UICollectionView.elementKindSectionHeader) { [weak self] cell, _, indexPath in
             guard let self, let section = self.dataSource.sectionIdentifier(for: indexPath.section) else { return }
-            cell.contentConfiguration = SectionHeaderConfiguration(title: self.headerTitle(section))
+            var config = SectionHeaderConfiguration(title: self.headerTitle(section))
+            if section == .departments || section == .filmography, let cards = self.currentSection?.cards, cards.count > 1 {
+                config.actionTitle = String(localized: "Sort")
+                config.actionMenu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] completion in
+                    let cards = self?.currentSection?.cards ?? []
+                    completion(SortMenu.elements(SortableList.filmography.menu(for: cards)) { [weak self] key in
+                        SortableList.filmography.select(key: key)
+                        self?.applySnapshot()
+                    })
+                }])
+            }
+            cell.contentConfiguration = config
         }
         dataSource.supplementaryViewProvider = { cv, _, indexPath in
             cv.dequeueConfiguredReusableSupplementary(using: header, for: indexPath)
