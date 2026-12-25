@@ -74,7 +74,7 @@ final class SharedListViewController: UICollectionViewController {
 
     /// The page is called "Shared with you" until the list's own name is known, and that line then stands under the name.
     private func section(_ environment: NSCollectionLayoutEnvironment) -> NSCollectionLayoutSection {
-        let section = Theme.gridLayout(environment: environment)
+        let section = Theme.gridLayout(environment: environment, fitsCards: true)
         guard list != nil else { return section }
         let size = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .estimated(28))
         section.boundarySupplementaryItems = [

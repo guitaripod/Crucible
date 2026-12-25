@@ -90,7 +90,37 @@ struct PosterContentConfiguration: UIContentConfiguration, Hashable {
     }
 }
 
+/// The room a poster card keeps under its artwork for the title and the subtitle. Cards and the grids that lay them out both take
+/// it from here, so a grid knows its rows' exact height without measuring a card and nothing moves as cards are drawn.
+@MainActor
+enum PosterCaption {
+    /// Between the artwork and the title.
+    static let gap: CGFloat = 7
+    static let lineSpacing: CGFloat = 1
+
+    static func titleLines(_ traits: UITraitCollection) -> Int {
+        traits.preferredContentSizeCategory.isAccessibilityCategory ? 3 : 2
+    }
+
+    static func subtitleLines(_ traits: UITraitCollection) -> Int {
+        traits.preferredContentSizeCategory.isAccessibilityCategory ? 2 : 1
+    }
+
+    static func height(_ traits: UITraitCollection) -> CGFloat {
+        var title: CGFloat = 0
+        var subtitle: CGFloat = 0
+        traits.performAsCurrent {
+            title = Theme.Font.caption1.lineHeight
+            subtitle = Theme.Font.caption2Regular.lineHeight
+        }
+        return ceil(title * CGFloat(titleLines(traits)) + lineSpacing + subtitle * CGFloat(subtitleLines(traits)))
+    }
+}
+
 final class PosterContentView: UIView, UIContentView {
+    /// The width in pixels every poster is asked for.
+    static let artworkWidth = 360
+
     var configuration: UIContentConfiguration {
         didSet { apply() }
     }
@@ -113,6 +143,7 @@ final class PosterContentView: UIView, UIContentView {
     private var imageTask: Task<Void, Never>?
     private var onQuickPlay: (() -> Void)?
     private var currentPosterPath: String? = "__unset__"
+    private var applied: PosterContentConfiguration?
 
     init(configuration: PosterContentConfiguration) {
         self.configuration = configuration
@@ -180,14 +211,14 @@ final class PosterContentView: UIView, UIContentView {
         captionSpacer.setContentHuggingPriority(.fittingSizeLevel, for: .vertical)
         [titleLabel, subtitleLabel, captionSpacer].forEach { captionStack.addArrangedSubview($0) }
         captionStack.axis = .vertical
-        captionStack.spacing = 1
+        captionStack.spacing = PosterCaption.lineSpacing
         let captionHeight = captionStack.heightAnchor.constraint(greaterThanOrEqualToConstant: 0)
         captionHeight.isActive = true
         captionHeightConstraint = captionHeight
 
         let mainStack = UIStackView(arrangedSubviews: [cardView, captionStack])
         mainStack.axis = .vertical
-        mainStack.spacing = 7
+        mainStack.spacing = PosterCaption.gap
         mainStack.alignment = .fill
         mainStack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(mainStack)
@@ -300,18 +331,18 @@ final class PosterContentView: UIView, UIContentView {
     /// Titles wrap to a second line before they truncate, and the caption always reserves the room
     /// for it, so a rail or grid row never changes height as artwork and titles load.
     private func updateLineLimits() {
-        let accessibilitySize = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
-        titleLabel.numberOfLines = accessibilitySize ? 3 : 2
-        subtitleLabel.numberOfLines = accessibilitySize ? 2 : 1
-        let titleHeight = titleLabel.font.lineHeight * CGFloat(titleLabel.numberOfLines)
-        let subtitleHeight = subtitleLabel.font.lineHeight * CGFloat(subtitleLabel.numberOfLines)
-        captionHeightConstraint?.constant = ceil(titleHeight + captionStack.spacing + subtitleHeight)
+        titleLabel.numberOfLines = PosterCaption.titleLines(traitCollection)
+        subtitleLabel.numberOfLines = PosterCaption.subtitleLines(traitCollection)
+        captionHeightConstraint?.constant = PosterCaption.height(traitCollection)
     }
 
     private func apply() {
         guard let config = configuration as? PosterContentConfiguration else { return }
-        cardView.showsPress(config.isPressed)
         onQuickPlay = config.onQuickPlay
+        guard config != applied || config.isPressed != applied?.isPressed else { return }
+        let before = applied
+        applied = config
+        cardView.showsPress(config.isPressed)
         shapeCard(config.artworkAspect)
 
         showCaption(config.showsCaption)
@@ -331,9 +362,9 @@ final class PosterContentView: UIView, UIContentView {
         unwatchedDot.isHidden = !(config.isUnwatched && countPill.isHidden && !hasProgress)
         downloadChip.isHidden = !config.isDownloaded
         playChip.isHidden = !config.showPlayButton
-        var chip = playChip.configuration
-        chip?.image = UIImage(systemName: config.quickActionSymbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .bold))
-        playChip.configuration = chip
+        if (before?.quickActionSymbol ?? "play.fill") != config.quickActionSymbol {
+            playChip.configuration?.image = UIImage(systemName: config.quickActionSymbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .bold))
+        }
         playChip.accessibilityLabel = config.quickActionLabel
         cardView.alpha = config.isDimmed ? 0.4 : 1
         titleLabel.alpha = config.isDimmed ? 0.65 : 1
@@ -346,6 +377,11 @@ final class PosterContentView: UIView, UIContentView {
         imageTask?.cancel()
         imageTask = nil
         currentPosterPath = newPath
+        if config.posterURL == nil, let newPath, let ready = ImageLoader.shared.cachedImage(path: newPath, width: Self.artworkWidth) {
+            placeholderView.isHidden = true
+            imageView.image = ready
+            return
+        }
         imageView.image = nil
         placeholderView.isHidden = false
         placeholderView.image = UIImage(systemName: config.placeholderIcon)
@@ -360,7 +396,7 @@ final class PosterContentView: UIView, UIContentView {
         }
         guard let posterPath = newPath else { return }
         imageTask = Task { [weak self] in
-            let image = await ImageLoader.shared.loadImage(path: posterPath, width: 360)
+            let image = await ImageLoader.shared.loadImage(path: posterPath, width: Self.artworkWidth)
             guard !Task.isCancelled, let self, let image else { return }
             self.show(image)
         }
@@ -409,6 +445,12 @@ final class PosterContentView: UIView, UIContentView {
             self.imageView.image = image
         }
     }
+
+    #if DEBUG
+    /// What the card is meant to show and whether it does yet, for the debug walk's `rush`.
+    var debugArtwork: String? { currentPosterPath }
+    var debugHasPicture: Bool { imageView.image != nil }
+    #endif
 
     private static func spokenDescription(for config: PosterContentConfiguration) -> String {
         var parts = [config.title]

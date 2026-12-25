@@ -3,8 +3,13 @@ import Foundation
 /// The paging state of one library grid: which items are loaded, how far into the section the
 /// server has been read, and when the next page is due.
 package struct LibraryGridPager: Sendable {
+    /// The first page, small so a library opens at once.
     package static let pageSize = 50
-    package static let prefetchThreshold = 10
+    /// Every page after it, large so a fast scroll through a big library meets few of them.
+    package static let laterPageSize = 200
+    /// How many titles before the end of what is loaded the next page is asked for, far enough ahead that a fling does not get
+    /// there first.
+    package static let prefetchThreshold = 200
     package static let reloadCeiling = 300
     package static let refreshWindow = 200
 
@@ -23,6 +28,8 @@ package struct LibraryGridPager: Sendable {
     package private(set) var totalSize = 0
     package private(set) var hasLoaded = false
     package private(set) var isLoading = false
+    /// The titles loaded all along whose card looks different since `takeChangedIds` was last called.
+    private var changedIds: Set<String> = []
     private var itemsById: [String: PlexMetadata] = [:]
     /// Whether copies of one title fold into one cell (`LibraryDuplicates`).
     private let foldsOverride: Bool?
@@ -84,9 +91,22 @@ package struct LibraryGridPager: Sendable {
     /// paging position alone.
     package mutating func merge(items: [PlexMetadata]) {
         for item in items where itemsById[item.id] != nil {
-            itemsById[item.id] = item
+            store(item)
         }
         isLoading = false
+    }
+
+    /// The titles whose card must be drawn again because the server now says something else about them, forgetting them. A page
+    /// that only adds titles changes none, so the cards on screen are left alone while more arrive below them.
+    package mutating func takeChangedIds() -> Set<String> {
+        defer { changedIds = [] }
+        return changedIds
+    }
+
+    /// Keeps what the server says about `item`, noting whether its card shows it.
+    private mutating func store(_ item: PlexMetadata, over known: PlexMetadata? = nil) {
+        if let before = itemsById[item.id] ?? known, !LibraryPoster.drawsAlike(before, item) { changedIds.insert(item.id) }
+        itemsById[item.id] = item
     }
 
     package mutating func beginFetch() {
@@ -124,16 +144,18 @@ package struct LibraryGridPager: Sendable {
     }
 
     private mutating func replace(with items: [PlexMetadata]) {
+        let known = itemsById
         ids = []
         itemsById = [:]
         indexByOffset = []
         slotsByKey = [:]
         copiesById = [:]
         foldsCopies = foldsOverride ?? Preferences.mergesDuplicateTitles
-        append(items)
+        append(items, over: known)
     }
 
-    private mutating func append(_ items: [PlexMetadata]) {
+    /// `over` is what was loaded before a page one replaced it.
+    private mutating func append(_ items: [PlexMetadata], over before: [String: PlexMetadata] = [:]) {
         for item in items {
             guard !item.id.isEmpty else {
                 indexByOffset.append(max(ids.count - 1, 0))
@@ -144,7 +166,7 @@ package struct LibraryGridPager: Sendable {
                 continue
             }
             let known = itemsById[item.id] != nil
-            itemsById[item.id] = item
+            store(item, over: before[item.id])
             if known {
                 indexByOffset.append(ids.firstIndex(of: item.id) ?? max(ids.count - 1, 0))
             } else if foldsCopies, let key = LibraryDuplicates.key(of: item),

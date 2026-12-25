@@ -191,23 +191,36 @@ extension Theme {
     /// columns by default, two or four on request; wider containers add columns on top of that. `aspect` is the
     /// height over width every card's artwork takes, the shape most of the grid's artwork has; `captions` is false for
     /// a grid whose cards show artwork alone.
-    @MainActor static func gridLayout(environment: NSCollectionLayoutEnvironment, aspect: CGFloat = Size.posterAspect, captions: Bool = true) -> NSCollectionLayoutSection {
+    ///
+    /// Rows of poster cards have an exact height, so the list never measures a card, never moves one it has placed and knows its
+    /// length however fast it is scrolled; `fitsCards` measures them instead, for cards of another kind. `trailing` keeps at least
+    /// that much room at the trailing edge.
+    @MainActor static func gridLayout(
+        environment: NSCollectionLayoutEnvironment,
+        aspect: CGFloat = Size.posterAspect,
+        captions: Bool = true,
+        fitsCards: Bool = false,
+        trailing: CGFloat = 0
+    ) -> NSCollectionLayoutSection {
         let containerWidth = environment.container.effectiveContentSize.width
         let columns = gridColumns(forWidth: containerWidth, aspect: aspect)
         let gutter: CGFloat = 10
         let margin = Room(environment).gutter
-        let availableWidth = containerWidth - (margin * 2) - (gutter * CGFloat(columns - 1))
-        let itemWidth = floor(availableWidth / CGFloat(columns))
-        let estimatedHeight = floor(itemWidth * aspect) + (captions ? Size.captionBlockHeight : 0)
+        let trailingMargin = max(margin, trailing)
+        let availableWidth = containerWidth - margin - trailingMargin - (gutter * CGFloat(columns - 1))
+        let itemWidth = max(1, availableWidth / CGFloat(columns))
+        let caption = captions ? PosterCaption.gap + PosterCaption.height(environment.traitCollection) : 0
+        let rowHeight = ceil(itemWidth * aspect + caption)
+        let height = fitsCards ? NSCollectionLayoutDimension.estimated(rowHeight) : .absolute(rowHeight)
 
-        let itemSize = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1.0 / CGFloat(columns)), heightDimension: .estimated(estimatedHeight))
+        let itemSize = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1.0 / CGFloat(columns)), heightDimension: height)
         let item = NSCollectionLayoutItem(layoutSize: itemSize)
-        let groupSize = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .estimated(estimatedHeight))
+        let groupSize = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: height)
         let group = NSCollectionLayoutGroup.horizontal(layoutSize: groupSize, repeatingSubitem: item, count: columns)
         group.interItemSpacing = .fixed(gutter)
         let section = NSCollectionLayoutSection(group: group)
         section.interGroupSpacing = Space.s + 2
-        section.contentInsets = NSDirectionalEdgeInsets(top: Space.s, leading: margin, bottom: Space.m, trailing: margin)
+        section.contentInsets = NSDirectionalEdgeInsets(top: Space.s, leading: margin, bottom: Space.m, trailing: trailingMargin)
         return section
     }
 

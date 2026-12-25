@@ -38,8 +38,10 @@ final class CleanupViewController: UIViewController {
     private var doneChanges: [CleanupChange] = []
     private var playerCoordinator: PlayerCoordinator?
     private lazy var selection = LibrarySelection(api: api, host: self)
-    private lazy var artworkShape = ArtworkShapeTracker { [weak self] in
-        self?.artworkSamples() ?? []
+    private lazy var artworkShape = ArtworkShapeTracker { [weak self] limit in
+        self?.artworkSamples(limit) ?? []
+    } isScrolled: { [weak self] in
+        self?.collectionView.isScrolledDown ?? false
     } onChange: { [weak self] in
         self?.artworkShapeDidChange()
     }
@@ -172,8 +174,8 @@ final class CleanupViewController: UIViewController {
         guard kind != shown else { return }
         selection.end()
         shown = kind
-        applyKind()
         collectionView.setContentOffset(CGPoint(x: 0, y: -collectionView.adjustedContentInset.top), animated: false)
+        applyKind()
     }
 
     private func applyKind() {
@@ -220,9 +222,9 @@ final class CleanupViewController: UIViewController {
     /// The shape of the cards: the shape most of the shown artwork really has, as in the library grid.
     private var aspect: CGFloat { CGFloat(artworkShape.aspect) }
 
-    private func artworkSamples() -> [ArtworkAspect.Sample] {
+    private func artworkSamples(_ limit: Int) -> [ArtworkAspect.Sample] {
         let kind = kind
-        return kindIds.compactMap { itemsById[$0] }.map { item in
+        return kindIds.prefix(limit).compactMap { itemsById[$0] }.map { item in
             let poster = LibraryPoster(grid: item, kind: kind)
             return ArtworkAspect.Sample(path: poster.posterPath, guess: poster.aspect)
         }

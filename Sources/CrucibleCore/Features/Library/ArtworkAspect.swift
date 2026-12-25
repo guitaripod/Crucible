@@ -23,6 +23,14 @@ package enum ArtworkAspect {
     /// The flattest and tallest shapes a grid is laid out in, so a malformed size cannot make a sliver or a tower of a card.
     private static let range = 0.4...1.8
 
+    /// How many of a grid's first cards decide its shape. The rest follow them, so a library keeps the shape it opened in however
+    /// far it is scrolled, and deciding costs the same for fifty titles as for fifty thousand.
+    package static let deciding = 120
+
+    /// How much of the leading shape's share another shape must have to keep the grid it already has: a library of mixed
+    /// artwork whose two commonest shapes are about even would otherwise change back and forth as its pictures load.
+    private static let loyalty = 0.6
+
     /// How many of a grid's cards need a measured shape before only measurements count.
     private static let measuredQuorum = 4
 
@@ -35,7 +43,8 @@ package enum ArtworkAspect {
 
     /// The shape most of `aspects` share, so a grid of mixed artwork is laid out in the shape it mostly shows. Shapes within a
     /// hundredth count as one (1280×720 and 1920×1080 frames); a tie goes to the shape seen first, and no artwork is a poster.
-    package static func dominant(_ aspects: some Sequence<Double>) -> Double {
+    /// `current` is the shape the grid has now, kept while it is still common enough (`loyalty`).
+    package static func dominant(_ aspects: some Sequence<Double>, keeping current: Double? = nil) -> Double {
         var counts: [Int: (count: Int, aspect: Double)] = [:]
         var order: [Int] = []
         for aspect in aspects {
@@ -48,6 +57,9 @@ package enum ArtworkAspect {
             guard let entry = counts[key], entry.count > best?.count ?? 0 else { continue }
             best = entry
         }
+        if let current, let kept = counts[Int((current * 100).rounded())], Double(kept.count) >= Double(best?.count ?? 0) * loyalty {
+            return current
+        }
         return best.map { min(max($0.aspect, range.lowerBound), range.upperBound) } ?? poster
     }
 
@@ -56,13 +68,14 @@ package enum ArtworkAspect {
     /// are measured only measurements count: a library whose items have no posters, only frames Plex grabbed from the files, lays
     /// out at the frames' shape whatever kind of item they are, and a library with posters stays a poster grid. Until then each
     /// card counts its measurement or its guess.
-    package static func dominant(_ samples: [Sample], measured: (String) -> Double?) -> Double {
+    /// `current`, the shape a grid already on screen has, is kept unless another is clearly commoner.
+    package static func dominant(_ samples: [Sample], measured: (String) -> Double?, keeping current: Double? = nil) -> Double {
         let shapes = samples.map { sample in (measured: sample.path.flatMap(measured).map(snapped), guess: snapped(sample.guess)) }
         let measuredShapes = shapes.compactMap(\.measured)
         if !measuredShapes.isEmpty, measuredShapes.count >= min(measuredQuorum, samples.count) {
-            return dominant(measuredShapes)
+            return dominant(measuredShapes, keeping: current)
         }
-        return dominant(shapes.map { $0.measured ?? $0.guess })
+        return dominant(shapes.map { $0.measured ?? $0.guess }, keeping: current)
     }
 
     /// A shape moved onto the standard one it is within cropping distance of (a 27×40 poster is a poster, a 1.85:1 frame a 16:9

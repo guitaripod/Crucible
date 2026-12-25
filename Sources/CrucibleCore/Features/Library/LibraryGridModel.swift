@@ -82,6 +82,9 @@ package final class LibraryGridModel {
         pager.item(withId: id)
     }
 
+    /// See `LibraryGridPager.takeChangedIds`.
+    package func takeChangedIds() -> Set<String> { pager.takeChangedIds() }
+
     package func recentItem(withId id: String) -> PlexMetadata? {
         recentItems.first { $0.id == id }
     }
@@ -212,7 +215,7 @@ package final class LibraryGridModel {
 
     package func loadNextPageIfNeeded(near index: Int) {
         guard pager.shouldLoadNextPage(near: index) else { return }
-        loadPage(offset: pager.serverOffset)
+        fetchPage(offset: pager.serverOffset, size: LibraryGridPager.laterPageSize, then: nil)
     }
 
     /// Reads the section's genres unless a read is already in flight; `appear()` retries it while the list is empty.

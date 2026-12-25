@@ -232,7 +232,7 @@ final class DiscoverySearchViewController: UICollectionViewController {
             case .recents:
                 return self.chipsSection(environment)
             case .results:
-                return Theme.gridLayout(environment: environment)
+                return Theme.gridLayout(environment: environment, fitsCards: true)
             }
         }
     }

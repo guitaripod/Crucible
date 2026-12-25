@@ -59,9 +59,12 @@ class LibraryGridViewController: UIViewController {
         self?.openFolderBrowser()
     }
     private var appliedColumns = Preferences.libraryColumns
+    private let posters = ArtworkPrefetcher(width: PosterContentView.artworkWidth)
 
-    private lazy var artworkShape = ArtworkShapeTracker { [weak self] in
-        self?.artworkSamples() ?? []
+    private lazy var artworkShape = ArtworkShapeTracker { [weak self] limit in
+        self?.artworkSamples(limit) ?? []
+    } isScrolled: { [weak self] in
+        self?.collectionView.isScrolledDown ?? false
     } onChange: { [weak self] in
         self?.artworkShapeDidChange()
     }
@@ -202,7 +205,7 @@ class LibraryGridViewController: UIViewController {
 
     /// The grid position the user is at, so a deeply scrolled grid refreshes around it.
     private var firstVisibleGridIndex: Int {
-        guard let section = dataSource.snapshot().indexOfSection(.grid) else { return 0 }
+        guard let section = dataSource.index(for: .grid) else { return 0 }
         return collectionView.indexPathsForVisibleItems.filter { $0.section == section }.map(\.item).min() ?? 0
     }
 
@@ -252,15 +255,15 @@ class LibraryGridViewController: UIViewController {
     private func makeLayout() -> UICollectionViewCompositionalLayout {
         UICollectionViewCompositionalLayout { [weak self] sectionIndex, environment in
             guard let self else { return nil }
-            let sections = dataSource.snapshot().sectionIdentifiers
-            guard sections.indices.contains(sectionIndex) else { return nil }
-            switch sections[sectionIndex] {
+            switch dataSource.sectionIdentifier(for: sectionIndex) {
+            case nil:
+                return nil
             case .header:
                 return Self.headerSection(environment)
             case .recentlyWatched:
                 return recentSection(environment: environment, aspect: artworkAspect)
             case .grid:
-                return clearingIndex(Theme.gridLayout(environment: environment, aspect: artworkAspect, captions: !Preferences.libraryGridIsDense), environment)
+                return Theme.gridLayout(environment: environment, aspect: artworkAspect, captions: !Preferences.libraryGridIsDense, trailing: indexReach)
             }
         }
     }
@@ -272,12 +275,9 @@ class LibraryGridViewController: UIViewController {
         collectionView.collectionViewLayout.invalidateLayout()
     }
 
-    /// Ends the grid's posters short of the A–Z index wherever the library offers it, so it never sits on the last column.
-    private func clearingIndex(_ section: NSCollectionLayoutSection, _ environment: NSCollectionLayoutEnvironment) -> NSCollectionLayoutSection {
-        guard showsIndex else { return section }
-        let reach = AlphabetScrubberView.width + Theme.Space.xs
-        section.contentInsets.trailing = max(section.contentInsets.trailing, reach)
-        return section
+    /// The room the grid's posters leave the A–Z index wherever the library offers it, so it never sits on the last column.
+    private var indexReach: CGFloat {
+        showsIndex ? AlphabetScrubberView.width + Theme.Space.xs : 0
     }
 
     /// The chips and banner inset themselves by 16 points; on a large screen the section adds the rest of the gutter.
@@ -405,9 +405,12 @@ class LibraryGridViewController: UIViewController {
         return config
     }
 
-    private func applySnapshot() {
-        adoptArtworkAspect()
-        let previous = Set(dataSource.snapshot().itemIdentifiers)
+    /// Brings the list up to what the model holds. Only cards that show something else now are drawn again: a page arriving
+    /// below, or a refresh that finds nothing new, leaves every card on screen as it is.
+    private func applySnapshot(redrawingRecents: Bool = false) {
+        let reshaped = adoptArtworkAspect()
+        let changed = model.takeChangedIds()
+        let current = dataSource.snapshot()
         var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
         snapshot.appendSections([.header])
         snapshot.appendItems([.header], toSection: .header)
@@ -418,23 +421,33 @@ class LibraryGridViewController: UIViewController {
         }
         snapshot.appendSections([.grid])
         snapshot.appendItems(model.gridIds.map(Item.media), toSection: .grid)
-        snapshot.reconfigureItems(snapshot.itemIdentifiers.filter { $0 != .header && previous.contains($0) })
-        dataSource.apply(snapshot, animatingDifferences: false)
+        let redrawn = snapshot.itemIdentifiers.filter { item in
+            switch item {
+            case .header: false
+            case .recent: (reshaped || redrawingRecents) && current.indexOfItem(item) != nil
+            case .media(let id): (reshaped || changed.contains(id)) && current.indexOfItem(item) != nil
+            }
+        }
+        if !redrawn.isEmpty { snapshot.reconfigureItems(redrawn) }
+        if !redrawn.isEmpty || snapshot.itemIdentifiers != current.itemIdentifiers {
+            dataSource.apply(snapshot, animatingDifferences: false)
+        }
         updateScrubberVisibility()
         updateCurrentLetter()
     }
 
     /// Re-lays the grid and the rail out once the items loaded so far change the shape most of their artwork has; the snapshot
-    /// that follows reconfigures the cards already on screen to it.
-    private func adoptArtworkAspect() {
-        guard artworkShape.update() else { return }
+    /// that follows reconfigures the cards already on screen to it. True when it did.
+    private func adoptArtworkAspect() -> Bool {
+        guard artworkShape.update() else { return false }
         MidgarLog.info("\(kind.logName) artwork aspect section=\(sectionId) aspect=\(artworkAspect)", category: .ui)
         collectionView.collectionViewLayout.invalidateLayout()
+        return true
     }
 
-    private func artworkSamples() -> [ArtworkAspect.Sample] {
+    private func artworkSamples(_ limit: Int) -> [ArtworkAspect.Sample] {
         let kind = kind
-        return model.gridIds.compactMap(model.item(withId:)).map { item in
+        return model.gridIds.prefix(limit).compactMap(model.item(withId:)).map { item in
             let poster = LibraryPoster(grid: item, kind: kind)
             return ArtworkAspect.Sample(path: poster.posterPath, guess: poster.aspect)
         }
@@ -485,7 +498,7 @@ class LibraryGridViewController: UIViewController {
             reconfigureHeader()
             applySnapshot()
         case .recents:
-            applySnapshot()
+            applySnapshot(redrawingRecents: true)
         case .genres, .facets:
             optionsDidChange()
         case .alphabet:
@@ -503,7 +516,7 @@ class LibraryGridViewController: UIViewController {
     private func applyContentState() {
         switch model.contentState {
         case .content:
-            contentUnavailableConfiguration = nil
+            if contentUnavailableConfiguration != nil { contentUnavailableConfiguration = nil }
             recordBrowseIfShowingItems()
         case .loading:
             contentUnavailableConfiguration = UIContentUnavailableConfiguration.loading()
@@ -572,7 +585,7 @@ class LibraryGridViewController: UIViewController {
     /// Whether Recently Watched is in view: its row runs to the trailing edge, so the A–Z index waits until the grid
     /// it jumps through fills the screen.
     private var railIsOnScreen: Bool {
-        guard let section = dataSource.snapshot().sectionIdentifiers.firstIndex(of: .recentlyWatched),
+        guard let section = dataSource.index(for: .recentlyWatched),
               collectionView.numberOfSections > section, collectionView.numberOfItems(inSection: section) > 0,
               let first = collectionView.layoutAttributesForItem(at: IndexPath(item: 0, section: section)) else { return false }
         let visible = collectionView.bounds.inset(by: collectionView.adjustedContentInset)
@@ -632,7 +645,7 @@ class LibraryGridViewController: UIViewController {
 
     private func updateCurrentLetter() {
         guard !scrubber.isHidden, !scrubber.isTracking, model.alphabet != nil,
-              let section = dataSource.snapshot().indexOfSection(.grid) else { return }
+              let section = dataSource.index(for: .grid) else { return }
         let first = collectionView.indexPathsForVisibleItems.filter { $0.section == section }.min()
         scrubber.setCurrentLetter(first.flatMap { model.letter(atGridIndex: $0.item) })
     }
@@ -849,9 +862,18 @@ extension LibraryGridViewController: UICollectionViewDelegate {
 
 extension LibraryGridViewController: UICollectionViewDataSourcePrefetching {
     func collectionView(_ collectionView: UICollectionView, prefetchItemsAt indexPaths: [IndexPath]) {
-        guard let section = dataSource.snapshot().indexOfSection(.grid),
+        posters.load(posterPaths(at: indexPaths))
+        guard let section = dataSource.index(for: .grid),
               let furthest = indexPaths.filter({ $0.section == section }).map(\.item).max() else { return }
         model.loadNextPageIfNeeded(near: furthest)
+    }
+
+    func collectionView(_ collectionView: UICollectionView, cancelPrefetchingForItemsAt indexPaths: [IndexPath]) {
+        posters.cancel(posterPaths(at: indexPaths))
+    }
+
+    private func posterPaths(at indexPaths: [IndexPath]) -> [String] {
+        indexPaths.compactMap { media(at: $0) }.compactMap { LibraryPoster(grid: $0, kind: kind).posterPath }
     }
 }
 

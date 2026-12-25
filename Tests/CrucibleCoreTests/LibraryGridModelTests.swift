@@ -193,30 +193,32 @@ final class LibraryGridModelTests {
     }
 
     @Test func laterPagesAppendAndTheirFailuresAreSilent() async throws {
-        serveItems(total: 120)
+        serveItems(total: 420)
         model.appear()
         try await until { self.model.contentState == .content }
 
         model.loadNextPageIfNeeded(near: 10)
-        #expect(!model.pager.isLoading)
-        model.loadNextPageIfNeeded(near: 49)
         #expect(model.pager.isLoading)
-        try await until { self.model.gridIds.count == 100 }
+        try await until { self.model.gridIds.count == 250 }
+        #expect(model.takeChangedIds().isEmpty)
         #expect(LibraryStubProtocol.requests(to: all).last?.query("X-Plex-Container-Start") == "50")
+        #expect(LibraryStubProtocol.requests(to: all).last?.query("X-Plex-Container-Size") == "200")
+        model.loadNextPageIfNeeded(near: 49)
+        #expect(!model.pager.isLoading)
 
         fail(all)
         updates.removeAll()
-        model.loadNextPageIfNeeded(near: 99)
+        model.loadNextPageIfNeeded(near: 249)
         try await until { self.updates.contains(.pageFailed) }
         #expect(model.contentState == .content)
-        #expect(model.gridIds.count == 100)
+        #expect(model.gridIds.count == 250)
         #expect(!model.pager.isLoading)
 
-        serveItems(total: 120)
-        model.loadNextPageIfNeeded(near: 99)
-        try await until { self.model.gridIds.count == 120 }
-        #expect(model.pager.serverOffset == 120)
-        model.loadNextPageIfNeeded(near: 119)
+        serveItems(total: 420)
+        model.loadNextPageIfNeeded(near: 249)
+        try await until { self.model.gridIds.count == 420 }
+        #expect(model.pager.serverOffset == 420)
+        model.loadNextPageIfNeeded(near: 419)
         #expect(!model.pager.isLoading)
     }
 
@@ -345,7 +347,7 @@ final class LibraryGridModelTests {
         model.appear(visibleGridIndex: 350)
         try await until { LibraryStubProtocol.requests(to: self.all).last?.query("X-Plex-Container-Size") == "200" }
         let request = try #require(LibraryStubProtocol.requests(to: all).last)
-        #expect(request.query("X-Plex-Container-Start") == "200")
+        #expect(request.query("X-Plex-Container-Start") == "250")
         try await until { !self.model.pager.isLoading }
         #expect(model.gridIds.count == loaded)
         #expect(model.pager.serverOffset == loaded)
@@ -413,15 +415,15 @@ final class LibraryGridModelTests {
         model.appear()
         try await until { self.model.contentState == .content }
         model.loadNextPageIfNeeded(near: 49)
-        try await until { self.model.gridIds.count == 100 }
+        try await until { self.model.gridIds.count == 250 }
 
         model.disappear()
         model.appear()
-        try await until { LibraryStubProtocol.requests(to: self.all).last?.query("X-Plex-Container-Size") == "100" }
+        try await until { LibraryStubProtocol.requests(to: self.all).last?.query("X-Plex-Container-Size") == "250" }
         let request = try #require(LibraryStubProtocol.requests(to: all).last)
         #expect(request.query("X-Plex-Container-Start") == "0")
         try await until { !self.model.pager.isLoading }
-        #expect(model.gridIds.count == 100)
+        #expect(model.gridIds.count == 250)
         #expect(model.contentState == .content)
     }
 

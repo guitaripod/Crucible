@@ -763,8 +763,10 @@ final class HomeSeeAllScreen: ScreenView {
     private let state = StateView()
     private var byID: [String: PlexMetadata] = [:]
     private var shown: [PlexMetadata] = []
-    private lazy var artworkShape = ArtworkShapeTracker { [weak self] in
-        self?.artworkSamples() ?? []
+    private lazy var artworkShape = ArtworkShapeTracker { [weak self] limit in
+        self?.artworkSamples(limit) ?? []
+    } isScrolled: { [weak self] in
+        (self?.page.offset ?? 0) > 1
     } onChange: { [weak self] in
         self?.applyArtworkShape()
     }
@@ -809,8 +811,8 @@ final class HomeSeeAllScreen: ScreenView {
 
     /// Recently Added takes the shape most of its artwork has (posters, or the frames of videos without one); the other rows
     /// stay landscape stills.
-    private func artworkSamples() -> [ArtworkAspect.Sample] {
-        shown.map { item in
+    private func artworkSamples(_ limit: Int) -> [ArtworkAspect.Sample] {
+        shown.prefix(limit).map { item in
             let path = HomeCardModel(item: item, bucket: bucket, layout: .poster).imagePath
             return ArtworkAspect.Sample(path: path, guess: ArtworkAspect.of(item, path: path))
         }

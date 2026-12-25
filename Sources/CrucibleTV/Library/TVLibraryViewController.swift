@@ -41,8 +41,10 @@ final class TVLibraryViewController: TVScreenViewController {
     /// instead of cropped to posters. The Recently Watched shelf shares it, since it shows the same titles' artwork and the
     /// play history it comes from says nothing about their shape.
     private var cardStyle: TVCardStyle { .grid(aspect: artworkShape.aspect) }
-    private lazy var artworkShape = ArtworkShapeTracker { [weak self] in
-        self?.artworkSamples() ?? []
+    private lazy var artworkShape = ArtworkShapeTracker { [weak self] limit in
+        self?.artworkSamples(limit) ?? []
+    } isScrolled: { [weak self] in
+        self?.collectionView.isScrolledDown ?? false
     } onChange: { [weak self] in
         self?.artworkShapeDidChange()
     }
@@ -99,7 +101,7 @@ final class TVLibraryViewController: TVScreenViewController {
 
     /// The grid position on screen, so a deeply scrolled grid refreshes around it on return.
     private var firstVisibleGridIndex: Int {
-        guard let grid = dataSource.snapshot().indexOfSection(.grid) else { return 0 }
+        guard let grid = dataSource.index(for: .grid) else { return 0 }
         return collectionView.indexPathsForVisibleItems.filter { $0.section == grid }.map(\.item).min() ?? 0
     }
 
@@ -177,8 +179,8 @@ final class TVLibraryViewController: TVScreenViewController {
 
     private func makeLayout() -> UICollectionViewCompositionalLayout {
         UICollectionViewCompositionalLayout { [weak self] index, _ in
-            guard let self, dataSource.snapshot().sectionIdentifiers.indices.contains(index) else { return TVShelf.grid() }
-            switch dataSource.snapshot().sectionIdentifiers[index] {
+            guard let self, let section = dataSource.sectionIdentifier(for: index) else { return TVShelf.grid() }
+            switch section {
             case .header:
                 return Self.headerSection()
             case .recents:
@@ -294,7 +296,7 @@ final class TVLibraryViewController: TVScreenViewController {
             revealContentIfReady()
             if hasRevealedContent {
                 if !shelfInserted, !isFocusInGrid { shelfInserted = true }
-                applySnapshot()
+                applySnapshot(redrawingRecents: true)
             }
             applyContentState()
         case .pageFailed:
@@ -306,8 +308,12 @@ final class TVLibraryViewController: TVScreenViewController {
         }
     }
 
-    private func applySnapshot() {
-        adoptArtworkStyle()
+    /// Brings the screen up to what the model holds. Only cards that show something else now are drawn again: a page arriving
+    /// below leaves every card on screen, and the focus, as they are.
+    private func applySnapshot(redrawingRecents: Bool = false) {
+        let reshaped = adoptArtworkStyle()
+        let changed = model.takeChangedIds()
+        let current = dataSource.snapshot()
         let recents = shelfInserted ? model.visibleRecents : []
         var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
         snapshot.appendSections([.header])
@@ -318,21 +324,31 @@ final class TVLibraryViewController: TVScreenViewController {
         }
         snapshot.appendSections([.grid])
         snapshot.appendItems(model.gridIds.map(Item.media), toSection: .grid)
-        dataSource.applyReconfiguringExisting(snapshot)
+        let redrawn = snapshot.itemIdentifiers.filter { item in
+            guard current.indexOfItem(item) != nil else { return false }
+            return switch item {
+            case .header: true
+            case .recent: reshaped || redrawingRecents
+            case .media(let id): reshaped || changed.contains(id)
+            }
+        }
+        if !redrawn.isEmpty { snapshot.reconfigureItems(redrawn) }
+        dataSource.apply(snapshot, animatingDifferences: false)
         updateRail()
     }
 
     /// Re-lays the grid and the shelf out once the items loaded so far change the shape most of their artwork has; the snapshot
     /// that follows redraws the cards already on screen in it.
-    private func adoptArtworkStyle() {
-        guard artworkShape.update() else { return }
+    private func adoptArtworkStyle() -> Bool {
+        guard artworkShape.update() else { return false }
         MidgarLog.info("TV library artwork shape section=\(section.id) artwork=\(cardStyle.artworkSize)", category: .ui)
         collectionView.collectionViewLayout.invalidateLayout()
+        return true
     }
 
-    private func artworkSamples() -> [ArtworkAspect.Sample] {
+    private func artworkSamples(_ limit: Int) -> [ArtworkAspect.Sample] {
         let kind = section.kind
-        return model.gridIds.compactMap(model.item(withId:)).map { item in
+        return model.gridIds.prefix(limit).compactMap(model.item(withId:)).map { item in
             let poster = LibraryPoster(grid: item, kind: kind)
             return ArtworkAspect.Sample(path: poster.posterPath, guess: poster.aspect)
         }
@@ -525,7 +541,7 @@ final class TVLibraryViewController: TVScreenViewController {
 
 extension TVLibraryViewController: UICollectionViewDataSourcePrefetching {
     func collectionView(_ collectionView: UICollectionView, prefetchItemsAt indexPaths: [IndexPath]) {
-        guard let grid = dataSource.snapshot().indexOfSection(.grid),
+        guard let grid = dataSource.index(for: .grid),
               let furthest = indexPaths.filter({ $0.section == grid }).map(\.item).max()
         else { return }
         model.loadNextPageIfNeeded(near: furthest)

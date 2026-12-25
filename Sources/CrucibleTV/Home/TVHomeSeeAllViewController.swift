@@ -12,13 +12,15 @@ final class TVHomeSeeAllViewController: TVScreenViewController {
     private var mediaByID: [String: PlexMetadata] = [:]
     private var dataSource: UICollectionViewDiffableDataSource<Int, String>!
     private var posterStyle: TVCardStyle { .grid(aspect: artworkShape.aspect) }
-    private lazy var artworkShape = ArtworkShapeTracker { [weak self] in
+    private lazy var artworkShape = ArtworkShapeTracker { [weak self] limit in
         guard let self else { return [] }
         let bucket = bucket
-        return items.map { item in
+        return items.prefix(limit).map { item in
             let path = TVHomeContent.card(for: item, bucket: bucket).artworkPath
             return ArtworkAspect.Sample(path: path, guess: ArtworkAspect.of(item, path: path))
         }
+    } isScrolled: { [weak self] in
+        self?.collectionView.isScrolledDown ?? false
     } onChange: { [weak self] in
         self?.artworkShapeDidChange()
     }

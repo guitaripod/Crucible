@@ -53,6 +53,16 @@ struct ArtworkAspectTests {
         #expect(ArtworkAspect.dominant([Double]()) == ArtworkAspect.poster)
     }
 
+    /// A library whose two commonest shapes are about even used to change back and forth as its pictures loaded.
+    @Test func aGridKeepsItsShapeWhileItIsStillCommon() {
+        let tall = Array(repeating: 0.75, count: 40), wide = Array(repeating: 0.68, count: 44)
+        #expect(ArtworkAspect.dominant(tall + wide) == 0.68)
+        #expect(ArtworkAspect.dominant(tall + wide, keeping: 0.75) == 0.75)
+        #expect(ArtworkAspect.dominant(tall + wide + wide, keeping: 0.75) == 0.68)
+        #expect(ArtworkAspect.dominant(wide, keeping: 0.75) == 0.68)
+        #expect(ArtworkAspect.dominant([Double](), keeping: 0.75) == ArtworkAspect.poster)
+    }
+
     @Test func gridShapeStaysWithinBounds() {
         #expect(ArtworkAspect.dominant([0.1]) == 0.4)
         #expect(ArtworkAspect.dominant([4]) == 1.8)

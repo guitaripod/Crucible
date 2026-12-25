@@ -36,11 +36,13 @@ final class FolderBrowserViewController: UICollectionViewController {
     private var dataSource: UICollectionViewDiffableDataSource<SectionKind, Item>!
     private var coverWatch: CoverWatch?
     private var listing: LibraryFolderListing?
-    private lazy var artworkShape = ArtworkShapeTracker { [weak self] in
-        (self?.listing?.media ?? []).map { item in
+    private lazy var artworkShape = ArtworkShapeTracker { [weak self] limit in
+        (self?.listing?.media ?? []).prefix(limit).map { item in
             let poster = LibraryPoster(folderItem: item)
             return ArtworkAspect.Sample(path: poster.posterPath, guess: poster.aspect)
         }
+    } isScrolled: { [weak self] in
+        self?.collectionView.isScrolledDown ?? false
     } onChange: { [weak self] in
         self?.artworkShapeDidChange()
     }

@@ -49,8 +49,10 @@ final class LibraryScreen: ScreenView {
     /// does not research.
     private var research: [String: ResearchState] = [:]
     private var researchTask: Task<Void, Never>?
-    private lazy var artworkShape = ArtworkShapeTracker { [weak self] in
-        self?.artworkSamples() ?? []
+    private lazy var artworkShape = ArtworkShapeTracker { [weak self] limit in
+        self?.artworkSamples(limit) ?? []
+    } isScrolled: { [weak self] in
+        (self?.page.offset ?? 0) > 1
     } onChange: { [weak self] in
         self?.applyArtworkShape()
     }
@@ -323,8 +325,8 @@ final class LibraryScreen: ScreenView {
         setNeedsLayout()
     }
 
-    private func artworkSamples() -> [ArtworkAspect.Sample] {
-        LibraryCards.samples(model.gridIds.compactMap(model.item(withId:)).map { LibraryPoster(grid: $0, kind: kind) })
+    private func artworkSamples(_ limit: Int) -> [ArtworkAspect.Sample] {
+        LibraryCards.samples(model.gridIds.prefix(limit).compactMap(model.item(withId:)).map { LibraryPoster(grid: $0, kind: kind) })
     }
 
     /// "1,248 movies", or "12 movies · Filtered" while a filter narrows the grid; empty until the first page arrived.
@@ -586,10 +588,13 @@ final class LibraryScreen: ScreenView {
         return 0
     }
 
+    /// How many screens of posters are kept loaded below the one in view, so scrolling fast does not reach their end.
+    private static let screensAhead: Float = 6
+
     /// Scrolling near the end of the loaded posters asks for the next page.
     private func loadMoreIfNeeded() {
         let visibleBottom = page.offset + page.frame.height
-        guard grid.frame.maxY - visibleBottom < page.frame.height else { return }
+        guard grid.frame.maxY - visibleBottom < page.frame.height * Self.screensAhead else { return }
         model.loadNextPageIfNeeded(near: max(0, model.gridIds.count - 1))
     }
 

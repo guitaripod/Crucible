@@ -11,13 +11,15 @@ final class HomeSectionGridViewController: UICollectionViewController {
     private var mediaById: [String: PlexMetadata] = [:]
     private var dataSource: UICollectionViewDiffableDataSource<Int, String>!
     private var coverWatch: CoverWatch?
-    private lazy var artworkShape = ArtworkShapeTracker { [weak self] in
+    private lazy var artworkShape = ArtworkShapeTracker { [weak self] limit in
         guard let self else { return [] }
         let bucket = bucket
-        return items.map { item in
+        return items.prefix(limit).map { item in
             let path = HomeCardModel(item: item, bucket: bucket, layout: .poster).imagePath
             return ArtworkAspect.Sample(path: path, guess: ArtworkAspect.of(item, path: path))
         }
+    } isScrolled: { [weak self] in
+        self?.collectionView.isScrolledDown ?? false
     } onChange: { [weak self] in
         self?.artworkShapeDidChange()
     }

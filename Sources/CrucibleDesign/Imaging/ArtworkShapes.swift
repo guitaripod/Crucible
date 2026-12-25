@@ -1,5 +1,5 @@
 import CrucibleCore
-import Foundation
+@preconcurrency import UIKit
 
 /// The real shapes of the artwork the app has loaded, height over width by image path, remembered on disk per server so a grid
 /// lays out in the shape its artwork really has from the first frame of its next visit. `ImageLoader` records every image it
@@ -95,26 +95,36 @@ package final class ArtworkShapes {
     }
 }
 
-/// Keeps one grid in the shape most of its artwork has: `samples` names each card's image and the shape its kind of item has,
-/// `aspect` is the shape `ArtworkAspect` settles on with every measurement known so far, and `onChange` runs when images that
-/// load later change it, so the grid can re-lay itself out.
+/// Keeps one grid in the shape most of its artwork has: `samples` names the image of each of the grid's first cards, as many as
+/// it is asked for, and the shape its kind of item has, `aspect` is the shape `ArtworkAspect` settles on with every measurement
+/// known so far, and `onChange` runs when images that load later change it, so the grid can re-lay itself out. A new shape moves
+/// every card, so it never comes while the viewer is down in the grid (`isScrolled`): they keep the shape they are browsing in.
 @MainActor
 package final class ArtworkShapeTracker {
     package private(set) var aspect = ArtworkAspect.poster
-    private let samples: @MainActor () -> [ArtworkAspect.Sample]
+    private let samples: @MainActor (_ limit: Int) -> [ArtworkAspect.Sample]
+    private let isScrolled: @MainActor () -> Bool
     private let onChange: @MainActor () -> Void
+    private var hasShape = false
 
-    package init(samples: @escaping @MainActor () -> [ArtworkAspect.Sample], onChange: @escaping @MainActor () -> Void) {
+    package init(
+        samples: @escaping @MainActor (_ limit: Int) -> [ArtworkAspect.Sample],
+        isScrolled: @escaping @MainActor () -> Bool,
+        onChange: @escaping @MainActor () -> Void
+    ) {
         self.samples = samples
+        self.isScrolled = isScrolled
         self.onChange = onChange
         ArtworkShapes.shared.register(self)
     }
 
-    /// Recomputes the shape from the grid's current cards; true when it changed.
+    /// Recomputes the shape from the grid's first cards; true when it changed.
     @discardableResult
     package func update() -> Bool {
-        let shapes = ArtworkShapes.shared
-        let next = ArtworkAspect.dominant(samples(), measured: shapes.shape(of:))
+        if hasShape, isScrolled() { return false }
+        let deciding = samples(ArtworkAspect.deciding)
+        let next = ArtworkAspect.dominant(deciding, measured: ArtworkShapes.shared.shape(of:), keeping: hasShape ? aspect : nil)
+        hasShape = !deciding.isEmpty
         guard next != aspect else { return false }
         aspect = next
         return true
@@ -122,5 +132,12 @@ package final class ArtworkShapeTracker {
 
     func shapesDidChange() {
         if update() { onChange() }
+    }
+}
+
+extension UIScrollView {
+    /// Whether the viewer has moved down from the top of the list.
+    package var isScrolledDown: Bool {
+        contentOffset.y > -adjustedContentInset.top + 1
     }
 }

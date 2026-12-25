@@ -40,6 +40,8 @@ final class DiscoveryBrowseViewController: UICollectionViewController {
     private var generation = 0
     private var loadTask: Task<Void, Never>?
     private var pageTask: Task<Void, Never>?
+    private var resolvedIds: Set<String> = []
+    private var resolvedTask: Task<Void, Never>?
     nonisolated(unsafe) private var availabilityObserver: (any NSObjectProtocol)?
 
     init(api: APIClient, chart: DiscoveryChart, kind: DiscoveryKind) {
@@ -55,6 +57,7 @@ final class DiscoveryBrowseViewController: UICollectionViewController {
     deinit {
         loadTask?.cancel()
         pageTask?.cancel()
+        resolvedTask?.cancel()
         if let availabilityObserver { NotificationCenter.default.removeObserver(availabilityObserver) }
     }
 
@@ -101,7 +104,7 @@ final class DiscoveryBrowseViewController: UICollectionViewController {
 
     /// The library's poster grid, with the chart's subtitle as the section's header.
     private func gridSection(_ environment: NSCollectionLayoutEnvironment) -> NSCollectionLayoutSection {
-        let section = Theme.gridLayout(environment: environment)
+        let section = Theme.gridLayout(environment: environment, fitsCards: true)
         guard let subtitle = chart.subtitle, !subtitle.isEmpty else { return section }
         let size = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .estimated(40))
         let header = NSCollectionLayoutBoundarySupplementaryItem(
@@ -226,7 +229,7 @@ final class DiscoveryBrowseViewController: UICollectionViewController {
 
     private func loadNextPageIfNeeded(at indexPath: IndexPath) {
         guard !rows.isEmpty, !isLoadingPage, hasMore, page > 0 else { return }
-        guard indexPath.item >= max(rows.count - 6, 0) else { return }
+        guard indexPath.item >= max(rows.count - Self.pageSize, 0) else { return }
         let next = page + 1
         guard next <= Self.maximumPages else { return hasMore = false }
         if let pageCount, next > pageCount { return hasMore = false }
@@ -345,12 +348,26 @@ final class DiscoveryBrowseViewController: UICollectionViewController {
         }
     }
 
+    /// Cards learn where they stand on the server one by one as they come on screen; those that did within a moment of each other
+    /// are drawn again together, so a fast scroll updates the list a few times a second instead of once a card.
     private func availabilityDidResolve(_ item: DiscoveryItem) {
-        guard let row = rows.first(where: { $0.entry.id == item.id }) else { return }
+        resolvedIds.insert(item.id)
+        guard resolvedTask == nil else { return }
+        resolvedTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(120))
+            guard !Task.isCancelled, let self else { return }
+            resolvedTask = nil
+            redrawResolved()
+        }
+    }
+
+    private func redrawResolved() {
+        let ids = resolvedIds
+        resolvedIds = []
         var snapshot = dataSource.snapshot()
-        let identifier = Item.entry(row)
-        guard snapshot.indexOfItem(identifier) != nil else { return }
-        snapshot.reconfigureItems([identifier])
+        let cards = rows.filter { ids.contains($0.entry.id) }.map(Item.entry).filter { snapshot.indexOfItem($0) != nil }
+        guard !cards.isEmpty else { return }
+        snapshot.reconfigureItems(cards)
         dataSource.apply(snapshot, animatingDifferences: false)
     }
 

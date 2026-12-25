@@ -16,7 +16,8 @@ struct LibraryGridPagerTests {
 
     @Test func constantsMatchThePageSizeAndPrefetchWindow() {
         #expect(LibraryGridPager.pageSize == 50)
-        #expect(LibraryGridPager.prefetchThreshold == 10)
+        #expect(LibraryGridPager.laterPageSize == 200)
+        #expect(LibraryGridPager.prefetchThreshold == 200)
     }
 
     @Test func firstPageFillsTheGrid() throws {
@@ -75,12 +76,38 @@ struct LibraryGridPagerTests {
         #expect(!pager.shouldLoadNextPage(near: 4))
     }
 
-    @Test func nextPageIsDueWithinTheTenLastItems() throws {
-        let pager = try loaded(count: 50, total: 120)
+    @Test func theNextPageIsDueLongBeforeTheEnd() throws {
+        #expect(try loaded(count: 50, total: 120).shouldLoadNextPage(near: 0))
+        let pager = try loaded(count: 450, total: 1_200)
         #expect(!pager.shouldLoadNextPage(near: 0))
-        #expect(!pager.shouldLoadNextPage(near: 39))
-        #expect(pager.shouldLoadNextPage(near: 40))
-        #expect(pager.shouldLoadNextPage(near: 49))
+        #expect(!pager.shouldLoadNextPage(near: 249))
+        #expect(pager.shouldLoadNextPage(near: 250))
+        #expect(pager.shouldLoadNextPage(near: 449))
+    }
+
+    /// However a big library is paged through, no page makes a card that is already on screen draw again.
+    @Test func pagesThatOnlyAddTitlesChangeNoCard() throws {
+        var pager = try loaded(count: 50, total: 3_050)
+        #expect(pager.takeChangedIds().isEmpty)
+        for start in stride(from: 50, to: 3_050, by: 200) {
+            pager.apply(items: try items(start + 1...start + 200), offset: start, totalSize: 3_050)
+            #expect(pager.takeChangedIds().isEmpty)
+        }
+        #expect(pager.ids.count == 3_050)
+    }
+
+    @Test func aRefreshChangesOnlyTheCardsThatLookDifferent() throws {
+        var pager = try loaded(count: 60, total: 60)
+        pager.apply(items: try items(1...60), offset: 0, totalSize: 60)
+        #expect(pager.takeChangedIds().isEmpty)
+
+        let watched = try LibraryFixtures.items(#"[{"ratingKey":"7","type":"movie","title":"Item 7","viewCount":1}]"#)
+        pager.apply(items: try items(1...6) + watched + items(8...60), offset: 0, totalSize: 60)
+        #expect(pager.takeChangedIds() == ["7"])
+        #expect(pager.takeChangedIds().isEmpty)
+
+        pager.merge(items: try LibraryFixtures.items(#"[{"ratingKey":"9","type":"movie","title":"Renamed"},{"ratingKey":"10","type":"movie","title":"Item 10","summary":"Unseen on a card"}]"#))
+        #expect(pager.takeChangedIds() == ["9"])
     }
 
     @Test func noNextPageWhileLoadingOrAtTheEnd() throws {

@@ -36,6 +36,7 @@ final class TVCardContentView: UIView, UIContentView {
     private let badgeLabel = TVBadgeLabel()
     private let ratingLabel = TVBadgeLabel()
     private let rankLabel = UILabel()
+    private var applied: TVCardItem?
     private var badgeLeading: NSLayoutConstraint!
     private var badgeTrailing: NSLayoutConstraint!
 
@@ -201,6 +202,9 @@ final class TVCardContentView: UIView, UIContentView {
     private func apply() {
         guard let configuration = configuration as? TVCardConfiguration else { return }
         let item = configuration.item
+        defer { showArtwork(of: item) }
+        guard item != applied else { return }
+        applied = item
         eyebrowLabel.text = item.eyebrow?.uppercased()
         eyebrowLabel.isHidden = !style.showsEyebrow
         titleLabel.attributedText = .highlighting(item.title, query: item.highlight, font: TVFont.cardTitle, color: item.isCurrent ? Theme.Color.accentText : Theme.Color.label)
@@ -226,7 +230,10 @@ final class TVCardContentView: UIView, UIContentView {
         rankLabel.isHidden = (item.rankText ?? "").isEmpty
         ratingLabel.show(item.rating)
         ratingLabel.isHidden = item.rating == nil
+    }
 
+    /// Asked even of a card that shows the same title again, since a picture that failed to load is tried once more.
+    private func showArtwork(of item: TVCardItem) {
         if let url = item.artworkURL {
             artwork.setArtwork(url: url, placeholderSymbol: item.placeholderSymbol)
         } else {

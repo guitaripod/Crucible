@@ -25,8 +25,10 @@ final class FolderBrowserScreen: ScreenView {
     private lazy var actions = LibraryActions(api: api, kind: kind, host: self) { [weak self] item, watched in
         self?.markWatched(item, watched)
     }
-    private lazy var artworkShape = ArtworkShapeTracker { [weak self] in
-        LibraryCards.samples((self?.listing?.media ?? []).map { LibraryPoster(folderItem: $0) })
+    private lazy var artworkShape = ArtworkShapeTracker { [weak self] limit in
+        LibraryCards.samples((self?.listing?.media ?? []).prefix(limit).map { LibraryPoster(folderItem: $0) })
+    } isScrolled: { [weak self] in
+        (self?.page.offset ?? 0) > 1
     } onChange: { [weak self] in
         self?.applyArtworkShape()
     }

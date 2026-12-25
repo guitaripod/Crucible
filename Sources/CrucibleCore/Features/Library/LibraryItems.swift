@@ -60,6 +60,12 @@ package struct LibraryPoster: Equatable, Sendable {
         }
     }
 
+    /// Whether a grid draws the same card for both: what the server says of a title changes in ways no card shows.
+    package static func drawsAlike(_ first: PlexMetadata, _ second: PlexMetadata) -> Bool {
+        first.isWatched == second.isWatched
+            && [LibraryGridKind.movie, .show].allSatisfy { LibraryPoster(grid: first, kind: $0) == LibraryPoster(grid: second, kind: $0) }
+    }
+
     /// A Recently Watched card. A show library's cards stand for the series but carry the episode last played.
     package init(recent item: PlexMetadata, kind: LibraryGridKind) {
         let when = Formatters.unixRelativeDate(item.viewedAt)

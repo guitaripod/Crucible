@@ -32,12 +32,14 @@ final class TVMediaGridViewController: TVScreenViewController {
     private let empty: Empty
     private let showsStills: Bool
     private var cardStyle: TVCardStyle { showsStills ? .landscape : .grid(aspect: artworkShape.aspect) }
-    private lazy var artworkShape = ArtworkShapeTracker { [weak self] in
+    private lazy var artworkShape = ArtworkShapeTracker { [weak self] limit in
         guard let self else { return [] }
-        return items.map { item in
+        return items.prefix(limit).map { item in
             let path = self.card(item).artworkPath
             return ArtworkAspect.Sample(path: path, guess: ArtworkAspect.of(item, path: path))
         }
+    } isScrolled: { [weak self] in
+        self?.collectionView.isScrolledDown ?? false
     } onChange: { [weak self] in
         self?.artworkShapeDidChange()
     }

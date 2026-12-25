@@ -34,12 +34,14 @@ final class MediaGridViewController: UICollectionViewController {
     private var itemsByID: [String: PlexMetadata] = [:]
     private var dataSource: UICollectionViewDiffableDataSource<Int, String>!
     private var coverWatch: CoverWatch?
-    private lazy var artworkShape = ArtworkShapeTracker { [weak self] in
+    private lazy var artworkShape = ArtworkShapeTracker { [weak self] limit in
         guard let self else { return [] }
-        return items.map { item in
+        return items.prefix(limit).map { item in
             let path = self.configuration(item).posterPath
             return ArtworkAspect.Sample(path: path, guess: ArtworkAspect.of(item, path: path))
         }
+    } isScrolled: { [weak self] in
+        self?.collectionView.isScrolledDown ?? false
     } onChange: { [weak self] in
         self?.artworkShapeDidChange()
     }
