@@ -276,14 +276,18 @@ package struct PersonPage: Sendable {
         return (profile?.creditTypes ?? []).sorted { $0.count > $1.count }.map { (PersonCopy.departmentPlural($0.type, fallback: $0.title), $0.count) }
     }
 
-    /// The person's pages, with Grokipedia's just before Wikipedia's once Grokipedia is known to hold it.
+    /// The person's pages. Grokipedia's takes the place of Wikipedia's once Grokipedia is known to hold it, so Wikipedia
+    /// shows only where Grokipedia has no page.
     package var links: [PlexPersonLink] {
         let links = profile?.links ?? []
-        guard let grokipedia, grokipedia == grokipediaCandidate, !links.contains(where: { $0.kind == .grokipedia }),
-              let wikipedia = links.firstIndex(where: { $0.kind == .wikipedia }) else { return links }
-        var all = links
-        all.insert(PlexPersonLink(kind: .grokipedia, url: grokipedia), at: wikipedia)
-        return all
+        if links.contains(where: { $0.kind == .grokipedia }) { return links.filter { $0.kind != .wikipedia } }
+        guard let grokipedia, grokipedia == grokipediaCandidate else { return links }
+        return links.map { $0.kind == .wikipedia ? PlexPersonLink(kind: .grokipedia, url: grokipedia) : $0 }
+    }
+
+    /// The Wikipedia article the biography is from, which its credit leads to.
+    package var biographyArticle: URL? {
+        profile?.links.first { $0.kind == .wikipedia }?.url
     }
 
     /// The Grokipedia page to ask about: the one named after the English Wikipedia article Plex links the person to.

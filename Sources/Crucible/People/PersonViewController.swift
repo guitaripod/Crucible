@@ -277,7 +277,10 @@ final class PersonViewController: UICollectionViewController {
         let biography = UICollectionView.CellRegistration<UICollectionViewCell, Item> { [weak self] cell, _, item in
             guard let self else { return }
             if item == .biographyCredit {
-                cell.contentConfiguration = PersonNoteConfiguration(text: self.page.biographyCredit ?? "", style: .footnote)
+                cell.contentConfiguration = PersonNoteConfiguration(
+                    text: self.page.biographyCredit ?? "", style: self.page.biographyArticle == nil ? .footnote : .source,
+                    symbol: self.page.biographyArticle == nil ? nil : "arrow.up.right"
+                )
             } else {
                 cell.contentConfiguration = self.biographyConfiguration()
             }

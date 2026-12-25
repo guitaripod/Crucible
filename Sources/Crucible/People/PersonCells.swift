@@ -250,7 +250,7 @@ final class PersonPortraitView: UIView, UIContentView {
 /// A quiet line of text across the page: the source credit, the biography's licence, a note on what the page could not
 /// read, or a button that shows the rest of a list.
 struct PersonNoteConfiguration: UIContentConfiguration, Hashable {
-    enum Style: Hashable { case footnote, message, button }
+    enum Style: Hashable { case footnote, source, message, button }
 
     var text = ""
     var style: Style = .footnote
@@ -308,11 +308,11 @@ final class PersonNoteView: UIView, UIContentView {
         icon.isHidden = config.symbol == nil
         accessibilityLabel = config.text
         switch config.style {
-        case .footnote:
+        case .footnote, .source:
             label.font = Theme.Font.footnote
             label.textColor = Theme.Color.labelTertiary
             icon.tintColor = Theme.Color.labelTertiary
-            accessibilityTraits = .staticText
+            accessibilityTraits = config.style == .source ? .link : .staticText
         case .message:
             label.font = Theme.Font.subheadline
             label.textColor = Theme.Color.labelSecondary

@@ -32,17 +32,28 @@ struct GrokipediaTests {
         #expect(Grokipedia.pageURL(title: "  ") == nil)
     }
 
-    @Test func grokipediasLinkSitsJustBeforeWikipediasOnceFound() throws {
+    @Test func grokipediasLinkTakesWikipediasPlaceOnceFound() throws {
         let wikipedia = try #require(URL(string: "https://en.wikipedia.org/wiki/Bj%C3%B6rk"))
         let imdb = try #require(URL(string: "https://www.imdb.com/name/nm0001941"))
         let profile = PlexPersonProfile(tagKey: "b", name: "Björk", links: [PlexPersonLink(kind: .imdb, url: imdb), PlexPersonLink(kind: .wikipedia, url: wikipedia)])
         var page = PersonPage(seed: PersonSeed(role: PlexRole(id: 1, tag: "Björk", role: nil, thumb: nil, tagKey: "b")), profile: profile)
         #expect(page.links.map(\.kind) == [.imdb, .wikipedia], "no Grokipedia link until Grokipedia answers")
         page.grokipedia = page.grokipediaCandidate
-        #expect(page.links.map(\.kind) == [.imdb, .grokipedia, .wikipedia])
+        #expect(page.links.map(\.kind) == [.imdb, .grokipedia])
+        #expect(page.biographyArticle == wikipedia, "the biography's credit still leads to its article")
         #expect(page.links[1].url.absoluteString == "https://grokipedia.com/page/Bj%C3%B6rk")
         page.grokipedia = URL(string: "https://grokipedia.com/page/Someone_else")
         #expect(page.links.map(\.kind) == [.imdb, .wikipedia], "an answer about another article adds nothing")
+    }
+
+    @Test func aGrokipediaLinkFromPlexLeavesWikipediaOut() throws {
+        let links = try [
+            PlexPersonLink(kind: .wikipedia, url: #require(URL(string: "https://en.wikipedia.org/wiki/Bj%C3%B6rk"))),
+            PlexPersonLink(kind: .grokipedia, url: #require(URL(string: "https://grokipedia.com/page/Bj%C3%B6rk"))),
+        ]
+        let page = PersonPage(seed: PersonSeed(role: PlexRole(id: 1, tag: "Björk", role: nil, thumb: nil, tagKey: "b")),
+                              profile: PlexPersonProfile(tagKey: "b", name: "Björk", links: links))
+        #expect(page.links.map(\.kind) == [.grokipedia])
     }
 }
 
@@ -68,11 +79,11 @@ struct GrokipediaPageLoaderTests {
         return pages
     }
 
-    @Test func aPageGrokipediaHoldsGainsItsLinkBeforeWikipedia() async throws {
+    @Test func aPageGrokipediaHoldsIsLinkedInWikipediasPlace() async throws {
         let asked = Asked()
         let pages = await Self.pages { await asked.record($0); return true }
         let last = try #require(pages.last)
-        #expect(last.links.map(\.kind) == [.grokipedia, .wikipedia])
+        #expect(last.links.map(\.kind) == [.grokipedia])
         #expect(last.links.first?.url.absoluteString == "https://grokipedia.com/page/Bj%C3%B6rk")
         #expect(await asked.urls.count == 1, "Grokipedia is asked once per article")
     }

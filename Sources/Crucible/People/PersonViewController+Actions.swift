@@ -6,6 +6,7 @@ extension PersonViewController {
     override func collectionView(_ collectionView: UICollectionView, shouldSelectItemAt indexPath: IndexPath) -> Bool {
         switch item(at: indexPath) {
         case .knownFor, .credit, .portrait, .showAll, .library: true
+        case .biographyCredit: page.biographyArticle != nil
         case .castmate(let index): page.castmates.indices.contains(index) && PersonSeed(role: page.castmates[index]).canOpen
         default: false
         }
@@ -28,6 +29,8 @@ extension PersonViewController {
             if let item = libraryTitle(id) { HomeMediaActions.openDetail(item, api: api, from: navigationController) }
         case .castmate(let index):
             openCastmate(at: index)
+        case .biographyCredit:
+            if let article = page.biographyArticle { UIApplication.shared.open(article) }
         default:
             break
         }
