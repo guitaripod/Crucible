@@ -14,14 +14,19 @@ package actor ImageLoader {
     private let config = OSAllocatedUnfairLock<Config?>(initialState: nil)
     private let logger = Logger(subsystem: "com.guitaripod.crucible", category: "image")
 
-    private let cache: NSCache<NSString, UIImage> = {
+    /// `NSCache` locks itself, so a card asks it from the main thread without waiting for the actor.
+    private nonisolated(unsafe) let cache: NSCache<NSString, UIImage> = {
         let c = NSCache<NSString, UIImage>()
-        c.totalCostLimit = 100 * 1024 * 1024
+        c.totalCostLimit = memoryBudget
         return c
     }()
     private let inFlight = InFlightCoalescer<String, UIImage>()
     private var disk: DiskImageCache?
     private var diskNamespace: String?
+
+    /// What the decoded pictures may take: a share of the device's memory, enough for the last screens of a grid scrolled back
+    /// through. The system empties the cache when memory runs short.
+    private static let memoryBudget = min(max(Int(ProcessInfo.processInfo.physicalMemory / 24), 100 * 1024 * 1024), 320 * 1024 * 1024)
 
     package nonisolated func configure(baseURL: URL, token: String, machineIdentifier: String) {
         config.withLock { $0 = Config(baseURL: baseURL, token: token, machineIdentifier: machineIdentifier) }
@@ -53,6 +58,25 @@ package actor ImageLoader {
 
     package func loadImage(path: String, width: Int) async -> UIImage? {
         await load(path: path, width: width, height: Int(Double(width) * 1.5), prefix: "p")
+    }
+
+    /// The picture `loadImage` would answer with, when it is already decoded in memory: a card shows it in the same frame it
+    /// comes on screen, with no placeholder and no fade.
+    package nonisolated func cachedImage(path: String, width: Int) -> UIImage? {
+        cached(path: path, width: width, prefix: "p")
+    }
+
+    /// As `cachedImage`, for `loadBackdrop`.
+    package nonisolated func cachedBackdrop(path: String, width: Int) -> UIImage? {
+        cached(path: path, width: width, prefix: "b")
+    }
+
+    /// The server the pictures come from, which tells one server's paths from another's in a cache kept elsewhere.
+    package nonisolated var server: String { config.withLock { $0?.machineIdentifier } ?? "" }
+
+    private nonisolated func cached(path: String, width: Int, prefix: String) -> UIImage? {
+        guard let config = config.withLock({ $0 }) else { return nil }
+        return cache.object(forKey: "\(config.machineIdentifier)/\(prefix)\(width)/\(path)" as NSString)
     }
 
     package func loadBackdrop(path: String, width: Int) async -> UIImage? {

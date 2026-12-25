@@ -200,6 +200,11 @@ final class EpisodeContentView: UIView, UIContentView {
         imageTask = nil
         let isSamePicture = path != nil && path.map(CoveredPicture.resolve)?.path == currentThumbPath.map(CoveredPicture.resolve)?.path
         currentThumbPath = path
+        if let path, let ready = ImageLoader.shared.cachedBackdrop(path: path, width: Int(Self.thumbWidth * 3)), !isSamePicture {
+            thumbImageView.image = ready
+            placeholderIcon.isHidden = true
+            return
+        }
         if !isSamePicture {
             thumbImageView.image = nil
             placeholderIcon.isHidden = false

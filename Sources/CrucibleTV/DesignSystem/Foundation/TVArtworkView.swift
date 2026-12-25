@@ -70,6 +70,12 @@ final class TVArtworkView: UIImageView {
         let width = nominalSize.width
         let kind = kind
         let framing = framing
+        let key = framing.key(path: path, kind: kind)
+        if let ready = TVFramedArtwork.shared.picture(for: key) {
+            isShowingPlaceholder = false
+            image = ready
+            return
+        }
         loadTask = Task { [weak self] in
             let image = await TVImagePipeline.load(path: path, pointWidth: width, scale: scale, kind: kind)
             guard !Task.isCancelled, let self else { return }
@@ -78,6 +84,7 @@ final class TVArtworkView: UIImageView {
                 return
             }
             let shown = await framing.render(image)
+            TVFramedArtwork.shared.keep(shown, for: key)
             guard !Task.isCancelled else { return }
             self.display(shown)
         }
@@ -141,6 +148,32 @@ final class TVArtworkView: UIImageView {
     }
 }
 
+/// The pictures drawn in a card's shape most recently, so a card scrolled back to shows its artwork in the same frame instead of
+/// a placeholder and a fade. Emptied by the system when memory runs short.
+@MainActor
+final class TVFramedArtwork {
+    static let shared = TVFramedArtwork()
+
+    private let cache = NSCache<NSString, UIImage>()
+
+    private init() {
+        cache.totalCostLimit = 128 * 1024 * 1024
+    }
+
+    func picture(for key: String) -> UIImage? {
+        cache.object(forKey: key as NSString)
+    }
+
+    func empty() {
+        cache.removeAllObjects()
+    }
+
+    func keep(_ picture: UIImage, for key: String) {
+        let pixels = picture.size.width * picture.scale * picture.size.height * picture.scale
+        cache.setObject(picture, forKey: key as NSString, cost: Int(pixels) * 4)
+    }
+}
+
 /// Draws a picture in the shape of the artwork view that shows it: cropped to a circle, or for a rounded card cropped from
 /// its centre to fill the card's aspect with the corners cut out, so every card of a grid is filled edge to edge whatever
 /// shape its picture has (the focus effect forbids clipping, so the crop is part of the image).
@@ -150,6 +183,11 @@ struct TVArtworkFraming: @unchecked Sendable {
     let cornerRadius: CGFloat
 
     private var aspect: CGFloat { nominalSize.height / nominalSize.width }
+
+    /// What tells one framed picture from another.
+    func key(path: String, kind: TVImagePipeline.Kind) -> String {
+        "\(ImageLoader.shared.server)|\(kind)|\(shape)|\(Int(nominalSize.width))x\(Int(nominalSize.height))|\(Int(cornerRadius))|\(path)"
+    }
 
     func draw(_ artwork: UIImage) -> UIImage {
         if shape == .circle { return artwork.circularCrop() }

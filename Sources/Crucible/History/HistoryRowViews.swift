@@ -155,8 +155,8 @@ final class HistoryRowContentView: UIView, UIContentView {
         guard path != loadedPath else { return }
         loadedPath = path
         imageTask?.cancel()
-        posterView.image = nil
-        guard let path else { return }
+        posterView.image = path.flatMap { ImageLoader.shared.cachedImage(path: $0, width: Int(Self.posterWidth * 3)) }
+        guard let path, posterView.image == nil else { return }
         imageTask = Task { [weak self] in
             let image = await ImageLoader.shared.loadImage(path: path, width: Int(Self.posterWidth * 3))
             guard !Task.isCancelled, let self, loadedPath == path else { return }

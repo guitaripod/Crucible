@@ -301,9 +301,9 @@ final class TopResultContentView: UIView, UIContentView {
         guard config.posterPath != currentPosterPath else { return }
         imageTask?.cancel()
         currentPosterPath = config.posterPath
-        posterView.image = nil
-        placeholderView.isHidden = false
-        guard let path = config.posterPath else { return }
+        posterView.image = config.posterPath.flatMap { ImageLoader.shared.cachedImage(path: $0, width: 228) }
+        placeholderView.isHidden = posterView.image != nil
+        guard let path = config.posterPath, posterView.image == nil else { return }
         imageTask = Task { [weak self] in
             let image = await ImageLoader.shared.loadImage(path: path, width: 228)
             guard !Task.isCancelled, let self, let image else { return }
@@ -433,9 +433,9 @@ final class SearchEpisodeContentView: UIView, UIContentView {
         guard config.thumbPath != currentThumbPath else { return }
         imageTask?.cancel()
         currentThumbPath = config.thumbPath
-        thumbView.image = nil
-        placeholderView.isHidden = false
-        guard let path = config.thumbPath else { return }
+        thumbView.image = config.thumbPath.flatMap { ImageLoader.shared.cachedBackdrop(path: $0, width: 312) }
+        placeholderView.isHidden = thumbView.image != nil
+        guard let path = config.thumbPath, thumbView.image == nil else { return }
         imageTask = Task { [weak self] in
             let image = await ImageLoader.shared.loadBackdrop(path: path, width: 312)
             guard !Task.isCancelled, let self, let image else { return }

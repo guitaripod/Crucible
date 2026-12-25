@@ -215,6 +215,11 @@ final class LandscapeContentView: UIView, UIContentView {
         imageTask?.cancel()
         imageTask = nil
         currentImagePath = newPath
+        if let newPath, let ready = ImageLoader.shared.cachedBackdrop(path: newPath, width: 640) {
+            placeholderView.isHidden = true
+            imageView.image = ready
+            return
+        }
         imageView.image = nil
         placeholderView.isHidden = false
         placeholderView.image = UIImage(systemName: config.placeholderIcon)

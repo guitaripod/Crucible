@@ -160,6 +160,7 @@ final class TVDiagnosticsViewController: UIViewController {
             confirmTitle: String(localized: "Clear", comment: "Confirms clearing the image cache")
         ) { [weak self] in
             Task { [weak self] in
+                TVFramedArtwork.shared.empty()
                 await ImageLoader.shared.clearCache()
                 self?.reload()
             }

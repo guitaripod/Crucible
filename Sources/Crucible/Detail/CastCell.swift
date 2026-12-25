@@ -142,9 +142,10 @@ final class CastContentView: UIView, UIContentView {
         imageTask?.cancel()
         imageTask = nil
         currentPath = path
-        photoView.image = nil
-        photoView.isHidden = true
-        guard let path, !path.isEmpty else { return }
+        photoView.image = path.flatMap { ImageLoader.shared.cachedImage(path: $0, width: Int(Self.avatarSize * 3)) }
+        photoView.isHidden = photoView.image == nil
+        photoView.alpha = 1
+        guard let path, !path.isEmpty, photoView.image == nil else { return }
         imageTask = Task { [weak self] in
             let image = await ImageLoader.shared.loadImage(path: path, width: Int(Self.avatarSize * 3))
             guard !Task.isCancelled, let self, let image else { return }

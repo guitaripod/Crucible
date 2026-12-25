@@ -6,12 +6,18 @@ import UIKit
 package actor RemoteImageLoader {
     package static let shared = RemoteImageLoader()
 
-    private let cache = NSCache<NSURL, UIImage>()
+    private nonisolated(unsafe) let cache = NSCache<NSURL, UIImage>()
     private var inFlight: [URL: Task<UIImage?, Never>] = [:]
 
     init() {
         cache.countLimit = 200
         cache.totalCostLimit = 64 * 1024 * 1024
+    }
+
+    /// The picture `image(at:)` would answer with, when it is already in memory: a card shows it in the same frame it comes on
+    /// screen, with no placeholder and no fade.
+    package nonisolated func cachedImage(at url: URL) -> UIImage? {
+        cache.object(forKey: url as NSURL)
     }
 
     package func image(at url: URL) async -> UIImage? {

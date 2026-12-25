@@ -174,6 +174,7 @@ final class TVSettingsCategoryViewController: TVSettingsScaffold {
     private func run(_ action: SettingsAction) {
         switch action {
         case .clearImageCache:
+            TVFramedArtwork.shared.empty()
             Task { await ImageLoader.shared.clearCache() }
         case .clearSearchHistory:
             Preferences.recentSearches = []

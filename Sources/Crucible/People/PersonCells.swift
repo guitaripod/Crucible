@@ -164,8 +164,8 @@ final class PersonCreditRowView: UIView, UIContentView {
         guard path != shownPath else { return }
         shownPath = path
         imageTask?.cancel()
-        still.image = nil
-        guard let path else { return }
+        still.image = path.flatMap { ImageLoader.shared.cachedBackdrop(path: $0, width: 360) }
+        guard let path, still.image == nil else { return }
         imageTask = Task { [weak self] in
             let image = await ImageLoader.shared.loadBackdrop(path: path, width: 360)
             guard !Task.isCancelled, let self else { return }
@@ -238,7 +238,8 @@ final class PersonPortraitView: UIView, UIContentView {
         guard config.path != shownPath else { return }
         shownPath = config.path
         imageTask?.cancel()
-        imageView.image = nil
+        imageView.image = ImageLoader.shared.cachedImage(path: config.path, width: 720)
+        guard imageView.image == nil else { return }
         imageTask = Task { [weak self] in
             let image = await ImageLoader.shared.loadImage(path: config.path, width: 720)
             guard !Task.isCancelled, let self else { return }

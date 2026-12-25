@@ -62,6 +62,7 @@ public final class TVAppDelegate: UIResponder, UIApplicationDelegate {
 
     public func applicationDidReceiveMemoryWarning(_ application: UIApplication) {
         MidgarLog.notice("Memory warning: purging the in-memory image cache", category: .lifecycle)
+        TVFramedArtwork.shared.empty()
         Task { await ImageLoader.shared.purgeMemoryCache() }
     }
 }

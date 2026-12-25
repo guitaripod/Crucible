@@ -387,9 +387,9 @@ final class DiscoveryCardContentView: UIView, UIContentView {
         currentArtworkKey = key
         imageTask?.cancel()
         imageTask = nil
-        imageView.image = nil
-        placeholderView.isHidden = false
-        guard key != nil else { return }
+        imageView.image = Self.cachedArtwork(for: config.item, width: 360)
+        placeholderView.isHidden = imageView.image != nil
+        guard key != nil, imageView.image == nil else { return }
         imageTask = Task { [weak self] in
             let image = await Self.artwork(for: config.item, width: 360)
             guard !Task.isCancelled, let self, let image else { return }
@@ -484,6 +484,12 @@ final class DiscoveryCardContentView: UIView, UIContentView {
         case .notAvailable, .unknown:
             return true
         }
+    }
+
+    private static func cachedArtwork(for item: DiscoveryItem, width: Int) -> UIImage? {
+        guard let url = item.posterURL ?? item.thumbURL else { return nil }
+        guard item.posterURL == nil, url.scheme == nil else { return RemoteImageLoader.shared.cachedImage(at: url) }
+        return ImageLoader.shared.cachedImage(path: url.absoluteString, width: width)
     }
 
     private static func artwork(for item: DiscoveryItem, width: Int) async -> UIImage? {
