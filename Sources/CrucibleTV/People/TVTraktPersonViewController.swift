@@ -259,7 +259,7 @@ final class TVTraktPersonViewController: TVScreenViewController {
             self?.credits ?? DiscoveryPerson(id: 0, name: "")
         }
         let loading = TVHostCell.registration { (_: Int) -> UIView in
-            TVSkeletonShelfView(style: .poster, count: 6)
+            TVSkeletonShelfView(style: .poster, count: TVCardStyle.poster.gridColumns)
         }
         let heading = TVTraktPersonHeadingCell.registration { DiscoveryCopy.knownFor }
         let poster = TVPosterCell.registration()

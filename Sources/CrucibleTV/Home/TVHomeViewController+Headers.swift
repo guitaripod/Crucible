@@ -7,6 +7,8 @@ import UIKit
 extension TVHomeViewController {
     func sectionHeader(at indexPath: IndexPath) -> TVSectionHeader? {
         guard var header = plainHeader(at: indexPath) else { return nil }
+        let row = section(at: indexPath)?.homeRow
+        header.onHold = { [weak self] in self?.arrangeRows(carrying: row) }
         guard indexPath.section == firstHeaderSectionIndex else { return header }
         let budget = feed.arrangement.budget
         header.choice = TVSectionHeader.Choice(
@@ -19,6 +21,19 @@ extension TVHomeViewController {
             header.secondaryText = TonightCopy.endsBy(budget)
         }
         return header
+    }
+
+    /// Home's rows with their order in the viewer's hands, `row` already picked up.
+    func arrangeRows(carrying row: HomeRow? = nil) {
+        TVNavigation.push(TVHomeRowsViewController(arranging: true, carrying: row), from: self)
+    }
+
+    /// The way to the same screen in the menu a held card opens, for the rows whose titles hold nothing to press.
+    func arrangeRowsElement(at indexPath: IndexPath) -> UIMenuElement {
+        let row = section(at: indexPath)?.homeRow
+        return UIMenu(options: .displayInline, children: [
+            UIAction(title: ArrangeCopy.arrangeRows, image: UIImage(systemName: "arrow.up.arrow.down")) { [weak self] _ in self?.arrangeRows(carrying: row) },
+        ])
     }
 
     func section(at indexPath: IndexPath) -> TVHomeSection? {

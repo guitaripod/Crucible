@@ -6,7 +6,7 @@ import UIKit
 /// The numbers the Discover feed uses while it loads and resolves availability.
 enum TVDiscoveryFeedTuning {
     static let skeletonShelves = 2
-    static let skeletonCards = 6
+    static var skeletonCards: Int { TVCardStyle.poster.gridColumns }
     static let feedLifetime: TimeInterval = 5 * 60
     static let featuredGenres = [
         "drama", "comedy", "action", "thriller", "science-fiction",

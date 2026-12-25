@@ -1,3 +1,4 @@
+import CrucibleCore
 import UIKit
 
 /// Compositional-layout section builders. Every screen assembles its shelves from these, so margins,
@@ -64,9 +65,15 @@ enum TVShelf {
         return section
     }
 
-    /// A vertical grid; the card width is whatever divides the safe width into `columns` with 40pt gutters.
+    /// A vertical grid of 16:9 cards, as many across as the viewer's Tile Size puts there.
+    static func stills(header: Bool = false) -> NSCollectionLayoutSection {
+        grid(columns: TVCardStyle.stillColumns, itemHeight: TVCardStyle.landscape.itemSize.height, header: header)
+    }
+
+    /// A vertical grid; the card width is whatever divides the safe width into `columns` with 40pt gutters. Without a number
+    /// it holds as many posters across as the viewer's Tile Size puts there.
     static func grid(
-        columns: Int = 6,
+        columns: Int = TileSize.saved().posterColumns,
         itemHeight: CGFloat = TVCardStyle.poster.itemSize.height,
         header: Bool = false
     ) -> NSCollectionLayoutSection {

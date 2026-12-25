@@ -18,6 +18,7 @@ final class TVLiveTVViewController: TVScreenViewController {
     private weak var searchResults: LiveSearchResultsController?
     private lazy var betaTag = BetaTag.button(title: LiveTVCopy.beta, action: UIAction { [weak self] _ in self?.presentBetaNote() })
     private let chips = TVChipRow()
+    private let sortButton = UIButton(type: .system)
     private let info = TVLiveProgramPanel()
     private var programByItem: [String: LiveProgram] = [:]
     private var channelByItem: [String: LiveChannel] = [:]
@@ -90,8 +91,11 @@ final class TVLiveTVViewController: TVScreenViewController {
         header.axis = .vertical
         header.spacing = Theme.Space.s
         header.alignment = .fill
-        let chipLine = UIStackView(arrangedSubviews: [chips, UIView()])
+        sortButton.accessibilityIdentifier = "tv.sort"
+        sortButton.setContentCompressionResistancePriority(.required, for: .horizontal)
+        let chipLine = UIStackView(arrangedSubviews: [chips, sortButton, UIView()])
         chipLine.axis = .horizontal
+        chipLine.spacing = Theme.Space.xs
         [titleRow, chipLine, info].forEach(header.addArrangedSubview)
         header.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(header)
@@ -165,6 +169,15 @@ final class TVLiveTVViewController: TVScreenViewController {
         items.append(TVChipItem(id: "playlists", title: LiveTVCopy.playlists, symbol: "list.bullet", isSelected: false))
         items.insert(TVChipItem(id: "search", title: String(localized: "Search"), symbol: "magnifyingglass", isSelected: false), at: 0)
         chips.setItems(items)
+        showSort()
+    }
+
+    private func showSort() {
+        let menu = guide.sortMenu
+        let choice = TVSortChoice(menu: menu) { [weak self] in self?.guide.setSort(key: $0) }
+        sortButton.isHidden = !menu.isWorthShowing
+        TVButton.configure(menu: SortMenu.menu(menu, onSelect: choice.onSelect), title: choice.chipTitle, style: .chip(selected: false), on: sortButton)
+        sortButton.accessibilityValue = menu.selectedDirection
     }
 
     private static func chipID(_ filter: LiveTVGuide.Filter) -> String {

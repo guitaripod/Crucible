@@ -19,38 +19,44 @@ struct TVCardStyle: Hashable, Sendable {
     let centersCaption: Bool
     let scrimsArtwork: Bool
 
-    static let poster = TVCardStyle(
-        artworkSize: TVMetrics.Card.posterSize,
-        itemWidth: TVMetrics.Card.posterSize.width,
-        kind: .poster,
-        shape: .rounded,
-        titleLines: 1,
-        showsEyebrow: false,
-        centersCaption: false,
-        scrimsArtwork: false
-    )
+    static var poster: TVCardStyle {
+        TVCardStyle(
+            artworkSize: TVMetrics.Card.posterSize,
+            itemWidth: TVMetrics.Card.posterSize.width,
+            kind: .poster,
+            shape: .rounded,
+            titleLines: 1,
+            showsEyebrow: false,
+            centersCaption: false,
+            scrimsArtwork: false
+        )
+    }
 
-    static let landscape = TVCardStyle(
-        artworkSize: TVMetrics.Card.landscapeSize,
-        itemWidth: TVMetrics.Card.landscapeSize.width,
-        kind: .backdrop,
-        shape: .rounded,
-        titleLines: 1,
-        showsEyebrow: false,
-        centersCaption: false,
-        scrimsArtwork: true
-    )
+    static var landscape: TVCardStyle {
+        TVCardStyle(
+            artworkSize: TVMetrics.Card.landscapeSize,
+            itemWidth: TVMetrics.Card.landscapeSize.width,
+            kind: .backdrop,
+            shape: .rounded,
+            titleLines: 1,
+            showsEyebrow: false,
+            centersCaption: false,
+            scrimsArtwork: true
+        )
+    }
 
-    static let episode = TVCardStyle(
-        artworkSize: TVMetrics.Card.landscapeSize,
-        itemWidth: TVMetrics.Card.landscapeSize.width,
-        kind: .backdrop,
-        shape: .rounded,
-        titleLines: 2,
-        showsEyebrow: true,
-        centersCaption: false,
-        scrimsArtwork: true
-    )
+    static var episode: TVCardStyle {
+        TVCardStyle(
+            artworkSize: TVMetrics.Card.landscapeSize,
+            itemWidth: TVMetrics.Card.landscapeSize.width,
+            kind: .backdrop,
+            shape: .rounded,
+            titleLines: 2,
+            showsEyebrow: true,
+            centersCaption: false,
+            scrimsArtwork: true
+        )
+    }
 
     static let person = TVCardStyle(
         artworkSize: CGSize(width: TVMetrics.Card.personDiameter, height: TVMetrics.Card.personDiameter),
@@ -87,6 +93,9 @@ struct TVCardStyle: Hashable, Sendable {
     var gridColumns: Int {
         max(1, Int(((TVMetrics.gridWidth + TVMetrics.gutter) / (itemWidth + TVMetrics.gutter)).rounded()))
     }
+
+    /// How many 16:9 cards stand side by side in a grid of them.
+    static var stillColumns: Int { TileSize.saved().stillColumns }
 
     @MainActor
     var captionHeight: CGFloat {

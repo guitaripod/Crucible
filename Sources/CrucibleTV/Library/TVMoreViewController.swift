@@ -47,7 +47,7 @@ final class TVMoreViewController: TVScreenViewController {
 
     /// Four 410pt tiles with 40pt gutters fill the safe width exactly.
     private static func tilesSection() -> NSCollectionLayoutSection {
-        TVShelf.grid(columns: 4, itemHeight: TVMetrics.Card.libraryTileSize.height)
+        TVShelf.grid(columns: TVCardStyle.stillColumns, itemHeight: TVMetrics.Card.libraryTileSize.height)
     }
 
     private func configureDataSource() {

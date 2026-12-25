@@ -29,6 +29,7 @@ class TVScreenViewController: UIViewController, UICollectionViewDelegate {
     private var indexPathForIdentifier: ((AnyHashable) -> IndexPath?)?
     private var hasItems: (() -> Bool)?
     private var coverWatch: CoverWatch?
+    private var tileSizeWatch: TileSizeWatch?
     private var redrawItems: (() -> Void)?
 
     /// A screen that has to constrain its scrolling passes its own `TVCollectionView` subclass,
@@ -106,11 +107,18 @@ class TVScreenViewController: UIViewController, UICollectionViewDelegate {
             dataSource.applyReconfiguringExisting(dataSource.snapshot())
         }
         coverWatch = CoverWatch { [weak self] in self?.coversChanged() }
+        tileSizeWatch = TileSizeWatch { [weak self] in self?.tileSizeChanged() }
     }
 
     /// What the viewer has blurred changed: every item is drawn again where it stands. A screen that keeps what it drew makes it
     /// again first.
     func coversChanged() {
+        redrawItems?()
+    }
+
+    /// The viewer picked another tile size: the shelves and grids are laid out again and every card is drawn at its new size.
+    func tileSizeChanged() {
+        collectionView.collectionViewLayout.invalidateLayout()
         redrawItems?()
     }
 

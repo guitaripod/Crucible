@@ -66,10 +66,11 @@ final class TVTopTenContentView: UIView, UIContentView {
 
     private let numeral = RankNumeralView()
     private let poster: TVCardContentView
+    private let style = TVCardStyle.poster
 
     init(configuration: TVTopTenConfiguration) {
         self.configuration = configuration
-        poster = TVCardContentView(configuration: TVCardConfiguration(item: configuration.card.card, style: .poster))
+        poster = TVCardContentView(configuration: TVCardConfiguration(item: configuration.card.card, style: style))
         super.init(frame: .zero)
         build()
         apply()
@@ -78,8 +79,12 @@ final class TVTopTenContentView: UIView, UIContentView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
+    /// Built for one poster size, so a card gets a new view once the viewer picks another Tile Size.
+    func supports(_ configuration: UIContentConfiguration) -> Bool {
+        configuration is TVTopTenConfiguration && style == .poster
+    }
+
     private func build() {
-        let style = TVCardStyle.poster
         let geometry = RankNumeralView.Geometry.self
         numeral.translatesAutoresizingMaskIntoConstraints = false
         poster.translatesAutoresizingMaskIntoConstraints = false
@@ -100,7 +105,7 @@ final class TVTopTenContentView: UIView, UIContentView {
     private func apply() {
         guard let config = configuration as? TVTopTenConfiguration else { return }
         numeral.rank = config.card.rank
-        poster.configuration = TVCardConfiguration(item: config.card.card, style: .poster)
+        poster.configuration = TVCardConfiguration(item: config.card.card, style: style)
         guard numeral.isHighlighted != config.isFocused else { return }
         guard window != nil else {
             numeral.isHighlighted = config.isFocused

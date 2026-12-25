@@ -150,8 +150,8 @@ final class TVHomeViewController: TVScreenViewController {
         skeleton.alignment = .fill
         skeleton.spacing = TVMetrics.sectionSpacing
         skeleton.isHidden = true
-        skeleton.addArrangedSubview(TVSkeletonShelfView(style: .landscape, count: 4))
-        skeleton.addArrangedSubview(TVSkeletonShelfView(style: .landscape, count: 4))
+        skeleton.addArrangedSubview(TVSkeletonShelfView(style: .landscape, count: TVCardStyle.stillColumns))
+        skeleton.addArrangedSubview(TVSkeletonShelfView(style: .landscape, count: TVCardStyle.stillColumns))
         skeleton.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(skeleton)
         NSLayoutConstraint.activate([
@@ -556,27 +556,31 @@ final class TVHomeViewController: TVScreenViewController {
         contextMenuConfigurationForItemsAt indexPaths: [IndexPath],
         point: CGPoint
     ) -> UIContextMenuConfiguration? {
-        guard let indexPath = indexPaths.first else { return nil }
+        guard let indexPath = indexPaths.first, let menu = cardMenu(at: indexPath) else { return nil }
+        return TVContextMenu.configuration(menu: menu.replacingChildren(menu.children + [arrangeRowsElement(at: indexPath)]))
+    }
+
+    private func cardMenu(at indexPath: IndexPath) -> UIMenu? {
         if let ask = ask(at: indexPath) {
-            return TVContextMenu.configuration(menu: actions.menu(for: ask, from: self) { [weak self] picked in self?.markPicked(ask, picked) })
+            return actions.menu(for: ask, from: self) { [weak self] picked in self?.markPicked(ask, picked) }
         }
         if let release = release(at: indexPath) {
-            return TVContextMenu.configuration(menu: releaseMenu(for: release))
+            return releaseMenu(for: release)
         }
         if let media = topTenItem(at: indexPath) {
             let menu = actions.menu(for: media, from: self)
-            return TVContextMenu.configuration(menu: menu.replacingChildren(menu.children + [shareTopTenAction].compactMap { $0 }))
+            return menu.replacingChildren(menu.children + [shareTopTenAction].compactMap { $0 })
         }
         if case .missingNext(let id)? = dataSource.itemIdentifier(for: indexPath), let entry = missingNext.first(where: { $0.id == id }), SeerrAccount.shared.isConnected {
-            return TVContextMenu.configuration(menu: UIMenu(title: entry.showTitle, children: [
+            return UIMenu(title: entry.showTitle, children: [
                 UIAction(title: SeerrCopy.request, image: UIImage(systemName: "plus.circle")) { [weak self] _ in
                     guard let self else { return }
                     TVSeerrRequestViewController.open(entry.showMetadata, env: env, isOnServer: true, from: self)
                 },
-            ]))
+            ])
         }
         guard let target = cardTarget(at: indexPath) else { return nil }
-        return TVContextMenu.configuration(menu: actions.menu(for: target.media, in: target.bucket, from: self))
+        return actions.menu(for: target.media, in: target.bucket, from: self)
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {

@@ -264,7 +264,8 @@ final class TVLiveRecordingsViewController: TVSettingsScaffold {
             presentState(.empty(title: LiveTVCopy.noRecordings, message: LiveTVCopy.noRecordingsText, symbol: "record.circle", action: nil))
             return
         }
-        var rows: [TVRowItem] = scheduled.map { recording in
+        var rows = [sortRow(.recordings, items: scheduled)].compactMap { $0 }
+        rows += SortableList.recordings.sorted(scheduled).map { recording in
             let status: String = switch recording.status {
             case .recording: LiveTVCopy.recordingNow
             case .failed: LiveTVCopy.failedStatus
@@ -273,7 +274,7 @@ final class TVLiveRecordingsViewController: TVSettingsScaffold {
             return TVRowItem(id: "r.\(recording.id)", title: recording.title, subtitle: [recording.episodeTitle, recording.channel].compactMap { $0 }.joined(separator: " · "),
                              value: status, symbol: recording.status == .recording ? "record.circle.fill" : "calendar")
         }
-        rows += rules.map { rule in
+        rows += SortableList.recordings.sorted(rules).map { rule in
             TVRowItem(id: "s.\(rule.id)", title: rule.title, subtitle: [rule.airings, rule.library].compactMap { $0 }.joined(separator: " · "),
                       value: rule.isSeries ? LiveTVCopy.recordSeries : LiveTVCopy.recordEpisode, symbol: "repeat")
         }
@@ -281,7 +282,15 @@ final class TVLiveRecordingsViewController: TVSettingsScaffold {
         presentState(nil)
     }
 
+    override var preferredFocusRowID: String? {
+        SortableList.recordings.sorted(scheduled).first.map { "r.\($0.id)" }
+    }
+
     override func rowDidSelect(_ id: String) {
+        if id == Self.sortRowID {
+            openSort(.recordings, named: LiveTVCopy.recordings, items: { [weak self] in self?.scheduled ?? [] }) { [weak self] in self?.render() }
+            return
+        }
         if let recording = scheduled.first(where: { "r.\($0.id)" == id }) {
             presentConfirmation(title: recording.title, message: recording.episodeTitle, confirmTitle: LiveTVCopy.cancelRecording) { [weak self] in
                 self?.perform { try await LiveRecordings.cancel(recording, api: $0) }

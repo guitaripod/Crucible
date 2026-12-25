@@ -42,7 +42,15 @@ final class TVIncompatibleTitlesViewController: TVSettingsScaffold {
         load()
     }
 
+    override var preferredFocusRowID: String? {
+        SortableList.incompatibleTitles.sorted(IncompatibleTitles.marks).first?.ratingKey
+    }
+
     override func rowDidSelect(_ id: String) {
+        if id == Self.sortRowID {
+            openSort(.incompatibleTitles, named: IncompatibleCopy.title, items: { IncompatibleTitles.marks }) { [weak self] in self?.render() }
+            return
+        }
         guard let mark = IncompatibleTitles.marks.first(where: { $0.ratingKey == id }) else { return }
         Haptics.light()
         Task { [weak self, api] in
@@ -75,7 +83,7 @@ final class TVIncompatibleTitlesViewController: TVSettingsScaffold {
             return
         }
         presentState(nil)
-        setRows(marks.map { mark in
+        setRows([sortRow(.incompatibleTitles, items: marks)].compactMap { $0 } + SortableList.incompatibleTitles.sorted(marks).map { mark in
             TVRowItem(
                 id: mark.ratingKey,
                 title: mark.title,

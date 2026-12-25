@@ -40,7 +40,7 @@ final class TVLibraryViewController: TVScreenViewController {
     /// The cards, shaped like most of the grid's artwork, so an Other Videos library shows its frames at the videos' own shape
     /// instead of cropped to posters. The Recently Watched shelf shares it, since it shows the same titles' artwork and the
     /// play history it comes from says nothing about their shape.
-    private var cardStyle = TVCardStyle.poster
+    private var cardStyle: TVCardStyle { .grid(aspect: artworkShape.aspect) }
     private lazy var artworkShape = ArtworkShapeTracker { [weak self] in
         self?.artworkSamples() ?? []
     } onChange: { [weak self] in
@@ -240,8 +240,7 @@ final class TVLibraryViewController: TVScreenViewController {
             genreTitle: options.genre == nil ? String(localized: "Genre") : options.genreTitle(in: model.genres),
             isGenreSelected: options.genre != nil,
             genres: model.genres.map { .init(key: $0.key, title: $0.title, isSelected: options.genre == $0.key) },
-            sortTitle: String(localized: "Sort", comment: "Button that opens the sort menu, not the verb"),
-            sorts: section.kind.sortOptions(sources: model.ratingSources).map { .init(key: $0.key, title: $0.title, isSelected: options.sort == $0.key) },
+            sort: TVSortChoice(menu: options.sortMenu(for: section.kind, sources: model.ratingSources)) { [weak self] in self?.model.setSort($0) },
             facets: model.availableFacets.map { facet in
                 .init(
                     facet: facet,
@@ -254,7 +253,6 @@ final class TVLibraryViewController: TVScreenViewController {
             onFacet: { [weak self] in self?.model.setFacet($0, $1) },
             onFilter: { [weak self] in self?.model.selectChip($0) },
             onGenre: { [weak self] in self?.model.setGenre($0) },
-            onSort: { [weak self] in self?.model.setSort($0) },
             onBrowseFolders: { [weak self] in self?.browseFolders() },
             onCollections: { [weak self] in self?.openCollections() },
             manageMenu: { [weak self] in
@@ -328,7 +326,6 @@ final class TVLibraryViewController: TVScreenViewController {
     /// that follows redraws the cards already on screen in it.
     private func adoptArtworkStyle() {
         guard artworkShape.update() else { return }
-        cardStyle = .grid(aspect: artworkShape.aspect)
         MidgarLog.info("TV library artwork shape section=\(section.id) artwork=\(cardStyle.artworkSize)", category: .ui)
         collectionView.collectionViewLayout.invalidateLayout()
     }
@@ -343,7 +340,6 @@ final class TVLibraryViewController: TVScreenViewController {
 
     /// Artwork that loaded since showed the grid's real shape: re-lays the grid and the shelf out and redraws their cards in it.
     private func artworkShapeDidChange() {
-        cardStyle = .grid(aspect: artworkShape.aspect)
         MidgarLog.info("TV library artwork shape measured section=\(section.id) artwork=\(cardStyle.artworkSize)", category: .ui)
         collectionView.collectionViewLayout.invalidateLayout()
         var snapshot = dataSource.snapshot()
@@ -473,11 +469,11 @@ final class TVLibraryViewController: TVScreenViewController {
     }
 
     private func browseFolders() {
-        TVNavigation.push(TVFolderBrowserViewController(env: env, source: .section(section.id), title: String(localized: "Browse Folders"), kind: section.kind), from: self)
+        TVNavigation.push(TVFolderBrowserViewController(env: env, sectionId: section.id, source: .section(section.id), title: String(localized: "Browse Folders"), kind: section.kind), from: self)
     }
 
     private func showAllRecent() {
-        TVNavigation.push(TVRecentlyWatchedViewController(env: env, section: section, items: model.recentItems, style: cardStyle), from: self)
+        TVNavigation.push(TVRecentlyWatchedViewController(env: env, section: section, items: model.recentItems, aspect: artworkShape.aspect), from: self)
     }
 
     private func libraryItem(at indexPath: IndexPath) -> (item: PlexMetadata, isRecent: Bool)? {

@@ -40,6 +40,10 @@ enum TVCleanup {
             card: { card($0, kind: kind, feed: feed) },
             load: { try await feed.items(kind) }
         )
+        grid.sortable = .cleanup
+        if kind == .duplicates {
+            grid.sorting = { _ in SortableList.cleanup.sorted(feed.groups).map(\.keeper) }
+        }
         grid.summary = { items in feed.progress ?? summary(items.count, freeing: feed.spareBytes(kind)) }
         feed.onFresh = { [weak grid] in grid?.reload() }
         grid.onSelect = { [weak grid] item in

@@ -4,7 +4,7 @@ import UIKit
 
 /// "See All" for a library's Recently Watched shelf: the same play history as a poster grid with far
 /// more titles than the shelf holds. It opens on the shelf's items and fills in once the longer
-/// history arrives. Its cards keep the library grid's `style`, since play history says nothing about
+/// history arrives. Its cards keep the `aspect` of the library grid's, since play history says nothing about
 /// the shape of a title's artwork.
 final class TVRecentlyWatchedViewController: TVScreenViewController {
     enum Section: Hashable {
@@ -12,26 +12,26 @@ final class TVRecentlyWatchedViewController: TVScreenViewController {
     }
 
     enum Item: Hashable {
-        case title(TVScreenTitleContent)
+        case title
         case recent(String)
     }
 
     private let env: TVAppEnvironment
     private let section: LibrarySection
     private var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
-    private var items: [PlexMetadata]
+    private var loaded: [PlexMetadata]
     private var itemsById: [String: PlexMetadata] = [:]
-    private let cardStyle: TVCardStyle
+    private let aspect: Double
     private lazy var loadSlot = makeTaskSlot()
     private lazy var actions = TVLibraryItemActions(env: env, kind: section.kind, presenter: self) { [weak self] item, watched in
         self?.markWatched(item, watched)
     }
 
-    init(env: TVAppEnvironment, section: LibrarySection, items: [PlexMetadata], style: TVCardStyle) {
+    init(env: TVAppEnvironment, section: LibrarySection, items: [PlexMetadata], aspect: Double) {
         self.env = env
         self.section = section
-        self.items = items
-        cardStyle = style
+        loaded = items
+        self.aspect = aspect
         super.init(layout: UICollectionViewLayout())
         title = String(localized: "Recently Watched")
     }
@@ -40,7 +40,7 @@ final class TVRecentlyWatchedViewController: TVScreenViewController {
         super.viewDidLoad()
         configureDataSource()
         collectionView.collectionViewLayout = makeLayout()
-        apply(items)
+        apply(loaded)
     }
 
     override func viewIsAppearing(_ animated: Bool) {
@@ -51,18 +51,19 @@ final class TVRecentlyWatchedViewController: TVScreenViewController {
     private func makeLayout() -> UICollectionViewCompositionalLayout {
         UICollectionViewCompositionalLayout { [weak self] index, _ in
             guard let self, dataSource.snapshot().sectionIdentifiers.indices.contains(index) else { return TVShelf.grid() }
-            return dataSource.snapshot().sectionIdentifiers[index] == .title ? TVScreenTitleView.section() : TVShelf.grid(cardStyle)
+            return dataSource.snapshot().sectionIdentifiers[index] == .title ? TVScreenTitleView.section() : TVShelf.grid(.grid(aspect: aspect))
         }
     }
 
     private func configureDataSource() {
         let titleRegistration = TVScreenTitleView.registration()
-        let style = cardStyle
-        let posterRegistration = TVPosterCell.registration { style }
+        let aspect = aspect
+        let posterRegistration = TVPosterCell.registration { .grid(aspect: aspect) }
         let kind = section.kind
         dataSource = UICollectionViewDiffableDataSource(collectionView: collectionView) { [weak self] collectionView, indexPath, item in
             switch item {
-            case .title(let content):
+            case .title:
+                let content = self?.titleContent ?? TVScreenTitleContent(title: "")
                 return collectionView.dequeueConfiguredReusableCell(using: titleRegistration, for: indexPath, item: content)
             case .recent(let id):
                 let card = self?.itemsById[id].map { TVCardItem(recentItem: $0, kind: kind) } ?? TVCardItem(id: id, title: "")
@@ -93,14 +94,27 @@ final class TVRecentlyWatchedViewController: TVScreenViewController {
         }
     }
 
+    private var sortable: SortableList { .recentlyWatched(section: section.id) }
+
+    private var titleContent: TVScreenTitleContent {
+        TVScreenTitleContent(title: String(localized: "Recently Watched"), sort: TVSortChoice(sortable, items: loaded) { [weak self] in
+            guard let self else { return }
+            apply(loaded)
+        })
+    }
+
+    override func initialFocusIndexPath() -> IndexPath? {
+        dataSource.snapshot().numberOfSections > 1 ? IndexPath(item: 0, section: 1) : nil
+    }
+
     private func apply(_ newItems: [PlexMetadata]) {
-        items = newItems
+        loaded = newItems
         itemsById = Dictionary(newItems.map { ($0.id, $0) }, uniquingKeysWith: { _, latest in latest })
         var seen = Set<String>()
-        let ids = newItems.map(\.id).filter { seen.insert($0).inserted }
+        let ids = sortable.sorted(newItems).map(\.id).filter { seen.insert($0).inserted }
         var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
         snapshot.appendSections([.title])
-        snapshot.appendItems([.title(TVScreenTitleContent(title: String(localized: "Recently Watched")))], toSection: .title)
+        snapshot.appendItems([.title], toSection: .title)
         snapshot.appendSections([.grid])
         snapshot.appendItems(ids.map(Item.recent), toSection: .grid)
         dataSource.applyReconfiguringExisting(snapshot)

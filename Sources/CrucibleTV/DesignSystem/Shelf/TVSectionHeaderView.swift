@@ -15,6 +15,8 @@ struct TVSectionHeader: Hashable {
     var seeAllAction: (@MainActor () -> Void)?
     var choice: Choice?
     var usesTraktAccent = false
+    /// Runs when Select is held on the header's See All or its menu chip.
+    var onHold: (@MainActor () -> Void)?
 
     init(title: String, secondaryText: String? = nil, seeAllAction: (@MainActor () -> Void)? = nil, choice: Choice? = nil, usesTraktAccent: Bool = false) {
         self.title = title
@@ -43,9 +45,11 @@ struct TVSectionHeader: Hashable {
 final class TVSectionHeaderView: UICollectionReusableView {
     private let titleLabel = UILabel()
     private let secondaryLabel = UILabel()
-    let choiceButton = UIButton(type: .system)
+    let choiceButton = TVClickMenuButton(type: .system)
     private let seeAllButton = UIButton(type: .system)
     private var seeAllActionIdentifier: UIAction.Identifier?
+    private var onHold: (@MainActor () -> Void)?
+    private lazy var hold = TVHoldRecognizer { [weak self] in self?.onHold?() }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -76,6 +80,7 @@ final class TVSectionHeaderView: UICollectionReusableView {
             row.bottomAnchor.constraint(equalTo: layoutMarginsGuide.bottomAnchor),
             row.topAnchor.constraint(equalTo: topAnchor),
         ])
+        addGestureRecognizer(hold)
     }
 
     @available(*, unavailable)
@@ -91,6 +96,8 @@ final class TVSectionHeaderView: UICollectionReusableView {
 
     func configure(_ header: TVSectionHeader?) {
         titleLabel.text = header?.title
+        onHold = header?.onHold
+        hold.isEnabled = onHold != nil
         titleLabel.isHidden = (header?.title ?? "").isEmpty
         secondaryLabel.text = header?.secondaryText
         secondaryLabel.isHidden = (header?.secondaryText ?? "").isEmpty
@@ -116,7 +123,7 @@ final class TVSectionHeaderView: UICollectionReusableView {
     private func configureChoice(_ choice: TVSectionHeader.Choice?) {
         choiceButton.isHidden = choice == nil
         guard let choice else {
-            choiceButton.menu = nil
+            choiceButton.setClickMenu(nil)
             return
         }
         TVButton.configure(menu: choice.menu, title: choice.title, style: .chip(selected: choice.isOn), on: choiceButton)

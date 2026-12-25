@@ -20,6 +20,20 @@ enum TVHomeSection: Hashable {
         case .hero, .nothingFits, .week, .watchlistReleases, .rateWatched, .topTen: nil
         }
     }
+
+    /// The row of the viewer's Home order this section draws.
+    var homeRow: HomeRow? {
+        switch self {
+        case .continueWatching: .continueWatching
+        case .upNext: .upNext
+        case .week: .thisWeek
+        case .recentlyAdded: .recentlyAdded
+        case .watchlistReleases: .watchlistReleases
+        case .rateWatched: .rateWatched
+        case .topTen: .topTen
+        case .hero, .nothingFits: nil
+        }
+    }
 }
 
 enum TVHomeItem: Hashable {

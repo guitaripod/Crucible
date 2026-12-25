@@ -48,6 +48,16 @@ enum TVDebugSession {
         TonightBudgetStore.set(TonightBudget(rawValue: value) ?? .any)
     }
 
+    /// A UI test run starts with every list, library and row of buttons in its default order and filter, so no test inherits
+    /// another's; `CRUCIBLE_KEEP_CHOICES=1` keeps them for a relaunch within one test.
+    private static func forgetArrangements(_ environment: [String: String]) {
+        guard environment["CRUCIBLE_UITEST"] == "1", environment["CRUCIBLE_KEEP_CHOICES"] != "1" else { return }
+        let defaults = UserDefaults.standard
+        for key in defaults.dictionaryRepresentation().keys where ["listSort.", "controlOrder.", "library.options."].contains(where: key.hasPrefix) {
+            defaults.removeObject(forKey: key)
+        }
+    }
+
     /// With `CRUCIBLE_FRESH=1` first forgets the account, server, remembered address and Top Shelf
     /// snapshot, so every launch starts as a new install; it owes the welcome of a first library only with `CRUCIBLE_WELCOME=1`.
     /// UI tests (`CRUCIBLE_UITEST=1`) see the Trakt invitation on title pages only with `CRUCIBLE_TRAKT_INVITE=1`, so the tests
@@ -71,6 +81,7 @@ enum TVDebugSession {
             WelcomeLedger.shared.dismissTraktInvite()
         }
         applyTonight(environment)
+        forgetArrangements(environment)
         CompanionStaging.apply(environment)
         guard let value = environment["CRUCIBLE_MOCK"], let base = URL(string: value) else { return }
         forgetDemo()

@@ -163,7 +163,7 @@ final class TVDiscoverSearchViewController: TVScreenViewController, UISearchResu
             case .hint: return Self.hintSection()
             case .trending: return TVShelf.poster()
             case .recents: return TVShelf.chips(header: true)
-            case .results: return TVShelf.grid(columns: 6)
+            case .results: return TVShelf.grid()
             }
         }
     }

@@ -77,7 +77,7 @@ final class TVDiscoverBrowseViewController: TVScreenViewController {
 
     private func makeLayout() -> UICollectionViewLayout {
         UICollectionViewCompositionalLayout { _, _ in
-            let section = TVShelf.grid(columns: 6)
+            let section = TVShelf.grid()
             section.boundarySupplementaryItems = [TVScreenTitleView.headerItem()]
             return section
         }
@@ -113,7 +113,7 @@ final class TVDiscoverBrowseViewController: TVScreenViewController {
     }
 
     private func showSkeletonState() {
-        show(state: .skeleton(.grid(title: chart.title, style: .poster, columns: 6)))
+        show(state: .skeleton(.grid(title: chart.title, style: .poster, columns: TVCardStyle.poster.gridColumns)))
     }
 
     private func loadFirstPage() {

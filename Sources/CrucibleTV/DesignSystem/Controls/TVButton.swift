@@ -90,8 +90,12 @@ enum TVButton {
         configuration.imagePadding = Theme.Space.xs
         configuration.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(font: labelFont(style), scale: .small)
         button.configuration = configuration
-        button.menu = menu
-        button.showsMenuAsPrimaryAction = menu != nil
+        if let button = button as? TVClickMenuButton {
+            button.setClickMenu(menu)
+        } else {
+            button.menu = menu
+            button.showsMenuAsPrimaryAction = menu != nil
+        }
         button.accessibilityLabel = title
     }
 

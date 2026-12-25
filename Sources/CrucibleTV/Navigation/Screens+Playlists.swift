@@ -21,6 +21,7 @@ extension TVScreens {
             },
             load: { try await PlaylistsFeed.playlists(api: env.api) }
         )
+        grid.sortable = .playlists
         grid.summary = { items in items.count == 1 ? String(localized: "1 playlist") : String(localized: "\(items.count) playlists") }
         grid.onSelect = { [weak grid] playlist in
             guard let grid else { return }
@@ -51,11 +52,11 @@ extension TVScreens {
         return grid
     }
 
-    /// Plays a playlist from its first entry, or in a random order, fetching the entries when it is chosen.
+    /// Plays a playlist from its first entry, or in a random order, in the order it was last put in, fetching the entries when it is chosen.
     private static func playWhole(_ playlist: PlexMetadata, shuffled: Bool, env: TVAppEnvironment, from screen: UIViewController) {
         Task { @MainActor [weak screen] in
             do {
-                let entries = try await PlaylistsFeed.items(inPlaylist: playlist.id, api: env.api)
+                let entries = SortableList.playlist(playlist.id).sorted(try await PlaylistsFeed.items(inPlaylist: playlist.id, api: env.api))
                 guard let queue = shuffled ? PlaybackQueue.shuffled(entries) : PlaybackQueue.starting(in: entries) else {
                     screen?.presentAlert(title: playlist.title, message: String(localized: "This playlist has nothing to play."))
                     return
@@ -83,14 +84,17 @@ extension TVScreens {
             card: titleCard,
             load: { try await PlaylistsFeed.items(inPlaylist: playlist.id, api: env.api) }
         )
-        var latest: [PlexMetadata] = []
-        grid.onLoaded = { latest = $0 }
+        let sortable = SortableList.playlist(playlist.id)
+        grid.sortable = sortable
+        let shown: @MainActor () -> [PlexMetadata] = { [weak grid] in grid?.shownItems ?? [] }
         grid.onPlayPause = { [weak grid] entry in
-            guard let grid, let queue = PlaybackQueue.starting(at: entry, in: latest), PlaybackQueue.isPlayable(entry) else { return false }
+            guard let grid, let queue = PlaybackQueue.starting(at: entry, in: shown()), PlaybackQueue.isPlayable(entry) else { return false }
             play(queue, env: env, from: grid)
             return true
         }
         installTitleActions(on: grid, env: env, extra: { [weak grid] entry in
+            let latest = shown()
+            let isOwnOrder = sortable.isStandard()
             var actions: [UIMenuElement] = []
             if let grid, PlaybackQueue.isPlayable(entry), let queue = PlaybackQueue.starting(at: entry, in: latest) {
                 actions.append(UIAction(title: PlaylistFormat.playFromHere, image: UIImage(systemName: "play.fill")) { _ in
@@ -103,10 +107,10 @@ extension TVScreens {
             }
             guard !playlist.isSmart, let itemID = entry.playlistItemID,
                   let index = latest.firstIndex(where: { $0.playlistItemID == itemID }) else { return actions }
-            if index > 0 {
+            if isOwnOrder, index > 0 {
                 actions.append(moveAction(String(localized: "Move to Top"), symbol: "arrow.up.to.line", from: index, to: 0, entries: latest, playlist: playlist, env: env, grid: grid))
             }
-            if index < latest.count - 1 {
+            if isOwnOrder, index < latest.count - 1 {
                 actions.append(moveAction(String(localized: "Move to End"), symbol: "arrow.down.to.line", from: index, to: latest.count - 1, entries: latest, playlist: playlist, env: env, grid: grid))
             }
             actions.append(UIAction(title: String(localized: "Remove from Playlist"), image: UIImage(systemName: "minus.circle"), attributes: .destructive) { _ in

@@ -401,8 +401,10 @@ final class LibraryTests: TVTestCase {
         TVTest.fetch(try XCTUnwrap(URL(string: "\(mock)/:/\(verb)?identifier=com.plexapp.plugins.library&key=\(key)")))
     }
 
+    /// Opens a library from its own tab. Live TV's tab is left out, since the bar then has room for the second library beside the
+    /// first instead of keeping it in More.
     private func openTab(_ title: String, mock: [String: String] = LibraryTests.paddedMovies, environment: [String: String] = [:]) -> XCUIApplication {
-        let app = TVTest.launch(mock: mock, extraEnvironment: environment)
+        let app = TVTest.launch(mock: mock, extraEnvironment: environment, arguments: ["-liveTVShowsDestination", "<false/>"])
         addTeardownBlock {
             app.terminate()
             LibraryTests.setLatency(0)
@@ -428,6 +430,47 @@ final class LibraryTests: TVTestCase {
         }
         TVTest.settle(1.0)
         TVTest.capture("00-entered-content", in: self)
+    }
+
+    /// Holding a button picks it up, Left and Right carry it, Back puts the row to rest, and the order outlives a relaunch until Reset Order.
+    func testHoldingAButtonCarriesItToAnotherPlace() {
+        var app = openTab("Movies")
+        waitForPosters(in: app)
+        enterContent(app)
+        step(app, .up, until: "tv.chip.")
+        step(app, .right, until: "tv.library.collections")
+        let genre = AppNavigation.element(app, "tv.library.genre")
+        XCTAssertGreaterThan(AppNavigation.element(app, "tv.library.collections").frame.minX, genre.frame.minX)
+        TVTest.remote.longPress(.select, duration: 1.2)
+        TVTest.settle(0.8)
+        XCTAssertTrue(AppNavigation.element(app, "tv.arrange.done").exists, "holding Collections did not start arranging")
+        TVTest.capture("30-arranging", in: self)
+        for _ in 0..<8 where AppNavigation.element(app, "tv.library.collections").frame.minX > genre.frame.minX {
+            TVTest.remote.press(.left)
+            TVTest.settle(0.5)
+        }
+        XCTAssertLessThan(AppNavigation.element(app, "tv.library.collections").frame.minX, genre.frame.minX, "Left did not carry Collections before Genre")
+        TVTest.remote.press(.menu)
+        TVTest.settle(0.8)
+        XCTAssertFalse(AppNavigation.element(app, "tv.arrange.done").exists, "Back did not end arranging")
+        TVTest.capture("31-arranged", in: self)
+
+        app.terminate()
+        app = openTab("Movies", environment: ["CRUCIBLE_KEEP_CHOICES": "1"])
+        waitForPosters(in: app)
+        XCTAssertLessThan(AppNavigation.element(app, "tv.library.collections").frame.minX, AppNavigation.element(app, "tv.library.genre").frame.minX, "the order was forgotten")
+
+        enterContent(app)
+        step(app, .up, until: "tv.chip.")
+        step(app, .right, until: "tv.library.collections")
+        TVTest.remote.longPress(.select, duration: 1.2)
+        TVTest.settle(0.8)
+        TVTest.remote.press(.select)
+        step(app, .right, until: "tv.arrange.reset")
+        TVTest.remote.press(.select)
+        TVTest.settle(0.8)
+        XCTAssertGreaterThan(AppNavigation.element(app, "tv.library.collections").frame.minX, AppNavigation.element(app, "tv.library.genre").frame.minX, "Reset Order kept the order")
+        TVTest.capture("32-reset", in: self)
     }
 
     private func waitForPosters(in app: XCUIApplication) {

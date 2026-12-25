@@ -21,13 +21,17 @@ final class TVMediaGridViewController: TVScreenViewController {
     var onLoaded: (([PlexMetadata]) -> Void)?
     var onPlayPause: ((PlexMetadata) -> Bool)?
     var refreshInterval: Duration?
+    /// The order the viewer keeps this list in, chosen with a Sort chip beside the title; nil for a list with only its own.
+    var sortable: SortableList?
+    /// Puts the titles in the chosen order in place of `sortable`, for a grid whose cards stand for more than their title.
+    var sorting: (([PlexMetadata]) -> [PlexMetadata])?
     /// Reloads as soon as the server announces an event that matters to this list, besides the regular refresh.
     var liveRefresh: (api: APIClient, matches: @Sendable (ServerEvent) -> Bool)?
 
     private let screenTitle: String
     private let empty: Empty
-    private let style: TVCardStyle
-    private var cardStyle: TVCardStyle
+    private let showsStills: Bool
+    private var cardStyle: TVCardStyle { showsStills ? .landscape : .grid(aspect: artworkShape.aspect) }
     private lazy var artworkShape = ArtworkShapeTracker { [weak self] in
         guard let self else { return [] }
         return items.map { item in
@@ -39,6 +43,7 @@ final class TVMediaGridViewController: TVScreenViewController {
     }
     private let card: (PlexMetadata) -> TVCardItem
     private let load: () async throws -> [PlexMetadata]
+    private var loaded: [PlexMetadata] = []
     private var items: [PlexMetadata] = []
     private var mediaByID: [String: PlexMetadata] = [:]
     private var hasLoaded = false
@@ -48,13 +53,12 @@ final class TVMediaGridViewController: TVScreenViewController {
     private lazy var refreshSlot = makeTaskSlot()
     private lazy var liveSlot = makeTaskSlot()
 
-    /// `style` is the shape of the cards: 16:9 pictures in three columns, or by default whatever shape most of the cards'
-    /// artwork has (posters in six columns, square playlist covers, a collection of personal videos at their own shape).
-    init(title: String, empty: Empty = Empty(), style: TVCardStyle = .poster, card: @escaping (PlexMetadata) -> TVCardItem, load: @escaping () async throws -> [PlexMetadata]) {
+    /// `showsStills` lays out 16:9 pictures; by default the cards take whatever shape most of their artwork has (posters, square
+    /// playlist covers, a collection of personal videos at their own shape).
+    init(title: String, empty: Empty = Empty(), showsStills: Bool = false, card: @escaping (PlexMetadata) -> TVCardItem, load: @escaping () async throws -> [PlexMetadata]) {
         screenTitle = title
         self.empty = empty
-        self.style = style
-        cardStyle = style
+        self.showsStills = showsStills
         self.card = card
         self.load = load
         super.init(layout: UICollectionViewLayout())
@@ -134,17 +138,27 @@ final class TVMediaGridViewController: TVScreenViewController {
         dataSource.apply(snapshot, animatingDifferences: false)
     }
 
+    /// The titles in the order they are shown, which is the order a playlist plays in.
+    var shownItems: [PlexMetadata] { items }
+
+    private func sortChanged() {
+        display(loaded)
+        collectionView.setContentOffset(.zero, animated: false)
+    }
+
     private func display(_ loaded: [PlexMetadata]) {
-        items = loaded
-        onLoaded?(loaded)
-        mediaByID = Dictionary(loaded.map { ($0.entryID, $0) }, uniquingKeysWith: { _, latest in latest })
+        self.loaded = loaded
+        items = sorting?(loaded) ?? sortable?.sorted(loaded) ?? loaded
+        onLoaded?(items)
+        mediaByID = Dictionary(items.map { ($0.entryID, $0) }, uniquingKeysWith: { _, latest in latest })
         var seen = Set<String>()
-        let ids = loaded.map(\.entryID).filter { seen.insert($0).inserted }
+        let ids = items.map(\.entryID).filter { seen.insert($0).inserted }
         adoptArtworkStyle()
         var snapshot = NSDiffableDataSourceSnapshot<Int, String>()
         snapshot.appendSections([0])
         snapshot.appendItems(ids, toSection: 0)
         dataSource.applyReconfiguringExisting(snapshot, animated: view.window != nil)
+        collectionView.refreshScreenTitle(titleContent)
         if ids.isEmpty {
             show(state: .empty(
                 title: empty.title,
@@ -160,26 +174,22 @@ final class TVMediaGridViewController: TVScreenViewController {
         }
     }
 
-    private var followsArtwork: Bool { style == .poster }
-
     /// The loading state in the grid's own shape: its title over cards laid out as the grid will lay them.
     private var skeletonLayout: TVSkeletonLayout {
-        .grid(title: screenTitle, style: cardStyle, columns: followsArtwork ? cardStyle.gridColumns : 3)
+        .grid(title: screenTitle, style: cardStyle, columns: cardStyle.gridColumns)
     }
 
     /// Lays a grid that follows its artwork out in the shape most of the cards' artwork has; the snapshot that follows redraws
     /// the cards on screen in it.
     private func adoptArtworkStyle() {
-        guard followsArtwork, artworkShape.update() else { return }
-        cardStyle = .grid(aspect: artworkShape.aspect)
+        guard !showsStills, artworkShape.update() else { return }
         collectionView.collectionViewLayout.invalidateLayout()
     }
 
     /// Artwork that loaded since showed the grid's real shape (square playlist covers, a collection of videos without posters):
     /// re-lays it out and redraws its cards in it.
     private func artworkShapeDidChange() {
-        guard followsArtwork else { return }
-        cardStyle = .grid(aspect: artworkShape.aspect)
+        guard !showsStills else { return }
         collectionView.collectionViewLayout.invalidateLayout()
         var snapshot = dataSource.snapshot()
         snapshot.reconfigureItems(snapshot.itemIdentifiers)
@@ -188,25 +198,31 @@ final class TVMediaGridViewController: TVScreenViewController {
 
     private func makeLayout() -> UICollectionViewLayout {
         UICollectionViewCompositionalLayout { [weak self] _, _ in
-            let style = self?.cardStyle ?? .poster
-            let section = self?.followsArtwork ?? true
-                ? TVShelf.grid(style)
-                : TVShelf.grid(columns: 3, itemHeight: style.itemSize.height, header: false)
+            let section = TVShelf.grid(self?.cardStyle ?? .poster)
             section.boundarySupplementaryItems = [TVScreenTitleView.headerItem()]
             return section
         }
     }
 
+    private var titleContent: TVScreenTitleContent {
+        TVScreenTitleContent(
+            title: screenTitle,
+            summary: items.isEmpty ? nil : summary(items),
+            sort: sortable.flatMap { TVSortChoice($0, items: loaded) { [weak self] in self?.sortChanged() } }
+        )
+    }
+
+    override func initialFocusIndexPath() -> IndexPath? {
+        items.isEmpty ? nil : IndexPath(item: 0, section: 0)
+    }
+
     private func configureDataSource() {
         let poster = TVPosterCell.registration { [weak self] in self?.cardStyle ?? .poster }
         let landscape = TVLandscapeCell.registration()
-        let header = TVScreenTitleView.headerRegistration { [weak self] _ in
-            guard let self else { return nil }
-            return TVScreenTitleContent(title: screenTitle, summary: items.isEmpty ? nil : summary(items))
-        }
+        let header = TVScreenTitleView.headerRegistration { [weak self] _ in self?.titleContent }
         dataSource = UICollectionViewDiffableDataSource(collectionView: collectionView) { [weak self] collectionView, indexPath, id in
             let data = (self?.mediaByID[id].map { self?.card($0) } ?? nil) ?? TVCardItem(id: id, title: "")
-            let cell: UICollectionViewCell = self?.style == .landscape
+            let cell: UICollectionViewCell = self?.showsStills == true
                 ? collectionView.dequeueConfiguredReusableCell(using: landscape, for: indexPath, item: data)
                 : collectionView.dequeueConfiguredReusableCell(using: poster, for: indexPath, item: data)
             cell.accessibilityIdentifier = "grid.\(id)"

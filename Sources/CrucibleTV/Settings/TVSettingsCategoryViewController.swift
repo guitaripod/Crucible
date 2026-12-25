@@ -118,6 +118,7 @@ final class TVSettingsCategoryViewController: TVSettingsScaffold {
         case .preference(let setting): return setting.valueLabel
         case .destination(.libraries): return LibrariesSettings.summary
         case .destination(.homeRows): return String(localized: "\(HomeLayout.visibleRows().count) rows", comment: "How many Home rows are on, e.g. 5 rows")
+        case .destination(.tileSize): return TileSize.saved().title
         case .destination(.covers): return CoverCopy.summary()
         case .destination(.bugBoard): return BugBoardDoor.current?.status()
         case .destination(.about): return AppInfo.versionSummary
@@ -140,6 +141,7 @@ final class TVSettingsCategoryViewController: TVSettingsScaffold {
         let screen: UIViewController
         switch destination {
         case .homeRows: screen = TVHomeRowsViewController()
+        case .tileSize: screen = TVTileSizeViewController(api: env.api)
         case .covers: screen = TVCoverSettingsViewController()
         case .libraries: screen = TVScreens.settings(env, page: .libraries)
         case .incompatibleTitles: screen = TVIncompatibleTitlesViewController(api: env.api)

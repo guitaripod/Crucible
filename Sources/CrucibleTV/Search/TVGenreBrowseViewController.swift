@@ -3,7 +3,7 @@ import CrucibleDesign
 import MidgarCore
 import UIKit
 
-/// Every title of one genre as a poster grid sorted by title. The first page of each library the
+/// Every title of one genre as a poster grid, by title until the viewer sorts it another way. The first page of each library the
 /// genre spans paints the grid and the rest arrives as focus nears the end, like a library grid;
 /// loading, empty and failed states come from the shared screen host.
 final class TVGenreBrowseViewController: TVScreenViewController {
@@ -18,7 +18,7 @@ final class TVGenreBrowseViewController: TVScreenViewController {
         model = GenreGridModel(genre: genre, loader: SearchLoader(api: env.api))
         super.init(layout: UICollectionViewLayout())
         collectionView.collectionViewLayout = UICollectionViewCompositionalLayout { _, _ in
-            let grid = TVShelf.grid(columns: 6)
+            let grid = TVShelf.grid()
             grid.boundarySupplementaryItems = [TVScreenTitleView.headerItem()]
             return grid
         }
@@ -52,12 +52,18 @@ final class TVGenreBrowseViewController: TVScreenViewController {
             collectionView.dequeueConfiguredReusableCell(using: posters, for: indexPath, item: TVSearchCards.poster(item))
         }
         adopt(dataSource)
-        let titles = TVScreenTitleView.headerRegistration { [weak self] _ in
-            self.map { TVScreenTitleContent(title: $0.genre.title, summary: $0.countText) }
-        }
+        let titles = TVScreenTitleView.headerRegistration { [weak self] _ in self?.titleContent }
         dataSource.supplementaryViewProvider = { collectionView, _, indexPath in
             collectionView.dequeueConfiguredReusableSupplementary(using: titles, for: indexPath)
         }
+    }
+
+    private var titleContent: TVScreenTitleContent {
+        TVScreenTitleContent(title: genre.title, summary: countText, sort: TVSortChoice(menu: model.sortMenu) { [weak self] in self?.model.setSort(key: $0) })
+    }
+
+    override func initialFocusIndexPath() -> IndexPath? {
+        model.items.isEmpty ? nil : IndexPath(item: 0, section: 0)
     }
 
     private var countText: String {
@@ -105,6 +111,7 @@ final class TVGenreBrowseViewController: TVScreenViewController {
         snapshot.appendSections([0])
         snapshot.appendItems(model.items, toSection: 0)
         dataSource.applyReconfiguringExisting(snapshot)
+        collectionView.refreshScreenTitle(titleContent)
     }
 
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {

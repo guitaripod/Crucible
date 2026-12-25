@@ -150,7 +150,7 @@ enum TVManageMenus {
                 ? String(localized: "Choose Poster", comment: "Title of the poster picker")
                 : String(localized: "Choose Background", comment: "Title of the background picker"),
             empty: .init(symbol: "photo", title: String(localized: "Nothing to Choose From", comment: "Artwork picker empty state"), message: ""),
-            style: kind == .poster ? .poster : .landscape,
+            showsStills: kind != .poster,
             card: { media in
                 TVCardItem(id: media.entryID, artworkPath: media.thumb, title: media.title, placeholderSymbol: "photo")
             },

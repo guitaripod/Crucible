@@ -16,6 +16,10 @@ enum TVDebugScreen {
             tabBar.showHome().pushViewController(TVScreens.history(environment), animated: false)
         case "statistics":
             tabBar.showHome().pushViewController(TVScreens.statistics(environment), animated: false)
+        case "tilesize":
+            tabBar.showHome().pushViewController(TVTileSizeViewController(api: environment.api), animated: false)
+        case "homerows":
+            tabBar.showHome().pushViewController(TVHomeRowsViewController(), animated: false)
         case "pro":
             openPro(on: tabBar)
         case "whattowatch":

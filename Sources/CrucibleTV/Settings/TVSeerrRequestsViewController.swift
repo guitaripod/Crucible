@@ -66,7 +66,7 @@ final class TVSeerrRequestsViewController: TVSettingsScaffold {
     }
 
     override var preferredFocusRowID: String? {
-        entries.first.map { "seerr.requests.\($0.id)" }
+        SortableList.requests.sorted(entries).first.map { "seerr.requests.\($0.id)" }
     }
 
     /// Loads the list for the current filter; a newer load cancels an older one, so a slow answer never replaces a newer list.
@@ -101,10 +101,11 @@ final class TVSeerrRequestsViewController: TVSettingsScaffold {
         if SeerrAccount.shared.managesRequests {
             rows.append(TVRowItem(id: "seerr.requests.filter", title: String(localized: "Show", comment: "Apple TV row that switches which Seerr requests are listed"), value: filter.title, symbol: "line.3.horizontal.decrease.circle", accessory: .chevron))
         }
+        if let sort = sortRow(.requests, items: entries) { rows.append(sort) }
         if loaded, entries.isEmpty {
             rows.append(TVRowItem(id: "seerr.requests.empty", title: SeerrCopy.noRequestsTitle, subtitle: SeerrCopy.noRequestsText, symbol: "tray", isStatic: true))
         }
-        for entry in entries {
+        for entry in SortableList.requests.sorted(entries) {
             var lines = [[SeerrCopy.label(entry.availability), entry.seasonsLabel].compactMap { $0 }.joined(separator: " · ")]
             if let detail = SeerrCopy.detail(entry.availability) { lines.append(detail) }
             if !entry.isMine, let name = entry.request.requestedBy?.name { lines.append(SeerrCopy.requestedBy(name)) }
@@ -144,6 +145,10 @@ final class TVSeerrRequestsViewController: TVSettingsScaffold {
     }
 
     override func rowDidSelect(_ id: String) {
+        if id == Self.sortRowID {
+            openSort(.requests, named: SeerrCopy.requests, items: { [weak self] in self?.entries ?? [] }) { [weak self] in self?.render() }
+            return
+        }
         if id == "seerr.requests.filter" {
             filter = Filter(rawValue: (filter.rawValue + 1) % Filter.allCases.count) ?? .mine
             entries = []

@@ -45,19 +45,25 @@ final class TVTitleRulesListViewController: TVSettingsScaffold {
         }
     }
 
+    override var preferredFocusRowID: String? { entries.first?.key }
+
     override func rowDidSelect(_ id: String) {
+        if id == Self.sortRowID {
+            openSort(.titleRules, named: TitleRulesCopy.listTitle, items: { TitleRulesStore.all() }) { [weak self] in self?.render() }
+            return
+        }
         guard let entry = entries.first(where: { $0.key == id }), let ratingKey = entry.ratingKey else { return }
         TVNavigation.push(TVTitleRulesViewController(ratingKey: ratingKey, name: entry.rules.name ?? "…", isShow: entry.rules.isShow ?? true), from: self)
     }
 
     private func render() {
-        entries = TitleRulesStore.all()
+        entries = SortableList.titleRules.sorted(TitleRulesStore.all())
         guard !entries.isEmpty else {
             presentState(.empty(title: TitleRulesCopy.listTitle, message: TitleRulesCopy.noneYet, symbol: "slider.horizontal.3", action: nil))
             return
         }
         presentState(nil)
-        setRows(entries.map { entry in
+        setRows([sortRow(.titleRules, items: entries)].compactMap { $0 } + entries.map { entry in
             TVRowItem(
                 id: entry.key,
                 title: entry.rules.name ?? "…",

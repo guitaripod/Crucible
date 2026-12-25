@@ -121,6 +121,7 @@ final class TVSettingsSearchViewController: TVSettingsScaffold {
         let screen: UIViewController
         switch destination {
         case .homeRows: screen = TVHomeRowsViewController()
+        case .tileSize: screen = TVTileSizeViewController(api: env.api)
         case .covers: screen = TVCoverSettingsViewController()
         case .libraries: screen = TVScreens.settings(env, page: .libraries)
         case .incompatibleTitles: screen = TVIncompatibleTitlesViewController(api: env.api)

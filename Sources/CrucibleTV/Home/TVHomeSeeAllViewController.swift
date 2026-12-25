@@ -2,8 +2,8 @@ import CrucibleCore
 import CrucibleDesign
 import UIKit
 
-/// "See All" for a Home rail: every card of the rail in a grid (six posters or four landscape cards
-/// across) under the screen title. It stays live: Home pushes its refreshed rail into `update(items:)`.
+/// "See All" for a Home rail: every card of the rail in a grid of posters or 16:9 cards under
+/// the screen title. It stays live: Home pushes its refreshed rail into `update(items:)`.
 final class TVHomeSeeAllViewController: TVScreenViewController {
     let bucket: HomeBucket
     private let actions: TVHomeActions
@@ -11,7 +11,7 @@ final class TVHomeSeeAllViewController: TVScreenViewController {
     private var items: [PlexMetadata]
     private var mediaByID: [String: PlexMetadata] = [:]
     private var dataSource: UICollectionViewDiffableDataSource<Int, String>!
-    private var posterStyle = TVCardStyle.poster
+    private var posterStyle: TVCardStyle { .grid(aspect: artworkShape.aspect) }
     private lazy var artworkShape = ArtworkShapeTracker { [weak self] in
         guard let self else { return [] }
         let bucket = bucket
@@ -60,12 +60,13 @@ final class TVHomeSeeAllViewController: TVScreenViewController {
         items = newItems
         guard isViewLoaded else { return }
         mediaByID = Dictionary(newItems.map { ($0.id, $0) }, uniquingKeysWith: { _, latest in latest })
-        let ids = newItems.map(\.id)
+        let ids = sortable.sorted(newItems).map(\.id)
         adoptArtworkStyle()
         var snapshot = NSDiffableDataSourceSnapshot<Int, String>()
         snapshot.appendSections([0])
         snapshot.appendItems(ids, toSection: 0)
         dataSource.applyReconfiguringExisting(snapshot, animated: view.window != nil)
+        collectionView.refreshScreenTitle(titleContent)
         if ids.isEmpty {
             showEmptyState()
         } else if isShowingState {
@@ -85,20 +86,31 @@ final class TVHomeSeeAllViewController: TVScreenViewController {
         ))
     }
 
+    private var sortable: SortableList { .homeRow(bucket) }
+
+    private var titleContent: TVScreenTitleContent {
+        TVScreenTitleContent(title: screenTitle, summary: Self.countText(items.count), sort: TVSortChoice(sortable, items: items) { [weak self] in
+            guard let self else { return }
+            update(items: items)
+        })
+    }
+
+    override func initialFocusIndexPath() -> IndexPath? {
+        items.isEmpty ? nil : IndexPath(item: 0, section: 0)
+    }
+
     private var isPoster: Bool { bucket == .recentlyAdded }
 
     /// Recently Added lays its cards out in the shape most of their artwork has (posters, or the frames of videos without
     /// posters); the snapshot that follows redraws the cards on screen in it.
     private func adoptArtworkStyle() {
         guard isPoster, artworkShape.update() else { return }
-        posterStyle = .grid(aspect: artworkShape.aspect)
         collectionView.collectionViewLayout.invalidateLayout()
     }
 
     /// Artwork that loaded since showed the grid's real shape: re-lays it out and redraws its cards in it.
     private func artworkShapeDidChange() {
         guard isPoster, isViewLoaded else { return }
-        posterStyle = .grid(aspect: artworkShape.aspect)
         collectionView.collectionViewLayout.invalidateLayout()
         var snapshot = dataSource.snapshot()
         snapshot.reconfigureItems(snapshot.itemIdentifiers)
@@ -110,7 +122,7 @@ final class TVHomeSeeAllViewController: TVScreenViewController {
         return UICollectionViewCompositionalLayout { [weak self] _, _ in
             let section = poster
                 ? TVShelf.grid(self?.posterStyle ?? .poster)
-                : TVShelf.grid(columns: 4, itemHeight: TVCardStyle.landscape.itemSize.height, header: false)
+                : TVShelf.stills()
             section.boundarySupplementaryItems = [TVScreenTitleView.headerItem()]
             return section
         }
@@ -120,10 +132,7 @@ final class TVHomeSeeAllViewController: TVScreenViewController {
         let bucket = bucket
         let poster = TVPosterCell.registration { [weak self] in self?.posterStyle ?? .poster }
         let landscape = TVLandscapeCell.registration()
-        let header = TVScreenTitleView.headerRegistration { [weak self] _ in
-            guard let self else { return nil }
-            return TVScreenTitleContent(title: screenTitle, summary: Self.countText(items.count))
-        }
+        let header = TVScreenTitleView.headerRegistration { [weak self] _ in self?.titleContent }
         dataSource = UICollectionViewDiffableDataSource(collectionView: collectionView) { [weak self] collectionView, indexPath, id in
             let data = self?.mediaByID[id].map { TVHomeContent.card(for: $0, bucket: bucket) } ?? TVCardItem(id: id, title: "")
             let cell: UICollectionViewCell

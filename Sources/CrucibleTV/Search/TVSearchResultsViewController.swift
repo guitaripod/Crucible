@@ -263,12 +263,12 @@ final class TVSearchResultsViewController: TVScreenViewController, UISearchResul
         case .topResult:
             return Self.topResultSection()
         case .movies, .shows:
-            return isFiltered ? TVShelf.grid(columns: 6, header: true) : TVShelf.poster()
+            return isFiltered ? TVShelf.grid(header: true) : TVShelf.poster()
         case .elsewhere:
             return TVShelf.poster()
         case .episodes:
             return isFiltered
-                ? TVShelf.grid(columns: 4, itemHeight: TVCardStyle.landscape.itemSize.height, header: true)
+                ? TVShelf.stills(header: true)
                 : TVShelf.landscape()
         }
     }

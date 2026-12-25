@@ -134,7 +134,7 @@ final class TVDesignGalleryViewController: TVScreenViewController {
             list.boundarySupplementaryItems = [headerItem()]
             return list
         case .surface: return fixedShelf(widths: [780], height: 280, header: true)
-        case .grid: return TVShelf.grid(columns: 6, header: true)
+        case .grid: return TVShelf.grid(header: true)
         case .states: return fixedShelf(widths: [560, 560, 560], height: 460, header: true)
         }
     }

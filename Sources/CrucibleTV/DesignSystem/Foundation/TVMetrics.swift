@@ -1,3 +1,4 @@
+import CrucibleCore
 import CrucibleDesign
 import UIKit
 
@@ -68,11 +69,24 @@ enum TVMetrics {
     }
 
     enum Card {
-        static let posterSize = CGSize(width: 260, height: 390)
-        static let landscapeSize = CGSize(width: 410, height: 230)
+        /// Posters, stills and tiles are as big as the viewer's Tile Size makes them.
+        static var posterSize: CGSize { posterSize(at: .saved()) }
+        static var landscapeSize: CGSize { landscapeSize(at: .saved()) }
+        static var libraryTileSize: CGSize { landscapeSize }
+        static var genreSize: CGSize {
+            let scale = TileSize.saved().scale
+            return CGSize(width: (340 * scale).rounded(), height: (190 * scale).rounded())
+        }
+
+        static func posterSize(at size: TileSize) -> CGSize {
+            CGSize(width: size.posterWidth, height: (size.posterWidth * ArtworkAspect.poster).rounded())
+        }
+
+        static func landscapeSize(at size: TileSize) -> CGSize {
+            CGSize(width: size.stillWidth, height: (size.stillWidth * 9 / 16).rounded(.down))
+        }
+
         static let personDiameter: CGFloat = 200
-        static let genreSize = CGSize(width: 340, height: 190)
-        static let libraryTileSize = CGSize(width: 410, height: 230)
         static let captionSpacing: CGFloat = 16
         static let captionLabelSpacing: CGFloat = 2
         static let cornerRadius: CGFloat = Theme.Radius.s

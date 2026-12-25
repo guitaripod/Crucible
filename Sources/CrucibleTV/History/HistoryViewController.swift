@@ -19,7 +19,7 @@ final class HistoryViewController: TVScreenViewController {
     }
 
     fileprivate enum Entry: Hashable {
-        case title(TVScreenTitleContent)
+        case title
         case filter(HistoryFilter)
         case refresh
         case row(HistoryItem)
@@ -40,6 +40,8 @@ final class HistoryViewController: TVScreenViewController {
     private var serverState: ServerStateFollower?
     private var isRefreshing = false
     private var positions: [String: Int] = [:]
+    /// The week so far, which only a list that starts with the latest plays can tell.
+    private var summary: String?
 
     init(environment: TVAppEnvironment) {
         env = environment
@@ -179,8 +181,8 @@ final class HistoryViewController: TVScreenViewController {
         dataSource = UICollectionViewDiffableDataSource<Section, Entry>(collectionView: collectionView) { [weak self] collectionView, indexPath, entry in
             guard let self else { return nil }
             switch entry {
-            case .title(let content):
-                let cell = collectionView.dequeueConfiguredReusableCell(using: titleCell, for: indexPath, item: content)
+            case .title:
+                let cell = collectionView.dequeueConfiguredReusableCell(using: titleCell, for: indexPath, item: titleContent)
                 cell.hosted?.accessibilityIdentifier = Self.titleIdentifier
                 return cell
             case .filter(let filter):
@@ -217,6 +219,13 @@ final class HistoryViewController: TVScreenViewController {
         return TVSectionHeader(title: HistoryDay.title(for: day, now: Date(), calendar: .current))
     }
 
+    private var titleContent: TVScreenTitleContent {
+        TVScreenTitleContent(title: String(localized: "Watch History"), summary: summary, sort: TVSortChoice(menu: feed.sortMenu) { [weak self] key in
+            self?.feed.setSort(key: key)
+            self?.render()
+        })
+    }
+
     private var currentState: HistoryEmptyState {
         hasRequestedFirstPage ? feed.emptyState(filter: filter) : .loading
     }
@@ -239,11 +248,11 @@ final class HistoryViewController: TVScreenViewController {
 
         let visible = feed.items(matching: filter)
         positions = Dictionary(visible.enumerated().map { ($1.uniqueId, $0) }, uniquingKeysWith: { first, _ in first })
-        let summary = state == .populated ? HistorySummary.text(for: visible, now: Date()) : nil
+        summary = state == .populated && feed.isNewestFirst ? HistorySummary.text(for: visible, now: Date()) : nil
 
         var snapshot = NSDiffableDataSourceSnapshot<Section, Entry>()
         snapshot.appendSections([.title, .filters])
-        snapshot.appendItems([.title(TVScreenTitleContent(title: String(localized: "Watch History"), summary: summary))], toSection: .title)
+        snapshot.appendItems([.title], toSection: .title)
         snapshot.appendItems(HistoryFilter.allCases.map { .filter($0) } + [.refresh], toSection: .filters)
         if state == .populated {
             for group in HistoryDay.groups(of: visible, calendar: .current) {

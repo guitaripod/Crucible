@@ -21,6 +21,7 @@ extension TVScreens {
             },
             load: { try await CollectionsFeed.collections(inSection: sectionId, api: env.api) }
         )
+        grid.sortable = .collections
         grid.summary = { items in items.count == 1 ? String(localized: "1 collection") : String(localized: "\(items.count) collections") }
         grid.onSelect = { [weak grid] collection in
             guard let grid else { return }
@@ -45,6 +46,7 @@ extension TVScreens {
             card: titleCard,
             load: { try await CollectionsFeed.items(inCollection: collection.id, api: env.api) }
         )
+        grid.sortable = .collection(collection.id)
         installTitleActions(on: grid, env: env, extra: { [weak grid] _ in [shareAction(collection, env: env, host: grid)].compactMap { $0 } })
         return grid
     }

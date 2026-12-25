@@ -21,6 +21,7 @@ extension TVScreens {
             },
             load: { try await WatchlistService.items(token: token) }
         )
+        grid.sortable = .watchlist
         releases.changed = { [weak grid] ids in grid?.reconfigure(ids) }
         var listed: [PlexMetadata] = []
         grid.onLoaded = { [weak grid] items in

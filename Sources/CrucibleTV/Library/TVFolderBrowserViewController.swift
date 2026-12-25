@@ -11,19 +11,20 @@ final class TVFolderBrowserViewController: TVScreenViewController {
     }
 
     enum Item: Hashable {
-        case title(TVScreenTitleContent)
+        case title
         case folder(String)
         case media(String)
     }
 
     private let env: TVAppEnvironment
+    private let sectionId: String
     private let source: LibraryFolderListing.Source
     private let screenTitle: String
     private let kind: LibraryGridKind
     private var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
     private var listing: LibraryFolderListing?
     private var mediaById: [String: PlexMetadata] = [:]
-    private var cardStyle = TVCardStyle.poster
+    private var cardStyle: TVCardStyle { .grid(aspect: artworkShape.aspect) }
     private lazy var artworkShape = ArtworkShapeTracker { [weak self] in
         (self?.listing?.media ?? []).map { item in
             let poster = LibraryPoster(folderItem: item)
@@ -39,8 +40,9 @@ final class TVFolderBrowserViewController: TVScreenViewController {
         self?.markWatched(item, watched)
     }
 
-    init(env: TVAppEnvironment, source: LibraryFolderListing.Source, title: String, kind: LibraryGridKind) {
+    init(env: TVAppEnvironment, sectionId: String, source: LibraryFolderListing.Source, title: String, kind: LibraryGridKind) {
         self.env = env
+        self.sectionId = sectionId
         self.source = source
         self.kind = kind
         screenTitle = title
@@ -85,7 +87,8 @@ final class TVFolderBrowserViewController: TVScreenViewController {
         let posterRegistration = TVPosterCell.registration { [weak self] in self?.cardStyle ?? .poster }
         dataSource = UICollectionViewDiffableDataSource(collectionView: collectionView) { [weak self] collectionView, indexPath, item in
             switch item {
-            case .title(let content):
+            case .title:
+                let content = self?.titleContent ?? TVScreenTitleContent(title: "")
                 return collectionView.dequeueConfiguredReusableCell(using: titleRegistration, for: indexPath, item: content)
             case .folder(let key):
                 let folder = self?.listing?.folders.first { $0.key == key }
@@ -103,15 +106,24 @@ final class TVFolderBrowserViewController: TVScreenViewController {
         adopt(dataSource)
     }
 
+    private var sortable: SortableList { .folders(section: sectionId) }
+
+    private var titleContent: TVScreenTitleContent {
+        TVScreenTitleContent(title: screenTitle, sort: listing.flatMap { TVSortChoice(sortable, items: $0.media) { [weak self] in self?.applySnapshot() } })
+    }
+
+    override func initialFocusIndexPath() -> IndexPath? {
+        dataSource.snapshot().numberOfSections > 1 ? IndexPath(item: 0, section: 1) : nil
+    }
+
     private func applySnapshot() {
         if artworkShape.update() {
-            cardStyle = .grid(aspect: artworkShape.aspect)
             collectionView.collectionViewLayout.invalidateLayout()
         }
         var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
         snapshot.appendSections([.title])
-        snapshot.appendItems([.title(TVScreenTitleContent(title: screenTitle))], toSection: .title)
-        if let listing {
+        snapshot.appendItems([.title], toSection: .title)
+        if let listing = listing?.sorted(by: sortable.current()) {
             if !listing.folders.isEmpty {
                 snapshot.appendSections([.folders])
                 snapshot.appendItems(listing.folders.map { Item.folder($0.key) }, toSection: .folders)
@@ -126,7 +138,6 @@ final class TVFolderBrowserViewController: TVScreenViewController {
 
     /// Artwork that loaded since showed the grid's real shape: re-lays it out and redraws its cards in it.
     private func artworkShapeDidChange() {
-        cardStyle = .grid(aspect: artworkShape.aspect)
         collectionView.collectionViewLayout.invalidateLayout()
         var snapshot = dataSource.snapshot()
         snapshot.reconfigureItems(snapshot.itemIdentifiers.filter { if case .media = $0 { true } else { false } })
@@ -208,7 +219,7 @@ final class TVFolderBrowserViewController: TVScreenViewController {
         switch dataSource.itemIdentifier(for: indexPath) {
         case .folder(let key):
             guard let folder = listing?.folders.first(where: { $0.key == key }) else { return }
-            TVNavigation.push(TVFolderBrowserViewController(env: env, source: .folder(folder.key), title: folder.title, kind: kind), from: self)
+            TVNavigation.push(TVFolderBrowserViewController(env: env, sectionId: sectionId, source: .folder(folder.key), title: folder.title, kind: kind), from: self)
         case .media(let id):
             guard let item = mediaById[id] else { return }
             needsRefresh = true

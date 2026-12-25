@@ -132,7 +132,8 @@ final class TVPersonViewController: TVScreenViewController {
     }
 
     private func shownCredits(in section: PersonFilmographySection) -> [PersonCreditCard] {
-        showsWholeFilmography ? section.cards : Array(section.cards.prefix(PersonPage.filmographyPreview))
+        let cards = SortableList.filmography.sorted(section.cards)
+        return showsWholeFilmography ? cards : Array(cards.prefix(PersonPage.filmographyPreview))
     }
 
     private var showAllTitle: String {
@@ -492,6 +493,14 @@ final class TVPersonViewController: TVScreenViewController {
         return TVChipItem(id: type, title: section.title, isSelected: section.type == currentSection?.type)
     }
 
+    private func filmographySorted() {
+        apply()
+        for path in collectionView.indexPathsForVisibleSupplementaryElements(ofKind: TVShelf.headerKind) {
+            let header = collectionView.supplementaryView(forElementKind: TVShelf.headerKind, at: path) as? TVSectionHeaderView
+            header?.configure(sectionHeader(at: path))
+        }
+    }
+
     private func sectionHeader(at indexPath: IndexPath) -> TVSectionHeader? {
         guard let section = dataSource.sectionIdentifier(for: indexPath.section) else { return nil }
         switch section {
@@ -503,7 +512,11 @@ final class TVPersonViewController: TVScreenViewController {
         case .departments: return TVSectionHeader(title: PersonCopy.filmography)
         case .department(let type):
             guard let department = page.filmography.first(where: { $0.type == type }) else { return nil }
-            return TVSectionHeader(title: department.title, secondaryText: PersonCopy.credits(department.cards.count))
+            return TVSectionHeader(
+                title: department.title,
+                secondaryText: PersonCopy.credits(department.cards.count),
+                choice: TVSortChoice(.filmography, items: department.cards) { [weak self] in self?.filmographySorted() }?.headerChoice
+            )
         case .library: return TVSectionHeader(title: PersonCopy.inYourLibrary, secondaryText: PersonCopy.titles(page.libraryTitles.count))
         case .castmates: return TVSectionHeader(title: seed.fromTitle.map(PersonCopy.moreFrom) ?? PersonCopy.castAndCrew)
         default: return nil
