@@ -230,11 +230,16 @@ final class TVPersonViewController: TVScreenViewController {
         return cards.filter { seen.insert($0.id).inserted }
     }
 
+    /// A page with nothing to show says so across the middle of the screen, so the portrait steps back from behind the words.
     private func updateEmptyState() {
         guard page.isEmpty else {
-            if isShowingState { showContent() }
+            if isShowingState {
+                showContent()
+                portrait.setReceded(false)
+            }
             return
         }
+        portrait.setReceded(true)
         let noun = page.name.isEmpty ? String(localized: "Nothing to Show") : page.name
         show(state: .empty(
             title: noun,
