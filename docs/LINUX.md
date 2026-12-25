@@ -135,6 +135,8 @@ The desk is the main room (D4). Every screen is designed and judged with a mouse
 - **Focus engine:** modelled on tvOS: focus environments, preferred focus, focus guides, nearest-in-direction search with overlap preference, focus memory by item identifier across reloads (the `TVScreenViewController` rule), and the anchor that holds focus while a screen loads. The focus effect comes from `TVMetrics.Focus`: lift 1.04, pressed 0.98, shadow radius 32 at (0, 20) with 0.4 opacity, row growth `min(1.04, 1 + 40 / width)`.
 - **Gamepad and couch (a plus):** d-pad and stick move focus with tvOS-like repeat acceleration, A selects, B goes back, Start plays and pauses, Y opens the context menu, LB and RB change tabs; the right stick drives the parallax a pointer would.
 
+Holding is an input of its own: `Window.handleHold` keeps Enter and a gamepad's A back on a view that takes a hold (`View.takesHold`), and either activates it on release or calls `heldDown()` after 450 ms. `Arranger` (CrucibleUI) builds on it: a `ChipRowView` or `RowListView` that allows arranging jiggles, the pointer drags a view or the arrows carry it, Enter or A puts it down, and Done, Escape or the focus leaving ends it. A right click on a library's button has Arrange Buttons, and one on a Home row's title opens Home Rows with that row picked up.
+
 ### 5.5 Two layouts, one design
 
 | Layout (density) | When | Values |
