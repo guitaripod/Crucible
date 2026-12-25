@@ -209,6 +209,12 @@ SORT_KEYS = {
     "audienceRating": lambda i: i.get("audienceRating", 0),
     "lastViewedAt": lambda i: i.get("lastViewedAt", 0),
     "originallyAvailableAt": lambda i: i.get("originallyAvailableAt", ""),
+    "duration": lambda i: i.get("duration", 0),
+    "viewOffset": lambda i: i.get("viewOffset", 0),
+    "unviewedLeafCount": lambda i: i.get("leafCount", 0) - i.get("viewedLeafCount", 0),
+    "episode.addedAt": lambda i: i["addedAt"],
+    "mediaHeight": lambda i: max((m.get("height", 0) for m in i.get("Media", [])), default=0),
+    "mediaBitrate": lambda i: max((m.get("bitrate", 0) for m in i.get("Media", [])), default=0),
 }
 
 

@@ -1,7 +1,7 @@
 import Foundation
 
 /// The paging state of a genre grid. A genre can span several library sections, each read page by
-/// page in the server's title order; the pager merges the sections by title and releases a title
+/// page in the order the viewer sorts by; the pager merges the sections in that order and releases a title
 /// only when every section that still has more has a title buffered to compare it with, so the grid
 /// never has to reorder what is already on screen.
 package struct GenreMergePager: Sendable {
@@ -16,13 +16,15 @@ package struct GenreMergePager: Sendable {
     }
 
     private let order: [GenreSource]
+    private let sort: ListSort
     private var cursors: [GenreSource: Cursor]
     private var released = Set<String>()
     package private(set) var items: [PlexMetadata] = []
     package private(set) var hasLoadedFirstPages = false
 
-    package init(sources: [GenreSource]) {
+    package init(sources: [GenreSource], sort: ListSort = ListSort(.title)) {
         order = sources
+        self.sort = sort
         cursors = Dictionary(sources.map { ($0, Cursor()) }, uniquingKeysWith: { first, _ in first })
     }
 
@@ -85,11 +87,11 @@ package struct GenreMergePager: Sendable {
     }
 
     private func sourceWithNextTitle() -> GenreSource? {
-        var best: (source: GenreSource, title: String)?
+        var best: (source: GenreSource, title: PlexMetadata)?
         for source in order {
             guard let head = cursors[source]?.buffer.first else { continue }
-            if let current = best, head.title.localizedStandardCompare(current.title) != .orderedAscending { continue }
-            best = (source, head.title)
+            if let current = best, !sort.serverPlaces(head, before: current.title) { continue }
+            best = (source, head)
         }
         return best?.source
     }

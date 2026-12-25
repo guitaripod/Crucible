@@ -23,15 +23,17 @@ package final class GenreGridModel {
     package var onUpdate: (@MainActor (Update) -> Void)?
     package private(set) var contentState = ContentState.loading
     package private(set) var pager: GenreMergePager
+    package private(set) var sort: ListSort
 
     private let loader: SearchLoader
     private var loadTask: Task<Void, Never>?
     private var isLoading = false
 
-    package init(genre: SearchGenre, loader: SearchLoader) {
+    package init(genre: SearchGenre, loader: SearchLoader, sort: ListSort = SortableList.genre.current()) {
         self.genre = genre
         self.loader = loader
-        pager = GenreMergePager(sources: genre.sources)
+        self.sort = sort
+        pager = GenreMergePager(sources: genre.sources, sort: sort)
     }
 
     deinit {
@@ -44,8 +46,24 @@ package final class GenreGridModel {
     /// grid has loaded it does nothing.
     package func appear() {
         guard !isLoading, contentState != .content else { return }
-        pager = GenreMergePager(sources: genre.sources)
+        pager = GenreMergePager(sources: genre.sources, sort: sort)
         setState(.loading)
+        fetchNextPages()
+    }
+
+    /// The Sort menu of a genre, which every genre shares; the server lists the titles, so it offers the same fields whatever has loaded.
+    package var sortMenu: ListSortMenu { SortableList.genre.fullMenu() }
+
+    /// Remembers the order for every genre and reads this one again in it.
+    package func setSort(key: String) {
+        SortableList.genre.select(key: key)
+        let next = SortableList.genre.current()
+        guard next != sort else { return }
+        sort = next
+        disappear()
+        contentState = .loading
+        pager = GenreMergePager(sources: genre.sources, sort: sort)
+        onUpdate?(.contentState)
         fetchNextPages()
     }
 
@@ -73,9 +91,9 @@ package final class GenreGridModel {
         guard !sources.isEmpty else { return }
         isLoading = true
         let requests = sources.map { ($0, pager.nextStart(for: $0)) }
-        loadTask = Task { [weak self, loader] in
+        loadTask = Task { [weak self, loader, sort] in
             do {
-                let pages = try await Self.read(requests, with: loader)
+                let pages = try await Self.read(requests, sort: sort, with: loader)
                 guard !Task.isCancelled, let self else { return }
                 apply(pages)
             } catch {
@@ -88,12 +106,13 @@ package final class GenreGridModel {
 
     private nonisolated static func read(
         _ requests: [(GenreSource, Int)],
+        sort: ListSort,
         with loader: SearchLoader
     ) async throws -> [(source: GenreSource, start: Int, items: [PlexMetadata], total: Int?)] {
         try await withThrowingTaskGroup(of: (GenreSource, Int, [PlexMetadata], Int?).self) { group in
             for (source, start) in requests {
                 group.addTask {
-                    let page = try await loader.genrePage(source: source, start: start, size: GenreMergePager.pageSize)
+                    let page = try await loader.genrePage(source: source, start: start, size: GenreMergePager.pageSize, sort: sort)
                     return (source, start, page.items, page.total)
                 }
             }

@@ -79,11 +79,11 @@ package struct SearchLoader: Sendable {
             .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
     }
 
-    /// One page of a genre's titles in one library section, in the server's title order, with the
+    /// One page of a genre's titles in one library section, in the order the server keeps for `sort`, with the
     /// section's total for that genre.
-    package func genrePage(source: GenreSource, start: Int, size: Int) async throws -> (items: [PlexMetadata], total: Int?) {
+    package func genrePage(source: GenreSource, start: Int, size: Int, sort: ListSort = ListSort(.title)) async throws -> (items: [PlexMetadata], total: Int?) {
         let container = try await fetch(
-            .sectionItems(sectionId: source.sectionId, sort: "titleSort:asc", genre: source.key, start: start, size: size)
+            .sectionItems(sectionId: source.sectionId, sort: sort.serverKey ?? LibraryGridOptions.titleAscending, genre: source.key, start: start, size: size)
         )
         return (container.Metadata ?? [], container.totalSize)
     }

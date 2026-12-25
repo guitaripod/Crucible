@@ -315,13 +315,17 @@ extension DemoLibrary {
             case "lastViewedAt": return Double(item.lastViewedAt)
             case "userRating": return Double(item.fields.int("userRating") ?? 0)
             case "viewCount": return Double(item.viewCount)
+            case "duration": return Double(item.fields.int("duration") ?? 0)
+            case "viewOffset": return Double(item.viewOffset)
+            case "unviewedLeafCount": return Double((item.fields.int("leafCount") ?? 0) - (item.fields.int("viewedLeafCount") ?? 0))
+            case "episode.addedAt": return Double(leafKeys(of: key).compactMap { items[$0]?.addedAt }.max() ?? item.addedAt)
             default: return 0
             }
         }
         func text(_ key: String) -> String {
             field == "originallyAvailableAt" ? items[key]?.fields.string("originallyAvailableAt") ?? "" : items[key]?.titleSort ?? ""
         }
-        let isNumeric = ["addedAt", "year", "rating", "audienceRating", "lastViewedAt", "userRating", "viewCount"].contains(field)
+        let isNumeric = !["titleSort", "originallyAvailableAt"].contains(field)
         return keys.sorted { a, b in
             let order: ComparisonResult
             if isNumeric {

@@ -100,8 +100,17 @@ package final class LiveTVGuide {
     /// Whether any source can record, which decides whether the Recordings entry shows.
     package var canRecord: Bool { summaries.contains { $0.records } }
 
-    /// The channels the filter keeps, favourites first in the All view's order otherwise.
-    package var visibleChannels: [LiveChannel] {
+    /// The channels the filter keeps, in the order the viewer sorts the guide by.
+    package var visibleChannels: [LiveChannel] { SortableList.liveChannels.sorted(filteredChannels) }
+
+    package var sortMenu: ListSortMenu { SortableList.liveChannels.menu(for: filteredChannels) }
+
+    package func setSort(key: String) {
+        SortableList.liveChannels.select(key: key)
+        onChange?()
+    }
+
+    private var filteredChannels: [LiveChannel] {
         switch filter {
         case .all: return channels
         case .favorites:

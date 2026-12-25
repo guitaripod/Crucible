@@ -40,8 +40,8 @@ package enum HistoryDay {
         return calendar.startOfDay(for: Date(timeIntervalSince1970: TimeInterval(timestamp)))
     }
 
-    /// Groups items by day in the order the days first appear. The server already sends newest first, so
-    /// nothing is sorted here.
+    /// Groups items by day in the order the days first appear. The server sends the plays in the
+    /// chosen order, so nothing is sorted here.
     package static func groups(of items: [HistoryItem], calendar: Calendar) -> [HistoryDayGroup] {
         var order = [Date]()
         var grouped = [Date: [HistoryItem]]()

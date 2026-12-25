@@ -16,6 +16,9 @@ package final class HistoryFeed {
     package private(set) var pager = HistoryPager()
     package var onEvent: (@MainActor (Event) -> Void)?
 
+    /// The order the server lists the plays in, the newest first unless the viewer turned it round.
+    package private(set) var sort = SortableList.history.current()
+
     private let request: Request
     private let now: @Sendable () -> Date
     private var loadTask: Task<Void, Never>?
@@ -35,6 +38,25 @@ package final class HistoryFeed {
     deinit {
         loadTask?.cancel()
     }
+
+    /// Whether the latest plays lead. Only then does the list hold this week's plays, so only then can a screen sum them up.
+    package var isNewestFirst: Bool { sort.ascending }
+
+    package var sortMenu: ListSortMenu { SortableList.history.fullMenu() }
+
+    /// Remembers the order and reads the history again in it, from its other end.
+    package func setSort(key: String) {
+        SortableList.history.select(key: key)
+        let next = SortableList.history.current()
+        guard next != sort else { return }
+        sort = next
+        cancel()
+        items = []
+        pager.reset()
+        loadPage(offset: 0)
+    }
+
+    private var serverSort: String { isNewestFirst ? "viewedAt:desc" : "viewedAt:asc" }
 
     package func items(matching filter: HistoryFilter) -> [HistoryItem] {
         items.filter { filter.includes($0) }
@@ -65,6 +87,7 @@ package final class HistoryFeed {
     /// coming back into view, where replacing the list would drop everything the viewer scrolled to and the row they left
     /// from. When the page does not reach the newest play already listed (more came than a page holds), it refreshes.
     package func refreshTop() {
+        guard isNewestFirst else { return loadFirstPageIfNeeded() }
         guard let newestKnown = items.first, loadTask == nil else {
             refreshTopPending = loadTask != nil && !items.isEmpty
             loadFirstPageIfNeeded()
@@ -74,7 +97,7 @@ package final class HistoryFeed {
         loadTask = Task { [weak self] in
             guard let self else { return }
             do {
-                let container = try await request(.history(start: 0, size: HistoryPager.pageSize))
+                let container = try await request(.history(start: 0, size: HistoryPager.pageSize, sort: serverSort))
                 guard !Task.isCancelled else { return }
                 let played = HistoryItem.items(in: container, offset: 0)
                 guard let overlap = played.firstIndex(where: { $0.ratingKey == newestKnown.ratingKey && $0.viewedAt == newestKnown.viewedAt }) else {
@@ -146,7 +169,7 @@ package final class HistoryFeed {
         loadTask = Task { [weak self] in
             guard let self else { return }
             do {
-                let container = try await request(.history(start: offset, size: HistoryPager.pageSize))
+                let container = try await request(.history(start: offset, size: HistoryPager.pageSize, sort: serverSort))
                 guard !Task.isCancelled else { return }
                 let played = HistoryItem.items(in: container, offset: offset)
                 let current = await CurrentMetadata.fetch(played.map(\.ratingKey), request: request)

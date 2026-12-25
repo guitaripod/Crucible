@@ -24,6 +24,11 @@ package struct LibraryFolderListing: Sendable {
 
     package var isEmpty: Bool { folders.isEmpty && media.isEmpty }
 
+    package init(folders: [Folder], media: [PlexMetadata]) {
+        self.folders = folders
+        self.media = media
+    }
+
     package init(container: PlexMediaContainer) {
         var folders = [Folder]()
         var media = [PlexMetadata]()

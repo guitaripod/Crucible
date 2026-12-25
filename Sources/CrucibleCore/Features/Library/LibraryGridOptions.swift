@@ -21,47 +21,30 @@ package enum LibraryGridKind: Sendable {
     /// The sort options, with the rating sorts named after where the library's ratings come from and an audience-rating sort
     /// when the library has one.
     package func sortOptions(sources: LibraryRatingSources.Sources) -> [LibrarySortOption] {
-        var options: [LibrarySortOption] = []
-        for option in sortOptions {
-            guard option.key == "rating:desc" else {
-                options.append(option)
-                continue
-            }
-            if let critic = sources.critic {
-                options.append(LibrarySortOption(key: option.key, title: critic.sortTitle, source: critic))
-            } else {
-                options.append(option)
-            }
+        sortFields.flatMap { field -> [LibrarySortOption] in
+            guard field == .rating else { return [LibrarySortOption(field, title: title(of: field))] }
+            var ratings = [LibrarySortOption(.rating, title: sources.critic?.sortTitle ?? field.title, source: sources.critic)]
             if let audience = sources.audience, audience != sources.critic {
-                options.append(LibrarySortOption(key: "audienceRating:desc", title: audience.sortTitle, source: audience))
+                ratings.append(LibrarySortOption(.audienceRating, title: audience.sortTitle, source: audience))
             }
+            return ratings
         }
-        return options
     }
 
-    package var sortOptions: [LibrarySortOption] {
+    package var sortOptions: [LibrarySortOption] { sortOptions(sources: .init()) }
+
+    /// What the server can list this kind of library by.
+    private var sortFields: [ListSortField] {
         switch self {
         case .movie:
-            return [
-                LibrarySortOption(key: LibraryGridOptions.titleAscending, title: String(localized: "Title", comment: "Sort option: by title")),
-                LibrarySortOption(key: "year:desc", title: String(localized: "Year", comment: "Sort option: by release year")),
-                LibrarySortOption(key: "addedAt:desc", title: String(localized: "Recently Added")),
-                LibrarySortOption(key: "rating:desc", title: String(localized: "Rating", comment: "Sort option: by rating")),
-                LibrarySortOption(key: "userRating:desc", title: UserRatingCopy.title),
-                LibrarySortOption(key: "originallyAvailableAt:desc", title: String(localized: "Release Date", comment: "Sort option: by the date the title came out")),
-                LibrarySortOption(key: "lastViewedAt:desc", title: String(localized: "Last Watched", comment: "Sort option: by when the viewer last watched it")),
-                LibrarySortOption(key: "viewCount:desc", title: String(localized: "Most Watched", comment: "Sort option: by how often the viewer watched it")),
-            ]
+            return [.title, .year, .releaseDate, .dateAdded, .lastWatched, .rating, .userRating, .duration, .progress, .plays, .resolution, .bitrate]
         case .show:
-            return [
-                LibrarySortOption(key: LibraryGridOptions.titleAscending, title: String(localized: "Name", comment: "Sort option: by name")),
-                LibrarySortOption(key: "addedAt:desc", title: String(localized: "Recently Added")),
-                LibrarySortOption(key: "rating:desc", title: String(localized: "Rating", comment: "Sort option: by rating")),
-                LibrarySortOption(key: "userRating:desc", title: UserRatingCopy.title),
-                LibrarySortOption(key: "originallyAvailableAt:desc", title: String(localized: "Release Date", comment: "Sort option: by the date the title came out")),
-                LibrarySortOption(key: "lastViewedAt:desc", title: String(localized: "Last Watched", comment: "Sort option: by when the viewer last watched it")),
-            ]
+            return [.title, .year, .releaseDate, .latestEpisode, .dateAdded, .lastWatched, .rating, .userRating, .unwatched]
         }
+    }
+
+    private func title(of field: ListSortField) -> String {
+        self == .show && field == .title ? String(localized: "Name", comment: "Sort option: by name") : field.title
     }
 
     package var placeholderIcon: String {
@@ -90,13 +73,16 @@ package enum LibraryGridKind: Sendable {
 }
 
 package struct LibrarySortOption: Equatable, Sendable {
+    package let field: ListSortField
+    /// The server's name for the order a first choice of the field gives, such as `year:desc`.
     package let key: String
     package let title: String
     /// The rating source a rating sort follows, so the menu can show its mark.
     package let source: RatingSource?
 
-    package init(key: String, title: String, source: RatingSource? = nil) {
-        self.key = key
+    package init(_ field: ListSortField, title: String, source: RatingSource? = nil) {
+        self.field = field
+        key = ListSort(field).serverKey ?? LibraryGridOptions.titleAscending
         self.title = title
         self.source = source
     }
@@ -245,9 +231,33 @@ package struct LibraryGridOptions: Equatable, Sendable {
         return choices.first { $0.key == key }.map { facet.display($0.title) } ?? facet.title
     }
 
+    /// The order as a field and a direction. One this build does not know, kept by a later one, reads as the title's.
+    package var listSort: ListSort { ListSort(serverKey: sort) ?? ListSort(.title) }
+
     package func sortTitle(for kind: LibraryGridKind, sources: LibraryRatingSources.Sources = .init()) -> String {
-        if let option = kind.sortOptions(sources: sources).first(where: { $0.key == sort }) { return option.title }
-        if sort == "audienceRating:desc" { return String(localized: "Audience Rating", comment: "Sort option: by audience rating") }
-        return String(localized: "Title", comment: "Sort option: by title")
+        let field = listSort.field
+        return kind.sortOptions(sources: sources).first { $0.field == field }?.title ?? field.title
+    }
+
+    /// The Sort menu: every field with its own first direction, the chosen one with the direction it has, then both directions.
+    package func sortMenu(for kind: LibraryGridKind, sources: LibraryRatingSources.Sources = .init()) -> ListSortMenu {
+        let current = listSort
+        var options = kind.sortOptions(sources: sources)
+        if !options.contains(where: { $0.field == current.field }) {
+            options.append(LibrarySortOption(current.field, title: current.field.title))
+        }
+        return ListSortMenu(
+            fields: options.map { option in
+                let isSelected = option.field == current.field
+                return .init(key: isSelected ? sort : option.key, title: option.title, isSelected: isSelected, source: option.source)
+            },
+            directions: [current.field.startsAscending, !current.field.startsAscending].map { ascending in
+                .init(
+                    key: ListSort(current.field, ascending: ascending).serverKey ?? sort,
+                    title: current.field.directionTitle(ascending: ascending),
+                    isSelected: ascending == current.ascending
+                )
+            }
+        )
     }
 }

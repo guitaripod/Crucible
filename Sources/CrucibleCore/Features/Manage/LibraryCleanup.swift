@@ -16,7 +16,7 @@ package struct ResearchState: Decodable, Sendable, Hashable {
 }
 
 /// The copies of one title a library lists apart, the one to keep first.
-package struct DuplicateGroup: Sendable, Identifiable {
+package struct DuplicateGroup: Sendable, Identifiable, ListSortable {
     package let copies: [PlexMetadata]
 
     package init(copies: [PlexMetadata]) {
@@ -26,6 +26,11 @@ package struct DuplicateGroup: Sendable, Identifiable {
     package var id: String { copies[0].id }
     package var keeper: PlexMetadata { copies[0] }
     package var spares: [PlexMetadata] { Array(copies.dropFirst()) }
+
+    /// A group sorts as the copy it keeps, and by size as what every copy takes together.
+    package func sortValue(_ field: ListSortField) -> ListSortValue? {
+        field == .size ? .number(Double(copies.reduce(0) { $0 + LibraryCleanup.bytes(of: $1) })) : keeper.sortValue(field)
+    }
 
     /// The disk the copies other than the one to keep take.
     package var spareBytes: Int64 { spares.reduce(0) { $0 + LibraryCleanup.bytes(of: $1) } }
