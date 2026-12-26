@@ -1,13 +1,13 @@
 # Crucible
 
-A fast, native Plex client for iPhone, iPad and Apple TV, with a desktop client for Linux in [linux/](linux/README.md). Offline downloads,
-Skip Intro, a mini player to browse while you watch, Picture-in-Picture, lock-screen controls and a sidebar swiped in over any tab on iPhone; a sidebar, windows and keyboard shortcuts on iPad; a
-focus-driven Liquid Glass app on Apple TV.
+A fast, native Plex client for iPhone, iPad and Apple TV, with a desktop client for Linux in [linux/](linux/README.md).
+Search for a scene in your own words, skip filler, recaps and intros, download for offline, and pick up on any screen at
+the second you left. The iPad app also runs on a Mac with Apple silicon.
 
 **[Crucible for Plex on the App Store](https://apps.apple.com/us/app/crucible-for-plex/id6822066419)**: free on iPhone,
 iPad and Apple TV. Crucible Pro (pay once or yearly; one purchase unlocks every device) adds What to Watch, Previously
-On, every Trakt comment and member, unlimited downloads, full Statistics, the Year in Review poster, Top Shelf, Seerr
-request management and Library Research. No server yet? Choose *Try the demo* on the welcome screen. The source is
+On, every Trakt comment and member, unlimited downloads, full Statistics, the Year in Review poster, Top Shelf, Sidebar
+Shortcuts, Seerr request management and Library Research. No server yet? Choose *Try the demo* on the welcome screen. The source is
 GPL-3.0, and a build from source unlocks every Pro feature except What to Watch and Previously On, which use Crucible's
 hosted model.
 
@@ -15,14 +15,19 @@ hosted model.
 
 ## What it does
 
-- **Playback**: direct play or HLS transcoding, Skip Intro and Credits (each show can skip its own way), Up Next at the credits, chapters, languages
-  remembered per show, a sleep timer, Rewind After a Break, and a place kept through sleep and dropped streams.
-- **Downloads**: movies and episodes (whole seasons with Pro) at five qualities, a real background HLS engine with a Live Activity,
-  Wi-Fi only by default, and full offline playback with skips and resume.
-- **Browse**: a Resume hero, Continue Watching, Up Next, collections, playlists, watchlist, cast filmographies,
-  trailers, subtitle search and what your server is missing.
 - **Search in your own words**: with Crucible Server paired, "Meredith's hair catches fire at the Christmas party" finds the
   episode, says why, plays it from the scene and shows more like it, on iPhone, iPad, Mac, Apple TV and Linux.
+- **Playback**: Instant Start, scrub previews, direct play or HLS transcoding, Skip Intro, Recap and Credits (each show can
+  skip its own way), Up Next at the credits with Rate & Comments beside it, chapters, languages remembered per show, a
+  sleep timer, Rewind After a Break, a place kept through sleep and dropped streams, a mini player and Picture in Picture
+  on iPhone and iPad, and Picture First (beta), a player where nothing covers the picture.
+- **Essentials**: hides the anime-only episodes of long shows, from the open dataset
+  [Crucible Guides](https://github.com/guitaripod/crucible-guides); Dragon Ball Super goes from 131 episodes to 110.
+- **Downloads**: movies and episodes (whole seasons with Pro) at five qualities, a real background HLS engine with a Live Activity,
+  Wi-Fi only by default, and full offline playback with skips and resume.
+- **Browse**: a Resume hero, Continue Watching, Up Next, Tonight I have (what finishes in the time you have), Clips,
+  collections, playlists, watchlist, cast filmographies, trailers, subtitle search and what your server is missing, with
+  Home's rows and each library's buttons in the order you drag them to.
 - **Live TV** (beta): one guide for Plex's free channels, the tuner on your Plex server (with recordings), and channel
   playlists you add (M3U with their XMLTV guides, duplicates merged), with search, favourites and channel up and down;
   a bare MPEG transport stream plays through an on-device relay on Apple and straight through mpv on Linux, where
@@ -53,11 +58,16 @@ hosted model.
 ## Crucible Server
 
 An optional companion for the computer that runs Plex ([server/README.md](server/README.md)). Pair it once and Crucible
-gets skips from the files themselves, a Previously On recap, answers about what you're watching, and **Library
-Research**: your own model looks up the videos in your Other Videos libraries (sports, adult films or anything else)
-and gives them real titles, dates, people and posters in Plex, without touching the files, and can take it all back;
-a fight night also gets its whole **fight card**, bout by bout, with a tale of the tape for each. It uses a model you run (llama-swap, Ollama or LM Studio) or a hosted one
-with your own key.
+gets:
+
+- **Search in your own words**, from your titles, their synopses and what is said in them.
+- **Previously On**, written from the episodes you've seen and never past them, and skips from the files themselves.
+- **Subtitles in your language**, made on demand in about a minute.
+- **Library Research**: real titles, dates, people and posters in Plex for the videos it has no agent for, without touching
+  the files, all of it reversible; a fight night also gets its whole **fight card** with a tale of the tape for each bout.
+
+It uses a model you run (llama-swap, Ollama or LM Studio) or a hosted one with your own key; search in your own words
+only ever uses a model on your own network.
 
 ```sh
 brew install guitaripod/tap/crucible-server     # macOS

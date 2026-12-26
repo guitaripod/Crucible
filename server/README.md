@@ -9,7 +9,6 @@ TV pairs with it once and then gets:
   cold open nor lands on the title card.
 - **Previously On**: a short recap of the last episodes you finished, written by a model you choose from Plex's
   synopsis and the episodes' own subtitles, and checked before you see it.
-- **Ask**: pause and ask about what you're watching; the answer uses only what you've already seen.
 - **Search in your own words**: "Meredith's hair catches fire at the Christmas party" finds the episode, says why, and
   starts it at the scene ([Search in your own words](#search-in-your-own-words)).
 - **Library Research**: for the videos in your Other Videos libraries (sports, adult films or anything else), your model

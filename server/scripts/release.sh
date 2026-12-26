@@ -68,7 +68,7 @@ packages() {
     local base="https://github.com/$REPO/releases/download/$TAG"
     cat > "$OUT/crucible-server.rb" << EOF
 class CrucibleServer < Formula
-  desc "Companion to Plex for Crucible: skips, Previously On and answers from a model you choose"
+  desc "Companion to Plex for Crucible: search in your own words, recaps and subtitles from a model you choose"
   homepage "https://github.com/$REPO/tree/master/server"
   license "GPL-3.0-only"
   version "$VERSION"
@@ -115,7 +115,7 @@ EOF
 pkgname=crucible-server-bin
 pkgver=$VERSION
 pkgrel=1
-pkgdesc="Companion to Plex for Crucible: skips, Previously On and answers from a model you choose"
+pkgdesc="Companion to Plex for Crucible: search in your own words, recaps and subtitles from a model you choose"
 arch=('x86_64' 'aarch64')
 url="https://github.com/$REPO/tree/master/server"
 license=('GPL-3.0-only')
