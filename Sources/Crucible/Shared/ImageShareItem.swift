@@ -2,8 +2,8 @@
 import LinkPresentation
 
 /// An image as a share-sheet item: the image itself for the destination, plus a title and a thumbnail so the sheet's
-/// header shows what is about to be sent.
-final class ImageShareItem: NSObject, UIActivityItemSource {
+/// header shows what is about to be sent. It belongs to no actor, because the sheet asks for the item from a queue of its own.
+nonisolated final class ImageShareItem: NSObject, UIActivityItemSource {
     private let image: UIImage
     private let title: String
 

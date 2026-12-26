@@ -119,8 +119,8 @@ private extension UIViewController {
 }
 
 /// The link that goes out with a share card: with the picture wherever words can go with one, and left out where only the
-/// picture belongs.
-final class CardLinkItem: NSObject, UIActivityItemSource {
+/// picture belongs. It belongs to no actor, because the sheet asks for the item from a queue of its own.
+nonisolated final class CardLinkItem: NSObject, UIActivityItemSource {
     private static let pictureOnly: Set<UIActivity.ActivityType> = [.saveToCameraRoll, .assignToContact, .print, .copyToPasteboard]
 
     private let url: URL
