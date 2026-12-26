@@ -49,14 +49,9 @@ final class IPadStoreShots: XCTestCase {
         IOSTest.settle(1)
     }
 
-    /// Opens You › Settings › Integrations from the sidebar.
+    /// Opens You › Settings › Integrations. You comes with Command-4, because in the sidebar its name is a section's title.
     private func openIntegrations(_ app: XCUIApplication) {
-        guard let you = IPadDemo.libraryEntry(app, ["You"]) else {
-            XCTFail("the sidebar has no You")
-            return
-        }
-        you.tap()
-        IOSTest.settle(2)
+        press(app, "4")
         let settingsRow = IOSTest.element(app, "you.settings")
         for _ in 0..<10 where !settingsRow.isHittable {
             scrollContent(app)
