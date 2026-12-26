@@ -1,0 +1,36 @@
+# Marketing 2.22.0
+
+The release that finds a title from what someone remembers of it. The story for the listing: "Search for what you
+remember". It follows 2.21.0 (in review since 2026-12-25); the version number is a working one until the release starts.
+
+## What it says, and where it is true
+
+| Claim | Where the build does it |
+| --- | --- |
+| A scene, a plot or half a title finds the movie or episode, with one sentence on why | `SearchFinder`, `SearchLoader`; `server/src/find.rs`, `POST /crucible/v1/find` |
+| Play Scene starts it there | `CompanionFound.Moment`; the server's spoken lines in `dialogue.rs` |
+| A title the server lacks is named, and Seerr can fetch it | `CompanionFound.Outside` |
+| Free, on iPhone, iPad, Mac, Apple TV and Linux | no `ProFeature` guards it |
+| Needs Crucible Server 0.17.0 and a model on the viewer's own network, never a hosted one | `find` in `GET /crucible/v1/hello`; `server/README.md`, Search in your own words |
+| Hold a library's buttons or Home's rows and drag them into order; more ways to sort; tile size | `Features/Arrange`, `Features/Sorting`, Settings › Appearance |
+
+Crucible Server 0.17.0 goes out before or with the app: a paired 0.16.0 answers `find: false`, and search then behaves
+as it did.
+
+## Listing (staged)
+
+- `store/metadata/{ios,tvos}/version/2.22.0/`: description, promotional text and What's New in 21 locales; keywords
+  unchanged. Search leads the description, Spoilers & Scores and share links replace the old Spoiler Shield line, and the
+  Pro and privacy paragraphs are shorter to stay within 4,000 characters.
+- Not in it, for room: the fight card, subtitles made in the viewer's language, Clips and the source of the Essentials
+  guides; all are on the site.
+
+## Pictures
+
+- `SHOT_SCRIPT=store LAUNCH_ENV=CRUCIBLE_FIND=picture marketing/shots/run.sh` takes the phone set with the search
+  (`20-own-words`) and Spoilers & Scores (`21b-covered-episodes`); `SHOT_SCRIPT=words` takes those two alone.
+  `marketing/shots/compose.sh` makes the README's banner of them.
+- iPad: `marketing/store/shoot-ipad.sh`, in landscape; the shots harness only gets the iPad upright.
+- Apple TV: `tv/scripts/tv.sh mock-up`, then `tv.sh uitest -only SearchTests/testPictureOfASearchInOwnWords`.
+- The site shows them framed at midgarcorp.cc/crucible. The store's own panels are unchanged so far: the search would
+  take the place of the fight card, which fewer people can use.
