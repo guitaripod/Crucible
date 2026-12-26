@@ -370,6 +370,18 @@ final class SearchTests: TVTestCase {
         TVTest.capture("06-playing", in: self)
     }
 
+    /// The picture of this search for the store and the site: words that suit the still of the episode they find.
+    func testPictureOfASearchInOwnWords() {
+        let app = launchSearch(extraEnvironment: ["CRUCIBLE_FIND": "picture"])
+        type("map hidden in a lighthouse", in: app)
+        XCTAssertTrue(app.buttons["search.top.scene"].waitForExistence(timeout: 20), "the described scene never came")
+        TVTest.remote.press(.down)
+        TVTest.settle(0.5)
+        TVTest.remote.press(.down)
+        TVTest.settle(2)
+        TVTest.capture("own-words", in: self)
+    }
+
     func testATitleTheServerDoesNotHaveIsNamed() {
         let app = launchSearch(extraEnvironment: ["CRUCIBLE_FIND": "missing"])
         type("dream inside a dream", in: app)

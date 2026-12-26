@@ -107,7 +107,8 @@ extension SearchFinder {
     /// A finder that answers from the environment with titles of the mock server, for UI tests and captures.
     ///
     /// - `CRUCIBLE_FIND`: `ok` finds an episode with a scene, a guess and similar titles; `missing` names a film the
-    ///   library does not have; `fail` gives no answer.
+    ///   library does not have; `fail` gives no answer; `picture` finds the same episode with a reason that suits its still,
+    ///   for "map hidden in a lighthouse" in the marketing captures.
     /// - `CRUCIBLE_FIND_DELAY_MS`: how long an answer takes, 1500 by default.
     static func scripted(environment: [String: String]) -> SearchFinder? {
         guard let behavior = environment["CRUCIBLE_FIND"], !behavior.isEmpty else { return nil }
@@ -119,6 +120,16 @@ extension SearchFinder {
                 return CompanionFound(matches: [], similar: [], outside: [CompanionFound.Outside(title: "Inception", year: 2010, kind: "movie")])
             case "fail":
                 throw CompanionError.notPaired
+            case "picture":
+                return CompanionFound(
+                    matches: [
+                        CompanionFound.Match(ratingKey: "4003", sure: "yes", reason: "The crew climbs the dark lighthouse and finds a map of every wreck hidden behind the lamp.", moment: CompanionFound.Moment(startMs: 1_142_000)),
+                        CompanionFound.Match(ratingKey: "1001", sure: "maybe", reason: "A salvage pilot finds the charts a lost crew left behind."),
+                        CompanionFound.Match(ratingKey: "4010", sure: "maybe", reason: "The keeper asks who has been up the tower at night."),
+                    ],
+                    similar: ["2001", "1003", "4012", "1004", "2002", "1005"].map(CompanionFound.Similar.init),
+                    outside: []
+                )
             default:
                 return CompanionFound(
                     matches: [

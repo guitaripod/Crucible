@@ -38,6 +38,8 @@ enum StoreShotScript {
             await ShotHarness.capture("05b-search-request")
             search.navigationItem.searchController?.isActive = false
         }
+        await ownWords(tabBar: tabBar)
+        await covered(api: api, tabBar: tabBar)
 
         tabBar.select(.downloads)
         await ShotHarness.settle(2.5)
@@ -48,6 +50,47 @@ enum StoreShotScript {
         await ShotScript.playRecap(api: api, tabBar: tabBar)
         await liveTV(tabBar: tabBar, api: api)
         await ShotHarness.capture("done")
+    }
+
+    /// Only the screens 2.22.0 brings, a search in the viewer's own words and a show with Spoilers & Scores on, for adding
+    /// them to a set without the whole store run (SHOT_SCRIPT=words).
+    static func runWords() async {
+        guard let tabBar = await ShotHarness.waitForTabBar() else { return }
+        let api = APIClient(baseURL: ServerBootstrap.connection()!.serverURI, token: "mock-token")
+        await ShotHarness.settle(3)
+        await ownWords(tabBar: tabBar)
+        await covered(api: api, tabBar: tabBar)
+        await ShotHarness.capture("done")
+    }
+
+    /// A search no title answers, with the answer Crucible Server would give scripted by `CRUCIBLE_FIND=picture`: the
+    /// episode it means, why, and the button that plays the scene. Without that switch the search stays empty.
+    private static func ownWords(tabBar: TabBarController) async {
+        guard ProcessInfo.processInfo.environment["CRUCIBLE_FIND"] != nil else { return }
+        tabBar.select(.search)
+        await ShotHarness.settle(1.5)
+        guard let search = ShotScript.navigation(tabBar)?.topViewController as? SearchViewController else { return }
+        await look(for: "map hidden in a lighthouse", in: search)
+        await ShotHarness.settle(4)
+        await ShotHarness.capture("20-own-words")
+        search.navigationItem.searchController?.isActive = false
+        await ShotHarness.settle(1)
+    }
+
+    /// Ironwood's third season, not watched yet, with its scores, synopsis and episodes covered.
+    private static func covered(api: APIClient, tabBar: TabBarController) async {
+        tabBar.select(.home)
+        await ShotHarness.settle(1)
+        CoverBook.shared.apply(.everythingCovered)
+        let home = ShotScript.navigation(tabBar)
+        home?.pushViewController(ShowDetailViewController(api: api, showRatingKey: "2004"), animated: false)
+        await ShotHarness.settle(4)
+        await ShotHarness.capture("21-covered")
+        ShotScript.scroll(home?.topViewController, to: 210)
+        await ShotHarness.settle(1.5)
+        await ShotHarness.capture("21b-covered-episodes")
+        home?.popToRootViewController(animated: false)
+        CoverBook.shared.apply(.everythingShown)
     }
 
     /// Only Live TV's guide, for adding its screen to a set in every language without the whole run (SHOT_SCRIPT=livetv).

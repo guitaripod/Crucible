@@ -317,7 +317,7 @@ enum ShotScript {
         return view.subviews.lazy.compactMap { firstCollectionView(in: $0) }.first
     }
 
-    private static func scroll(_ viewController: UIViewController?, to offset: CGFloat) {
+    static func scroll(_ viewController: UIViewController?, to offset: CGFloat) {
         guard let collection = (viewController as? UICollectionViewController)?.collectionView else { return }
         collection.setContentOffset(CGPoint(x: 0, y: offset - collection.adjustedContentInset.top), animated: false)
     }
