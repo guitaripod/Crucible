@@ -10,6 +10,8 @@ TV pairs with it once and then gets:
 - **Previously On**: a short recap of the last episodes you finished, written by a model you choose from Plex's
   synopsis and the episodes' own subtitles, and checked before you see it.
 - **Ask**: pause and ask about what you're watching; the answer uses only what you've already seen.
+- **Search in your own words**: "Meredith's hair catches fire at the Christmas party" finds the episode, says why, and
+  starts it at the scene ([Search in your own words](#search-in-your-own-words)).
 - **Library Research**: for the videos in your Other Videos libraries (sports, adult films or anything else), your model
   searches the web, reads the pages about each file and gives it a real title, date, description, people and poster in
   Plex, without touching the files, and all of it can be taken back ([Library Research](#library-research)).
@@ -259,6 +261,35 @@ crucible-server subtitles 22735 --from-speech      # listen even when the file h
 
 With Optimus Crime on an RTX PRO 6000 a 24-minute episode takes about 80 seconds. A file the server did not write is
 never replaced.
+
+## Search in your own words
+
+Type what you remember into Crucible's search: a scene, the plot, a line someone says, an actor, a title spelt wrong, in
+any language. When no title matches the words, the server works out what you mean and the search shows the title with
+one sentence on why it fits, a button that plays it from the scene, others it could be, and more like it. A film you
+describe that isn't on your server is named, and with Seerr connected you can request it. Try it here:
+
+```sh
+crucible-server find "meredith's hair catches fire at the christmas party"
+```
+
+Your model reads the search beside your titles, then beside the synopses that fit it, so an answer takes about 3 to 10
+seconds and is only ever something Plex shows the person asking. Libraries they keep out of search in Crucible stay
+out, and so does every library Library Research holds as adult.
+
+To know what is said in a video, the server reads the text subtitles of your library in the background, newest first,
+resting as long as each one took. It keeps the lines in `dialogue.sqlite` beside its config: at most 256 MB, the least
+used dropped first, and gone a month after the title leaves Plex. A video with only picture subtitles is found by its
+synopsis, without its scene.
+
+It needs a model on your own network. Every search reads your library's titles and synopses, more than the notice for a
+[hosted model](#the-model) covers and more than you would want to pay a service for, so with a hosted model search stays
+as it is.
+
+- `POST /crucible/v1/find` takes `{"query": "...", "language": "en", "hidden": ["4"]}`, the libraries to leave out by
+  their Plex section key, and answers `matches` (`ratingKey`, `kind`, `sure` as yes, likely or maybe, `reason`, and on the
+  first one `moment` with `startMs` when its scene is known), `similar` and `outside`. Dropping the connection stops the
+  work. `find` in `GET /crucible/v1/hello` says whether the server can.
 
 ## Choices
 

@@ -17,6 +17,7 @@ use serde_json::{json, Value};
 
 use crate::choices::{self, Bell, Choices};
 use crate::config::{Config, Policy};
+use crate::find::Finder;
 use crate::home::Home;
 use crate::jobs::{Jobs, State as JobState};
 use crate::net::{classify, ModelPlace, Peer};
@@ -45,6 +46,7 @@ pub struct AppState {
     pub home: Home,
     pub sports: Option<Arc<Sports>>,
     pub subtitler: Option<Arc<Subtitler>>,
+    pub finder: Option<Arc<Finder>>,
     pub torrents: Arc<crate::torrents::TorrentLink>,
     pub started: i64,
     bell: Bell,
@@ -72,6 +74,7 @@ impl AppState {
             home,
             sports: None,
             subtitler: None,
+            finder: None,
             torrents: Arc::new(crate::torrents::TorrentLink::new(None, None)),
             started: crate::store::now(),
             bell: Bell::default(),
@@ -146,6 +149,7 @@ pub fn router(state: Shared) -> Router {
         .route("/questions/{id}", get(collect))
         .route("/subtitles", post(start_subtitles))
         .route("/subtitles/{id}", get(collect))
+        .route("/find", post(find))
         .route("/sports", get(sports_status).put(sports_settings))
         .route("/sports/run", post(sports_run))
         .route("/sports/checks", post(sports_checks))
@@ -246,6 +250,7 @@ async fn hello(State(state): State<Shared>) -> Json<Value> {
         "brain": state.writer.is_some(),
         "sports": state.sports.is_some(),
         "subtitles": state.subtitler.is_some(),
+        "find": state.finder.is_some(),
         "sportsVersion": 4,
         "arrivals": !state.torrents.is_off(),
         "choices": true,
@@ -614,6 +619,55 @@ async fn start_question(State(state): State<Shared>, headers: HeaderMap, Json(bo
             .map_err(|error| error.to_string())
     });
     Ok((StatusCode::ACCEPTED, Json(json!({"id": id}))))
+}
+
+fn finder(state: &AppState) -> Result<Arc<Finder>, ApiError> {
+    state.finder.clone().ok_or_else(|| {
+        ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "no_model", "Crucible Server has no model to search with.")
+            .hint("Choose one with crucible-server model.")
+    })
+}
+
+/// The words of a search, or a refusal when there is nothing to look for in them.
+fn sought(query: &str) -> Result<&str, ApiError> {
+    let query = query.trim();
+    if query.is_empty() || query.chars().count() > crate::find::MOST_CHARS {
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "bad_query", format!("Search for 1 to {} characters.", crate::find::MOST_CHARS)));
+    }
+    Ok(query)
+}
+
+fn not_written(error: crate::recap::WriteError) -> ApiError {
+    match error {
+        crate::recap::WriteError::Plex(error) => error.into(),
+        other => ApiError::new(StatusCode::BAD_GATEWAY, "model_failed", other.to_string()).hint("Run crucible-server doctor on the Plex computer to see why."),
+    }
+}
+
+#[derive(Deserialize)]
+struct FindRequest {
+    query: String,
+    language: Option<String>,
+    /// Libraries the person keeps out of their searches, by section key.
+    #[serde(default)]
+    hidden: Vec<String>,
+}
+
+/// What a search in someone's own words means in the libraries they may see. It is answered in the request itself, so a
+/// device that searches for something else drops the connection and the model stops working on the old words. Adult
+/// libraries are never read for it.
+async fn find(State(state): State<Shared>, headers: HeaderMap, Json(body): Json<FindRequest>) -> Result<Json<Value>, ApiError> {
+    let caller = caller(&state, &headers).await?;
+    let finder = finder(&state)?;
+    let query = sought(&body.query)?;
+    let mut hidden: std::collections::BTreeSet<String> = body.hidden.into_iter().filter(|key| sanitize_key(key).is_some()).collect();
+    if let Some(sports) = &state.sports {
+        hidden.extend(sports.settings().adult_libraries());
+    }
+    let started = Instant::now();
+    let found = finder.find(query, &caller.plex_token, &hidden, &language(&headers, body.language.as_deref())).await.map_err(not_written)?;
+    tracing::info!(device = %caller.device.id, matches = found.matches.len(), outside = found.outside.len(), ms = started.elapsed().as_millis() as u64, "looked for a described title");
+    Ok(Json(json!(found)))
 }
 
 #[derive(Deserialize)]

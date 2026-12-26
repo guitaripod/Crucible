@@ -145,6 +145,11 @@ impl Sports {
         self.kinds.get(section).copied().unwrap_or_default()
     }
 
+    /// The libraries said to hold adult videos, which nothing but research ever reads.
+    pub fn adult_libraries(&self) -> impl Iterator<Item = String> + '_ {
+        self.kinds.iter().filter(|(_, kind)| **kind == Kind::Adult).map(|(section, _)| section.clone())
+    }
+
     /// Whether research may run at `at` on the server's clock.
     pub fn in_hours(&self, at: &jiff::ZonedDateTime) -> bool {
         self.schedule.is_none_or(|week| week.open_at(at))

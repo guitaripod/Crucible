@@ -9,6 +9,10 @@ use serde::Deserialize;
 use crate::segments::{Chapter, Marker};
 
 pub const PRODUCT: &str = "Crucible Server";
+/// Titles read from a library in one request when only their words are wanted.
+const TITLES_A_PAGE: usize = 5000;
+/// What Plex leaves out of a listing read only for its words.
+const LEFT_OUT: &str = "Media,Image,UltraBlurColors,Guid,Director,Writer,Country,Genre,Rating,Field,Collection,Label";
 
 /// What went wrong talking to Plex.
 #[derive(Debug, thiserror::Error)]
@@ -101,6 +105,8 @@ pub struct Item {
     pub roles: Vec<Role>,
     #[serde(default)]
     pub added_at: Option<i64>,
+    #[serde(default)]
+    pub updated_at: Option<i64>,
     #[serde(default)]
     pub title_sort: Option<String>,
     #[serde(default)]
@@ -394,6 +400,25 @@ impl Plex {
         }
         let body: Envelope<SectionsContainer> = response.json().await.map_err(|error| PlexError::Decode(error.to_string()))?;
         Ok(body.container.directories)
+    }
+
+    /// The films (`kind` 1), shows (2) or episodes (4) of a library this token may see, with their synopses and leading
+    /// cast and without their files and artwork, a page at a time so a large library never arrives as one answer.
+    pub async fn section_titles(&self, section: &str, kind: u8, token: &str) -> Result<Vec<Item>, PlexError> {
+        let key = sanitize_key(section).ok_or_else(|| PlexError::NotFound(section.into()))?;
+        let mut items = Vec::new();
+        loop {
+            let path = format!(
+                "/library/sections/{key}/all?type={kind}&excludeElements={LEFT_OUT}&X-Plex-Container-Start={}&X-Plex-Container-Size={TITLES_A_PAGE}",
+                items.len()
+            );
+            let page = self.container(&path, token).await?.metadata;
+            let full = page.len() == TITLES_A_PAGE;
+            items.extend(page);
+            if !full {
+                return Ok(items);
+            }
+        }
     }
 
     /// Every video in a movie-type library, with its files.

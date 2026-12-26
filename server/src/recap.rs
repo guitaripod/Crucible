@@ -34,6 +34,8 @@ pub enum WriteError {
     Plex(#[from] PlexError),
     #[error(transparent)]
     Brain(#[from] BrainError),
+    #[error(transparent)]
+    Database(#[from] rusqlite::Error),
     #[error("nothing has been watched yet")]
     NothingWatched,
 }
@@ -212,6 +214,11 @@ async fn unsupported(brain: &Brain, sentences: &[Cited], synopsis: &str, transcr
         .unwrap_or_default())
 }
 
+/// The lines of an item's story: outside its opening, credits and recap.
+fn story_of(item: &Item, lines: Vec<Line>) -> Vec<Line> {
+    dialogue::story(lines, &segments::make(&item.plex_markers(), &item.plex_chapters(), item.duration.unwrap_or(0)))
+}
+
 impl Writer {
     fn model_key(&self) -> String {
         self.brain.model.name.clone()
@@ -219,32 +226,55 @@ impl Writer {
 
     /// The story's dialogue of an item, or nothing when it has no readable text subtitles.
     pub async fn dialogue(&self, item: &Item, token: &str) -> Vec<Line> {
-        let Some(stream) = pick_stream(item, "en") else { return Vec::new() };
-        let srt = if let Some(key) = stream.key.as_deref().filter(|key| key.starts_with("/library/streams/")) {
-            match self.plex.download(key, token).await {
-                Ok(bytes) => dialogue::convert(bytes).await.ok(),
-                Err(_) => None,
-            }
-        } else if let (Some(part), Some(index)) = (item.part(), stream.index) {
-            let local = part.file.as_deref().map(|file| self.config.local_path(file));
-            match local {
-                Some(path) if path.exists() => dialogue::extract_local(&path, index).await.ok(),
-                _ => match part.key.as_deref().and_then(|key| self.plex.file_request(key, token)) {
-                    Some(request) => match request.send().await {
-                        Ok(response) if response.status().is_success() => dialogue::extract_streamed(response, index).await.ok(),
-                        _ => None,
-                    },
-                    None => None,
-                },
-            }
-        } else {
-            None
-        };
-        let lines = srt.map(|text| dialogue::parse_srt(&text)).unwrap_or_default();
-        let segments = segments::make(&item.plex_markers(), &item.plex_chapters(), item.duration.unwrap_or(0));
-        let mut story = dialogue::story(lines, &segments);
+        let mut story = self.every_line(item, token).await;
         story.truncate(MAX_LINES);
         story
+    }
+
+    /// The same however long it is.
+    pub async fn every_line(&self, item: &Item, token: &str) -> Vec<Line> {
+        match self.quick_dialogue(item, token).await {
+            Some(story) => story,
+            None => self.whole_dialogue(item, token).await,
+        }
+    }
+
+    /// The dialogue of an item whose track only reading its whole video tells.
+    async fn whole_dialogue(&self, item: &Item, token: &str) -> Vec<Line> {
+        let (Some(stream), Some(part)) = (pick_stream(item, "en"), item.part()) else { return Vec::new() };
+        let Some(index) = stream.index else { return Vec::new() };
+        let srt = match self.local(item) {
+            Some(path) => dialogue::extract_local(&path, index).await.ok(),
+            None => match part.key.as_deref().and_then(|key| self.plex.file_request(key, token)) {
+                Some(request) => match request.send().await {
+                    Ok(response) if response.status().is_success() => dialogue::extract_streamed(response, index).await.ok(),
+                    _ => None,
+                },
+                None => None,
+            },
+        };
+        story_of(item, srt.map(|text| dialogue::parse_srt(&text)).unwrap_or_default())
+    }
+
+    /// The same when it takes no more than a few small reads: a subtitle file beside the video, or a track the video's
+    /// own index lists. Nothing when the item has none, or the whole video would have to be read for it.
+    pub async fn quick_dialogue(&self, item: &Item, token: &str) -> Option<Vec<Line>> {
+        let stream = pick_stream(item, "en")?;
+        let lines = match stream.key.as_deref().filter(|key| key.starts_with("/library/streams/")) {
+            Some(key) => dialogue::parse_srt(&dialogue::convert(self.plex.download(key, token).await.ok()?).await.ok()?),
+            None => dialogue::indexed_lines(&self.local(item)?, stream.index?).await?,
+        };
+        Some(story_of(item, lines))
+    }
+
+    /// Whether an item has text subtitles that cannot be reached now, as when the drive its video is on is unplugged.
+    pub fn is_out_of_reach(&self, item: &Item) -> bool {
+        pick_stream(item, "en").is_some_and(|stream| stream.key.is_none()) && self.local(item).is_none()
+    }
+
+    /// The item's file, when it is on this machine.
+    fn local(&self, item: &Item) -> Option<std::path::PathBuf> {
+        item.part()?.file.as_deref().map(|file| self.config.local_path(file)).filter(|path| path.exists())
     }
 
     /// The names a summary of this show may use: the cast's characters and the actors.

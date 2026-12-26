@@ -38,6 +38,11 @@ impl Paths {
         self.root.join("crucible-server.sqlite")
     }
 
+    /// What is said in the library, for search: a copy that is read again when it is deleted.
+    pub fn transcripts(&self) -> PathBuf {
+        self.root.join("dialogue.sqlite")
+    }
+
     pub fn certificate(&self) -> PathBuf {
         self.root.join("certificate.pem")
     }

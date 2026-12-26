@@ -306,7 +306,7 @@ dependencies = [
 
 [[package]]
 name = "crucible-server"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "axum",
  "axum-server",
@@ -321,6 +321,7 @@ dependencies = [
  "httpdate",
  "if-addrs",
  "jiff",
+ "libc",
  "qrcode",
  "quick-xml",
  "rand 0.8.8",

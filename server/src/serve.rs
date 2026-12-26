@@ -9,6 +9,7 @@ use axum_server::tls_rustls::RustlsConfig;
 use crate::api::{router, AppState};
 use crate::brain::Brain;
 use crate::config::Config;
+use crate::find::Finder;
 use crate::home::Home;
 use crate::net::model_place;
 use crate::pairing::Pairings;
@@ -19,6 +20,7 @@ use crate::recap::Writer;
 use crate::sports::runner::Sports;
 use crate::store::Store;
 use crate::subtitles::Subtitler;
+use crate::transcripts::Transcripts;
 use crate::{setup, tls};
 
 pub async fn run(paths: &Paths) -> Result<(), String> {
@@ -36,9 +38,19 @@ pub async fn run(paths: &Paths) -> Result<(), String> {
     let writer = model
         .cloned()
         .map(|model| Arc::new(Writer { plex: plex.clone(), brain: Brain::with_stored_key(model, paths), store: store.clone(), config: config.clone() }));
+    let transcripts = Arc::new(Transcripts::open(&paths.transcripts()).map_err(|error| error.to_string())?);
+    let finder = model
+        .filter(|model| Finder::may_use(model))
+        .cloned()
+        .zip(writer.clone())
+        .map(|(model, writer)| Arc::new(Finder::new(plex.clone(), Brain::with_stored_key(model, paths), writer, transcripts)));
     let subtitler = model.cloned().map(|model| Arc::new(Subtitler::new(plex.clone(), Brain::with_stored_key(model, paths), config.clone())));
     let sports = Arc::new(Sports::new(paths.clone(), &config, plex.clone(), store.clone(), owner_token.clone()));
     tokio::spawn(sports.clone().run());
+    if let (Some(finder), Some(owner)) = (&finder, &owner_token) {
+        let sports = sports.clone();
+        tokio::spawn(finder.clone().keep_reading(owner.clone(), move || sports.settings().adult_libraries().collect()));
+    }
     let mut state = AppState::new(
         config.clone(),
         store.clone(),
@@ -50,6 +62,7 @@ pub async fn run(paths: &Paths) -> Result<(), String> {
     );
     state.sports = Some(sports);
     state.subtitler = subtitler;
+    state.finder = finder;
     let password = std::fs::read_to_string(paths.torrent_password()).ok().map(|password| password.trim().to_string());
     state.torrents = Arc::new(crate::torrents::TorrentLink::new(config.torrents.clone(), password));
     tracing::info!("request downloads: {}", state.torrents.status().await.line());

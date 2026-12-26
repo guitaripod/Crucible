@@ -59,7 +59,12 @@ pub fn parse_srt(srt: &str) -> Vec<Line> {
 }
 
 fn push(lines: &mut Vec<Line>, start_ms: u64, text: &[String]) {
-    let joined = MARKUP.replace_all(&text.join(" "), "").replace("\\N", " ").replace("\\n", " ");
+    spoken(lines, start_ms, &text.join(" "));
+}
+
+/// Adds one subtitle's words to `lines`, unless they are music, a sound cue or the line before said again.
+pub(crate) fn spoken(lines: &mut Vec<Line>, start_ms: u64, text: &str) {
+    let joined = MARKUP.replace_all(text, "").replace("\\N", " ").replace("\\n", " ");
     let cleaned = joined.split_whitespace().collect::<Vec<_>>().join(" ");
     if cleaned.is_empty()
         || SONG.is_match(&cleaned)
@@ -146,6 +151,13 @@ pub async fn extract_local(file: &Path, stream_index: u64) -> Result<String, Dia
     run(command, None).await
 }
 
+/// The lines of a file's `stream_index`th stream, by the file's own index when it has one that lists them, which reads
+/// little of it; nothing when only reading the whole file would tell.
+pub async fn indexed_lines(file: &Path, stream_index: u64) -> Option<Vec<Line>> {
+    let file = file.to_path_buf();
+    tokio::task::spawn_blocking(move || crate::matroska::lines(&file, stream_index)).await.ok().flatten()
+}
+
 /// The same from a file streamed from Plex, for a companion that is not on the media's machine.
 pub async fn extract_streamed(response: reqwest::Response, stream_index: u64) -> Result<String, DialogueError> {
     let mut command = Command::new("ffmpeg");
@@ -162,7 +174,7 @@ pub async fn convert(bytes: Vec<u8>) -> Result<String, DialogueError> {
 
 async fn run(mut command: Command, input: Option<reqwest::Response>) -> Result<String, DialogueError> {
     command.stdout(Stdio::piped()).stderr(Stdio::piped()).stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() });
-    let mut child = command.spawn().map_err(|_| DialogueError::NoFfmpeg)?;
+    let mut child = command.kill_on_drop(true).spawn().map_err(|_| DialogueError::NoFfmpeg)?;
     if let (Some(mut response), Some(mut stdin)) = (input, child.stdin.take()) {
         tokio::spawn(async move {
             while let Ok(Some(chunk)) = response.chunk().await {
@@ -178,7 +190,7 @@ async fn run(mut command: Command, input: Option<reqwest::Response>) -> Result<S
 
 async fn run_with_bytes(mut command: Command, bytes: Vec<u8>) -> Result<String, DialogueError> {
     command.stdout(Stdio::piped()).stderr(Stdio::piped()).stdin(Stdio::piped());
-    let mut child = command.spawn().map_err(|_| DialogueError::NoFfmpeg)?;
+    let mut child = command.kill_on_drop(true).spawn().map_err(|_| DialogueError::NoFfmpeg)?;
     if let Some(mut stdin) = child.stdin.take() {
         tokio::spawn(async move {
             let _ = stdin.write_all(&bytes).await;

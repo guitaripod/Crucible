@@ -6,11 +6,13 @@ use clap::{Parser, Subcommand, ValueEnum};
 use crucible_server::brain::Brain;
 use crucible_server::config::{Config, Policy};
 use crucible_server::dialogue;
+use crucible_server::find::Finder;
 use crucible_server::paths::Paths;
 use crucible_server::plex::Plex;
-use crucible_server::recap::{write_summary, SummarySource};
+use crucible_server::recap::{write_summary, SummarySource, Writer};
 use crucible_server::store::Store;
 use crucible_server::subtitles::{Origin, Subtitler};
+use crucible_server::transcripts::Transcripts;
 use crucible_server::{doctor, serve, service, setup, sports, tls};
 
 /// The optional companion on the Plex machine for Crucible on iPhone, iPad and Apple TV.
@@ -185,6 +187,19 @@ enum Command {
         #[arg(long)]
         from_speech: bool,
     },
+    /// Look for a film, show or episode by what you remember of it, as search in Crucible does, and print what was found
+    /// and where in it the scene begins, to judge a model.
+    Find {
+        /// What you remember: a scene, the plot, a line, a misspelt title.
+        #[arg(required = true, num_args = 1..)]
+        words: Vec<String>,
+        /// The language of the reasons, as a two-letter code.
+        #[arg(long, default_value = "en")]
+        language: String,
+        /// Print the answer as JSON.
+        #[arg(long)]
+        json: bool,
+    },
     /// Summarise a video file on this machine from its subtitles and print the checked summary, to judge a model.
     Summarize {
         file: PathBuf,
@@ -344,6 +359,7 @@ async fn run(command: Command, paths: Paths) -> Result<(), String> {
             Ok(())
         }
         Command::Subtitles { rating_key, language, from_speech } => subtitles(&paths, &rating_key, &language, from_speech).await,
+        Command::Find { words, language, json } => find(&paths, &words.join(" "), &language, json).await,
         Command::Service { action: ServiceAction::Install } => {
             let at = service::install(&paths.root, &paths.log()).map_err(|error| error.to_string())?;
             println!("Installed {}.", at.display());
@@ -351,6 +367,56 @@ async fn run(command: Command, paths: Paths) -> Result<(), String> {
         }
         Command::Service { action: ServiceAction::Uninstall } => service::uninstall().map_err(|error| error.to_string()),
     }
+}
+
+/// Looks for a title as the owner, with the configured model, and says what fits and where the scene is in the best one.
+async fn find(paths: &Paths, query: &str, language: &str, as_json: bool) -> Result<(), String> {
+    let config = Config::load_set_up(&paths.config())?;
+    let token = std::fs::read_to_string(paths.plex_token()).map_err(|_| "Crucible Server is not signed in to Plex. Run crucible-server setup.".to_string())?;
+    let token = token.trim();
+    let model = config.usable_model()?.cloned().ok_or("No model is set. Choose one with crucible-server model.")?;
+    if !Finder::may_use(&model) {
+        return Err("Searching in your own words reads your library's titles and synopses, so it only works with a model on your own network.".into());
+    }
+    let client = setup::client_id(paths).map_err(|error| error.to_string())?;
+    let plex = Plex::new(&config.plex_url, &client);
+    let store = std::sync::Arc::new(Store::open(&paths.database()).map_err(|error| error.to_string())?);
+    let transcripts = Transcripts::open(&paths.transcripts()).map_err(|error| error.to_string())?;
+    let hidden = config.sports.adult_libraries().collect();
+    let writer = Writer { plex: plex.clone(), brain: Brain::with_stored_key(model.clone(), paths), store, config: std::sync::Arc::new(config) };
+    let finder = Finder::new(plex.clone(), Brain::with_stored_key(model, paths), std::sync::Arc::new(writer), std::sync::Arc::new(transcripts));
+    let started = std::time::Instant::now();
+    let found = finder.find(query, token, &hidden, language).await.map_err(|error| error.to_string())?;
+    let took = started.elapsed().as_secs_f64();
+    let mut names = Vec::new();
+    for rating_key in found.matches.iter().map(|title| &title.rating_key).chain(found.similar.iter().map(|title| &title.rating_key)) {
+        let item = plex.item(rating_key, token).await.map_err(|error| error.to_string())?;
+        names.push(match &item.grandparent_title {
+            Some(show) => format!("{show} {} {}", item.label(), item.title),
+            None => item.title,
+        });
+    }
+    if as_json {
+        println!("{}", serde_json::json!({"query": query, "names": names, "found": found, "took": took}));
+        return Ok(());
+    }
+    for (found, name) in found.matches.iter().zip(&names) {
+        println!("{name} ({})\n  {}", format!("{:?}", found.sure).to_lowercase(), found.reason);
+        if let Some(moment) = &found.moment {
+            println!("  From {}: {}", dialogue::timestamp(moment.start_ms), moment.line);
+        }
+    }
+    for name in &names[found.matches.len()..] {
+        println!("Like it: {name}");
+    }
+    for outside in &found.outside {
+        println!("Not in the library: {}{}", outside.title, outside.year.map(|year| format!(" ({year})")).unwrap_or_default());
+    }
+    if found.matches.is_empty() && found.outside.is_empty() {
+        println!("Nothing in the library fits.");
+    }
+    println!("{took:.1} s");
+    Ok(())
 }
 
 /// Makes subtitles as the owner, with the configured model, and says what was written.
