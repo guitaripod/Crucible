@@ -10,13 +10,13 @@ Each row: `[x]` done, `[ ]` open; **partial** rows say what is missing. Size: S 
 | Home and libraries | 80 | 0 | 0 | 0 |
 | Title pages, collections, playlists and server activity | 83 | 0 | 0 | 1 |
 | Player and What to Watch | 69 | 0 | 0 | 1 |
-| Search, Pro features (free on Linux) and demo | 55 | 0 | 0 | 8 |
+| Search, Pro features (free on Linux) and demo | 56 | 0 | 0 | 8 |
 | You, profiles, history, statistics and manage | 84 | 0 | 0 | 3 |
 | Settings and integrations | 69 | 0 | 0 | 2 |
 | Design system | 97 | 0 | 0 | 0 |
 | Linux-only requirements (docs/LINUX.md) | 104 | 1 | 0 | 0 |
 | Live TV (Beta) | 9 | 0 | 0 | 0 |
-| **All** | 708 | 1 | 0 | 16 |
+| **All** | 709 | 1 | 0 | 16 |
 
 ## Sign in, launch, tabs and navigation
 
@@ -361,6 +361,7 @@ Each row: `[x]` done, `[ ]` open; **partial** rows say what is missing. Size: S 
 - [x] `search-play-from-results` (S) Pressing Play on a focused movie or episode result plays it at once, without opening details. _Apple TV: /mnt/nvme8tb/dev/crucible-linux/Sources/CrucibleTV/Search/TVSearchResultsViewController.swift:437-447_
 - [x] `search-context-menu` (M) Result context menu: Resume or Play, Play from Beginning (resumable only), View Details, Go to Show for episodes and seasons, and a Watched submenu with Mark Watched and Mark Unwatched, the current one checked. _Apple TV: /mnt/nvme8tb/dev/crucible-linux/Sources/CrucibleTV/Search/TVSearchMenus.swift:18-43_
 - [x] `search-watched-toggle` (M) Mark Watched or Unwatched changes the card at once; if the server refuses, the card reverts and an alert “Couldn’t Mark Watched” or “Couldn’t Mark Unwatched” appears. _Apple TV: /mnt/nvme8tb/dev/crucible-linux/Sources/CrucibleTV/Search/TVSearchResultsViewController.swift:474-513_
+- [x] `search-own-words` (M) With Crucible Server paired, a search no title answers is worked out from its meaning: Working out what you mean… while it runs, then the title with what matches and Play Scene at the time it begins, It Could Also Be, More Like This, or the name of a title the server lacks. _Apple TV: Sources/CrucibleTV/Search/TVSearchResultsViewController.swift, TVSearchTopResultView.swift_
 - [x] `search-empty-results` (S) No matches shows “No results for “<query>”” with “Check the spelling or try a different search.” (All) or “Try the All scope.” with a Search All button when a scope is filtered. _Apple TV: /mnt/nvme8tb/dev/crucible-linux/Sources/CrucibleTV/Search/TVSearchResultsViewController.swift:193-203_
 - [x] `search-failed` (S) A failed search shows “Search Failed” with the error message and a Try Again button that reruns the same query. _Apple TV: /mnt/nvme8tb/dev/crucible-linux/Sources/CrucibleTV/Search/TVSearchResultsViewController.swift:98-102_
 - [x] `search-library-visibility` (S) Titles in libraries the viewer hid are left out of search results, the Recently Added shelf and the genres. _Apple TV: /mnt/nvme8tb/dev/crucible-linux/Sources/CrucibleCore/Features/Search/SearchLoader.swift:18-33,60_

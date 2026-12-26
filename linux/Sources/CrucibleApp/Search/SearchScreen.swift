@@ -30,6 +30,8 @@ final class SearchScreen: ScreenView {
     /// Offers the same search on YouTube under the server's results; nothing is sent there until it is chosen.
     private let webOffer = ChipRowView()
     private let top = TopResultView()
+    /// Stands above the results while Crucible Server works out what the words mean.
+    private let looking = LookingRow()
     private let state = StateView()
     private var shelves: [String: ShelfView] = [:]
     private var grids: [String: (title: SectionTitleView, grid: CardGridView)] = [:]
@@ -92,6 +94,11 @@ final class SearchScreen: ScreenView {
             self?.session.rememberCurrentQuery()
             self?.play(item)
         }
+        top.onPlayScene = { [weak self] item, start in
+            guard let self else { return }
+            self.session.rememberCurrentQuery()
+            ItemActions.playTitle(item, from: start, api: self.api, in: self)
+        }
         top.onOpen = { [weak self] item in
             self?.session.rememberCurrentQuery()
             self?.open(item)
@@ -147,6 +154,15 @@ final class SearchScreen: ScreenView {
             renderIdle(content)
         case .loading:
             showState(.loading(title: nil))
+        case .looking(let lookedFor):
+            discardOverrides(for: lookedFor)
+            query = lookedFor
+            showState(.loading(title: SearchCopy.looking))
+        case .missing(let missingQuery, let title):
+            discardOverrides(for: missingQuery)
+            query = missingQuery
+            let action = offersWeb ? StateView.Action(title: Self.webOfferTitle(missingQuery)) { [weak self] in self?.searchWeb() } : nil
+            showState(.empty(title: SearchCopy.missingTitle(title), message: SearchCopy.missingMessage, symbol: title.isShow ? "tv" : "film", action: action))
         case .results(let resultQuery, let parts):
             discardOverrides(for: resultQuery)
             query = resultQuery
@@ -233,12 +249,21 @@ final class SearchScreen: ScreenView {
     private func renderResults(_ parts: SearchResults.Parts) {
         updateScopeChips()
         var sections: [View] = [scopes]
+        if parts.isLooking { sections.append(looking) }
         if let best = parts.top {
             items[best.id] = best
-            top.show(best, query: query)
+            top.show(best, query: parts.topFound == nil ? query : nil, found: parts.topFound)
             sections.append(top)
         }
         let filtered = scope != .all
+        if !parts.found.isEmpty {
+            sections += group("found", title: SearchSection.found.title ?? "", cards: parts.found.map { landscapeCard($0.item, reason: $0.reason) },
+                              filtered: filtered, landscape: true)
+        }
+        if !parts.similar.isEmpty {
+            sections += group("similar", title: SearchSection.similar.title ?? "", cards: parts.similar.map { landscapeCard($0) }, filtered: filtered,
+                              landscape: true)
+        }
         if !parts.movies.isEmpty {
             sections += group("movies", title: SearchSection.movies.title ?? "", cards: parts.movies.map { posterCard($0) }, filtered: filtered, landscape: false)
         }
@@ -346,6 +371,20 @@ final class SearchScreen: ScreenView {
             .linked(to: item)
         card.titleHighlights = Self.highlights(of: query, in: model.title)
         return card
+    }
+
+    /// A title Crucible Server found or one like it: an episode by its still, a movie or show by its art.
+    private func landscapeCard(_ item: PlexMetadata, reason: String? = nil) -> CardItem {
+        items[item.id] = item
+        let model = HomeCardModel(item: item, bucket: .continueWatching, layout: .landscape)
+        let override = watchedOverrides[item.id]
+        let playable = SearchItemActions.isPlayable(item)
+        var card = CardItem(id: item.id, artwork: model.imagePath.map { .path($0, .backdrop) }, title: model.title, subtitle: SearchFormat.foundSubtitle(item),
+                            progress: override == true ? nil : model.progress, isWatched: playable && (override ?? item.isWatched),
+                            placeholderSymbol: model.usesSeriesPlaceholder ? "tv" : "film")
+        card.canToggleWatched = playable
+        card.spokenExtra = reason
+        return card.linked(to: item)
     }
 
     /// The query's matches in `text` as UTF-16 ranges.
@@ -561,9 +600,12 @@ final class SearchScreen: ScreenView {
 private final class TopResultView: View {
     var onPlay: ((PlexMetadata) -> Void)?
     var onOpen: ((PlexMetadata) -> Void)?
+    var onPlayScene: ((PlexMetadata, Double) -> Void)?
 
     private let poster = ArtworkView()
     private let play = ButtonView(style: .primary, title: "", symbol: "play.fill")
+    private let scene = ButtonView(style: .glass, title: "", symbol: "text.bubble")
+    private var found: FoundTitle?
     private let openButton = ButtonView(style: .glass, title: "")
     private var item: PlexMetadata?
     private var model: SearchTopResultModel?
@@ -580,14 +622,22 @@ private final class TopResultView: View {
             guard let self, let item = self.item else { return }
             self.onOpen?(item)
         }
-        [poster, play, openButton].forEach(addSubview)
+        scene.onPress = { [weak self] in
+            guard let self, let item = self.item, let start = self.found?.sceneStart else { return }
+            self.onPlayScene?(item, start)
+        }
+        [poster, play, scene, openButton].forEach(addSubview)
     }
 
     override var remembersFocus: Bool { true }
     override var preferredFocusView: View? { play.isHidden ? openButton : play }
 
-    func show(_ newItem: PlexMetadata, query newQuery: String?) {
+    /// `newFound` is why this is the title the viewer described and where its scene begins, when Crucible Server found it.
+    func show(_ newItem: PlexMetadata, query newQuery: String?, found newFound: FoundTitle?) {
         item = newItem
+        found = newFound
+        scene.isHidden = newFound?.sceneStart == nil
+        if let start = newFound?.sceneStart { scene.title = SearchCopy.playScene(at: start) }
         query = newQuery
         let made = SearchTopResultModel(item: newItem)
         model = made
@@ -617,11 +667,13 @@ private final class TopResultView: View {
         let title: TextLayout
         let match: TextLayout?
         let meta: TextLayout
+        let reason: TextLayout?
 
         /// From the poster's top to the end of the meta line.
         var height: Float {
             let metrics = Theme.current.metrics
             return metrics.tv(20) + eyebrow.size.height + metrics.tv(8) + title.size.height + metrics.tv(8) + meta.size.height
+                + (reason.map { metrics.tv(12) + $0.size.height } ?? 0)
         }
     }
 
@@ -637,7 +689,8 @@ private final class TopResultView: View {
             eyebrow: TextLayout(SearchCopy.topResultEyebrow.uppercased(), font: type.eyebrow, maxWidth: width, scale: scale),
             title: title,
             match: title.showingOnly(utf16: SearchScreen.highlights(of: query, in: model.title).map { (location: $0.lowerBound, length: $0.count) }),
-            meta: TextLayout(model.meta, font: type.screenSummary, maxWidth: width, scale: scale))
+            meta: TextLayout(model.meta, font: type.screenSummary, maxWidth: width, scale: scale),
+            reason: found?.reason.map { TextLayout($0, font: type.screenSummary, maxWidth: min(width, Theme.current.metrics.tv(1100)), maxLines: 3, scale: scale) })
         laidOut = (width, scale, block)
         return block
     }
@@ -671,6 +724,11 @@ private final class TopResultView: View {
             play.frame = Rect(x: x, y: y, width: playSize.width, height: playSize.height)
             x += playSize.width + metrics.tv(24)
         }
+        if !scene.isHidden {
+            let sceneSize = scene.sizeThatFits(Size(width: 600, height: height))
+            scene.frame = Rect(x: x, y: y, width: sceneSize.width, height: sceneSize.height)
+            x += sceneSize.width + metrics.tv(24)
+        }
         openButton.frame = Rect(x: x, y: y, width: openSize.width, height: openSize.height)
     }
 
@@ -685,6 +743,31 @@ private final class TopResultView: View {
         if let match = block.match { context.text(match, at: Point(x: textX, y: y), color: theme.palette.accentText) }
         y += block.title.size.height + metrics.tv(8)
         context.text(block.meta, at: Point(x: textX, y: y), color: theme.palette.labelSecondary)
+        if let reason = block.reason {
+            y += block.meta.size.height + metrics.tv(12)
+            context.text(reason, at: Point(x: textX, y: y), color: theme.palette.label)
+        }
+    }
+}
+
+/// The status line over the results while Crucible Server works out what the words mean, on the page's margin.
+@MainActor
+private final class LookingRow: View {
+    private let line = StatusLineView()
+
+    override init(frame: Rect = .zero) {
+        super.init(frame: frame)
+        line.show(SearchCopy.looking, busy: true)
+        addSubview(line)
+    }
+
+    override func sizeThatFits(_ size: Size) -> Size {
+        Size(width: size.width, height: Theme.current.metrics.tv(60))
+    }
+
+    override func layoutSubviews() {
+        let margin = Theme.current.metrics.sideMargin
+        line.frame = Rect(x: margin, y: 0, width: bounds.width - margin * 2, height: bounds.height)
     }
 }
 
