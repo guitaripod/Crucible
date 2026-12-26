@@ -160,7 +160,7 @@ final class SettingsViewController: UICollectionViewController {
         let moreApps = cardRegistration("settings.moreApps") {
             MidgarEntryView(config: MidgarConfig(placement: "settings", account: MidgarAccount.client)).embed(in: $0, verticalInset: 4)
         }
-        let bugBoard = cardRegistration("settings.bugBoard") { MidgarBugBoardEntryView().embed(in: $0, verticalInset: 4) }
+        let bugBoard = cardRegistration("settings.bugBoard") { MidgarFeedbackView(appStoreID: AppInfo.appStoreID).embed(in: $0, verticalInset: 4) }
         dataSource = UICollectionViewDiffableDataSource(collectionView: collectionView) { collectionView, indexPath, item in
             switch item {
             case .moreApps, .bugBoard:
