@@ -806,11 +806,13 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
         }
     }
 
+    /// The sparkle ahead of the field's words. Its width is a constraint because a text field sizes an image view by its
+    /// picture, whatever its frame says, which put the sparkle on the field's edge.
     private static func fieldIcon() -> UIView {
         let icon = UIImageView(image: UIImage(systemName: "sparkles", withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold)))
         icon.tintColor = Theme.Color.accentText
         icon.contentMode = .center
-        icon.frame = CGRect(x: 0, y: 0, width: 38, height: 44)
+        icon.widthAnchor.constraint(equalToConstant: 38).isActive = true
         return icon
     }
 
