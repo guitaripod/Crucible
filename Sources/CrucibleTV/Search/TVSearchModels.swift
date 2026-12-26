@@ -1,11 +1,13 @@
 import CrucibleCore
 
 enum TVSearchSection: Hashable {
-    case scopes, recent, browse, recentlyAdded, topResult, movies, shows, episodes, elsewhere
+    case scopes, recent, browse, recentlyAdded, looking, topResult, found, similar, movies, shows, episodes, elsewhere
 
     var title: String? {
         switch self {
-        case .scopes, .topResult: return nil
+        case .scopes, .topResult, .looking: return nil
+        case .found: return SearchSection.found.title
+        case .similar: return SearchSection.similar.title
         case .recent: return String(localized: "Recent Searches")
         case .browse: return String(localized: "Browse Genres")
         case .recentlyAdded: return String(localized: "Recently Added")
@@ -28,18 +30,22 @@ enum TVSearchItem: Hashable {
     case show(PlexMetadata)
     case episode(PlexMetadata)
     case elsewhere(SeerrSearchHit)
+    case looking
+    case found(FoundTitle)
+    case similar(PlexMetadata)
 
     var metadata: PlexMetadata? {
         switch self {
-        case .scope, .recent, .clearRecents, .genre, .elsewhere: return nil
-        case .recentlyAdded(let item), .top(let item), .movie(let item), .show(let item), .episode(let item): return item
+        case .scope, .recent, .clearRecents, .genre, .elsewhere, .looking: return nil
+        case .found(let title): return title.item
+        case .recentlyAdded(let item), .top(let item), .movie(let item), .show(let item), .episode(let item), .similar(let item): return item
         }
     }
 
     var isSearchResult: Bool {
         switch self {
-        case .top, .movie, .show, .episode, .elsewhere: return true
-        case .scope, .recent, .clearRecents, .genre, .recentlyAdded: return false
+        case .top, .movie, .show, .episode, .elsewhere, .found, .similar: return true
+        case .scope, .recent, .clearRecents, .genre, .recentlyAdded, .looking: return false
         }
     }
 }

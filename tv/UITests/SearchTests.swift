@@ -335,6 +335,49 @@ final class SearchTests: TVTestCase {
         XCTAssertFalse(app.buttons["Try Again"].exists)
     }
 
+    func testADescribedSceneIsFoundAndPlaysFromThere() {
+        let app = launchSearch(extraEnvironment: ["CRUCIBLE_FIND": "ok", "CRUCIBLE_FIND_DELAY_MS": "5000"])
+        type("hair catches fire at chrismas party", in: app)
+        XCTAssertTrue(app.staticTexts["Working out what you mean…"].waitForExistence(timeout: 10), "nothing says the words are being worked out")
+        TVTest.capture("01-looking", in: self)
+        let scene = app.buttons["search.top.scene"]
+        XCTAssertTrue(scene.waitForExistence(timeout: 20), "the described scene never came")
+        XCTAssertTrue(scene.label.contains("9:25"), scene.label)
+        TVTest.settle(1)
+        TVTest.capture("02-found", in: self)
+        TVTest.remote.press(.down)
+        TVTest.settle(0.5)
+        TVTest.remote.press(.down)
+        TVTest.settle(1)
+        XCTAssertTrue(waitForFocus(of: app.buttons["search.top.play"]), "Down twice from the keyboard lands on Play")
+        TVTest.remote.press(.down)
+        TVTest.settle(1)
+        TVTest.capture("03-guesses", in: self)
+        TVTest.remote.press(.down)
+        TVTest.settle(1)
+        TVTest.capture("04-similar", in: self)
+        XCTAssertTrue(app.staticTexts["More Like This"].exists)
+        TVTest.remote.press(.up)
+        TVTest.settle(0.5)
+        TVTest.remote.press(.up)
+        TVTest.settle(0.5)
+        TVTest.remote.press(.right)
+        XCTAssertTrue(waitForFocus(of: scene), "Right of Play is the scene")
+        TVTest.capture("05-scene-focused", in: self)
+        TVTest.remote.press(.select)
+        XCTAssertTrue(scene.waitForNonExistence(timeout: 20), "the scene never opened the player")
+        TVTest.settle(4)
+        TVTest.capture("06-playing", in: self)
+    }
+
+    func testATitleTheServerDoesNotHaveIsNamed() {
+        let app = launchSearch(extraEnvironment: ["CRUCIBLE_FIND": "missing"])
+        type("dream inside a dream", in: app)
+        XCTAssertTrue(app.staticTexts["That sounds like Inception (2010)"].waitForExistence(timeout: 20), "the missing title was never named")
+        TVTest.settle(1)
+        TVTest.capture("01-missing", in: self)
+    }
+
     private func launchSearch(
         mock: [String: String] = [:],
         extraEnvironment: [String: String] = [:],

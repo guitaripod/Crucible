@@ -8,10 +8,30 @@ import UIKit
 final class TVSearchTopResultView: UIView {
     private static let posterSize = CGSize(width: 200, height: 300)
 
+    /// Taller than the poster for a title found from a description, whose reason can take two lines.
+    static func height(for found: FoundTitle?) -> CGFloat {
+        found?.reason == nil ? posterSize.height : 360
+    }
+
     private let playButton: UIButton?
     private let openButton: UIButton
+    private let sceneButton: UIButton?
 
-    init(card: TVCardItem, playTitle: String?, openTitle: String, onPlay: @escaping @MainActor () -> Void, onOpen: @escaping @MainActor () -> Void) {
+    /// `found` is why this is the title the viewer described and where its scene begins, when Crucible Server found it.
+    init(
+        card: TVCardItem,
+        found: FoundTitle?,
+        playTitle: String?,
+        openTitle: String,
+        onPlay: @escaping @MainActor () -> Void,
+        onPlayScene: @escaping @MainActor (Double) -> Void,
+        onOpen: @escaping @MainActor () -> Void
+    ) {
+        sceneButton = found?.sceneStart.map { start in
+            let button = TVButton.make(.glass, title: SearchCopy.playScene(at: start), symbol: "text.bubble") { onPlayScene(start) }
+            button.accessibilityIdentifier = "search.top.scene"
+            return button
+        }
         playButton = playTitle.map { title in
             let button = TVButton.make(.primary, title: title, symbol: "play.fill", action: onPlay)
             button.accessibilityLabel = String(localized: "\(title) \(card.title)")
@@ -22,7 +42,7 @@ final class TVSearchTopResultView: UIView {
         super.init(frame: .zero)
         openButton.accessibilityLabel = String(localized: "\(openTitle), \(card.title)")
         openButton.accessibilityIdentifier = "search.top.open"
-        buildHierarchy(card: card)
+        buildHierarchy(card: card, reason: found?.reason)
     }
 
     @available(*, unavailable)
@@ -32,7 +52,7 @@ final class TVSearchTopResultView: UIView {
         [playButton ?? openButton]
     }
 
-    private func buildHierarchy(card: TVCardItem) {
+    private func buildHierarchy(card: TVCardItem, reason: String?) {
         let artwork = TVArtworkView(kind: .poster, nominalSize: Self.posterSize, placeholderSymbol: card.placeholderSymbol)
         artwork.setArtwork(path: card.artworkPath, placeholderSymbol: card.placeholderSymbol)
         artwork.translatesAutoresizingMaskIntoConstraints = false
@@ -43,21 +63,29 @@ final class TVSearchTopResultView: UIView {
         eyebrow.textColor = Theme.Color.accentText
         let title = UILabel()
         title.attributedText = .highlighting(card.title, query: card.highlight, font: TVFont.screenTitle, color: Theme.Color.label)
-        title.numberOfLines = 2
+        title.numberOfLines = reason == nil ? 2 : 1
         let meta = UILabel()
         meta.text = card.subtitle
         meta.font = TVFont.screenSummary
         meta.textColor = Theme.Color.labelSecondary
 
-        let buttons = UIStackView(arrangedSubviews: [playButton, openButton].compactMap { $0 })
+        let why = UILabel()
+        why.text = reason
+        why.isHidden = reason == nil
+        why.font = TVFont.screenDetail
+        why.textColor = Theme.Color.label
+        why.numberOfLines = 2
+
+        let buttons = UIStackView(arrangedSubviews: [playButton, sceneButton, openButton].compactMap { $0 })
         buttons.axis = .horizontal
         buttons.spacing = Theme.Space.m
 
-        let text = UIStackView(arrangedSubviews: [eyebrow, title, meta, buttons])
+        let text = UIStackView(arrangedSubviews: [eyebrow, title, meta, why, buttons])
         text.axis = .vertical
         text.alignment = .leading
         text.spacing = Theme.Space.xs
-        text.setCustomSpacing(Theme.Space.m, after: meta)
+        text.setCustomSpacing(reason == nil ? Theme.Space.m : Theme.Space.xs, after: meta)
+        text.setCustomSpacing(Theme.Space.m, after: why)
         text.translatesAutoresizingMaskIntoConstraints = false
 
         addSubview(artwork)
@@ -69,7 +97,7 @@ final class TVSearchTopResultView: UIView {
             artwork.heightAnchor.constraint(equalToConstant: Self.posterSize.height),
             text.leadingAnchor.constraint(equalTo: artwork.trailingAnchor, constant: TVMetrics.gutter),
             text.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor),
-            text.centerYAnchor.constraint(equalTo: artwork.centerYAnchor),
+            reason == nil ? text.centerYAnchor.constraint(equalTo: artwork.centerYAnchor) : text.topAnchor.constraint(equalTo: topAnchor),
         ])
     }
 }

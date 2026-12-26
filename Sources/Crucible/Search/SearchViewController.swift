@@ -18,6 +18,8 @@ final class SearchViewController: UICollectionViewController, UISearchResultsUpd
         self?.activateSearchField()
     }
     private let session: SearchSession
+    /// Why the top result is what the viewer described, while Crucible Server is what found it.
+    private var topFound: FoundTitle?
     private var downloadObserver: UUID?
     private var serverState: ServerStateFollower?
     private var playerCoordinator: PlayerCoordinator?
@@ -148,7 +150,9 @@ final class SearchViewController: UICollectionViewController, UISearchResultsUpd
         case .recent: layoutSection = chipsSection(environment)
         case .browse: layoutSection = browseSection(environment)
         case .topResult: layoutSection = topResultSection(environment)
-        case .episodes: layoutSection = episodesSection(environment)
+        case .looking: layoutSection = topResultSection(environment, height: 40)
+        case .episodes, .found: layoutSection = episodesSection(environment)
+        case .similar: layoutSection = similarSection(environment)
         case .recentlyAdded: layoutSection = posterSection(environment: environment, forceGrid: false)
         case .movies, .shows: layoutSection = posterSection(environment: environment, forceGrid: scope != .all)
         case .elsewhere: layoutSection = posterSection(environment: environment, forceGrid: false)
@@ -190,8 +194,17 @@ final class SearchViewController: UICollectionViewController, UISearchResultsUpd
         return section
     }
 
-    private func topResultSection(_ environment: NSCollectionLayoutEnvironment) -> NSCollectionLayoutSection {
-        let size = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .estimated(138))
+    /// Titles of any kind as landscape cards, so episodes of one show stand apart by their stills.
+    private func similarSection(_ environment: NSCollectionLayoutEnvironment) -> NSCollectionLayoutSection {
+        let room = Theme.Room(environment)
+        let isAccessibilitySize = environment.traitCollection.preferredContentSizeCategory >= .accessibilityExtraExtraLarge
+        let available = environment.container.effectiveContentSize.width - room.gutter * 2
+        let width = Theme.railWidth(preferred: room.landscapeCardWidth, minimum: 150, available: available, gap: Theme.Space.s)
+        return Theme.railSection(width: width, estimatedHeight: width * 9 / 16 + 52, columns: isAccessibilitySize ? 1 : nil, gutter: room.gutter)
+    }
+
+    private func topResultSection(_ environment: NSCollectionLayoutEnvironment, height: CGFloat = 138) -> NSCollectionLayoutSection {
+        let size = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .estimated(height))
         let item = NSCollectionLayoutItem(layoutSize: size)
         let section = NSCollectionLayoutSection(group: .vertical(layoutSize: size, subitems: [item]))
         var insets = Theme.sideInsets(environment, maxWidth: Theme.readableWidth)
@@ -273,6 +286,28 @@ final class SearchViewController: UICollectionViewController, UISearchResultsUpd
             SearchCellEffects.installPressEffect(on: cell)
         }
 
+        let lookingReg = UICollectionView.CellRegistration<UICollectionViewCell, SearchItem> { cell, _, _ in
+            cell.contentConfiguration = SearchLookingConfiguration()
+        }
+        let foundReg = UICollectionView.CellRegistration<UICollectionViewCell, FoundTitle> { cell, _, found in
+            let card = HomeCardModel(item: found.item, bucket: .continueWatching, layout: .landscape)
+            var config = SearchEpisodeConfiguration()
+            config.thumbPath = card.imagePath
+            config.title = card.title
+            config.subtitle = SearchFormat.foundSubtitle(found.item)
+            config.progress = card.progress
+            config.reason = found.reason
+            cell.contentConfiguration = config
+            SearchCellEffects.installPressEffect(on: cell)
+        }
+        let similarReg = UICollectionView.CellRegistration<UICollectionViewCell, PlexMetadata> { cell, _, item in
+            var config = HomeMediaActions.landscapeConfiguration(for: item)
+            config.subtitle = SearchFormat.foundSubtitle(item)
+            if item.mediaType == "show" { config.trailingText = nil }
+            cell.contentConfiguration = config
+            SearchCellEffects.installPressEffect(on: cell)
+        }
+
         dataSource = DataSource(collectionView: collectionView) { cv, indexPath, item in
             switch item {
             case .recent(let title):
@@ -285,6 +320,12 @@ final class SearchViewController: UICollectionViewController, UISearchResultsUpd
                 return cv.dequeueConfiguredReusableCell(using: topReg, for: indexPath, item: metadata)
             case .episode(let metadata):
                 return cv.dequeueConfiguredReusableCell(using: episodeReg, for: indexPath, item: metadata)
+            case .looking:
+                return cv.dequeueConfiguredReusableCell(using: lookingReg, for: indexPath, item: item)
+            case .found(let found):
+                return cv.dequeueConfiguredReusableCell(using: foundReg, for: indexPath, item: found)
+            case .similar(let metadata):
+                return cv.dequeueConfiguredReusableCell(using: similarReg, for: indexPath, item: metadata)
             case .elsewhere(let hit):
                 return cv.dequeueConfiguredReusableCell(using: elsewhereReg, for: indexPath, item: hit)
             }
@@ -311,13 +352,22 @@ final class SearchViewController: UICollectionViewController, UISearchResultsUpd
         config.posterPath = model.posterPath
         config.title = model.title
         config.meta = model.meta
-        config.query = session.resultsQuery
+        let found = topFound?.item.id == item.id ? topFound : nil
+        config.query = found == nil ? session.resultsQuery : nil
+        config.reason = found?.reason
+        config.sceneStart = found?.sceneStart
         config.canPlay = model.canPlay
         config.placeholderIcon = model.placeholderIcon
         config.downloadState = SearchDownloadState(item: item)
         config.onPlay = { [weak self] in
             Haptics.light()
             self?.quickPlay(item)
+        }
+        config.onPlayScene = { [weak self] in
+            guard let self, let start = found?.sceneStart else { return }
+            Haptics.light()
+            session.rememberCurrentQuery()
+            Theme.playTitle(api: api, item: item, from: self, resumePosition: start) { [weak self] in self?.playerCoordinator = $0 }
         }
         config.onDownload = {
             Haptics.medium()
@@ -350,6 +400,10 @@ final class SearchViewController: UICollectionViewController, UISearchResultsUpd
         case .loading:
             cancelTourSearch()
             showLoading()
+        case .looking:
+            cancelTourSearch()
+            showLoading(SearchCopy.looking)
+        case .missing(_, let title): renderMissing(title)
         case .results(_, let parts): renderResults(parts)
         case .empty(let query, let scope): renderEmpty(query: query, scope: scope)
         case .failed(let query, let message):
@@ -411,9 +465,11 @@ final class SearchViewController: UICollectionViewController, UISearchResultsUpd
         session.update(query: searchController.searchBar.text, scope: scope)
     }
 
-    private func showLoading() {
+    private func showLoading(_ text: String? = nil) {
         dataSource.apply(Snapshot(), animatingDifferences: false)
-        contentUnavailableConfiguration = UIContentUnavailableConfiguration.loading()
+        var config = UIContentUnavailableConfiguration.loading()
+        if let text { config.text = text }
+        contentUnavailableConfiguration = config
     }
 
     private func showFailure(message: String, query: String) {
@@ -435,10 +491,23 @@ final class SearchViewController: UICollectionViewController, UISearchResultsUpd
     }
 
     private func renderResults(_ parts: SearchResults.Parts) {
+        topFound = parts.topFound
         var snapshot = Snapshot()
+        if parts.isLooking {
+            snapshot.appendSections([.looking])
+            snapshot.appendItems([.looking], toSection: .looking)
+        }
         if let top = parts.top {
             snapshot.appendSections([.topResult])
             snapshot.appendItems([.top(top)], toSection: .topResult)
+        }
+        if !parts.found.isEmpty {
+            snapshot.appendSections([.found])
+            snapshot.appendItems(parts.found.map { .found($0) }, toSection: .found)
+        }
+        if !parts.similar.isEmpty {
+            snapshot.appendSections([.similar])
+            snapshot.appendItems(parts.similar.map { .similar($0) }, toSection: .similar)
         }
         if !parts.movies.isEmpty {
             snapshot.appendSections([.movies])
@@ -492,6 +561,16 @@ final class SearchViewController: UICollectionViewController, UISearchResultsUpd
         DemoTour.shared.record(.search)
     }
 
+    /// What the viewer described is known and is not on the server.
+    private func renderMissing(_ title: MissingTitle) {
+        renderResults(.empty)
+        var config = UIContentUnavailableConfiguration.empty()
+        config.image = UIImage(systemName: title.isShow ? "tv" : "film")
+        config.text = SearchCopy.missingTitle(title)
+        config.secondaryText = SearchCopy.missingMessage
+        contentUnavailableConfiguration = config
+    }
+
     private func renderEmpty(query: String, scope: SearchScope) {
         renderResults(.empty)
         var config = UIContentUnavailableConfiguration.search()
@@ -512,7 +591,12 @@ final class SearchViewController: UICollectionViewController, UISearchResultsUpd
             navigationController?.pushViewController(GenreBrowseViewController(api: api, genre: genre), animated: true)
         case .recentlyAdded(let metadata):
             open(metadata)
-        case .top(let metadata), .movie(let metadata), .show(let metadata), .episode(let metadata):
+        case .looking:
+            break
+        case .found(let found):
+            session.rememberCurrentQuery()
+            open(found.item)
+        case .top(let metadata), .movie(let metadata), .show(let metadata), .episode(let metadata), .similar(let metadata):
             session.rememberCurrentQuery()
             open(metadata)
         case .elsewhere(let hit):

@@ -21,6 +21,8 @@ hosted model.
   Wi-Fi only by default, and full offline playback with skips and resume.
 - **Browse**: a Resume hero, Continue Watching, Up Next, collections, playlists, watchlist, cast filmographies,
   trailers, subtitle search and what your server is missing.
+- **Search in your own words**: with Crucible Server paired, "Meredith's hair catches fire at the Christmas party" finds the
+  episode, says why, plays it from the scene and shows more like it, on iPhone, iPad, Mac, Apple TV and Linux.
 - **Live TV** (beta): one guide for Plex's free channels, the tuner on your Plex server (with recordings), and channel
   playlists you add (M3U with their XMLTV guides, duplicates merged), with search, favourites and channel up and down;
   a bare MPEG transport stream plays through an on-device relay on Apple and straight through mpv on Linux, where

@@ -67,13 +67,19 @@ struct TopResultConfiguration: UIContentConfiguration, Hashable {
     var canPlay: Bool = false
     var downloadState: SearchDownloadState = .hidden
     var placeholderIcon: String = "film"
+    /// Why this is the title the viewer described.
+    var reason: String?
+    /// Seconds into the video where the scene they described begins.
+    var sceneStart: Double?
     var onPlay: (() -> Void)?
+    var onPlayScene: (() -> Void)?
     var onDownload: (() -> Void)?
     var downloadMenu: UIMenu?
 
     static func == (lhs: TopResultConfiguration, rhs: TopResultConfiguration) -> Bool {
         lhs.posterPath == rhs.posterPath && lhs.title == rhs.title && lhs.meta == rhs.meta
             && lhs.query == rhs.query && lhs.canPlay == rhs.canPlay && lhs.downloadState == rhs.downloadState
+            && lhs.reason == rhs.reason && lhs.sceneStart == rhs.sceneStart
     }
 
     func hash(into hasher: inout Hasher) {
@@ -83,6 +89,8 @@ struct TopResultConfiguration: UIContentConfiguration, Hashable {
         hasher.combine(query)
         hasher.combine(canPlay)
         hasher.combine(downloadState)
+        hasher.combine(reason)
+        hasher.combine(sceneStart)
     }
 
     func makeContentView() -> UIView & UIContentView {
@@ -104,12 +112,16 @@ final class TopResultContentView: UIView, UIContentView {
     private let captionLabel = UILabel()
     private let titleLabel = UILabel()
     private let metaLabel = UILabel()
+    private let reasonLabel = UILabel()
+    private let sceneButton = PaddedHitButton()
+    private let sceneRow = UIStackView()
     private let playButton = PaddedHitButton()
     private let downloadButton = PaddedHitButton()
     private let buttonRow = UIStackView()
     private var imageTask: Task<Void, Never>?
     private var currentPosterPath: String? = "__unset__"
     private var onPlay: (() -> Void)?
+    private var onPlayScene: (() -> Void)?
     private var onDownload: (() -> Void)?
 
     init(configuration: TopResultConfiguration) {
@@ -165,7 +177,13 @@ final class TopResultContentView: UIView, UIContentView {
         metaLabel.adjustsFontForContentSizeCategory = true
         metaLabel.numberOfLines = 2
 
+        reasonLabel.font = Theme.Font.subheadline
+        reasonLabel.textColor = Theme.Color.label
+        reasonLabel.adjustsFontForContentSizeCategory = true
+        reasonLabel.numberOfLines = 0
+
         configurePlayButton()
+        configureSceneButton()
         configureDownloadButton()
 
         buttonRow.axis = .horizontal
@@ -173,23 +191,25 @@ final class TopResultContentView: UIView, UIContentView {
         buttonRow.alignment = .center
         buttonRow.addArrangedSubview(playButton)
         buttonRow.addArrangedSubview(downloadButton)
-        let rowSpacer = UIView()
-        rowSpacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        buttonRow.addArrangedSubview(rowSpacer)
+        buttonRow.addArrangedSubview(Self.makeRowSpacer())
+        sceneRow.addArrangedSubview(sceneButton)
+        sceneRow.addArrangedSubview(Self.makeRowSpacer())
 
         let spacer = UIView()
         spacer.setContentHuggingPriority(.defaultLow, for: .vertical)
         spacer.heightAnchor.constraint(greaterThanOrEqualToConstant: Theme.Space.xs).isActive = true
 
-        let textStack = UIStackView(arrangedSubviews: [captionLabel, titleLabel, metaLabel, spacer, buttonRow])
+        let textStack = UIStackView(arrangedSubviews: [captionLabel, titleLabel, metaLabel, reasonLabel, spacer, sceneRow, buttonRow])
         textStack.axis = .vertical
         textStack.spacing = 2
         textStack.setCustomSpacing(Theme.Space.xs, after: metaLabel)
+        textStack.setCustomSpacing(Theme.Space.xs, after: reasonLabel)
+        textStack.setCustomSpacing(Theme.Space.xs, after: sceneRow)
 
         let mainStack = UIStackView(arrangedSubviews: [posterView, textStack])
         mainStack.axis = .horizontal
         mainStack.spacing = 14
-        mainStack.alignment = .fill
+        mainStack.alignment = .top
         mainStack.translatesAutoresizingMaskIntoConstraints = false
         card.addSubview(mainStack)
 
@@ -205,6 +225,7 @@ final class TopResultContentView: UIView, UIContentView {
             mainStack.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -Theme.Space.s),
             mainStack.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -Theme.Space.s),
 
+            textStack.heightAnchor.constraint(greaterThanOrEqualTo: posterView.heightAnchor),
             posterView.widthAnchor.constraint(equalToConstant: 76),
             posterHeight,
             posterView.centerXAnchor.constraint(equalTo: placeholderView.centerXAnchor),
@@ -215,6 +236,14 @@ final class TopResultContentView: UIView, UIContentView {
 
         isAccessibilityElement = true
         accessibilityTraits = .button
+    }
+
+    /// Takes the room a row's buttons leave, so they keep their own width at the leading edge.
+    private static func makeRowSpacer() -> UIView {
+        let spacer = UIView()
+        spacer.setContentHuggingPriority(.fittingSizeLevel, for: .horizontal)
+        spacer.setContentCompressionResistancePriority(.fittingSizeLevel, for: .horizontal)
+        return spacer
     }
 
     private func configurePlayButton() {
@@ -233,6 +262,22 @@ final class TopResultContentView: UIView, UIContentView {
         playButton.addAction(UIAction { [weak self] _ in self?.onPlay?() }, for: .primaryActionTriggered)
     }
 
+    private func configureSceneButton() {
+        var config = ThemeButton.glassConfiguration(title: " ", symbol: "text.bubble")
+        config.contentInsets = NSDirectionalEdgeInsets(top: 9, leading: 12, bottom: 9, trailing: 12)
+        config.imagePadding = 6
+        config.titleLineBreakMode = .byTruncatingTail
+        config.image = UIImage(systemName: "text.bubble", withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold))
+        config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
+            var outgoing = incoming
+            outgoing.font = Theme.Font.scaled(.subheadline, 15, .semibold, maximum: 22)
+            return outgoing
+        }
+        sceneButton.configuration = config
+        sceneButton.setContentHuggingPriority(.required, for: .horizontal)
+        sceneButton.addAction(UIAction { [weak self] _ in self?.onPlayScene?() }, for: .primaryActionTriggered)
+    }
+
     private func configureDownloadButton() {
         var config = ThemeButton.glassConfiguration(symbol: SearchDownloadState.idle.symbol)
         config.contentInsets = NSDirectionalEdgeInsets(top: 9, leading: 9, bottom: 9, trailing: 9)
@@ -249,12 +294,17 @@ final class TopResultContentView: UIView, UIContentView {
     private func apply() {
         guard let config = configuration as? TopResultConfiguration else { return }
         onPlay = config.onPlay
+        onPlayScene = config.onPlayScene
         onDownload = config.onDownload
 
         titleLabel.attributedText = SearchHighlight.attributed(
             config.title, query: config.query, font: Theme.Font.title3, color: Theme.Color.label
         )
         metaLabel.text = config.meta
+        reasonLabel.text = config.reason
+        reasonLabel.isHidden = config.reason == nil
+        sceneButton.configuration?.title = config.sceneStart.map(SearchCopy.playScene(at:))
+        sceneRow.isHidden = config.sceneStart == nil
 
         playButton.isHidden = !config.canPlay
         let showsDownload = config.downloadState != .hidden
@@ -279,8 +329,14 @@ final class TopResultContentView: UIView, UIContentView {
     }
 
     private func updateAccessibility(for config: TopResultConfiguration) {
-        accessibilityLabel = String(localized: "Top result, \(config.title), \(config.meta)")
+        accessibilityLabel = [String(localized: "Top result, \(config.title), \(config.meta)"), config.reason].compactMap { $0 }.joined(separator: ", ")
         var actions = [UIAccessibilityCustomAction]()
+        if let start = config.sceneStart {
+            actions.append(UIAccessibilityCustomAction(name: SearchCopy.playScene(at: start)) { [weak self] _ in
+                self?.onPlayScene?()
+                return true
+            })
+        }
         if config.canPlay {
             actions.append(UIAccessibilityCustomAction(name: String(localized: "Play")) { [weak self] _ in
                 self?.onPlay?()
@@ -319,6 +375,8 @@ struct SearchEpisodeConfiguration: UIContentConfiguration, Hashable {
     var subtitle: String = ""
     var query: String?
     var progress: Double?
+    /// Why this may be the title the viewer described.
+    var reason: String?
 
     func makeContentView() -> UIView & UIContentView {
         SearchEpisodeContentView(configuration: self)
@@ -339,6 +397,7 @@ final class SearchEpisodeContentView: UIView, UIContentView {
     private let progressBar = ProgressBar()
     private let titleLabel = UILabel()
     private let subtitleLabel = UILabel()
+    private let reasonLabel = UILabel()
     private var imageTask: Task<Void, Never>?
     private var currentThumbPath: String? = "__unset__"
 
@@ -378,7 +437,12 @@ final class SearchEpisodeContentView: UIView, UIContentView {
         subtitleLabel.numberOfLines = 2
         subtitleLabel.adjustsFontForContentSizeCategory = true
 
-        let textStack = UIStackView(arrangedSubviews: [titleLabel, subtitleLabel])
+        reasonLabel.font = Theme.Font.footnote
+        reasonLabel.textColor = Theme.Color.label
+        reasonLabel.numberOfLines = 3
+        reasonLabel.adjustsFontForContentSizeCategory = true
+
+        let textStack = UIStackView(arrangedSubviews: [titleLabel, subtitleLabel, reasonLabel])
         textStack.axis = .vertical
         textStack.spacing = 1
 
@@ -420,12 +484,14 @@ final class SearchEpisodeContentView: UIView, UIContentView {
             config.subtitle, query: config.query, font: Theme.Font.footnote, color: Theme.Color.labelSecondary
         )
         subtitleLabel.isHidden = config.subtitle.isEmpty
+        reasonLabel.text = config.reason
+        reasonLabel.isHidden = config.reason == nil
 
         let hasProgress = (config.progress ?? 0) > 0
         progressBar.isHidden = !hasProgress
         if let progress = config.progress, hasProgress { progressBar.progress = progress }
 
-        accessibilityLabel = [config.title, config.subtitle].filter { !$0.isEmpty }.joined(separator: ", ")
+        accessibilityLabel = [config.title, config.subtitle, config.reason ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
         loadThumb(for: config)
     }
 
@@ -443,6 +509,57 @@ final class SearchEpisodeContentView: UIView, UIContentView {
             self.placeholderView.isHidden = true
         }
     }
+}
+
+/// The line that stands above the results while Crucible Server works out what the words mean.
+struct SearchLookingConfiguration: UIContentConfiguration, Hashable {
+    func makeContentView() -> UIView & UIContentView {
+        SearchLookingContentView(configuration: self)
+    }
+
+    func updated(for state: UIConfigurationState) -> SearchLookingConfiguration {
+        self
+    }
+}
+
+final class SearchLookingContentView: UIView, UIContentView {
+    var configuration: UIContentConfiguration {
+        didSet { spinner.startAnimating() }
+    }
+
+    private let spinner = UIActivityIndicatorView(style: .medium)
+
+    init(configuration: SearchLookingConfiguration) {
+        self.configuration = configuration
+        super.init(frame: .zero)
+        preferContentHeight()
+        let label = UILabel()
+        label.text = SearchCopy.looking
+        label.font = Theme.Font.subheadline
+        label.textColor = Theme.Color.labelSecondary
+        label.adjustsFontForContentSizeCategory = true
+        label.numberOfLines = 2
+        spinner.color = Theme.Color.labelSecondary
+        spinner.setContentHuggingPriority(.required, for: .horizontal)
+        spinner.startAnimating()
+        let row = UIStackView(arrangedSubviews: [spinner, label])
+        row.spacing = Theme.Space.s
+        row.alignment = .center
+        row.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(row)
+        NSLayoutConstraint.activate([
+            row.topAnchor.constraint(equalTo: topAnchor, constant: Theme.Space.xs),
+            row.leadingAnchor.constraint(equalTo: leadingAnchor),
+            row.trailingAnchor.constraint(equalTo: trailingAnchor),
+            row.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Theme.Space.xs),
+        ])
+        isAccessibilityElement = true
+        accessibilityLabel = SearchCopy.looking
+        accessibilityTraits = [.staticText, .updatesFrequently]
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
 }
 
 struct SearchGenreConfiguration: UIContentConfiguration, Hashable {

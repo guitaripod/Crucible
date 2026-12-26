@@ -38,6 +38,21 @@ enum TVSearchCards {
         )
     }
 
+    /// A landscape card for a title Crucible Server found or one like it: an episode by its still, a movie or show by its art.
+    static func landscape(_ item: PlexMetadata, reason: String? = nil, watchedOverride: Bool? = nil) -> TVCardItem {
+        let model = HomeCardModel(item: item, bucket: .continueWatching, layout: .landscape)
+        return TVCardItem(
+            id: item.id,
+            artworkPath: model.imagePath,
+            title: model.title,
+            subtitle: SearchFormat.foundSubtitle(item),
+            progress: watchedOverride == true ? nil : model.progress,
+            isWatched: isPlayable(item) && (watchedOverride ?? item.isWatched),
+            placeholderSymbol: model.usesSeriesPlaceholder ? "tv" : "film",
+            accessibilityHint: [reason, opensDetails].compactMap { $0 }.joined(separator: " ")
+        )
+    }
+
     /// The top result's poster, type line and highlighted title, as the design system's card data.
     static func topResult(_ item: PlexMetadata, query: String?) -> TVCardItem {
         let model = SearchTopResultModel(item: item)

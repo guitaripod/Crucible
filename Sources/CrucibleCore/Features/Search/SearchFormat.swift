@@ -11,6 +11,11 @@ package enum SearchFormat {
         [episodeCode(item), item.visibleTitle].compactMap { $0 }.joined(separator: " · ")
     }
 
+    /// The line under a found title: which episode it is, or what kind of title and from when.
+    package static func foundSubtitle(_ item: PlexMetadata) -> String {
+        item.mediaType == "episode" ? episodeSubtitle(item) : typeLine(for: item)
+    }
+
     package static func typeLine(for item: PlexMetadata) -> String {
         var parts = [String]()
         switch item.mediaType {

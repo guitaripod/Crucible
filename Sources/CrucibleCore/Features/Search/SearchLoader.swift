@@ -9,14 +9,17 @@ package struct SearchLoader: Sendable {
 
     private let fetch: Fetch
     private let excludedLibraries: @Sendable () -> Set<Int>
+    private let finder: SearchFinder?
 
     package init(api: APIClient) {
+        finder = .current
         fetch = { try await api.requestContainer($0) }
         excludedLibraries = { LibraryVisibility.excluded }
     }
 
     /// `excludedLibraries` are the libraries whose titles search leaves out, as `LibraryVisibility` keeps them in the app.
-    package init(fetch: @escaping Fetch, excludedLibraries: @escaping @Sendable () -> Set<Int> = { [] }) {
+    package init(fetch: @escaping Fetch, excludedLibraries: @escaping @Sendable () -> Set<Int> = { [] }, finder: SearchFinder? = nil) {
+        self.finder = finder
         self.fetch = fetch
         self.excludedLibraries = excludedLibraries
     }
@@ -24,6 +27,29 @@ package struct SearchLoader: Sendable {
     package func search(query: String) async throws -> SearchResults {
         let container = try await fetch(.search(query: query))
         return SearchResults(hubs: container.Hub ?? [], excluding: excludedLibraries())
+    }
+
+    /// Whether something can find titles from a description now.
+    package func canFind() async -> Bool {
+        await finder?.isAvailable() ?? false
+    }
+
+    /// What `query` describes, with the titles as Plex has them.
+    package func find(query: String) async throws -> SearchFound {
+        guard let finder else { return SearchFound() }
+        let answer = try await finder.find(query, excludedLibraries())
+        return SearchFound(answer, items: try await items(ratingKeys: answer.matches.map(\.ratingKey) + answer.similar.map(\.ratingKey)))
+    }
+
+    /// `found` with what Plex says of its titles now, or as it was when Plex does not answer.
+    package func refreshed(_ found: SearchFound) async -> SearchFound {
+        guard let items = try? await items(ratingKeys: found.ratingKeys) else { return found }
+        return found.refreshed(with: items)
+    }
+
+    private func items(ratingKeys: [String]) async throws -> [PlexMetadata] {
+        guard !ratingKeys.isEmpty else { return [] }
+        return LibraryVisibility.shown(try await fetch(.items(ratingKeys: ratingKeys)).Metadata ?? [], excluding: excludedLibraries())
     }
 
     package func genres() async -> [SearchGenre] {

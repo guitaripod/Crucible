@@ -28,20 +28,27 @@ package enum SearchItem: Hashable, Sendable {
     case movie(PlexMetadata)
     case show(PlexMetadata)
     case episode(PlexMetadata)
+    /// Shown while Crucible Server works out what a description means.
+    case looking
+    /// Another title the description may mean, with why.
+    case found(FoundTitle)
+    /// A title like the one found.
+    case similar(PlexMetadata)
     /// A title only Seerr found, to request.
     case elsewhere(SeerrSearchHit)
 
     package var metadata: PlexMetadata? {
         switch self {
-        case .recent, .genre, .elsewhere: return nil
-        case .recentlyAdded(let m), .top(let m), .movie(let m), .show(let m), .episode(let m): return m
+        case .recent, .genre, .elsewhere, .looking: return nil
+        case .found(let title): return title.item
+        case .recentlyAdded(let m), .top(let m), .movie(let m), .show(let m), .episode(let m), .similar(let m): return m
         }
     }
 
     package var isSearchResult: Bool {
         switch self {
-        case .top, .movie, .show, .episode, .elsewhere: return true
-        case .recent, .genre, .recentlyAdded: return false
+        case .top, .movie, .show, .episode, .elsewhere, .found, .similar: return true
+        case .recent, .genre, .recentlyAdded, .looking: return false
         }
     }
 }
@@ -50,6 +57,8 @@ package struct SearchResults: Sendable {
     package let ordered: [PlexMetadata]
     /// What Seerr found that the server does not have, when Seerr is connected.
     package var elsewhere: [SeerrSearchHit] = []
+    /// What Crucible Server made of the words, once it was asked and answered.
+    package var found: SearchFound?
 
     package init(hubs: [PlexHub], excluding excluded: Set<Int> = []) {
         var seen = Set<String>()
@@ -70,6 +79,13 @@ package struct SearchResults: Sendable {
         package let shows: [PlexMetadata]
         package let episodes: [PlexMetadata]
         package var elsewhere: [SeerrSearchHit] = []
+        /// Why the top result is the one described and where its scene begins, when Crucible Server found it.
+        package var topFound: FoundTitle?
+        /// The other titles the description may mean, likeliest first.
+        package var found: [FoundTitle] = []
+        package var similar: [PlexMetadata] = []
+        /// Whether Crucible Server is still working out what the words mean.
+        package var isLooking = false
 
         package var isEmpty: Bool { top == nil && elsewhere.isEmpty }
 
@@ -77,9 +93,14 @@ package struct SearchResults: Sendable {
     }
 
     package func parts(for scope: SearchScope) -> Parts {
-        let visible = ordered.filter { scope.includes($0.mediaType) }
+        let named = ordered.filter { scope.includes($0.mediaType) }
+        let described = (found?.titles ?? []).filter { scope.includes($0.item.mediaType) }
+        let similar = (found?.similar ?? []).filter { scope.includes($0.mediaType) }
+        let top = described.first { $0.isLikely }?.item ?? named.first ?? described.first?.item
+        let shownAbove = Set(described.map(\.item.id) + similar.map(\.id))
+        let visible = named.filter { !shownAbove.contains($0.id) }
         return Parts(
-            top: visible.first,
+            top: top,
             movies: visible.filter { $0.mediaType == "movie" },
             shows: visible.filter { $0.mediaType == "show" },
             episodes: visible.filter { $0.mediaType == "episode" },
@@ -90,8 +111,31 @@ package struct SearchResults: Sendable {
                 case .shows: return hit.kind == .tv
                 case .episodes: return false
                 }
-            }
+            },
+            topFound: described.first { $0.item.id == top?.id },
+            found: described.filter { $0.item.id != top?.id },
+            similar: similar.filter { $0.id != top?.id }
         )
+    }
+
+    private static let shortestDescription = 3
+    private static let fewestDescribingWords = 3
+
+    /// Whether `query` reads as a description or a misspelling rather than a name: nothing was found for it, or it is
+    /// several words and no title found has them all.
+    package func leavesUnanswered(_ query: String) -> Bool {
+        guard query.count >= Self.shortestDescription else { return false }
+        guard !ordered.isEmpty else { return true }
+        let words = Self.plain(query).split { !$0.isLetter && !$0.isNumber }
+        guard words.count >= Self.fewestDescribingWords else { return false }
+        return !ordered.contains { item in
+            let name = Self.plain([item.grandparentTitle, item.title].compactMap { $0 }.joined(separator: " "))
+            return words.allSatisfy { name.contains($0) }
+        }
+    }
+
+    private static func plain(_ text: String) -> String {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).filter { $0 != "'" && $0 != "\u{2019}" }
     }
 }
 
@@ -108,5 +152,9 @@ package enum SearchState: Equatable, Sendable {
     case loading
     case results(query: String, parts: SearchResults.Parts)
     case empty(query: String, scope: SearchScope)
+    /// Nothing was found by name and Crucible Server is working out what the words mean.
+    case looking(query: String)
+    /// Crucible Server knows what the words mean, and it is not on the server.
+    case missing(query: String, title: MissingTitle)
     case failed(query: String, message: String)
 }

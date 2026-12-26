@@ -23,14 +23,16 @@ package enum SearchScope: Int, CaseIterable, Sendable {
 }
 
 package enum SearchSection: Int, Hashable, Sendable {
-    case recent, browse, recentlyAdded, topResult, movies, shows, episodes, elsewhere
+    case recent, browse, recentlyAdded, looking, topResult, found, similar, movies, shows, episodes, elsewhere
 
     package var title: String? {
         switch self {
         case .recent: return String(localized: "Recent")
         case .browse: return String(localized: "Browse")
         case .recentlyAdded: return String(localized: "Recently Added")
-        case .topResult: return nil
+        case .topResult, .looking: return nil
+        case .found: return String(localized: "It Could Also Be", comment: "Search: the heading over other titles that may be the one described")
+        case .similar: return String(localized: "More Like This")
         case .movies: return String(localized: "Movies")
         case .shows: return String(localized: "Shows")
         case .episodes: return String(localized: "Episodes")

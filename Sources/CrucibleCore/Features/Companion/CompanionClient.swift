@@ -295,6 +295,8 @@ package struct CompanionHello: Decodable, Equatable, Sendable {
     package var subtitles: Bool? = nil
     /// Whether the server keeps a person's choices for all of their devices; a server from before 0.15.0 says nothing.
     package var choices: Bool? = nil
+    /// Whether the server finds titles from a description; a server from before 0.17.0 says nothing.
+    package var find: Bool? = nil
     /// Where the server answers now, as `host:port` on its home network and tailnet; a server from before 0.6.4 says
     /// nothing.
     package let addresses: [String]?
@@ -303,7 +305,7 @@ package struct CompanionHello: Decodable, Equatable, Sendable {
     package let awaitingOwner: Bool?
 
     enum CodingKeys: String, CodingKey {
-        case protocolVersion = "protocol", name, version, fingerprint, brain, plexMachineIdentifier, sports, choices, addresses, awaitingOwner
+        case protocolVersion = "protocol", name, version, fingerprint, brain, plexMachineIdentifier, sports, choices, find, addresses, awaitingOwner
     }
 }
 
