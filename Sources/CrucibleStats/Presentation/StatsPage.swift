@@ -202,6 +202,7 @@ package struct StatsPage: Equatable, Sendable {
     }
 
     /// Hero copy: the verdict as eyebrow, estimated hours (or plays while runtimes are unknown) as the big number.
+    /// The hours say they are an estimate only while some of the plays have no known runtime.
     private static func hero(_ snapshot: StatsSnapshot, range: StatsRange, verdict: String, time: StatsTime, now: Date) -> Hero {
         let o = snapshot.overview
         let eyebrow = verdict.isEmpty ? String(localized: "Your viewing") : verdict
@@ -212,7 +213,8 @@ package struct StatsPage: Equatable, Sendable {
         }
         let value = Int(hours.rounded())
         let pct = Int((o.coverage * 100).rounded())
-        return Hero(eyebrow: eyebrow, value: value, unit: value == 1 ? String(localized: "hour") : String(localized: "hours"), detail: String(localized: "watched \(phrase) · estimate, \(pct)% counted"), since: since)
+        let detail = pct >= 100 ? String(localized: "watched \(phrase)") : String(localized: "watched \(phrase) · estimate, \(pct)% counted")
+        return Hero(eyebrow: eyebrow, value: value, unit: value == 1 ? String(localized: "hour") : String(localized: "hours"), detail: detail, since: since)
     }
 
     private static func rangePhrase(_ range: StatsRange, time: StatsTime, now: Date) -> String {

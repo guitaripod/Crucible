@@ -13,6 +13,11 @@ struct StatsPageTests {
         #expect(page.hero.detail == "watched in 2026 · estimate, 83% counted")
     }
 
+    @Test func heroIsNoEstimateOnceEveryPlayIsCounted() {
+        let page = F.page(F.baseSnapshot(overview: F.makeOverview(coverage: 1)))
+        #expect(page.hero.detail == "watched in 2026")
+    }
+
     @Test func heroUsesTheSingularForOneHour() {
         let page = F.page(F.baseSnapshot(overview: F.makeOverview(estHours: 1.2)))
         #expect(page.hero.value == 1)
