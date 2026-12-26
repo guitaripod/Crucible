@@ -201,9 +201,14 @@ final class PlayerCoordinator: NSObject {
                 Self.reportFailure(MidgarSignal.FaultCode.of(error), "Stream resolve failed for ratingKey=\(request.ratingKey): \(error.localizedDescription)")
                 let alert = UIAlertController(title: String(localized: "Playback Error"), message: error.localizedDescription, preferredStyle: .alert)
                 alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .default))
-                viewController.present(alert, animated: true)
+                Self.host(over: viewController).present(alert, animated: true)
             }
         }
+    }
+
+    /// What the player opens over: `viewController`, or its search field while that is in use, which UIKit presents over it.
+    private static func host(over viewController: UIViewController) -> UIViewController {
+        viewController.presentedViewController as? UISearchController ?? viewController
     }
 
     /// Aborts a resolve that has not yet produced a player, so a coordinator replaced
@@ -221,7 +226,7 @@ final class PlayerCoordinator: NSObject {
     /// device and ends it on any stop report the device sends, so the title before, stopped once this one played, would take
     /// this one's stream down with it. A title shown full screen is left alone: this one could not be presented over it anyway.
     private func endOtherPlayback(before viewController: UIViewController) async {
-        guard viewController.presentedViewController == nil, viewController.view.window != nil else { return }
+        guard Self.host(over: viewController).presentedViewController == nil, viewController.view.window != nil else { return }
         for other in [Self.playingCoordinator, MiniPlayerDock.of(viewController)?.active] where other !== self {
             await other?.dismissPlayer()
         }
@@ -230,7 +235,7 @@ final class PlayerCoordinator: NSObject {
     private func startPlayback(from viewController: UIViewController) {
         spinnerView?.removeFromSuperview()
 
-        guard viewController.presentedViewController == nil, viewController.view.window != nil else {
+        guard Self.host(over: viewController).presentedViewController == nil, viewController.view.window != nil else {
             MidgarLog.error("Presentation unavailable for ratingKey=\(request.ratingKey); abandoning playback", category: .playback)
             isPresenting = false
             session.discard()
@@ -267,7 +272,7 @@ final class PlayerCoordinator: NSObject {
             stopDeckClock()
             installMoreButton(on: playerVC)
         }
-        viewController.present(presented, animated: true) {
+        Self.host(over: viewController).present(presented, animated: true) {
             DemoTour.shared.record(.play)
             MidgarSignals.noteScreen("player", feature: true)
         }
