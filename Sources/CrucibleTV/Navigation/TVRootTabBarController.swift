@@ -47,9 +47,10 @@ final class TVRootTabBarController: UITabBarController {
     }
 
     /// You, where Server & Connection says how the Plex server is, wears a badge while the server does not answer or has an
-    /// update waiting; a job at work is not worth one.
+    /// update waiting; a job at work is not worth one. A waiting update is a 1, because Apple TV draws a badge over the tab and
+    /// a word hides You itself.
     private func badgeYou(_ card: PlexServerCard) {
-        let badge = card.needsAttention ? card.badge : nil
+        let badge = card.needsAttention ? (card.isAlarming ? card.badge : "1") : nil
         if #available(tvOS 18.0, *) {
             tab(forIdentifier: Self.youIdentifier)?.badgeValue = badge
         } else {
