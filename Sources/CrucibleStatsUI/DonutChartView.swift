@@ -1,5 +1,6 @@
 import CrucibleDesign
 import CrucibleStats
+import MidgarCore
 import UIKit
 
 /// A ring/donut breakdown chart: proportional stroked arcs around a hole that holds
@@ -192,6 +193,7 @@ package final class DonutChartView: UIView {
             let fraction = Double(segment.value) / totalValue
             let slice = segmentLayers[index]
             let animation = CABasicAnimation(keyPath: "strokeEnd")
+            animation.preferredFrameRateRange = MidgarFrameRate.motion.range()
             animation.fromValue = 0
             animation.toValue = 1
             animation.duration = max(0.06, fraction * Self.sweepDuration)

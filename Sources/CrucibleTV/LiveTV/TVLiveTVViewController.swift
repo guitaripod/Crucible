@@ -133,6 +133,7 @@ final class TVLiveTVViewController: TVScreenViewController {
         betaTag.layer.removeAllAnimations()
         guard !LiveTVPreferences.hasSeenBetaNote, TVMotion.animationsEnabled else { return }
         let pulse = CABasicAnimation(keyPath: "opacity")
+        pulse.preferredFrameRateRange = MidgarFrameRate.ambient.range()
         pulse.fromValue = 1
         pulse.toValue = 0.55
         pulse.duration = 1.2

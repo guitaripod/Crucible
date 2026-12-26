@@ -1,5 +1,6 @@
 import CrucibleCore
 import CrucibleDesign
+import MidgarCore
 import UIKit
 
 /// The single download affordance used by episode rows, detail screens and the Downloads list:
@@ -105,6 +106,7 @@ final class DownloadRingButton: UIButton {
         ringLayer.isHidden = !showsRing || fraction == 0
         if animated && !UIAccessibility.isReduceMotionEnabled {
             let animation = CABasicAnimation(keyPath: "strokeEnd")
+            animation.preferredFrameRateRange = MidgarFrameRate.motion.range()
             animation.fromValue = ringLayer.presentation()?.strokeEnd ?? ringLayer.strokeEnd
             animation.toValue = fraction
             animation.duration = 0.25

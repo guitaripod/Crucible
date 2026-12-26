@@ -44,6 +44,7 @@ final class PhoneDebugRush: NSObject {
         let rush = PhoneDebugRush(list: list, speed: speed, duration: duration)
         running = rush
         let link = CADisplayLink(target: rush, selector: #selector(step))
+        link.preferredFrameRateRange = MidgarFrameRate.motion.range()
         link.add(to: .main, forMode: .common)
         rush.link = link
     }

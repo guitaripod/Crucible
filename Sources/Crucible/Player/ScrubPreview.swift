@@ -187,6 +187,7 @@ final class ScrubPreview: NSObject, UIGestureRecognizerDelegate {
     private func startLink() {
         guard link == nil else { return }
         let link = CADisplayLink(target: self, selector: #selector(frame))
+        link.preferredFrameRateRange = MidgarFrameRate.motion.range()
         link.add(to: .main, forMode: .common)
         self.link = link
     }

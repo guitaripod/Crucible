@@ -1,6 +1,7 @@
 import CrucibleCore
 import CrucibleDesign
 import CrucibleIntelligence
+import MidgarCore
 @preconcurrency import UIKit
 
 /// The pulse of a title's community, at the top of its Community section: Trakt's score with how its voters spread across the
@@ -235,6 +236,7 @@ final class TraktLivePill: UIControl {
         dot.layer.removeAnimation(forKey: "breathe")
         guard window != nil, !UIAccessibility.isReduceMotionEnabled else { return }
         let breathe = CABasicAnimation(keyPath: "opacity")
+        breathe.preferredFrameRateRange = MidgarFrameRate.ambient.range()
         breathe.fromValue = 1
         breathe.toValue = 0.25
         breathe.duration = 1.1

@@ -1,4 +1,5 @@
 import CrucibleDesign
+import MidgarCore
 @preconcurrency import UIKit
 
 /// A placeholder block for cold-start loading: a raised-surface fill with a 1.4s linear highlight
@@ -56,6 +57,7 @@ final class ShimmerView: UIView {
         }
         highlight.isHidden = false
         let sweep = CABasicAnimation(keyPath: "locations")
+        sweep.preferredFrameRateRange = MidgarFrameRate.drift.range()
         sweep.fromValue = [-1.0, -0.5, 0.0]
         sweep.toValue = [1.0, 1.5, 2.0]
         sweep.duration = 1.4

@@ -178,7 +178,7 @@ final class TVPictureFirst: NSObject, UIGestureRecognizerDelegate {
     private func startTicking() {
         guard link == nil else { return }
         let link = CADisplayLink(target: self, selector: #selector(ticked))
-        link.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 60, preferred: 30)
+        link.preferredFrameRateRange = MidgarFrameRate.ambient.range()
         link.add(to: .main, forMode: .common)
         self.link = link
     }

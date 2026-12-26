@@ -1,4 +1,5 @@
 import CrucibleCore
+import MidgarCore
 @preconcurrency import UIKit
 
 /// A label whose words may be out of focus. It takes the room its text needs either way, so nothing on a screen moves when the
@@ -74,6 +75,7 @@ package final class CoverableLabel: UILabel {
             MainActor.assumeIsolated { self?.finishFocusing() }
         }
         let focus = CAKeyframeAnimation(keyPath: "contents")
+        focus.preferredFrameRateRange = MidgarFrameRate.motion.range()
         focus.values = frames
         focus.duration = 0.42
         focus.timingFunction = CAMediaTimingFunction(name: .easeOut)

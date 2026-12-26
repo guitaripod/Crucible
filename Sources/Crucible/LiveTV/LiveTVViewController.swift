@@ -160,6 +160,7 @@ final class LiveTVViewController: UIViewController, UICollectionViewDelegate {
         betaTag.layer.removeAllAnimations()
         guard !LiveTVPreferences.hasSeenBetaNote, !UIAccessibility.isReduceMotionEnabled else { return }
         let pulse = CABasicAnimation(keyPath: "opacity")
+        pulse.preferredFrameRateRange = MidgarFrameRate.ambient.range()
         pulse.fromValue = 1
         pulse.toValue = 0.55
         pulse.duration = 1.2

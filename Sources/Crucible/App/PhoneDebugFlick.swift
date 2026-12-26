@@ -57,6 +57,7 @@ final class PhoneDebugFlick: NSObject {
 
     private func start() {
         let link = CADisplayLink(target: self, selector: #selector(step))
+        link.preferredFrameRateRange = MidgarFrameRate.motion.range()
         link.add(to: .main, forMode: .common)
         self.link = link
     }

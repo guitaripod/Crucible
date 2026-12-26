@@ -1,4 +1,5 @@
 import CrucibleDesign
+import MidgarCore
 @preconcurrency import UIKit
 
 /// A loading state drawn by a `SkeletonCanvasView`, which `revealLoadedPage` dissolves into the content once it is in place.
@@ -164,6 +165,7 @@ class SkeletonCanvasView: UIView {
         sweep.duration = 1.5
         sweep.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
         let cycle = CAAnimationGroup()
+        cycle.preferredFrameRateRange = MidgarFrameRate.ambient.range()
         cycle.animations = [sweep]
         cycle.duration = 2.1
         cycle.repeatCount = .infinity

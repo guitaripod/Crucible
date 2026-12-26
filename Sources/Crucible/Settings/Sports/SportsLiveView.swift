@@ -1,5 +1,6 @@
 import CrucibleCore
 import CrucibleDesign
+import MidgarCore
 import UIKit
 
 /// The research at work: the file, the model, the time it has taken, and its newest steps arriving one by one.
@@ -204,6 +205,7 @@ final class SportsLiveView: UIView, UIContentView {
     private func pulseDot() {
         guard !UIAccessibility.isReduceMotionEnabled else { return }
         let breathe = CABasicAnimation(keyPath: "opacity")
+        breathe.preferredFrameRateRange = MidgarFrameRate.ambient.range()
         breathe.fromValue = 1
         breathe.toValue = 0.25
         breathe.duration = 0.6

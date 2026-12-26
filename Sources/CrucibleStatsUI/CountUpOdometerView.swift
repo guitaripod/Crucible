@@ -1,3 +1,4 @@
+import MidgarCore
 import UIKit
 
 /// An animated numeric reveal that counts a centred label from its currently displayed integer
@@ -83,6 +84,7 @@ final class CountUpOdometerView: UIView {
 
         startTimestamp = CACurrentMediaTime()
         let link = CADisplayLink(target: self, selector: #selector(step(_:)))
+        link.preferredFrameRateRange = MidgarFrameRate.motion.range()
         link.add(to: .main, forMode: .common)
         displayLink = link
     }

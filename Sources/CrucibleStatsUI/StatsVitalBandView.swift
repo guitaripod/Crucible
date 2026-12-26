@@ -1,5 +1,6 @@
 import CrucibleDesign
 import CrucibleStats
+import MidgarCore
 import UIKit
 
 /// The vitals band: one wide card that leads with the range's defining number and its sparkline,
@@ -271,6 +272,7 @@ private final class VitalSparklineView: UIView {
         if pendingAnimation {
             pendingAnimation = false
             let animation = CABasicAnimation(keyPath: "strokeEnd")
+            animation.preferredFrameRateRange = MidgarFrameRate.motion.range()
             animation.fromValue = 0
             animation.toValue = 1
             animation.duration = 0.55

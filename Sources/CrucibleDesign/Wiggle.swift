@@ -1,3 +1,4 @@
+import MidgarCore
 import UIKit
 
 /// The small shake of things that can be moved, as icons on the Home Screen have. With Reduce Motion they stand still and
@@ -15,6 +16,7 @@ package enum Wiggle {
         guard view.layer.animation(forKey: key) == nil else { return }
         let angle = degrees * .pi / 180
         let turn = CAKeyframeAnimation(keyPath: "transform.rotation.z")
+        turn.preferredFrameRateRange = MidgarFrameRate.drift.range()
         turn.values = [-angle, angle, -angle]
         turn.keyTimes = [0, 0.5, 1]
         turn.duration = 0.26 + Double(index % 3) * 0.02

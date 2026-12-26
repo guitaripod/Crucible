@@ -1,5 +1,6 @@
 import CrucibleDesign
 import CrucibleStats
+import MidgarCore
 import UIKit
 
 /// A thin proportional bar: each slice's width is its share, in the categorical palette, with a
@@ -49,6 +50,7 @@ package final class StatsSpectrumBar: UIView {
         }
         bar.progress = 1
         let animation = CABasicAnimation(keyPath: "progress")
+        animation.preferredFrameRateRange = MidgarFrameRate.motion.range()
         animation.fromValue = 0
         animation.toValue = 1
         animation.duration = 0.7

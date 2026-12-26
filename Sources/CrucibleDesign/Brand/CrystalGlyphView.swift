@@ -1,3 +1,4 @@
+import MidgarCore
 import UIKit
 
 package final class GradientHostView: UIView {
@@ -162,6 +163,7 @@ package final class CrystalGlyphView: UIView {
 
     package func startBreathing() {
         let pulse = CABasicAnimation(keyPath: "opacity")
+        pulse.preferredFrameRateRange = MidgarFrameRate.ambient.range()
         pulse.fromValue = 0.55
         pulse.toValue = 1.0
         pulse.duration = 1.8
@@ -171,6 +173,7 @@ package final class CrystalGlyphView: UIView {
         ambient.add(pulse, forKey: "breathe")
 
         let swell = CABasicAnimation(keyPath: "transform.scale")
+        swell.preferredFrameRateRange = MidgarFrameRate.ambient.range()
         swell.fromValue = 0.92
         swell.toValue = 1.08
         swell.duration = 1.8

@@ -1,5 +1,6 @@
 import CrucibleDesign
 import CrucibleStats
+import MidgarCore
 import UIKit
 
 /// Seven vertical bars (Sunday…Saturday) charting play counts per weekday, with
@@ -173,6 +174,7 @@ package final class WeekdayColumnChartView: UIView {
 
     private func addGrowth(to layer: CALayer, target: CGFloat, delay: Double, at now: CFTimeInterval) {
         let grow = CABasicAnimation(keyPath: "bounds.size.height")
+        grow.preferredFrameRateRange = MidgarFrameRate.motion.range()
         grow.fromValue = 0
         grow.toValue = target
         grow.duration = 0.55
@@ -198,6 +200,7 @@ package final class WeekdayColumnChartView: UIView {
         label.frame = CGRect(x: slotMinX, y: max(0, barTop - valueRowHeight - 1), width: slotWidth, height: valueRowHeight)
         if animate {
             let fade = CABasicAnimation(keyPath: "opacity")
+            fade.preferredFrameRateRange = MidgarFrameRate.motion.range()
             fade.fromValue = 0
             fade.toValue = 1
             fade.duration = 0.4

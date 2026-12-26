@@ -1,4 +1,5 @@
 import CrucibleDesign
+import MidgarCore
 import UIKit
 
 /// Circular progress ring: a faint background track with an accent arc that sweeps
@@ -78,6 +79,7 @@ package final class CompletionRingView: UIView {
 
         if shouldAnimate {
             let animation = CABasicAnimation(keyPath: "strokeEnd")
+            animation.preferredFrameRateRange = MidgarFrameRate.motion.range()
             animation.fromValue = previous
             animation.toValue = clamped
             animation.duration = 0.65

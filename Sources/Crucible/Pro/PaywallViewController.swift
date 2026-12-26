@@ -503,6 +503,7 @@ final class PaywallViewController: UIViewController, UISheetPresentationControll
         stack.accessibilityTraits = .updatesFrequently
         if !UIAccessibility.isReduceMotionEnabled {
             let pulse = CABasicAnimation(keyPath: "opacity")
+            pulse.preferredFrameRateRange = MidgarFrameRate.ambient.range()
             pulse.fromValue = 0.45
             pulse.toValue = 1
             pulse.duration = 0.9

@@ -2,6 +2,7 @@ import CrucibleCore
 import CrucibleDesign
 import CrucibleStats
 import CrucibleStatsUI
+import MidgarCore
 @preconcurrency import UIKit
 
 /// The path through the data: one idea per screen, big type on an ember ground, a progress rail
@@ -441,6 +442,7 @@ final class StatsJourneyViewController: UIViewController {
         let colors = palette(for: kind)
         if animated, !UIAccessibility.isReduceMotionEnabled {
             let animation = CABasicAnimation(keyPath: "colors")
+            animation.preferredFrameRateRange = MidgarFrameRate.motion.range()
             animation.fromValue = background.colors
             animation.toValue = colors
             animation.duration = 0.5

@@ -1,4 +1,5 @@
 import CrucibleDesign
+import MidgarCore
 import UIKit
 
 /// A KPI tile: a surface card with an icon-led caption on top, a bold value on the bottom-left,
@@ -200,6 +201,7 @@ private final class SparklineView: UIView {
         if pendingAnimation {
             pendingAnimation = false
             let animation = CABasicAnimation(keyPath: "strokeEnd")
+            animation.preferredFrameRateRange = MidgarFrameRate.motion.range()
             animation.fromValue = 0
             animation.toValue = 1
             animation.duration = 0.55

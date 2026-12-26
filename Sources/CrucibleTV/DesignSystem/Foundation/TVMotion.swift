@@ -1,3 +1,4 @@
+import MidgarCore
 import UIKit
 
 /// The one place that decides whether a tvOS animation may run.
@@ -71,6 +72,7 @@ enum TVMotion {
         }
         guard layer.animation(forKey: pulseKey) == nil else { return }
         let pulse = CABasicAnimation(keyPath: "opacity")
+        pulse.preferredFrameRateRange = MidgarFrameRate.ambient.range()
         pulse.fromValue = 1.0
         pulse.toValue = 0.55
         pulse.duration = TVMetrics.Duration.skeletonPulse

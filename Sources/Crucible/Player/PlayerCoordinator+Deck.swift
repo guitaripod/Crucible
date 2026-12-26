@@ -50,6 +50,7 @@ extension PlayerCoordinator {
     func startDeck() {
         deckLink?.invalidate()
         let link = CADisplayLink(target: self, selector: #selector(deckTicked))
+        link.preferredFrameRateRange = MidgarFrameRate.drift.range()
         link.add(to: .main, forMode: .common)
         deckLink = link
     }

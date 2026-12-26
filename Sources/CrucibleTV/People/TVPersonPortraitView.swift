@@ -1,5 +1,6 @@
 import CrucibleCore
 import CrucibleDesign
+import MidgarCore
 import UIKit
 
 /// The person's face as the screen behind their page: a tall portrait down the right of the screen, fading into the canvas
@@ -236,6 +237,7 @@ final class TVPersonPortraitView: UIView {
     private func startKenBurns() {
         guard !UIAccessibility.isReduceMotionEnabled, imageView.bounds.width > 0 else { return }
         let push = CABasicAnimation(keyPath: "transform.scale")
+        push.preferredFrameRateRange = MidgarFrameRate.ambient.range()
         push.fromValue = 1.0
         push.toValue = 1.09
         push.duration = 40

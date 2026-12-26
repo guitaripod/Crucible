@@ -1,4 +1,5 @@
 import CrucibleDesign
+import MidgarCore
 import UIKit
 
 /// A 24-spoke polar histogram rendered as a clock face: each hour is a tapered radial bar
@@ -77,6 +78,7 @@ package final class RadialClockView: UIView {
         animationProgress = 0
         animationStart = CACurrentMediaTime()
         let link = CADisplayLink(target: self, selector: #selector(stepAnimation(_:)))
+        link.preferredFrameRateRange = MidgarFrameRate.motion.range()
         link.add(to: .main, forMode: .common)
         displayLink = link
         setNeedsDisplay()

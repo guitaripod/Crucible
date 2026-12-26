@@ -1,5 +1,6 @@
 import CrucibleCore
 import CrucibleDesign
+import MidgarCore
 import UIKit
 
 /// The hero: the newest file research matched, or for someone who has none yet, an example of what it does. The file
@@ -335,6 +336,7 @@ final class SportsPillView: UIView, UIContentView {
         well.layer.removeAnimation(forKey: "pulse")
         guard on, !UIAccessibility.isReduceMotionEnabled else { return }
         let breathe = CABasicAnimation(keyPath: "opacity")
+        breathe.preferredFrameRateRange = MidgarFrameRate.ambient.range()
         breathe.fromValue = 1
         breathe.toValue = 0.45
         breathe.duration = 0.9

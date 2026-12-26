@@ -1,4 +1,5 @@
 import CrucibleDesign
+import MidgarCore
 import UIKit
 
 /// A filled area/line chart with a gradient wash under a smoothed curve.
@@ -258,6 +259,7 @@ package final class TrendAreaView: UIView {
 
     private func runEntranceAnimations() {
         let stroke = CABasicAnimation(keyPath: "strokeEnd")
+        stroke.preferredFrameRateRange = MidgarFrameRate.motion.range()
         stroke.fromValue = 0
         stroke.toValue = 1
         stroke.duration = lineDrawDuration
@@ -265,6 +267,7 @@ package final class TrendAreaView: UIView {
         lineLayer.add(stroke, forKey: "strokeEnd")
 
         let fade = CABasicAnimation(keyPath: "opacity")
+        fade.preferredFrameRateRange = MidgarFrameRate.motion.range()
         fade.fromValue = 0
         fade.toValue = 1
         fade.duration = lineDrawDuration
@@ -274,6 +277,7 @@ package final class TrendAreaView: UIView {
         if !dotLayer.isHidden {
             let begin = CACurrentMediaTime() + lineDrawDuration * 0.55
             let pop = CABasicAnimation(keyPath: "transform.scale")
+            pop.preferredFrameRateRange = MidgarFrameRate.motion.range()
             pop.fromValue = 0.3
             pop.toValue = 1
             pop.duration = 0.35
@@ -283,6 +287,7 @@ package final class TrendAreaView: UIView {
             dotLayer.add(pop, forKey: "dotScale")
 
             let dotFade = CABasicAnimation(keyPath: "opacity")
+            dotFade.preferredFrameRateRange = MidgarFrameRate.motion.range()
             dotFade.fromValue = 0
             dotFade.toValue = 1
             dotFade.duration = 0.3

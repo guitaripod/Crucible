@@ -161,6 +161,7 @@ extension PictureFirstSurface {
         heldKey = (forward, CACurrentMediaTime())
         beginScrub()
         let link = CADisplayLink(target: self, selector: #selector(keyScanTicked(_:)))
+        link.preferredFrameRateRange = MidgarFrameRate.motion.range()
         link.add(to: .main, forMode: .common)
         keyLink = link
     }
