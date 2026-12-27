@@ -81,9 +81,10 @@ public final class Painter {
     }
 
     /// Artwork filling `rect` (cropped from the centre to its aspect, or fitted inside it), clipped to rounded corners or
-    /// a circle. sRGB-encoded textures (8-bit artwork) are linearised here unless `srgb` says otherwise.
+    /// a circle. sRGB-encoded textures (8-bit artwork) are linearised here unless `srgb` says otherwise. `zoom` crops
+    /// closer about the middle, and `pan` says which part of the width stays, from 0 (the left edge) to 1.
     public func image(_ texture: Texture, in rect: Rect, radius: Float = 0, opacity: Float = 1, srgb: Bool? = nil, fit: Bool = false,
-                      circle: Bool = false) {
+                      circle: Bool = false, zoom: Float = 1, pan: Float = 0.5) {
         let srgb = srgb ?? texture.isSRGB
         guard opacity > 0, rect.width > 0, rect.height > 0 else { return }
         let imageAspect = Float(texture.width) / Float(texture.height)
@@ -103,6 +104,12 @@ public final class Painter {
             crop.x = (1 - crop.w) / 2
         } else {
             crop.h = imageAspect / rectAspect
+            crop.y = (1 - crop.h) / 2
+        }
+        if !fit, zoom != 1 || pan != 0.5 {
+            crop.w /= max(zoom, 1)
+            crop.h /= max(zoom, 1)
+            crop.x = (1 - crop.w) * min(max(pan, 0), 1)
             crop.y = (1 - crop.h) / 2
         }
         guard let area = bounds(drawn) else { return }

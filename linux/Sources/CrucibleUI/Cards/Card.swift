@@ -35,6 +35,8 @@ public struct CardItem: Hashable, Sendable {
     public var accessibilityHint: String?
     /// The title's `crucible://` link, which a middle click opens in a new window.
     public var link: URL?
+    /// The title whose scenes play over the artwork while the card is lifted; nil for a card without any.
+    public var montage: CardMontage?
     public var placeholderSymbol: Symbol = "film"
     /// UTF-16 ranges of the title tinted in the accent (a search query's match).
     public var titleHighlights: [Range<Int>] = []
@@ -314,6 +316,7 @@ public final class CardView: View {
     private var breath: Float = 0
 
     private lazy var artwork = ArtworkSlot(owner: self)
+    private lazy var montage = MontageSlot(owner: self)
     private var lift = Animated(0)
     private var press = Animated(0)
     private var tiltX = Animated(0)
@@ -343,11 +346,21 @@ public final class CardView: View {
     private func apply(_ old: CardItem) {
         setNeedsDisplay()
         if item.download != nil, old.download == nil { startAnimating() }
+        if item.montage != old.montage || !allowsMontage { updateMontage() }
     }
 
     /// A card built already showing a download starts its ring as soon as it is in a window.
     public override func didMoveToWindow() {
         if item.download != nil { startAnimating() }
+        if window == nil { montage.end() }
+    }
+
+    /// Scenes play on a card that is there to be watched: not one being picked, nor one with a download drawn over it.
+    private var allowsMontage: Bool { item.selection == nil && item.download == nil }
+
+    private func updateMontage() {
+        guard isLifted, allowsMontage, let subject = item.montage else { return montage.end() }
+        montage.begin(subject)
     }
 
     /// Artwork loads the first time the card is drawn, so a grid of thousands fetches only what comes on screen.
@@ -369,6 +382,7 @@ public final class CardView: View {
             tiltX.set(0, animation: .focus)
             tiltY.set(0, animation: .focus)
         }
+        updateMontage()
         startAnimating()
     }
 
@@ -440,7 +454,7 @@ public final class CardView: View {
 
     private func zone(at point: Point) -> Zone? {
         let offered = offered
-        guard !offered.isEmpty, hoverChrome.target > 0 else { return nil }
+        guard !offered.isEmpty, hoverChrome.target > 0, montage.chrome.target > 0 else { return nil }
         if offered.contains(.menu), zoneRect(.menu).insetBy(-4, -4).contains(point) { return .menu }
         if offered.contains(.watched), zoneRect(.watched).insetBy(-4, -4).contains(point) { return .watched }
         if offered.contains(.play), zoneRect(.play).contains(point) { return .play }
@@ -479,6 +493,7 @@ public final class CardView: View {
     }
 
     public override func pointerMoved(to point: Point) {
+        montage.pointerMoved()
         let zone = zone(at: point)
         if zone != hoveredZone {
             hoveredZone = zone
@@ -587,7 +602,7 @@ public final class CardView: View {
     }
 
     public override func advanceAnimations(_ dt: Float) -> Bool {
-        let moving = [lift.advance(dt), press.advance(dt), tiltX.advance(dt), tiltY.advance(dt), artwork.advance(dt), hoverChrome.advance(dt)]
+        let moving = [lift.advance(dt), press.advance(dt), tiltX.advance(dt), tiltY.advance(dt), artwork.advance(dt), hoverChrome.advance(dt), montage.advance(dt)]
         let downloading = item.download != nil && !Animation.reduceMotion
         if downloading {
             spin.reset((spin.value + dt / Self.spinDuration).truncatingRemainder(dividingBy: 1))
@@ -600,19 +615,23 @@ public final class CardView: View {
     /// The download's own motion is slow and ambient; anything following the pointer or arriving mid-flight needs every
     /// frame, which `nil` asks the window for.
     public override var animationInterval: Double? {
-        guard item.download != nil, !isFollowingMotion else { return nil }
-        return 1.0 / 24
+        guard !isFollowingMotion else { return nil }
+        return item.download != nil ? 1.0 / 24 : montage.isPlaying ? 1.0 / 60 : nil
     }
 
     /// Whether one of the values that ride the pointer or settle into place is still moving.
     private var isFollowingMotion: Bool {
         lift.isAnimating || press.isAnimating || tiltX.isAnimating || tiltY.isAnimating || hoverChrome.isAnimating || artwork.fade.isAnimating
+            || montage.isSettling
     }
 
     /// A turn of the ring while a download gives no measure, and a breath of its glow: long enough to read as weather
     /// rather than activity, short enough that the card never looks stopped.
     private static let spinDuration: Float = 2.4
     private static let breathDuration: Float = 4.2
+
+    /// The hover buttons and their shade, which make way for the scenes once the pointer lies still.
+    private var chromeOpacity: Float { hoverChrome.value * montage.chrome.value }
 
     // MARK: Layout and drawing
 
@@ -646,20 +665,21 @@ public final class CardView: View {
             }
             inner.faded(dimming) { faded in
                 drawArtwork(in: art, radius: radius, context: &faded)
+                montage.draw(in: art, radius: radius, context: &faded)
                 if let download = item.download {
                     drawDownload(download, in: art, radius: radius, context: &faded)
                 }
                 drawDecorations(in: art, radius: radius, context: &faded)
             }
-            if hoverChrome.value > 0.01, !offered.isEmpty {
-                inner.fill(art, radius: radius, color: Color.shade(0.28 * hoverChrome.value))
+            if chromeOpacity > 0.01, !offered.isEmpty {
+                inner.fill(art, radius: radius, color: Color.shade(0.28 * chromeOpacity))
             }
             if let selected = item.selection {
                 drawSelection(selected, in: art, radius: radius, context: &inner)
             }
             if lift.value > 0.001 {
                 let light = Point(x: art.midX - tiltX.value * art.width * 0.45, y: art.minY + art.height * (0.15 - tiltY.value * 0.3))
-                inner.glow(in: art, radius: radius, center: light, glowRadius: art.width * 0.9, color: Color.white.withAlpha(0.16 * lift.value))
+                inner.glow(in: art, radius: radius, center: light, glowRadius: art.width * 0.9, color: Color.white.withAlpha(0.16 * lift.value * (1 - 0.75 * montage.coverage)))
             }
         }
 
@@ -692,9 +712,9 @@ public final class CardView: View {
     /// The hover buttons, faded in with the pointer: dark circles that light under it.
     private func drawHoverActions(context: inout DrawContext) {
         let offered = offered
-        guard hoverChrome.value > 0.01, !offered.isEmpty else { return }
+        guard chromeOpacity > 0.01, !offered.isEmpty else { return }
         let palette = Theme.current.palette
-        context.faded(hoverChrome.value) { faded in
+        context.faded(chromeOpacity) { faded in
             for zone in [Zone.play, .watched, .menu] {
                 let action: CardHoverActions = zone == .play ? .play : zone == .watched ? .watched : .menu
                 guard offered.contains(action) else { continue }
@@ -877,7 +897,7 @@ public final class CardView: View {
             let layout = TextLayout(detail, font: type.artCaption, maxWidth: art.width - inset * 2, scale: scale)
             context.text(layout, at: Point(x: art.x + inset, y: footerBottom - layout.size.height), color: palette.onArt)
         }
-        let hoverCoversCorners = hoverChrome.value > 0.5 && !offered.isEmpty
+        let hoverCoversCorners = chromeOpacity > 0.5 && !offered.isEmpty
         if item.isUnwatched && !showsProgress && !item.isWatched && !hoverCoversCorners && item.selection == nil {
             let d = metrics.dotDiameter
             let dot = Rect(x: art.maxX - inset - d, y: art.y + inset, width: d, height: d)

@@ -132,7 +132,13 @@ public final class EpisodeListView: View {
 /// One episode of `EpisodeListView`.
 @MainActor
 final class EpisodeRowView: View {
-    var item: CardItem { didSet { if item != oldValue { setNeedsDisplay() } } }
+    var item: CardItem {
+        didSet {
+            guard item != oldValue else { return }
+            setNeedsDisplay()
+            if item.montage != oldValue.montage { updateMontage() }
+        }
+    }
     weak var list: EpisodeListView?
 
     private enum Zone: Equatable { case play, watched, menu }
@@ -140,6 +146,7 @@ final class EpisodeRowView: View {
     private var isSelected: Bool { list?.selectedID == item.id }
 
     private lazy var artwork = ArtworkSlot(owner: self)
+    private lazy var montage = MontageSlot(owner: self)
     private var hover = Animated(0)
     private var hoveredZone: Zone?
     private var pressedZone: Zone?
@@ -211,10 +218,25 @@ final class EpisodeRowView: View {
 
     private func animateHover() {
         hover.set(isHovered ? 1 : 0, animation: .timed(duration: 0.12, curve: .easeOut))
+        updateMontage()
         startAnimating()
     }
 
+    private func updateMontage() {
+        guard isHovered || (isFocused && window?.isFocusVisible == true), let subject = item.montage else { return montage.end() }
+        montage.begin(subject)
+    }
+
+    override func didMoveToWindow() {
+        if window == nil { montage.end() }
+    }
+
+    override func focusVisibilityDidChange(_ visible: Bool) {
+        if isFocused { updateMontage() }
+    }
+
     override func pointerMoved(to point: Point) {
+        montage.pointerMoved()
         let zone = zone(at: point)
         guard zone != hoveredZone else { return }
         hoveredZone = zone
@@ -274,6 +296,7 @@ final class EpisodeRowView: View {
 
     override func focusDidChange(focused: Bool, animated: Bool) {
         setNeedsDisplay()
+        updateMontage()
         if focused { list?.onFocus?(item) }
     }
 
@@ -297,9 +320,13 @@ final class EpisodeRowView: View {
     }
 
     override func advanceAnimations(_ dt: Float) -> Bool {
-        let moving = [hover.advance(dt), artwork.advance(dt)].contains(true)
+        let moving = [hover.advance(dt), artwork.advance(dt), montage.advance(dt)].contains(true)
         setNeedsDisplay()
         return moving
+    }
+
+    override var animationInterval: Double? {
+        hover.isAnimating || artwork.fade.isAnimating || montage.isSettling || !montage.isPlaying ? nil : 1.0 / 60
     }
 
     // MARK: Drawing
@@ -335,6 +362,7 @@ final class EpisodeRowView: View {
                 faded.symbol(item.placeholderSymbol, in: Rect(x: art.midX - glyph / 2, y: art.midY - glyph / 2, width: glyph, height: glyph),
                              color: palette.labelTertiary)
             }
+            montage.draw(in: art, radius: radius, context: &faded)
             if item.hasProgress, let progress = item.progress {
                 let inset = metrics.badgeInset
                 let thickness = metrics.progressBarThickness
@@ -394,7 +422,7 @@ final class EpisodeRowView: View {
             let rect = zoneRect(zone)
             let isHot = hoveredZone == zone || pressedZone == zone
             let watched = zone == .watched && item.isWatched
-            let shown = zone == .play ? lit : max(lit, watched ? 1 : 0)
+            let shown = zone == .play ? lit * montage.chrome.value : max(lit, watched ? 1 : 0)
             guard shown > 0.01 else { continue }
             context.faded(shown) { faded in
                 switch zone {

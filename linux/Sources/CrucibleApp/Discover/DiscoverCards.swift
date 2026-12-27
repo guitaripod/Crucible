@@ -67,6 +67,7 @@ enum DiscoverCards {
             spokenExtra: join([requestable ? SeerrCopy.request : nil, badge])
         )
         card.coversScore = score?.isCovered ?? false
+        card.montage = MontageSubject(item, availability: availability).map(CardMontage.init)
         card.primarySymbol = requestable ? "plus" : availability.isOnServer ? "play.fill" : DiscoverActions.requestSymbol(availability)
         card.primaryName = requestable ? SeerrCopy.request : availability.isOnServer ? nil : DiscoverActions.requestTitle(availability)
         card.canToggleWatched = false

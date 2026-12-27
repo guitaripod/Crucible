@@ -252,10 +252,12 @@ extension CardItem {
         return card
     }
 
-    /// The card with `item`'s `crucible://` link, which a middle click opens in a new window.
+    /// The card with `item`'s `crucible://` link, which a middle click opens in a new window, and the scenes it plays while
+    /// it is lifted.
     func linked(to item: PlexMetadata) -> CardItem {
         var card = self
         card.link = DeepLink.item(ratingKey: item.id, mediaType: item.mediaType).url
+        card.montage = MontageSubject(item).map(CardMontage.init)
         return card
     }
 
@@ -268,6 +270,7 @@ extension CardItem {
         case .episode(let key, _): card.link = DeepLink.item(ratingKey: key, mediaType: "episode").url
         case .show(let key): card.link = DeepLink.item(ratingKey: key, mediaType: "show").url
         }
+        card.montage = destination.montage.map(CardMontage.init)
         return card
     }
 }

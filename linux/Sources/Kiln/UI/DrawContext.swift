@@ -47,10 +47,10 @@ public struct DrawContext {
     }
 
     public func image(_ texture: Texture, in rect: Rect, radius: Float = 0, opacity: Float = 1, srgb: Bool? = nil, fit: Bool = false,
-                      circle: Bool = false) {
+                      circle: Bool = false, zoom: Float = 1, pan: Float = 0.5) {
         applyClip()
         renderer.painter.image(texture, in: transform.apply(rect), radius: radius * transform.scale, opacity: opacity * alpha, srgb: srgb,
-                               fit: fit, circle: circle)
+                               fit: fit, circle: circle, zoom: zoom, pan: pan)
     }
 
     public func gradient(_ rect: Rect, vertical: Bool, stops: [(position: Float, color: Color)], radius: Float = 0) {

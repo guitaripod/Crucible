@@ -855,7 +855,8 @@ public final class Window {
         }
     }
 
-    private func hideTooltip() {
+    /// Takes the tooltip away before the pointer moves, as when what it names steps aside.
+    public func hideTooltip() {
         tooltipTask?.cancel()
         tooltipTask = nil
         tooltip?.view?.removeFromSuperview()

@@ -117,6 +117,7 @@ func runCrucible() -> Int32 {
     PlayerScreen.active?.close()
     coordinator.closeAllPlayers()
     WebFeedPreview.shutDownAll()
+    CardMontages.shared.shutDown()
     WebService.shared.library.flush()
     UserDefaults.standard.synchronize()
     window.close()
