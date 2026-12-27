@@ -126,6 +126,82 @@
           },
           "reviewScreenshotMd5": "be232c740f4aeb94928883b36531f361",
           "reviewNote": "Crucible Pro is offered on the paywall: iPhone, start a second download or open You > Statistics > Month; Apple TV, You > Statistics > Month. Settings > Crucible Pro opens it too. Sign in with the demo Plex account in the app review notes."
+        },
+        {
+          "productId": "com.guitaripod.crucible.pro.monthly",
+          "referenceName": "Crucible Pro Monthly",
+          "duration": "ONE_MONTH",
+          "groupLevel": 1,
+          "familySharable": true,
+          "price": {
+            "territory": "USA",
+            "amount": "2.99"
+          },
+          "introductoryOffers": [],
+          "localizations": {
+            "da": {
+              "name": "Crucible Pro månedlig",
+              "description": "Afspil dit bibliotek, plus downloads og statistik."
+            },
+            "de-DE": {
+              "name": "Crucible Pro Monatlich",
+              "description": "Mediathek abspielen, dazu Downloads und Statistik."
+            },
+            "en-US": {
+              "name": "Crucible Pro Monthly",
+              "description": "Play your library, plus downloads and Statistics."
+            },
+            "es-ES": {
+              "name": "Crucible Pro Mensual",
+              "description": "Reproduce tu biblioteca, con descargas y datos."
+            },
+            "fi": {
+              "name": "Crucible Pro kuukausittain",
+              "description": "Toista kirjastoasi, mukana lataukset ja tilastot."
+            },
+            "fr-FR": {
+              "name": "Crucible Pro Mensuel",
+              "description": "Lisez votre bibliothèque, avec téléchargements."
+            },
+            "it": {
+              "name": "Crucible Pro Mensile",
+              "description": "Riproduci la tua libreria, con download e statistiche."
+            },
+            "ja": {
+              "name": "Crucible Pro 月額",
+              "description": "ライブラリの再生、ダウンロード、すべての統計。"
+            },
+            "ko": {
+              "name": "Crucible Pro 월간",
+              "description": "보관함 재생, 다운로드, 전체 통계."
+            },
+            "no": {
+              "name": "Crucible Pro månedlig",
+              "description": "Spill av biblioteket ditt, pluss nedlastinger."
+            },
+            "pl": {
+              "name": "Crucible Pro Miesięcznie",
+              "description": "Odtwarzanie biblioteki, pobieranie i statystyki."
+            },
+            "pt-BR": {
+              "name": "Crucible Pro Mensal",
+              "description": "Reproduza sua biblioteca, com downloads e dados."
+            },
+            "sv": {
+              "name": "Crucible Pro månadsvis",
+              "description": "Spela upp ditt bibliotek, plus hämtningar."
+            },
+            "zh-Hans": {
+              "name": "Crucible Pro 月度",
+              "description": "播放你的资料库，含下载与完整统计。"
+            },
+            "zh-Hant": {
+              "name": "Crucible Pro 月度",
+              "description": "播放你的資料庫，含下載與完整統計。"
+            }
+          },
+          "reviewNote": "Crucible Pro is offered on the paywall: start the demo from the welcome screen (no account needed), turn on You > Preview Free Version, then open Settings > Crucible Pro.",
+          "reviewScreenshotMd5": "c5f4d4db56c9baf4c4a2ba5cc351081d"
         }
       ]
     }
@@ -202,6 +278,79 @@
         }
       },
       "reviewScreenshotMd5": "be232c740f4aeb94928883b36531f361"
+    },
+    {
+      "productId": "com.guitaripod.crucible.pro.lifetime.early",
+      "type": "NON_CONSUMABLE",
+      "referenceName": "Crucible Pro Lifetime Early",
+      "price": {
+        "territory": "USA",
+        "amount": "14.99"
+      },
+      "localizations": {
+        "da": {
+          "name": "Crucible Pro Livstid, tidlig",
+          "description": "Livstid til dig, der var med tidligt. Betal én gang."
+        },
+        "de-DE": {
+          "name": "Crucible Pro Lebenslang, früh",
+          "description": "Lebenslang für frühe Nutzer. Einmal zahlen."
+        },
+        "en-US": {
+          "name": "Crucible Pro Lifetime, Early",
+          "description": "Lifetime for those here early. Pay once."
+        },
+        "es-ES": {
+          "name": "Crucible Pro de por vida, inicio",
+          "description": "De por vida para quienes llegaron pronto."
+        },
+        "fi": {
+          "name": "Crucible Pro Elinikäinen, varhain",
+          "description": "Elinikäinen varhain mukana olleille. Maksa kerran."
+        },
+        "fr-FR": {
+          "name": "Crucible Pro à vie, débuts",
+          "description": "À vie pour les premiers utilisateurs. Payé une fois."
+        },
+        "it": {
+          "name": "Crucible Pro a vita, esordi",
+          "description": "A vita per chi c'era dall'inizio. Paghi una volta."
+        },
+        "ja": {
+          "name": "Crucible Pro 買い切り（初期）",
+          "description": "以前からお使いの方向けの買い切り。お支払いは一度だけ。"
+        },
+        "ko": {
+          "name": "Crucible Pro 평생(초기 사용자)",
+          "description": "먼저 써 주신 분을 위한 평생 이용. 한 번만 결제."
+        },
+        "no": {
+          "name": "Crucible Pro Livstid, tidlig",
+          "description": "Livstid for deg som var tidlig ute. Betal én gang."
+        },
+        "pl": {
+          "name": "Crucible Pro dożywotnio, start",
+          "description": "Dożywotnio dla pierwszych osób. Płacisz raz."
+        },
+        "pt-BR": {
+          "name": "Crucible Pro vitalício, início",
+          "description": "Vitalício para quem chegou cedo. Pague uma vez."
+        },
+        "sv": {
+          "name": "Crucible Pro Livstid, tidig",
+          "description": "Livstid för dig som var tidig. Betala en gång."
+        },
+        "zh-Hans": {
+          "name": "Crucible Pro 终身版（早期用户）",
+          "description": "面向早期用户的终身版，一次付费。"
+        },
+        "zh-Hant": {
+          "name": "Crucible Pro 終身版（早期用戶）",
+          "description": "給早期用戶的終身版，一次付費。"
+        }
+      },
+      "reviewNote": "Crucible Pro is offered on the paywall: start the demo from the welcome screen (no account needed), turn on You > Preview Free Version, then open Settings > Crucible Pro. In the sandbox every copy counts as an early one, so this price shows in place of $39.99.",
+      "reviewScreenshotMd5": "c5f4d4db56c9baf4c4a2ba5cc351081d"
     }
   ]
 }

@@ -10,7 +10,8 @@ remember". It follows 2.21.0 (in review since 2026-12-25); the version number is
 | A scene, a plot or half a title finds the movie or episode, with one sentence on why | `SearchFinder`, `SearchLoader`; `server/src/find.rs`, `POST /crucible/v1/find` |
 | Play Scene starts it there | `CompanionFound.Moment`; the server's spoken lines in `dialogue.rs` |
 | A title the server lacks is named, and Seerr can fetch it | `CompanionFound.Outside` |
-| Free, on iPhone, iPad, Mac, Apple TV and Linux | no `ProFeature` guards it |
+| Searching this way is free, on iPhone, iPad, Mac, Apple TV and Linux | no `ProFeature` guards it; playing the scene needs Pro after the free week |
+| Playing is free for 7 days, then needs Crucible Pro; a monthly plan; a lower lifetime price for earlier copies | `ProAccess.requestPlayback`, `ProWeek`, `ProOffer.listed`, `EarlyCopy`; `docs/pricing.md` |
 | Needs Crucible Server 0.17.0 and a model on the viewer's own network, never a hosted one | `find` in `GET /crucible/v1/hello`; `server/README.md`, Search in your own words |
 | Hold a library's buttons or Home's rows and drag them into order; more ways to sort; tile size | `Features/Arrange`, `Features/Sorting`, Settings › Appearance |
 
