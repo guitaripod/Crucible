@@ -80,6 +80,7 @@ struct ShowGapsCheckTests {
         #expect(gaps.missing(inSeason: 2).first?.title == "Chapter 3")
         #expect(gaps.missing(inSeason: 3).isEmpty, "a missing season's episodes wait until it is opened")
         #expect(await opened.keys == ["cat", "cs2"])
+        #expect(gaps.compared == [1, 2, 3], "a season that has not aired is not vouched for")
     }
 
     @Test func unairedEpisodesAndSeasonsAndSpecialsAreNotGaps() async throws {
@@ -110,6 +111,7 @@ struct ShowGapsCheckTests {
         let server = [F.serverEpisode(1, 1), F.serverEpisode(1, 57)]
         let gaps = try await check.run(show: F.show(), serverEpisodes: server, now: F.now, calendar: F.calendar)
         #expect(gaps.isEmpty)
+        #expect(gaps.compared.isEmpty)
     }
 
     @Test func aShowWithoutAPlexGuidHasNoCatalogueToCompare() async throws {

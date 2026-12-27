@@ -142,12 +142,12 @@ final class TVSeerrRequestViewController: TVSettingsScaffold {
                 selected = Set(found.requestableSeasons)
                 presentState(nil)
                 render()
-                if found.canReportMissing(with: SeerrAccount.shared.permissions) {
-                    let missing = await SeerrTitles.shared.missingEpisodes(of: found, api: env.api)
-                    if !missing.isEmpty {
-                        missingEpisodes = missing
-                        render()
-                    }
+                let (checked, missing) = await SeerrTitles.shared.checked(found, api: env.api)
+                if !Task.isCancelled, state?.seerrAvailability == found.seerrAvailability, state?.requestableSeasons == found.requestableSeasons,
+                   checked != state || missing != missingEpisodes {
+                    state = checked
+                    missingEpisodes = missing
+                    render()
                 }
             } catch {
                 guard state == nil else {

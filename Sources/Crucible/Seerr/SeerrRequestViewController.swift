@@ -120,7 +120,7 @@ final class SeerrRequestViewController: UICollectionViewController {
                 failure = nil
                 selected = Set(state.requestableSeasons)
                 applySnapshot()
-                await loadMissingEpisodes(for: state)
+                await check(state)
                 return
             } catch {
                 failure = error.localizedDescription
@@ -129,12 +129,13 @@ final class SeerrRequestViewController: UICollectionViewController {
         }
     }
 
-    /// Looks up which aired episodes the server lacks of the show, so the sheet can report those Seerr takes no request for
-    /// and name them.
-    private func loadMissingEpisodes(for state: SeerrTitleState) async {
-        guard state.canReportMissing(with: SeerrAccount.shared.permissions) else { return }
-        let episodes = await SeerrTitles.shared.missingEpisodes(of: state, api: api)
-        guard !episodes.isEmpty else { return }
+    /// Checks the show against what the server really has: its seasons then say so, and the sheet can name and report the
+    /// aired episodes it lacks that Seerr takes no request for.
+    private func check(_ asked: SeerrTitleState) async {
+        let (checked, episodes) = await SeerrTitles.shared.checked(asked, api: api)
+        guard state?.seerrAvailability == asked.seerrAvailability, state?.requestableSeasons == asked.requestableSeasons else { return }
+        guard checked != state || episodes != missingEpisodes else { return }
+        state = checked
         missingEpisodes = episodes
         applySnapshot()
     }

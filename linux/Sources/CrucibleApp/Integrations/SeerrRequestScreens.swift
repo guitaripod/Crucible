@@ -26,9 +26,7 @@ final class SeerrRequestsScreen: SettingsScaffold {
 
     private let api: APIClient
     private let panel = ContextPanel(content: .init(symbol: "tray.full", title: SeerrCopy.requests))
-    private var entries: [SeerrRequestEntry] = []
-    /// Seasons reported missing that are still open, listed after the requests.
-    private var reports: [SeerrMissingReportEntry] = []
+    private var board = SeerrRequestBoard()
     private var filter = ViewChoices.load("seerr.requests.filter", fallback: Filter.mine) {
         didSet { ViewChoices.save(filter, key: "seerr.requests.filter") }
     }
@@ -69,8 +67,9 @@ final class SeerrRequestsScreen: SettingsScaffold {
     /// Redraws the list with each request's downloads as the torrent client says now.
     private func downloadsMoved() {
         guard loaded else { return }
-        entries = entries.map { $0.fused() }
-        render()
+        let before = board
+        board.fuse()
+        if board != before { render() }
     }
 
     /// Loads the list for the current filter; a newer load cancels an older one, so a slow answer never replaces a newer list.
@@ -79,20 +78,22 @@ final class SeerrRequestsScreen: SettingsScaffold {
         let pendingOnly = filter == .awaiting
         if !loaded { presentState(.loading(title: nil)) }
         loadTask?.cancel()
-        loadTask = Task { [weak self] in
+        loadTask = Task { [weak self, api] in
             do {
-                async let reports = pendingOnly ? [] : SeerrRequests.shared.missingReports()
-                let entries = try await SeerrRequests.shared.load(scope: scope, pendingOnly: pendingOnly)
-                let found = await reports
-                guard !Task.isCancelled, let self else { return }
-                self.entries = entries
-                self.reports = found
-                self.loaded = true
-                self.render()
-                self.presentState(nil)
+                try await SeerrRequests.shared.board(scope: scope, pendingOnly: pendingOnly, api: api) { board in
+                    guard let self else { return }
+                    self.board = board
+                    guard !board.isEmpty || !board.isChecking else { return }
+                    self.loaded = true
+                    self.render()
+                    self.presentState(nil)
+                }
             } catch {
                 guard !Task.isCancelled, let self else { return }
-                self.entries = []
+                guard self.board.isEmpty else {
+                    self.alert(String(localized: "Couldn’t Load"), message: error.localizedDescription)
+                    return
+                }
                 self.loaded = true
                 self.presentState(.error(title: String(localized: "Couldn’t Load"), message: error.localizedDescription,
                                          retryTitle: String(localized: "Try Again"), retry: { [weak self] in self?.reload() }))
@@ -105,7 +106,7 @@ final class SeerrRequestsScreen: SettingsScaffold {
         panel.content = .init(symbol: "tray.full", title: SeerrCopy.requests, subtitle: connection)
         var items: [RowItem] = []
         let sortable = SortableList.requests
-        SortMenu.show(sortable.menu(for: entries), on: heading) { [weak self] key in
+        SortMenu.show(sortable.menu(for: board.entries), on: heading) { [weak self] key in
             sortable.select(key: key)
             self?.render()
         }
@@ -113,26 +114,20 @@ final class SeerrRequestsScreen: SettingsScaffold {
             items.append(RowItem(id: Self.filterID, title: String(localized: "Show", comment: "Apple TV row that switches which Seerr requests are listed"),
                                  value: filter.title, symbol: "line.3.horizontal.decrease.circle", accessory: .chevron))
         }
-        if loaded, entries.isEmpty, reports.isEmpty {
+        if loaded, board.isEmpty {
             items.append(RowItem(id: "seerr.requests.empty", title: SeerrCopy.noRequestsTitle, subtitle: SeerrCopy.noRequestsText, symbol: "tray", isStatic: true))
         }
-        for entry in sortable.sorted(entries) {
-            var lines = [[SeerrCopy.label(entry.availability), entry.seasonsLabel].compactMap { $0 }.joined(separator: " · ")]
-            if let detail = SeerrCopy.detail(entry.availability) { lines.append(detail) }
-            let unfetched = entry.unfetchedSince()
-            if let unfetched { lines.append(SeerrCopy.notFetched(since: unfetched)) }
-            if !entry.isMine, let name = entry.request.requestedBy?.name { lines.append(SeerrCopy.requestedBy(name)) }
+        for entry in sortable.sorted(board.entries) {
             let hasActions = entry.ratingKey != nil || !actions(for: entry).isEmpty
             items.append(RowItem(id: Self.prefix + String(entry.id), title: [entry.title, entry.year.map(String.init)].compactMap { $0 }.joined(separator: " · "),
-                                 subtitle: lines.joined(separator: " · "),
-                                 symbol: unfetched != nil ? "exclamationmark.triangle" : Symbol(SeerrCopy.symbol(entry.availability)),
+                                 subtitle: entry.statusLines().joined(separator: " · "),
+                                 symbol: entry.unfetchedSince() != nil ? "exclamationmark.triangle" : Symbol(entry.isChecking ? "hourglass" : SeerrCopy.symbol(entry.availability)),
                                  accessory: hasActions ? .chevron : .none, isStatic: !hasActions))
         }
-        for report in reports {
+        for report in board.reports {
             items.append(RowItem(id: Self.reportPrefix + report.id, title: [report.title, report.year.map(String.init)].compactMap { $0 }.joined(separator: " · "),
-                                 subtitle: ([SeerrCopy.reportedMissing, report.detail] + [report.unfetchedSince().map { SeerrCopy.notFetched(since: $0) }].compactMap { $0 })
-                                    .joined(separator: " · "),
-                                 symbol: report.unfetchedSince() != nil ? "exclamationmark.triangle" : "exclamationmark.bubble",
+                                 subtitle: report.statusLines().joined(separator: " · "),
+                                 symbol: report.unfetchedSince() != nil ? "exclamationmark.triangle" : Symbol(report.arriving.map(SeerrCopy.symbol) ?? "exclamationmark.bubble"),
                                  accessory: report.ratingKey != nil ? .chevron : .none, isStatic: report.ratingKey == nil))
         }
         setRows(items)
@@ -162,18 +157,18 @@ final class SeerrRequestsScreen: SettingsScaffold {
     override func rowSelected(_ id: String) {
         if id == Self.filterID {
             filter = Filter(rawValue: (filter.rawValue + 1) % Filter.allCases.count) ?? .mine
-            entries = []
+            board = SeerrRequestBoard()
             loaded = false
             render()
             reload()
             return
         }
         if id.hasPrefix(Self.reportPrefix) {
-            if let report = reports.first(where: { Self.reportPrefix + $0.id == id }), let ratingKey = report.ratingKey { open(ratingKey) }
+            if let report = board.reports.first(where: { Self.reportPrefix + $0.id == id }), let ratingKey = report.ratingKey { open(ratingKey) }
             return
         }
         guard id.hasPrefix(Self.prefix), let number = Int(id.dropFirst(Self.prefix.count)),
-              let entry = entries.first(where: { $0.id == number }), let window else { return }
+              let entry = board.entries.first(where: { $0.id == number }), let window else { return }
         var choices: [AlertView.Action] = []
         if let ratingKey = entry.ratingKey {
             choices.append(AlertView.Action(SeerrCopy.play) { [weak self] in self?.open(ratingKey) })
@@ -253,9 +248,11 @@ enum SeerrQuickRequest {
 
     /// Requests what can be requested, else reports what is missing, else says where the title already stands.
     private static func perform(_ item: PlexMetadata, api: APIClient, isOnServer: Bool, missing: [SeerrMissingEpisode]) async throws -> Outcome {
-        guard let state = try await SeerrTitles.shared.state(for: item, api: isOnServer ? api : nil, refresh: true) else {
+        guard let asked = try await SeerrTitles.shared.state(for: item, api: isOnServer ? api : nil, refresh: true) else {
             return Outcome(message: SeerrCopy.notIdentified, symbol: "info.circle")
         }
+        let (state, found) = await SeerrTitles.shared.checked(asked, api: api)
+        let missing = missing.isEmpty ? found : missing
         let permissions = SeerrAccount.shared.permissions
         if state.canRequest(with: permissions) {
             _ = try await SeerrTitles.shared.request(state)

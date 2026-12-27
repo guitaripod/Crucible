@@ -110,6 +110,10 @@ package struct SeerrSeasonState: Equatable, Sendable {
         self.episodeCount = episodeCount
         self.status = status
     }
+
+    func with(_ status: Status) -> SeerrSeasonState {
+        SeerrSeasonState(number: number, name: name, episodeCount: episodeCount, status: status)
+    }
 }
 
 /// A movie or show as the Request sheet shows it: what it is, where it stands, and what the viewer may still ask for.
@@ -125,7 +129,9 @@ package struct SeerrTitleState: Equatable, Sendable {
     package private(set) var availability: SeerrAvailability
     /// Where the title stands as Seerr alone says.
     package let seerrAvailability: SeerrAvailability
-    package let seasons: [SeerrSeasonState]
+    /// Where the title stands by Seerr's word, or by what the server has once `checked(against:)` ran.
+    private var standing: SeerrAvailability
+    package private(set) var seasons: [SeerrSeasonState]
     /// The Plex rating key Seerr saw the title under once it arrived.
     package let ratingKey: String?
     /// The viewer's own request while it waits for approval, which they may still withdraw.
@@ -143,6 +149,7 @@ package struct SeerrTitleState: Equatable, Sendable {
         posterPath = details.posterPath
         availability = SeerrAvailability(media: details.mediaInfo)
         seerrAvailability = availability
+        standing = availability
         ratingKey = details.mediaInfo?.ratingKey
         mediaID = details.mediaInfo?.id
         let requests = (details.mediaInfo?.requests ?? []).filter { $0.is4k != true }
@@ -175,7 +182,28 @@ package struct SeerrTitleState: Equatable, Sendable {
     package func fused(with arrivals: SeerrArrivals = .shared) -> SeerrTitleState {
         var copy = self
         let asked = seasons.filter { $0.status == .requested || $0.status == .processing }.map(\.number)
-        copy.availability = arrivals.fuse(seerrAvailability, kind: kind, tmdbID: tmdbID, title: title, year: year, seasons: asked)
+        copy.availability = arrivals.fuse(standing, kind: kind, tmdbID: tmdbID, title: title, year: year, seasons: asked)
+        return copy
+    }
+
+    /// The state by what the server really has: a season Seerr calls partly there, or there, is what its episodes say, and so
+    /// is the show once every season is known.
+    package func checked(against holdings: SeerrHoldings) -> SeerrTitleState {
+        var copy = self
+        copy.seasons = seasons.map { season in
+            guard season.status == .partiallyAvailable || season.status == .available else { return season }
+            switch holdings.standing(ofSeason: season.number) {
+            case .whole: return season.with(.available)
+            case .partial: return season.with(.partiallyAvailable)
+            case .absent, .unknown: return season
+            }
+        }
+        if standing == .partiallyAvailable, !seasons.isEmpty, seasons.allSatisfy({ holdings.standing(ofSeason: $0.number) == .whole }) {
+            copy.standing = .available
+        } else if standing == .available, copy.seasons.contains(where: { $0.status == .partiallyAvailable }) {
+            copy.standing = .partiallyAvailable
+        }
+        copy.availability = copy.standing
         return copy
     }
 
@@ -232,7 +260,10 @@ package final class SeerrTitles {
     private let catalog: @Sendable (String) async throws -> PlexMetadata?
     private var tmdbIDs: [String: Int] = [:]
     private var details: [String: (details: SeerrTitleDetails, at: Date)] = [:]
+    /// What was last read of each show on the server, so a state asked for again after a request or a withdrawal stays corrected.
+    private var holdings: [Int: (found: SeerrHoldings, at: Date)] = [:]
     static let lifetime: TimeInterval = 60
+    private static let holdingsLifetime: TimeInterval = 600
 
     package init(
         client: SeerrClient = .shared,
@@ -282,7 +313,9 @@ package final class SeerrTitles {
 
     package func state(tmdbID: Int, kind: SeerrMediaKind, refresh: Bool = false, now: Date = Date()) async throws -> SeerrTitleState {
         let details = try await self.details(tmdbID: tmdbID, kind: kind, refresh: refresh, now: now)
-        return SeerrTitleState(details: details, kind: kind, viewerID: account.connection?.user?.id).fused()
+        let state = SeerrTitleState(details: details, kind: kind, viewerID: account.connection?.user?.id)
+        guard kind == .tv, let known = holdings[tmdbID], now.timeIntervalSince(known.at) < Self.holdingsLifetime else { return state.fused() }
+        return state.checked(against: known.found).fused()
     }
 
     package func details(tmdbID: Int, kind: SeerrMediaKind, refresh: Bool = false, now: Date = Date()) async throws -> SeerrTitleDetails {
@@ -353,29 +386,31 @@ package final class SeerrTitles {
         )
     }
 
-    /// Withdraws the viewer's own request while it still waits for approval.
     /// Files a Seerr issue for each season with missing episodes: the episodes the caller knows are missing, named, or
-    /// when it knows none, each season the server has only some of.
+    /// when it knows none, each season the server has only some of. What was reported within the day and is still open is
+    /// not filed again.
     package func reportMissing(_ state: SeerrTitleState, episodes: [SeerrMissingEpisode]) async throws {
         guard let mediaID = state.mediaID else { throw SeerrError.notFound }
         let reports = SeerrMissingReport.reports(episodes: episodes, partlyAvailableSeasons: state.partlyAvailableSeasons)
         guard !reports.isEmpty else { throw SeerrError.nothingToRequest }
-        for report in reports {
+        let open = (try? await client.send(.openIssues(take: 100), as: SeerrPage<SeerrIssue>.self))?.results ?? []
+        for report in reports where !open.contains(where: { $0.alreadySays(report, about: mediaID, now: Date()) }) {
             try await client.sendVoid(.reportIssue(mediaID: mediaID, season: report.season, episode: report.episode, message: report.message))
         }
         MidgarLog.notice("Seerr issue filed for missing episodes of \(state.tmdbID) (\(reports.count) seasons)", category: .seerr)
     }
 
-    /// The aired episodes the server lacks of `state`'s show, as Plex's catalogue lists them, or none when the show is not
-    /// on the server or the catalogue cannot be asked.
-    package func missingEpisodes(of state: SeerrTitleState, api: APIClient) async -> [SeerrMissingEpisode] {
+    /// `state` corrected by what `api`'s server really has of the show, and the aired episodes it lacks; as given, with none,
+    /// when the show is not on the server or cannot be checked.
+    package func checked(_ state: SeerrTitleState, api: APIClient) async -> (state: SeerrTitleState, missing: [SeerrMissingEpisode]) {
         guard state.kind == .tv, let ratingKey = state.ratingKey,
-              let show = (try? await api.requestContainer(.metadata(ratingKey: ratingKey)))?.Metadata?.first,
-              let episodes = (try? await api.requestContainer(.folderPath("/library/metadata/\(ratingKey)/allLeaves")))?.Metadata, !episodes.isEmpty,
-              let gaps = await ShowGapsCenter.shared.gaps(show: show, serverEpisodes: episodes, check: .live(api: api)) else { return [] }
-        return gaps.episodes.values.joined().map { SeerrMissingEpisode(season: $0.season, episode: $0.episode, title: $0.title) }
+              let holdings = await SeerrHoldings.read(SeerrHeldShow(tmdbID: state.tmdbID, ratingKey: ratingKey), api: api) else { return (state, []) }
+        self.holdings = self.holdings.filter { Date().timeIntervalSince($0.value.at) < Self.holdingsLifetime }
+        self.holdings[state.tmdbID] = (holdings, Date())
+        return (state.checked(against: holdings).fused(), holdings.missingEpisodes)
     }
 
+    /// Withdraws the viewer's own request while it still waits for approval.
     package func withdraw(_ request: SeerrRequest, of state: SeerrTitleState) async throws -> SeerrTitleState {
         try await client.sendVoid(.cancelRequest(id: request.id))
         MidgarLog.notice("Seerr request \(request.id) withdrawn", category: .seerr)
@@ -386,6 +421,7 @@ package final class SeerrTitles {
     package func forgetAll() {
         tmdbIDs = [:]
         details = [:]
+        holdings = [:]
     }
 }
 

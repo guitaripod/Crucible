@@ -63,12 +63,16 @@ package struct ShowGaps: Equatable, Sendable {
     package var seasons: [MissingSeason] = []
     /// Aired episodes the server lacks, by season number; a missing season's appear once it has been opened.
     package var episodes: [Int: [MissingEpisode]] = [:]
+    /// The season numbers the catalogue could vouch for: held against it episode by episode, or found missing altogether. A
+    /// season left out may be complete or not.
+    package var compared: Set<Int> = []
 
     package static let none = ShowGaps()
 
-    package init(seasons: [MissingSeason] = [], episodes: [Int: [MissingEpisode]] = [:]) {
+    package init(seasons: [MissingSeason] = [], episodes: [Int: [MissingEpisode]] = [:], compared: Set<Int> = []) {
         self.seasons = seasons
         self.episodes = episodes
+        self.compared = compared
     }
 
     package var isEmpty: Bool { seasons.isEmpty && episodes.values.allSatisfy(\.isEmpty) }
@@ -141,7 +145,10 @@ package struct ShowGapsCheck: Sendable {
                 }
                 continue
             }
-            if let total = season.leafCount, total <= have.count { continue }
+            if let total = season.leafCount, total <= have.count {
+                if total > 0 { gaps.compared.insert(number) }
+                continue
+            }
             guard looks < Self.maxSeasonLooks else { continue }
             looks += 1
             let children = try await fetchChildren(season.id)
@@ -150,10 +157,12 @@ package struct ShowGapsCheck: Sendable {
                 MidgarLog.notice("Show gaps: season \(number) of \(guid) is numbered differently on the server", category: .networking)
                 continue
             }
+            gaps.compared.insert(number)
             let missing = MissingEpisode.aired(children, season: number, now: now, calendar: calendar).filter { !have.contains($0.episode) }
             if !missing.isEmpty { gaps.episodes[number] = missing }
         }
         gaps.seasons.sort { $0.index < $1.index }
+        gaps.compared.formUnion(gaps.seasons.map(\.index))
         return gaps
     }
 

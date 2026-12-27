@@ -11,6 +11,14 @@ package struct SeerrRequestEntry: Equatable, Sendable, Identifiable {
     package private(set) var availability: SeerrAvailability
     /// Where the title stands as Seerr alone says.
     package let seerrAvailability: SeerrAvailability
+    /// Where the title stands by Seerr's word, or by what the server has once `checked(against:)` ran.
+    private var standing: SeerrAvailability
+    /// What the server lacks of the seasons asked for.
+    package private(set) var lacking = SeerrLacking()
+    /// The download bringing what is lacking, while one runs.
+    package private(set) var arriving: SeerrAvailability?
+    /// Whether the server is still being asked what it has of the show.
+    package private(set) var isChecking = false
     package let isMine: Bool
 
     package var id: Int { request.id }
@@ -22,6 +30,7 @@ package struct SeerrRequestEntry: Equatable, Sendable, Identifiable {
         self.posterPath = posterPath
         self.availability = availability
         seerrAvailability = availability
+        standing = availability
         self.isMine = isMine
     }
 
@@ -31,8 +40,53 @@ package struct SeerrRequestEntry: Equatable, Sendable, Identifiable {
         guard let kind = request.kind, let tmdbID = request.media?.tmdbId else { return self }
         var copy = self
         let seasons = (request.seasons ?? []).map(\.seasonNumber)
-        copy.availability = arrivals.fuse(seerrAvailability, kind: kind, tmdbID: tmdbID, title: title, year: year, seasons: seasons)
+        copy.availability = arrivals.fuse(standing, kind: kind, tmdbID: tmdbID, title: title, year: year, seasons: seasons)
+        copy.arriving = lacking.isEmpty ? nil : arrivals.underWay(tmdbID: tmdbID, title: title, year: year, seasons: lacking.affectedSeasons)
         return copy
+    }
+
+    /// The show on the server whose episodes decide where this request stands, or nil for a movie, a request nobody approved
+    /// or a show the server has nothing of.
+    package var heldShow: SeerrHeldShow? {
+        guard request.kind == .tv, let tmdbID = request.media?.tmdbId, let ratingKey = request.media?.ratingKey else { return nil }
+        switch seerrAvailability {
+        case .approved, .partiallyAvailable, .available: return SeerrHeldShow(tmdbID: tmdbID, ratingKey: ratingKey)
+        default: return nil
+        }
+    }
+
+    /// The entry by what the server really has of the seasons asked for, or as Seerr says when that cannot be told.
+    package func checked(against holdings: SeerrHoldings) -> SeerrRequestEntry {
+        var copy = self
+        copy.isChecking = false
+        guard let verdict = holdings.verdict(on: (request.seasons ?? []).map(\.seasonNumber)) else { return copy }
+        copy.standing = verdict.availability
+        copy.availability = verdict.availability
+        copy.lacking = verdict.lacking
+        return copy
+    }
+
+    /// The entry while the server is asked what it has of the show.
+    package func awaitingCheck() -> SeerrRequestEntry {
+        var copy = self
+        copy.isChecking = true
+        return copy
+    }
+
+    /// The lines under the title: where it stands and for which seasons, what is missing, how a download moves or that none
+    /// does, and who asked when it was someone else.
+    package func statusLines(now: Date = Date()) -> [String] {
+        var lines = [[isChecking ? SeerrCopy.checking : SeerrCopy.label(availability), seasonsLabel].compactMap { $0 }.joined(separator: " · ")]
+        if !isChecking {
+            lines += [
+                SeerrCopy.detail(availability, now: now),
+                lacking.detail.map(SeerrCopy.missingEpisodesMessage),
+                arriving.map { SeerrCopy.arriving($0, now: now) },
+                unfetchedSince(now: now).map { SeerrCopy.notFetched(since: $0, now: now) },
+            ].compactMap { $0 }
+        }
+        if !isMine, let name = request.requestedBy?.name { lines.append(SeerrCopy.requestedBy(name)) }
+        return lines
     }
 
     /// The Plex rating key to play once the title arrived.
@@ -46,18 +100,14 @@ package struct SeerrRequestEntry: Equatable, Sendable, Identifiable {
     /// When a request approved over an hour ago, with no download under way and nothing on the server, was approved: the
     /// moment to warn that nothing is fetching it. Nil while it waits, downloads or has arrived.
     package func unfetchedSince(now: Date = Date()) -> Date? {
-        guard availability == .approved, let stamp = request.updatedAt ?? request.createdAt, let since = SeerrDate.parse(stamp),
+        guard !isChecking, availability == .approved, let stamp = request.updatedAt ?? request.createdAt, let since = SeerrDate.parse(stamp),
               now.timeIntervalSince(since) >= SeerrFetchWatch.grace else { return nil }
         return since
     }
 
     /// The seasons a show's request asked for, as "Seasons 1–3" or "Season 2", nil for a movie.
     package var seasonsLabel: String? {
-        let numbers = (request.seasons ?? []).map(\.seasonNumber).sorted()
-        guard request.kind == .tv, let first = numbers.first, let last = numbers.last else { return nil }
-        if numbers.count == 1 { return String(localized: "Season \(first)", comment: "A show request for one season, e.g. Season 2") }
-        if numbers == Array(first...last) { return String(localized: "Seasons \(first)–\(last)", comment: "A show request for a run of seasons, e.g. Seasons 1–3") }
-        return String(localized: "\(numbers.count) seasons", comment: "A show request for several seasons that are not a run")
+        request.kind == .tv ? SeerrCopy.seasons((request.seasons ?? []).map(\.seasonNumber)) : nil
     }
 }
 
@@ -74,7 +124,10 @@ package final class SeerrRequests {
     private let client: SeerrClient
     private let account: SeerrAccount
     private let titles: SeerrTitles
+    /// What was last read of each show on the server, shown at once while it is read again.
+    private var holdings: [String: SeerrHoldings] = [:]
     static let pageSize = 40
+    private static let mostHoldings = 100
 
     package init(client: SeerrClient = .shared, account: SeerrAccount = .shared, titles: SeerrTitles = .shared) {
         self.client = client
@@ -91,6 +144,21 @@ package final class SeerrRequests {
             as: SeerrPage<SeerrRequest>.self
         )
         return await entries(for: page.results, viewerID: user.id)
+    }
+
+    /// What was last read of `show` on `api`'s server.
+    func known(_ show: SeerrHeldShow, api: APIClient) -> SeerrHoldings? {
+        holdings[Self.key(show, api: api)]
+    }
+
+    func remember(_ found: SeerrHoldings, of show: SeerrHeldShow, api: APIClient) {
+        if holdings.count >= Self.mostHoldings { holdings = [:] }
+        holdings[Self.key(show, api: api)] = found
+    }
+
+    /// A show read with another server's or viewer's token is another answer.
+    private static func key(_ show: SeerrHeldShow, api: APIClient) -> String {
+        "\(api.token.hashValue)/\(show.tmdbID)/\(show.ratingKey)"
     }
 
     /// How many requests wait for approval, for the badge on the managers' row.

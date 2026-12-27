@@ -195,7 +195,7 @@ final class DiscoveryRequestSheet: UIViewController, UICollectionViewDelegate {
                 self.failure = nil
                 self.loadPoster()
                 self.applySnapshot()
-                self.loadMissingEpisodes(for: state)
+                self.check(state)
             } catch {
                 guard !Task.isCancelled else { return }
                 self.failure = error.localizedDescription
@@ -238,14 +238,18 @@ final class DiscoveryRequestSheet: UIViewController, UICollectionViewDelegate {
         }
     }
 
-    /// Looks up which aired episodes the server lacks of the show, so a report names them instead of only the season.
-    private func loadMissingEpisodes(for state: SeerrTitleState) {
-        guard state.canReportMissing(with: permissions), state.ratingKey != nil else { return }
+    /// Checks the show against what the server really has: its seasons then say so, and a report names the aired episodes it
+    /// lacks.
+    private func check(_ asked: SeerrTitleState) {
+        guard asked.kind == .tv, asked.ratingKey != nil else { return }
         missingTask?.cancel()
         let api = api
         missingTask = Task { [weak self] in
-            let episodes = await SeerrTitles.shared.missingEpisodes(of: state, api: api)
-            guard !Task.isCancelled, let self, !episodes.isEmpty else { return }
+            let (checked, episodes) = await SeerrTitles.shared.checked(asked, api: api)
+            guard !Task.isCancelled, let self, self.state?.seerrAvailability == asked.seerrAvailability,
+                  self.state?.requestableSeasons == asked.requestableSeasons,
+                  checked != self.state || episodes != self.missingEpisodes else { return }
+            self.state = checked
             self.missingEpisodes = episodes
             self.applySnapshot()
         }

@@ -211,6 +211,26 @@ extension DemoLibrary {
         return .json(["pageInfo": ["pages": 1, "page": 1, "results": list.count] as DemoJSON, "results": list.map(requestWithMedia)] as DemoJSON)
     }
 
+    /// The open reports of missing episodes: one for the season after a library show's last, which the server lacks, and one for an
+    /// episode it has had since, as a real Seerr keeps them until somebody closes them by hand.
+    func seerrIssues() -> DemoResponse {
+        guard let show = items.values.filter({ $0.kind == .show }).min(by: { $0.ratingKey < $1.ratingKey }) else {
+            return .json(["results": [DemoJSON]()] as DemoJSON)
+        }
+        let tmdb = (show.fields["Guid"] as? [DemoJSON])?.compactMap { $0.string("id") }.first { $0.hasPrefix("tmdb://") }.flatMap { Int($0.dropFirst(7)) }
+        let id = tmdb ?? Self.demoTMDB(show.ratingKey)
+        let filed = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-5 * 3_600))
+        let next = max(1, show.fields.int("childCount") ?? 1) + 1
+        let issues: [DemoJSON] = [(id: 2, season: next, episode: 3), (id: 1, season: 1, episode: 1)].map { issue in
+            [
+                "id": issue.id, "issueType": 4, "status": 1, "problemSeason": issue.season, "problemEpisode": issue.episode, "createdAt": filed,
+                "createdBy": seerrUser(Self.seerrOwnerID),
+                "media": ["id": id, "tmdbId": id, "mediaType": "tv", "status": 4, "ratingKey": show.ratingKey] as DemoJSON,
+            ]
+        }
+        return .json(["pageInfo": ["pages": 1, "page": 1, "results": issues.count] as DemoJSON, "results": issues] as DemoJSON)
+    }
+
     /// Creates a request; the owner's are approved at once and start downloading, as an administrator's are.
     func seerrCreateRequest(_ body: Data) -> DemoResponse {
         guard let object = (try? JSONSerialization.jsonObject(with: body)) as? DemoJSON,

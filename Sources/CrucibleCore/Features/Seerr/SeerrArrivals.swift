@@ -12,6 +12,14 @@ package struct SeerrTransfer: Hashable, Sendable {
         case paused
         case error
         case done
+
+        /// Still fetching, or about to: not finished, paused or broken.
+        package var isUnderWay: Bool {
+            switch self {
+            case .moving, .checking, .metadata, .queued, .stalled: return true
+            case .paused, .error, .done: return false
+            }
+        }
     }
 
     package let phase: Phase
@@ -67,8 +75,9 @@ package struct SeerrArrivalTitle: Encodable, Equatable, Sendable {
     package let kind: SeerrMediaKind
     package let seasons: [Int]
 
-    package init(kind: SeerrMediaKind, tmdbID: Int, title: String, alternates: [String] = [], year: Int?, seasons: [Int] = []) {
-        id = SeerrArrivals.id(kind: kind, tmdbID: tmdbID)
+    /// `part` tells an ask about some seasons of a show apart from the one about the show as a whole.
+    package init(kind: SeerrMediaKind, tmdbID: Int, title: String, alternates: [String] = [], year: Int?, seasons: [Int] = [], part: String? = nil) {
+        id = [SeerrArrivals.id(kind: kind, tmdbID: tmdbID), part].compactMap { $0 }.joined(separator: "/")
         self.title = title
         self.alternates = alternates.filter { $0 != title }
         self.year = year
@@ -130,11 +139,28 @@ package final class SeerrArrivals {
     package func fuse(_ availability: SeerrAvailability, title: SeerrArrivalTitle) -> SeerrAvailability {
         guard availability.awaitsDownload else { return availability }
         let now = clock()
+        note(title, at: now)
+        guard let arrival = arrivals[title.id] else { return availability.transfer == nil ? availability : .approved }
+        return arrival.availability(now: now)
+    }
+
+    /// The download that brings `seasons` of a show the server already has some of, while one runs, or nil. Its percent is left
+    /// out: the season's finished episodes count in it.
+    package func underWay(tmdbID: Int, title: String, year: Int?, seasons: [Int]) -> SeerrAvailability? {
+        let part = "s" + seasons.map(String.init).joined(separator: ".")
+        let asked = SeerrArrivalTitle(kind: .tv, tmdbID: tmdbID, title: title, year: year, seasons: seasons, part: part)
+        let now = clock()
+        note(asked, at: now)
+        guard let arrival = arrivals[asked.id], arrival.phase.isUnderWay,
+              case .downloading(_, let eta, let transfer) = arrival.availability(now: now) else { return nil }
+        return .downloading(progress: nil, eta: eta, transfer: transfer)
+    }
+
+    /// Notes `title` as on screen, so its downloads are asked about.
+    private func note(_ title: SeerrArrivalTitle, at now: Date) {
         let isNew = wanted[title.id] == nil
         wanted[title.id] = (title, now)
         if isNew || readAt.map({ now.timeIntervalSince($0) >= Self.freshFor }) ?? true { read(after: Self.gather) }
-        guard let arrival = arrivals[title.id] else { return availability.transfer == nil ? availability : .approved }
-        return arrival.availability(now: now)
     }
 
     package func fuse(_ availability: SeerrAvailability, kind: SeerrMediaKind, tmdbID: Int, title: String, year: Int?, seasons: [Int] = []) -> SeerrAvailability {

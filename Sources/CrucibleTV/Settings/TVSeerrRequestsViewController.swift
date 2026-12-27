@@ -18,9 +18,11 @@ final class TVSeerrRequestsViewController: TVSettingsScaffold {
         }
     }
 
+    private static let reportPrefix = "seerr.reports."
+
     private let env: TVAppEnvironment
     private let heading = TVSettingsHeading(title: SeerrCopy.requests)
-    private var entries: [SeerrRequestEntry] = []
+    private var board = SeerrRequestBoard()
     private var filter = Filter.mine
     private var loaded = false
     private lazy var loadSlot = makeTaskSlot()
@@ -56,8 +58,9 @@ final class TVSeerrRequestsViewController: TVSettingsScaffold {
     /// Redraws the list with each request's downloads as the torrent client says now, while the list is on screen.
     private func downloadsMoved() {
         guard loaded, viewIfLoaded?.window != nil else { return }
-        entries = entries.map { $0.fused() }
-        render()
+        let before = board
+        board.fuse()
+        if board != before { render() }
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -66,7 +69,7 @@ final class TVSeerrRequestsViewController: TVSettingsScaffold {
     }
 
     override var preferredFocusRowID: String? {
-        SortableList.requests.sorted(entries).first.map { "seerr.requests.\($0.id)" }
+        SortableList.requests.sorted(board.entries).first.map { "seerr.requests.\($0.id)" }
     }
 
     /// Loads the list for the current filter; a newer load cancels an older one, so a slow answer never replaces a newer list.
@@ -74,17 +77,22 @@ final class TVSeerrRequestsViewController: TVSettingsScaffold {
         let scope: SeerrRequests.Scope = filter == .mine ? .mine : .everyone
         let pendingOnly = filter == .awaiting
         if !loaded { presentState(.loading(title: nil)) }
-        loadSlot.run { [weak self] in
+        loadSlot.run { [weak self, api = env.api] in
             do {
-                let entries = try await SeerrRequests.shared.load(scope: scope, pendingOnly: pendingOnly)
-                guard !Task.isCancelled, let self else { return }
-                self.entries = entries
-                loaded = true
-                presentState(nil)
-                render()
+                try await SeerrRequests.shared.board(scope: scope, pendingOnly: pendingOnly, api: api) { board in
+                    guard let self else { return }
+                    self.board = board
+                    guard !board.isEmpty || !board.isChecking else { return }
+                    self.loaded = true
+                    self.presentState(nil)
+                    self.render()
+                }
             } catch {
                 guard !Task.isCancelled, let self else { return }
-                entries = []
+                guard board.isEmpty else {
+                    presentAlert(title: String(localized: "Couldn\u{2019}t Load"), message: error.localizedDescription)
+                    return
+                }
                 loaded = true
                 presentState(.error(
                     title: String(localized: "Couldn\u{2019}t Load"),
@@ -101,22 +109,29 @@ final class TVSeerrRequestsViewController: TVSettingsScaffold {
         if SeerrAccount.shared.managesRequests {
             rows.append(TVRowItem(id: "seerr.requests.filter", title: String(localized: "Show", comment: "Apple TV row that switches which Seerr requests are listed"), value: filter.title, symbol: "line.3.horizontal.decrease.circle", accessory: .chevron))
         }
-        if let sort = sortRow(.requests, items: entries) { rows.append(sort) }
-        if loaded, entries.isEmpty {
+        if let sort = sortRow(.requests, items: board.entries) { rows.append(sort) }
+        if loaded, board.isEmpty {
             rows.append(TVRowItem(id: "seerr.requests.empty", title: SeerrCopy.noRequestsTitle, subtitle: SeerrCopy.noRequestsText, symbol: "tray", isStatic: true))
         }
-        for entry in SortableList.requests.sorted(entries) {
-            var lines = [[SeerrCopy.label(entry.availability), entry.seasonsLabel].compactMap { $0 }.joined(separator: " · ")]
-            if let detail = SeerrCopy.detail(entry.availability) { lines.append(detail) }
-            if !entry.isMine, let name = entry.request.requestedBy?.name { lines.append(SeerrCopy.requestedBy(name)) }
+        for entry in SortableList.requests.sorted(board.entries) {
             let hasActions = entry.ratingKey != nil || !actions(for: entry).isEmpty
             rows.append(TVRowItem(
                 id: "seerr.requests.\(entry.id)",
                 title: [entry.title, entry.year.map(String.init)].compactMap { $0 }.joined(separator: " · "),
-                subtitle: lines.joined(separator: " · "),
-                symbol: SeerrCopy.symbol(entry.availability),
+                subtitle: entry.statusLines().joined(separator: " · "),
+                symbol: entry.unfetchedSince() != nil ? "exclamationmark.triangle" : entry.isChecking ? "hourglass" : SeerrCopy.symbol(entry.availability),
                 accessory: hasActions ? .chevron : .none,
                 isStatic: !hasActions
+            ))
+        }
+        for report in board.reports {
+            rows.append(TVRowItem(
+                id: Self.reportPrefix + report.id,
+                title: [report.title, report.year.map(String.init)].compactMap { $0 }.joined(separator: " · "),
+                subtitle: report.statusLines().joined(separator: " · "),
+                symbol: report.unfetchedSince() != nil ? "exclamationmark.triangle" : report.arriving.map(SeerrCopy.symbol) ?? "exclamationmark.bubble",
+                accessory: report.ratingKey != nil ? .chevron : .none,
+                isStatic: report.ratingKey == nil
             ))
         }
         setRows(rows)
@@ -146,19 +161,23 @@ final class TVSeerrRequestsViewController: TVSettingsScaffold {
 
     override func rowDidSelect(_ id: String) {
         if id == Self.sortRowID {
-            openSort(.requests, named: SeerrCopy.requests, items: { [weak self] in self?.entries ?? [] }) { [weak self] in self?.render() }
+            openSort(.requests, named: SeerrCopy.requests, items: { [weak self] in self?.board.entries ?? [] }) { [weak self] in self?.render() }
             return
         }
         if id == "seerr.requests.filter" {
             filter = Filter(rawValue: (filter.rawValue + 1) % Filter.allCases.count) ?? .mine
-            entries = []
+            board = SeerrRequestBoard()
             loaded = false
             render()
             reload()
             return
         }
+        if id.hasPrefix(Self.reportPrefix) {
+            if let ratingKey = board.reports.first(where: { Self.reportPrefix + $0.id == id })?.ratingKey { open(ratingKey) }
+            return
+        }
         guard id.hasPrefix("seerr.requests."), let number = Int(id.dropFirst("seerr.requests.".count)),
-              let entry = entries.first(where: { $0.id == number }), presentedViewController == nil else { return }
+              let entry = board.entries.first(where: { $0.id == number }), presentedViewController == nil else { return }
         let alert = UIAlertController(title: entry.title, message: SeerrCopy.label(entry.availability), preferredStyle: .alert)
         if let ratingKey = entry.ratingKey {
             alert.addAction(UIAlertAction(title: SeerrCopy.play, style: .default) { [weak self] _ in self?.open(ratingKey) })

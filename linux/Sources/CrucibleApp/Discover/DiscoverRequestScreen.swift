@@ -159,6 +159,10 @@ final class DiscoverRequestScreen: SettingsScaffold {
                 self.render()
                 self.presentState(nil)
                 if !hadState { self.restoreFocus() }
+                let checked = await SeerrTitles.shared.checked(found, api: self.api).state
+                guard !Task.isCancelled, checked != self.state, self.state?.requestableSeasons == found.requestableSeasons else { return }
+                self.state = checked
+                self.render()
             } catch {
                 guard !Task.isCancelled else { return }
                 self.fail(error)

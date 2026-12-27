@@ -49,6 +49,19 @@ struct SeerrArrivalsTests {
         #expect(script.asked.first == [movie])
     }
 
+    @Test func aDownloadThatFillsAGapIsReadApartFromTheShowsOwnAndOnlyWhileItRuns() async {
+        let script = ArrivalsScript()
+        script.hold(["tv/9/s1": moving, "tv/9/s2": CompanionArrival(progress: 1, size: 100, left: 0, speed: 0, eta: nil, phase: .done, torrents: 11)])
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        let arrivals = SeerrArrivals(fetch: script.fetch, clock: { now })
+        #expect(arrivals.underWay(tmdbID: 9, title: "Lost", year: 2004, seasons: [1]) == nil)
+        #expect(arrivals.underWay(tmdbID: 9, title: "Lost", year: 2004, seasons: [2]) == nil)
+        await settle(arrivals, script, reads: 1)
+        let running = arrivals.underWay(tmdbID: 9, title: "Lost", year: 2004, seasons: [1])
+        #expect(running == .downloading(progress: nil, eta: now.addingTimeInterval(840), transfer: SeerrTransfer(phase: .moving, speed: 13_600_000)))
+        #expect(arrivals.underWay(tmdbID: 9, title: "Lost", year: 2004, seasons: [2]) == nil, "finished torrents bring nothing more")
+    }
+
     @Test func titlesNotOnTheirWayAreLeftAloneAndNeverAskedAbout() async {
         let script = ArrivalsScript()
         let arrivals = SeerrArrivals(fetch: script.fetch)

@@ -83,6 +83,20 @@ struct DemoSeerrTests {
         }
     }
 
+    @Test func aReportOfAnEpisodeTheServerHasHadSinceGoes() async throws {
+        try await withDemo { demo in
+            let (client, address) = client(demo)
+            await client.use(SeerrTarget(address: address, auth: .plex, secretKey: "demo"))
+            try await client.signIn()
+            let issues = try await client.send(.openIssues(take: 100), as: SeerrPage<SeerrIssue>.self)
+            let reports = SeerrMissingReportEntry.entries(from: issues.results, details: [:])
+            #expect(reports.map(\.episodes) == [[3], [1]])
+            let show = try #require(reports.first?.heldShow)
+            let holdings = try #require(await SeerrHoldings.read(show, api: demo.api))
+            #expect(reports.compactMap { $0.checked(against: holdings) }.map(\.episodes) == [[3]])
+        }
+    }
+
     @Test func aTitleTheServerDoesNotHaveShowsItsOwnPoster() async throws {
         try await withDemo { demo in
             let (client, address) = client(demo)

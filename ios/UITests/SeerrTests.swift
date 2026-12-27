@@ -27,6 +27,13 @@ final class SeerrTests: XCTestCase {
         }
     }
 
+    /// Scrolls a list left further down back up until `element` is in it.
+    private func backToTop(for element: XCUIElement, in app: XCUIApplication) {
+        for _ in 0..<4 where !(element.waitForExistence(timeout: 2) && element.isHittable) {
+            app.collectionViews.firstMatch.swipeDown()
+        }
+    }
+
     /// A row of the Requests screen, found by its title.
     private func request(_ app: XCUIApplication, _ title: String) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'seerr.requests.' AND label CONTAINS %@", title)).firstMatch
@@ -101,12 +108,29 @@ final class SeerrTests: XCTestCase {
         IOSTest.capture("17-connected-from-guide", in: self)
     }
 
+    /// The demo's Seerr keeps two reports open, one for an episode the server has had since: Requests names only the other.
+    func testRequestsListsOnlyWhatTheServerStillLacks() {
+        let app = enterDemo()
+        connect(app)
+        app.cells.matching(identifier: "seerr.requests").firstMatch.tap()
+        IOSTest.settle(3)
+        IOSTest.capture("07-requests-reports", in: self)
+        let report = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'seerr.reports.'")).firstMatch
+        XCTAssertTrue(report.waitForExistence(timeout: 30), "Requests does not list the open report")
+        XCTAssertTrue(report.label.contains("Episode 3"), "the report is not the one still open: \(report.label)")
+        XCTAssertEqual(app.cells.matching(NSPredicate(format: "identifier BEGINSWITH 'seerr.reports.'")).count, 1, "a report of an episode the server has is still listed")
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Checking'")).firstMatch.exists, "a request is still being checked")
+    }
+
     func testRequestingAWatchlistTitleTheServerLacks() {
         let app = enterDemo()
         connect(app)
-        IOSTest.tab(app, "You").tap()
-        IOSTest.tab(app, "You").tap()
+        for _ in 0..<3 {
+            app.navigationBars.buttons.firstMatch.tap()
+            IOSTest.settle(1)
+        }
         let watchlist = IOSTest.element(app, "you.watchlist")
+        backToTop(for: watchlist, in: app)
         XCTAssertTrue(watchlist.waitForExistence(timeout: 20), "You has no Watchlist row")
         watchlist.tap()
         let missing = app.cells.containing(NSPredicate(format: "label CONTAINS %@", "Night Train to Nowhere")).firstMatch
@@ -125,9 +149,10 @@ final class SeerrTests: XCTestCase {
         IOSTest.capture("04-requested-downloading", in: self)
         IOSTest.element(app, "seerr.request.close").tap()
 
-        IOSTest.tab(app, "You").tap()
-        IOSTest.tab(app, "You").tap()
+        app.navigationBars.buttons.firstMatch.tap()
+        IOSTest.settle(1)
         let requests = IOSTest.element(app, "you.requests")
+        backToTop(for: requests, in: app)
         XCTAssertTrue(requests.waitForExistence(timeout: 20), "You has no Requests row once Seerr is connected")
         requests.tap()
         let train = request(app, "Night Train to Nowhere")

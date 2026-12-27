@@ -31,6 +31,8 @@ extension DemoRouter {
             return await library.seerrSearch(request.first("query") ?? "")
         case ("GET", ["request"]):
             return await library.seerrRequestList(filter: request.first("filter") ?? "all", requestedBy: request.int("requestedBy"))
+        case ("GET", ["issue"]):
+            return await library.seerrIssues()
         case ("POST", ["request"]):
             return await library.seerrCreateRequest(request.body)
         case ("DELETE", let path) where path.count == 2 && path[0] == "request":

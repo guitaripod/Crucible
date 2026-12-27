@@ -118,6 +118,32 @@ package enum SeerrCopy {
     package static let retry = String(localized: "Retry", comment: "Button that retries a failed Seerr request")
     package static let remove = String(localized: "Remove Request", comment: "Button that removes a Seerr request")
 
+    package static let checking = String(localized: "Checking…")
+
+    /// "Season 2", "Seasons 1–3" or "2 seasons", or nil for none.
+    package static func seasons(_ seasons: [Int]) -> String? {
+        let numbers = seasons.sorted()
+        guard let first = numbers.first, let last = numbers.last else { return nil }
+        if numbers.count == 1 { return String(localized: "Season \(first)", comment: "A show request for one season, e.g. Season 2") }
+        if numbers == Array(first...last) { return String(localized: "Seasons \(first)–\(last)", comment: "A show request for a run of seasons, e.g. Seasons 1–3") }
+        return String(localized: "\(numbers.count) seasons", comment: "A show request for several seasons that are not a run")
+    }
+
+    /// "Season 1 · Episode 10" or "Season 1 · 3 episodes", or the season alone when no episode is named.
+    package static func missing(season: Int, episodes: [Int]) -> String {
+        let season = String(localized: "Season \(season)", comment: "A show request for one season, e.g. Season 2")
+        switch episodes.count {
+        case 0: return season
+        case 1: return season + " · " + String(localized: "Episode \(episodes[0])", comment: "One missing episode, e.g. Episode 10")
+        default: return season + " · " + String(localized: "\(episodes.count) episodes", comment: "Number of episodes in a season")
+        }
+    }
+
+    /// A download bringing what is missing, on one line: "Downloading · 3 MB/s · Ready in 5 minutes".
+    package static func arriving(_ availability: SeerrAvailability, now: Date = Date()) -> String {
+        [label(availability), detail(availability, now: now)].compactMap { $0 }.joined(separator: " · ")
+    }
+
     package static func requestedBy(_ name: String) -> String {
         String(localized: "Requested by \(name)", comment: "Under a request on the requests screen, naming who asked")
     }
@@ -144,14 +170,14 @@ package enum SeerrCopy {
         }
     }
 
-    /// A line under the state, when there is more to say: how fast a download moves and when it should finish, or why it
-    /// does not move.
     /// The warning under a request or report that nothing has started fetching an hour after it went in.
     package static func notFetched(since: Date, now: Date = Date()) -> String {
         String(localized: "Nothing is downloading it yet · asked \(PortableFormat.relative(since, to: now, width: .full))",
                comment: "Warning under a Seerr request or missing-episode report that no download has started for, e.g. Nothing is downloading it yet · asked 2 days ago")
     }
 
+    /// A line under the state, when there is more to say: how fast a download moves and when it should finish, or why it
+    /// does not move.
     package static func detail(_ availability: SeerrAvailability, now: Date = Date()) -> String? {
         guard case .downloading(_, let eta, let transfer) = availability else { return nil }
         let ready = eta.flatMap { $0 > now ? String(localized: "Ready \(PortableFormat.relative($0, to: now, width: .full))", comment: "When a download should finish, e.g. Ready in 2 hours") : nil }
