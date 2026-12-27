@@ -213,6 +213,7 @@ private struct Connection {
         #endif
     }
 
+    /// `Answer` as `Data` is the body itself, for an answer that is a file.
     func send<Body: Encodable, Answer: Decodable>(_ method: String, _ path: String, body: Body?, headers: [String: String] = [:]) async throws(CompanionError) -> Answer {
         var request = URLRequest(url: URL(string: path, relativeTo: base)?.absoluteURL ?? base)
         request.httpMethod = method
@@ -239,6 +240,7 @@ private struct Connection {
             default: throw .refused(detail?.message ?? HTTPURLResponse.localizedString(forStatusCode: status))
             }
         }
+        if let file = data as? Answer { return file }
         do {
             return try JSONDecoder().decode(Answer.self, from: data)
         } catch {
@@ -297,6 +299,8 @@ package struct CompanionHello: Decodable, Equatable, Sendable {
     package var choices: Bool? = nil
     /// Whether the server finds titles from a description; a server from before 0.17.0 says nothing.
     package var find: Bool? = nil
+    /// Whether the server cuts montages; a server from before 0.18.0 says nothing.
+    package var montage: Bool? = nil
     /// Where the server answers now, as `host:port` on its home network and tailnet; a server from before 0.6.4 says
     /// nothing.
     package let addresses: [String]?
@@ -305,7 +309,7 @@ package struct CompanionHello: Decodable, Equatable, Sendable {
     package let awaitingOwner: Bool?
 
     enum CodingKeys: String, CodingKey {
-        case protocolVersion = "protocol", name, version, fingerprint, brain, plexMachineIdentifier, sports, choices, find, addresses, awaitingOwner
+        case protocolVersion = "protocol", name, version, fingerprint, brain, plexMachineIdentifier, sports, choices, find, montage, addresses, awaitingOwner
     }
 }
 
@@ -689,6 +693,22 @@ package struct CompanionClient: Sendable {
             try await connection.send("GET", "segments/\(ratingKey)", body: Nothing?.none, headers: headers)
         }
         return answer.segments
+    }
+
+    private struct MontageAsk: Encodable {
+        struct Scene: Encodable {
+            let item: String
+            let atMs: Int
+        }
+
+        let scenes: [Scene]
+    }
+
+    /// A silent MP4 of `scenes`, one after the other. The server cuts the ones it has not cut before, which takes a few
+    /// seconds. A server from before 0.18.0 refuses.
+    package func montage(_ scenes: [MontageScene]) async throws(CompanionError) -> Data {
+        let body = MontageAsk(scenes: scenes.map { MontageAsk.Scene(item: $0.item, atMs: Int(($0.seconds * 1000).rounded())) })
+        return try await ask("POST", "montage", body: body, timeout: 40)
     }
 
     private struct ArrivalsAsk: Encodable {

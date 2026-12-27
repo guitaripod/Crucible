@@ -330120,6 +330120,486 @@
           }
         }
       }
+    },
+    "Montage Previews" : {
+      "comment" : "Setting: a card plays a silent loop of scenes from its title while the viewer rests on it",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Montageeksempler"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Montage-Vorschau"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vistas previas con escenas"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kohtausesikatselut"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aperçus en scènes"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sýnishorn úr atriðum"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anteprime con scene"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名場面プレビュー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "명장면 미리보기"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Montasjeforhåndsvisning"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Podgląd scen"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prévias com cenas"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Montageförhandsvisning"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "片段预览"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "片段預覽"
+          }
+        }
+      }
+    },
+    "Hover over a title to see scenes from it, without spoilers." : {
+      "comment" : "Explains Montage Previews where there is a pointer; the scenes never show the part of the story the viewer has not reached",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hold markøren over en titel for at se scener fra den, uden spoilere."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeige auf einen Titel, um Szenen daraus zu sehen, ohne Spoiler."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pasa el puntero sobre un título para ver escenas, sin spoilers."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vie osoitin nimikkeen päälle, niin näet siitä kohtauksia ilman juonipaljastuksia."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Survolez un titre pour en voir des scènes, sans spoilers."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haltu bendlinum yfir titli til að sjá atriði úr honum, án spilla."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passa il puntatore su un titolo per vederne alcune scene, senza spoiler."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タイトルにポインタを重ねると、ネタバレなしでシーンが流れます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제목 위에 포인터를 올리면 스포일러 없이 장면을 볼 수 있습니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hold pekeren over en tittel for å se scener fra den, uten spoilere."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Najedź na tytuł, aby zobaczyć jego sceny, bez spoilerów."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passe o ponteiro sobre um título para ver cenas dele, sem spoilers."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Håll pekaren över en titel för att se scener ur den, utan spoilers."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将指针悬停在影片上即可观看其中片段，不含剧透。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將指標停留在影片上即可觀看其中片段，不含劇透。"
+          }
+        }
+      }
+    },
+    "Rest on a title to see scenes from it, without spoilers." : {
+      "comment" : "Explains Montage Previews on Apple TV; the scenes never show the part of the story the viewer has not reached",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bliv på en titel for at se scener fra den, uden spoilere."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verweile auf einem Titel, um Szenen daraus zu sehen, ohne Spoiler."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quédate en un título para ver escenas, sin spoilers."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pysähdy nimikkeen kohdalle, niin näet siitä kohtauksia ilman juonipaljastuksia."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restez sur un titre pour en voir des scènes, sans spoilers."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Staldraðu við á titli til að sjá atriði úr honum, án spilla."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resta su un titolo per vederne alcune scene, senza spoiler."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タイトルを選んだまま待つと、ネタバレなしでシーンが流れます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제목에 잠시 머무르면 스포일러 없이 장면을 볼 수 있습니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bli på en tittel for å se scener fra den, uten spoilere."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zatrzymaj się na tytule, aby zobaczyć jego sceny, bez spoilerów."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fique em um título para ver cenas dele, sem spoilers."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stanna på en titel för att se scener ur den, utan spoilers."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停留在影片上即可观看其中片段，不含剧透。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停留在影片上即可觀看其中片段，不含劇透。"
+          }
+        }
+      }
+    },
+    "Hold a title, or hover over it, to see scenes from it, without spoilers." : {
+      "comment" : "Explains Montage Previews on iPhone and iPad; the scenes never show the part of the story the viewer has not reached",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hold på en titel, eller hold markøren over den, for at se scener fra den, uden spoilere."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halte einen Titel gedrückt oder zeige darauf, um Szenen daraus zu sehen, ohne Spoiler."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén pulsado un título, o pasa el puntero sobre él, para ver escenas, sin spoilers."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pidä nimikettä painettuna tai vie osoitin sen päälle, niin näet siitä kohtauksia ilman juonipaljastuksia."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenez un titre, ou survolez-le, pour en voir des scènes, sans spoilers."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haltu titli inni, eða haltu bendlinum yfir honum, til að sjá atriði úr honum, án spilla."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tieni premuto un titolo, o passaci sopra il puntatore, per vederne alcune scene, senza spoiler."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タイトルを長押しするか、ポインタを重ねると、ネタバレなしでシーンが流れます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제목을 길게 누르거나 포인터를 올리면 스포일러 없이 장면을 볼 수 있습니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hold på en tittel, eller hold pekeren over den, for å se scener fra den, uten spoilere."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przytrzymaj tytuł lub najedź na niego, aby zobaczyć jego sceny, bez spoilerów."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantenha um título pressionado, ou passe o ponteiro sobre ele, para ver cenas dele, sem spoilers."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Håll på en titel, eller håll pekaren över den, för att se scener ur den, utan spoilers."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按住影片或将指针悬停其上，即可观看其中片段，不含剧透。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按住影片或將指標停留其上，即可觀看其中片段，不含劇透。"
+          }
+        }
+      }
+    },
+    "preview, hover, scenes, trailer, clip, autoplay, motion, card" : {
+      "comment" : "Search keywords for the Montage Previews setting, comma separated",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "eksempel, hold over, scener, trailer, klip, autoafspilning, bevægelse, kort"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vorschau, zeigen, szenen, trailer, clip, autoplay, bewegung, karte"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vista previa, pasar, escenas, tráiler, clip, reproducción automática, movimiento, tarjeta"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "esikatselu, osoitin, kohtaukset, traileri, pätkä, automaattinen toisto, liike, kortti"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "aperçu, survol, scènes, bande-annonce, extrait, lecture auto, mouvement, vignette"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sýnishorn, bendill, atriði, stikla, bútur, sjálfvirk spilun, hreyfing, spjald"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "anteprima, puntatore, scene, trailer, clip, riproduzione automatica, movimento, scheda"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プレビュー, ホバー, シーン, 予告編, クリップ, 自動再生, 動き, カード"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "미리보기, 호버, 장면, 예고편, 클립, 자동 재생, 움직임, 카드"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "forhåndsvisning, peker, scener, trailer, klipp, autoavspilling, bevegelse, kort"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "podgląd, najechanie, sceny, zwiastun, klip, autoodtwarzanie, ruch, karta"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "prévia, ponteiro, cenas, trailer, clipe, reprodução automática, movimento, cartão"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "förhandsvisning, pekare, scener, trailer, klipp, automatisk uppspelning, rörelse, kort"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预览, 悬停, 片段, 预告片, 剪辑, 自动播放, 动态, 卡片"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "預覽, 停留, 片段, 預告片, 剪輯, 自動播放, 動態, 卡片"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

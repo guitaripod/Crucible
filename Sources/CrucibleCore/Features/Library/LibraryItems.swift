@@ -11,6 +11,8 @@ package struct LibraryPoster: Equatable, Sendable {
     package let progress: Double?
     package let isUnwatched: Bool
     package let unwatchedCount: Int?
+    /// The scenes the card plays while the viewer rests on it.
+    package let montage: MontageSubject?
 
     private init(
         posterPath: String?,
@@ -30,6 +32,7 @@ package struct LibraryPoster: Equatable, Sendable {
         self.progress = progress
         self.isUnwatched = isUnwatched
         self.unwatchedCount = unwatchedCount
+        montage = MontageSubject(item)
     }
 
     /// A movie poster carries progress or an unwatched dot; a show poster carries its unwatched episode count.

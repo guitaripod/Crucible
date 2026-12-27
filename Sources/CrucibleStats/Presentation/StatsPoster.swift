@@ -14,6 +14,15 @@ package enum StatsDestination: Hashable, Sendable {
         }
     }
 
+    /// The scenes the title's card plays while the viewer rests on it; nil for one that is not on the server.
+    package var montage: MontageSubject? {
+        switch self {
+        case .movie(let key): MontageSubject(ratingKey: key, type: "movie")
+        case .episode(let key, _): MontageSubject(ratingKey: key, type: "episode")
+        case .show(let key): MontageSubject(ratingKey: key, type: "show")
+        }
+    }
+
     package init(_ item: OnThisDayItem) {
         switch item.type {
         case "episode": self = .episode(ratingKey: item.ratingKey, showRatingKey: item.grandparentRatingKey)

@@ -10,6 +10,8 @@ final class DetailStubServer: @unchecked Sendable {
         var status = 200
         var body: [String: Any] = [:]
         var failsAtTransport = false
+        /// A file sent as it is, a request for a range of it getting the range.
+        var file: Data?
     }
 
     private static let lock = NSLock()
@@ -69,6 +71,12 @@ final class DetailStubServer: @unchecked Sendable {
         state.unlock()
     }
 
+    func reply(path: String, file: Data) {
+        state.lock()
+        replies[path] = Reply(file: file)
+        state.unlock()
+    }
+
     func failTransport(path: String) {
         state.lock()
         replies[path] = Reply(failsAtTransport: true)
@@ -117,8 +125,9 @@ final class StubProtocol: StubURLProtocol {
             answerOnce { $0.urlProtocol(self, didFailWithError: URLError(.badURL)) }
             return
         }
-        let data = (try? JSONSerialization.data(withJSONObject: reply.body)) ?? Data()
-        let response = HTTPURLResponse(url: url, statusCode: reply.status, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/json"])!
+        let part = reply.file.flatMap { Self.part(of: $0, asked: request.value(forHTTPHeaderField: "Range")) }
+        let data = part ?? reply.file ?? (try? JSONSerialization.data(withJSONObject: reply.body)) ?? Data()
+        let response = HTTPURLResponse(url: url, statusCode: part == nil ? reply.status : 206, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/json"])!
         answerOnce { client in
             client.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
             client.urlProtocol(self, didLoad: data)
@@ -127,6 +136,11 @@ final class StubProtocol: StubURLProtocol {
     }
 
     override func stopLoading() {}
+
+    private static func part(of file: Data, asked range: String?) -> Data? {
+        guard let ends = range?.dropFirst("bytes=".count).split(separator: "-").compactMap({ Int($0) }), ends.count == 2, ends[0] < file.count else { return nil }
+        return Data(file[ends[0]..<min(ends[1] + 1, file.count)])
+    }
 }
 
 /// One session for every stubbed request in the test run, with both stub protocols. Installed before the first stub

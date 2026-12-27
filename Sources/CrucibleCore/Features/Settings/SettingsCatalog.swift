@@ -261,6 +261,7 @@ package enum SettingsCatalog {
             Spec(item: .destination(.libraries), category: .home, section: nil, platforms: all),
             Spec(item: .destination(.incompatibleTitles), category: .home, section: nil, platforms: all),
             Spec(item: .preference(.mergeDuplicateTitles), category: .home, section: nil, platforms: all),
+            Spec(item: .preference(.montagePreviews), category: .home, section: nil, platforms: all),
             Spec(item: .preference(.downloadQuality), category: .downloads, section: nil, platforms: phone),
             Spec(item: .preference(.downloadOverCellular), category: .downloads, section: nil, platforms: phone),
             Spec(item: .preference(.deleteWatchedDownloads), category: .downloads, section: nil, platforms: phone),
@@ -546,6 +547,8 @@ package enum SettingsCatalog {
                 return String(localized: "dark mode, light mode, theme", comment: "Search keywords for the appearance setting, comma separated")
             case .libraryGrid:
                 return String(localized: "posters, grid, columns, bigger", comment: "Search keywords for the poster size setting, comma separated")
+            case .montagePreviews:
+                return String(localized: "preview, hover, scenes, trailer, clip, autoplay, motion, card", comment: "Search keywords for the Montage Previews setting, comma separated")
             case .mergeDuplicateTitles:
                 return String(localized: "duplicates, copies, versions, twice, double, same", comment: "Search keywords for the Merge Duplicates setting, comma separated")
             case .notifyRatingReminders, .ratingReminderTiming:
