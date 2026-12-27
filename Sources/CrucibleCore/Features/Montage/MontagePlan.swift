@@ -105,11 +105,13 @@ package enum MontagePlan {
     }
 
     /// `count` scenes of `item`, one from each equal stretch of its reach. With a preview index each is the stretch's still
-    /// that takes the most bytes, which is the one with the most in it: black, fades and empty walls compress to nothing.
+    /// that takes the most bytes, which is the one with the most in it: black, fades and empty walls compress to nothing. Two
+    /// stills of the very same size are the same picture come round again, which is shown once.
     static func scenes(of item: PlexMetadata, index: BIFIndex?, count: Int) -> [MontageScene] {
         guard count > 0, let part = item.Media?.first?.Part?.first, let reach = reach(into: item) else { return [] }
         let length = (reach.upperBound - reach.lowerBound) / Double(count)
         let intros = (item.Marker ?? []).filter(\.isIntro).map { $0.startSecs...max($0.startSecs, $0.endSecs) }
+        var shown = Set<Int>()
         return (0..<count).compactMap { number in
             let start = reach.lowerBound + length * Double(number)
             guard let index else {
@@ -117,11 +119,12 @@ package enum MontagePlan {
                 let moment = intros.first { $0.contains(middle) }.map { min($0.upperBound + 1, reach.upperBound) } ?? middle
                 return MontageScene(item: item.id, part: part.id, seconds: moment, still: nil)
             }
-            let best = index.frames
-                .filter { frame in
-                    frame.seconds >= start && frame.seconds <= start + length * 0.8 && !intros.contains { $0.contains(frame.seconds) }
-                }
-                .max { $0.bytes.count < $1.bytes.count }
+            let fitting = index.frames.filter { frame in
+                frame.seconds >= start && frame.seconds <= start + length * 0.8 && !intros.contains { $0.contains(frame.seconds) }
+            }
+            let fresh = fitting.filter { !shown.contains($0.bytes.count) }
+            let best = (fresh.isEmpty ? fitting : fresh).max { $0.bytes.count < $1.bytes.count }
+            if let best { shown.insert(best.bytes.count) }
             return best.map { MontageScene(item: item.id, part: part.id, seconds: $0.seconds, still: $0.bytes) }
         }
     }

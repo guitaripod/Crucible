@@ -69,6 +69,13 @@ struct MontagePlanTests {
         #expect(scenes.map(\.seconds) == scenes.map(\.seconds).sorted())
     }
 
+    @Test func aPictureThatComesRoundAgainIsShownOnce() throws {
+        let sizes = (0..<600).map { 100 + $0 % 15 }
+        let index = try #require(BIFIndex(previewIndex(sizes)))
+        let scenes = MontagePlan.scenes(of: title("1"), index: index, count: 8)
+        #expect(Set(scenes.compactMap { $0.still?.count }).count == 8)
+    }
+
     @Test func anIntroGivesNoScene() throws {
         var sizes = [Int](repeating: 100, count: 600)
         sizes[20] = 900

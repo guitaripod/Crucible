@@ -17,7 +17,7 @@ final class MontageTests: XCTestCase {
             .firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 60), "Home shows no Continue Watching card")
         IOSTest.settle(2)
-        let artwork = MontageLook(card.screenshot())
+        let artwork = MontageLook(onPad ? card.screenshot() : XCUIScreen.main.screenshot())
         IOSTest.capture("00-rest", in: self)
         if onPad {
             card.hover()
@@ -31,8 +31,9 @@ final class MontageTests: XCTestCase {
             looks.append(onPad ? MontageLook(card.screenshot()) : MontageLook(XCUIScreen.main.screenshot()))
             IOSTest.capture("0\(index)-scenes", in: self)
         }
-        let changes = zip(looks, looks.dropFirst()).filter { $0.distance(to: $1) > (onPad ? 0.02 : 0.002) }.count
-        XCTAssertGreaterThanOrEqual(changes, 2, "the card kept one picture")
+        XCTAssertGreaterThan(artwork.distance(to: looks[0]), 0.02, "the artwork never gave way")
+        let changes = zip(looks, looks.dropFirst()).filter { $0.distance(to: $1) > 0.00002 }.count
+        XCTAssertGreaterThanOrEqual(changes, 2, "the scenes stand still")
         guard onPad else { return }
         app.navigationBars.firstMatch.hover()
         IOSTest.settle(2)
@@ -41,9 +42,10 @@ final class MontageTests: XCTestCase {
     }
 }
 
-/// A screenshot reduced to a small grid of colours, so two of them compare by how much of the picture changed.
+/// A screenshot reduced to a small grid of colours, so two of them compare by how much of the picture changed. The demo's clip
+/// is one long shot, so its scenes differ by their drift alone.
 private struct MontageLook {
-    private static let side = 48
+    private static let side = 240
     private let samples: [UInt8]
 
     init(_ screenshot: XCUIScreenshot) {
