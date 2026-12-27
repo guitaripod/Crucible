@@ -48,12 +48,12 @@ enum TVDebugSession {
         TonightBudgetStore.set(TonightBudget(rawValue: value) ?? .any)
     }
 
-    /// A UI test run starts with every list, library and row of buttons in its default order and filter, so no test inherits
+    /// A UI test run starts with every list, library, row of buttons and Statistics in its default order, filter and range, so no test inherits
     /// another's; `CRUCIBLE_KEEP_CHOICES=1` keeps them for a relaunch within one test.
     private static func forgetArrangements(_ environment: [String: String]) {
         guard environment["CRUCIBLE_UITEST"] == "1", environment["CRUCIBLE_KEEP_CHOICES"] != "1" else { return }
         let defaults = UserDefaults.standard
-        for key in defaults.dictionaryRepresentation().keys where ["listSort.", "controlOrder.", "library.options."].contains(where: key.hasPrefix) {
+        for key in defaults.dictionaryRepresentation().keys where ["listSort.", "controlOrder.", "library.options.", "stats.range"].contains(where: key.hasPrefix) {
             defaults.removeObject(forKey: key)
         }
     }
