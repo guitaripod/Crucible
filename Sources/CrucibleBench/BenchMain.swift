@@ -4,6 +4,7 @@ import CrucibleCore
 @main
 struct BenchMain {
     static func main() async {
+        if CommandLine.arguments.contains("foryou") { return await ForYouBacktest.run() }
         let probes = Probes.all()
         var results: [(probe: Probe, failure: String?)] = []
 

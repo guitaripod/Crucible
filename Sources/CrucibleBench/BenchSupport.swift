@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 import CrucibleCore
 
 /// One fake Plex server per benchmark scenario, answering `URLSession` requests for a made-up host so the
