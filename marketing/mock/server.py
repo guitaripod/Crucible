@@ -1642,6 +1642,9 @@ class Handler(BaseHTTPRequestHandler):
                 if sid in env_sections("MOCK_FAIL_SECTIONS"):
                     return self.not_found()
                 items = filter_watch(filter_genre(items, (q.get("genre") or [None])[0]), q)
+                if q.get("id"):
+                    wanted = set(q["id"][0].split(","))
+                    items = [i for i in items if i["ratingKey"] in wanted]
                 items = sorted_items(items, (q.get("sort") or [None])[0])
                 c, page = paged(items, q, librarySectionID=int(sid), librarySectionTitle=title, title1=title,
                                 viewGroup=kind)

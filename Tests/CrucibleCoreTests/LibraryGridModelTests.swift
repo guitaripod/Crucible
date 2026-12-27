@@ -108,16 +108,28 @@ final class ScrollLog {
     var indexes = [Int]()
 }
 
+/// Options that start by title, for what a grid does whatever its order.
+struct TitledOptionsStore: LibraryOptionsStoring {
+    static var titled: LibraryGridOptions {
+        var options = LibraryGridOptions()
+        options.sort = LibraryGridOptions.titleAscending
+        return options
+    }
+
+    func options(forSection sectionId: String) -> LibraryGridOptions? { Self.titled }
+    func save(_ options: LibraryGridOptions, forSection sectionId: String) {}
+}
+
 @Suite(.serialized)
 @MainActor
 final class LibraryGridModelTests {
-    private let all = "/library/sections/1/all"
+    let all = "/library/sections/1/all"
     private let model: LibraryGridModel
     private var updates: [LibraryGridModel.Update] = []
 
     init() {
         LibraryStubProtocol.reset()
-        model = LibraryGridModel(api: APIClient(baseURL: URL(string: "http://plex.test:32400")!, token: "token"), sectionId: "1", kind: .movie)
+        model = LibraryGridModel(api: APIClient(baseURL: URL(string: "http://plex.test:32400")!, token: "token"), sectionId: "1", kind: .movie, store: TitledOptionsStore())
         model.onUpdate = { [weak self] update in self?.updates.append(update) }
     }
 
@@ -136,14 +148,14 @@ final class LibraryGridModelTests {
         LibraryStubProtocol.route(path) { _ in .init(status: status, body: "") }
     }
 
-    private func until(_ condition: @MainActor () -> Bool) async throws {
+    func until(_ condition: @MainActor () -> Bool) async throws {
         for _ in 0..<1000 where !condition() {
             try await Task.sleep(nanoseconds: 5_000_000)
         }
         try #require(condition())
     }
 
-    private func settle() async throws {
+    func settle() async throws {
         try await Task.sleep(nanoseconds: 150_000_000)
     }
 
@@ -259,7 +271,7 @@ final class LibraryGridModelTests {
         model.setWatch(.unwatched)
         model.clearFilters()
         try await settle()
-        #expect(model.options == LibraryGridOptions())
+        #expect(model.options == TitledOptionsStore.titled)
     }
 
     @Test func theContinueItemAndTheRailAreLoadedAndReconciled() async throws {

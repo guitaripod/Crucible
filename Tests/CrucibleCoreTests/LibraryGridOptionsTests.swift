@@ -4,10 +4,10 @@ import Testing
 
 struct LibraryGridOptionsTests {
     @Test func sortOptionsDifferPerKind() {
-        #expect(LibraryGridKind.movie.sortOptions.map(\.title) == ["Title", "Year", "Release Date", "Date Added", "Last Watched", "Rating", "Your Rating", "Duration", "Progress", "Plays", "Resolution", "Bitrate"])
-        #expect(LibraryGridKind.show.sortOptions.map(\.title) == ["Name", "Year", "Release Date", "Latest Episode", "Date Added", "Last Watched", "Rating", "Your Rating", "Unwatched Episodes"])
-        #expect(LibraryGridKind.movie.sortOptions.map(\.key) == ["titleSort:asc", "year:desc", "originallyAvailableAt:desc", "addedAt:desc", "lastViewedAt:desc", "rating:desc", "userRating:desc", "duration:desc", "viewOffset:desc", "viewCount:desc", "mediaHeight:desc", "mediaBitrate:desc"])
-        #expect(LibraryGridKind.show.sortOptions.map(\.key) == ["titleSort:asc", "year:desc", "originallyAvailableAt:desc", "episode.addedAt:desc", "addedAt:desc", "lastViewedAt:desc", "rating:desc", "userRating:desc", "unviewedLeafCount:desc"])
+        #expect(LibraryGridKind.movie.sortOptions.map(\.title) == ["For You", "Title", "Year", "Release Date", "Date Added", "Last Watched", "Rating", "Your Rating", "Duration", "Progress", "Plays", "Resolution", "Bitrate"])
+        #expect(LibraryGridKind.show.sortOptions.map(\.title) == ["For You", "Name", "Year", "Release Date", "Latest Episode", "Date Added", "Last Watched", "Rating", "Your Rating", "Unwatched Episodes"])
+        #expect(LibraryGridKind.movie.sortOptions.map(\.key) == ["forYou", "titleSort:asc", "year:desc", "originallyAvailableAt:desc", "addedAt:desc", "lastViewedAt:desc", "rating:desc", "userRating:desc", "duration:desc", "viewOffset:desc", "viewCount:desc", "mediaHeight:desc", "mediaBitrate:desc"])
+        #expect(LibraryGridKind.show.sortOptions.map(\.key) == ["forYou", "titleSort:asc", "year:desc", "originallyAvailableAt:desc", "episode.addedAt:desc", "addedAt:desc", "lastViewedAt:desc", "rating:desc", "userRating:desc", "unviewedLeafCount:desc"])
     }
 
     @Test func theSortMenuTurnsTheChosenFieldRoundAndLeavesTheOthersAsTheyStart() {
@@ -15,7 +15,7 @@ struct LibraryGridOptionsTests {
         options.sort = "year:asc"
         let menu = options.sortMenu(for: .movie)
         #expect(menu.fields.filter(\.isSelected).map(\.key) == ["year:asc"])
-        #expect(menu.fields.first?.key == "titleSort:asc")
+        #expect(menu.fields.prefix(2).map(\.key) == ["forYou", "titleSort:asc"])
         #expect(menu.directions.map(\.title) == ["Newest First", "Oldest First"])
         #expect(menu.directions.map(\.key) == ["year:desc", "year:asc"])
         #expect(menu.directions.map(\.isSelected) == [false, true])
@@ -52,22 +52,44 @@ struct LibraryGridOptionsTests {
         #expect(LibraryWatchFilter.inProgress.symbol == "circle.lefthalf.filled")
     }
 
-    @Test func defaultOptionsSortByTitleWithoutFilters() {
+    @Test func aLibraryStartsInTheForYouOrderWithoutFilters() {
         let options = LibraryGridOptions()
-        #expect(options.sort == "titleSort:asc")
+        #expect(options.isForYou)
+        #expect(options.listSort == ListSort(.forYou))
+        let menu = options.sortMenu(for: .movie)
+        #expect(menu.selectedTitle == "For You")
+        #expect(menu.directions.isEmpty)
+        #expect(menu.spokenValue == "For You")
         #expect(options.genre == nil)
         #expect(options.watch == .all)
         #expect(!options.isFiltering)
-        #expect(options.allowsAlphabetJump)
+        #expect(!options.allowsAlphabetJump)
+        var byTitle = options
+        byTitle.sort = LibraryGridOptions.titleAscending
+        #expect(byTitle.allowsAlphabetJump)
+    }
+
+    /// Builds before For You kept the title sort beside any other choice, chosen or not.
+    @Test func aTitleSortCountsAsChosenOnlyWhenThisBuildKeptIt() {
+        #expect(LibraryGridOptions(stored: ["sort": "titleSort:asc", "watch": "unwatched"]).isForYou)
+        #expect(LibraryGridOptions(stored: ["sort": "titleSort:asc", "watch": "unwatched"]).watch == .unwatched)
+        #expect(LibraryGridOptions(stored: ["sort": "titleSort:desc"]).sort == "titleSort:desc")
+        #expect(LibraryGridOptions(stored: ["sort": "year:desc"]).sort == "year:desc")
+        var chosen = LibraryGridOptions()
+        chosen.sort = LibraryGridOptions.titleAscending
+        #expect(LibraryGridOptions(stored: chosen.stored) == chosen)
+        #expect(LibraryGridOptions(stored: LibraryGridOptions().stored).isForYou)
     }
 
     @Test func filtersAndOtherSortsDisableTheAlphabetJump() {
         var byGenre = LibraryGridOptions()
+        byGenre.sort = LibraryGridOptions.titleAscending
         byGenre.genre = "12"
         #expect(byGenre.isFiltering)
         #expect(!byGenre.allowsAlphabetJump)
 
         var unwatched = LibraryGridOptions()
+        unwatched.sort = LibraryGridOptions.titleAscending
         unwatched.watch = .unwatched
         #expect(unwatched.isFiltering)
         #expect(!unwatched.allowsAlphabetJump)
@@ -139,6 +161,8 @@ struct LibraryGridOptionsTests {
         options.genre = "99"
         #expect(options.genreTitle(in: genres) == "Genre")
 
+        #expect(options.sortTitle(for: .movie) == "For You")
+        options.sort = LibraryGridOptions.titleAscending
         #expect(options.sortTitle(for: .movie) == "Title")
         options.sort = "year:desc"
         #expect(options.sortTitle(for: .movie) == "Year")

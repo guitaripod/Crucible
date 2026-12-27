@@ -75,6 +75,7 @@ package enum AccountSessionReset {
         DiscoveryStore.shared.forgetAll()
         RelatedTitlesStore.shared.forgetAll()
         PersonProfileStore.shared.forgetAll()
+        ForYouStore.shared.forgetAll()
         DiscoveryAvailabilityBook.shared.forgetAll()
         UserDefaults.standard.removeObject(forKey: "discover.recentSearches")
         ServerStateSync.shared.detach()

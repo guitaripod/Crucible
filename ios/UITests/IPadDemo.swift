@@ -35,4 +35,15 @@ enum IPadDemo {
         }
         return nil
     }
+
+    /// Scrolls the library down until the poster called `title` is there; For You decides how far down it is.
+    static func reveal(_ title: String, in app: XCUIApplication) {
+        let poster = app.cells.containing(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+        _ = poster.waitForExistence(timeout: 10)
+        for _ in 0..<10 where !(poster.exists && poster.isHittable) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.8))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.45)))
+            IOSTest.settle(1)
+        }
+    }
 }

@@ -28,6 +28,7 @@ extension DemoLibrary {
         case "all":
             var selected = filter(keys, genre: request.first("genre"))
             selected = filter(selected, actor: request.first("actor"))
+            if let ids = request.first("id") { selected = selected.filter(Set(ids.split(separator: ",").map(String.init)).contains) }
             selected = filter(selected, crew: request)
             selected = filter(selected, facets: request)
             selected = filter(selected, unwatched: request.flag("unwatched"), inProgress: request.flag("inProgress"))

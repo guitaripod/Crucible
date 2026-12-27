@@ -3,7 +3,7 @@ import Foundation
 extension PlexMetadata: ListSortable {
     package func sortValue(_ field: ListSortField) -> ListSortValue? {
         switch field {
-        case .standard, .channel, .popularity, .latestEpisode: return nil
+        case .standard, .forYou, .channel, .popularity, .latestEpisode: return nil
         case .title: return .name(titleSort) ?? .name(shownTitle)
         case .show: return .name(grandparentTitle ?? parentTitle) ?? (mediaType == "show" ? .name(titleSort ?? title) : nil)
         case .episode: return episodePlace
@@ -32,7 +32,8 @@ extension PlexMetadata: ListSortable {
     }
 
     /// How much of a started title has been watched: of a film or an episode its length, of a show its episodes.
-    private var watchedShare: Double? {
+    /// How much of it is watched: the share of a show's episodes, or the place in anything else.
+    var watchedShare: Double? {
         if let leafCount, leafCount > 0, let viewedLeafCount, viewedLeafCount > 0 { return Double(viewedLeafCount) / Double(leafCount) }
         guard let viewOffset, viewOffset > 0, let duration, duration > 0 else { return nil }
         return min(1, Double(viewOffset) / Double(duration))

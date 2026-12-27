@@ -133,6 +133,8 @@ package final class RecentPlayback {
     private var observers: [UUID: @MainActor (Change) -> Void] = [:]
     /// Counts what was left so far; a bookmark is a place in this count.
     package private(set) var serial = 0
+    /// When a title was last left; nil until one was.
+    package private(set) var lastLeftAt: Date?
 
     package init() {}
 
@@ -142,6 +144,7 @@ package final class RecentPlayback {
     package func left(_ title: LeftTitle, landsCursor: Bool = true) {
         let title = named(title)
         serial += 1
+        lastLeftAt = title.at
         entries.removeAll { $0.left.ratingKey == title.ratingKey }
         entries.append(Entry(serial: serial, left: title, isOwed: title.finished || title.isStarted))
         if entries.count > Self.capacity { entries.removeFirst(entries.count - Self.capacity) }
@@ -190,6 +193,7 @@ package final class RecentPlayback {
         entries = []
         landings = [:]
         latest = nil
+        lastLeftAt = nil
     }
 
     /// Whether the server has still to confirm one of `titles`. It announces that itself once it has, so a screen that already

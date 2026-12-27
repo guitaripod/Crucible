@@ -47,6 +47,7 @@ package final class LibraryGridModel {
 
     private let api: APIClient
     private let store: (any LibraryOptionsStoring)?
+    private let forYou: ForYouListing
     private var loadTask: Task<Void, Never>?
     private var hubsTask: Task<Void, Never>?
     private var recentTask: Task<Void, Never>?
@@ -58,13 +59,15 @@ package final class LibraryGridModel {
     /// `offersContinueBanner` is false for a screen that draws no Continue banner, so Recently Watched
     /// keeps the in-progress title instead of leaving it out.
     /// A `store` makes the grid come back with the sort and filters the viewer last chose for this section.
-    package init(api: APIClient, sectionId: String, kind: LibraryGridKind, offersContinueBanner: Bool = true, store: (any LibraryOptionsStoring)? = nil) {
+    package init(api: APIClient, sectionId: String, kind: LibraryGridKind, offersContinueBanner: Bool = true, store: (any LibraryOptionsStoring)? = nil, forYou: ForYouStore? = nil) {
         self.api = api
+        self.forYou = ForYouListing(api: api, sectionId: sectionId, kind: kind, store: forYou ?? .shared)
         self.store = store
         if let saved = store?.options(forSection: sectionId) { options = saved }
         self.sectionId = sectionId
         self.kind = kind
         self.offersContinueBanner = offersContinueBanner
+        self.forYou.onNewTitles = { [weak self] in self?.showNewTitles() }
     }
 
     deinit {
@@ -109,14 +112,17 @@ package final class LibraryGridModel {
         alphabet?.letter(atOffset: index)
     }
 
-    /// `visibleGridIndex` is where the user is in the grid; a deeply scrolled grid refreshes around it.
+    /// `visibleGridIndex` is where the user is in the grid; a deeply scrolled grid refreshes around it. One in the For You order
+    /// takes up a new order only here, when it is back on screen at its top after a while.
     package func appear(visibleGridIndex: Int = 0) {
         if genres.isEmpty { loadGenres() }
         if facetChoices.isEmpty { loadFacets() }
         loadHubs()
         loadRecentlyWatched()
         if alphabet == nil { loadAlphabet() }
-        if pager.hasLoaded {
+        if pager.hasLoaded, options.isForYou, visibleGridIndex == 0, forYou.isDue {
+            fetchPage(offset: 0, size: LibraryGridPager.pageSize, settling: .reopen, then: nil)
+        } else if pager.hasLoaded {
             reloadLoadedPages(anchor: visibleGridIndex)
         } else {
             loadPage(offset: 0)
@@ -139,13 +145,21 @@ package final class LibraryGridModel {
         loadRecentlyWatched()
         guard pager.hasLoaded, !pager.isLoading else { return }
         reloadLoadedPages(anchor: anchor)
+        if options.isForYou { forYou.serverChanged() }
+    }
+
+    /// Titles that came to the server took their places in the For You order. They are drawn while the grid is at its first
+    /// pages; further down they would push what is on screen, so they wait for the next visit.
+    private func showNewTitles() {
+        guard options.isForYou, pager.hasLoaded, !pager.isLoading, case .refetchLoaded(let size) = pager.reloadPlan(anchor: 0) else { return }
+        fetchPage(offset: 0, size: size, then: nil)
     }
 
     package func refreshAll() {
         loadHubs()
         loadRecentlyWatched()
         loadAlphabet()
-        loadPage(offset: 0)
+        fetchPage(offset: 0, size: LibraryGridPager.pageSize, settling: .renew, then: nil)
     }
 
     /// Where this library's ratings come from, as far as its loaded titles tell.
@@ -157,18 +171,25 @@ package final class LibraryGridModel {
         fetchPage(offset: offset, size: LibraryGridPager.pageSize, then: nil)
     }
 
-    package func fetchPage(offset: Int, size: Int, then completion: PageCompletion?) {
+    /// The titles from `offset` in the order chosen, from the server's own listing or the For You order's.
+    private func titles(offset: Int, size: Int, settling: ForYouListing.Settling = .hold) async throws -> ForYouListing.Page {
+        if options.isForYou { return try await forYou.page(options.filterItems, offset: offset, size: size, settling: settling) }
+        let container = try await api.requestContainer(options.endpoint(sectionId: sectionId, start: offset, size: size))
+        return .init(items: container.Metadata ?? [], total: container.totalSize ?? 0)
+    }
+
+    /// `settling` is what a first page does to a For You order already on screen.
+    package func fetchPage(offset: Int, size: Int, settling: ForYouListing.Settling = .hold, then completion: PageCompletion?) {
         loadTask?.cancel()
         pager.beginFetch()
         if offset == 0 { showLoadingState() }
-        let endpoint = options.endpoint(sectionId: sectionId, start: offset, size: size)
         loadTask = Task { [weak self] in
             guard let self else { return }
             do {
-                let container = try await api.requestContainer(endpoint)
+                let page = try await titles(offset: offset, size: size, settling: settling)
                 guard !Task.isCancelled else { return }
-                pager.apply(items: container.Metadata ?? [], offset: offset, totalSize: container.totalSize ?? 0)
-                LibraryRatingSources.shared.note(container.Metadata ?? [], section: sectionId)
+                pager.apply(items: page.items, offset: offset, totalSize: page.total)
+                LibraryRatingSources.shared.note(page.items, section: sectionId)
                 contentState = settledContentState
                 onUpdate?(.pageLoaded)
                 completion?()
@@ -196,13 +217,14 @@ package final class LibraryGridModel {
     private func refreshWindow(offset: Int, size: Int) {
         loadTask?.cancel()
         pager.beginFetch()
-        let endpoint = options.endpoint(sectionId: sectionId, start: offset, size: size)
         loadTask = Task { [weak self] in
             guard let self else { return }
             do {
-                let container = try await api.requestContainer(endpoint)
+                let items = options.isForYou
+                    ? try await forYou.window(offset: offset, size: size)
+                    : try await titles(offset: offset, size: size).items
                 guard !Task.isCancelled else { return }
-                pager.merge(items: container.Metadata ?? [])
+                pager.merge(items: items)
                 onUpdate?(.pageLoaded)
             } catch {
                 guard !Task.isCancelled else { return }
@@ -342,7 +364,7 @@ package final class LibraryGridModel {
         store?.save(next, forSection: sectionId)
         MidgarLog.info("\(kind.logName) options sort=\(next.sort) genre=\(next.genre ?? "-") filter=\(next.watch.rawValue)", category: .ui)
         onUpdate?(.optionsChanged)
-        loadPage(offset: 0)
+        fetchPage(offset: 0, size: LibraryGridPager.pageSize, settling: .reopen, then: nil)
     }
 
     private func loadHubs() {

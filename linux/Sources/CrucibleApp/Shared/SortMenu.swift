@@ -40,6 +40,6 @@ enum SortMenu {
                 })
             }
         }
-        return [.section(ListSortMenu.title)] + rows(menu.fields) + [.separator] + rows(menu.directions)
+        return [.section(ListSortMenu.title)] + rows(menu.fields) + (menu.directions.isEmpty ? [] : [.separator] + rows(menu.directions))
     }
 }

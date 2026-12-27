@@ -49,9 +49,9 @@ final class LibraryCleanupUITests: XCTestCase {
     func testSelectingPicksEveryTitleAndOffersActions() {
         let app = enterDemo()
         openLibrary(app)
-        let afterglow = poster(app, "Afterglow, 2024")
-        XCTAssertTrue(afterglow.waitForExistence(timeout: 30), "the library grid shows no Afterglow")
-        afterglow.press(forDuration: 1.2)
+        let film = poster(app, "Deep Field, 2026")
+        XCTAssertTrue(film.waitForExistence(timeout: 30), "the library grid does not lead with the film under way")
+        film.press(forDuration: 1.2)
         let select = app.buttons["Select"]
         XCTAssertTrue(select.waitForExistence(timeout: 10), "a poster's menu has no Select")
         XCTAssertTrue(app.buttons["Manage"].exists, "the owner's poster menu has no Manage")

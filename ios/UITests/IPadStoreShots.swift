@@ -23,6 +23,7 @@ final class IPadStoreShots: XCTestCase {
 
     /// Opens the poster called `title`; the last match is the library grid's, after a Continue banner or a Recently Watched rail.
     private func open(_ title: String, in app: XCUIApplication) {
+        IPadDemo.reveal(title, in: app)
         let matches = app.cells.containing(NSPredicate(format: "label CONTAINS %@", title))
         XCTAssertTrue(matches.firstMatch.waitForExistence(timeout: 60), "\(title) is not on screen")
         let cell = matches.allElementsBoundByIndex.last ?? matches.firstMatch

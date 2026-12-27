@@ -56,6 +56,7 @@ final class LibraryTests: TVTestCase {
         TVTest.settle(1.0)
         TVTest.capture("06-sort-menu-open", in: self)
         TVTest.remote.press(.down)
+        TVTest.remote.press(.down)
         TVTest.remote.press(.select)
         TVTest.settle(1.5)
         TVTest.capture("07-sorted-by-year", in: self)
@@ -166,6 +167,7 @@ final class LibraryTests: TVTestCase {
         let app = openTab("Movies")
         waitForRecents(in: app)
         enterContent(app)
+        sortByTitle(in: app)
         step(app, .down, until: Self.mediaPrefix, limit: 3)
         let first = focusedIdentifier(app)
 
@@ -199,8 +201,19 @@ final class LibraryTests: TVTestCase {
         TVTest.capture("11-after-jump-to-m", in: self)
     }
 
+    /// Leaves For You, the order a library opens in, for the one the A-Z rail belongs to.
+    private func sortByTitle(in app: XCUIApplication) {
+        step(app, .up, until: "tv.chip.all", limit: 4)
+        step(app, .right, until: "tv.library.sort", limit: 8)
+        TVTest.remote.press(.select)
+        TVTest.settle(1.0)
+        TVTest.remote.press(.down)
+        TVTest.remote.press(.select)
+        TVTest.settle(1.5)
+    }
+
     func testContextMenuPlayAndOpen() {
-        let app = openTab("Movies", environment: ["CRUCIBLE_PLAYER_HOLD": "6"])
+        let app = openTab("Movies", mock: [:], environment: ["CRUCIBLE_PLAYER_HOLD": "6"])
         waitForRecents(in: app)
         enterContent(app)
         step(app, .down, until: Self.mediaPrefix, limit: 3)

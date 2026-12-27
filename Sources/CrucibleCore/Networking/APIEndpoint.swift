@@ -13,6 +13,11 @@ package enum PlexEndpoint: Sendable {
     case serverRoot
     case sections
     case sectionItems(sectionId: String, sort: String? = nil, genre: String? = nil, start: Int = 0, size: Int = 50, unwatched: Bool = false, inProgress: Bool = false, actor: String? = nil, filters: [String: String] = [:])
+    /// The titles of a library with what the For You order reads of them and little else. `filters` narrows them as it narrows
+    /// `sectionItems`.
+    case sectionCatalogue(sectionId: String, filters: [URLQueryItem] = [], start: Int = 0, size: Int = 2000)
+    /// These titles of a library as `sectionItems` lists them, in no order of theirs.
+    case sectionTitles(sectionId: String, ratingKeys: [String])
     case sectionGenres(sectionId: String)
     case sectionFacet(sectionId: String, facet: String)
     case sectionFirstCharacter(sectionId: String)
@@ -202,6 +207,8 @@ package enum PlexEndpoint: Sendable {
         case .folderPath(let path):
             return path
         case .sectionItems(let sectionId, _, _, _, _, _, _, _, _):
+            return "/library/sections/\(sectionId)/all"
+        case .sectionCatalogue(let sectionId, _, _, _), .sectionTitles(let sectionId, _):
             return "/library/sections/\(sectionId)/all"
         case .sectionFirstCharacter(let sectionId):
             return "/library/sections/\(sectionId)/firstCharacter"
@@ -398,6 +405,19 @@ package enum PlexEndpoint: Sendable {
             if let actor { items.append(URLQueryItem(name: "actor", value: actor)) }
             for (name, value) in filters.sorted(by: { $0.key < $1.key }) { items.append(URLQueryItem(name: name, value: value)) }
             return items
+        case .sectionCatalogue(_, let filters, let start, let size):
+            return filters + [
+                URLQueryItem(name: "excludeElements", value: "Media,Image,UltraBlurColors,Guid,Writer,Country,Rating,Field,Label"),
+                URLQueryItem(name: "excludeFields", value: "summary,tagline,art,thumb,guid,slug,theme,key,chapterSource,primaryExtraKey"),
+                URLQueryItem(name: "X-Plex-Container-Start", value: "\(start)"),
+                URLQueryItem(name: "X-Plex-Container-Size", value: "\(size)"),
+            ]
+        case .sectionTitles(_, let ratingKeys):
+            return [
+                URLQueryItem(name: "id", value: ratingKeys.joined(separator: ",")),
+                URLQueryItem(name: "X-Plex-Container-Start", value: "0"),
+                URLQueryItem(name: "X-Plex-Container-Size", value: "\(ratingKeys.count)"),
+            ]
         case .sectionCollections(_, let start, let size), .collectionItems(_, let start, let size), .playlistItems(_, let start, let size):
             return [
                 URLQueryItem(name: "X-Plex-Container-Start", value: "\(start)"),

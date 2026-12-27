@@ -4,6 +4,8 @@ import Foundation
 package enum ListSortField: String, CaseIterable, Sendable {
     /// The order the list came in, which each list names itself: a playlist's own order, the newest first.
     case standard
+    /// What the viewer is most likely to want next, learned from what they watch (`ForYouRanker`). Only a library has it.
+    case forYou
     case title
     case show
     case episode
@@ -31,6 +33,7 @@ package enum ListSortField: String, CaseIterable, Sendable {
     package var title: String {
         switch self {
         case .standard: return String(localized: "Default Order", comment: "Sort option: the order the list came in")
+        case .forYou: return String(localized: "For You", comment: "Discover shelf of titles Trakt recommends to the viewer")
         case .title: return String(localized: "Title", comment: "Sort option: by title")
         case .show: return String(localized: "Show")
         case .episode: return String(localized: "Episode")
@@ -68,6 +71,8 @@ package enum ListSortField: String, CaseIterable, Sendable {
     /// The name of one direction in the words that fit the field, so a menu says Newest First and never Descending.
     package func directionTitle(ascending: Bool) -> String {
         switch self {
+        case .forYou:
+            return ""
         case .title, .show:
             return ascending
                 ? String(localized: "A to Z", comment: "Sort direction for names")

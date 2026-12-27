@@ -141,6 +141,7 @@ final class IPadTests: XCTestCase {
         movies.tap()
         IOSTest.settle(3)
         IOSTest.capture("02-movies-library", in: self)
+        IPadDemo.reveal("Cold Meridian", in: app)
         let poster = app.cells.containing(NSPredicate(format: "label CONTAINS 'Cold Meridian'")).firstMatch
         XCTAssertTrue(poster.waitForExistence(timeout: 60), "the Movies library shows no poster to open")
         poster.tap()

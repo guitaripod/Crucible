@@ -37,9 +37,9 @@ package enum LibraryGridKind: Sendable {
     private var sortFields: [ListSortField] {
         switch self {
         case .movie:
-            return [.title, .year, .releaseDate, .dateAdded, .lastWatched, .rating, .userRating, .duration, .progress, .plays, .resolution, .bitrate]
+            return [.forYou, .title, .year, .releaseDate, .dateAdded, .lastWatched, .rating, .userRating, .duration, .progress, .plays, .resolution, .bitrate]
         case .show:
-            return [.title, .year, .releaseDate, .latestEpisode, .dateAdded, .lastWatched, .rating, .userRating, .unwatched]
+            return [.forYou, .title, .year, .releaseDate, .latestEpisode, .dateAdded, .lastWatched, .rating, .userRating, .unwatched]
         }
     }
 
@@ -74,7 +74,7 @@ package enum LibraryGridKind: Sendable {
 
 package struct LibrarySortOption: Equatable, Sendable {
     package let field: ListSortField
-    /// The server's name for the order a first choice of the field gives, such as `year:desc`.
+    /// The server's name for the order a first choice of the field gives, such as `year:desc`, or `forYou`, which it has none for.
     package let key: String
     package let title: String
     /// The rating source a rating sort follows, so the menu can show its mark.
@@ -82,7 +82,7 @@ package struct LibrarySortOption: Equatable, Sendable {
 
     package init(_ field: ListSortField, title: String, source: RatingSource? = nil) {
         self.field = field
-        key = ListSort(field).serverKey ?? LibraryGridOptions.titleAscending
+        key = field == .forYou ? LibraryGridOptions.forYou : ListSort(field).serverKey ?? LibraryGridOptions.titleAscending
         self.title = title
         self.source = source
     }
@@ -147,9 +147,14 @@ package struct DefaultsLibraryOptionsStore: LibraryOptionsStoring, @unchecked Se
 extension LibraryGridOptions {
     private static let facetPrefix = "facet."
 
-    /// The options as strings; the title sort is the default and is left out with every other unset choice.
+    /// Says a kept title sort was chosen. Builds that listed by title unless told otherwise kept that sort with every other
+    /// choice, so without this it is not one.
+    private static let titleWasChosen = "titleWasChosen"
+
+    /// The options as strings, without the choices that are unset.
     package var stored: [String: String] {
         var values: [String: String] = ["sort": sort, "watch": watch.rawValue]
+        if sort == Self.titleAscending { values[Self.titleWasChosen] = "yes" }
         if let genre { values["genre"] = genre }
         for (facet, key) in facets { values[Self.facetPrefix + facet.rawValue] = key }
         return values
@@ -157,7 +162,7 @@ extension LibraryGridOptions {
 
     package init(stored: [String: String]) {
         self.init()
-        sort = stored["sort"] ?? Self.titleAscending
+        if let kept = stored["sort"], kept != Self.titleAscending || stored[Self.titleWasChosen] != nil { sort = kept }
         watch = stored["watch"].flatMap(LibraryWatchFilter.init) ?? .all
         genre = stored["genre"]
         for (name, key) in stored where name.hasPrefix(Self.facetPrefix) {
@@ -170,8 +175,10 @@ extension LibraryGridOptions {
 /// navigation-bar options menu both read and write this value.
 package struct LibraryGridOptions: Equatable, Sendable {
     package static let titleAscending = "titleSort:asc"
+    package static let forYou = "forYou"
 
-    package var sort = titleAscending
+    /// The server's name for the order, or `forYou` for the one worked out on the device, which a library starts in.
+    package var sort = forYou
     package var genre: String?
     package var facets: [LibraryFacet: String] = [:]
     package var watch: LibraryWatchFilter = .all
@@ -184,10 +191,22 @@ package struct LibraryGridOptions: Equatable, Sendable {
     /// grid is the whole section sorted by title.
     package var allowsAlphabetJump: Bool { sort == Self.titleAscending && !isFiltering }
 
+    package var isForYou: Bool { sort == Self.forYou }
+
+    /// What narrows the library, as the server takes it; empty for the whole of it.
+    package var filterItems: [URLQueryItem] {
+        var items: [URLQueryItem] = []
+        if let genre { items.append(URLQueryItem(name: "genre", value: genre)) }
+        if watch == .unwatched { items.append(URLQueryItem(name: "unwatched", value: "1")) }
+        if watch == .inProgress { items.append(URLQueryItem(name: "inProgress", value: "1")) }
+        return items + facets.sorted { $0.key.rawValue < $1.key.rawValue }.map { URLQueryItem(name: $0.key.queryName, value: $0.value) }
+    }
+
+    /// The request for a page the server sorts; For You asks for its titles by their ids instead (`ForYouListing`).
     package func endpoint(sectionId: String, start: Int, size: Int) -> PlexEndpoint {
         .sectionItems(
             sectionId: sectionId,
-            sort: sort,
+            sort: isForYou ? Self.titleAscending : sort,
             genre: genre,
             start: start,
             size: size,
@@ -232,14 +251,15 @@ package struct LibraryGridOptions: Equatable, Sendable {
     }
 
     /// The order as a field and a direction. One this build does not know, kept by a later one, reads as the title's.
-    package var listSort: ListSort { ListSort(serverKey: sort) ?? ListSort(.title) }
+    package var listSort: ListSort { isForYou ? ListSort(.forYou) : ListSort(serverKey: sort) ?? ListSort(.title) }
 
     package func sortTitle(for kind: LibraryGridKind, sources: LibraryRatingSources.Sources = .init()) -> String {
         let field = listSort.field
         return kind.sortOptions(sources: sources).first { $0.field == field }?.title ?? field.title
     }
 
-    /// The Sort menu: every field with its own first direction, the chosen one with the direction it has, then both directions.
+    /// The Sort menu: every field with its own first direction, the chosen one with the direction it has, then both directions,
+    /// which For You has none of.
     package func sortMenu(for kind: LibraryGridKind, sources: LibraryRatingSources.Sources = .init()) -> ListSortMenu {
         let current = listSort
         var options = kind.sortOptions(sources: sources)
@@ -251,7 +271,7 @@ package struct LibraryGridOptions: Equatable, Sendable {
                 let isSelected = option.field == current.field
                 return .init(key: isSelected ? sort : option.key, title: option.title, isSelected: isSelected, source: option.source)
             },
-            directions: [current.field.startsAscending, !current.field.startsAscending].map { ascending in
+            directions: isForYou ? [] : [current.field.startsAscending, !current.field.startsAscending].map { ascending in
                 .init(
                     key: ListSort(current.field, ascending: ascending).serverKey ?? sort,
                     title: current.field.directionTitle(ascending: ascending),
