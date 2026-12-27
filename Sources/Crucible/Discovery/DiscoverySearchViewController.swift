@@ -29,7 +29,7 @@ enum DiscoverySearchScope: String, CaseIterable {
 
 /// Trakt search: a poster grid of what Trakt finds, narrowed by the Discover filters, with the trending chart and the viewer's
 /// recent searches before a query is typed.
-final class DiscoverySearchViewController: UICollectionViewController {
+final class DiscoverySearchViewController: CardCollectionViewController {
     private var sideSafeArea = SideSafeAreaWatch()
     private enum Section: Hashable {
         case hint, trending, recents, results

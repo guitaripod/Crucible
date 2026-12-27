@@ -6,6 +6,8 @@ struct EpisodeContentConfiguration: UIContentConfiguration {
     var status: EpisodeStatus
     var summary: CoverableText?
     var thumbPath: String?
+    /// The episode whose scenes play over its still while a pointer rests on the row or a finger holds it.
+    var montage: MontageSubject?
     var showsDownloadControl = true
     var downloadMenu: UIMenu?
     var onDownloadTap: ((UIView) -> Void)?
@@ -41,6 +43,7 @@ final class EpisodeContentView: UIView, UIContentView {
     private let ring = DownloadRingButton()
     private var imageTask: Task<Void, Never>?
     private var currentThumbPath: String? = "__unset__"
+    private(set) var montageSubject: MontageSubject?
 
     init(configuration: EpisodeContentConfiguration) {
         self.configuration = configuration
@@ -55,7 +58,13 @@ final class EpisodeContentView: UIView, UIContentView {
 
     deinit { imageTask?.cancel() }
 
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window == nil { MontageStage.shared.leave(self) }
+    }
+
     private func setupViews() {
+        addGestureRecognizer(MontageHover(card: self))
         thumbContainer.layer.cornerRadius = Theme.Radius.s
         thumbContainer.layer.cornerCurve = .continuous
         thumbContainer.layer.borderWidth = 1
@@ -169,6 +178,10 @@ final class EpisodeContentView: UIView, UIContentView {
 
     private func apply() {
         guard let config = configuration as? EpisodeContentConfiguration else { return }
+        if montageSubject != config.montage {
+            MontageStage.shared.leave(self)
+            montageSubject = config.montage
+        }
         let status = config.status
         let eyebrowColor = status.marker.isEmphasised ? Theme.Color.accentText : Theme.Color.labelTertiary
         eyebrowLabel.attributedText = DetailFormat.eyebrow(status.eyebrow, color: eyebrowColor)
@@ -227,4 +240,9 @@ final class EpisodeContentView: UIView, UIContentView {
             self.placeholderIcon.isHidden = true
         }
     }
+}
+
+extension EpisodeContentView: MontageCard {
+    var montageCornerRadius: CGFloat { Theme.Radius.s }
+    func layMontage(_ scenes: UIView) { lay(scenes, in: thumbContainer, under: thumbProgress) }
 }

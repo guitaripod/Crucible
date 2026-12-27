@@ -17,6 +17,7 @@ enum HomeMediaActions {
         config.isUnwatched = card.isUnwatched
         config.badgeText = card.news?.badge
         config.isDownloaded = DownloadManager.shared.isDownloaded(item.id)
+        config.montage = MontageSubject(item)
         return config
     }
 
@@ -41,6 +42,7 @@ enum HomeMediaActions {
         config.progress = card.progress
         config.trailingText = card.trailingText
         config.showsPlayChip = card.showsPlayChip
+        config.montage = MontageSubject(item)
         return config
     }
 

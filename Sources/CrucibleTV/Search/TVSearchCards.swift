@@ -18,7 +18,7 @@ enum TVSearchCards {
             badgeText: model.unwatchedCount.map(String.init),
             placeholderSymbol: model.placeholderIcon,
             accessibilityHint: opensDetails
-        )
+        ).playing(MontageSubject(item))
     }
 
     /// A landscape card for an episode result: show name, "S1 E3 · Title", progress, query highlighted.
@@ -35,7 +35,7 @@ enum TVSearchCards {
             placeholderSymbol: "tv",
             accessibilityHint: opensDetails,
             highlight: query
-        )
+        ).playing(MontageSubject(item))
     }
 
     /// A landscape card for a title Crucible Server found or one like it: an episode by its still, a movie or show by its art.
@@ -50,7 +50,7 @@ enum TVSearchCards {
             isWatched: isPlayable(item) && (watchedOverride ?? item.isWatched),
             placeholderSymbol: model.usesSeriesPlaceholder ? "tv" : "film",
             accessibilityHint: [reason, opensDetails].compactMap { $0 }.joined(separator: " ")
-        )
+        ).playing(MontageSubject(item))
     }
 
     /// The top result's poster, type line and highlighted title, as the design system's card data.
@@ -63,7 +63,7 @@ enum TVSearchCards {
             subtitle: model.meta,
             placeholderSymbol: model.placeholderIcon,
             highlight: query
-        )
+        ).playing(MontageSubject(item))
     }
 
     private static let opensDetails = String(localized: "Opens details")

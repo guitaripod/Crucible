@@ -28,6 +28,9 @@ hosted model.
 - **Browse**: a Resume hero, Continue Watching, Up Next, Tonight I have (what finishes in the time you have), Clips,
   collections, playlists, watchlist, cast filmographies, trailers, subtitle search and what your server is missing, with
   Home's rows and each library's buttons in the order you drag them to.
+- **Montage Previews**: rest on a title (the pointer on Linux and iPad, focus on Apple TV, a held finger on iPhone) and its
+  card plays a silent loop of scenes from it, only from what you have seen or its opening; moving scenes come with Crucible
+  Server, stills without.
 - **Live TV** (beta): one guide for Plex's free channels, the tuner on your Plex server (with recordings), and channel
   playlists you add (M3U with their XMLTV guides, duplicates merged), with search, favourites and channel up and down;
   a bare MPEG transport stream plays through an on-device relay on Apple and straight through mpv on Linux, where

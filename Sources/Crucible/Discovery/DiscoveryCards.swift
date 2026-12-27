@@ -106,6 +106,7 @@ final class DiscoveryCardContentView: UIView, UIContentView {
     private var imageTask: Task<Void, Never>?
     private var onQuickRequest: (() -> Void)?
     private var currentArtworkKey: String?
+    private(set) var montageSubject: MontageSubject?
 
     init(configuration: DiscoveryCardConfiguration) {
         self.configuration = configuration
@@ -125,6 +126,11 @@ final class DiscoveryCardContentView: UIView, UIContentView {
         ringsFocus(around: cardView, cornerRadius: Theme.Radius.s)
     }
 
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window == nil { MontageStage.shared.leave(self) }
+    }
+
     /// Stops the poster load when the cell is handed to another title, and asks for the artwork again next time.
     func cancelImageTask() {
         imageTask?.cancel()
@@ -134,6 +140,7 @@ final class DiscoveryCardContentView: UIView, UIContentView {
 
     private func setupViews() {
         cardView.liftsOnHover(cornerRadius: Theme.Radius.s)
+        addGestureRecognizer(MontageHover(card: self))
         cardView.layer.cornerRadius = Theme.Radius.s
         cardView.layer.cornerCurve = .continuous
         cardView.layer.borderWidth = 1
@@ -291,6 +298,11 @@ final class DiscoveryCardContentView: UIView, UIContentView {
 
     private func apply() {
         guard let config = configuration as? DiscoveryCardConfiguration else { return }
+        let montage = MontageSubject(config.item, availability: config.availability)
+        if montage != montageSubject {
+            MontageStage.shared.leave(self)
+            montageSubject = montage
+        }
         cardView.showsPress(config.isPressed)
         onQuickRequest = config.onQuickRequest
         shapeCard(config.artworkAspect)
@@ -502,6 +514,11 @@ final class DiscoveryCardContentView: UIView, UIContentView {
         }
         return await ImageLoader.shared.loadImage(path: thumbURL.absoluteString, width: width)
     }
+}
+
+extension DiscoveryCardContentView: MontageCard {
+    var montageCornerRadius: CGFloat { Theme.Radius.s }
+    func layMontage(_ scenes: UIView) { lay(scenes, in: cardView, under: fadeView) }
 }
 
 /// A Discover poster card in a collection: sized with room for its caption, and handing its image load back when it is reused.

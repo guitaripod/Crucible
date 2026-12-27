@@ -3,7 +3,7 @@ import CrucibleDesign
 @preconcurrency import UIKit
 
 /// "See All" destination for a Home rail: the rail's items as a poster grid.
-final class HomeSectionGridViewController: UICollectionViewController {
+final class HomeSectionGridViewController: CardCollectionViewController {
     let bucket: HomeBucket
     private let api: APIClient
     private let onChange: @MainActor () -> Void

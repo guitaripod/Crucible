@@ -328,6 +328,7 @@ final class TVPersonViewController: TVScreenViewController {
             badgeText: card.isOnServer ? PersonCopy.onServer.localizedUppercase : nil, placeholderSymbol: card.isShow ? "tv" : "film"
         )
         item.accessibilityHint = card.spokenText
+        item.montage = card.local.flatMap(MontageSubject.init)
         return item
     }
 
@@ -337,6 +338,7 @@ final class TVPersonViewController: TVScreenViewController {
             badgeText: card.isOnServer ? PersonCopy.onServer.localizedUppercase : nil, placeholderSymbol: card.isShow ? "tv" : "film"
         )
         item.accessibilityHint = card.spokenText
+        item.montage = card.local.flatMap(MontageSubject.init)
         return item
     }
 

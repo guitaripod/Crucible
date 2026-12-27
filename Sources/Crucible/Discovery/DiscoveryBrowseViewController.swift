@@ -4,7 +4,7 @@ import MidgarCore
 @preconcurrency import UIKit
 
 /// The whole of one Trakt chart: the same poster cards as the feed, numbered from the chart's start, paged to its end.
-final class DiscoveryBrowseViewController: UICollectionViewController {
+final class DiscoveryBrowseViewController: CardCollectionViewController {
     private struct RankedEntry: Hashable {
         let entry: DiscoveryEntry
         let rank: Int

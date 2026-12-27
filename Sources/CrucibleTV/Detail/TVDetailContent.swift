@@ -133,7 +133,7 @@ enum TVDetailMapping {
                 progress: card.progress,
                 isUnwatched: card.isUnwatched,
                 placeholderSymbol: card.isShow ? "tv" : "film"
-            )
+            ).playing(MontageSubject(item))
         }
     }
 
@@ -150,7 +150,7 @@ enum TVDetailMapping {
         availability: (DiscoveryItem) -> DiscoveryAvailability
     ) -> TVCardItem {
         switch title.source {
-        case .server:
+        case .server(let item):
             let card = title.card
             return TVCardItem(
                 id: title.cardID,
@@ -160,7 +160,7 @@ enum TVDetailMapping {
                 progress: card.progress,
                 isUnwatched: card.isUnwatched,
                 placeholderSymbol: card.isShow ? "tv" : "film"
-            )
+            ).playing(MontageSubject(item))
         case .trakt(let item):
             let card = title.card
             let state = availability(item)
@@ -175,6 +175,7 @@ enum TVDetailMapping {
             cardItem.badgeTint = state.isOnServer ? .gold : .trakt
             cardItem.badgeTrailing = true
             cardItem.rating = item.visibleRating
+            cardItem.montage = MontageSubject(item, availability: state)
             return cardItem
         }
     }
@@ -216,6 +217,6 @@ enum TVDetailMapping {
             isDimmed: status.isWatched || status.isSkipped,
             placeholderSymbol: "tv",
             accessibilityHint: String(localized: "Press and hold for more options")
-        )
+        ).playing(MontageSubject(episode))
     }
 }

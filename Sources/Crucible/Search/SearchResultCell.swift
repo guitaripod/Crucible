@@ -377,6 +377,8 @@ struct SearchEpisodeConfiguration: UIContentConfiguration, Hashable {
     var progress: Double?
     /// Why this may be the title the viewer described.
     var reason: String?
+    /// The title whose scenes play over its still while a pointer rests on the row or a finger holds it.
+    var montage: MontageSubject?
 
     func makeContentView() -> UIView & UIContentView {
         SearchEpisodeContentView(configuration: self)
@@ -400,6 +402,7 @@ final class SearchEpisodeContentView: UIView, UIContentView {
     private let reasonLabel = UILabel()
     private var imageTask: Task<Void, Never>?
     private var currentThumbPath: String? = "__unset__"
+    private(set) var montageSubject: MontageSubject?
 
     init(configuration: SearchEpisodeConfiguration) {
         self.configuration = configuration
@@ -414,7 +417,13 @@ final class SearchEpisodeContentView: UIView, UIContentView {
 
     deinit { imageTask?.cancel() }
 
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window == nil { MontageStage.shared.leave(self) }
+    }
+
     private func setupViews() {
+        addGestureRecognizer(MontageHover(card: self))
         hoverStyle = UIHoverStyle(effect: .highlight, shape: .rect(cornerRadius: 10, cornerCurve: .continuous))
         thumbView.contentMode = .scaleAspectFill
         thumbView.clipsToBounds = true
@@ -477,6 +486,10 @@ final class SearchEpisodeContentView: UIView, UIContentView {
 
     private func apply() {
         guard let config = configuration as? SearchEpisodeConfiguration else { return }
+        if montageSubject != config.montage {
+            MontageStage.shared.leave(self)
+            montageSubject = config.montage
+        }
         titleLabel.attributedText = SearchHighlight.attributed(
             config.title, query: config.query, font: Theme.Font.subheadlineSemibold, color: Theme.Color.label
         )
@@ -812,4 +825,9 @@ final class SearchHeaderContentView: UIView, UIContentView {
         actionButton.configuration = button
         actionButton.accessibilityLabel = String(localized: "\(actionTitle) \(config.title)")
     }
+}
+
+extension SearchEpisodeContentView: MontageCard {
+    var montageCornerRadius: CGFloat { 8 }
+    func layMontage(_ scenes: UIView) { lay(scenes, in: thumbView, under: progressBar) }
 }

@@ -37,6 +37,8 @@ final class TVCardContentView: UIView, UIContentView {
     private let ratingLabel = TVBadgeLabel()
     private let rankLabel = UILabel()
     private var applied: TVCardItem?
+    /// Whether the focus is on the card's cell, which its montage plays under.
+    private var isUnderFocus = false
     private var badgeLeading: NSLayoutConstraint!
     private var badgeTrailing: NSLayoutConstraint!
 
@@ -60,6 +62,17 @@ final class TVCardContentView: UIView, UIContentView {
     /// The hierarchy is built for one style, so a card given another shape gets a new content view.
     func supports(_ configuration: UIContentConfiguration) -> Bool {
         (configuration as? TVCardConfiguration)?.style == style
+    }
+
+    /// The focus came to the card's cell or left it.
+    func focusChanged(_ isFocused: Bool) {
+        isUnderFocus = isFocused
+        if isFocused { MontageStage.shared.rest(on: self) } else { MontageStage.shared.leave(self) }
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window == nil { MontageStage.shared.leave(self) }
     }
 
     private func buildHierarchy() {
@@ -204,7 +217,9 @@ final class TVCardContentView: UIView, UIContentView {
         let item = configuration.item
         defer { showArtwork(of: item) }
         guard item != applied else { return }
+        let montageChanged = item.montage != applied?.montage
         applied = item
+        if montageChanged { focusChanged(isUnderFocus) }
         eyebrowLabel.text = item.eyebrow?.uppercased()
         eyebrowLabel.isHidden = !style.showsEyebrow
         titleLabel.attributedText = .highlighting(item.title, query: item.highlight, font: TVFont.cardTitle, color: item.isCurrent ? Theme.Color.accentText : Theme.Color.label)
@@ -240,4 +255,10 @@ final class TVCardContentView: UIView, UIContentView {
             artwork.setArtwork(path: item.artworkPath, placeholderSymbol: item.placeholderSymbol)
         }
     }
+}
+
+extension TVCardContentView: MontageCard {
+    var montageSubject: MontageSubject? { applied?.montage }
+    var montageCornerRadius: CGFloat { TVMetrics.Card.cornerRadius }
+    func layMontage(_ scenes: UIView) { lay(scenes, in: artwork.overlayContentView, under: scrim) }
 }

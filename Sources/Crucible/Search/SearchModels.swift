@@ -35,6 +35,7 @@ extension PosterContentConfiguration {
         config.unwatchedCount = model.unwatchedCount
         config.progress = model.progress
         config.isUnwatched = model.isUnwatched
+        config.montage = MontageSubject(item)
         return config
     }
 }

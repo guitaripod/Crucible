@@ -440,6 +440,16 @@ final class CleanupViewController: UIViewController {
 }
 
 extension CleanupViewController: UICollectionViewDelegate {
+    func collectionView(_ collectionView: UICollectionView, willDisplayContextMenu configuration: UIContextMenuConfiguration,
+                        animator: (any UIContextMenuInteractionAnimating)?) {
+        MontageHold.began(in: collectionView)
+    }
+
+    func collectionView(_ collectionView: UICollectionView, willEndContextMenuInteraction configuration: UIContextMenuConfiguration,
+                        animator: (any UIContextMenuInteractionAnimating)?) {
+        MontageHold.ended()
+    }
+
     func collectionView(_ collectionView: UICollectionView, shouldSelectItemAt indexPath: IndexPath) -> Bool {
         guard case .finding = dataSource.itemIdentifier(for: indexPath) else { return false }
         return !collectionView.isEditing || selectableItem(at: indexPath) != nil
@@ -712,6 +722,16 @@ final class CleanupCopiesViewController: UIViewController {
 }
 
 extension CleanupCopiesViewController: UICollectionViewDelegate {
+    func collectionView(_ collectionView: UICollectionView, willDisplayContextMenu configuration: UIContextMenuConfiguration,
+                        animator: (any UIContextMenuInteractionAnimating)?) {
+        MontageHold.began(in: collectionView)
+    }
+
+    func collectionView(_ collectionView: UICollectionView, willEndContextMenuInteraction configuration: UIContextMenuConfiguration,
+                        animator: (any UIContextMenuInteractionAnimating)?) {
+        MontageHold.ended()
+    }
+
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         collectionView.deselectItem(at: indexPath, animated: true)
         guard let copy = copy(at: indexPath), let destination = LibraryDestination(browsing: copy) else { return }

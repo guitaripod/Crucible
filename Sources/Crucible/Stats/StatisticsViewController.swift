@@ -4,7 +4,7 @@ import CrucibleStats
 import MidgarCore
 @preconcurrency import UIKit
 
-final class StatisticsViewController: UICollectionViewController {
+final class StatisticsViewController: CardCollectionViewController {
     enum StatSection: Hashable {
         case range, path, hero, vitals, heatmap, topShows, topMovies, clock, momentum
         case libraries, binges, genres, onThisDay, superlatives, closing

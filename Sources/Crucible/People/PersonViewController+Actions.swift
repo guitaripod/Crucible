@@ -181,6 +181,7 @@ enum PersonLayout {
         config.badgeText = card.isOnServer ? PersonCopy.onServer : nil
         config.showsPlayChip = false
         config.placeholderIcon = card.isShow ? "tv" : "film"
+        config.montage = card.local.flatMap(MontageSubject.init)
         return config
     }
 

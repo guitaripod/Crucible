@@ -3,7 +3,7 @@ import CrucibleDesign
 import MidgarCore
 @preconcurrency import UIKit
 
-final class SearchViewController: UICollectionViewController, UISearchResultsUpdating {
+final class SearchViewController: CardCollectionViewController, UISearchResultsUpdating {
     private typealias DataSource = UICollectionViewDiffableDataSource<SearchSection, SearchItem>
     private typealias Snapshot = NSDiffableDataSourceSnapshot<SearchSection, SearchItem>
 
@@ -282,6 +282,7 @@ final class SearchViewController: UICollectionViewController, UISearchResultsUpd
             config.subtitle = model.subtitle
             config.query = self?.session.resultsQuery
             config.progress = model.progress
+            config.montage = MontageSubject(item)
             cell.contentConfiguration = config
             SearchCellEffects.installPressEffect(on: cell)
         }
@@ -297,6 +298,7 @@ final class SearchViewController: UICollectionViewController, UISearchResultsUpd
             config.subtitle = SearchFormat.foundSubtitle(found.item)
             config.progress = card.progress
             config.reason = found.reason
+            config.montage = MontageSubject(found.item)
             cell.contentConfiguration = config
             SearchCellEffects.installPressEffect(on: cell)
         }

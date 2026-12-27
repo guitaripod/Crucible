@@ -6,7 +6,7 @@ import CrucibleDesign
 /// more titles than the rail holds. It opens on the rail's items and fills in once the longer
 /// history arrives. Its cards keep the library grid's shape (`artworkAspect`), since play history
 /// says nothing about the shape of a title's artwork.
-final class RecentlyWatchedGridViewController: UICollectionViewController {
+final class RecentlyWatchedGridViewController: CardCollectionViewController {
     private let api: APIClient
     private let sectionId: String
     private let kind: LibraryGridKind

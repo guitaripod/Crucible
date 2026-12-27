@@ -38,6 +38,7 @@ final class TVTopTenCell: UICollectionViewCell {
 
     override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
         super.didUpdateFocus(in: context, with: coordinator)
+        (contentView as? TVTopTenContentView)?.poster.focusChanged(isFocused)
         coordinator.addCoordinatedAnimations({
             self.contentView.layoutIfNeeded()
         })
@@ -65,7 +66,7 @@ final class TVTopTenContentView: UIView, UIContentView {
     }
 
     private let numeral = RankNumeralView()
-    private let poster: TVCardContentView
+    fileprivate let poster: TVCardContentView
     private let style = TVCardStyle.poster
 
     init(configuration: TVTopTenConfiguration) {

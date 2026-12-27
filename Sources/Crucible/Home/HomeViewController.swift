@@ -5,7 +5,7 @@ import MidgarCore
 import os
 @preconcurrency import UIKit
 
-final class HomeViewController: UICollectionViewController {
+final class HomeViewController: CardCollectionViewController {
     enum Section: Hashable {
         case skeleton, tonight, hero, nothingFits, continueWatching, upNext, serverInvite, week, recentlyAdded, watchlistReleases, rateWatched, topTen
     }

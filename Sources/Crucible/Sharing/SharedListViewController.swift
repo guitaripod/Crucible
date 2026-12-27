@@ -4,7 +4,7 @@ import MidgarCore
 @preconcurrency import UIKit
 
 /// The titles someone sent together, as posters that say which of them the viewer's own server has.
-final class SharedListViewController: UICollectionViewController {
+final class SharedListViewController: CardCollectionViewController {
     private struct Row: Hashable, ListSortable {
         let item: DiscoveryItem
         let rank: Int?

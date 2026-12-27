@@ -6,7 +6,7 @@ import MidgarCore
 /// A person's page, the one every cast and crew bubble opens: their face as large as the screen allows, the titles they are
 /// known for as a wall of stills, their life, the whole filmography by department, what the server has of theirs and the
 /// rest of the cast they were opened from. It opens with what the bubble knew and fills as Plex and the server answer.
-final class PersonViewController: UICollectionViewController {
+final class PersonViewController: CardCollectionViewController {
     enum Section: Hashable {
         case hero, note, knownFor, biography, biographyCredit, facts, portraits, departments, filmography, filmographyMore, library, castmates, footer
     }

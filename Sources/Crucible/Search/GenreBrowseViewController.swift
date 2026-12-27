@@ -3,7 +3,7 @@ import CrucibleDesign
 import MidgarCore
 @preconcurrency import UIKit
 
-final class GenreBrowseViewController: UICollectionViewController {
+final class GenreBrowseViewController: CardCollectionViewController {
     private let api: APIClient
     private let genre: SearchGenre
     private let session: GenreBrowseSession

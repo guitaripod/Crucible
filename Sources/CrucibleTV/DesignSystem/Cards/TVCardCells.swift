@@ -65,6 +65,7 @@ class TVCardCell: UICollectionViewCell {
 
     override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
         super.didUpdateFocus(in: context, with: coordinator)
+        (contentView as? TVCardContentView)?.focusChanged(isFocused)
         coordinator.addCoordinatedAnimations({
             self.contentView.layoutIfNeeded()
         })
@@ -72,6 +73,7 @@ class TVCardCell: UICollectionViewCell {
 
     override func prepareForReuse() {
         super.prepareForReuse()
+        (contentView as? TVCardContentView)?.focusChanged(false)
         wasFocused = false
         contentView.layer.removeAnimation(forKey: "opacity")
         contentView.alpha = 1

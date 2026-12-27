@@ -1,3 +1,4 @@
+import CrucibleCore
 import CrucibleDesign
 @preconcurrency import UIKit
 
@@ -13,6 +14,8 @@ struct LandscapeContentConfiguration: UIContentConfiguration, Hashable {
     var badgeText: String?
     var showsPlayChip: Bool = true
     var placeholderIcon: String = "tv"
+    /// The title whose scenes play over the artwork while a pointer rests on the card or a finger holds it.
+    var montage: MontageSubject?
 
     func makeContentView() -> UIView & UIContentView {
         LandscapeContentView(configuration: self)
@@ -43,6 +46,7 @@ final class LandscapeContentView: UIView, UIContentView {
     private let subtitleLabel = UILabel()
     private var imageTask: Task<Void, Never>?
     private var currentImagePath: String? = "__unset__"
+    private(set) var montageSubject: MontageSubject?
 
     init(configuration: LandscapeContentConfiguration) {
         self.configuration = configuration
@@ -60,6 +64,11 @@ final class LandscapeContentView: UIView, UIContentView {
 
     deinit { imageTask?.cancel() }
 
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window == nil { MontageStage.shared.leave(self) }
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
         ringsFocus(around: cardView, cornerRadius: 12)
@@ -67,6 +76,7 @@ final class LandscapeContentView: UIView, UIContentView {
 
     private func setupViews() {
         cardView.liftsOnHover(cornerRadius: 12)
+        cardView.addGestureRecognizer(MontageHover(card: self))
         cardView.layer.cornerRadius = 12
         cardView.layer.cornerCurve = .continuous
         cardView.layer.borderWidth = 1
@@ -191,6 +201,10 @@ final class LandscapeContentView: UIView, UIContentView {
     private func apply() {
         guard let config = configuration as? LandscapeContentConfiguration else { return }
         cardView.showsPress(config.isPressed)
+        if montageSubject != config.montage {
+            MontageStage.shared.leave(self)
+            montageSubject = config.montage
+        }
         titleLabel.text = config.title
         subtitleLabel.text = config.subtitle
         subtitleLabel.isHidden = (config.subtitle ?? "").isEmpty
@@ -242,6 +256,11 @@ final class LandscapeContentView: UIView, UIContentView {
             self.imageView.image = image
         }
     }
+}
+
+extension LandscapeContentView: MontageCard {
+    var montageCornerRadius: CGFloat { 12 }
+    func layMontage(_ scenes: UIView) { lay(scenes, in: cardView, under: scrimView) }
 }
 
 /// Bottom-weighted black gradient that keeps white text legible over any artwork.

@@ -4,7 +4,7 @@ import CrucibleDesign
 import MidgarCore
 @preconcurrency import UIKit
 
-final class MediaDetailViewController: UICollectionViewController {
+final class MediaDetailViewController: CardCollectionViewController {
     enum Section: Int, CaseIterable {
         case hero, actions, progress, links, tracks, overview, translation, genres, ratings, whereToWatch, aliases, fightCard, serverInvite, extras, cast, communityOverview, communityComments, communityActions, details, related
     }

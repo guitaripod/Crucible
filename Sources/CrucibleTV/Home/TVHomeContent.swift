@@ -73,7 +73,7 @@ enum TVHomeContent {
             isUnwatched: model.isUnwatched,
             badgeText: model.news?.badge.localizedUppercase,
             placeholderSymbol: model.usesSeriesPlaceholder ? "tv" : "film"
-        )
+        ).playing(MontageSubject(media))
     }
 
     static func card(for ask: RatingAsk, now: Date = Date()) -> TVCardItem {
@@ -84,7 +84,7 @@ enum TVHomeContent {
             subtitle: ask.caption(now: now),
             placeholderSymbol: ask.isShow ? "tv" : "film",
             accessibilityHint: UserRatingCopy.rate
-        )
+        ).playing(MontageSubject(ratingKey: ask.ratingKey, type: ask.mediaType))
     }
 
     /// The dimmed card Up Next ends with for a show the viewer is caught up on whose next episode the server lacks.
@@ -121,7 +121,7 @@ enum TVHomeContent {
             isUnwatched: model.isUnwatched,
             badgeText: TopTenCopy.badge(entry.movement)?.localizedUppercase,
             placeholderSymbol: model.usesSeriesPlaceholder ? "tv" : "film"
-        )
+        ).playing(MontageSubject(item))
         return TVTopTenCard(rank: entry.rank, card: card, spokenLabel: TopTenCopy.spoken(entry, title: model.title))
     }
 

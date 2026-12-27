@@ -5,7 +5,7 @@ import MidgarCore
 
 /// A poster grid of whatever `load` brings: a collection's titles, the viewer's playlists, a playlist's entries. The screen owns loading,
 /// the empty and failed states and pull to refresh; its owner says what a card looks like, what a tap does and what a long press offers.
-final class MediaGridViewController: UICollectionViewController {
+final class MediaGridViewController: CardCollectionViewController {
     struct Empty {
         var symbol = "rectangle.stack"
         var title = String(localized: "Nothing Here")

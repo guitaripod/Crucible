@@ -376,6 +376,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         ImageLoader.shared.configure(baseURL: connection.serverURI, token: connection.authToken, machineIdentifier: connection.machineIdentifier)
         DownloadManager.shared.configure(baseURL: connection.serverURI, token: connection.authToken)
         StatsManager.shared.configure(api: api)
+        MontageStage.shared.configure(api: api)
         StatsManager.shared.kickBackgroundSync()
         ServerRouteMonitor.shared.mainAppReady()
         ServerStateSync.shared.attach(api: api, server: connection.machineIdentifier)

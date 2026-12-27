@@ -16,13 +16,15 @@ enum ActivityScreen {
         grid.liveRefresh = (api, \.isPlayback)
         grid.configuration = { session in
             let card = DetailRelatedCard(item: session)
-            return PosterContentConfiguration(
+            var config = PosterContentConfiguration(
                 posterPath: card.posterPath,
                 title: session.mediaType == "episode" ? (session.grandparentTitle ?? session.title) : session.title,
                 subtitle: ServerActivity.subtitle(session),
                 progress: card.progress,
                 placeholderIcon: card.isShow || session.mediaType == "episode" ? "tv" : "film"
             )
+            config.montage = MontageSubject(session)
+            return config
         }
         MediaGridActions.install(on: grid, api: api, titles: false) { [weak grid] session in
             guard let grid, let id = ServerActivity.stoppableSessionID(session) else { return [] }

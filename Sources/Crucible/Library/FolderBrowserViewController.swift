@@ -3,7 +3,7 @@ import CrucibleDesign
 import MidgarCore
 @preconcurrency import UIKit
 
-final class FolderBrowserViewController: UICollectionViewController {
+final class FolderBrowserViewController: CardCollectionViewController {
     enum SectionKind: Int, Hashable {
         case folders, media
     }

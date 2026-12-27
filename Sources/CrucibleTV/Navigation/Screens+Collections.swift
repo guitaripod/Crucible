@@ -78,7 +78,7 @@ extension TVScreens {
             progress: card.progress,
             isUnwatched: card.isUnwatched,
             placeholderSymbol: card.isShow ? "tv" : "film"
-        )
+        ).playing(MontageSubject(item))
     }
 
     /// Select opens a title's detail and a long press offers what every poster offers, plus `extra`.

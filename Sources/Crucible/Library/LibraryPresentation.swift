@@ -11,6 +11,7 @@ extension LibraryPoster {
         config.progress = progress
         config.isUnwatched = isUnwatched
         config.unwatchedCount = unwatchedCount
+        config.montage = montage
         return config
     }
 }

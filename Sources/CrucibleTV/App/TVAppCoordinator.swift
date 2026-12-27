@@ -227,6 +227,7 @@ final class TVAppCoordinator: TVSessionActions {
         }
         ImageLoader.shared.configure(baseURL: connection.serverURI, token: connection.authToken, machineIdentifier: connection.machineIdentifier)
         StatsManager.shared.configure(api: api)
+        MontageStage.shared.configure(api: api)
         StatsManager.shared.kickBackgroundSync()
         ServerRouteMonitor.shared.mainAppReady()
         ServerStateSync.shared.attach(api: api, server: connection.machineIdentifier)

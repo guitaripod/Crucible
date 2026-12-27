@@ -509,6 +509,7 @@ enum TVDiscoverCards {
         card.badgeTrailing = true
         card.rankText = rank.map { DiscoveryCopy.rank($0) }
         card.rating = item.visibleRating
+        card.montage = MontageSubject(item, availability: availability)
         return card
     }
 

@@ -773,6 +773,16 @@ class LibraryGridViewController: UIViewController {
 }
 
 extension LibraryGridViewController: UICollectionViewDelegate {
+    func collectionView(_ collectionView: UICollectionView, willDisplayContextMenu configuration: UIContextMenuConfiguration,
+                        animator: (any UIContextMenuInteractionAnimating)?) {
+        MontageHold.began(in: collectionView)
+    }
+
+    func collectionView(_ collectionView: UICollectionView, willEndContextMenuInteraction configuration: UIContextMenuConfiguration,
+                        animator: (any UIContextMenuInteractionAnimating)?) {
+        MontageHold.ended()
+    }
+
     func collectionView(_ collectionView: UICollectionView, shouldHighlightItemAt indexPath: IndexPath) -> Bool {
         dataSource.itemIdentifier(for: indexPath) != .header
     }

@@ -13,6 +13,7 @@ enum RateAskActions {
         config.subtitle = ask.caption(now: now)
         config.posterPath = ask.posterPath
         config.placeholderIcon = ask.isShow ? "tv" : "film"
+        config.montage = MontageSubject(ratingKey: ask.ratingKey, type: ask.mediaType)
         return config
     }
 

@@ -6,7 +6,7 @@ import CrucibleDesign
 /// swipe for Not Now, tap the row for the title's details. Rating reminders and the Home row's See All open it. A title
 /// rated here keeps its row and its stars until the screen closes, so nothing moves under the finger and a slip can be
 /// put right.
-final class RateWatchedViewController: UICollectionViewController {
+final class RateWatchedViewController: CardCollectionViewController {
     private enum Section: Hashable {
         case asks
     }

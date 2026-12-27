@@ -3,7 +3,7 @@ import CrucibleDesign
 import MidgarCore
 @preconcurrency import UIKit
 
-final class ShowDetailViewController: UICollectionViewController {
+final class ShowDetailViewController: CardCollectionViewController {
     enum Section: Int, CaseIterable {
         case hero, actions, offer, overview, serverInvite, essentials, seasonBar, episodes, communityOverview, communityComments, communityActions, related
     }
@@ -502,6 +502,7 @@ final class ShowDetailViewController: UICollectionViewController {
         var config = EpisodeContentConfiguration(status: status)
         config.summary = episode.visibleSynopsis
         config.thumbPath = episode.visibleThumb
+        config.montage = MontageSubject(episode)
         config.showsDownloadControl = !collectionView.isEditing
         config.downloadMenu = DetailDownload.menu(for: episode, onPlayOffline: { [weak self] in self?.quickPlay(episode) })
         config.onDownloadTap = { [weak self] source in

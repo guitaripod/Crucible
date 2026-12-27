@@ -40,6 +40,8 @@ struct PosterContentConfiguration: UIContentConfiguration, Hashable {
     var isPickable = true
     /// Whether the title and subtitle show under the artwork; a dense grid shows artwork alone and leaves them to VoiceOver.
     var showsCaption = true
+    /// The title whose scenes play over the artwork while a pointer rests on the card or a finger holds it.
+    var montage: MontageSubject?
 
     static func == (lhs: PosterContentConfiguration, rhs: PosterContentConfiguration) -> Bool {
         lhs.posterPath == rhs.posterPath && lhs.posterURL == rhs.posterURL && lhs.artworkAspect == rhs.artworkAspect && lhs.title == rhs.title && lhs.subtitle == rhs.subtitle
@@ -48,6 +50,7 @@ struct PosterContentConfiguration: UIContentConfiguration, Hashable {
             && lhs.isDownloaded == rhs.isDownloaded && lhs.isDimmed == rhs.isDimmed && lhs.showPlayButton == rhs.showPlayButton
             && lhs.quickActionSymbol == rhs.quickActionSymbol && lhs.quickActionLabel == rhs.quickActionLabel
             && lhs.selection == rhs.selection && lhs.isPickable == rhs.isPickable && lhs.showsCaption == rhs.showsCaption
+            && lhs.montage == rhs.montage
     }
 
     func hash(into hasher: inout Hasher) {
@@ -68,6 +71,7 @@ struct PosterContentConfiguration: UIContentConfiguration, Hashable {
         hasher.combine(quickActionLabel)
         hasher.combine(selection)
         hasher.combine(showsCaption)
+        hasher.combine(montage)
     }
 
     func makeContentView() -> UIView & UIContentView {
@@ -168,6 +172,7 @@ final class PosterContentView: UIView, UIContentView {
 
     private func setupViews() {
         cardView.liftsOnHover(cornerRadius: Theme.Radius.s)
+        cardView.addGestureRecognizer(MontageHover(card: self))
         cardView.layer.cornerRadius = Theme.Radius.s
         cardView.layer.cornerCurve = .continuous
         cardView.layer.borderWidth = 1
@@ -342,6 +347,7 @@ final class PosterContentView: UIView, UIContentView {
         guard config != applied || config.isPressed != applied?.isPressed else { return }
         let before = applied
         applied = config
+        if before?.montage != config.montage || config.selection != nil { MontageStage.shared.leave(self) }
         cardView.showsPress(config.isPressed)
         shapeCard(config.artworkAspect)
 
@@ -446,6 +452,11 @@ final class PosterContentView: UIView, UIContentView {
         }
     }
 
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window == nil { MontageStage.shared.leave(self) }
+    }
+
     #if DEBUG
     /// What the card is meant to show and whether it does yet, for the debug walk's `rush`.
     var debugArtwork: String? { currentPosterPath }
@@ -465,4 +476,10 @@ final class PosterContentView: UIView, UIContentView {
         if config.isDownloaded { parts.append(String(localized: "downloaded")) }
         return parts.joined(separator: ", ")
     }
+}
+
+extension PosterContentView: MontageCard {
+    var montageSubject: MontageSubject? { applied?.selection == nil ? applied?.montage : nil }
+    var montageCornerRadius: CGFloat { Theme.Radius.s }
+    func layMontage(_ scenes: UIView) { lay(scenes, in: cardView, under: progressBar) }
 }

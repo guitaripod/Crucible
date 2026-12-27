@@ -18,6 +18,7 @@ extension TVCardItem {
             badgeText: poster.unwatchedCount.map { String(localized: "\($0) unwatched") },
             placeholderSymbol: poster.placeholderIcon
         )
+        montage = poster.montage
     }
 
     init(recentItem item: PlexMetadata, kind: LibraryGridKind) {
@@ -29,6 +30,7 @@ extension TVCardItem {
             subtitle: poster.subtitle,
             placeholderSymbol: poster.placeholderIcon
         )
+        montage = poster.montage
     }
 
     /// A folder entry. Movies and episodes carry progress, the unwatched dot or the watched check.
@@ -46,6 +48,7 @@ extension TVCardItem {
             isWatched: tracksWatched && item.isWatched,
             placeholderSymbol: poster.placeholderIcon
         )
+        montage = poster.montage
     }
 }
 

@@ -26,7 +26,7 @@ extension TVScreens {
                     subtitle: ServerActivity.subtitle(session),
                     progress: card.progress,
                     placeholderSymbol: card.isShow || session.mediaType == "episode" ? "tv" : "film"
-                )
+                ).playing(MontageSubject(session))
             },
             load: { try await ServerActivity.sessions(api: env.api) }
         )

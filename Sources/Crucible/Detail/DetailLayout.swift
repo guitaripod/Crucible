@@ -186,6 +186,7 @@ enum DetailLayout {
     static func posterConfiguration(for item: DiscoveryItem, availability: DiscoveryAvailability) -> PosterContentConfiguration {
         var config = posterConfiguration(for: item)
         applyRelatedAvailability(availability, to: &config)
+        config.montage = MontageSubject(item, availability: availability)
         return config
     }
 
@@ -217,7 +218,7 @@ enum DetailLayout {
 
     static func posterConfiguration(for item: PlexMetadata) -> PosterContentConfiguration {
         let card = DetailRelatedCard(item: item)
-        return PosterContentConfiguration(
+        var config = PosterContentConfiguration(
             posterPath: card.posterPath,
             title: card.title,
             subtitle: card.subtitle,
@@ -226,5 +227,7 @@ enum DetailLayout {
             isUnwatched: card.isUnwatched,
             isDownloaded: DownloadManager.shared.isDownloaded(card.id)
         )
+        config.montage = MontageSubject(item)
+        return config
     }
 }

@@ -33,6 +33,8 @@ struct TVCardItem: Hashable, Sendable {
     var artworkURL: URL?
     /// The card of the title whose page the shelf stands on, its title lit in the accent.
     var isCurrent = false
+    /// The title whose scenes play over the artwork while the focus rests on the card.
+    var montage: MontageSubject?
 
     init(
         id: String,
@@ -64,6 +66,13 @@ struct TVCardItem: Hashable, Sendable {
         self.placeholderSymbol = placeholderSymbol
         self.accessibilityHint = accessibilityHint
         self.highlight = highlight
+    }
+
+    /// The card with the scenes of `subject` to play.
+    func playing(_ subject: MontageSubject?) -> TVCardItem {
+        var card = self
+        card.montage = subject
+        return card
     }
 
     var hasProgress: Bool { (progress ?? 0) > 0 && (progress ?? 0) < 1 }

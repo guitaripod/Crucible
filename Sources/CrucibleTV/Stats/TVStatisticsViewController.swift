@@ -300,7 +300,7 @@ final class TVStatisticsViewController: TVScreenViewController {
             subtitle: subtitle,
             badgeText: "#\(show.rank)",
             placeholderSymbol: "tv"
-        )
+        ).playing(MontageSubject(ratingKey: show.ratingKey, type: "show"))
     }
 
     private static func card(_ poster: StatsPoster, id: String) -> TVCardItem {
@@ -310,7 +310,7 @@ final class TVStatisticsViewController: TVScreenViewController {
             title: poster.title,
             subtitle: poster.subtitle,
             placeholderSymbol: poster.placeholderSymbol
-        )
+        ).playing(poster.destination.montage)
     }
 
     private func configureDataSource() {

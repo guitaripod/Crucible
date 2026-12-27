@@ -582,6 +582,7 @@ extension StatisticsViewController {
         config.title = poster.title
         config.subtitle = poster.subtitle
         config.placeholderIcon = poster.placeholderSymbol
+        config.montage = poster.destination.montage
         return config
     }
 
