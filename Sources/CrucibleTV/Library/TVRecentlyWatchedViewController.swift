@@ -23,7 +23,7 @@ final class TVRecentlyWatchedViewController: TVScreenViewController {
     private var itemsById: [String: PlexMetadata] = [:]
     private let aspect: Double
     private lazy var loadSlot = makeTaskSlot()
-    private lazy var actions = TVLibraryItemActions(env: env, kind: section.kind, presenter: self) { [weak self] item, watched in
+    private lazy var actions = TVLibraryItemActions(env: env, kind: section.kind, presenter: self, changed: { [weak self] in self?.loadHistory() }) { [weak self] item, watched in
         self?.markWatched(item, watched)
     }
 

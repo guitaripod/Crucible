@@ -72,17 +72,20 @@ final class TVLibraryItemActions {
     private let kind: LibraryGridKind
     private weak var presenter: UIViewController?
     private let setWatched: (@MainActor (PlexMetadata, Bool) -> Void)?
+    private let changed: @MainActor () -> Void
 
     init(
         env: TVAppEnvironment,
         kind: LibraryGridKind,
         presenter: UIViewController,
+        changed: @escaping @MainActor () -> Void,
         setWatched: (@MainActor (PlexMetadata, Bool) -> Void)? = nil
     ) {
         self.env = env
         self.kind = kind
         self.presenter = presenter
         self.setWatched = setWatched
+        self.changed = changed
     }
 
     /// Starts playback of a title, a show or season at the episode its page offers; returns false for anything with nothing
@@ -104,7 +107,8 @@ final class TVLibraryItemActions {
             self?.perform(action, on: item, isRecent: isRecent)
         }
         let share = TVShareActions.element(for: item, api: env.api, host: presenter).map { [$0] } ?? []
-        return menu.replacingChildren(menu.children + CoverMenu.elements(for: item) + share)
+        let artwork = TVArtworkMenu.elements(for: item, asPoster: isRecent, api: env.api, host: presenter, onChange: changed)
+        return menu.replacingChildren(menu.children + CoverMenu.elements(for: item) + artwork + share)
     }
 
     private func perform(_ action: LibraryItemAction, on item: PlexMetadata, isRecent: Bool) {

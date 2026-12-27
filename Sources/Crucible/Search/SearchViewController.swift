@@ -688,6 +688,7 @@ final class SearchViewController: CardCollectionViewController, UISearchResultsU
             marks.append(watchedAction(for: item))
         }
         marks.append(contentsOf: CoverMenu.elements(for: item))
+        marks.append(contentsOf: ArtworkMenu.elements(for: item, api: api, host: self) { [weak self] in self?.session.refresh() })
         var goes = [UIMenuElement]()
         goes.append(UIAction(title: String(localized: "View Details"), image: UIImage(systemName: "info.circle")) { [weak self] _ in
             self?.open(item)

@@ -51,7 +51,8 @@ hosted model.
 - **Discover**: a tab of Trakt's charts, personal recommendations and search, in Trakt's own purple: a title's page
   with every score, cast, trailer and community, a Trakt watchlist, and a Seerr request with its seasons, progress and
   arrivals, all without leaving the tab.
-- **For server owners**: Manage (Fix Match, Edit Details, artwork, refresh, delete), Stop Stream and the Server
+- **For server owners**: Change Artwork in every title's menu, with each poster and background seen large before you pick it,
+  Manage (Fix Match, Edit Details, refresh, delete), Stop Stream and the Server
   Dashboard, on every platform; a title the server's own conversion has no picture for can be marked incompatible,
   which leaves it out of Home, search and the libraries on every device of the server, and Settings › Incompatible
   Titles puts it back.

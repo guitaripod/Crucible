@@ -735,6 +735,7 @@ class LibraryGridViewController: UIViewController {
             }
         }
         marks.append(contentsOf: CoverMenu.elements(for: item))
+        marks.append(contentsOf: ArtworkMenu.elements(for: item, api: api, host: self) { [weak self] in self?.libraryChanged() })
         var saves = [UIMenuElement]()
         if let watchlist = WatchlistMenu.element(for: item, api: api, host: self) {
             saves.append(watchlist)
@@ -855,7 +856,8 @@ extension LibraryGridViewController: UICollectionViewDelegate {
                     host: self,
                     open: { [weak self] in self?.navigationController?.pushViewController($0, animated: true) },
                     play: { [weak self] item, fromBeginning in self?.quickPlay(item, fromBeginning: fromBeginning) },
-                    setWatched: { [weak self] item, watched in self?.setWatched(item, watched: watched) }
+                    setWatched: { [weak self] item, watched in self?.setWatched(item, watched: watched) },
+                    changed: { [weak self] in self?.libraryChanged() }
                 ).addingNewWindow(for: item)
             })
         case .header, nil:

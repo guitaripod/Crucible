@@ -167,6 +167,7 @@ final class TVMediaDetailViewController: TVDetailViewController, TVPlaybackOrigi
         if case .related(let id) = item { return relatedContextMenu(for: id) }
         guard case .episode(let id) = item, let episode = season.episode(id), episode.id != ratingKey else { return nil }
         return TVSeasonShelf.menu(for: episode, play: { [weak self] in self?.play($0) }, markWatched: { [weak self] in self?.markWatched($0, ratingKey: episode.id) },
+                                  artwork: TVArtworkMenu.elements(for: episode, api: env.api, host: self) { [weak self] in self?.reload() },
                                   share: TVShareActions.element(for: episode, api: env.api, host: self))
     }
 
@@ -588,7 +589,8 @@ final class TVMediaDetailViewController: TVDetailViewController, TVPlaybackOrigi
         if ["movie", "episode"].contains(item.mediaType) { actions.append(.covers(item.coverSubject, isShow: model.isEpisode)) }
         actions.append(TVIncompatibleAction.button(for: item, env: env, host: self, reload: { [weak self] in self?.reload() }))
         if let manage = TVManageMenus.itemMenu(for: item, env: env, host: self, leavesScreenWhenDeleted: true, reload: { [weak self] in self?.reload() }) {
-            actions.append(TVDetailAction(kind: .manage, title: ManageCopy.menuTitle, symbol: "wrench.and.screwdriver", menu: manage))
+            let artwork = TVArtworkMenu.elements(for: item, api: env.api, host: self) { [weak self] in self?.reload() }
+            actions.append(TVDetailAction(kind: .manage, title: ManageCopy.menuTitle, symbol: "wrench.and.screwdriver", menu: manage.replacingChildren(artwork + manage.children)))
         }
         if !copies.isEmpty {
             actions.append(TVDetailAction(kind: .copies, title: LibraryDuplicates.otherCopiesTitle, symbol: "square.on.square", menu: copiesMenu()))

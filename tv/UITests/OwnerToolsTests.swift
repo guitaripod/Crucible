@@ -1,7 +1,7 @@
 import XCTest
 
 /// The server owner's tools on Apple TV, against the mock, whose plex.tv says the account owns the server: Stop Stream in Server
-/// Activity's long-press menu, the Server Dashboard under You, Manage (Refresh, Fix Match, Edit Details, artwork) in a title's
+/// Activity's long-press menu, the Server Dashboard under You, Manage (Refresh, Fix Match, Edit Details) and Change Artwork in a title's
 /// long-press menu on Home, and Manage on a library's header.
 @MainActor
 final class OwnerToolsTests: TVTestCase {
@@ -54,8 +54,7 @@ final class OwnerToolsTests: TVTestCase {
         let key = AppNavigation.focusedIdentifier(app).replacingOccurrences(of: "home.card.continueWatching.", with: "")
         TVTest.remote.longPress(.select, duration: 1.6)
         TVTest.settle(1.0)
-        XCTAssertTrue(app.descendants(matching: .any)["Manage"].waitForExistence(timeout: 5), "the owner's title menu has no Manage")
-        XCTAssertTrue(focusMenuItem(app, "Manage"), "focus never reached Manage")
+        XCTAssertTrue(focusMenuItem(app, "Manage"), "the owner's title menu has no Manage")
         TVTest.remote.press(.select)
         TVTest.settle(1.0)
         return key
@@ -140,22 +139,47 @@ final class OwnerToolsTests: TVTestCase {
         XCTAssertEqual(mockItem(key)?["title"] as? String, original + "!", "the server never got the new title")
     }
 
-    func testChoosingAnotherPosterChangesTheTitlesPoster() {
+    /// Change Artwork in a card's own menu: resting on a picture shows it large, another place opens its own, and Select makes
+    /// the picture the title's.
+    func testChangingTheArtworkFromACardsMenu() {
         let app = AppNavigation.launchHome(extraEnvironment: ["CRUCIBLE_PLEXTV": mockURL])
-        let key = openManageMenu(app)
-        XCTAssertTrue(focusMenuItem(app, "Choose Poster…"), "Manage offers no Choose Poster")
+        XCTAssertTrue(AppNavigation.move(app, .down, untilFocusHasPrefix: "home.card.continueWatching.", limit: 6), "focus never reached Continue Watching")
+        let key = AppNavigation.focusedIdentifier(app).replacingOccurrences(of: "home.card.continueWatching.", with: "")
+        TVTest.remote.longPress(.select, duration: 1.6)
+        TVTest.settle(1.0)
+        XCTAssertTrue(focusMenuItem(app, "Change Artwork…"), "the card's menu offers no Change Artwork")
+        TVTest.capture("10-artwork-menu", in: self)
         TVTest.remote.press(.select)
-        let first = AppNavigation.firstElement(app, prefix: "grid.")
-        XCTAssertTrue(first.waitForExistence(timeout: 20), "the poster picker listed nothing")
-        TVTest.settle(1.5)
-        TVTest.capture("10-poster-picker", in: self)
-        let before = mockItem(key)?["thumb"] as? String
+        XCTAssertTrue(AppNavigation.element(app, "tv.chip.episode").waitForExistence(timeout: 20), "the episode's pictures never opened")
+        TVTest.settle(2.5)
+        TVTest.capture("11-artwork-in-use", in: self)
+        XCTAssertTrue(AppNavigation.focusedIdentifier(app).hasPrefix("artwork."), "the focus is not on the picture in use")
+        let show = mockItem(key)?["grandparentRatingKey"] as? String ?? ""
+        let before = mockItem(show)?["thumb"] as? String
+        TVTest.remote.press(.right)
+        TVTest.settle(2)
+        TVTest.capture("12-artwork-looked", in: self)
+        TVTest.remote.press(.up)
         TVTest.remote.press(.right)
         TVTest.settle(0.5)
         TVTest.remote.press(.select)
-        XCTAssertTrue(TVTest.waitForNoElement(first, timeout: 20), "the picker stayed open after choosing")
-        TVTest.settle(1)
-        XCTAssertNotEqual(mockItem(key)?["thumb"] as? String, before, "the title kept its poster")
+        TVTest.settle(2.5)
+        TVTest.capture("13-artwork-other-place", in: self)
+        XCTAssertTrue(AppNavigation.move(app, .left, untilFocusHasPrefix: "tv.chip.show", limit: 3), "focus never reached Show")
+        TVTest.settle(0.5)
+        TVTest.remote.press(.select)
+        TVTest.settle(1.5)
+        XCTAssertTrue(AppNavigation.element(app, "artwork.preview").exists, "the show's poster is not shown large")
+        TVTest.remote.press(.down)
+        TVTest.settle(0.5)
+        TVTest.remote.press(.right)
+        TVTest.settle(2)
+        TVTest.capture("14-artwork-choosing", in: self)
+        TVTest.remote.press(.select)
+        XCTAssertTrue(AppNavigation.move(app, .down, untilFocusHasPrefix: "home.card.continueWatching.", limit: 1), "the screen stayed open after choosing")
+        TVTest.settle(2)
+        TVTest.capture("15-artwork-changed", in: self)
+        XCTAssertNotEqual(mockItem(show)?["thumb"] as? String, before, "the show kept its poster")
     }
 
     func testALibraryHeaderOffersManageAndScans() {
@@ -233,8 +257,7 @@ final class OwnerToolsTests: TVTestCase {
         XCTAssertTrue(AppNavigation.move(app, .left, untilFocusHasPrefix: "grid.1001", limit: 3), "focus never reached the Halcyon stream")
         TVTest.remote.longPress(.select, duration: 1.6)
         TVTest.settle(1.0)
-        XCTAssertTrue(app.descendants(matching: .any)["Stop Stream…"].waitForExistence(timeout: 5), "the owner's stream menu has no Stop Stream")
-        XCTAssertTrue(focusMenuItem(app, "Stop Stream…"), "focus never reached Stop Stream")
+        XCTAssertTrue(focusMenuItem(app, "Stop Stream…"), "the owner's stream menu has no Stop Stream")
         TVTest.capture("01-stop-stream", in: self)
         TVTest.remote.press(.select)
         TVTest.settle(1.0)
@@ -251,8 +274,7 @@ final class OwnerToolsTests: TVTestCase {
         XCTAssertTrue(AppNavigation.move(app, .down, untilFocusHasPrefix: "home.card.continueWatching.", limit: 6), "focus never reached Continue Watching")
         TVTest.remote.longPress(.select, duration: 1.6)
         TVTest.settle(1.0)
-        XCTAssertTrue(app.descendants(matching: .any)["Manage"].waitForExistence(timeout: 5), "the owner's title menu has no Manage")
-        XCTAssertTrue(focusMenuItem(app, "Manage"), "focus never reached Manage")
+        XCTAssertTrue(focusMenuItem(app, "Manage"), "the owner's title menu has no Manage")
         TVTest.remote.press(.select)
         TVTest.settle(1.0)
         XCTAssertTrue(focusMenuItem(app, "Refresh Metadata"), "Manage offers no Refresh Metadata")

@@ -499,6 +499,7 @@ final class ShowDetailScreen: DetailScreen {
         }))
         list.append(incompatibleAction(for: show))
         if let playback = playbackSettingsAction(for: show) { list.append(playback) }
+        if let artwork = artworkAction(for: show) { list.append(artwork) }
         if let manage = manageAction(for: show) { list.append(manage) }
         return list
     }
@@ -690,6 +691,7 @@ final class ShowDetailScreen: DetailScreen {
         items.append(MenuView.Item(id: "details", title: String(localized: "Episode Details"), symbol: "info.circle"))
         let origin = ShareLinks.origin(of: episode)
         if origin != nil { items.append(ShareLinks.item) }
+        if ArtworkPanel.offers(episode) { items.append(ArtworkPanel.menuItem) }
         items += CoverMenu.momentItems(for: episode.coverSubject)
         let frame = card?.frameInWindow ?? frameInWindow
         let anchor = Rect(x: point?.x ?? frame.minX, y: point?.y ?? frame.maxY, width: 1, height: 1)
@@ -710,6 +712,9 @@ final class ShowDetailScreen: DetailScreen {
                 self.push(.item(ratingKey: episode.id, mediaType: "episode", showRatingKey: self.showKey, seasonRatingKey: seasonKey))
             case ShareLinks.item.id:
                 if let origin { ShareLinks.copy(origin, api: self.api, from: self) }
+            case ArtworkPanel.menuItem.id:
+                guard let window = self.window else { return }
+                ArtworkPanel.present(for: episode, api: self.api, in: window) { [weak self] in self?.reload() }
             default: CoverMenu.choose(chosen.id, for: episode.coverSubject)
             }
         }

@@ -930,7 +930,8 @@ final class MediaDetailViewController: CardCollectionViewController {
             if let open = WindowActivity.openInNewWindowAction(for: related) {
                 goes.append(open)
             }
-            return MenuSections.menu([saves, CoverMenu.elements(for: related), goes])
+            let marks = CoverMenu.elements(for: related) + ArtworkMenu.elements(for: related, api: api, host: self) { [weak self] in self?.loadData() }
+            return MenuSections.menu([saves, marks, goes])
         })
     }
 

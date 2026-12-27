@@ -252,6 +252,7 @@ final class TVShowDetailViewController: TVDetailViewController {
             self?.push(.item(ratingKey: episode.id, mediaType: "episode", showRatingKey: self?.showKey, seasonRatingKey: model.selectedSeasonKey))
         })
         children += CoverMenu.elements(for: episode)
+        children += TVArtworkMenu.elements(for: episode, api: env.api, host: self) { [weak self] in self?.reload() }
         if let share = TVShareActions.element(for: episode, api: env.api, host: self) { children.append(share) }
         return UIMenu(children: children)
     }
@@ -645,7 +646,8 @@ final class TVShowDetailViewController: TVDetailViewController {
         actions.append(.covers(show.coverSubject, isShow: true))
         actions.append(TVIncompatibleAction.button(for: show, env: env, host: self, reload: { [weak self] in self?.reload() }))
         if let manage = TVManageMenus.itemMenu(for: show, env: env, host: self, leavesScreenWhenDeleted: true, reload: { [weak self] in self?.reload() }) {
-            actions.append(TVDetailAction(kind: .manage, title: ManageCopy.menuTitle, symbol: "wrench.and.screwdriver", menu: manage))
+            let artwork = TVArtworkMenu.elements(for: show, api: env.api, host: self) { [weak self] in self?.reload() }
+            actions.append(TVDetailAction(kind: .manage, title: ManageCopy.menuTitle, symbol: "wrench.and.screwdriver", menu: manage.replacingChildren(artwork + manage.children)))
         }
         return actions
     }

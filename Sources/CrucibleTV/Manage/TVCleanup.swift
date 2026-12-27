@@ -135,6 +135,7 @@ enum TVCleanup {
                 TVScreens.open(destination, env: env, from: grid)
             },
         ]
+        elements += TVArtworkMenu.elements(for: item, api: env.api, host: grid) { feed.changed() }
         let researched = feed.hasResearch && (feed.note(item.id) != nil || kind == .needsLook || kind == .refused)
         if let manage = TVManageMenus.itemMenu(for: item, env: env, host: grid, researched: researched, reload: { feed.changed() }) {
             elements.append(manage)

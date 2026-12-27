@@ -268,7 +268,8 @@ final class FolderBrowserViewController: CardCollectionViewController {
                     })
                 }
                 goes.append(contentsOf: ShareActions.elements(WatchCardOrigin(item: media), api: api, host: self))
-                return MenuSections.menu([plays, saves, CoverMenu.elements(for: media), goes]).addingNewWindow(for: media)
+                let marks = CoverMenu.elements(for: media) + ArtworkMenu.elements(for: media, api: api, host: self) { [weak self] in self?.loadData() }
+                return MenuSections.menu([plays, saves, marks, goes]).addingNewWindow(for: media)
             })
         }
     }

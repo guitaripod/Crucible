@@ -3,7 +3,7 @@ import CrucibleDesign
 import UIKit
 
 /// The server owner's tools on Apple TV, the same ones the iPhone offers: a title's Manage menu (refresh, analyze, Fix Match,
-/// Edit Details, the poster and background pickers, research again or take it back, split or trim its versions, delete) and a
+/// Edit Details, research again or take it back, split or trim its versions, delete) and a
 /// library's (Clean Up, scan, refresh, analyze, empty the trash). Nobody else sees them: the server would refuse them anyway.
 @MainActor
 enum TVManageMenus {
@@ -46,11 +46,6 @@ enum TVManageMenus {
                 TVNavigation.push(TVEditDetailsViewController(edit: MetadataEdit(item: item, sectionId: section), api: api, onSaved: reload), from: host)
             })
         }
-        actions.append(contentsOf: [ArtworkKind.poster, .background].map { kind in
-            UIAction(title: kind.chooseTitle, image: UIImage(systemName: kind == .poster ? "photo.on.rectangle" : "photo")) { _ in
-                TVNavigation.push(artworkPicker(ratingKey: key, kind: kind, api: api, onChosen: reload), from: host)
-            }
-        })
         if researched {
             actions.append(contentsOf: researchActions(ratingKey: key, host: host, reload: reload))
         }
@@ -138,50 +133,6 @@ enum TVManageMenus {
                 }
             },
         ])
-    }
-
-    /// The poster or background picker: every picture the server's agents and the owner's uploads offer, with the one in use
-    /// marked. Picking one makes it the title's artwork and goes back.
-    static func artworkPicker(ratingKey: String, kind: ArtworkKind, api: APIClient, onChosen: @escaping @MainActor () -> Void) -> UIViewController {
-        var choices = [String: PlexArtworkChoice]()
-        let inUse = String(localized: "In Use", comment: "Caption of the artwork a title uses now")
-        let grid = TVMediaGridViewController(
-            title: kind == .poster
-                ? String(localized: "Choose Poster", comment: "Title of the poster picker")
-                : String(localized: "Choose Background", comment: "Title of the background picker"),
-            empty: .init(symbol: "photo", title: String(localized: "Nothing to Choose From", comment: "Artwork picker empty state"), message: ""),
-            showsStills: kind != .poster,
-            card: { media in
-                TVCardItem(id: media.entryID, artworkPath: media.thumb, title: media.title, placeholderSymbol: "photo")
-            },
-            load: {
-                let loaded = try await LibraryManagement.artwork(ratingKey: ratingKey, kind: kind, api: api)
-                choices = Dictionary(loaded.map { ($0.ratingKey, $0) }, uniquingKeysWith: { first, _ in first })
-                return loaded.compactMap { choice in
-                    let fields: [String: Any] = [
-                        "ratingKey": choice.ratingKey,
-                        "type": "photo",
-                        "title": choice.selected == true ? inUse : (choice.provider ?? ""),
-                        "thumb": choice.imagePath ?? "",
-                    ]
-                    return (try? JSONSerialization.data(withJSONObject: fields)).flatMap { try? JSONDecoder().decode(PlexMetadata.self, from: $0) }
-                }
-            }
-        )
-        grid.summary = { _ in nil }
-        grid.onSelect = { [weak grid] media in
-            guard let grid, let choice = choices[media.id], choice.selected != true else { return }
-            Task { @MainActor [weak grid] in
-                do {
-                    try await LibraryManagement.select(choice, kind: kind, ratingKey: ratingKey, api: api)
-                    if let grid { TVNavigation.pop(from: grid) }
-                    onChosen()
-                } catch {
-                    grid?.presentAlert(title: ManageCopy.failed, message: ConnectionError.message(for: error))
-                }
-            }
-        }
-        return grid
     }
 
     /// Sends a tool to the server: an alert says it went, or that the server refused it, and the screen reloads once the

@@ -252,6 +252,15 @@ class DetailScreen: ScreenView {
         })
     }
 
+    /// The owner's Change Artwork button for `item`.
+    func artworkAction(for item: PlexMetadata) -> DetailAction? {
+        guard ArtworkPanel.offers(item) else { return nil }
+        return DetailAction(id: ArtworkPanel.menuItem.id, title: ArtworkCopy.title, symbol: Symbol(ArtworkCopy.symbol), behaviour: .run { [weak self] in
+            guard let self, let window = self.window else { return }
+            ArtworkPanel.present(for: item, api: self.api, in: window) { [weak self] in self?.reload() }
+        })
+    }
+
     /// The owner's Manage button for `item`, last in the action row; deleting the title leaves its page.
     func manageAction(for item: PlexMetadata) -> DetailAction? {
         guard ManageTools.offers(item) else { return nil }

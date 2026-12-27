@@ -5,7 +5,7 @@ import Kiln
 import MidgarCore
 
 /// The server owner's tools (`TVManageMenus`): a title's Manage menu (refresh, analyze, Fix Match, Unmatch, Show Settings,
-/// Edit Details, the poster and background pickers, research again or take it back, split or trim a title kept in several
+/// Edit Details, research again or take it back, split or trim a title kept in several
 /// files, delete) and a library's (Clean Up, scan, refresh, analyze, empty the trash).
 /// Nobody else sees them: the server would refuse them anyway.
 @MainActor
@@ -36,8 +36,6 @@ enum ManageTools {
         if section != nil {
             items.append(MenuView.Item(id: "edit", title: ManageCopy.editDetails, symbol: "pencil"))
         }
-        items.append(MenuView.Item(id: "poster", title: CrucibleCore.ArtworkKind.poster.chooseTitle, symbol: "photo.on.rectangle"))
-        items.append(MenuView.Item(id: "background", title: CrucibleCore.ArtworkKind.background.chooseTitle, symbol: "photo"))
         if researched {
             items.append(MenuView.Item(id: "research", title: LibraryBatchAction.researchAgain.title, symbol: Symbol(LibraryBatchAction.researchAgain.symbol)))
             items.append(MenuView.Item(id: "takeBack", title: LibraryBatchAction.takeBack.title, symbol: Symbol(LibraryBatchAction.takeBack.symbol)))
@@ -62,10 +60,6 @@ enum ManageTools {
                 host.rootView?.push(ShowSettingsScreen(ratingKey: key, api: api))
             case "edit":
                 if let section { host.rootView?.push(EditDetailsScreen(edit: MetadataEdit(item: item, sectionId: section), api: api, onSaved: reload)) }
-            case "poster":
-                host.rootView?.push(artworkPicker(ratingKey: key, kind: .poster, api: api, onChosen: reload))
-            case "background":
-                host.rootView?.push(artworkPicker(ratingKey: key, kind: .background, api: api, onChosen: reload))
             case "research":
                 run(in: host, reloadAfter: .seconds(2), reload: reload) { try await research { try await $0.redoSports(ratingKey: key) } }
             case "takeBack":
@@ -166,12 +160,6 @@ enum ManageTools {
         menu.present(in: window)
     }
 
-    /// The poster or background picker: every picture the server's agents and the owner's uploads offer, the one in use
-    /// captioned so. Picking another makes it the title's artwork and goes back.
-    static func artworkPicker(ratingKey: String, kind: CrucibleCore.ArtworkKind, api: APIClient, onChosen: @escaping () -> Void) -> ArtworkPickerScreen {
-        ArtworkPickerScreen(ratingKey: ratingKey, kind: kind, api: api, onChosen: onChosen)
-    }
-
     /// Sends a tool to the server: an alert says it went or that the server refused it, and the screen reloads once the server
     /// has had a moment to do it.
     static func run(in host: View, reloadAfter delay: Duration? = nil, reload: (() -> Void)? = nil, _ work: @escaping () async throws -> Void) {
@@ -187,106 +175,6 @@ enum ManageTools {
                 if let window = host?.window { AlertView.notice(title: ManageCopy.failed, message: ConnectionError.message(for: error), in: window) }
             }
         }
-    }
-}
-
-/// Choose Poster and Choose Background: a grid of every picture on offer, the one in use captioned In Use.
-@MainActor
-final class ArtworkPickerScreen: ScreenView {
-    private let ratingKey: String
-    private let kind: CrucibleCore.ArtworkKind
-    private let api: APIClient
-    private let onChosen: () -> Void
-    private let page = PageView()
-    private let heading: ScreenTitleView
-    private let grid = CardGridView()
-    private let state = StateView()
-    private var choices: [String: PlexArtworkChoice] = [:]
-    private var loadTask: Task<Void, Never>?
-
-    init(ratingKey: String, kind: CrucibleCore.ArtworkKind, api: APIClient, onChosen: @escaping () -> Void) {
-        self.ratingKey = ratingKey
-        self.kind = kind
-        self.api = api
-        self.onChosen = onChosen
-        heading = ScreenTitleView(title: kind == .poster ? String(localized: "Choose Poster", comment: "Title of the poster picker")
-                                                       : String(localized: "Choose Background", comment: "Title of the background picker"))
-        super.init()
-        [page, state].forEach(addSubview)
-        page.setSections([heading, grid])
-        grid.aspect = kind == .poster ? 1.5 : 9 / 16
-        grid.onActivate = { [weak self] card in self?.choose(card.id) }
-        state.show(.loading(title: nil))
-    }
-
-    override var preferredFocusView: View? { state.isHidden ? grid : state }
-
-    override func screenDidAppear() {
-        guard choices.isEmpty else { return }
-        loadTask = Task { [weak self] in
-            guard let self else { return }
-            do {
-                let loaded = try await LibraryManagement.artwork(ratingKey: self.ratingKey, kind: self.kind, api: self.api)
-                guard !Task.isCancelled else { return }
-                self.show(loaded)
-            } catch {
-                guard !Task.isCancelled else { return }
-                self.state.show(.error(title: ManageCopy.failed, message: ConnectionError.message(for: error), retryTitle: String(localized: "Try Again"),
-                                       retry: { [weak self] in
-                                           self?.choices = [:]
-                                           self?.state.show(.loading(title: nil))
-                                           self?.screenDidAppear()
-                                       }))
-            }
-        }
-    }
-
-    override func screenWillDisappear() {
-        loadTask?.cancel()
-    }
-
-    private func show(_ loaded: [PlexArtworkChoice]) {
-        choices = Dictionary(loaded.map { ($0.ratingKey, $0) }, uniquingKeysWith: { first, _ in first })
-        guard !loaded.isEmpty else {
-            state.show(.empty(title: String(localized: "Nothing to Choose From", comment: "Artwork picker empty state"), message: nil, symbol: "photo", action: nil))
-            return
-        }
-        let inUse = String(localized: "In Use", comment: "Caption of the artwork a title uses now")
-        grid.setItems(loaded.map { choice in
-            CardItem(id: choice.ratingKey, artwork: choice.imagePath.map { .path($0, kind == .poster ? .poster : .backdrop) },
-                     title: choice.selected == true ? inUse : (choice.provider ?? ""), placeholderSymbol: "photo")
-        })
-        let hadFocus = state.containsFocus
-        state.isHidden = true
-        if hadFocus { window?.focus.focus(grid, animated: false) }
-        page.setNeedsLayout()
-    }
-
-    private func choose(_ id: String) {
-        guard let choice = choices[id], choice.selected != true else { return }
-        let api = api
-        let key = ratingKey
-        let kind = kind
-        let onChosen = onChosen
-        Task { [weak self] in
-            do {
-                try await LibraryManagement.select(choice, kind: kind, ratingKey: key, api: api)
-                _ = self?.navigation?.pop()
-                onChosen()
-            } catch {
-                if let window = self?.window { AlertView.notice(title: ManageCopy.failed, message: ConnectionError.message(for: error), in: window) }
-            }
-        }
-    }
-
-    override func layoutSubviews() {
-        page.topInset = Theme.current.metrics.tabBarClearance
-        page.frame = bounds
-        state.frame = bounds
-    }
-
-    override func draw(_ context: inout DrawContext) {
-        context.fill(bounds, color: Theme.current.palette.canvas)
     }
 }
 

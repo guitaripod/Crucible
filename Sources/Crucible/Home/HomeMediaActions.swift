@@ -117,6 +117,7 @@ enum HomeMediaActions {
         }
 
         marks.append(contentsOf: CoverMenu.elements(for: item))
+        marks.append(contentsOf: ArtworkMenu.elements(for: item, asPoster: bucket == .recentlyAdded, api: api, host: host, onChange: didChange))
 
         var goes = [UIMenuElement]()
         goes.append(UIAction(title: String(localized: "View Details"), image: UIImage(systemName: "info.circle")) { _ in

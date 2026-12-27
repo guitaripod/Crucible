@@ -515,6 +515,7 @@ final class TVSearchResultsViewController: TVScreenViewController, UISearchResul
                 goToShow: { [weak self] showKey in self?.openShow(showKey) },
                 setWatched: { [weak self] watched in self?.setWatched(watched, item: metadata) },
                 watchlist: TVWatchlistMenu.element(for: metadata, api: env.api, host: self, onChange: { [weak self] in self?.refreshFromServer() }),
+                artwork: TVArtworkMenu.elements(for: metadata, api: env.api, host: self) { [weak self] in self?.refreshFromServer() },
                 share: TVShareActions.element(for: metadata, api: env.api, host: self)
               )
         else { return nil }

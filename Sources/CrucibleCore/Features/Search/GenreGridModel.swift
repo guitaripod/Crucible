@@ -60,6 +60,11 @@ package final class GenreGridModel {
         let next = SortableList.genre.current()
         guard next != sort else { return }
         sort = next
+        reload()
+    }
+
+    /// Reads the genre again from its first page, after something about its titles changed on the server.
+    package func reload() {
         disappear()
         contentState = .loading
         pager = GenreMergePager(sources: genre.sources, sort: sort)

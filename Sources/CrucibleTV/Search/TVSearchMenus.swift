@@ -3,7 +3,7 @@ import CrucibleDesign
 import UIKit
 
 /// The long-press menu of a search result: playback, the ways to find the title, both watched
-/// directions, Spoilers & Scores and Share.
+/// directions, Spoilers & Scores, Change Artwork and Share.
 @MainActor
 enum TVSearchMenus {
     static func menu(
@@ -15,6 +15,7 @@ enum TVSearchMenus {
         goToShow: @escaping @MainActor (String) -> Void,
         setWatched: @escaping @MainActor (Bool) -> Void,
         watchlist: UIMenuElement? = nil,
+        artwork: [UIMenuElement] = [],
         share: UIMenuElement? = nil
     ) -> UIMenu? {
         var groups = [UIMenuElement]()
@@ -47,7 +48,7 @@ enum TVSearchMenus {
                 setWatched(false)
             },
         ]))
-        groups += CoverMenu.elements(for: item)
+        groups += CoverMenu.elements(for: item) + artwork
         if let share { groups.append(share) }
         return UIMenu(children: groups)
     }

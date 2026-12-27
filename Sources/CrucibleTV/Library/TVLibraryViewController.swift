@@ -49,7 +49,7 @@ final class TVLibraryViewController: TVScreenViewController {
         self?.artworkShapeDidChange()
     }
     private lazy var revealSlot = makeTaskSlot()
-    private lazy var actions = TVLibraryItemActions(env: env, kind: section.kind, presenter: self) { [weak self] item, watched in
+    private lazy var actions = TVLibraryItemActions(env: env, kind: section.kind, presenter: self, changed: { [weak self] in self?.model.reloadLoadedPages(anchor: 0) }) { [weak self] item, watched in
         self?.model.setWatched(ratingKey: item.id, watched: watched)
     }
 

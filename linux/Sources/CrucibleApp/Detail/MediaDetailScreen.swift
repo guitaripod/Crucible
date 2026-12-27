@@ -343,6 +343,7 @@ final class MediaDetailScreen: DetailScreen {
         list.append(CoverMenu.action(for: item.coverSubject, isShow: model.isEpisode))
         list.append(incompatibleAction(for: item))
         if let playback = playbackSettingsAction(for: item) { list.append(playback) }
+        if let artwork = artworkAction(for: item) { list.append(artwork) }
         if let manage = manageAction(for: item) { list.append(manage) }
         if !copies.isEmpty {
             let copies = copies

@@ -73,8 +73,9 @@ struct TVSeasonShelf {
         return TVSectionHeader(title: title, secondaryText: String(localized: "\(episodes.filter(\.isWatched).count) of \(episodes.count) watched"))
     }
 
-    /// Play, Play from Beginning for a started one, Mark Watched or Unwatched, Spoilers & Scores and `share`.
-    static func menu(for episode: PlexMetadata, play: @escaping (TVPlaybackRequest) -> Void, markWatched: @escaping (Bool) -> Void, share: UIAction?) -> UIMenu {
+    /// Play, Play from Beginning for a started one, Mark Watched or Unwatched, Spoilers & Scores, `artwork` and `share`.
+    static func menu(for episode: PlexMetadata, play: @escaping (TVPlaybackRequest) -> Void, markWatched: @escaping (Bool) -> Void,
+                     artwork: [UIMenuElement], share: UIAction?) -> UIMenu {
         let status = EpisodeStatus(episode: episode, isUpNext: false)
         var children: [UIMenuElement] = [
             UIAction(title: status.playTitle, image: UIImage(systemName: "play.fill")) { _ in play(TVPlaybackRequest(item: episode)) },
@@ -88,7 +89,7 @@ struct TVSeasonShelf {
             title: episode.isWatched ? String(localized: "Mark Unwatched") : String(localized: "Mark Watched"),
             image: UIImage(systemName: episode.isWatched ? "eye.slash" : "checkmark.circle")
         ) { _ in markWatched(!episode.isWatched) })
-        children += CoverMenu.elements(for: episode)
+        children += CoverMenu.elements(for: episode) + artwork
         if let share { children.append(share) }
         return UIMenu(children: children)
     }

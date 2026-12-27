@@ -85,6 +85,7 @@ enum ItemActions {
         if media.isPlaylistable {
             items.append(.init(id: "playlist", title: PlaylistFormat.addToPlaylist, symbol: "text.badge.plus"))
         }
+        if ArtworkPanel.offers(media) { items.append(ArtworkPanel.menuItem) }
         if ManageTools.offers(media) {
             items.append(.init(id: "manage", title: ManageCopy.menuTitle, symbol: "wrench.and.screwdriver"))
         }
@@ -127,6 +128,8 @@ enum ItemActions {
                 }
             case "playlist":
                 PlaylistPicker.present(adding: [media], api: api, in: window)
+            case ArtworkPanel.menuItem.id:
+                ArtworkPanel.present(for: media, asPoster: bucket == .recentlyAdded, api: api, in: window, onChange: afterChange)
             case "manage":
                 ManageTools.presentItemMenu(for: media, api: api, host: view, anchor: anchor, reload: afterChange)
             case "copy":

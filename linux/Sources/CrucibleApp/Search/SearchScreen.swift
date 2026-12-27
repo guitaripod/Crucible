@@ -522,6 +522,7 @@ final class SearchScreen: ScreenView {
         if showKey != nil { entries.append(.init(id: "show", title: String(localized: "Go to Show"), symbol: "tv")) }
         entries.append(.init(id: "watched", title: String(localized: "Mark Watched"), symbol: "checkmark.circle", isChecked: watched))
         entries.append(.init(id: "unwatched", title: String(localized: "Mark Unwatched"), symbol: "eye.slash", isChecked: !watched))
+        if ArtworkPanel.offers(item) { entries.append(ArtworkPanel.menuItem) }
         let origin = ShareLinks.origin(of: item)
         if origin != nil { entries.append(ShareLinks.item) }
         let frame = window.focusedView?.frameInWindow ?? frameInWindow
@@ -538,6 +539,9 @@ final class SearchScreen: ScreenView {
             case "watched": self.setWatched(true, item: item)
             case "unwatched": self.setWatched(false, item: item)
             case ShareLinks.item.id: if let origin { ShareLinks.copy(origin, api: self.api, from: self) }
+            case ArtworkPanel.menuItem.id:
+                guard let window = self.window else { return }
+                ArtworkPanel.present(for: item, api: self.api, in: window) { [weak self] in self?.session.refresh() }
             default: break
             }
         }
@@ -884,13 +888,21 @@ final class GenreScreen: ScreenView {
     }
 
     private func presentMenu(_ id: String, at point: Point?) {
-        guard let item = model.items.first(where: { $0.id == id }), item.mediaType == "movie", let window else { return }
+        guard let item = model.items.first(where: { $0.id == id }), let window else { return }
+        var entries: [MenuView.Item] = []
+        if item.mediaType == "movie" { entries.append(.init(id: "play", title: SearchItemActions.playTitle(for: item), symbol: "play.fill")) }
+        if ArtworkPanel.offers(item) { entries.append(ArtworkPanel.menuItem) }
+        guard !entries.isEmpty else { return }
         let frame = window.focusedView?.frameInWindow ?? frameInWindow
         let anchor = Rect(x: point.map { $0.x } ?? frame.minX, y: point.map { $0.y } ?? frame.maxY, width: 1, height: 1)
-        let menu = MenuView(title: item.title, items: [MenuView.Item(id: "play", title: SearchItemActions.playTitle(for: item), symbol: "play.fill")],
-                            anchor: anchor)
-        menu.onSelect = { [weak self] _ in
+        let menu = MenuView(title: item.title, items: entries, anchor: anchor)
+        menu.onSelect = { [weak self] chosen in
             guard let self else { return }
+            if chosen.id == ArtworkPanel.menuItem.id {
+                guard let window = self.window else { return }
+                ArtworkPanel.present(for: item, api: self.api, in: window) { [weak self] in self?.model.reload() }
+                return
+            }
             self.rootView?.play(item: item, api: self.api)
         }
         menu.present(in: window)

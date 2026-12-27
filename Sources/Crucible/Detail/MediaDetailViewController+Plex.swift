@@ -126,6 +126,7 @@ extension MediaDetailViewController {
                 if let owner = TitleRulesStore.owner(of: item) { watches.append(TitleRulesViewController.action(for: owner, host: self)) }
                 var manage = [UIMenuElement]()
                 manage.append(IncompatibleMenuAction.action(for: item, api: api, host: self) { [weak self] in self?.loadData() })
+                manage += ArtworkMenu.elements(for: item, api: api, host: self) { [weak self] in self?.loadData() }
                 if let menu = ManageMenus.itemMenu(for: item, api: api, host: self, reload: { [weak self] in self?.loadData() }) {
                     manage.append(menu)
                 }

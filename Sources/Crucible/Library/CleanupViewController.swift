@@ -371,6 +371,7 @@ final class CleanupViewController: UIViewController {
             UIAction(title: String(localized: "View Details"), image: UIImage(systemName: "info.circle")) { [weak self] _ in self?.openDetail(item) },
             UIAction(title: SelectionCopy.select, image: UIImage(systemName: "checkmark.circle")) { [weak self] _ in self?.selection.begin(with: indexPath) },
         ]
+        elements += ArtworkMenu.elements(for: item, api: api, host: self) { [weak self] in self?.changed() }
         let researched = report?.hasResearch == true && (report?.notes[item.id] != nil || [.needsLook, .refused].contains(shown))
         if let manage = ManageMenus.itemMenu(for: item, api: api, host: self, researched: researched, leavesScreenWhenDeleted: false,
                                              reload: { [weak self] in self?.changed() }) {

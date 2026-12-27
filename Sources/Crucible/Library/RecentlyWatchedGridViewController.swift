@@ -155,7 +155,8 @@ final class RecentlyWatchedGridViewController: CardCollectionViewController {
                 host: self,
                 open: { [weak self] in self?.navigationController?.pushViewController($0, animated: true) },
                 play: { [weak self] item, fromBeginning in self?.play(item, fromBeginning: fromBeginning) },
-                setWatched: { [weak self] item, watched in self?.setWatched(item, watched: watched) }
+                setWatched: { [weak self] item, watched in self?.setWatched(item, watched: watched) },
+                changed: { [weak self] in self?.loadHistory() }
             ).addingNewWindow(for: item)
         })
     }

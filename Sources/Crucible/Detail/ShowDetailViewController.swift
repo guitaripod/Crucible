@@ -558,6 +558,7 @@ final class ShowDetailViewController: CardCollectionViewController {
                 if await offersSeasons { watches.append(SeerrPhoneActions.requestMoreSeasonsAction(for: show, api: api, host: self)) }
                 var manage = [UIMenuElement]()
                 manage.append(IncompatibleMenuAction.action(for: show, api: api, host: self) { [weak self] in self?.loadData() })
+                manage += ArtworkMenu.elements(for: show, api: api, host: self) { [weak self] in self?.loadData() }
                 if let menu = ManageMenus.itemMenu(for: show, api: api, host: self, reload: { [weak self] in self?.loadData() }) {
                     manage.append(menu)
                 }

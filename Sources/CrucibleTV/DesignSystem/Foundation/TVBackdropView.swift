@@ -15,6 +15,11 @@ final class TVBackdropView: UIView {
         }
     }
 
+    /// Whether the leading side is darkened for a column of text; a screen that shows the picture for its own sake says no.
+    var darkensTextSide = true {
+        didSet { textScrim.isHidden = !darkensTextSide }
+    }
+
     private var pictures: [UIImageView] = []
     private let dimView = UIView()
     private let textScrim = TVGradientView()

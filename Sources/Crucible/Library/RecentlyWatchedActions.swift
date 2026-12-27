@@ -22,7 +22,8 @@ enum RecentlyWatchedActions {
         host: UIViewController?,
         open: @escaping (UIViewController) -> Void,
         play: @escaping (PlexMetadata, Bool) -> Void,
-        setWatched: @escaping (PlexMetadata, Bool) -> Void
+        setWatched: @escaping (PlexMetadata, Bool) -> Void,
+        changed: @escaping @MainActor () -> Void
     ) -> UIMenu {
         var plays = [UIMenuElement]()
         var marks = [UIMenuElement]()
@@ -49,6 +50,7 @@ enum RecentlyWatchedActions {
             }
         }
         marks.append(contentsOf: CoverMenu.elements(for: item))
+        marks.append(contentsOf: ArtworkMenu.elements(for: item, asPoster: true, api: api, host: host, onChange: changed))
         var saves = [UIMenuElement]()
         if let watchlist = WatchlistMenu.element(for: item, api: api, host: host) {
             saves.append(watchlist)

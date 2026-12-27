@@ -8,12 +8,6 @@ package enum ArtworkKind: String, Sendable {
 
     var listPath: String { self == .poster ? "posters" : "arts" }
     var selectPath: String { self == .poster ? "poster" : "art" }
-
-    package var chooseTitle: String {
-        self == .poster
-            ? String(localized: "Choose Poster…", comment: "Menu item that opens the poster picker of a title")
-            : String(localized: "Choose Background…", comment: "Menu item that opens the background picker of a title")
-    }
 }
 
 /// A candidate the server's agents found for Fix Match.
@@ -78,8 +72,22 @@ package struct PlexArtworkChoice: Decodable, Sendable, Hashable, Identifiable {
 
     package var id: String { ratingKey }
 
-    /// What to load to show the choice: its small version when the server has one.
+    /// What to load to show the choice among others: its small version when the server has one.
     package var imagePath: String? { thumb ?? key }
+    /// What to load to show the choice large.
+    package var fullPath: String? { key ?? thumb }
+    /// Who offers it, as people write the name; nil for a picture taken from the file itself or sent by the owner.
+    package var source: String? {
+        switch provider?.lowercased() {
+        case nil, "", "local": nil
+        case "tmdb": "TMDB"
+        case "tvdb": "TheTVDB"
+        case "imdb": "IMDb"
+        case "gracenote": "Gracenote"
+        case "fanarttv": "fanart.tv"
+        default: provider
+        }
+    }
 }
 
 /// Something the server is busy with: a scan, a refresh, an optimisation.

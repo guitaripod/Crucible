@@ -38,7 +38,7 @@ final class TVFolderBrowserViewController: TVScreenViewController {
     private var needsRefresh = false
     private lazy var loadSlot = makeTaskSlot()
     private lazy var refreshSlot = makeTaskSlot()
-    private lazy var actions = TVLibraryItemActions(env: env, kind: kind, presenter: self) { [weak self] item, watched in
+    private lazy var actions = TVLibraryItemActions(env: env, kind: kind, presenter: self, changed: { [weak self] in self?.refresh() }) { [weak self] item, watched in
         self?.markWatched(item, watched)
     }
 
@@ -154,7 +154,7 @@ final class TVFolderBrowserViewController: TVScreenViewController {
             do {
                 let fresh = try await LibraryFolderListing.load(source, api: env.api)
                 guard !Task.isCancelled, let current = listing else { return }
-                let unchanged = fresh.media.map(\.id) == current.media.map(\.id)
+                let unchanged = fresh.media.map(\.id) == current.media.map(\.id) && fresh.media.map(\.thumb) == current.media.map(\.thumb)
                     && fresh.media.map(Self.watchedState) == current.media.map(Self.watchedState)
                 guard !unchanged else { return }
                 listing = fresh

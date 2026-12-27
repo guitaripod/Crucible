@@ -6,7 +6,7 @@ import MidgarCore
 /// The server owner's tools in a title's and a library's menus. Nobody else sees them: the server would refuse them anyway.
 @MainActor
 enum ManageMenus {
-    /// Refresh, analyze, fix the match, edit the details, pick artwork, research again or take research back (`researched`,
+    /// Refresh, analyze, fix the match, edit the details, research again or take research back (`researched`,
     /// for a file Library Research has seen), split or trim a title kept in several files, or delete a title.
     /// `leavesScreenWhenDeleted` is for a title's own page, which has nothing left to show once the title is gone; a grid
     /// reloads instead.
@@ -42,12 +42,6 @@ enum ManageMenus {
                 host.present(UINavigationController(rootViewController: editor), animated: true)
             })
         }
-        actions.append(contentsOf: [ArtworkKind.poster, .background].map { kind in
-            UIAction(title: kind.chooseTitle, image: UIImage(systemName: kind == .poster ? "photo.on.rectangle" : "photo")) { _ in
-                let picker = ArtworkPickerViewController(ratingKey: key, kind: kind, api: api, onChosen: reload)
-                host.present(UINavigationController(rootViewController: picker), animated: true)
-            }
-        })
         if researched {
             actions.append(UIAction(title: LibraryBatchAction.researchAgain.title, image: UIImage(systemName: LibraryBatchAction.researchAgain.symbol)) { _ in
                 run(host: host, reloadAfter: .seconds(2), reload: reload) { try await research { try await $0.redoSports(ratingKey: key) } }

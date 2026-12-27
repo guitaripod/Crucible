@@ -161,6 +161,7 @@ final class GenreBrowseViewController: CardCollectionViewController {
                 })
             }
             marks.append(contentsOf: CoverMenu.elements(for: item))
+            marks.append(contentsOf: ArtworkMenu.elements(for: item, api: api, host: self) { [weak self] in self?.session.load() })
             var goes = [UIMenuElement]()
             goes.append(contentsOf: ShareActions.elements(WatchCardOrigin(item: item), api: api, host: self))
             return MenuSections.menu([plays, saves, marks, goes]).addingNewWindow(for: item)

@@ -60,6 +60,7 @@ final class LibraryActions {
         }
         let origin = ShareLinks.origin(of: item)
         if origin != nil { items.append(ShareLinks.item) }
+        if ArtworkPanel.offers(item) { items.append(ArtworkPanel.menuItem) }
         if ManageTools.offers(item) {
             items.append(MenuView.Item(id: Extra.manage, title: ManageCopy.menuTitle, symbol: "wrench.and.screwdriver"))
         }
@@ -75,6 +76,8 @@ final class LibraryActions {
                 PlaylistPicker.present(adding: [item], api: self.api, in: window)
             case ShareLinks.item.id:
                 if let origin, let host = self.host { ShareLinks.copy(origin, api: self.api, from: host) }
+            case ArtworkPanel.menuItem.id:
+                ArtworkPanel.present(for: item, asPoster: isRecent, api: self.api, in: window, onChange: self.reload)
             case Extra.manage:
                 guard let host = self.host else { return }
                 ManageTools.presentItemMenu(for: item, api: self.api, host: host, anchor: anchor, researched: self.isResearched(item), reload: self.reload)

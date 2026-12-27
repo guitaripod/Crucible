@@ -41,6 +41,7 @@ extension ShowDetailViewController {
                 })
             }
             marks += CoverMenu.momentActions(for: episode.coverSubject)
+            marks += ArtworkMenu.elements(for: episode, api: api, host: self) { [weak self] in self?.loadData() }
             var goes: [UIMenuElement] = [
                 UIAction(title: String(localized: "View Details"), image: UIImage(systemName: "info.circle")) { [weak self] _ in
                     guard let self else { return }

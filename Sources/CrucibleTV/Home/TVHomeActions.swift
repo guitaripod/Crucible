@@ -104,6 +104,7 @@ final class TVHomeActions {
             })
         }
         actions += CoverMenu.elements(for: media)
+        actions += TVArtworkMenu.elements(for: media, asPoster: bucket == .recentlyAdded, api: env.api, host: screen) { [weak self] in self?.onChange() }
         if let share = TVShareActions.element(for: media, api: env.api, host: screen) { actions.append(share) }
         if let manage = manageMenu(for: media, from: screen) { actions.append(manage) }
         return UIMenu(children: actions)
