@@ -877,14 +877,17 @@ final class TabBarController: UITabBarController {
 
 extension TabBarController: UITabBarControllerDelegate {
     /// Tapping the Library tab lands on the group itself, which has nothing of its own to show, so the tap picks its library instead.
+    /// A tap on the one already in front goes back to its first screen, as UIKit does for a tab without a group.
     @available(iOS 18.0, *)
     func tabBarController(_ tabBarController: UITabBarController, shouldSelectTab tab: UITab) -> Bool {
         guard let group = tab as? UITabGroup else { return true }
+        let inFront = selectedTab
         if group.identifier == Self.youGroupIdentifier, let you = group.children.first {
             select(group, child: you)
         } else {
             select(group)
         }
+        if selectedTab === inFront { currentNavigation?.popToRootViewController(animated: true) }
         return false
     }
 

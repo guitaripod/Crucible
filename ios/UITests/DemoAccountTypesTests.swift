@@ -123,6 +123,7 @@ final class DemoAccountTypesTests: XCTestCase {
         XCTAssertTrue(IOSTest.wait(for: element(app, "paywall.offer.annual"), "exists == false", timeout: 15), "the paywall closed")
 
         openYou(app)
+        IOSTest.capture("03-you-again", in: self)
         let back = element(app, "you.demoFreePreview")
         XCTAssertTrue(back.waitForExistence(timeout: 20), "the You tab came back to its list")
         back.switches.firstMatch.tap()
@@ -133,7 +134,7 @@ final class DemoAccountTypesTests: XCTestCase {
         unlocked.tap()
         XCTAssertTrue(IOSTest.wait(for: unlocked, "selected == true", timeout: 10), "with the preview off Year opens")
         XCTAssertFalse(element(app, "paywall.offer.annual").exists, "with the preview off no paywall stands in the way")
-        IOSTest.capture("03-unlocked", in: self)
+        IOSTest.capture("04-unlocked", in: self)
     }
 
     func testServerAndConnectionSaysItSwitchesByItselfAndHoldsAPickedRoute() {
