@@ -12,6 +12,7 @@ pub mod find;
 pub mod home;
 pub mod jobs;
 pub mod matroska;
+pub mod montage;
 pub mod net;
 pub mod pairing;
 pub mod paths;

@@ -43,6 +43,11 @@ impl Paths {
         self.root.join("dialogue.sqlite")
     }
 
+    /// The scenes cut for montages, which can all be cut again.
+    pub fn montages(&self) -> PathBuf {
+        self.root.join("montage-cache")
+    }
+
     pub fn certificate(&self) -> PathBuf {
         self.root.join("certificate.pem")
     }

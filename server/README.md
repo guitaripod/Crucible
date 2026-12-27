@@ -11,6 +11,8 @@ TV pairs with it once and then gets:
   synopsis and the episodes' own subtitles, and checked before you see it.
 - **Search in your own words**: "Meredith's hair catches fire at the Christmas party" finds the episode, says why, and
   starts it at the scene ([Search in your own words](#search-in-your-own-words)).
+- **Moving montages**: rest on a title in Crucible and its card plays a silent loop of scenes from the film or episode
+  itself, instead of stills ([Montages](#montages)).
 - **Library Research**: for the videos in your Other Videos libraries (sports, adult films or anything else), your model
   searches the web, reads the pages about each file and gives it a real title, date, description, people and poster in
   Plex, without touching the files, and all of it can be taken back ([Library Research](#library-research)).
@@ -289,6 +291,17 @@ as it is.
   their Plex section key, and answers `matches` (`ratingKey`, `kind`, `sure` as yes, likely or maybe, `reason`, and on the
   first one `moment` with `startMs` when its scene is known), `similar` and `outside`. Dropping the connection stops the
   work. `find` in `GET /crucible/v1/hello` says whether the server can.
+
+## Montages
+
+Crucible picks the moments of a title to show, from what you have watched or its opening, and the server cuts them with
+ffmpeg: two seconds each, silent, 960×540, with HDR and Dolby Vision brought to normal colours. Each scene is read
+straight from the file, so eight of them take a few seconds and the same ones again take none. At most four are cut at
+once, so Plex keeps its processor. It keeps the scenes at most 30 days after they were last watched and in at most 512 MB,
+the ones watched longest ago going first. It needs ffmpeg and no model.
+
+- `POST /crucible/v1/montage` takes `{"scenes": [{"item": "1234", "atMs": 61000}]}`, up to 12 of them by rating key, and
+  answers one MP4. `montage` in `GET /crucible/v1/hello` says whether the server can.
 
 ## Choices
 

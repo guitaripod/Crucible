@@ -11,6 +11,7 @@ use crate::brain::Brain;
 use crate::config::Config;
 use crate::find::Finder;
 use crate::home::Home;
+use crate::montage::Montages;
 use crate::net::model_place;
 use crate::pairing::Pairings;
 use crate::paths::Paths;
@@ -63,6 +64,12 @@ pub async fn run(paths: &Paths) -> Result<(), String> {
     state.sports = Some(sports);
     state.subtitler = subtitler;
     state.finder = finder;
+    let montages = Arc::new(Montages::new(paths.montages()));
+    tokio::spawn({
+        let montages = montages.clone();
+        async move { montages.keep_tidy().await }
+    });
+    state.montages = Some(montages);
     let password = std::fs::read_to_string(paths.torrent_password()).ok().map(|password| password.trim().to_string());
     state.torrents = Arc::new(crate::torrents::TorrentLink::new(config.torrents.clone(), password));
     tracing::info!("request downloads: {}", state.torrents.status().await.line());

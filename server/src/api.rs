@@ -20,6 +20,7 @@ use crate::config::{Config, Policy};
 use crate::find::Finder;
 use crate::home::Home;
 use crate::jobs::{Jobs, State as JobState};
+use crate::montage::{self, MontageError, Montages};
 use crate::net::{classify, ModelPlace, Peer};
 use crate::pairing::{new_device_token, Pairings, Refused};
 use crate::plex::{sanitize_key, Plex, PlexError};
@@ -48,6 +49,7 @@ pub struct AppState {
     pub subtitler: Option<Arc<Subtitler>>,
     pub finder: Option<Arc<Finder>>,
     pub torrents: Arc<crate::torrents::TorrentLink>,
+    pub montages: Option<Arc<Montages>>,
     pub started: i64,
     bell: Bell,
     accepted: Mutex<HashMap<String, Instant>>,
@@ -76,6 +78,7 @@ impl AppState {
             subtitler: None,
             finder: None,
             torrents: Arc::new(crate::torrents::TorrentLink::new(None, None)),
+            montages: None,
             started: crate::store::now(),
             bell: Bell::default(),
             accepted: Mutex::new(HashMap::new()),
@@ -142,6 +145,7 @@ pub fn router(state: Shared) -> Router {
         .route("/overview", get(overview))
         .route("/segments/{rating_key}", get(segments_for))
         .route("/arrivals", post(arrivals))
+        .route("/montage", post(make_montage))
         .route("/choices", get(read_choices).put(keep_choices))
         .route("/recaps", post(start_recap))
         .route("/recaps/{id}", get(collect))
@@ -254,6 +258,7 @@ async fn hello(State(state): State<Shared>) -> Json<Value> {
         "sportsVersion": 4,
         "arrivals": !state.torrents.is_off(),
         "choices": true,
+        "montage": state.montages.is_some(),
         "plexMachineIdentifier": state.config.machine_identifier,
         "addresses": crate::net::reachable_addresses().into_iter().map(|ip| crate::net::host_port(ip, state.config.port)).collect::<Vec<_>>(),
     }))
@@ -393,6 +398,54 @@ async fn segments_for(State(state): State<Shared>, headers: HeaderMap, Path(rati
         None => found,
     };
     Ok(Json(json!({"ratingKey": key, "segments": found})))
+}
+
+#[derive(Deserialize)]
+struct MontageAsk {
+    scenes: Vec<SceneAsk>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SceneAsk {
+    item: String,
+    at_ms: u64,
+}
+
+/// A silent MP4 of the scenes asked for, in their order, from titles the person may see.
+async fn make_montage(State(state): State<Shared>, headers: HeaderMap, Json(ask): Json<MontageAsk>) -> Result<Response, ApiError> {
+    let caller = caller(&state, &headers).await?;
+    let montages = state.montages.clone().ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "no_montage", "Crucible Server makes no montages here."))?;
+    if ask.scenes.is_empty() || ask.scenes.len() > montage::MOST_SCENES {
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "bad_scenes", format!("A montage has 1 to {} scenes.", montage::MOST_SCENES)));
+    }
+    let mut items = HashMap::new();
+    let mut scenes = Vec::with_capacity(ask.scenes.len());
+    for scene in &ask.scenes {
+        let missing = || ApiError::new(StatusCode::NOT_FOUND, "not_found", "Plex has no such item.");
+        let key = sanitize_key(&scene.item).ok_or_else(missing)?;
+        if !items.contains_key(key) {
+            items.insert(key, state.plex.item(key, &caller.plex_token).await?);
+        }
+        let item = &items[key];
+        let part = item.part().ok_or_else(missing)?;
+        scenes.push(montage::Scene {
+            input: media_input(&state, item, &caller.plex_token).ok_or_else(missing)?,
+            identity: format!("{}|{}", part.id, part.size.unwrap_or(0)),
+            at_ms: scene.at_ms,
+            light: montage::light(item).map_err(montage_failed)?,
+        });
+    }
+    let begun = Instant::now();
+    let made = montages.make(&scenes).await.map_err(montage_failed)?;
+    tracing::info!(scenes = scenes.len(), bytes = made.len(), ms = begun.elapsed().as_millis() as u64, "made a montage");
+    Ok(([(axum::http::header::CONTENT_TYPE, "video/mp4")], made).into_response())
+}
+
+fn montage_failed(error: MontageError) -> ApiError {
+    tracing::warn!("no montage: {error}");
+    let status = if matches!(error, MontageError::Unsuited(_)) { StatusCode::UNPROCESSABLE_ENTITY } else { StatusCode::INTERNAL_SERVER_ERROR };
+    ApiError::new(status, "montage_failed", error.to_string())
 }
 
 /// What the server's page says about request downloads: whether they show, and from which qBittorrent.

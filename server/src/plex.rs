@@ -245,6 +245,11 @@ pub struct Stream {
     pub key: Option<String>,
     #[serde(default)]
     pub forced: Option<bool>,
+    /// How a picture's brightness is coded: `smpte2084` for HDR10, `arib-std-b67` for HLG.
+    #[serde(default)]
+    pub color_trc: Option<String>,
+    #[serde(default, rename = "DOVIProfile")]
+    pub dovi_profile: Option<u8>,
     #[serde(default)]
     pub title: Option<String>,
 }
