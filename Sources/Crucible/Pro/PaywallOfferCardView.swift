@@ -2,7 +2,7 @@ import CrucibleCore
 import CrucibleDesign
 import UIKit
 
-/// A selectable offer: radio mark, name, the free-trial badge when there is a trial, the price line and the plan's terms.
+/// A selectable offer: radio mark, name, its badge (the early price or a free trial), the price line and the plan's terms.
 /// The chosen card is outlined in ember and filled with the ember tint, and says so to VoiceOver.
 final class PaywallOfferCardView: UIControl {
     let offer: ProOffer
@@ -31,8 +31,8 @@ final class PaywallOfferCardView: UIControl {
         titleRow.axis = .horizontal
         titleRow.spacing = 8
         titleRow.alignment = .center
-        if let trial = offer.trial {
-            titleRow.addArrangedSubview(Self.trialBadge(days: trial.days))
+        if let badge = offer.badge {
+            titleRow.addArrangedSubview(Self.capsule(badge))
         }
         titleRow.addArrangedSubview(UIView())
 
@@ -110,9 +110,9 @@ final class PaywallOfferCardView: UIControl {
         accessibilityValue = isSelected ? String(localized: "Selected") : String(localized: "Not selected")
     }
 
-    private static func trialBadge(days: Int) -> UIView {
+    private static func capsule(_ text: String) -> UIView {
         let label = UILabel()
-        label.text = String(localized: "Free for \(days) days")
+        label.text = text
         label.font = Theme.Font.badge
         label.textColor = Theme.Color.onAccent
         label.adjustsFontForContentSizeCategory = true
@@ -135,8 +135,6 @@ final class PaywallOfferCardView: UIControl {
     }
 
     private static func spokenLabel(for offer: ProOffer) -> String {
-        var parts = [offer.title, offer.priceLine, offer.detail]
-        if let trial = offer.trial { parts.insert(String(localized: "Free for \(trial.days) days"), at: 1) }
-        return parts.joined(separator: ", ")
+        [offer.title, offer.badge, offer.priceLine, offer.detail].compactMap { $0 }.joined(separator: ", ")
     }
 }

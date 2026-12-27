@@ -2,18 +2,21 @@ import CrucibleCore
 import CrucibleDesign
 import UIKit
 
-/// One way to buy Pro on the paywall: a focusable plate with the plan, its price line, what it means and, when the user can
-/// still have it, the free trial. Select chooses the plan; buying is the separate button below, so the price is always read
-/// before anything is bought. The chosen plan shows an ember rim and a filled check, which survive losing focus.
+/// One way to buy Pro on the paywall: a focusable plate with the plan, its price line, what it means and its badge (the early
+/// price, or a free trial the user can still have). Select chooses the plan; buying is the separate button below, so the price is always read
+/// before anything is bought. The chosen plan shows an ember rim and a filled check, which survive losing focus. The price stands
+/// at the end of the name's line, so three plans, both buttons and the heading fit one screen without scrolling.
 final class TVPaywallOfferCard: TVFocusableSurface {
     private static let indicatorSide: CGFloat = 52
 
     private let indicator = UIImageView()
     private let titleLabel = UILabel()
-    private let badge = TVPaywallTrialBadge()
+    private let badge = TVPaywallBadge()
     private let priceLabel = UILabel()
     private let detailLabel = UILabel()
     private let selectionRim = UIView()
+    private lazy var titleRow = UIStackView(arrangedSubviews: [titleLabel, badge, UIView()])
+    private lazy var text = UIStackView(arrangedSubviews: [titleRow, detailLabel])
 
     init() {
         super.init(cornerRadius: Theme.Radius.l)
@@ -26,16 +29,25 @@ final class TVPaywallOfferCard: TVFocusableSurface {
     func configure(offer: ProOffer, isSelected: Bool, isDimmed: Bool) {
         titleLabel.text = offer.title
         priceLabel.text = offer.priceLine
+        placePrice(besideName: offer.trial == nil)
         detailLabel.text = offer.detail
-        badge.setText(offer.trial.map { String(localized: "Free for \($0.days) days") })
+        badge.setText(offer.badge)
         selectionRim.alpha = isSelected ? 1 : 0
         indicator.image = UIImage(systemName: isSelected ? "checkmark.circle.fill" : "circle")
         indicator.tintColor = isSelected ? Theme.Color.accent : Theme.Color.labelTertiary
         alpha = isDimmed ? 0.5 : 1
-        accessibilityLabel = [offer.title, offer.priceLine, offer.detail].joined(separator: ". ")
+        accessibilityLabel = [offer.title, offer.badge, offer.priceLine, offer.detail].compactMap { $0 }.joined(separator: ". ")
         accessibilityValue = isSelected ? String(localized: "Selected") : nil
         accessibilityHint = isSelected ? nil : String(localized: "Select to choose this plan")
         accessibilityTraits = Self.traits(isSelected: isSelected, isDimmed: isDimmed)
+    }
+
+    /// A price that also tells of a trial is a sentence and takes a line of its own.
+    private func placePrice(besideName: Bool) {
+        let stack = besideName ? titleRow : text
+        guard priceLabel.superview !== stack else { return }
+        priceLabel.removeFromSuperview()
+        stack.insertArrangedSubview(priceLabel, at: besideName ? stack.arrangedSubviews.count : 1)
     }
 
     private static func traits(isSelected: Bool, isDimmed: Bool) -> UIAccessibilityTraits {
@@ -55,16 +67,16 @@ final class TVPaywallOfferCard: TVFocusableSurface {
         priceLabel.font = TVFont.control
         priceLabel.textColor = Theme.Color.label
         priceLabel.numberOfLines = 0
+        priceLabel.setContentHuggingPriority(.required, for: .horizontal)
+        priceLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
         detailLabel.font = TVFont.cardSubtitle
         detailLabel.textColor = Theme.Color.labelSecondary
         detailLabel.numberOfLines = 0
 
-        let titleRow = UIStackView(arrangedSubviews: [titleLabel, badge, UIView()])
         titleRow.axis = .horizontal
         titleRow.alignment = .center
         titleRow.spacing = Theme.Space.s
 
-        let text = UIStackView(arrangedSubviews: [titleRow, priceLabel, detailLabel])
         text.axis = .vertical
         text.spacing = Theme.Space.xxs
 
@@ -81,7 +93,7 @@ final class TVPaywallOfferCard: TVFocusableSurface {
         selectionRim.isUserInteractionEnabled = false
         selectionRim.translatesAutoresizingMaskIntoConstraints = false
 
-        contentView.directionalLayoutMargins = NSDirectionalEdgeInsets(top: Theme.Space.m, leading: Theme.Space.l, bottom: Theme.Space.m, trailing: Theme.Space.l)
+        contentView.directionalLayoutMargins = NSDirectionalEdgeInsets(top: Theme.Space.s, leading: Theme.Space.l, bottom: Theme.Space.s, trailing: Theme.Space.l)
         contentView.addSubview(row)
         contentView.addSubview(selectionRim)
         let margins = contentView.layoutMarginsGuide
@@ -99,8 +111,8 @@ final class TVPaywallOfferCard: TVFocusableSurface {
     }
 }
 
-/// The "Free for 14 days" capsule next to a plan's name: ember with dark text in both appearances.
-final class TVPaywallTrialBadge: UIView {
+/// The capsule next to a plan's name: ember with dark text in both appearances.
+final class TVPaywallBadge: UIView {
     private let label = UILabel()
 
     override init(frame: CGRect) {

@@ -9,28 +9,28 @@ import UIKit
 #endif
 
 /// Crucible Pro sold through MidgarStore: StoreKit buys and finishes, the Midgar ledger records each purchase
-/// against the person's Midgar ID, and the lifetime and yearly products both grant `pro`. Everything the screens
+/// against the person's Midgar ID, and every product in `ProProduct` grants `pro`. Everything the screens
 /// need is mapped to the store-free types in CrucibleCore.
 package final class MidgarProAccess: ProAccessProviding {
     package static let appID = "crucible"
     package static let bundleID = "com.guitaripod.crucible"
     package static let entitlement = "pro"
-    package static let lifetimeID = "com.guitaripod.crucible.pro.lifetime"
-    package static let yearlyID = "com.guitaripod.crucible.pro.yearly"
-    package static let productIDs = [lifetimeID, yearlyID]
 
     package let isStoreBacked = true
 
     private let store: MidgarStore
+    private let isEarlyCopy: @Sendable () async -> Bool
 
     /// False inside an XCTest host, which must not mint a Midgar ID or reach the ledger in production.
     package static var reachesMidgarServices: Bool {
         ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil
     }
 
-    /// Wraps a store built elsewhere, as the StoreKit tests do with a stub identity and ledger.
-    package init(store: MidgarStore) {
+    /// Wraps a store built elsewhere, as the StoreKit tests do with a stub identity and ledger. `isEarlyCopy` says whether this copy
+    /// keeps the early price, from Apple's record of its first download unless a test says so itself.
+    package init(store: MidgarStore, isEarlyCopy: @escaping @Sendable () async -> Bool = { await FirstDownload.shared.isEarly }) {
         self.store = store
+        self.isEarlyCopy = isEarlyCopy
     }
 
     /// Creates the one store of the process. Its `Transaction.updates` listener starts here, so create it once at
@@ -56,18 +56,8 @@ package final class MidgarProAccess: ProAccessProviding {
             }
             await store.reportPurchaseHistory()
         }
+        Task { _ = await FirstDownload.shared.isEarly }
         return MidgarProAccess(store: store)
-    }
-
-    /// Gives `PlaybackOffer` MidgarKit's offer policy: Pro is offered after `firstOfferAfter` items watched to the end, then
-    /// after every `laterOfferEvery` more. `alreadyOffered` counts an offer made before the policy existed, so that install
-    /// waits for the next one instead of being offered again at once.
-    @MainActor
-    package static func installPlaybackOffer(firstOfferAfter: Int, laterOfferEvery: Int, alreadyOffered: Bool = false) {
-        let policy = MidgarOfferPolicy(appID: appID, firstOfferAfter: firstOfferAfter, laterOfferEvery: laterOfferEvery)
-        if alreadyOffered, policy.offers == 0 { policy.noteOffered() }
-        PlaybackOffer.noteValue = { isOwned in policy.noteValue(isOwned: isOwned) }
-        PlaybackOffer.noteOffered = { policy.noteOffered() }
     }
 
     /// Gives `ReviewMoments` MidgarKit's review policy and prompter: a title finished with nothing offered after it is the peak, a
@@ -97,20 +87,12 @@ package final class MidgarProAccess: ProAccessProviding {
         }
     }
 
-    #if DEBUG
-    /// UI tests start a launch as a new install: the offer policy forgets how many finishes it counted, or only the very first run
-    /// on a simulator would ever see the note after a finished video. Runs before the policy is installed, which reads the file once.
-    package static func forgetPlaybackOfferForTesting() {
-        MidgarOfferFileStorage(appID: appID).save(MidgarOfferState())
-    }
-    #endif
-
-    /// The registry's `[commerce]` table for Crucible: both products grant `pro`.
+    /// The registry's `[commerce]` table for Crucible: every product grants `pro`.
     package static func storeConfiguration(directory: URL? = nil) -> MidgarStoreConfiguration {
         MidgarStoreConfiguration(
             appID: appID,
-            productIDs: productIDs,
-            entitlementsByProduct: Dictionary(uniqueKeysWithValues: productIDs.map { ($0, entitlement) }),
+            productIDs: ProProduct.all,
+            entitlementsByProduct: Dictionary(uniqueKeysWithValues: ProProduct.all.map { ($0, entitlement) }),
             mode: .purchases,
             directory: directory
         )
@@ -150,9 +132,10 @@ package final class MidgarProAccess: ProAccessProviding {
     }
 
     package func loadOffers() async throws -> [ProOffer] {
+        async let early = isEarlyCopy()
         let products: [Product]
         do {
-            products = try await Product.products(for: Self.productIDs)
+            products = try await Product.products(for: ProProduct.all)
         } catch {
             MidgarLog.notice("Pro products failed to load: \(error.localizedDescription)", category: .store)
             throw ProOffersError.storeUnavailable
@@ -160,9 +143,11 @@ package final class MidgarProAccess: ProAccessProviding {
         var offers: [ProOffer] = []
         for product in products {
             switch product.id {
-            case Self.lifetimeID:
+            case ProProduct.lifetime, ProProduct.earlyLifetime:
                 offers.append(ProOffer(id: product.id, kind: .lifetime, priceText: product.displayPrice))
-            case Self.yearlyID:
+            case ProProduct.monthly:
+                offers.append(ProOffer(id: product.id, kind: .monthly, priceText: product.displayPrice))
+            case ProProduct.yearly:
                 offers.append(ProOffer(
                     id: product.id,
                     kind: .annual,
@@ -174,8 +159,9 @@ package final class MidgarProAccess: ProAccessProviding {
                 continue
             }
         }
-        guard !offers.isEmpty else { throw ProOffersError.noOffers }
-        return offers.sorted { $0.kind == .lifetime && $1.kind != .lifetime }
+        let listed = ProOffer.listed(offers, isEarlyCopy: await early)
+        guard !listed.isEmpty else { throw ProOffersError.noOffers }
+        return listed
     }
 
     package func purchase(offerID: String) async -> ProPurchaseOutcome {

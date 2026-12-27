@@ -57,6 +57,12 @@ package enum ProStatus: Equatable, Sendable {
 }
 
 extension ProEntitlement {
+    private var planName: String {
+        productIdentifier == ProProduct.monthly
+            ? String(localized: "Monthly", comment: "Crucible Pro plan that renews every month")
+            : String(localized: "Annual")
+    }
+
     /// The one line the Pro screen shows under "Crucible Pro".
     package func summary(now: Date = Date(), calendar: Calendar = .current) -> String {
         switch kind {
@@ -65,7 +71,7 @@ extension ProEntitlement {
         case .lifetime:
             return isFamilyShared ? String(localized: "Lifetime, shared by your family") : String(localized: "Lifetime")
         case .subscription:
-            let base = isTrial ? String(localized: "Free trial") : String(localized: "Annual")
+            let base = isTrial ? String(localized: "Free trial") : planName
             guard let expiresAt else { return base }
             let date = expiresAt.formatted(date: .abbreviated, time: .omitted)
             if hasBillingIssue { return String(localized: "\(base) · payment problem, access until \(date)") }

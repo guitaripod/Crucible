@@ -12,7 +12,6 @@ enum Entry {
         if MidgarProAccess.reachesMidgarServices {
             MidgarCrashReplyBanner.install()
             MidgarServices.live().install()
-            MidgarProAccess.installPlaybackOffer(firstOfferAfter: 3, laterOfferEvery: 5)
             if asksForRatings { MidgarProAccess.installReviewMoments() }
         }
         DemoMode.shared.install(demoProvider())

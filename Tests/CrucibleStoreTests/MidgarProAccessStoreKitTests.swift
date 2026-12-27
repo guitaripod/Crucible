@@ -7,7 +7,7 @@ import StoreKit
 import StoreKitTest
 import Testing
 
-/// Runs Crucible Pro's store against `Products.storekit`, the two products the App Store sells, so the offers, the
+/// Runs Crucible Pro's store against `Products.storekit`, the products the App Store sells, so the offers, the
 /// entitlement mapping and the status the screens read are checked on a real StoreKit. StoreKit is process-wide, so
 /// the suite runs serially. Test transactions are signed with Xcode's local certificate and never reach the ledger;
 /// the identity and the ledger here are stubs that never leave the process.
@@ -23,7 +23,7 @@ struct MidgarProAccessStoreKitTests {
         .deletingLastPathComponent()
         .appendingPathComponent("Products.storekit")
 
-    private func makeHarness() throws -> Harness {
+    private func makeHarness(isEarlyCopy: Bool = false) throws -> Harness {
         let session = try SKTestSession(contentsOf: Self.configurationURL)
         session.resetToDefaultState()
         session.clearTransactions()
@@ -36,17 +36,45 @@ struct MidgarProAccessStoreKitTests {
             identity: StubIdentity(),
             http: OfflineLedger.client()
         )
-        return Harness(access: MidgarProAccess(store: store), session: session)
+        return Harness(access: MidgarProAccess(store: store, isEarlyCopy: { isEarlyCopy }), session: session)
     }
 
-    @Test func theOffersAreTheLifetimeAndTheYearlyPlanWithNoTrial() async throws {
+    @Test func theOffersAreLifetimeTheYearAndTheMonthWithNoTrial() async throws {
         let harness = try makeHarness()
         let offers = try await harness.access.loadOffers()
 
-        #expect(offers.map(\.kind) == [.lifetime, .annual])
-        #expect(offers.map(\.id) == [MidgarProAccess.lifetimeID, MidgarProAccess.yearlyID])
+        #expect(offers.map(\.kind) == [.lifetime, .annual, .monthly])
+        #expect(offers.map(\.id) == [ProProduct.lifetime, ProProduct.yearly, ProProduct.monthly])
         #expect(offers.allSatisfy { $0.trial == nil })
         #expect(offers.first { $0.kind == .annual }?.monthlyEquivalentText != nil)
+    }
+
+    @Test func anEarlyCopyIsOfferedItsOwnLifetimePriceAndTheMonth() async throws {
+        let harness = try makeHarness(isEarlyCopy: true)
+        let offers = try await harness.access.loadOffers()
+
+        #expect(offers.map(\.id) == [ProProduct.earlyLifetime, ProProduct.monthly])
+        #expect(offers.first?.priceText == "$14.99")
+    }
+
+    @Test func theEarlyLifetimeUnlocksProForGood() async throws {
+        let harness = try makeHarness(isEarlyCopy: true)
+        try harness.session.buyProduct(productIdentifier: ProProduct.earlyLifetime)
+
+        let entitlement = try #require(await harness.access.refreshStatus()?.entitlement)
+        #expect(entitlement.kind == .lifetime)
+        #expect(entitlement.expiresAt == nil)
+    }
+
+    @Test func theMonthlyPlanUnlocksProAsARenewingSubscription() async throws {
+        let harness = try makeHarness()
+        try harness.session.buyProduct(productIdentifier: ProProduct.monthly)
+
+        let entitlement = try #require(await harness.access.refreshStatus()?.entitlement)
+        #expect(entitlement.kind == .subscription)
+        #expect(entitlement.productIdentifier == ProProduct.monthly)
+        #expect(entitlement.willRenew)
+        #expect(entitlement.summary().hasPrefix("Monthly"))
     }
 
     @Test func aNewInstallIsFree() async throws {
@@ -58,25 +86,25 @@ struct MidgarProAccessStoreKitTests {
 
     @Test func theLifetimePurchaseUnlocksProForGood() async throws {
         let harness = try makeHarness()
-        try harness.session.buyProduct(productIdentifier: MidgarProAccess.lifetimeID)
+        try harness.session.buyProduct(productIdentifier: ProProduct.lifetime)
 
         let status = try #require(await harness.access.refreshStatus())
         let entitlement = try #require(status.entitlement)
         #expect(entitlement.kind == .lifetime)
-        #expect(entitlement.productIdentifier == MidgarProAccess.lifetimeID)
+        #expect(entitlement.productIdentifier == ProProduct.lifetime)
         #expect(entitlement.expiresAt == nil)
         #expect(await harness.access.managementURL() == nil)
-        #expect(await harness.access.purchase(offerID: MidgarProAccess.yearlyID) == .alreadyOwned)
+        #expect(await harness.access.purchase(offerID: ProProduct.yearly) == .alreadyOwned)
     }
 
     @Test func theYearlyPlanUnlocksProAsARenewingSubscription() async throws {
         let harness = try makeHarness()
-        try harness.session.buyProduct(productIdentifier: MidgarProAccess.yearlyID)
+        try harness.session.buyProduct(productIdentifier: ProProduct.yearly)
 
         let status = try #require(await harness.access.refreshStatus())
         let entitlement = try #require(status.entitlement)
         #expect(entitlement.kind == .subscription)
-        #expect(entitlement.productIdentifier == MidgarProAccess.yearlyID)
+        #expect(entitlement.productIdentifier == ProProduct.yearly)
         #expect(entitlement.expiresAt != nil)
         #expect(entitlement.willRenew)
         #expect(!entitlement.isTrial)
@@ -85,8 +113,8 @@ struct MidgarProAccessStoreKitTests {
 
     @Test func anExpiredYearlyPlanLeavesProLocked() async throws {
         let harness = try makeHarness()
-        try harness.session.buyProduct(productIdentifier: MidgarProAccess.yearlyID)
-        try harness.session.expireSubscription(productIdentifier: MidgarProAccess.yearlyID)
+        try harness.session.buyProduct(productIdentifier: ProProduct.yearly)
+        try harness.session.expireSubscription(productIdentifier: ProProduct.yearly)
 
         #expect(await harness.access.refreshStatus() == .free)
     }

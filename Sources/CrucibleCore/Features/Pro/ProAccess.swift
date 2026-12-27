@@ -4,21 +4,21 @@ import MidgarCore
 /// A request to show the paywall: which feature the user reached for, so the screen can say why.
 package struct PaywallRequest: Equatable, Sendable {
     package var feature: ProFeature?
-    /// The paywall opens because the Pro Week just ended, so it says so first.
-    package var followsProWeek: Bool
     /// What brought the paywall up, for `paywall.view`.
     package var placement: MidgarSignal.Placement
 
-    package init(feature: ProFeature? = nil, followsProWeek: Bool = false, placement: MidgarSignal.Placement? = nil) {
+    package init(feature: ProFeature? = nil, placement: MidgarSignal.Placement? = nil) {
         self.feature = feature
-        self.followsProWeek = followsProWeek
-        self.placement = placement ?? Self.placement(feature: feature, followsProWeek: followsProWeek)
+        self.placement = placement ?? Self.placement(feature: feature)
     }
 
-    /// A feature the viewer reached for, the end of the Pro Week, or otherwise the paywall on its own.
-    private static func placement(feature: ProFeature?, followsProWeek: Bool) -> MidgarSignal.Placement {
-        if feature != nil { return .feature }
-        return followsProWeek ? .moment : .paywall
+    /// Play pressed after the Pro Week, a feature the viewer reached for, or otherwise the paywall on its own.
+    private static func placement(feature: ProFeature?) -> MidgarSignal.Placement {
+        switch feature {
+        case .playback: return .limit
+        case .some: return .feature
+        case nil: return .paywall
+        }
     }
 }
 
@@ -40,6 +40,7 @@ package final class ProAccess {
     private var updatesTask: Task<Void, Never>?
     private var refreshTask: Task<Void, Never>?
     private var weekTimer: Task<Void, Never>?
+    private var earlyPriceTask: Task<Void, Never>?
     private var weekStore: ProWeekStore
     private let deviceWeekStore: ProWeekStore
     private let demoWeekStore: ProWeekStore
@@ -98,18 +99,51 @@ package final class ProAccess {
         proWeekEndsAt != nil && !weekStore.wasAnnounced
     }
 
-    /// The week is over for a viewer who did not buy Pro, and nothing has said so yet.
-    package var isProWeekEndNoticeDue: Bool {
-        guard !status.isPro, case .ended = proWeekPhase else { return false }
-        return !weekStore.endNoticeShown
+    /// The week ends within a day for a viewer who did not buy Pro, and nothing has said so yet.
+    package var isProWeekLastDayNoticeDue: Bool {
+        guard let proWeekEndsAt, !weekStore.lastDayNoticeShown else { return false }
+        return ProWeek.daysLeft(until: proWeekEndsAt, now: now()) == 1
     }
 
     package func markProWeekAnnounced() {
         weekStore.wasAnnounced = true
     }
 
-    package func markProWeekEndNoticeShown() {
-        weekStore.endNoticeShown = true
+    package func markProWeekLastDayNoticeShown() {
+        weekStore.lastDayNoticeShown = true
+    }
+
+    /// Whether Play asks for Pro now: the store has said this viewer has none, and their Pro Week has been used. A store that has
+    /// not answered never holds a title back.
+    package var isPlaybackLocked: Bool {
+        guard provider.isStoreBacked, status == .free, !demoUnlocked, case .ended = proWeekPhase else { return false }
+        return true
+    }
+
+    /// Runs `play` at once for whoever may watch, which begins the Pro Week with a free viewer's first play. After the week it asks
+    /// for Pro, and plays once Pro is on. A title already playing is never held back, nor are the episodes that follow it in the
+    /// same sitting.
+    package func requestPlayback(_ play: @escaping @MainActor () -> Void) {
+        refreshProWeek()
+        startProWeekIfEligible()
+        guard isPlaybackLocked else { return play() }
+        requestUnlock(.playback) { unlocked in
+            if unlocked { play() }
+        }
+    }
+
+    /// The lifetime price kept for this copy when it is an early one (`EarlyCopy`), as the store writes it. It is asked for while the
+    /// announcement of the week is still to come, so the announcement never waits for the store; nil for every other copy.
+    package private(set) var earlyPrice: String?
+
+    private func loadEarlyPriceForAnnouncement() {
+        guard provider.isStoreBacked, isProWeekAnnouncementDue, earlyPrice == nil, earlyPriceTask == nil else { return }
+        let provider = provider
+        earlyPriceTask = Task { [weak self] in
+            let price = try? await provider.loadOffers().first(where: \.isEarlyPrice)?.priceText
+            self?.earlyPrice = price
+            self?.earlyPriceTask = nil
+        }
     }
 
     /// Starts the Pro Week for a viewer the store says has no Pro and who never had a week on this device. Source builds and an
@@ -138,8 +172,9 @@ package final class ProAccess {
                 self?.refreshProWeek()
             }
         }
-        guard phase != proWeekPhase else { return }
+        guard phase != proWeekPhase else { return loadEarlyPriceForAnnouncement() }
         proWeekPhase = phase
+        loadEarlyPriceForAnnouncement()
         notify()
     }
 

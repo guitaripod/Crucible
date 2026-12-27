@@ -373,7 +373,7 @@ extension CrucibleSidebar: MidgarSidebarDelegate {
         return MidgarSidebarPremium(
             name: String(localized: "Crucible Pro"), symbol: "flame.fill",
             title: ProPersonalDetails.headline(ProViewerFacts.live) ?? String(localized: "Go further with Crucible Pro"),
-            body: String(localized: "Unlock downloads, full Statistics and the poster"), action: WelcomeCopy.seePro,
+            body: DemoPhoneCopy.unlockProDetail, action: WelcomeCopy.seePro,
             look: PaywallStage.look, cards: cards.isEmpty ? [MidgarSidebarPremium.Card(Self.stageCrystalArt, isCutout: true)] : cards
         )
     }

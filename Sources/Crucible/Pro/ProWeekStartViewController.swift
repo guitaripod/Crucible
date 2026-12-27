@@ -2,14 +2,16 @@ import CrucibleCore
 import CrucibleDesign
 @preconcurrency import UIKit
 
-/// Says that the first finished film or episode began the Pro Week: what it opens, until when, and that nothing is charged. It sells
-/// nothing, so it has no price and no buy button, only a way back to the app.
+/// Says that the first play began the Pro Week: until when everything is open, that nothing is charged, and that playing is part of
+/// Pro after it. An early copy also hears the price kept for it. It sells nothing, so it has no buy button, only a way back to the app.
 final class ProWeekStartViewController: DemoSheetViewController {
     private let endsAt: Date
+    private let earlyPrice: String?
     private var didCelebrate = false
 
-    init(endsAt: Date) {
+    init(endsAt: Date, earlyPrice: String?) {
         self.endsAt = endsAt
+        self.earlyPrice = earlyPrice
         super.init(detents: [.large()])
     }
 
@@ -18,11 +20,8 @@ final class ProWeekStartViewController: DemoSheetViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        let date = ProWeek.endDateText(endsAt)
-        addHeader(
-            title: String(localized: "Crucible Pro is yours for a week"),
-            body: String(localized: "Everything in Pro is open until \(date). Nothing is charged and nothing renews; titles you download stay on this iPhone.")
-        )
+        addHeader(title: ProWeek.startTitle, body: ProWeek.startMessage(endsAt: endsAt))
+        if let earlyPrice { contentStack.addArrangedSubview(Self.earlyPriceCard(earlyPrice)) }
 
         let features = UIStackView(arrangedSubviews: ProFeature.listedHere().map { PaywallFeatureRowView(feature: $0, summary: $0.summary, isHighlighted: false) })
         features.axis = .vertical
@@ -33,6 +32,25 @@ final class ProWeekStartViewController: DemoSheetViewController {
         done.accessibilityIdentifier = "proWeek.start"
         done.addAction(UIAction { [weak self] _ in self?.dismiss(animated: true) }, for: .primaryActionTriggered)
         addAction(done)
+    }
+
+    private static func earlyPriceCard(_ price: String) -> UIView {
+        let label = UILabel()
+        label.text = ProWeek.earlyPriceLine(price)
+        label.font = Theme.Font.headline
+        label.textColor = Theme.Color.label
+        label.textAlignment = .center
+        label.numberOfLines = 0
+        label.adjustsFontForContentSizeCategory = true
+        label.accessibilityIdentifier = "proWeek.earlyPrice"
+
+        let card = UIStackView(arrangedSubviews: [label])
+        card.isLayoutMarginsRelativeArrangement = true
+        card.layoutMargins = UIEdgeInsets(top: 14, left: 16, bottom: 14, right: 16)
+        card.backgroundColor = Theme.Color.accentTint
+        card.layer.cornerRadius = Theme.Radius.m
+        card.layer.cornerCurve = .continuous
+        return card
     }
 
     override func viewDidAppear(_ animated: Bool) {

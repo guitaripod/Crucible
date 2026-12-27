@@ -36,7 +36,7 @@ NAME=x ios/scripts/ios.sh archive-check     unsigned xcodebuild archive, then ch
 NAME=x ios/scripts/ios.sh sim-down [--delete]
 ```
 
-`run` passes `VAR=value` arguments and every exported `CRUCIBLE_*` variable to the app as `SIMCTL_CHILD_VAR`, so the scripted store works: `CRUCIBLE_PRO=free CRUCIBLE_PRO_STORE=ok NAME=x ios/scripts/ios.sh run`. Build logs stay on the Mac in `~/Dev/ios/$NAME/.ioslogs/`; the command prints only errors and the result line.
+`run` passes `VAR=value` arguments and every exported `CRUCIBLE_*` variable to the app as `SIMCTL_CHILD_VAR`, so the scripted store works: `CRUCIBLE_PRO=free CRUCIBLE_PRO_STORE=ok NAME=x ios/scripts/ios.sh run` (`CRUCIBLE_PRO_EARLY=1` for a copy that keeps the early lifetime price). Build logs stay on the Mac in `~/Dev/ios/$NAME/.ioslogs/`; the command prints only errors and the result line.
 
 `CRUCIBLE_BRAIN=ok|offline|limit|pro|busy|fail` scripts Crucible's hosted model (What to Watch, a described Previously On); without it this build asks the real one. `CRUCIBLE_TASTE=fresh|used` hands a free viewer's one answer from each of the two out again or marks it used; `CRUCIBLE_FRESH=1` also hands them out. `CRUCIBLE_TASTE=posed` poses a fresh taste for one launch and keeps nothing, for a real device in use; `CRUCIBLE_WALK` drives the app there with no hand on it (`docs/ARCHITECTURE.md`, DEBUG launch switches). `WhatToWatchTests` needs the mock server named in `CRUCIBLE_PHONE_MOCK`.
 

@@ -89,3 +89,60 @@ enum IOSTest {
         return XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed
     }
 }
+
+/// Opening a show's page on the mock server, playing from it and leaving the player, on iPhone and iPad.
+@MainActor
+enum PhonePlayer {
+    /// Searches for the show named `show` and opens its page. An upright iPad folds the search field into a button of the bar.
+    static func openShow(_ app: XCUIApplication, _ show: String) {
+        let search = IOSTest.tab(app, "Search")
+        XCTAssertTrue(search.waitForExistence(timeout: 90))
+        let field = app.searchFields.firstMatch
+        for _ in 0..<3 where !field.exists {
+            search.tap()
+            guard !field.waitForExistence(timeout: 5) else { break }
+            let folded = app.navigationBars["Search"].buttons["Search"]
+            if folded.exists { folded.tap() }
+            _ = field.waitForExistence(timeout: 5)
+        }
+        field.tap()
+        field.typeText(show)
+        let result = app.cells.containing(NSPredicate(format: "label CONTAINS %@", show)).firstMatch
+        XCTAssertTrue(result.waitForExistence(timeout: 60), "search found no \(show)")
+        result.tap()
+        XCTAssertTrue(primary(app).waitForExistence(timeout: 60), "the show's page never opened")
+        IOSTest.settle(2)
+    }
+
+    static func primary(_ app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Continue' OR label BEGINSWITH 'Resume' OR label BEGINSWITH 'Play S'")).firstMatch
+    }
+
+    static func playFromThePage(_ app: XCUIApplication) {
+        pressPlay(app)
+        XCTAssertTrue(IOSTest.wait(for: primary(app), "hittable == false", timeout: 40), "the player never opened")
+    }
+
+    static func pressPlay(_ app: XCUIApplication) {
+        let play = primary(app)
+        XCTAssertTrue(play.waitForExistence(timeout: 30), "the page has nothing to play")
+        for _ in 0..<6 where !play.isHittable { app.swipeDown() }
+        play.tap()
+    }
+
+    /// Shows the player's controls with a tap clear of its buttons and taps its close button where it stands, until it has gone.
+    static func close(_ app: XCUIApplication) {
+        let close = app.buttons.matching(NSPredicate(format: "label IN {'Close', 'Done', 'Dismiss'} OR identifier IN {'Close', 'Done'}")).firstMatch
+        for _ in 0..<4 {
+            if !close.isHittable {
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+                _ = IOSTest.wait(for: close, "hittable == true", timeout: 2)
+            }
+            guard close.exists else { continue }
+            let frame = close.frame
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: frame.midX, dy: frame.midY)).tap()
+            if IOSTest.wait(for: close, "exists == false", timeout: 3) { return }
+        }
+        XCTFail("the player's close button never closed it")
+    }
+}

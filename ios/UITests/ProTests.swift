@@ -35,9 +35,19 @@ final class ProTests: XCTestCase {
         let tour = element(app, "you.demo")
         XCTAssertTrue(tour.waitForExistence(timeout: 20), "the You tab has no Demo row")
         tour.tap()
+        XCTAssertTrue(app.navigationBars["Demo tour"].waitForExistence(timeout: 20), "the Demo row opens the tour")
         let pro = element(app, "demo.pro")
-        XCTAssertTrue(pro.waitForExistence(timeout: 20), "the tour has no Crucible Pro row")
+        scrollTo(pro, in: app)
+        XCTAssertTrue(pro.exists, "the tour has no Crucible Pro row")
         return app
+    }
+
+    /// The tour's Crucible Pro row stands under every step, so it is not on screen until the list is scrolled down.
+    private func scrollTo(_ row: XCUIElement, in app: XCUIApplication) {
+        for _ in 0..<6 where !row.exists || !row.isHittable {
+            app.collectionViews.firstMatch.swipeUp()
+            IOSTest.settle(0.5)
+        }
     }
 
     func testSelectingAnOfferCardChangesTheSelectionTheButtonAndTheDisclosure() {
@@ -62,12 +72,19 @@ final class ProTests: XCTestCase {
         XCTAssertTrue(disclosure.label.contains("14-day free trial"), disclosure.label)
         XCTAssertTrue(disclosure.label.contains("renews automatically"), disclosure.label)
 
+        let monthly = element(app, "paywall.offer.monthly")
+        monthly.tap()
+        XCTAssertTrue(IOSTest.wait(for: monthly, "isSelected == true", timeout: 5), "tapping the monthly card must select it")
+        XCTAssertEqual(buy.label, "Subscribe for $2.99 a month")
+        XCTAssertTrue(disclosure.label.contains("charged $2.99 per month"), disclosure.label)
+        IOSTest.capture("03-monthly-selected", in: self)
+
         lifetime.tap()
         XCTAssertTrue(IOSTest.wait(for: lifetime, "isSelected == true", timeout: 5), "tapping the lifetime card must select it again")
         XCTAssertFalse(annual.isSelected)
         XCTAssertEqual(buy.label, "Unlock for $39.99")
-        XCTAssertTrue(IOSTest.wait(for: disclosure, "exists == false", timeout: 5), "the renewal terms go away with the annual offer")
-        IOSTest.capture("03-lifetime-selected-again", in: self)
+        XCTAssertTrue(IOSTest.wait(for: disclosure, "exists == false", timeout: 5), "the renewal terms go away with the subscriptions")
+        IOSTest.capture("04-lifetime-selected-again", in: self)
     }
 
     func testAProOwnerSeesTheProStatusScreenInsteadOfThePaywallFromTheDemoTour() {

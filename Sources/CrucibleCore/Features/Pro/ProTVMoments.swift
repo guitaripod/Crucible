@@ -1,13 +1,13 @@
 import Foundation
 
 /// A note to the viewer about Crucible Pro, shown on Apple TV at the moments it is worth something: after a finished video, when
-/// the Pro Week begins or has ended or the offer policy says so, and shortly before a free trial bought before decision D22 ends.
+/// the Pro Week begins or is about to end, and shortly before a free trial bought before decision D22 ends.
 package struct ProMoment: Equatable, Sendable {
     package enum Kind: Equatable, Sendable {
         case firstFinish
         case trialEnding(Date)
         case proWeekStarted
-        case proWeekEnded
+        case proWeekLastDay
     }
 
     package enum Action: Equatable, Sendable {
@@ -27,53 +27,42 @@ package struct ProMoment: Equatable, Sendable {
 package enum ProTVMoments {
     package static let trialWarningWindow: TimeInterval = 2 * 24 * 60 * 60
 
-    /// After a finished video: a free viewer is told what Pro adds, a trial viewer is pointed at what the trial unlocked.
-    /// Nothing for a paid Pro viewer, a source build, the demo, or a store that has not answered yet.
+    /// After a finished video a trial viewer is pointed at what the trial unlocked. Nothing for anyone else: a free viewer hears of
+    /// Pro from the Pro Week and from Play once it is over.
     package static func firstFinish(status: ProStatus, isStoreBacked: Bool, isDemo: Bool) -> ProMoment? {
-        guard isStoreBacked, !isDemo else { return nil }
-        switch status {
-        case .unknown:
-            return nil
-        case .free:
-            return ProMoment(
-                kind: .firstFinish,
-                title: String(localized: "Go further with Crucible Pro"),
-                message: String(localized: "Full Statistics for every range and library, and Top Shelf with Continue Watching on the Apple TV Home screen. Pro unlocks the moment you buy it, yearly or once for good."),
-                action: .seePro,
-                actionTitle: String(localized: "See Crucible Pro")
-            )
-        case .pro(let entitlement):
-            guard entitlement.isTrial else { return nil }
-            return ProMoment(
-                kind: .firstFinish,
-                title: String(localized: "Your Crucible Pro trial is on"),
-                message: String(localized: "Statistics now covers every range and library, and Top Shelf shows Continue Watching on the Apple TV Home screen."),
-                action: .openStatistics,
-                actionTitle: String(localized: "Open Statistics")
-            )
-        }
-    }
-
-    /// The first finished video began the Pro Week: what it opens and until when, with nothing to buy.
-    package static func proWeekStarted(endsAt: Date) -> ProMoment {
-        let date = ProWeek.endDateText(endsAt)
+        guard isStoreBacked, !isDemo, status.entitlement?.isTrial == true else { return nil }
         return ProMoment(
-            kind: .proWeekStarted,
-            title: String(localized: "Crucible Pro is yours for a week"),
-            message: String(localized: "Full Statistics, the Year in Review poster and Top Shelf with Continue Watching are open until \(date). Nothing is charged and nothing renews."),
+            kind: .firstFinish,
+            title: String(localized: "Your Crucible Pro trial is on"),
+            message: String(localized: "Statistics now covers every range and library, and Top Shelf shows Continue Watching on the Apple TV Home screen."),
             action: .openStatistics,
             actionTitle: String(localized: "Open Statistics")
         )
     }
 
-    /// The first finished video after the Pro Week: what went back to free, and the way to keep it.
-    package static func proWeekEnded() -> ProMoment {
+    /// The product's name alone, since an alert on Apple TV cuts a longer button off.
+    private static let proButton = "Crucible Pro"
+
+    /// The first play began the Pro Week: until when everything is open and what follows. An early copy also hears its price, and the
+    /// button then leads to it.
+    package static func proWeekStarted(endsAt: Date, earlyPrice: String?) -> ProMoment {
         ProMoment(
-            kind: .proWeekEnded,
-            title: String(localized: "Your Pro week has ended"),
-            message: String(localized: "Statistics shows this week again, and Top Shelf shows the Crucible image. Crucible Pro brings the rest back, yearly or once for good."),
+            kind: .proWeekStarted,
+            title: ProWeek.startTitle,
+            message: [ProWeek.startMessage(endsAt: endsAt), earlyPrice.map(ProWeek.earlyPriceLine)].compactMap { $0 }.joined(separator: "\n\n"),
+            action: earlyPrice == nil ? .openStatistics : .seePro,
+            actionTitle: earlyPrice == nil ? String(localized: "Open Statistics") : proButton
+        )
+    }
+
+    /// The Pro Week ends within a day: when, and the way to keep everything playing.
+    package static func proWeekLastDay(endsAt: Date, now: Date = Date()) -> ProMoment {
+        ProMoment(
+            kind: .proWeekLastDay,
+            title: ProWeek.daysLeftText(until: endsAt, now: now),
+            message: ProWeek.runningLine(until: endsAt),
             action: .seePro,
-            actionTitle: String(localized: "See Crucible Pro")
+            actionTitle: proButton
         )
     }
 
@@ -126,7 +115,7 @@ package struct ProMomentLedger {
             return defaults.bool(forKey: Self.firstFinishKey)
         case .trialEnding(let endsAt):
             return defaults.object(forKey: Self.trialEndingKey) as? TimeInterval == endsAt.timeIntervalSince1970.rounded()
-        case .proWeekStarted, .proWeekEnded:
+        case .proWeekStarted, .proWeekLastDay:
             return false
         }
     }
@@ -137,7 +126,7 @@ package struct ProMomentLedger {
             defaults.set(true, forKey: Self.firstFinishKey)
         case .trialEnding(let endsAt):
             defaults.set(endsAt.timeIntervalSince1970.rounded(), forKey: Self.trialEndingKey)
-        case .proWeekStarted, .proWeekEnded:
+        case .proWeekStarted, .proWeekLastDay:
             break
         }
     }

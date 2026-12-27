@@ -7,7 +7,7 @@ package struct WelcomePlan: Equatable, Sendable {
     package enum Standing: Equatable, Sendable {
         /// The store has not answered yet.
         case checking
-        /// Free, with the Pro Week still ahead: the first film or episode watched to the end opens it.
+        /// Free, with the Pro Week still ahead: the first play opens it.
         case freeWeekAhead
         /// Free, inside the Pro Week.
         case proWeek(endsAt: Date)

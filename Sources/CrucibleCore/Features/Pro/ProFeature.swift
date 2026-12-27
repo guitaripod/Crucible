@@ -1,8 +1,9 @@
 import Foundation
 
-/// What Crucible Pro unlocks, in the order the paywall lists it. Playback, browsing, search and the
-/// whole Apple TV app are never in this list.
+/// What Crucible Pro unlocks, in the order the paywall lists it. Playback is open to everyone for the Pro Week and needs Pro after
+/// it; browsing, search, trailers, Trakt and requests stay free.
 package enum ProFeature: String, CaseIterable, Sendable {
+    case playback
     case whatToWatch
     case previouslyOn
     case unlimitedDownloads
@@ -16,6 +17,7 @@ package enum ProFeature: String, CaseIterable, Sendable {
 
     package var title: String {
         switch self {
+        case .playback: return String(localized: "Playback")
         case .whatToWatch: return WatchCopy.title
         case .previouslyOn: return CompanionCopy.previouslyOn
         case .unlimitedDownloads: return String(localized: "Unlimited downloads")
@@ -31,6 +33,7 @@ package enum ProFeature: String, CaseIterable, Sendable {
 
     package var summary: String {
         switch self {
+        case .playback: return String(localized: "Your films, shows and Live TV, on iPhone, iPad and Apple TV.", comment: "Pro feature summary for Playback")
         case .whatToWatch: return String(localized: "Say what you feel like and get picks from your own library, with a reason for each.", comment: "Pro feature summary for What to Watch")
         case .previouslyOn: return String(localized: "A recap of your last episodes, written before you press play.", comment: "Pro feature summary for Previously On")
         case .unlimitedDownloads: return String(localized: "Download whole seasons, queue as many titles as you like and keep the next episodes ready.")
@@ -46,6 +49,7 @@ package enum ProFeature: String, CaseIterable, Sendable {
 
     package var symbol: String {
         switch self {
+        case .playback: return "play.circle"
         case .whatToWatch: return "wand.and.stars"
         case .previouslyOn: return "text.quote"
         case .unlimitedDownloads: return "arrow.down.circle"
@@ -70,7 +74,7 @@ package enum ProFeature: String, CaseIterable, Sendable {
             case .whatToWatch, .previouslyOn: return includingHosted
             case .unlimitedDownloads: return !isTV
             case .topShelf: return isTV
-            case .fullStatistics, .yearInReviewPoster: return true
+            case .playback, .fullStatistics, .yearInReviewPoster: return true
             case .manageRequests: return includingRequests
             case .sportsResearch: return includingServer
             case .traktCommunity: return includingTrakt

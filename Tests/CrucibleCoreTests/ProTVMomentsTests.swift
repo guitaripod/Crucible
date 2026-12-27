@@ -22,22 +22,17 @@ struct ProTVMomentsTests {
         return ProMomentLedger(defaults: defaults)
     }
 
-    @Test func firstFinishPitchesProToAFreeViewer() {
-        let moment = ProTVMoments.firstFinish(status: .free, isStoreBacked: true, isDemo: false)
-        #expect(moment?.action == .seePro)
-        #expect(moment?.message.localizedCaseInsensitiveContains("trial") == false)
-    }
-
     @Test func firstFinishPointsATrialViewerAtStatistics() {
         let moment = ProTVMoments.firstFinish(status: trial(endingIn: 86_400 * 10), isStoreBacked: true, isDemo: false)
         #expect(moment?.action == .openStatistics)
     }
 
-    @Test func firstFinishStaysQuietWhereProCannotBeSoldOrIsAlreadyPaid() {
+    @Test func firstFinishStaysQuietForEveryoneWithoutATrial() {
         let lifetime = ProStatus.pro(ProEntitlement(kind: .lifetime, productIdentifier: "lifetime"))
         #expect(ProTVMoments.firstFinish(status: .unknown, isStoreBacked: true, isDemo: false) == nil)
-        #expect(ProTVMoments.firstFinish(status: .free, isStoreBacked: false, isDemo: false) == nil)
-        #expect(ProTVMoments.firstFinish(status: .free, isStoreBacked: true, isDemo: true) == nil)
+        #expect(ProTVMoments.firstFinish(status: .free, isStoreBacked: true, isDemo: false) == nil)
+        #expect(ProTVMoments.firstFinish(status: trial(endingIn: 86_400), isStoreBacked: false, isDemo: false) == nil)
+        #expect(ProTVMoments.firstFinish(status: trial(endingIn: 86_400), isStoreBacked: true, isDemo: true) == nil)
         #expect(ProTVMoments.firstFinish(status: lifetime, isStoreBacked: true, isDemo: false) == nil)
     }
 

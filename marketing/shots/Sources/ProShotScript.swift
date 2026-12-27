@@ -72,12 +72,12 @@ enum ProShotScript {
         ScriptedProAccess(status: status, store: store, restore: restore, trialEligible: trial, delay: .milliseconds(delayMs))
     }
 
-    private static var lifetime: ProStatus { .pro(ProEntitlement(kind: .lifetime, productIdentifier: ScriptedProAccess.lifetimeID)) }
+    private static var lifetime: ProStatus { .pro(ProEntitlement(kind: .lifetime, productIdentifier: ProProduct.lifetime)) }
     private static var annual: ProStatus {
-        .pro(ProEntitlement(kind: .subscription, productIdentifier: ScriptedProAccess.annualID, expiresAt: Date().addingTimeInterval(86_400 * 300), willRenew: true))
+        .pro(ProEntitlement(kind: .subscription, productIdentifier: ProProduct.yearly, expiresAt: Date().addingTimeInterval(86_400 * 300), willRenew: true))
     }
     private static var trialing: ProStatus {
-        .pro(ProEntitlement(kind: .subscription, productIdentifier: ScriptedProAccess.annualID, expiresAt: Date().addingTimeInterval(86_400 * 12), willRenew: true, isTrial: true))
+        .pro(ProEntitlement(kind: .subscription, productIdentifier: ProProduct.yearly, expiresAt: Date().addingTimeInterval(86_400 * 12), willRenew: true, isTrial: true))
     }
 
     private static func topPresented(_ root: UIViewController?) -> UIViewController? {
@@ -381,12 +381,13 @@ enum ProShotScript {
         home?.popToRootViewController(animated: false)
     }
 
-    /// The Pro Week from a free viewer's first finished item to the first one after it, through the real finish path: the start sheet,
+    /// The Pro Week from a free viewer's first play to the first one after it, through the real path: the start sheet,
     /// the days left in Settings, the paywall while it runs, Statistics open, and the paywall that says it has ended.
     private static func proWeek(you: UINavigationController?, api: APIClient, tabBar: TabBarController) async {
         await install(scripted(trial: false))
         access.stageProWeek(startedAt: nil)
-        PlaybackOffer.offerAfterFinishing(over: tabBar)
+        access.requestPlayback {}
+        PlaybackOffer.playerClosed(finished: false, over: tabBar)
         await ShotHarness.settle(2)
         await ShotHarness.capture("w01-start-sheet")
         if let sheet = topPresented(tabBar) as? ProWeekStartViewController {
@@ -416,13 +417,9 @@ enum ProShotScript {
 
         access.stageProWeek(startedAt: Date().addingTimeInterval(-8 * 86_400))
         await ShotHarness.settle(0.5)
-        PlaybackOffer.offerAfterFinishing(over: tabBar)
+        access.requestPlayback {}
         await ShotHarness.settle(3)
         await ShotHarness.capture("w05-paywall-week-ended")
-        await closePaywall(tabBar)
-        PlaybackOffer.offerAfterFinishing(over: tabBar)
-        await ShotHarness.settle(2)
-        await ShotHarness.capture("w06-no-second-end-note")
         await closePaywall(tabBar)
     }
 }

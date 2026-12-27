@@ -26,6 +26,21 @@
       "productID": "com.guitaripod.crucible.pro.lifetime",
       "referenceName": "Crucible Pro Lifetime",
       "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "14.99",
+      "familyShareable": true,
+      "internalID": "C7C1B1E4",
+      "localizations": [
+        {
+          "description": "Pay once. Every update, on every device.",
+          "displayName": "Crucible Pro Lifetime, Early Price",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "com.guitaripod.crucible.pro.lifetime.early",
+      "referenceName": "Crucible Pro Lifetime Early",
+      "type": "NonConsumable"
     }
   ],
   "settings": {
@@ -57,6 +72,28 @@
           "productID": "com.guitaripod.crucible.pro.yearly",
           "recurringSubscriptionPeriod": "P1Y",
           "referenceName": "Crucible Pro Annual",
+          "subscriptionGroupID": "C7C1B1E2",
+          "type": "RecurringSubscription",
+          "offerCodes": [],
+          "promotionalOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "2.99",
+          "familyShareable": true,
+          "groupNumber": 1,
+          "internalID": "C7C1B1E5",
+          "localizations": [
+            {
+              "description": "Your whole library, playing everywhere.",
+              "displayName": "Crucible Pro Monthly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "com.guitaripod.crucible.pro.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Crucible Pro Monthly",
           "subscriptionGroupID": "C7C1B1E2",
           "type": "RecurringSubscription",
           "offerCodes": [],

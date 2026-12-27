@@ -59,6 +59,16 @@ final class ProTests: TVTestCase {
         TVTest.settle(1)
     }
 
+    /// Walks up from the buy button past the monthly plan to the annual one and chooses it.
+    private func chooseAnnual(_ app: XCUIApplication) {
+        TVTest.remote.press(.up)
+        XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "paywall.offer.monthly"))
+        TVTest.remote.press(.up)
+        XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "paywall.offer.annual"))
+        TVTest.remote.press(.select)
+        TVTest.settle(1)
+    }
+
     private func openPaywallFromMonth(_ app: XCUIApplication) {
         focusChip(app, "month")
         TVTest.remote.press(.select)
@@ -130,7 +140,7 @@ final class ProTests: TVTestCase {
 
     func testPaywallReadyStateWithTheFreeTrial() {
         let app = launchYou()
-        XCTAssertEqual(YouNavigation.row(app, "you.pro").label, "Crucible Pro, Unlock full Statistics and Top Shelf")
+        XCTAssertEqual(YouNavigation.row(app, "you.pro").label, "Crucible Pro, Unlock playback, full Statistics and Top Shelf")
         YouNavigation.moveFocus(app, to: "you.pro")
         TVTest.capture("00-you-list-free-row", in: self)
         YouNavigation.openRow(app, "you.pro")
@@ -140,16 +150,13 @@ final class ProTests: TVTestCase {
         XCTAssertEqual(app.buttons["paywall.buy"].label, "Unlock for $39.99")
         XCTAssertEqual(element(app, "paywall.offer.lifetime").value as? String, "Selected")
         XCTAssertTrue(element(app, "paywall.offer.annual").label.contains("14-day free trial, then $14.99 per year"), element(app, "paywall.offer.annual").label)
-        XCTAssertFalse(element(app, "paywall.disclosure").exists, "the renewal terms belong to the annual plan")
+        XCTAssertFalse(element(app, "paywall.disclosure").exists, "the renewal terms belong to the subscriptions")
         XCTAssertTrue(element(app, "paywall.legal").label.contains("https://www.apple.com/legal/internet-services/itunes/dev/stdeula/"))
         XCTAssertTrue(element(app, "paywall.legal").label.contains("Privacy Policy"))
         XCTAssertTrue(element(app, "paywall.features").label.contains("Top Shelf"))
         XCTAssertFalse(element(app, "paywall.features").label.contains("downloads"), "downloads are iPhone only")
 
-        TVTest.remote.press(.up)
-        XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "paywall.offer.annual"))
-        TVTest.remote.press(.select)
-        TVTest.settle(1)
+        chooseAnnual(app)
         XCTAssertEqual(element(app, "paywall.offer.annual").value as? String, "Selected")
         XCTAssertEqual(app.buttons["paywall.buy"].label, "Start 14-day free trial")
         let disclosure = element(app, "paywall.disclosure")
@@ -157,6 +164,13 @@ final class ProTests: TVTestCase {
         XCTAssertTrue(disclosure.label.contains("14-day free trial starts today"), disclosure.label)
         XCTAssertTrue(disclosure.label.contains("cancel at least 24 hours"), disclosure.label)
         TVTest.capture("02-annual-selected-with-terms", in: self)
+
+        TVTest.remote.press(.down)
+        XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "paywall.offer.monthly"))
+        TVTest.remote.press(.select)
+        TVTest.settle(1)
+        XCTAssertEqual(app.buttons["paywall.buy"].label, "Subscribe for $2.99 a month")
+        XCTAssertTrue(disclosure.label.contains("charged $2.99 per month"), disclosure.label)
 
         TVTest.remote.press(.down)
         XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "paywall.buy"))
@@ -213,9 +227,7 @@ final class ProTests: TVTestCase {
         XCTAssertEqual(element(app, "paywall.offer.annual").label.contains("free trial"), false, element(app, "paywall.offer.annual").label)
         XCTAssertTrue(element(app, "paywall.offer.annual").label.contains("$14.99 per year"))
 
-        TVTest.remote.press(.up)
-        TVTest.remote.press(.select)
-        TVTest.settle(1)
+        chooseAnnual(app)
         XCTAssertEqual(app.buttons["paywall.buy"].label, "Subscribe for $14.99 a year")
         let disclosure = element(app, "paywall.disclosure")
         XCTAssertTrue(disclosure.waitForExistence(timeout: 5))
@@ -357,18 +369,29 @@ final class ProTests: TVTestCase {
         XCTAssertEqual(chip(app, "month").label, "Month, locked")
     }
 
+    /// A copy from before playing needed Pro is offered lifetime at its own price and the month, and no year.
+    func testAnEarlyCopySeesItsOwnLifetimePrice() {
+        let app = launchYou(["CRUCIBLE_PRO_EARLY": "1"])
+        YouNavigation.openRow(app, "you.pro")
+        waitForPaywall(app)
+        let lifetime = element(app, "paywall.offer.lifetime")
+        XCTAssertTrue(lifetime.label.contains("Early price"), lifetime.label)
+        XCTAssertTrue(lifetime.label.contains("You were here early"), lifetime.label)
+        XCTAssertEqual(app.buttons["paywall.buy"].label, "Unlock for $14.99")
+        XCTAssertTrue(element(app, "paywall.offer.monthly").exists)
+        XCTAssertFalse(element(app, "paywall.offer.annual").exists, "the year costs as much as lifetime for an early copy")
+        TVTest.capture("01-early-price", in: self)
+    }
+
     func testPaywallAndProScreenInTheLightAppearance() {
         let app = launchYou(["CRUCIBLE_STYLE": "light"])
         YouNavigation.openRow(app, "you.pro")
         waitForPaywall(app)
         TVTest.capture("01-light-ready", in: self)
-        TVTest.remote.press(.up)
-        TVTest.remote.press(.select)
-        TVTest.settle(1)
+        chooseAnnual(app)
         XCTAssertTrue(element(app, "paywall.disclosure").waitForExistence(timeout: 5))
         TVTest.capture("02-light-annual-selected", in: self)
-        TVTest.remote.press(.down)
-        TVTest.remote.press(.down)
+        for _ in 0..<3 { TVTest.remote.press(.down) }
         TVTest.remote.press(.select)
         waitForStatus(app, "No Crucible Pro purchase was found")
         TVTest.capture("03-light-notice", in: self)
@@ -378,14 +401,14 @@ final class ProTests: TVTestCase {
         let app = launchStatistics(["CRUCIBLE_VOICEOVER": "1"])
         openPaywallFromMonth(app)
         var reached = Set<String>()
-        let path: [XCUIRemote.Button] = [.up, .up, .left, .up, .up, .up, .down, .down, .down, .down]
+        let path: [XCUIRemote.Button] = [.up, .up, .up, .left, .up, .up, .up, .down, .down, .down, .down]
         for button in path {
             reached.insert(AppNavigation.focusedIdentifier(app))
             TVTest.remote.press(button)
             TVTest.settle(0.5)
         }
         reached.insert(AppNavigation.focusedIdentifier(app))
-        for identifier in ["paywall.offer.lifetime", "paywall.offer.annual", "paywall.legal", "paywall.features", "paywall.header"] {
+        for identifier in ["paywall.offer.lifetime", "paywall.offer.annual", "paywall.offer.monthly", "paywall.legal", "paywall.features", "paywall.header"] {
             XCTAssertTrue(reached.contains(identifier), "VoiceOver focus never reached \(identifier): \(reached)")
         }
     }
@@ -425,7 +448,7 @@ final class ProTests: TVTestCase {
         XCTAssertTrue(chip(app, "week").isSelected, "after the week a free install opens on the Week range again")
 
         let you = launchYou(["CRUCIBLE_PRO_WEEK": "8"])
-        XCTAssertEqual(YouNavigation.row(you, "you.pro").label, "Crucible Pro, Unlock full Statistics and Top Shelf")
+        XCTAssertEqual(YouNavigation.row(you, "you.pro").label, "Crucible Pro, Unlock playback, full Statistics and Top Shelf")
     }
 
     func testTrialEndingSoonShowsTheNoticeOnce() {

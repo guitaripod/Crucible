@@ -122,8 +122,8 @@ struct ProPersonalDetailsTests {
         #expect(plain == "180 hours watched in 2026 so far")
         let reached = ProTVPresentation.reasonLine(for: PaywallRequest(feature: .topShelf), proWeekEndsAt: nil, facts: facts, now: now, calendar: Self.utc)
         #expect(reached == "Top Shelf is part of Crucible Pro.")
-        let afterWeek = ProTVPresentation.reasonLine(for: PaywallRequest(followsProWeek: true), proWeekEndsAt: nil, facts: facts, now: now, calendar: Self.utc)
-        #expect(afterWeek == "Your Pro week has ended.")
+        let afterWeek = ProTVPresentation.reasonLine(for: PaywallRequest(feature: .playback), proWeekEndsAt: nil, facts: facts, now: now, calendar: Self.utc)
+        #expect(afterWeek == "Your Pro week has ended. Crucible Pro keeps your library playing.")
         #expect(ProTVPresentation.reasonLine(for: PaywallRequest(), proWeekEndsAt: nil) == nil)
     }
 

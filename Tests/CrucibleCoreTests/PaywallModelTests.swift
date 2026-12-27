@@ -21,14 +21,14 @@ struct PaywallModelTests {
         }
     }
 
-    @Test func loadingShowsBothOffersAndSelectsTheLifetimeOne() async {
+    @Test func loadingShowsEveryOfferAndSelectsTheLifetimeOne() async {
         let (model, _) = model()
         #expect(model.state.phase == .loading)
         model.start()
         await settle(model) { !$0.offers.isEmpty }
-        #expect(model.state.offers.map(\.kind) == [.lifetime, .annual])
+        #expect(model.state.offers.map(\.kind) == [.lifetime, .annual, .monthly])
         #expect(model.state.selectedOffer?.kind == .lifetime)
-        #expect(model.state.offers.last?.trial?.days == 14)
+        #expect(model.state.offers[1].trial?.days == 14)
     }
 
     @Test func aUserWhoAlreadyUsedTheTrialSeesNoTrial() async {
@@ -56,7 +56,7 @@ struct PaywallModelTests {
         let (model, access) = model()
         model.start()
         await settle(model) { !$0.offers.isEmpty }
-        model.select(ScriptedProAccess.annualID)
+        model.select(ProProduct.yearly)
         model.purchaseSelected()
         await settle(model) { $0.unlocked }
         #expect(access.status.entitlement?.kind == .subscription)
@@ -168,7 +168,7 @@ struct PaywallModelTests {
         let busy = model.state.busy
         model.purchaseSelected()
         model.restore()
-        model.select(ScriptedProAccess.annualID)
+        model.select(ProProduct.yearly)
         #expect(model.state.busy == busy)
         #expect(model.state.selectedOffer?.kind == .lifetime)
         await settle(model) { $0.unlocked }

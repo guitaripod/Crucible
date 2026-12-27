@@ -20,15 +20,18 @@ final class TVLiveTVPlayer: NSObject, @preconcurrency AVPlayerViewControllerDele
         super.init()
     }
 
+    /// Plays `channel` over `host` when the viewer may watch; with a live player already up, it changes channel instead.
     static func present(channel: LiveChannel, guide: LiveTVGuide, from host: UIViewController) {
         if let active, active.playerController.presentingViewController != nil {
             active.playback.tune(channel)
             return
         }
-        active?.playback.stop()
-        let player = TVLiveTVPlayer(channel: channel, guide: guide)
-        active = player
-        player.show(from: host)
+        ProAccess.shared.requestPlayback {
+            active?.playback.stop()
+            let player = TVLiveTVPlayer(channel: channel, guide: guide)
+            active = player
+            player.show(from: host)
+        }
     }
 
     private func show(from host: UIViewController) {
@@ -82,6 +85,7 @@ final class TVLiveTVPlayer: NSObject, @preconcurrency AVPlayerViewControllerDele
 
     func playerViewControllerDidEndDismissalTransition(_ playerViewController: AVPlayerViewController) {
         stop()
+        TVPlayerCoordinator.onEnded?(false)
     }
 }
 

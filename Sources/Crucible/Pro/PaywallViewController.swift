@@ -202,10 +202,10 @@ final class PaywallViewController: UIViewController, UISheetPresentationControll
         ])
 
         contentStack.addArrangedSubview(makeHeader())
-        contentStack.addArrangedSubview(makeFeatures())
         offersStack.axis = .vertical
         offersStack.spacing = 12
         contentStack.addArrangedSubview(offersStack)
+        contentStack.addArrangedSubview(makeFeatures())
 
         buildFooter()
 
@@ -263,14 +263,14 @@ final class PaywallViewController: UIViewController, UISheetPresentationControll
         return header
     }
 
-    /// The Pro Week comes first, while it runs or just after it ends; then the feature the user reached for. With neither, the
+    /// The Pro Week comes first, while it runs or when Play is pressed after it; then the feature the user reached for. With neither, the
     /// viewer's own year so far when there is enough of it, or what Pro unlocks.
     private static func subtitle(for request: PaywallRequest, facts: ProViewerFacts) -> String {
-        if let line = ProWeek.paywallLine(followsProWeek: request.followsProWeek, endsAt: ProAccess.shared.proWeekEndsAt, isTV: false) {
+        if let line = ProWeek.paywallLine(reachedFor: request.feature, endsAt: ProAccess.shared.proWeekEndsAt) {
             return line
         }
         guard let feature = request.feature else {
-            return ProPersonalDetails.headline(facts) ?? String(localized: "Unlock downloads, full Statistics and the poster")
+            return ProPersonalDetails.headline(facts) ?? DemoPhoneCopy.unlockProDetail
         }
         return String(localized: "\(feature.title) is part of Crucible Pro")
     }
@@ -408,7 +408,7 @@ final class PaywallViewController: UIViewController, UISheetPresentationControll
             case .ready(let offers):
                 for offer in offers {
                     let card = PaywallOfferCardView(offer: offer)
-                    card.accessibilityIdentifier = "paywall.offer.\(offer.kind == .lifetime ? "lifetime" : "annual")"
+                    card.accessibilityIdentifier = "paywall.offer.\(offer.kind.rawValue)"
                     card.addAction(UIAction { [weak self] _ in
                         Haptics.selection()
                         self?.choose(offer.id)

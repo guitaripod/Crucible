@@ -29,10 +29,10 @@ struct ProWeekCalendarTests {
 
     @Test func thePaywallLeadsWithTheWeekOnlyAroundIt() throws {
         let end = start.addingTimeInterval(7 * day)
-        #expect(ProWeek.paywallLine(followsProWeek: false, endsAt: nil, isTV: false) == nil)
-        #expect(ProWeek.paywallLine(followsProWeek: true, endsAt: nil, isTV: false) == "Your Pro week has ended. Titles you downloaded stay on this iPhone.")
-        #expect(ProWeek.paywallLine(followsProWeek: true, endsAt: nil, isTV: true) == "Your Pro week has ended.")
-        let running = try #require(ProWeek.paywallLine(followsProWeek: false, endsAt: end, isTV: false))
+        #expect(ProWeek.paywallLine(reachedFor: nil, endsAt: nil) == nil)
+        #expect(ProWeek.paywallLine(reachedFor: .topShelf, endsAt: nil) == nil)
+        #expect(ProWeek.paywallLine(reachedFor: .playback, endsAt: nil) == "Your Pro week has ended. Crucible Pro keeps your library playing.")
+        let running = try #require(ProWeek.paywallLine(reachedFor: nil, endsAt: end))
         #expect(running.contains(ProWeek.endDateText(end)))
     }
 }
@@ -66,7 +66,7 @@ struct ProWeekAccessTests {
         #expect(!access.isPro)
         #expect(access.proWeekEndsAt == start.addingTimeInterval(7 * day))
         #expect(access.isProWeekAnnouncementDue)
-        #expect(!access.isProWeekEndNoticeDue)
+        #expect(!access.isProWeekLastDayNoticeDue)
     }
 
     @Test func theWeekWaitsForTheStoreAndIsNeverGivenToAnOwnerOrASourceBuild() async {
@@ -98,7 +98,7 @@ struct ProWeekAccessTests {
         #expect(heard == 2)
         #expect(!access.hasFullAccess)
         #expect(access.proWeekEndsAt == nil)
-        #expect(access.isProWeekEndNoticeDue)
+        #expect(!access.isProWeekLastDayNoticeDue)
     }
 
     @Test func anAppLeftOpenLocksWhenTheWeekEnds() async {
@@ -133,13 +133,13 @@ struct ProWeekAccessTests {
         access.startProWeekIfEligible()
         access.markProWeekAnnounced()
         #expect(!access.isProWeekAnnouncementDue)
-        clock.now = start.addingTimeInterval(8 * day)
-        access.refreshProWeek()
+        clock.now = start.addingTimeInterval(6 * day)
         #expect(!access.isProWeekAnnouncementDue)
-        #expect(access.isProWeekEndNoticeDue)
-        access.markProWeekEndNoticeShown()
+        #expect(access.isProWeekLastDayNoticeDue)
+        access.markProWeekLastDayNoticeShown()
         let relaunched = await started(clock: clock, store: store)
-        #expect(!relaunched.isProWeekEndNoticeDue)
+        #expect(relaunched.proWeekEndsAt != nil)
+        #expect(!relaunched.isProWeekLastDayNoticeDue)
     }
 }
 
@@ -154,7 +154,7 @@ struct ProWeekTVTests {
 
     @Test func thePaywallReasonPutsTheWeekBeforeTheFeature() {
         let end = start.addingTimeInterval(7 * day)
-        #expect(ProTVPresentation.reasonLine(for: PaywallRequest(followsProWeek: true), proWeekEndsAt: nil) == "Your Pro week has ended.")
+        #expect(ProTVPresentation.reasonLine(for: PaywallRequest(feature: .playback), proWeekEndsAt: nil) == "Your Pro week has ended. Crucible Pro keeps your library playing.")
         #expect(ProTVPresentation.reasonLine(for: PaywallRequest(feature: .topShelf), proWeekEndsAt: end)?.contains(ProWeek.endDateText(end)) == true)
         #expect(ProTVPresentation.reasonLine(for: PaywallRequest(feature: .topShelf), proWeekEndsAt: nil) == ProTVPresentation.reasonLine(for: .topShelf))
         #expect(ProTVPresentation.reasonLine(for: PaywallRequest(), proWeekEndsAt: nil) == nil)
@@ -162,13 +162,18 @@ struct ProWeekTVTests {
 
     @Test func theWeeksNotesSayWhatTheyMean() {
         let end = start.addingTimeInterval(7 * day)
-        let started = ProTVMoments.proWeekStarted(endsAt: end)
+        let started = ProTVMoments.proWeekStarted(endsAt: end, earlyPrice: nil)
         #expect(started.kind == .proWeekStarted)
         #expect(started.action == .openStatistics)
         #expect(started.message.contains(ProWeek.endDateText(end)))
-        let ended = ProTVMoments.proWeekEnded()
-        #expect(ended.kind == .proWeekEnded)
-        #expect(ended.action == .seePro)
+        #expect(started.message == ProWeek.startMessage(endsAt: end))
+        let early = ProTVMoments.proWeekStarted(endsAt: end, earlyPrice: "$14.99")
+        #expect(early.action == .seePro)
+        #expect(early.message.hasPrefix(started.message) && early.message.contains("$14.99"))
+        let lastDay = ProTVMoments.proWeekLastDay(endsAt: end, now: end.addingTimeInterval(-60))
+        #expect(lastDay.kind == .proWeekLastDay)
+        #expect(lastDay.title == "Pro week · last day")
+        #expect(lastDay.action == .seePro)
     }
 
     @Test func theLedgerLeavesTheWeeksNotesToTheWeek() throws {
@@ -177,9 +182,9 @@ struct ProWeekTVTests {
         defer { defaults.removePersistentDomain(forName: name) }
         let ledger = ProMomentLedger(defaults: defaults)
         ledger.markShown(.proWeekStarted)
-        ledger.markShown(.proWeekEnded)
+        ledger.markShown(.proWeekLastDay)
         #expect(!ledger.hasShown(.proWeekStarted))
-        #expect(!ledger.hasShown(.proWeekEnded))
+        #expect(!ledger.hasShown(.proWeekLastDay))
         #expect(!ledger.hasShown(.firstFinish))
     }
 
@@ -220,6 +225,20 @@ struct ProWeekTopShelfSnapshotTests {
         #expect(decoded.isAvailable(at: start))
     }
 
+    @Test func aWeekOfTheExtrasFromBefore222DoesNotUseUpTheWeekOfEverything() throws {
+        let suite = "proweek-before-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        for prefix in ["", "demo."] {
+            defaults.set(start.timeIntervalSince1970, forKey: prefix + "proWeek.start")
+            defaults.set(true, forKey: prefix + "proWeek.announced")
+            defaults.set(true, forKey: prefix + "proWeek.endNoticeShown")
+        }
+        let store = ProWeekStore.demo(defaults: defaults)
+        #expect(store.start == nil)
+        #expect(!store.wasAnnounced && !store.lastDayNoticeShown)
+    }
+
     @Test func theDemosStoreKeepsItsWeekApartAndForgetsIt() throws {
         let suite = "proweek-demo-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
@@ -230,7 +249,7 @@ struct ProWeekTopShelfSnapshotTests {
         demo.saveStart(start)
         demo.wasAnnounced = true
         #expect(demo.start == start)
-        #expect(defaults.object(forKey: "proWeek.start") == nil)
+        #expect(defaults.object(forKey: "playWeek.start") == nil)
         #expect(device.start == nil)
         demo.forgetDemoWeek()
         #expect(demo.start == nil)

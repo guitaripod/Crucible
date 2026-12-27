@@ -18,7 +18,6 @@ enum PaywallPresenter {
     static func showOffer(
         from presenter: UIViewController,
         feature: ProFeature? = nil,
-        followsProWeek: Bool = false,
         placement: MidgarSignal.Placement? = nil
     ) {
         guard !ProAccess.shared.isPro else {
@@ -29,7 +28,7 @@ enum PaywallPresenter {
         while let presented = top.presentedViewController { top = presented }
         guard !(top is PaywallViewController) else { return }
         MidgarLog.notice("Paywall shown from \(type(of: presenter)) on request", category: .store)
-        PaywallViewController.present(PaywallRequest(feature: feature, followsProWeek: followsProWeek, placement: placement), from: top) { _ in }
+        PaywallViewController.present(PaywallRequest(feature: feature, placement: placement), from: top) { _ in }
     }
 
     /// The plan and its management: pushed when `presenter` is in a navigation stack, otherwise in a sheet with a Done button.

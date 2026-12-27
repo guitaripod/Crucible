@@ -6,7 +6,7 @@ import UIKit
 
 /// The Crucible Pro paywall on Apple TV, a full-screen modal driven only by `PaywallModel`: what Pro includes on the left;
 /// on the right the stage with the viewer's posters (`TVPaywallStage`), the plans (Select chooses one), the separate button
-/// that buys the chosen plan, Restore Purchases, the renewal terms while the annual plan is chosen and a status line. The legal
+/// that buys the chosen plan, Restore Purchases, the renewal terms while a subscription is chosen and a status line. The legal
 /// pages are plain text, because tvOS has no links.
 ///
 /// - The stage pulses when focus comes to rest on another plan, and celebrates when Pro arrives while the plans are on screen;
@@ -167,7 +167,7 @@ final class TVPaywallViewController: UIViewController {
         cardOrder = offers.map(\.id)
         for offer in offers {
             let card = TVPaywallOfferCard()
-            card.accessibilityIdentifier = Self.identifier(for: offer)
+            card.accessibilityIdentifier = "paywall.offer.\(offer.kind.rawValue)"
             let id = offer.id
             card.addAction(UIAction { [weak self] _ in self?.model.select(id) }, for: .primaryActionTriggered)
             cards[id] = card
@@ -245,13 +245,6 @@ final class TVPaywallViewController: UIViewController {
         view.layoutIfNeeded()
         setNeedsFocusUpdate()
         updateFocusIfNeeded()
-    }
-
-    private static func identifier(for offer: ProOffer) -> String {
-        switch offer.kind {
-        case .lifetime: "paywall.offer.lifetime"
-        case .annual: "paywall.offer.annual"
-        }
     }
 
     private func makeBuyButton() -> UIButton {

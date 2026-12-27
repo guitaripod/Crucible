@@ -1,5 +1,25 @@
 # Crucible Pro pricing
 
+## Since 2.22.0: a free week of playing, then Pro
+
+Decided 2026-12-27 (Midgar D82). Playing from the viewer's own server is free for 7 days from their first play and then needs
+Crucible Pro; browsing, search, trailers, Trakt, requests and a week of Statistics stay free.
+
+| Product | Price | Who sees it |
+| --- | --- | --- |
+| Crucible Pro Lifetime (`com.guitaripod.crucible.pro.lifetime`) | $39.99 | Copies first downloaded as 2.22.0 or later |
+| Crucible Pro Lifetime, Early (`com.guitaripod.crucible.pro.lifetime.early`) | **$14.99** | Copies first downloaded before 2.22.0, in place of the lifetime and the annual plan |
+| Crucible Pro Annual (`com.guitaripod.crucible.pro.yearly`) | $14.99 per year | Copies first downloaded as 2.22.0 or later |
+| Crucible Pro Monthly (`com.guitaripod.crucible.pro.monthly`) | **$2.99** per month | Everyone, listed last |
+
+- **The early price has no end date.** It is a thank-you for being early, not a sale: no clock, no crossed-out price, no "usually".
+  The annual plan is hidden from an early copy because it costs the same as owning Pro for good.
+- **Monthly is the dearest way to stay and the cheapest way in.** Five months of it cost the year. Lifetime stays selected.
+- Everyone gets the week, also whoever used the older Pro Week, which opened only the extras.
+- **Watch:** D82 in Midgar says how it is judged, 28 days after 2.22.0 is live.
+
+## From 2026-12-07
+
 Decided 2026-11-08, when the founder handed pricing over. Effective 2026-12-07, the day the launch price was always
 going to end:
 
@@ -10,9 +30,9 @@ going to end:
 
 USA is the base territory; every other territory takes Apple's equalized point for the same tier (for example
 £39.99 and £14.99, €44.99 lifetime). The annual subscription is not sold in China. No free trial (Midgar D22): the
-Pro Week stays the way to try Pro. No monthly plan.
+Pro Week stays the way to try Pro.
 
-## Why
+### Why
 
 What Pro holds grew past "a player unlock": unlimited downloads, the full Statistics and Year in Review poster, Top
 Shelf, and from 2.9.0 the hub features: Manage Requests for whoever runs Seerr, with Trakt's two-way sync next. The
@@ -52,7 +72,7 @@ So:
   also gives a real reason to buy now, and by then 2.9.0 (Trakt and Seerr) should be live, so the new price arrives
   with the features that justify it.
 
-## Watch after the change
+### Watch after the change
 
 Download-to-paid and the lifetime/annual split from `myyty app "Crucible for Plex"` and the subscription report,
 for the four weeks after 2026-12-07 against the four weeks before. Before the change (2026-10-13 to 2026-11-07): 83

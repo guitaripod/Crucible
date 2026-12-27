@@ -4,12 +4,13 @@ A fast, native Plex client for iPhone, iPad and Apple TV, with a desktop client 
 Search for a scene in your own words, skip filler, recaps and intros, download for offline, and pick up on any screen at
 the second you left. The iPad app also runs on a Mac with Apple silicon.
 
-**[Crucible for Plex on the App Store](https://apps.apple.com/us/app/crucible-for-plex/id6822066419)**: free on iPhone,
-iPad and Apple TV. Crucible Pro (pay once or yearly; one purchase unlocks every device) adds What to Watch, Previously
-On, every Trakt comment and member, unlimited downloads, full Statistics, the Year in Review poster, Top Shelf, Sidebar
-Shortcuts, Seerr request management and Library Research. No server yet? Choose *Try the demo* on the welcome screen. The source is
-GPL-3.0, and a build from source unlocks every Pro feature except What to Watch and Previously On, which use Crucible's
-hosted model.
+**[Crucible for Plex on the App Store](https://apps.apple.com/us/app/crucible-for-plex/id6822066419)**: a free download
+for iPhone, iPad and Apple TV. Playing from your server is free for 7 days from your first play and then needs Crucible Pro;
+browsing, search, trailers, Trakt and requests stay free. Crucible Pro (once, yearly or monthly; one purchase unlocks every
+device) also adds What to Watch, Previously On, every Trakt comment and member, unlimited downloads, full Statistics, the
+Year in Review poster, Top Shelf, Sidebar Shortcuts, Seerr request management and Library Research. No server yet? Choose
+*Try the demo* on the welcome screen. The source is GPL-3.0, and a build from source plays everything and unlocks every Pro
+feature except What to Watch and Previously On, which use Crucible's hosted model.
 
 ![Screenshots](screenshots.png)
 

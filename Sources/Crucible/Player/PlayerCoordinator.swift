@@ -155,6 +155,13 @@ final class PlayerCoordinator: NSObject {
             docked.expand()
             return
         }
+        guard !request.isExtra else { return start(from: viewController) }
+        ProAccess.shared.requestPlayback { self.start(from: viewController) }
+    }
+
+    /// Brings the player up over `viewController`, once the viewer may watch.
+    private func start(from viewController: UIViewController) {
+        guard !isPresenting else { return }
         isPresenting = true
         presentingVC = viewController
         if let resolving = Self.resolvingCoordinator, resolving !== self {
@@ -945,8 +952,8 @@ final class PlayerCoordinator: NSObject {
         screen = nil
         isPresenting = false
         windowTabBar?.updateWindowTitle()
-        if let finalPosition, session.hasFinished(at: finalPosition), !request.isExtra {
-            PlaybackOffer.offerAfterFinishing(over: presentingVC)
+        if !request.isExtra {
+            PlaybackOffer.playerClosed(finished: finalPosition.map(session.hasFinished(at:)) ?? false, over: presentingVC)
         }
     }
 

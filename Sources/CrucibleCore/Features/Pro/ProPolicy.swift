@@ -10,9 +10,11 @@ package enum ProPolicy {
         case requiresPro
     }
 
-    /// `activeDownloads` counts the titles queued or downloading right now; `adding` is how many the user asked for.
-    package static func downloadDecision(isPro: Bool, activeDownloads: Int, adding: Int = 1) -> DownloadDecision {
+    /// `activeDownloads` counts the titles queued or downloading right now; `adding` is how many the user asked for. While playback is
+    /// locked nothing is downloaded, since it could not be watched.
+    package static func downloadDecision(isPro: Bool, isPlaybackLocked: Bool = false, activeDownloads: Int, adding: Int = 1) -> DownloadDecision {
         guard !isPro else { return .allow }
+        guard !isPlaybackLocked else { return .requiresPro }
         return activeDownloads + adding <= freeDownloadLimit ? .allow : .requiresPro
     }
 

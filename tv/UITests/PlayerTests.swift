@@ -541,24 +541,45 @@ final class PlayerTests: PlayerTestCase {
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: Self.dismissalWait), "Menu closes the player")
     }
 
-    /// A free viewer's first finished video starts their Pro Week and says so, with nothing to buy.
-    func testFinishingTheFirstVideoStartsTheProWeek() {
-        setFlags("no_credits=1")
-        setProgress(Self.episode, seconds: 144)
-        let app = launch(
-            playing: Self.episode,
-            arguments: ["-autoplayNextEpisode", "<false/>", "-skipIntroMode", "2"],
-            environment: ["CRUCIBLE_FRESH": "1", "CRUCIBLE_PRO": "free"]
-        )
+    /// A free viewer's first play starts their Pro Week, and closing the player says so: until when, what follows and, on an early
+    /// copy, the price kept for it.
+    func testClosingTheFirstVideoAnnouncesTheProWeek() {
+        setProgress(Self.movie, seconds: 20)
+        let app = launch(playing: Self.movie, environment: ["CRUCIBLE_FRESH": "1", "CRUCIBLE_PRO": "free", "CRUCIBLE_PRO_EARLY": "1"])
         XCTAssertTrue(waitForPlayback(in: app))
-        let leave = app.buttons["player.upNext.leave"]
-        XCTAssertTrue(leave.waitForExistence(timeout: 40))
-        XCTAssertTrue(focusLeaveButton(leave), "Close can be focused")
-        TVTest.remote.press(.select)
-        let offer = app.alerts["Crucible Pro is yours for a week"]
-        XCTAssertTrue(offer.waitForExistence(timeout: Self.dismissalWait), "the first finished video starts the Pro Week")
+        TVTest.settle(6)
+        let announcement = app.alerts["Crucible Pro is yours for a week"]
+        for _ in 0..<4 where !announcement.exists {
+            TVTest.remote.press(.menu)
+            _ = announcement.waitForExistence(timeout: 5)
+        }
+        XCTAssertTrue(announcement.exists, "closing the first video never announced the Pro Week")
+        XCTAssertTrue(announcement.staticTexts.containing(NSPredicate(format: "label CONTAINS 'part of Crucible Pro'")).firstMatch.exists)
+        XCTAssertTrue(announcement.staticTexts.containing(NSPredicate(format: "label CONTAINS '$14.99'")).firstMatch.exists, "an early copy hears its price")
         TVTest.capture("01-pro-week-after-the-first-video", in: self)
-        XCTAssertTrue(offer.buttons["Not Now"].exists)
+        XCTAssertTrue(announcement.buttons["Not Now"].exists)
+        XCTAssertTrue(TVTest.waitForFocus(announcement.buttons["Crucible Pro"].firstMatch), "the note stands on the way to the price")
+        TVTest.remote.press(.select)
+        XCTAssertTrue(AppNavigation.element(app, "paywall.offer.lifetime").waitForExistence(timeout: 20), "the button leads to the early price")
+    }
+
+    /// After the week Play asks for Pro first, leaving plays nothing, and the title starts once Pro is bought.
+    func testPlayingAfterTheProWeekAsksForProAndPlaysOnceBought() {
+        setProgress(Self.movie, seconds: 20)
+        let mark = timelineMark()
+        let app = launch(playing: Self.movie, environment: ["CRUCIBLE_FRESH": "1", "CRUCIBLE_PRO": "free", "CRUCIBLE_PRO_WEEK": "8"])
+        let buy = app.buttons["paywall.buy"]
+        XCTAssertTrue(buy.waitForExistence(timeout: 60), "Play never asked for Crucible Pro after the week")
+        XCTAssertTrue(TVTest.waitForFocus(buy))
+        XCTAssertTrue(AppNavigation.element(app, "paywall.header").label.contains("Your Pro week has ended"), AppNavigation.element(app, "paywall.header").label)
+        XCTAssertFalse(app.otherElements["player.view"].exists)
+        XCTAssertFalse(hasPlayed(Self.movie, since: mark), "the title played behind the paywall")
+        TVTest.settle(1)
+        TVTest.capture("01-play-after-the-week", in: self)
+        TVTest.remote.press(.select)
+        XCTAssertTrue(waitForPlayback(in: app), "the title never started once Crucible Pro was bought")
+        XCTAssertTrue(waitForReport(Self.movie, state: "playing", since: mark, timeout: 40), "the server never heard the title play")
+        TVTest.capture("02-playing-once-bought", in: self)
     }
 
     /// On a real server the transcode's playlist spans the whole item and starts the player at the resume offset, so the player's clock

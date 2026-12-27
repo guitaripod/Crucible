@@ -195,7 +195,8 @@ package final class PlaybackWarmUp {
             isCellular: NetworkConditions.isCellular,
             savesPower: process.isLowPowerModeEnabled,
             isHot: process.thermalState == .serious || process.thermalState == .critical,
-            isPlaying: PlaybackSession.isAnyPlaying
+            isPlaying: PlaybackSession.isAnyPlaying,
+            isLocked: ProAccess.shared.isPlaybackLocked
         )
     }
 }

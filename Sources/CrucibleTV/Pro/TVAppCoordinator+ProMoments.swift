@@ -4,8 +4,8 @@ import MidgarCore
 import UIKit
 
 extension TVAppCoordinator {
-    /// Watches for the moments Crucible Pro speaks up: the end of a finished playback, which also begins and ends the Pro Week, and
-    /// the last days of a free trial.
+    /// Watches for the moments Crucible Pro speaks up: the end of a playback, where the Pro Week is announced and its last day told,
+    /// and the last days of a free trial.
     func installProMoments() {
         TVPlayerCoordinator.onEnded = { [weak self] finishedAnItem in
             self?.playbackEnded(finishedAnItem: finishedAnItem)
@@ -21,11 +21,11 @@ extension TVAppCoordinator {
         proMomentObserver = nil
     }
 
-    /// A trial about to end outranks the finish note, so only one of them speaks after a playback.
+    /// A trial about to end outranks every other note, so only one of them speaks after a playback.
     private func playbackEnded(finishedAnItem: Bool) {
         Task {
             if await presentTrialNoticeIfDue() { return }
-            if finishedAnItem { presentFinishMomentIfDue() }
+            presentNoteIfDue(finishedAnItem: finishedAnItem)
         }
     }
 
@@ -39,30 +39,23 @@ extension TVAppCoordinator {
         return present(moment)
     }
 
-    /// A trial viewer hears once what the trial unlocked. Everyone else's finish counts: a free viewer's first one begins the Pro
-    /// Week and says so, the first after the week says it has ended, and otherwise, when the offer policy says so, a free viewer
-    /// is told what Pro adds, then not again until the policy's next turn.
-    private func presentFinishMomentIfDue() {
+    /// A trial viewer hears once, after a finished video, what the trial unlocked. A free viewer is told about the Pro Week after the
+    /// play that began it, and once more on its last day.
+    private func presentNoteIfDue(finishedAnItem: Bool) {
         let access = ProAccess.shared
-        let status = access.status
-        let moment = ProTVMoments.firstFinish(status: status, isStoreBacked: access.isStoreBacked, isDemo: DemoMode.shared.isActive)
-        if status.entitlement?.isTrial == true {
-            if let moment { present(moment) }
+        if finishedAnItem, let moment = ProTVMoments.firstFinish(status: access.status, isStoreBacked: access.isStoreBacked, isDemo: DemoMode.shared.isActive) {
+            present(moment)
             return
         }
-        switch PlaybackOffer.noteFinishedItem() {
+        switch PlaybackOffer.afterPlaying() {
         case .nothing:
             break
-        case .proWeekStarted:
-            guard let endsAt = access.proWeekEndsAt, show(ProTVMoments.proWeekStarted(endsAt: endsAt)) else { return }
+        case .proWeekStarted(let endsAt):
+            guard show(ProTVMoments.proWeekStarted(endsAt: endsAt, earlyPrice: access.earlyPrice)) else { return }
             access.markProWeekAnnounced()
-        case .proWeekEnded:
-            guard show(ProTVMoments.proWeekEnded()) else { return }
-            access.markProWeekEndNoticeShown()
-            PlaybackOffer.recordOffer()
-        case .offer:
-            guard let moment, show(moment) else { return }
-            PlaybackOffer.recordOffer()
+        case .proWeekLastDay(let endsAt):
+            guard show(ProTVMoments.proWeekLastDay(endsAt: endsAt)) else { return }
+            access.markProWeekLastDayNoticeShown()
         }
     }
 
@@ -100,7 +93,7 @@ extension TVAppCoordinator {
     private func perform(_ action: ProMoment.Action) {
         switch action {
         case .openStatistics: router.showStatistics()
-        case .seePro: ProAccess.shared.requestUnlock(nil)
+        case .seePro: presentPaywall(PaywallRequest(placement: .moment)) { _ in }
         case .acknowledge: break
         }
     }

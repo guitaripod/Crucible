@@ -23,7 +23,7 @@ final class WelcomeTests: TVTestCase {
         let start = app.buttons["welcome.start"]
         XCTAssertTrue(start.waitForExistence(timeout: 60), "the welcome never appeared over the first library")
         XCTAssertTrue(TVTest.waitForFocus(start), "Start Watching must take the focus")
-        XCTAssertTrue(AppNavigation.element(app, "welcome.standing").label.hasPrefix("Free to watch"), "a free viewer is told what is free")
+        XCTAssertTrue(AppNavigation.element(app, "welcome.standing").label.hasPrefix("Your first week is on the house"), "a free viewer is told of the week ahead")
         XCTAssertTrue(app.buttons["welcome.trakt"].exists, "Trakt, not connected yet, is offered")
         XCTAssertFalse(app.buttons["welcome.pro"].exists, "the Pro week ahead is the offer, not the paywall")
         TVTest.settle(1.0)

@@ -8,7 +8,7 @@ package enum ProTVPresentation {
         package var message: String
     }
 
-    package static let pitch = String(localized: "Unlock full Statistics and Top Shelf")
+    package static let pitch = String(localized: "Unlock playback, full Statistics and Top Shelf", comment: "Under Crucible Pro in the Apple TV's You list")
     package static let manageSubscriptionText = String(localized: "To manage or cancel: Settings > Users & Accounts > your account > Subscriptions")
 
     /// Locks belong to installs that can buy Pro and do not have it. Source builds, which cannot sell anything, and Pro installs
@@ -34,7 +34,7 @@ package enum ProTVPresentation {
         now: Date = Date(),
         calendar: Calendar = .current
     ) -> String? {
-        ProWeek.paywallLine(followsProWeek: request.followsProWeek, endsAt: proWeekEndsAt, isTV: true)
+        ProWeek.paywallLine(reachedFor: request.feature, endsAt: proWeekEndsAt)
             ?? reasonLine(for: request.feature)
             ?? ProPersonalDetails.headline(facts, now: now, calendar: calendar)
     }
@@ -45,7 +45,7 @@ package enum ProTVPresentation {
         switch feature {
         case .fullStatistics: return String(localized: "Month, Year, All and the library filter are part of Crucible Pro.")
         case .traktCommunity: return String(localized: "Every comment, review and reaction from Trakt is part of Crucible Pro.", comment: "Why the Apple TV paywall opened from a title's Trakt community")
-        case .whatToWatch, .previouslyOn, .unlimitedDownloads, .yearInReviewPoster, .topShelf, .manageRequests, .sportsResearch, .shortcuts: return String(localized: "\(feature.title) is part of Crucible Pro.")
+        case .playback, .whatToWatch, .previouslyOn, .unlimitedDownloads, .yearInReviewPoster, .topShelf, .manageRequests, .sportsResearch, .shortcuts: return String(localized: "\(feature.title) is part of Crucible Pro.")
         }
     }
 
