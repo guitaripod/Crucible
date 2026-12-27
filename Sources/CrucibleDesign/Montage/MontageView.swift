@@ -1,5 +1,6 @@
 import AVFoundation
 import CrucibleCore
+import MidgarCore
 import UIKit
 
 /// The scenes of a title over its artwork: stills that drift and dissolve into each other, then the film Crucible Server cut
@@ -51,7 +52,7 @@ final class MontageView: UIView {
         self.zoom = zoom
         startedAt = CACurrentMediaTime()
         let link = CADisplayLink(target: MontageTick { [weak self] time in self?.place(at: time) }, selector: #selector(MontageTick.fired))
-        link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+        link.preferredFrameRateRange = MidgarFrameRate.drift.range(on: self)
         link.add(to: .main, forMode: .common)
         self.link = link
         setNeedsLayout()
