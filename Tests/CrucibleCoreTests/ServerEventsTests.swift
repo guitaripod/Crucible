@@ -85,10 +85,10 @@ struct ServerEventsTests {
         let listening = hub.listen(api: server.client, every: .milliseconds(200), matching: \.isLibraryChange) { runs += 1 }
         for _ in 0..<5 { hub.receive(.library(sectionID: "1", ratingKey: nil)) }
         hub.receive(.activity(type: nil, event: nil, progress: nil))
-        try await Task.sleep(for: .milliseconds(600))
+        try await settle { runs > 0 }
         #expect(runs == 1)
         hub.receive(.library(sectionID: "1", ratingKey: nil))
-        try await Task.sleep(for: .milliseconds(600))
+        try await settle { runs > 1 }
         #expect(runs == 2)
         #expect(server.requests == ["/:/eventsource/notifications"])
         #expect(!hub.isConnected)
@@ -96,5 +96,13 @@ struct ServerEventsTests {
         hub.receive(.library(sectionID: "1", ratingKey: nil))
         try await Task.sleep(for: .milliseconds(400))
         #expect(runs == 2)
+    }
+
+    /// Waits for `condition`, however busy the machine, then long enough for one run too many to show.
+    @MainActor
+    private func settle(until condition: () -> Bool) async throws {
+        let deadline = ContinuousClock.now + .seconds(20)
+        while !condition(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(20)) }
+        try await Task.sleep(for: .milliseconds(400))
     }
 }

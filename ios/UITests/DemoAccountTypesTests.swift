@@ -34,7 +34,7 @@ final class DemoAccountTypesTests: XCTestCase {
         IOSTest.settle(1)
     }
 
-    /// Whether the You row `identifier` is in the list, scrolling down to it: rows below the fold are not on screen until then.
+    /// Whether the row `identifier` is in the list, scrolling down to it: rows below the fold are not on screen until then.
     private func hasRow(_ identifier: String, in app: XCUIApplication) -> Bool {
         let row = element(app, identifier)
         for _ in 0..<4 where !row.exists {
@@ -141,9 +141,9 @@ final class DemoAccountTypesTests: XCTestCase {
         openYou(app)
         XCTAssertTrue(hasRow("you.settings", in: app), "You lists Settings")
         element(app, "you.settings").tap()
-        let category = element(app, "settings.category.connection")
-        XCTAssertTrue(category.waitForExistence(timeout: 20), "Settings lists Server & Connection")
-        category.tap()
+        XCTAssertTrue(element(app, "settings.category.playback").waitForExistence(timeout: 20), "Settings opened")
+        XCTAssertTrue(hasRow("settings.category.connection", in: app), "Settings lists Server & Connection")
+        element(app, "settings.category.connection").tap()
         let destination = element(app, "settings.dest.serverConnection")
         XCTAssertTrue(destination.waitForExistence(timeout: 20), "the category opens the server screen")
         destination.tap()
