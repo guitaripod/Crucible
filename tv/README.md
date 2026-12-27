@@ -14,12 +14,12 @@ The generated `tv/CrucibleTV.xcodeproj`, `tv/Generated/` (Info.plists and entitl
 
 ## Prerequisites
 
-- `ssh mac` works without a prompt (Mac with Xcode 27, the tvOS 26.5 simulator runtime, `xcodegen` in `/opt/homebrew/bin`). Override the host with `MAC=<ssh host>`.
+- `ssh mac` works without a prompt (Mac with Xcode 27, the tvOS 27.2 simulator runtime, `xcodegen` in `/opt/homebrew/bin`). Override the host with `MAC=<ssh host>`.
 - Linux: `rsync`, `python3`. `python3 tv/scripts/make-assets.py` additionally needs Pillow and numpy.
 
 ## Commands
 
-Always set `NAME=<id>`; it keeps parallel agents apart. It selects the remote checkout (`~/Dev/ios/$NAME`), its DerivedData (`.dd-tvapp`), the simulator `CrucibleTV-$NAME` (Apple TV 4K 3rd generation at 1080p, tvOS 26.5) and the mock server port (`32400 + cksum(NAME) % 500`, override with `MOCK_PORT`).
+Always set `NAME=<id>`; it keeps parallel agents apart. It selects the remote checkout (`~/Dev/ios/$NAME`), its DerivedData (`.dd-tvapp`), the simulator `CrucibleTV-$NAME` (Apple TV 4K 3rd generation at 1080p, tvOS 27.2) and the mock server port (`32400 + cksum(NAME) % 500`, override with `MOCK_PORT`).
 
 ```
 NAME=x tv/scripts/tv.sh generate        sync, xcodegen (skipped when project.yml and the tv/ file list are unchanged)

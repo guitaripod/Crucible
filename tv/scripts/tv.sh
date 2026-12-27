@@ -10,7 +10,7 @@ REMOTE=Dev/ios/$NAME
 MOCK_REMOTE=Dev/ios/$NAME-mock
 SHARED_ASSETS=Dev/ios/_mock-assets
 SIM_NAME=CrucibleTV-$NAME
-SIM_RUNTIME=${TV_RUNTIME:-com.apple.CoreSimulator.SimRuntime.tvOS-26-5}
+SIM_RUNTIME=${TV_RUNTIME:-com.apple.CoreSimulator.SimRuntime.tvOS-27-2}
 SIM_TYPE_1080P=com.apple.CoreSimulator.SimDeviceType.Apple-TV-4K-3rd-generation-1080p
 SIM_TYPE_4K=com.apple.CoreSimulator.SimDeviceType.Apple-TV-4K-3rd-generation-4K
 if [[ $SIM_RUNTIME == *tvOS-26-0 ]]; then
