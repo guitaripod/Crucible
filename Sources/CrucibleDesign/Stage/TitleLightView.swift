@@ -1,4 +1,5 @@
 import CrucibleCore
+import MidgarCore
 import UIKit
 
 extension TitleLight.Shade {
@@ -61,6 +62,7 @@ package final class TitleLightView: UIView {
         fade.fromValue = 1
         fade.toValue = 0
         fade.duration = duration
+        fade.preferredFrameRateRange = MidgarFrameRate.motion.range()
         fade.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
         far.add(fade, forKey: "turn")
     }
