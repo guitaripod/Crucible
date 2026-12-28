@@ -125,15 +125,20 @@ enum TVHomeContent {
         return TVTopTenCard(rank: entry.rank, card: card, spokenLabel: TopTenCopy.spoken(entry, title: model.title))
     }
 
+    /// The row under the hero already says why its title is there, so the eyebrow speaks only of news ("New Season").
     static func heroInfo(for media: PlexMetadata, model: HomeHeroModel) -> TVHeroInfo {
-        TVHeroInfo(
-            eyebrow: model.eyebrow,
+        var info = TVHeroInfo(
+            eyebrow: model.isNews ? model.eyebrow : nil,
             title: model.title,
             metaParts: model.metaParts,
             badges: model.badges,
             synopsis: media.visibleSynopsis,
             progress: model.progress,
+            titleStyle: .title1,
             accessibilityText: model.accessibilityText
         )
+        info.inlinesBadges = true
+        info.logoPath = model.logoPath
+        return info
     }
 }

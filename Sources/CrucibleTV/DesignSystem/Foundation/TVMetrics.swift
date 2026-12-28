@@ -64,6 +64,7 @@ enum TVMetrics {
         static let heroText: TimeInterval = 0.25
         static let heroReturn: TimeInterval = 0.35
         static let backdropFade: TimeInterval = 0.35
+        static let stageFade: TimeInterval = 0.6
         static let backdropDebounce: TimeInterval = 0.4
         static let skeletonPulse: TimeInterval = 1.2
     }
@@ -108,6 +109,14 @@ enum TVMetrics {
         /// Where a hero section starts: the backdrop runs under the tab bar, so the hero's text
         /// begins higher than `tabBarClearance`, which would push the first shelf down by 50pt.
         static let topClearance: CGFloat = 100
+    }
+
+    /// Home's picture and logo. The picture keeps its own 16:9, so nothing of it is cut away.
+    enum Stage {
+        static let pictureSize = CGSize(width: 1500, height: 844)
+        static let logoBox = CGSize(width: 620, height: 170)
+        /// The foot of the dark stage on a light page.
+        static let cornerRadius: CGFloat = 44
     }
 
     enum Control {

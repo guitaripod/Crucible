@@ -20,6 +20,10 @@ struct TVHeroInfo: Equatable, Sendable {
     /// Scores drawn after the facts, each under its source's mark (`RatingLine`).
     var ratings: [DetailRating]
     var badges: [String]
+    /// Puts the badges at the end of the facts instead of on a line of their own.
+    var inlinesBadges = false
+    /// The title's own lettering, drawn instead of its name once it has loaded.
+    var logoPath: String?
     /// What the title is about, out of focus while the viewer has it blurred.
     var synopsis: CoverableText?
     var progress: Double?
@@ -73,7 +77,12 @@ struct TVHeroInfo: Equatable, Sendable {
 final class TVHeroInfoView: UIView {
     private let eyebrowLabel = UILabel()
     private let titleLabel = UILabel()
+    private let logoView = UIImageView()
+    private var logoSize: [NSLayoutConstraint] = []
+    private var logoTask: Task<Void, Never>?
+    private var logo: TitleLogoImage?
     private let metaLabel = UILabel()
+    private let metaRow = UIStackView()
     private let badgeContainer = UIView()
     private let synopsisLabel = CoverableLabel()
     private let progressBar = ProgressBar()
@@ -101,8 +110,17 @@ final class TVHeroInfoView: UIView {
         stack.axis = .vertical
         stack.alignment = .leading
         stack.spacing = TVMetrics.Hero.blockSpacing
-        [eyebrowLabel, titleLabel, metaLabel, badgeContainer, synopsisLabel, progressBar].forEach(stack.addArrangedSubview)
+        metaRow.spacing = Theme.Space.m
+        metaRow.alignment = .center
+        metaRow.addArrangedSubview(metaLabel)
+        metaLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        logoView.contentMode = .scaleAspectFit
+        logoView.isHidden = true
+        logoSize = [logoView.widthAnchor.constraint(equalToConstant: 0), logoView.heightAnchor.constraint(equalToConstant: 0)]
+        NSLayoutConstraint.activate(logoSize)
+        [eyebrowLabel, logoView, titleLabel, metaRow, badgeContainer, synopsisLabel, progressBar].forEach(stack.addArrangedSubview)
         stack.setCustomSpacing(TVMetrics.Hero.blockSpacing + 6, after: titleLabel)
+        stack.setCustomSpacing(TVMetrics.Hero.blockSpacing + 14, after: logoView)
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
 
@@ -118,7 +136,10 @@ final class TVHeroInfoView: UIView {
         ])
         isAccessibilityElement = true
         accessibilityTraits = .staticText
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: TVHeroInfoView, _: UITraitCollection) in view.drawLogo() }
     }
+
+    deinit { logoTask?.cancel() }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
@@ -152,15 +173,16 @@ final class TVHeroInfoView: UIView {
         eyebrowLabel.text = info.eyebrow?.uppercased()
         eyebrowLabel.isHidden = (info.eyebrow ?? "").isEmpty
         titleLabel.text = info.title
+        showLogo(at: info.logoPath)
         let meta = Self.metaLine(info, font: metaLabel.font, traits: traitCollection)
         metaLabel.attributedText = meta
-        metaLabel.isHidden = meta.length == 0
+        metaRow.isHidden = meta.length == 0 && !(info.inlinesBadges && !info.badges.isEmpty)
         synopsisLabel.show(info.synopsis)
         synopsisLabel.isHidden = info.synopsis == nil
         let showsProgress = (info.progress ?? 0) > 0 && (info.progress ?? 0) < 1
         progressBar.isHidden = !showsProgress
         if let progress = info.progress, showsProgress { progressBar.progress = progress }
-        replaceBadges(info.badges)
+        replaceBadges(info.badges, inline: info.inlinesBadges)
         adaptedHeight = 0
         setNeedsLayout()
     }
@@ -204,12 +226,43 @@ final class TVHeroInfoView: UIView {
         return stack.systemLayoutSizeFitting(target, withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel).height
     }
 
-    private func replaceBadges(_ badges: [String]) {
+    /// Swaps the name for the logo once there is one to draw; the name stands until then, and for good where the server has none.
+    private func showLogo(at path: String?) {
+        logoTask?.cancel()
+        logo = path.flatMap { ImageLoader.shared.cachedLogo(path: $0) }
+        drawLogo()
+        guard let path, logo == nil else { return }
+        logoTask = Task { [weak self] in
+            guard let logo = await ImageLoader.shared.loadLogo(path: path), !Task.isCancelled, let self, currentInfo?.logoPath == path else { return }
+            self.logo = logo
+            guard !UIAccessibility.isReduceMotionEnabled else { return drawLogo() }
+            UIView.transition(with: self, duration: TVMetrics.Duration.heroText, options: [.transitionCrossDissolve, .allowUserInteraction]) { self.drawLogo() }
+        }
+    }
+
+    private func drawLogo() {
+        logoView.isHidden = logo == nil
+        titleLabel.isHidden = logo != nil
+        guard let logo else { return }
+        let size = logo.size(in: TVMetrics.Stage.logoBox)
+        logoSize[0].constant = size.width
+        logoSize[1].constant = size.height
+        logoView.image = logo.image(onDark: traitCollection.userInterfaceStyle != .light)
+        adaptedHeight = 0
+        setNeedsLayout()
+    }
+
+    private func replaceBadges(_ badges: [String], inline: Bool) {
         badgeRow?.removeFromSuperview()
         badgeRow = nil
-        badgeContainer.isHidden = badges.isEmpty
+        badgeContainer.isHidden = badges.isEmpty || inline
         guard !badges.isEmpty else { return }
         let row = BadgeChipView.row(badges)
+        guard !inline else {
+            metaRow.addArrangedSubview(row)
+            badgeRow = row
+            return
+        }
         row.translatesAutoresizingMaskIntoConstraints = false
         badgeContainer.addSubview(row)
         NSLayoutConstraint.activate([

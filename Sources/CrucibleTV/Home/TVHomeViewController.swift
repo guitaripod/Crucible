@@ -21,7 +21,7 @@ final class TVHomeViewController: TVScreenViewController {
         self?.reload()
     }
 
-    let backdrop = TVBackdropView()
+    let backdrop = TVStageBackdrop()
     private let homeCollectionView: TVHomeCollectionView
     let skeleton = UIStackView()
     var dataSource: UICollectionViewDiffableDataSource<TVHomeSection, TVHomeItem>!
@@ -165,6 +165,12 @@ final class TVHomeViewController: TVScreenViewController {
         ])
     }
 
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        guard let hero = dataSource.indexPath(for: .hero), let frame = collectionView.layoutAttributesForItem(at: hero)?.frame else { return }
+        backdrop.heroFoot = frame.maxY + collectionView.adjustedContentInset.top - 12
+    }
+
     override func viewIsAppearing(_ animated: Bool) {
         super.viewIsAppearing(animated)
         loadWeek()
@@ -241,6 +247,7 @@ final class TVHomeViewController: TVScreenViewController {
 
     private func configureDataSource() {
         let hero = TVHeroCell.registration { [weak self] info in
+            info.overrideUserInterfaceStyle = .dark
             info.configure(self?.currentHero)
         }
         let landscape = TVLandscapeCell.registration()
@@ -585,6 +592,6 @@ final class TVHomeViewController: TVScreenViewController {
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         guard scrollView === collectionView else { return }
-        backdrop.dimming = scrollView.contentOffset.y / TVHomeMetrics.backdropDimmingDistance
+        backdrop.scrolled = scrollView.contentOffset.y
     }
 }

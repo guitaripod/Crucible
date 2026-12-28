@@ -17,6 +17,7 @@ final class TVHomeWeekSurface: TVFocusableSurface {
 
     init() {
         super.init(cornerRadius: Theme.Radius.l)
+        restingColor = Theme.Color.veil
         accessibilityHint = String(localized: "Opens statistics")
         buildHierarchy()
     }
@@ -131,6 +132,7 @@ final class TVHomeSurpriseSurface: TVFocusableSurface {
         titleText = title
         subtitleText = subtitle
         super.init(cornerRadius: TVMetrics.Card.cornerRadius)
+        restingColor = Theme.Color.veil
         accessibilityLabel = title
         accessibilityHint = hint
         buildHierarchy()

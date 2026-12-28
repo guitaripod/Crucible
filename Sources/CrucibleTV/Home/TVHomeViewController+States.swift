@@ -9,7 +9,7 @@ extension TVHomeViewController {
         let copy = HomeStateCopy.empty(librariesAreFiltered: LibraryVisibility.isCustomized, rowsAreHidden: HomeLayout.contentRowsAreOff)
         skeleton.isHidden = true
         applySnapshot(animated: false)
-        backdrop.show(path: nil)
+        backdrop.show(nil)
         show(state: .empty(
             title: copy.title,
             message: copy.message,
@@ -21,7 +21,7 @@ extension TVHomeViewController {
     func showLoadError(_ error: Error) {
         let copy = HomeStateCopy.loadFailed(error)
         skeleton.isHidden = true
-        backdrop.show(path: nil)
+        backdrop.show(nil)
         show(state: .error(title: copy.title, message: copy.message, retryTitle: String(localized: "Retry")) { [weak self] in self?.retry() })
     }
 
@@ -71,7 +71,7 @@ extension TVHomeViewController {
             title: TonightCopy.nothingFitsTitle(arrangement.budget),
             synopsis: CoverableText(TonightCopy.nothingFitsMessage(hidden: arrangement.setAside))
         ) : nil
-        backdrop.show(path: nil)
+        backdrop.show(nil)
         guard let currentHero, let sectionIndex = dataSource.snapshot().indexOfSection(.hero),
               let cell = collectionView.cellForItem(at: IndexPath(item: 0, section: sectionIndex)) as? TVHeroCell else { return }
         cell.infoView.configure(currentHero, animated: animated)
@@ -82,7 +82,7 @@ extension TVHomeViewController {
         let model = feed.heroModel(for: media, bucket: bucket, continuing: continuing)
         let info = TVHomeContent.heroInfo(for: media, model: model)
         currentHero = info
-        backdrop.show(path: model.backdropPath)
+        backdrop.show(TVStageBackdrop.Subject(path: model.backdropPath, light: model.light))
         guard let sectionIndex = dataSource.snapshot().indexOfSection(.hero),
               let cell = collectionView.cellForItem(at: IndexPath(item: 0, section: sectionIndex)) as? TVHeroCell else { return }
         cell.infoView.configure(info, animated: animated)

@@ -21,6 +21,11 @@ class TVFocusableSurface: UIControl {
         didSet { applyShape() }
     }
 
+    /// What the surface is made of while focus is elsewhere.
+    var restingColor: UIColor = Theme.Color.surface {
+        didSet { applyAppearance(focused: showsFocus) }
+    }
+
     private static let repeatWindow: TimeInterval = 0.1
 
     private let sheen = TVGradientView()
@@ -139,7 +144,7 @@ class TVFocusableSurface: UIControl {
     }
 
     private func applyAppearance(focused: Bool) {
-        contentView.backgroundColor = focused ? Theme.Color.surfaceHigh : Theme.Color.surface
+        contentView.backgroundColor = focused ? Theme.Color.surfaceHigh : restingColor
         contentView.layer.borderWidth = 1
         contentView.layer.borderColor = Theme.Color.separator.resolvedColor(with: traitCollection).cgColor
         sheen.alpha = focused ? 1 : 0
