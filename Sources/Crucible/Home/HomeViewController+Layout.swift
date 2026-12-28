@@ -27,9 +27,9 @@ extension HomeViewController {
                 let layoutSection = Self.fullWidthSection(estimatedHeight: 280)
                 layoutSection.contentInsets = Theme.sideInsets(environment, maxWidth: Theme.readableWidth)
                 return layoutSection
-            case .hero:
-                let layoutSection = Self.fullWidthSection(estimatedHeight: Theme.Size.heroCardHeight)
-                layoutSection.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: room.gutter, bottom: Theme.Space.xs, trailing: room.gutter)
+            case .stage:
+                let layoutSection = Self.fullWidthSection(estimatedHeight: max(self.stageGeometry.height - self.stageTop, 240))
+                layoutSection.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 0, bottom: Theme.Space.s, trailing: 0)
                 return layoutSection
             case .serverInvite:
                 let layoutSection = Self.fullWidthSection(estimatedHeight: 220)

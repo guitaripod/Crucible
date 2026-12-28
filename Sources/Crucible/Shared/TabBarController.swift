@@ -7,6 +7,8 @@ import MidgarUI
 import UIKit
 
 final class TabBarController: UITabBarController {
+    override var childForStatusBarStyle: UIViewController? { selectedViewController }
+
     enum Tab: Int, CaseIterable {
         case home, library, downloads, you, search, liveTV, discover
 
@@ -929,6 +931,8 @@ protocol MediaScreen: AnyObject {
 
 /// The navigation stack of a tab: it names the window after the screen on top.
 final class ContentNavigationController: UINavigationController, UINavigationControllerDelegate {
+    override var childForStatusBarStyle: UIViewController? { topViewController }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         delegate = self

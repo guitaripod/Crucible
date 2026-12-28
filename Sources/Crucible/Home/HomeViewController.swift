@@ -7,10 +7,11 @@ import os
 
 final class HomeViewController: CardCollectionViewController {
     enum Section: Hashable {
-        case skeleton, tonight, hero, nothingFits, continueWatching, upNext, serverInvite, week, recentlyAdded, watchlistReleases, rateWatched, topTen
+        case skeleton, stage, tonight, nothingFits, continueWatching, upNext, serverInvite, week, recentlyAdded, watchlistReleases, rateWatched, topTen
     }
 
     enum Item: Hashable {
+        case stage
         case media(String, HomeBucket)
         case rate(String)
         case release(String)
@@ -75,7 +76,13 @@ final class HomeViewController: CardCollectionViewController {
     var hasWarmedLead = false
     private lazy var mediaDrag = MediaDragSource { [weak self] indexPath in self?.media(at: indexPath) }
     weak var sectionGrid: HomeSectionGridViewController?
-    var heroHeight: CGFloat = 0
+    let stageBackdrop = HomeStageBackdrop()
+    let homeTitle = UILabel()
+    var stageGeometry = HomeStageGeometry(window: .zero)
+    var stageBar: CGFloat = 0
+    var stageTop: CGFloat = 0
+    /// The title the viewer turned the stage to.
+    var stageRest: String?
     private var sideSafeArea = SideSafeAreaWatch()
     lazy var rateFeed = RatingAsksFeed(api: api)
     var asks: [RatingAsk] = []
@@ -135,13 +142,15 @@ final class HomeViewController: CardCollectionViewController {
         topTenTask?.cancel()
     }
 
+    /// White over the stage, which is dark in either appearance; the page's own colour once the rows are under it.
+    override var preferredStatusBarStyle: UIStatusBarStyle { homeTitle.alpha < 0.5 ? .lightContent : .default }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         title = String(localized: "Home", comment: "Navigation title of the Home tab")
         navigationController?.navigationBar.prefersLargeTitles = true
-        navigationItem.largeTitleDisplayMode = .always
         view.backgroundColor = Theme.Color.canvas
-        collectionView.backgroundColor = Theme.Color.canvas
+        installStage()
         collectionView.allowsKeyboardFocus()
         collectionView.dragDelegate = mediaDrag
         pointerRest = PointerRest(on: collectionView, api: api) { [weak self] in self?.playedByTap(at: $0) }
@@ -264,21 +273,13 @@ final class HomeViewController: CardCollectionViewController {
         viewIfLoaded?.window != nil && !(presentedViewController is ClipsViewController)
     }
 
-    /// The hero grows with the window, so a resize or a rotation re-measures it. The pass can run inside a snapshot apply, so the
-    /// hero is reconfigured once it is over rather than reentrantly.
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        let height = Theme.heroHeight(width: collectionView.bounds.width, height: collectionView.bounds.height)
-        guard abs(height - heroHeight) > 0.5 else { return }
-        heroHeight = height
-        Task { @MainActor [weak self] in self?.reconfigureHero() }
+        measureStage()
     }
 
-    private func reconfigureHero() {
-        var snapshot = dataSource.snapshot()
-        guard snapshot.sectionIdentifiers.contains(.hero) else { return }
-        snapshot.reconfigureItems(snapshot.itemIdentifiers(inSection: .hero))
-        dataSource.apply(snapshot, animatingDifferences: false)
+    override func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        stageScrolled()
     }
 
     // MARK: - Snapshot cache
@@ -308,7 +309,7 @@ final class HomeViewController: CardCollectionViewController {
     private func budgetChanged() {
         guard !isShowingSkeleton else { return }
         feed.reapplyLibraryVisibility()
-        rebuildSnapshot(animated: true) { $0 == .tonight || $0 == .nothingFits }
+        rebuildSnapshot(animated: true) { $0 == .stage || $0 == .tonight || $0 == .nothingFits }
         contentUnavailableConfiguration = feed.isEmpty ? Self.emptyHomeConfiguration() : nil
         sectionGrid.map { $0.update(items: feed.arrangement.items(for: $0.bucket)) }
         hasWarmedLead = false
@@ -340,13 +341,13 @@ final class HomeViewController: CardCollectionViewController {
     func rebuildSnapshot(animated: Bool, redraws: ((Item) -> Bool)? = nil) {
         let layout = feed.arrangement
         var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
+        if !feed.stage.pages.isEmpty {
+            snapshot.appendSections([.stage])
+            snapshot.appendItems([.stage], toSection: .stage)
+        }
         if layout.hasContent {
             snapshot.appendSections([.tonight])
             snapshot.appendItems([.tonight], toSection: .tonight)
-        }
-        if let hero = layout.hero {
-            snapshot.appendSections([.hero])
-            snapshot.appendItems([.media(hero.id, .hero)], toSection: .hero)
         }
         if layout.nothingFits {
             snapshot.appendSections([.nothingFits])
@@ -396,6 +397,7 @@ final class HomeViewController: CardCollectionViewController {
             dataSource.apply(snapshot, animatingDifferences: animated && !wasSkeleton)
         }
         refreshSectionGrid()
+        refreshBackdrop()
     }
 
     private func refreshSectionGrid() {
@@ -537,6 +539,8 @@ final class HomeViewController: CardCollectionViewController {
             navigationController?.pushViewController(ShowDetailViewController(api: api, showRatingKey: entry.showRatingKey, initialSeasonKey: entry.initialSeasonKey), animated: true)
         case .week:
             navigationController?.pushViewController(StatisticsViewController(api: api, entry: .homeWeek), animated: true)
+        case .stage:
+            stagedID.map(openDetail(id:))
         case .skeleton, .tonight, .nothingFits, .serverInvite:
             break
         }
@@ -600,21 +604,23 @@ final class HomeViewController: CardCollectionViewController {
             })
         }
         guard case .media(let id, let bucket) = item, let media = feed.item(id: id) else { return nil }
-        return UIContextMenuConfiguration(actionProvider: { [weak self] _ in
-            guard let self else { return nil }
-            return HomeMediaActions.contextMenu(
-                for: media,
-                in: bucket,
-                api: api,
-                navigation: { [weak self] in self?.navigationController },
-                play: { [weak self] item, fromBeginning in self?.play(item, fromBeginning: fromBeginning) },
-                didChange: { [weak self] in self?.loadData() }
-            ).addingNewWindow(for: media)
-        })
+        return UIContextMenuConfiguration(actionProvider: { [weak self] _ in self?.cardMenu(for: media, in: bucket) })
+    }
+
+    func cardMenu(for media: PlexMetadata, in bucket: HomeBucket) -> UIMenu {
+        HomeMediaActions.contextMenu(
+            for: media,
+            in: bucket,
+            api: api,
+            navigation: { [weak self] in self?.navigationController },
+            play: { [weak self] item, fromBeginning in self?.play(item, fromBeginning: fromBeginning) },
+            didChange: { [weak self] in self?.loadData() }
+        ).addingNewWindow(for: media)
     }
 
     func media(at indexPath: IndexPath) -> PlexMetadata? {
         switch dataSource.itemIdentifier(for: indexPath) {
+        case .stage: stagedID.flatMap { feed.item(id: $0) }
         case .media(let id, _): feed.item(id: id)
         case .top(let id): topTenItem(id)
         default: nil

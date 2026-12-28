@@ -196,6 +196,8 @@ package struct PlexMetadata: Decodable, Sendable {
     /// Where `rating` and `audienceRating` come from, as Plex names them (`rottentomatoes://image.rating.ripe`, `imdb://image.rating`).
     package let ratingImage: String?
     package let audienceRatingImage: String?
+    /// The title's logo, square backdrop and colours, from servers that have them.
+    package internal(set) var artKit: TitleArtKit?
 
     package init(
         ratingKey: String?,
@@ -351,6 +353,7 @@ package struct PlexMetadata: Decodable, Sendable {
         case extrasContainer = "Extras"
         case externalGuids = "Guid"
         case ratingImage, audienceRatingImage
+        case Image, UltraBlurColors
     }
 
     /// The server spells ids and counts as numbers on a library listing and as strings on a history row, and one field it
@@ -437,6 +440,7 @@ package struct PlexMetadata: Decodable, Sendable {
             ratingImage: string(.ratingImage),
             audienceRatingImage: string(.audienceRatingImage)
         )
+        artKit = TitleArtKit(from: container, pictures: .Image, colours: .UltraBlurColors)
     }
 }
 
@@ -500,6 +504,7 @@ extension PlexMetadata {
             Marker: nil,
             Related: nil
         )
+        artKit = card.artKit
     }
 
     /// Lifts a `/status/sessions/history/all` row into the metadata shape the poster cells consume.

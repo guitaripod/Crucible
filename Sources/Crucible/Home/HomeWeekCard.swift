@@ -51,7 +51,7 @@ final class HomeWeekContentView: UIView, UIContentView {
     required init?(coder: NSCoder) { fatalError() }
 
     private func setupViews() {
-        cardView.backgroundColor = Theme.Color.surface
+        cardView.backgroundColor = Theme.Color.veil
         cardView.layer.cornerRadius = 20
         cardView.liftsOnHover(cornerRadius: 20)
         cardView.layer.cornerCurve = .continuous
@@ -144,7 +144,7 @@ final class HomeWeekContentView: UIView, UIContentView {
         for (index, view) in bars.enumerated() {
             let bar = model.bars[index]
             barHeights[index].constant = max(Self.minimumBarHeight, (Self.barAreaHeight * CGFloat(bar.ratio)).rounded())
-            view.backgroundColor = bar.isToday ? Theme.Color.accent : Theme.Color.surfaceHigh
+            view.backgroundColor = bar.isToday ? Theme.Color.accent : Theme.Color.labelTertiary.withAlphaComponent(0.45)
         }
 
         accessibilityLabel = model.accessibilityLabel

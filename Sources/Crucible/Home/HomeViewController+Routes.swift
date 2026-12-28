@@ -76,8 +76,8 @@ extension HomeViewController {
     }
 
     func playHighlightedTitle() {
-        guard let media = feed.arrangement.hero ?? feed.arrangement.continueRail.first else { return }
-        play(id: media.id)
+        guard let id = stagedID ?? feed.arrangement.continueRail.first?.id else { return }
+        play(id: id)
     }
 
     /// What Home leads with, as the sidebar offers it: nil until Home has loaded something to play.

@@ -9,7 +9,9 @@ final class TonightTests: XCTestCase {
         continueAfterFailure = false
     }
 
+    /// A failed test stops where it stands, so the screen is turned back here and not at the end of the one that turned it.
     override func tearDown() {
+        XCUIDevice.shared.orientation = .portrait
         if let mock = ProcessInfo.processInfo.environment["CRUCIBLE_PHONE_MOCK"], let url = URL(string: mock + "/mock/env?reset=1") {
             _ = Self.fetch(url)
         }
@@ -88,7 +90,6 @@ final class TonightTests: XCTestCase {
     func testEveryChoiceShowsWholeInBothOrientations() throws {
         let app = try launch(tonight: "halfHour")
         XCTAssertTrue(card(app, "hero", "4012").waitForExistence(timeout: 30))
-        defer { XCUIDevice.shared.orientation = .portrait }
         for (name, orientation) in [("portrait", UIDeviceOrientation.portrait), ("landscape", .landscapeLeft)] {
             XCUIDevice.shared.orientation = orientation
             IOSTest.settle(2)

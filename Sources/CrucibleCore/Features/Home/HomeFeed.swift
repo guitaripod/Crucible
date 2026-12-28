@@ -52,6 +52,8 @@ package final class HomeFeed {
     }
 
     package private(set) var arrangement = HomeArrangement()
+    /// The titles that take turns at the top of Home on iPhone and iPad.
+    package private(set) var stage = HomeStage()
     package private(set) var cachedArt: [String: String] = [:]
     private var fetched = HomeBuckets()
     private var mediaByID: [String: PlexMetadata] = [:]
@@ -123,8 +125,10 @@ package final class HomeFeed {
     /// Applies an already fetched `/hubs` response and saves it as the cold-launch snapshot.
     package func apply(container: PlexMediaContainer, left: [LeftTitle] = []) {
         let visible = setContent(HomeBuckets(hubs: container.Hub).applying(left))
+        let kits = (visible.continueWatching + visible.onDeck + visible.recent).map(\.artKit)
         MidgarLog.info(
-            "Home loaded: cw=\(visible.continueWatching.count) od=\(visible.onDeck.count) ra=\(visible.recent.count)",
+            "Home loaded: cw=\(visible.continueWatching.count) od=\(visible.onDeck.count) ra=\(visible.recent.count) "
+                + "logos=\(kits.count { $0?.logo != nil }) colours=\(kits.count { $0?.light != nil })",
             category: .networking
         )
         environment.saveSnapshot(HomeSnapshot(
@@ -198,6 +202,7 @@ package final class HomeFeed {
             uniquingKeysWith: { _, latest in latest }
         )
         arrangement = HomeArrangement(buckets: visible, rows: Set(HomeLayout.visibleRows()), budget: environment.budget())
+        stage = HomeStage(arrangement: arrangement)
         return visible
     }
 }

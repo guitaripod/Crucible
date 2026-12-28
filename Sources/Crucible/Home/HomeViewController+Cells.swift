@@ -9,10 +9,8 @@ extension HomeViewController {
     // MARK: - Cells
 
     func configureDataSource() {
-        let heroReg = UICollectionView.CellRegistration<UICollectionViewCell, String> { [weak self] cell, _, id in
-            guard let self, let item = feed.item(id: id) else { return }
-            cell.contentConfiguration = heroConfiguration(for: item)
-            cell.accessibilityIdentifier = "home.card.hero.\(id)"
+        let stageReg = UICollectionView.CellRegistration<UICollectionViewCell, Item> { [weak self] cell, _, _ in
+            cell.contentConfiguration = self?.stageConfiguration()
         }
 
         let landscapeReg = UICollectionView.CellRegistration<UICollectionViewCell, String> { [weak self] cell, _, id in
@@ -56,8 +54,9 @@ extension HomeViewController {
             cell.accessibilityIdentifier = "home.week"
         }
 
-        let skeletonReg = UICollectionView.CellRegistration<UICollectionViewCell, Item> { cell, _, _ in
-            cell.contentConfiguration = HomeSkeletonConfiguration()
+        let skeletonReg = UICollectionView.CellRegistration<UICollectionViewCell, Item> { [weak self] cell, _, _ in
+            guard let self else { return }
+            cell.contentConfiguration = HomeSkeletonConfiguration(isUpright: stageGeometry.isUpright, stageHeight: stageRoom)
         }
 
         let tonightReg = UICollectionView.CellRegistration<UICollectionViewCell, Item> { [weak self] cell, _, _ in
@@ -86,8 +85,8 @@ extension HomeViewController {
             switch item {
             case .serverInvite(let invite):
                 return collectionView.dequeueConfiguredReusableCell(using: inviteReg, for: indexPath, item: invite)
-            case .media(let id, .hero):
-                return collectionView.dequeueConfiguredReusableCell(using: heroReg, for: indexPath, item: id)
+            case .stage:
+                return collectionView.dequeueConfiguredReusableCell(using: stageReg, for: indexPath, item: item)
             case .media(let id, .continueWatching):
                 return collectionView.dequeueConfiguredReusableCell(using: landscapeReg, for: indexPath, item: id)
             case .media:
@@ -139,7 +138,7 @@ extension HomeViewController {
                 config.title = RatingAskCopy.rowTitle
                 config.actionTitle = String(localized: "See All")
                 config.onAction = { [weak self] in self?.showAllAsks() }
-            case .skeleton, .tonight, .hero, .nothingFits, .week, .serverInvite:
+            case .skeleton, .stage, .tonight, .nothingFits, .week, .serverInvite:
                 break
             }
             config.onHold = { [weak self] in self?.arrangeRows() }
@@ -149,24 +148,5 @@ extension HomeViewController {
         dataSource.supplementaryViewProvider = { collectionView, _, indexPath in
             collectionView.dequeueConfiguredReusableSupplementary(using: headerReg, for: indexPath)
         }
-    }
-
-    private func heroConfiguration(for item: PlexMetadata) -> HomeHeroConfiguration {
-        let model = feed.heroModel(for: item)
-        var config = HomeHeroConfiguration()
-        let id = model.id
-        config.artwork = model.backdropPath.map { .backdrop($0) } ?? .none
-        config.eyebrow = model.eyebrow
-        config.title = model.title
-        config.subtitle = model.subtitle
-        config.actionTitle = model.actionTitle
-        config.trailingText = model.trailingText
-        config.progress = model.progress
-        config.spokenLabel = model.spokenLabel
-        config.minimumHeight = Theme.heroHeight(width: collectionView.bounds.width, height: collectionView.bounds.height)
-        config.onPrimary = { [weak self] in self?.play(id: id) }
-        config.onPrimaryTouch = { [weak self] in self?.warm(id: id, intent: .poised) }
-        config.onDetails = { [weak self] in self?.openDetail(id: id) }
-        return config
     }
 }

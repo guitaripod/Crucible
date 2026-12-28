@@ -121,12 +121,6 @@ extension Theme {
         section.contentInsets.trailing += spare / 2
     }
 
-    /// The Home hero: its phone height, taller with the width on a large screen, never more than half the screen.
-    static func heroHeight(width: CGFloat, height: CGFloat) -> CGFloat {
-        guard Room(width: width, height: height) != .compact else { return Size.heroCardHeight }
-        return max(Size.heroCardHeight, min(width * 0.36, height * 0.5, 440))
-    }
-
     static let padding: CGFloat = Space.m
     static let spacingSmall: CGFloat = Space.xs
     static let spacingMedium: CGFloat = Space.s

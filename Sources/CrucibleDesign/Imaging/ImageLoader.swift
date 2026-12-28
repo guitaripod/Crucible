@@ -20,6 +20,11 @@ package actor ImageLoader {
         c.totalCostLimit = memoryBudget
         return c
     }()
+    private nonisolated(unsafe) let logos: NSCache<NSString, TitleLogoImage> = {
+        let logos = NSCache<NSString, TitleLogoImage>()
+        logos.totalCostLimit = 24 * 1024 * 1024
+        return logos
+    }()
     private let inFlight = InFlightCoalescer<String, UIImage>()
     private var disk: DiskImageCache?
     private var diskNamespace: String?
@@ -49,10 +54,12 @@ package actor ImageLoader {
 
     package func purgeMemoryCache() {
         cache.removeAllObjects()
+        logos.removeAllObjects()
     }
 
     package func clearCache() {
         cache.removeAllObjects()
+        logos.removeAllObjects()
         disk?.clear()
     }
 
@@ -86,6 +93,34 @@ package actor ImageLoader {
     /// A square mark, as a sidebar draws a library's own picture where it draws a row's symbol.
     package func loadIcon(path: String, width: Int) async -> UIImage? {
         await load(path: path, width: width, height: width, prefix: "i")
+    }
+
+    /// A title's logo, cut to its ink. The server keeps a picture's clear ground only in a PNG.
+    package func loadLogo(path: String) async -> TitleLogoImage? {
+        guard let config = config.withLock({ $0 }) else { return nil }
+        let diskKey = "logo/\(path)"
+        let cacheKey = "\(config.machineIdentifier)/\(diskKey)" as NSString
+        if let known = logos.object(forKey: cacheKey) { return known }
+        let disk = diskCache(namespace: config.machineIdentifier)
+        if let data = await disk.read(key: diskKey), let logo = UIImage(data: data).flatMap(TitleLogoImage.init) {
+            logos.setObject(logo, forKey: cacheKey, cost: logo.cost)
+            return logo
+        }
+        guard let request = imageRequest(config: config, path: path, width: TitleLogo.pixelWidth, height: TitleLogo.pixelHeight, keepsClear: true),
+              let (data, response) = try? await URLSession.shared.data(for: request), (response as? HTTPURLResponse)?.statusCode == 200,
+              let logo = UIImage(data: data).flatMap(TitleLogoImage.init) else {
+            logger.error("Logo request \(path, privacy: .public) returned nothing to draw")
+            return nil
+        }
+        disk.write(data, key: diskKey)
+        logos.setObject(logo, forKey: cacheKey, cost: logo.cost)
+        return logo
+    }
+
+    /// The logo `loadLogo` would answer with, when it is in memory.
+    package nonisolated func cachedLogo(path: String) -> TitleLogoImage? {
+        guard let config = config.withLock({ $0 }) else { return nil }
+        return logos.object(forKey: "\(config.machineIdentifier)/logo/\(path)" as NSString)
     }
 
     /// The picture at `path`, out of focus when the path is marked as one the viewer has covered (`CoveredPicture`).
@@ -164,14 +199,14 @@ package actor ImageLoader {
             ?? Int(image.size.width * image.scale) * Int(image.size.height * image.scale) * 4
     }
 
-    private func imageRequest(config: Config, path: String, width: Int, height: Int) -> URLRequest? {
+    private func imageRequest(config: Config, path: String, width: Int, height: Int, keepsClear: Bool = false) -> URLRequest? {
         let baseString = config.baseURL.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         guard var components = URLComponents(string: baseString + "/photo/:/transcode") else { return nil }
         components.queryItems = [
             URLQueryItem(name: "url", value: path),
             URLQueryItem(name: "width", value: "\(width)"),
             URLQueryItem(name: "height", value: "\(height)"),
-            URLQueryItem(name: "minSize", value: "1"),
+            keepsClear ? URLQueryItem(name: "format", value: "png") : URLQueryItem(name: "minSize", value: "1"),
         ]
         guard let url = components.url else { return nil }
         var request = URLRequest(url: url)

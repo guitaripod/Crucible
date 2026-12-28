@@ -167,6 +167,7 @@ final class TonightChoiceView: UIView, UIContentView {
             var config = FilterChipsView.chipConfiguration(title: choice.title, isSelected: choice == budget)
             config.contentInsets.leading = Theme.Space.xs
             config.contentInsets.trailing = Theme.Space.xs
+            if choice != budget { config.background.backgroundColor = Theme.Color.veil }
             config.titleLineBreakMode = .byTruncatingTail
             chip.configuration = config
             chip.titleLabel?.adjustsFontSizeToFitWidth = true

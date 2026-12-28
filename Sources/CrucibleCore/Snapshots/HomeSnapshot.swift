@@ -22,6 +22,7 @@ package struct HomeCardSnapshot: Codable, Sendable {
     package var art: String? = nil
     package var grandparentArt: String? = nil
     package var librarySectionID: Int? = nil
+    package var artKit: TitleArtKit? = nil
 }
 
 package struct HomeSnapshot: Codable, Sendable {

@@ -7,6 +7,11 @@ package enum Theme {
         package static let surfaceRaised = dynamic(dark: 0x2D2B29, light: 0xEBE8E3)
         package static let surfaceHigh = dynamic(dark: 0x3A3734, light: 0xDCD8D2)
 
+        /// A surface on a page lit by its title, which lets the light through instead of laying a grey over it.
+        package static let veil = UIColor { trait in
+            trait.userInterfaceStyle == .light ? UIColor.white.withAlphaComponent(0.55) : UIColor.white.withAlphaComponent(0.09)
+        }
+
         package static let separator = UIColor { trait in
             trait.userInterfaceStyle == .dark
                 ? UIColor.white.withAlphaComponent(0.09)

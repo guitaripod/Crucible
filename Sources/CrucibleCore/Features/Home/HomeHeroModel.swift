@@ -4,12 +4,21 @@ import Foundation
 package struct HomeHeroModel: Hashable, Sendable {
     package let id: String
     package let backdropPath: String?
+    /// The backdrop for a stage taller than it is wide: the server's own square cut where it has one.
+    package let uprightPath: String?
+    /// The title's own lettering, which stands in for its name.
+    package let logoPath: String?
+    package let light: TitleLight?
+    /// The eyebrow says something the row the title sits in does not ("New Season").
+    package let isNews: Bool
     package let eyebrow: String
     package let title: String
     package let subtitle: String?
     package let metaParts: [String]
     /// The chips under the facts: "4K" for an Ultra HD file, then the content rating.
     package let badges: [String]
+    /// The facts on one short line under a logo: the episode, or the year, kind, length and rating of a film.
+    package let stageFacts: String
     package let actionTitle: String
     package let trailingText: String?
     package let progress: Double?
@@ -21,11 +30,17 @@ package struct HomeHeroModel: Hashable, Sendable {
         let resuming = position > 0
         id = item.id
         backdropPath = Self.backdropPath(for: item, cachedArt: cachedArt)
-        self.eyebrow = continuing ? eyebrow : (HomeFormat.episodeNews(item, now: now)?.eyebrow ?? eyebrow)
+        uprightPath = item.artKit?.square ?? backdropPath
+        logoPath = item.artKit?.logo
+        light = item.artKit?.light
+        let news = continuing ? nil : HomeFormat.episodeNews(item, now: now)?.eyebrow
+        isNews = news != nil
+        self.eyebrow = news ?? eyebrow
         title = HomeFormat.title(for: item)
         subtitle = HomeFormat.heroSubtitle(for: item)
         metaParts = Self.metaParts(for: item, position: position) + [HomeFormat.endsAt(item, position: position, now: now)].compactMap { $0 }
         badges = [Self.isUltraHD(item) ? "4K" : nil, item.contentRating].compactMap { $0 }.filter { !$0.isEmpty }
+        stageFacts = Self.stageFacts(for: item, position: position)
         actionTitle = resuming ? String(localized: "Resume", comment: "Button or menu label that resumes playback from the saved position") : String(localized: "Play", comment: "Button or menu label that starts playback")
         trailingText = HomeFormat.remaining(item, position: position)
             ?? HomeFormat.elapsed(item, position: position)
@@ -80,6 +95,23 @@ package struct HomeHeroModel: Hashable, Sendable {
             parts = [year, time]
         }
         return parts.compactMap { $0 }.filter { !$0.isEmpty }
+    }
+
+    private static func stageFacts(for item: PlexMetadata, position: Double) -> String {
+        let year = item.year.map(String.init)
+        let length = position > 0 ? nil : HomeFormat.runtime(item.durationSecs)
+        let parts: [String?]
+        switch item.mediaType {
+        case "episode":
+            parts = [HomeFormat.episodeLine(season: item.parentIndex, episode: item.index, tail: nil), item.visibleTitle, length]
+        case "season":
+            parts = [item.title, year]
+        case "show":
+            parts = [year, item.Genre?.first?.tag, item.contentRating]
+        default:
+            parts = [year, item.Genre?.first?.tag, length, item.contentRating, isUltraHD(item) ? "4K" : nil]
+        }
+        return parts.compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     private static func timePhrase(for item: PlexMetadata, position: Double) -> String? {

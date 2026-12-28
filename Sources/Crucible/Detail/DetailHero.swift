@@ -387,17 +387,7 @@ final class DetailNavigationChrome {
     private func applyAppearance(collapsed: Bool) {
         guard collapsed != isCollapsed else { return }
         isCollapsed = collapsed
-        if #available(iOS 26.0, tvOS 26.0, *) { return }
-        let appearance = UINavigationBarAppearance()
-        if collapsed {
-            appearance.configureWithDefaultBackground()
-        } else {
-            appearance.configureWithTransparentBackground()
-        }
-        navigationItem?.standardAppearance = appearance
-        navigationItem?.scrollEdgeAppearance = appearance
-        navigationItem?.compactAppearance = appearance
-        navigationItem?.compactScrollEdgeAppearance = appearance
+        navigationItem?.showsBarMaterial(collapsed)
     }
 }
 

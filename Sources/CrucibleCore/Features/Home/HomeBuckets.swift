@@ -70,6 +70,7 @@ package struct HomeBuckets: Sendable {
             var card = item.homeCard(bucket: bucket)
             card.art = item.art
             card.grandparentArt = item.grandparentArt
+            card.artKit = item.artKit
             return card
         }
         let cap = Self.snapshotCardCap
