@@ -119,6 +119,7 @@ enum ClosedNewsCheck {
         let watcher = LibraryNewsWatcher(notifications: notifications)
         Task { @MainActor in
             await watcher.check(post: true)
+            rememberWhatWasAnnounced()
             guard notifications.hasPosted else {
                 progress.isFinished = true
                 return
@@ -129,6 +130,12 @@ enum ClosedNewsCheck {
         loop.run { progress.isFinished }
         notifications.close()
         return 0
+    }
+
+    /// Writes what was announced to disk before the wait for a click. This process ends without the app's own way out,
+    /// which is what saves settings, so every later check would announce the same titles again.
+    private static func rememberWhatWasAnnounced() {
+        UserDefaults.standard.synchronize()
     }
 
     /// Hands the link to Crucible when it started meanwhile, or starts it on the link.
