@@ -17,6 +17,23 @@ struct DemoLibraryTests {
         }
     }
 
+    /// A few titles have no logo on purpose, as on a real server, so Home shows its lettering in type too.
+    @Test func homesStageHasColoursForEveryTitleAndLogosForMost() async throws {
+        try await withDemo { demo in
+            let hubs = try #require(try await demo.api.requestContainer(.hubs()).Hub)
+            let titles = hubs.compactMap(\.Metadata).joined().filter { $0.id != demo.endpoint.fightNight }
+            let logos = titles.filter { $0.artKit?.logo != nil }
+            #expect(logos.count * 2 > titles.count)
+            for title in titles {
+                #expect(title.artKit?.light != nil, "\(title.title)")
+            }
+            for title in logos {
+                let (image, response) = try await demo.get(try #require(title.artKit?.logo))
+                #expect(response.statusCode == 200 && image.starts(with: [0x89, 0x50, 0x4E, 0x47]), "\(title.title)")
+            }
+        }
+    }
+
     @Test func theSportsLibraryHoldsTheFightNightWithItsCard() async throws {
         try await withDemo { demo in
             let key = try #require(demo.endpoint.fightNight)

@@ -201,7 +201,7 @@ struct DemoRouter: Sendable {
     }
 
     private func metadataResponse(_ parts: [String], _ request: DemoRequest) async -> DemoResponse {
-        if parts.count >= 4, parts[3] == "thumb" || parts[3] == "art", request.method == "GET" || request.isHead {
+        if parts.count >= 4, ["thumb", "art", "clearLogo"].contains(parts[3]), request.method == "GET" || request.isHead {
             return await imageResponse(path: request.path)
         }
         if parts.count == 4, parts[3] == "subtitles" {
@@ -273,7 +273,7 @@ struct DemoRouter: Sendable {
 
     func imageResponse(path: String) async -> DemoResponse {
         guard let name = await library.imageFileName(forPath: path) else { return .notFound() }
-        var response = DemoFiles.respond(assets.image(name), contentType: "image/jpeg", request: nil)
+        var response = DemoFiles.respond(assets.image(name), contentType: name.hasSuffix(".png") ? "image/png" : "image/jpeg", request: nil)
         response.headers["Cache-Control"] = Self.imageCacheControl
         return response
     }

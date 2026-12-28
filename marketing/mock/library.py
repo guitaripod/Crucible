@@ -1,4 +1,5 @@
 import datetime
+import json
 import hashlib
 import os
 import random
@@ -375,6 +376,11 @@ def clip_markers(markers):
     return out
 
 
+def has_logo(key):
+    """Most titles have a logo and some never got one, so screens are seen both ways."""
+    return int(key) % 7 != 5
+
+
 class Library:
     def __init__(self, now=None):
         self.now = int(now or time.time())
@@ -402,6 +408,23 @@ class Library:
         self._build_fight_night()
         if os.environ.get("MOCK_DUPLICATES") == "1":
             self._build_duplicate()
+        if os.environ.get("MOCK_PLAIN_ART") != "1":
+            self._dress()
+
+    def _dress(self):
+        """Gives every title the logo and colours a Plex server of 2025 and later sends, a season's and an episode's being
+        their show's. MOCK_PLAIN_ART=1 leaves them out, as an older server does."""
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "title-light.json")
+        with open(path) as handle:
+            colours = json.load(handle)
+        for item in self.items.values():
+            owner = item.get("_show") or item["ratingKey"]
+            if owner not in colours:
+                continue
+            item["UltraBlurColors"] = colours[owner]
+            item["Image"] = [{"alt": item["title"], "type": "coverPoster", "url": item.get("thumb", "")}]
+            if has_logo(owner):
+                item["Image"].append({"alt": item["title"], "type": "clearLogo", "url": self._poster(owner, "clearLogo")})
 
     def _rk(self, kind):
         v = self._next[kind]

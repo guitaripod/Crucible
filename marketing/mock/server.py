@@ -564,12 +564,14 @@ def search_hubs(query):
 
 def resolve_image(path):
     path = unquote(urlparse(path).path)
-    m = re.match(r"^/library/metadata/(\d+)/(thumb|art)(?:/\d+)?$", path)
+    m = re.match(r"^/library/metadata/(\d+)/(thumb|art|clearLogo)(?:/\d+)?$", path)
     if m:
         rk, kind = m.groups()
         it = LIB.items.get(rk)
         if not it:
             return None
+        if kind == "clearLogo":
+            return os.path.join(ASSETS, f"logo_{rk}.png")
         if it.get("_own_art"):
             return it["_own_art"]
         if kind == "art":
@@ -646,6 +648,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.wfile.write(body[start:end + 1])
             except (BrokenPipeError, ConnectionResetError):
                 pass
+
+    def send_picture(self, path):
+        return self.send_file(path, "image/png" if (path or "").endswith(".png") else "image/jpeg")
 
     def send_file(self, path, content_type, ranged=False):
         if not path or not os.path.isfile(path):
@@ -1113,12 +1118,12 @@ class Handler(BaseHTTPRequestHandler):
                     payload = container(size=1, Metadata=[LIB.render(it, full=True)])
             return self.send_json(payload)
 
-        m = re.match(r"^/library/metadata/\d+/(thumb|art)(?:/\d+)?$", p) or re.match(r"^/actors/[a-z0-9-]+\.jpg$", p)
+        m = re.match(r"^/library/metadata/\d+/(thumb|art|clearLogo)(?:/\d+)?$", p) or re.match(r"^/actors/[a-z0-9-]+\.jpg$", p)
         if m:
-            return self.send_file(resolve_image(p), "image/jpeg")
+            return self.send_picture(resolve_image(p))
 
         if p == "/photo/:/transcode":
-            return self.send_file(resolve_image(one("url", "")), "image/jpeg")
+            return self.send_picture(resolve_image(one("url", "")))
 
         if re.match(r"^/library/parts/\d+/\d+/file\.\w+$", p):
             if FLAGS["fail_parts"]:

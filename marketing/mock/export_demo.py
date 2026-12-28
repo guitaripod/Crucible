@@ -6,8 +6,8 @@ Writes Sources/CrucibleDemo/Data (override with --out):
     library.json         the catalogue: movies, shows, seasons, episodes, cast, watch state as time offsets, and a
                          Sports library holding the fight night of fightnight.py
     cards.json           the fight card the demo's stand-in Crucible Server answers for the fight night, by rating key
-    images/              posters (<= 400x600), backdrops (<= 1280x720), episode stills (<= 480x270), cast avatars (<= 200x200)
-                         and the fight night's fighters as they are
+    images/              posters (<= 400x600), backdrops (<= 1280x720), episode stills (<= 480x270), cast avatars (<= 200x200),
+                         the titles' logos (<= 640x260) and the fight night's fighters as they are
     video/clip.mp4       one short H.264/AAC clip, served as the direct-play part of every title
     video/hls/           the same clip cut into 2 second fMP4 segments, served as the transcode of every title
 
@@ -48,6 +48,8 @@ EXTRA_WATCHED_DOCUMENTARIES = {"The Last Lighthouse": 21 * 86400}
 
 POSTER_BOX, BACKDROP_BOX, STILL_BOX, AVATAR_BOX = (400, 600), (1280, 720), (480, 270), (200, 200)
 POSTER_QUALITY, BACKDROP_QUALITY, STILL_QUALITY, AVATAR_QUALITY = 72, 62, 68, 74
+
+LOGO_BOX, LOGO_COLOURS = (640, 260), 32
 
 TIME_FIELDS = {"addedAt": "addedAgo", "updatedAt": "updatedAgo", "lastViewedAt": "lastViewedAgo"}
 INTERNAL_FIELDS = {"_style", "_genres", "_directors", "_writers", "_cast", "_kind", "_seasons", "_end", "_episodes", "_show",
@@ -159,6 +161,24 @@ def shrink(source, target, box, quality):
         image.save(target, "JPEG", quality=quality, optimize=True, progressive=True)
 
 
+def shrink_logo(source, target):
+    """A title's logo cut to its ink, small, and in as many colours as lettering needs."""
+    with Image.open(source) as image:
+        image = image.convert("RGBA")
+        image = image.crop(image.getbbox())
+        image.thumbnail(LOGO_BOX, Image.LANCZOS)
+        image.quantize(LOGO_COLOURS, method=Image.Quantize.FASTOCTREE).save(target, "PNG", optimize=True)
+
+
+def export_logos(names, images):
+    """The logos of the titles that have one, which is what `Library._dress` tells the app."""
+    logos = [name.replace("backdrop_", "logo_").replace(".jpg", ".png") for name in names if name.startswith("backdrop_")]
+    drawn = [name for name in logos if os.path.isfile(os.path.join(ASSETS, name))]
+    for name in drawn:
+        shrink_logo(os.path.join(ASSETS, name), os.path.join(images, name))
+    return len(drawn)
+
+
 def forget_exported(images, prefixes):
     """Removes the artwork an earlier export wrote and leaves what it did not, such as Live TV's channel logos."""
     for name in os.listdir(images):
@@ -171,7 +191,7 @@ def export_images(lib, out):
     os.makedirs(images, exist_ok=True)
     rules = {"poster_": (POSTER_BOX, POSTER_QUALITY), "backdrop_": (BACKDROP_BOX, BACKDROP_QUALITY),
              "still_": (STILL_BOX, STILL_QUALITY), "actor_": (AVATAR_BOX, AVATAR_QUALITY)}
-    forget_exported(images, tuple(rules) + (FIGHTER_PREFIX,))
+    forget_exported(images, tuple(rules) + ("logo_", FIGHTER_PREFIX))
     names = artwork_names(lib)
     for remote in library.REMOTE_TITLES:
         source = os.path.join(ASSETS, f"remote_{remote['tmdb']}.jpg")
@@ -184,7 +204,7 @@ def export_images(lib, out):
             sys.exit(f"missing artwork {source}; run python3 art.py")
         box, quality = next(rule for prefix, rule in rules.items() if name.startswith(prefix))
         shrink(source, os.path.join(images, name), box, quality)
-    return len(names) + len(library.REMOTE_TITLES) + export_fight_night_images(images)
+    return len(names) + len(library.REMOTE_TITLES) + export_logos(names, images) + export_fight_night_images(images)
 
 
 def export_fight_night_images(images):

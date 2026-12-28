@@ -1,0 +1,260 @@
+{
+ "1001": {
+  "bottomLeft": "212b25",
+  "bottomRight": "55573e",
+  "topLeft": "0d2e34",
+  "topRight": "253e3a"
+ },
+ "1002": {
+  "bottomLeft": "150330",
+  "bottomRight": "201236",
+  "topLeft": "381f5c",
+  "topRight": "492863"
+ },
+ "1003": {
+  "bottomLeft": "072436",
+  "bottomRight": "246880",
+  "topLeft": "062643",
+  "topRight": "103856"
+ },
+ "1004": {
+  "bottomLeft": "2f293e",
+  "bottomRight": "645a72",
+  "topLeft": "141f59",
+  "topRight": "363b6f"
+ },
+ "1005": {
+  "bottomLeft": "1a2724",
+  "bottomRight": "3d5346",
+  "topLeft": "0e3d41",
+  "topRight": "174b4c"
+ },
+ "1006": {
+  "bottomLeft": "1a2631",
+  "bottomRight": "333f4a",
+  "topLeft": "122e4c",
+  "topRight": "1a3756"
+ },
+ "1007": {
+  "bottomLeft": "300c33",
+  "bottomRight": "7a2170",
+  "topLeft": "210741",
+  "topRight": "2d0b4b"
+ },
+ "1008": {
+  "bottomLeft": "431a23",
+  "bottomRight": "7f4839",
+  "topLeft": "3c1244",
+  "topRight": "511d4b"
+ },
+ "1009": {
+  "bottomLeft": "092638",
+  "bottomRight": "1e5e76",
+  "topLeft": "002140",
+  "topRight": "052b4d"
+ },
+ "1010": {
+  "bottomLeft": "23202f",
+  "bottomRight": "463a43",
+  "topLeft": "1c2559",
+  "topRight": "4c4c74"
+ },
+ "1011": {
+  "bottomLeft": "441c01",
+  "bottomRight": "854c0a",
+  "topLeft": "3a1100",
+  "topRight": "511c02"
+ },
+ "1012": {
+  "bottomLeft": "122115",
+  "bottomRight": "2f462c",
+  "topLeft": "0b3122",
+  "topRight": "163d2a"
+ },
+ "1013": {
+  "bottomLeft": "261810",
+  "bottomRight": "452e20",
+  "topLeft": "3b1f16",
+  "topRight": "49291e"
+ },
+ "1014": {
+  "bottomLeft": "25160e",
+  "bottomRight": "563624",
+  "topLeft": "2f1a12",
+  "topRight": "331f16"
+ },
+ "1015": {
+  "bottomLeft": "1a2924",
+  "bottomRight": "394e42",
+  "topLeft": "0d3b3f",
+  "topRight": "164446"
+ },
+ "1016": {
+  "bottomLeft": "221122",
+  "bottomRight": "381b2b",
+  "topLeft": "37163b",
+  "topRight": "3d183d"
+ },
+ "1017": {
+  "bottomLeft": "211e31",
+  "bottomRight": "453b47",
+  "topLeft": "111d55",
+  "topRight": "242d68"
+ },
+ "1018": {
+  "bottomLeft": "221120",
+  "bottomRight": "361b2a",
+  "topLeft": "36153a",
+  "topRight": "482040"
+ },
+ "1019": {
+  "bottomLeft": "371f0f",
+  "bottomRight": "674224",
+  "topLeft": "52220c",
+  "topRight": "603218"
+ },
+ "1020": {
+  "bottomLeft": "301903",
+  "bottomRight": "381f04",
+  "topLeft": "361602",
+  "topRight": "3a1501"
+ },
+ "1021": {
+  "bottomLeft": "231021",
+  "bottomRight": "361b2c",
+  "topLeft": "34133a",
+  "topRight": "3e1d3d"
+ },
+ "1022": {
+  "bottomLeft": "1a242e",
+  "bottomRight": "33404c",
+  "topLeft": "17324e",
+  "topRight": "1e3b5a"
+ },
+ "1023": {
+  "bottomLeft": "1f0a29",
+  "bottomRight": "2a0d32",
+  "topLeft": "200838",
+  "topRight": "260b3e"
+ },
+ "1024": {
+  "bottomLeft": "1b2722",
+  "bottomRight": "334437",
+  "topLeft": "1f4544",
+  "topRight": "215553"
+ },
+ "1025": {
+  "bottomLeft": "092638",
+  "bottomRight": "1e5e76",
+  "topLeft": "002140",
+  "topRight": "052b4d"
+ },
+ "1026": {
+  "bottomLeft": "532710",
+  "bottomRight": "8e6433",
+  "topLeft": "52200b",
+  "topRight": "652d12"
+ },
+ "1027": {
+  "bottomLeft": "282715",
+  "bottomRight": "4f4b2a",
+  "topLeft": "2a2e12",
+  "topRight": "343717"
+ },
+ "1028": {
+  "bottomLeft": "090b2a",
+  "bottomRight": "13183e",
+  "topLeft": "2b3574",
+  "topRight": "383a61"
+ },
+ "1029": {
+  "bottomLeft": "1c2733",
+  "bottomRight": "32404e",
+  "topLeft": "132f4c",
+  "topRight": "1d3a5a"
+ },
+ "1030": {
+  "bottomLeft": "1d2723",
+  "bottomRight": "606547",
+  "topLeft": "163236",
+  "topRight": "2a4742"
+ },
+ "1031": {
+  "bottomLeft": "08283b",
+  "bottomRight": "286f85",
+  "topLeft": "001b38",
+  "topRight": "062b4c"
+ },
+ "1032": {
+  "bottomLeft": "132016",
+  "bottomRight": "203222",
+  "topLeft": "122c1f",
+  "topRight": "153424"
+ },
+ "1033": {
+  "bottomLeft": "262614",
+  "bottomRight": "484429",
+  "topLeft": "2a2d12",
+  "topRight": "3a3c1c"
+ },
+ "1034": {
+  "bottomLeft": "0d261b",
+  "bottomRight": "112216",
+  "topLeft": "143323",
+  "topRight": "1c3f2c"
+ },
+ "2001": {
+  "bottomLeft": "1b2724",
+  "bottomRight": "556046",
+  "topLeft": "0f2e35",
+  "topRight": "173a3e"
+ },
+ "2002": {
+  "bottomLeft": "19242f",
+  "bottomRight": "3a4855",
+  "topLeft": "122c47",
+  "topRight": "1e3a59"
+ },
+ "2003": {
+  "bottomLeft": "090b2a",
+  "bottomRight": "13183e",
+  "topLeft": "2b3574",
+  "topRight": "383a61"
+ },
+ "2004": {
+  "bottomLeft": "0e251a",
+  "bottomRight": "122116",
+  "topLeft": "113021",
+  "topRight": "1a3d2a"
+ },
+ "2005": {
+  "bottomLeft": "26141e",
+  "bottomRight": "48282b",
+  "topLeft": "3e1741",
+  "topRight": "461e46"
+ },
+ "2006": {
+  "bottomLeft": "532710",
+  "bottomRight": "8e6433",
+  "topLeft": "52200b",
+  "topRight": "652d12"
+ },
+ "2007": {
+  "bottomLeft": "221120",
+  "bottomRight": "361b2a",
+  "topLeft": "36153a",
+  "topRight": "482040"
+ },
+ "2008": {
+  "bottomLeft": "182824",
+  "bottomRight": "384f43",
+  "topLeft": "073c41",
+  "topRight": "15494a"
+ },
+ "2009": {
+  "bottomLeft": "1f0a29",
+  "bottomRight": "2a0d32",
+  "topLeft": "200838",
+  "topRight": "260b3e"
+ }
+}

@@ -156,10 +156,12 @@ extension DemoLibrary {
             return "fanart_r\(parts[2])"
         }
         guard parts.count >= 4, parts[0] == "library", parts[1] == "metadata", let item = items[parts[2]] else { return nil }
+        let owner = item.kind == .season || item.kind == .episode ? (item.show ?? item.ratingKey) : item.ratingKey
         switch parts[3] {
         case "art":
-            let owner = item.kind == .season || item.kind == .episode ? (item.show ?? item.ratingKey) : item.ratingKey
             return "backdrop_\(owner).jpg"
+        case "clearLogo":
+            return "logo_\(owner).png"
         case "thumb":
             return item.kind == .episode ? "still_\(item.ratingKey).jpg" : "poster_\(item.ratingKey).jpg"
         default:
