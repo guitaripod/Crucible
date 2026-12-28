@@ -12,7 +12,11 @@ extension PlayerScreen {
             let output = await AudioOutput.prepare(setting)
             guard let self else { return }
             self.player?.outputChannels = output.channels
-            guard output.spdif != self.spdifCodecs else { return }
+            self.soundLift.isRoom = output.isRoom
+            guard output.spdif != self.spdifCodecs else {
+                if self.stream != nil { self.followQuietSound() }
+                return
+            }
             self.spdifCodecs = output.spdif
             if self.stream != nil { self.applyAudioFilters() }
         }

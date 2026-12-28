@@ -16,9 +16,11 @@ enum {
     KILN_VIDEO_ENDED = 1 << 3,
     KILN_VIDEO_FAILED = 1 << 4,
     KILN_VIDEO_SEEKED = 1 << 5,
+    KILN_VIDEO_LOUDNESS = 1 << 6,
 };
 
-/** What the player reports, refreshed by `kiln_video_poll`. Times are seconds; `end_reason` is mpv's (0 eof, 2 stop, 4 error). */
+/** What the player reports, refreshed by `kiln_video_poll`. Times are seconds; `end_reason` is mpv's (0 eof, 2 stop, 4 error).
+ * The loudness, in LUFS over the last 0.4 and 3 seconds, is what `kiln_video_request_loudness` last brought. */
 typedef struct {
     double position;
     double duration;
@@ -30,6 +32,8 @@ typedef struct {
     int width;
     int height;
     int end_reason;
+    double loudness_momentary;
+    double loudness_short_term;
     char hwdec[32];
     char error[256];
 } kiln_video_state;
@@ -61,6 +65,9 @@ int kiln_video_set_property(kiln_video *video, const char *name, const char *val
  * before them. A property mpv refuses is reported on stderr. */
 void kiln_video_set_property_async(kiln_video *video, const char *name, const char *value);
 void kiln_video_command_async(kiln_video *video, const char **arguments);
+/** Asks for the loudness the filter labelled `loudness` last measured, without waiting for mpv; `kiln_video_poll` reports
+ * the answer as KILN_VIDEO_LOUDNESS, or nothing when no such filter has measured yet. */
+void kiln_video_request_loudness(kiln_video *video);
 /** Reads an mpv property as text into `value` (`size` bytes); false when mpv has no such property now. */
 bool kiln_video_get_property(kiln_video *video, const char *name, char *value, size_t size);
 /** The mpv demuxer cache's end and the last timestamp it demuxed, in seconds on the stream's clock; false when mpv has

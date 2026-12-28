@@ -110,6 +110,7 @@ final class PlayerScreen: View {
     var stills: ScrubStillLoader?
     /// The codecs mpv passes through to the receiver, from the sound output as it was checked when the player opened.
     var spdifCodecs: [String] = []
+    let soundLift = SoundLift()
     /// Direct play failed on this file, so every stream from now on is converted by the server.
     var convertsAfterFailure = false
     var failurePolicy = PlaybackFailurePolicy()

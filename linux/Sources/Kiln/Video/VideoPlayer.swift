@@ -216,7 +216,7 @@ public final class VideoPlayer {
 
     /// The loudest the volume goes, in percent: 100 plays the file as it is, more amplifies it. mpv applies its own volume
     /// after the audio filters, where nothing holds the peaks it lifts past full scale, so mpv's stops at 100% and the rest
-    /// is a gain in the filters ahead of a limiter (`boostFilters`).
+    /// is a gain in the filters ahead of a limiter (`gainFilters`).
     public var maximumVolume: Double = 100 {
         didSet {
             guard maximumVolume != oldValue else { return }
@@ -242,7 +242,7 @@ public final class VideoPlayer {
     }
 
     /// Whether the sound runs through any filter, so it has to be decoded here rather than passed through to a receiver.
-    public var filtersSound: Bool { !audioFilters.isEmpty || maximumVolume > 100 || audioMeter }
+    public var filtersSound: Bool { !audioFilters.isEmpty || maximumVolume > 100 || lift != nil || audioMeter }
 
     /// Whether the master bus's level is metered, which the sound has to be decoded for: a bitstream that reaches the
     /// receiver untouched runs through no filter, so a player that passes this file through would rather leave the meter
@@ -273,13 +273,44 @@ public final class VideoPlayer {
 
     /// The volume asked for, in percent, which `state` reports: mpv plays up to 100% of it, the boost's gain the rest.
     private var volume: Double = 100
-    /// The `af` list mpv was last given and the boost's gain in it. mpv rebuilds every filter from this list at a seek, a
-    /// track change or a new file.
+    /// What the filters amplify by: Volume Boost's factor, and the lift of a quiet title in decibels, nil while none runs.
+    private struct Gains: Equatable {
+        var boost: Double = 1
+        var lift: Double?
+    }
+
+    /// The `af` list mpv was last given and the gains in it. mpv rebuilds every filter from this list at a seek, a track
+    /// change or a new file.
     private var writtenFilters: String?
-    private var writtenGain: Double = 1
-    /// The boost's gain in the running filter: the written list's, or a newer one the volume moved it to since.
-    private var runningGain: Double = 1
+    private var writtenGains = Gains()
+    /// The gains in the running filters: the written list's, or newer ones they were moved to since.
+    private var runningGains = Gains()
     private var restToken = 0
+
+    /// How far a quiet title is lifted past full volume, in decibels, ahead of the limiter; nil runs neither the lift nor the
+    /// loudness measurement it is decided from. A new lift of a running title glides in over a few hundredths of a second.
+    public var lift: Double? {
+        didSet {
+            guard lift != oldValue else { return }
+            guard let lift, oldValue != nil, writtenGains.lift != nil else {
+                applyAudioFilters()
+                return
+            }
+            runningGains.lift = lift
+            commandLater(["af-command", "lift", "volume", Self.liftExpression(lift)])
+        }
+    }
+
+    /// The loudness of what plays, in LUFS, over the last 0.4 and the last 3 seconds, before Volume Boost and the lift.
+    /// Reported once for each `requestLoudness()`.
+    public var onLoudness: ((_ momentary: Double, _ shortTerm: Double) -> Void)?
+
+    /// Asks mpv how loud the title plays now, without waiting for the answer. Nothing comes while no lift runs, or while
+    /// playback stands still.
+    public func requestLoudness() {
+        guard lift != nil, !state.isPaused, !state.isBuffering, !state.isSeeking else { return }
+        kiln_video_request_loudness(handle)
+    }
 
     /// Sets the volume without waiting for mpv, so a slider dragged or a wheel turned past 100% never holds up the
     /// pictures this thread draws.
@@ -298,13 +329,13 @@ public final class VideoPlayer {
     /// rebuild of the filters at every step of a drag. mpv forgets such a change when it rebuilds the filters from the
     /// list, so the list catches up once the volume rests half a second, and before anything that rebuilds them sooner.
     private func applyAudioFilters() {
-        guard maximumVolume > 100, filterList(gain: writtenGain) == writtenFilters else {
+        guard maximumVolume > 100, writtenGains.lift != nil || lift == nil, filterList(writtenGains) == writtenFilters else {
             writeFilters()
             return
         }
         let gain = Self.boostGain(volume: volume)
-        guard gain != runningGain else { return }
-        runningGain = gain
+        guard gain != runningGains.boost else { return }
+        runningGains.boost = gain
         commandLater(["af-command", "boost", "volume", Self.gainText(gain)])
         restToken += 1
         let token = restToken
@@ -316,30 +347,30 @@ public final class VideoPlayer {
         }
     }
 
-    /// Hands mpv the whole list for the volume now. mpv rebuilds only the filters whose settings changed, and the gain holds
-    /// no samples, so a new gain in the list takes over without a gap.
+    /// Hands mpv the whole list for the volume and the lift now. mpv rebuilds only the filters whose settings changed, and
+    /// the gains hold no samples, so a new gain in the list takes over without a gap.
     private func writeFilters() {
-        let gain = Self.boostGain(volume: volume)
-        let list = filterList(gain: gain)
+        let gains = Gains(boost: Self.boostGain(volume: volume), lift: lift)
+        let list = filterList(gains)
         if list != writtenFilters {
             writtenFilters = list
-            writtenGain = gain
+            writtenGains = gains
             setLater("af", list)
-        } else if maximumVolume > 100, gain != runningGain {
-            commandLater(["af-command", "boost", "volume", Self.gainText(gain)])
+        } else if maximumVolume > 100, gains.boost != runningGains.boost {
+            commandLater(["af-command", "boost", "volume", Self.gainText(gains.boost)])
         }
-        runningGain = gain
+        runningGains = gains
     }
 
-    /// Sends the running gain into the list ahead of a request that may rebuild the filters from it. The list goes without
+    /// Sends the running gains into the list ahead of a request that may rebuild the filters from it. The list goes without
     /// waiting, like every change of the filters, so mpv applies them in the order they were made.
     private func writeFiltersIfAhead() {
-        if runningGain != writtenGain { writeFilters() }
+        if runningGains != writtenGains { writeFilters() }
     }
 
-    private func filterList(gain: Double) -> String {
+    private func filterList(_ gains: Gains) -> String {
         var filters = audioFilters
-        if maximumVolume > 100 { filters += Self.boostFilters(gain: gain, outputChannels: outputChannels) }
+        filters += Self.gainFilters(boost: maximumVolume > 100 ? gains.boost : nil, lift: gains.lift, outputChannels: outputChannels)
         if audioMeter { filters.append(Self.meterFilter) }
         return filters.joined(separator: ",")
     }
@@ -355,18 +386,33 @@ public final class VideoPlayer {
 
     nonisolated static func gainText(_ gain: Double) -> String { String(format: "%.4f", gain) }
 
-    /// Volume Boost's filters: a stereo or mono output's downmix, the gain, the meter that shows what the gain asked for,
-    /// then a lookahead limiter holding the peaks at -1 dBFS with a release that adapts to dense passages, where clipping
-    /// would flatten the voices and leave their echo as loud as they are.
-    nonisolated static func boostFilters(gain: Double, outputChannels: Int?) -> [String] {
+    /// The filters that amplify, none when neither Volume Boost nor the lift runs: a stereo or mono output's downmix, the
+    /// loudness measurement the lift is decided from, the gains, the meter that shows what they asked for, then a lookahead
+    /// limiter holding the peaks at -1 dBFS with a release that adapts to dense passages, where clipping would flatten the
+    /// voices and leave their echo as loud as they are.
+    nonisolated static func gainFilters(boost: Double?, lift: Double?, outputChannels: Int?) -> [String] {
+        guard boost != nil || lift != nil else { return [] }
         var filters: [String] = []
         if let outputChannels, (1...2).contains(outputChannels) {
             filters.append("@downmix:lavfi=[aformat=channel_layouts=\(outputChannels == 1 ? "mono" : "mono|stereo")]")
         }
-        filters.append("@boost:lavfi=[volume=\(gainText(gain))]")
+        if lift != nil { filters.append("@loudness:lavfi=[ebur128=metadata=1:framelog=quiet:dualmono=1,asetnsamples=n=\(liftBlock):p=0]") }
+        if let boost { filters.append("@boost:lavfi=[volume=\(gainText(boost))]") }
+        if let lift { filters.append("@lift:lavfi=[volume='\(liftExpression(lift))':eval=frame]") }
         filters.append("@demand:lavfi=[\(meterGraph)]")
         filters.append("@limiter:lavfi=[alimiter=limit=\(limiterCeiling):attack=5:release=150:asc=1:level=0]")
         return filters
+    }
+
+    /// The samples the lift's gain holds for before it moves on: 2.7 ms at 48 kHz. The loudness measurement, which hands on
+    /// a tenth of a second at a time, cuts the sound into them, so the gain's own filter holds no samples.
+    nonisolated private static let liftBlock = 128
+
+    /// The lift's gain for ffmpeg's `volume` filter, evaluated for every block: at once when the filter starts, and from the
+    /// gain it had when it was moved, a tenth of the way per block, so no step is heard.
+    nonisolated static func liftExpression(_ decibels: Double) -> String {
+        let gain = gainText(pow(10, decibels / 20))
+        return "if(isnan(volume),\(gain),volume+(\(gain)-volume)*0.1)"
     }
 
     /// The meter that reads the master bus after everything the sound ran through, so a meter shows the level the output
@@ -490,6 +536,9 @@ public final class VideoPlayer {
                     onStateChange?(next)
                 }
             }
+        }
+        if happened & UInt32(KILN_VIDEO_LOUDNESS) != 0, raw.loudness_momentary.isFinite, raw.loudness_short_term.isFinite {
+            onLoudness?(raw.loudness_momentary, raw.loudness_short_term)
         }
         if happened & UInt32(KILN_VIDEO_LOADED) != 0 { onEvent?(.loaded) }
         if happened & UInt32(KILN_VIDEO_SEEKED) != 0 {

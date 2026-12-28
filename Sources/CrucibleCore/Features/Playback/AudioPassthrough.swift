@@ -43,6 +43,12 @@ package struct PipeWireSink: Equatable, Sendable {
         self.channels = channels
     }
 
+    /// Whether the sink is a television's or a receiver's, which PipeWire names after its HDMI or DisplayPort output.
+    package var isRoom: Bool {
+        let name = name.lowercased()
+        return name.contains("hdmi") || name.contains("displayport")
+    }
+
     /// The default audio sink in `pw-dump`'s JSON: the node the default metadata names, with its `iec958Codecs` and its
     /// `audio.channels`.
     package static func defaultSink(inDump data: Data) -> PipeWireSink? {

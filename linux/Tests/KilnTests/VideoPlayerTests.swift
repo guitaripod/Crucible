@@ -65,6 +65,70 @@ struct VideoPlayerTests {
         #expect(peak(pass: 1, second: 1) > Float(VideoPlayer.limiterCeiling) - 0.05)
     }
 
+    /// The lift of a quiet title runs ahead of the limiter: a quiet passage comes out louder by just the lift from its first
+    /// samples on, a loud one is held at the ceiling, and a seek, which rebuilds the filters, keeps the lift.
+    @MainActor @Test func theLiftAmplifiesAheadOfTheLimiterAndSurvivesASeek() throws {
+        let check = try PCMCheck()
+        try FloatWAV.write([FloatWAV.tone(amplitudes: [0.05, 0.5]), FloatWAV.tone(amplitudes: [0.05, 0.5])], to: check.input)
+        var ends = 0
+        check.player.onEvent = { if case .ended = $0 { ends += 1 } }
+        check.player.outputChannels = 2
+        check.player.lift = 12
+        check.player.load(check.input)
+        try check.run { ends == 1 }
+        #expect(check.player.get("af")?.contains("@loudness") == true)
+        check.player.seek(to: 0)
+        check.player.setPaused(false)
+        try check.run { ends == 2 }
+        check.player.lift = nil
+        #expect(check.filters { !$0.contains("@loudness") && !$0.contains("@lift") && !$0.contains("@limiter") } != nil, "no lift runs no filter of its own")
+        let played = try check.finish()
+
+        let rate = FloatWAV.rate
+        #expect(played.frames >= 4 * rate - rate / 10, "the filters lose nothing of the sound")
+        for pass in 0..<2 {
+            let start = pass * 2 * rate
+            #expect(abs(played.peak(from: start + rate / 5, to: start + rate * 4 / 5) - 0.199) < 0.006, "12 dB is 3.98 times")
+            let loud = played.peak(from: start + rate * 6 / 5, to: start + rate * 9 / 5)
+            #expect(loud <= Float(VideoPlayer.limiterCeiling) + 0.001)
+            #expect(loud > Float(VideoPlayer.limiterCeiling) - 0.05)
+        }
+    }
+
+    /// While a title plays, mpv says how loud it is before the lift, and a new lift glides into the running filters without
+    /// a rebuild. Played in real time into mpv's silent output.
+    @MainActor @Test func theLoudnessOfWhatPlaysIsReportedAndTheRunningLiftMoves() throws {
+        let check = try PCMCheck(output: "null")
+        let tone = FloatWAV.tone(amplitudes: [0.1, 0.1, 0.1, 0.1], hertz: 1000)
+        try FloatWAV.write([tone, tone], to: check.input)
+        var momentary: [Double] = []
+        var shortTerm: [Double] = []
+        check.player.onLoudness = { momentary.append($0); shortTerm.append($1) }
+        check.player.outputChannels = 2
+        check.player.lift = 0
+        check.player.load(check.input)
+        check.player.setPaused(false)
+        var asked = Date()
+        try check.run {
+            if Date().timeIntervalSince(asked) > 0.1 {
+                asked = Date()
+                check.player.requestLoudness()
+            }
+            return momentary.count >= 12
+        }
+        #expect(abs((momentary.last ?? 0) + 20) < 0.6, "a 1 kHz tone at -20 dBFS peak in both channels is -20 LUFS")
+        #expect((shortTerm.last ?? 0) < -19)
+        #expect(check.player.get("af")?.contains("isnan(volume),1.0000") == true)
+        check.player.lift = 6
+        #expect(check.player.get("af")?.contains("1.0000") == true, "the running gain moves, the list waits")
+        check.player.seek(to: 1)
+        #expect(check.filters { $0.contains("1.9953") } != nil, "until something rebuilds the filters from it")
+        let demand = Date().addingTimeInterval(1)
+        try check.run { Date() > demand }
+        #expect(abs(Double(check.player.readAudioLevels()?.peaks.first ?? -99) + 14) < 0.5, "6 dB louder out of the chain")
+        check.player.shutDown()
+    }
+
     /// A boosted 5.1 track for a stereo output is mixed down ahead of the limiter, so the channels the output's own downmix
     /// would have added up past full scale are held under the ceiling as well; a 5.1 output keeps all six.
     @MainActor @Test func volumeBoostMixesSurroundDownForAStereoOutputAheadOfItsLimiter() throws {
@@ -137,10 +201,11 @@ private final class PCMCheck {
     let player: VideoPlayer
     var input: URL { folder.appendingPathComponent("input.wav") }
 
-    init() throws {
+    /// `output` is mpv's sound output: `pcm` writes the file as fast as it decodes, `null` plays in real time into nothing.
+    init(output: String = "pcm") throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("kiln-sound-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        setenv("KILN_AO", "pcm", 1)
+        setenv("KILN_AO", output, 1)
         setenv("KILN_MPV_OPTIONS", "ao-pcm-file=\(folder.appendingPathComponent("played.wav").path);audio-format=float", 1)
         defer {
             unsetenv("KILN_AO")

@@ -33,7 +33,7 @@ enum { OBSERVE_POSITION = 1, OBSERVE_DURATION, OBSERVE_PAUSE, OBSERVE_BUFFERING,
 
 /** The reply ids of the requests made without waiting: a property set mpv refuses is worth a line on stderr, while an
  * `af-command` sent before its filter runs fails as a matter of course. */
-enum { REPLY_QUIET = 0, REPLY_REPORTED = 1 };
+enum { REPLY_QUIET = 0, REPLY_REPORTED = 1, REPLY_LOUDNESS = 2 };
 
 static void signal_wakeup(kiln_video *v) {
     uint64_t one = 1;
@@ -228,6 +228,27 @@ static void route_h264_away_from_vulkan(kiln_video *v, mpv_event_property *prope
     mpv_set_property_async(v->mpv, REPLY_REPORTED, "hwdec", MPV_FORMAT_STRING, (void *) &hwdec);
 }
 
+/** Takes ffmpeg's `ebur128` values out of the loudness filter's metadata; false when it carries none. */
+static bool apply_loudness(kiln_video_state *state, const mpv_event_property *property) {
+    if (property->format != MPV_FORMAT_NODE || !property->data) return false;
+    const mpv_node *node = property->data;
+    if (node->format != MPV_FORMAT_NODE_MAP || !node->u.list) return false;
+    bool momentary = false, short_term = false;
+    for (int i = 0; i < node->u.list->num; i++) {
+        const char *key = node->u.list->keys[i];
+        const mpv_node *value = &node->u.list->values[i];
+        if (!key || value->format != MPV_FORMAT_STRING) continue;
+        if (strcmp(key, "lavfi.r128.M") == 0) {
+            state->loudness_momentary = strtod(value->u.string, NULL);
+            momentary = true;
+        } else if (strcmp(key, "lavfi.r128.S") == 0) {
+            state->loudness_short_term = strtod(value->u.string, NULL);
+            short_term = true;
+        }
+    }
+    return momentary && short_term;
+}
+
 uint32_t kiln_video_poll(kiln_video *v, kiln_video_state *state) {
     uint64_t count;
     while (read(v->wakeup, &count, sizeof count) > 0) {}
@@ -269,6 +290,9 @@ uint32_t kiln_video_poll(kiln_video *v, kiln_video_state *state) {
             }
             break;
         }
+        case MPV_EVENT_GET_PROPERTY_REPLY:
+            if (event->reply_userdata == REPLY_LOUDNESS && event->error >= 0 && apply_loudness(state, event->data)) happened |= KILN_VIDEO_LOUDNESS;
+            break;
         case MPV_EVENT_SET_PROPERTY_REPLY:
             if (event->error < 0 && event->reply_userdata == REPLY_REPORTED)
                 fprintf(stderr, "kiln_video: mpv refused a property: %s\n", mpv_error_string(event->error));
@@ -348,6 +372,10 @@ void kiln_video_set_property_async(kiln_video *v, const char *name, const char *
 }
 
 void kiln_video_command_async(kiln_video *v, const char **arguments) { mpv_command_async(v->mpv, REPLY_QUIET, arguments); }
+
+void kiln_video_request_loudness(kiln_video *v) {
+    mpv_get_property_async(v->mpv, REPLY_LOUDNESS, "af-metadata/loudness", MPV_FORMAT_NODE);
+}
 
 bool kiln_video_get_property(kiln_video *v, const char *name, char *value, size_t size) {
     char *text = mpv_get_property_string(v->mpv, name);

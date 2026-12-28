@@ -159,6 +159,9 @@ extension PlayerScreen {
                                           keepsOpen: true) { [weak self] in self?.setDialogue(dialogue) }))
         }
         entries.append(.separator)
+        entries.append(.action(Action(SoundLiftCopy.title, isChecked: Preferences.boostsQuietSound, keepsOpen: true) {
+            PreferenceSetting.boostQuietSound.setOn(!Preferences.boostsQuietSound)
+        }))
         entries.append(.action(Action(String(localized: "Volume Boost", comment: "Player menu: let the volume go past 100%"),
                                       detail: String(localized: "Up to 300%, with a limiter", comment: "Player menu: what Volume Boost does"),
                                       isChecked: volumeBoost, keepsOpen: true) { [weak self] in

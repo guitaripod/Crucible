@@ -96,6 +96,7 @@ extension PlayerScreen {
         window?.showsHDRContent = false
         settingsObservers.forEach { NotificationCenter.default.removeObserver($0) }
         settingsObservers = []
+        soundLift.stop()
         MatchContent.release()
         resolveTask?.cancel()
         reportTask?.cancel()

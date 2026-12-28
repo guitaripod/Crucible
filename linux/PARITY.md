@@ -8,15 +8,15 @@ Each row: `[x]` done, `[ ]` open; **partial** rows say what is missing. Size: S 
 | --- | --- | --- | --- | --- |
 | Sign in, launch, tabs and navigation | 58 | 0 | 0 | 1 |
 | Home and libraries | 80 | 0 | 0 | 0 |
-| Title pages, collections, playlists and server activity | 83 | 0 | 0 | 1 |
+| Title pages, collections, playlists and server activity | 84 | 0 | 0 | 1 |
 | Player and What to Watch | 69 | 0 | 0 | 1 |
 | Search, Pro features (free on Linux) and demo | 56 | 0 | 0 | 8 |
 | You, profiles, history, statistics and manage | 84 | 0 | 0 | 3 |
 | Settings and integrations | 69 | 0 | 0 | 2 |
-| Design system | 97 | 0 | 0 | 0 |
-| Linux-only requirements (docs/LINUX.md) | 104 | 1 | 0 | 0 |
+| Design system | 98 | 0 | 0 | 0 |
+| Linux-only requirements (docs/LINUX.md) | 105 | 1 | 0 | 0 |
 | Live TV (Beta) | 9 | 0 | 0 | 0 |
-| **All** | 709 | 1 | 0 | 16 |
+| **All** | 712 | 1 | 0 | 16 |
 
 ## Sign in, launch, tabs and navigation
 
@@ -759,6 +759,7 @@ Each row: `[x]` done, `[ ]` open; **partial** rows say what is missing. Size: S 
 - [x] `match-content-setting-and-guard` (M) Match Content is a Linux Settings entry, on by default in fullscreen, and restores the output if Crucible dies mid-title _Apple TV: docs/LINUX.md §6 Settings_
 - [x] `audio-passthrough-setting` (M) Audio passthrough setting (Auto, On, Off) feeds --audio-spdif with the codecs the sink accepts, so TrueHD, DTS-HD, E-AC-3 and AC-3 reach the receiver as bitstreams _Apple TV: docs/LINUX.md §7.6 Audio_
 - [x] `audio-iec958-check` (M) Before each play, Crucible checks PipeWire's enabled IEC958 codecs and reapplies them, because PipeWire forgets them on reconnect _Apple TV: docs/LINUX.md §7.6 Audio_
+- [x] `audio-boost-quiet-sound` (M) Boost Quiet Sound lifts a quietly mixed title past full volume by itself, on until turned off in Settings or the player's Audio menu _Apple TV: Sources/CrucibleMedia/SoundLift.swift_
 - [x] `audio-pipewire-output` (S) Audio goes out through PipeWire, with the client named Crucible _Apple TV: docs/LINUX.md §7.6 Audio_
 - [x] `ai-own-model-settings` (M) Settings hold the model address and key for the person's own OpenAI-compatible model (or the paired Crucible Server model) _Apple TV: docs/LINUX.md §6 Settings_
 - [x] `ai-own-model-brain` (L) An OwnModelBrain answers AI requests against the person's model address with their key _Apple TV: docs/LINUX.md §6 What to Watch_

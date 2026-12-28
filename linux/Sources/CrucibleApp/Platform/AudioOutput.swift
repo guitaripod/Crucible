@@ -5,13 +5,15 @@ import MidgarCore
 /// The sound output before a play (docs/LINUX.md §7.6): PipeWire's default sink read with `pw-dump`, its IEC958 codecs
 /// set again with `pw-cli` when PipeWire forgot them on a reconnect, the sink's own choice kept for that, and mpv's
 /// `audio-spdif` list, so TrueHD with Atmos, DTS-HD and Dolby Digital reach the receiver as bitstreams; and how many
-/// channels the sink plays, which Volume Boost mixes down to ahead of its limiter.
+/// channels the sink plays, which Volume Boost and Boost Quiet Sound mix down to ahead of their limiter.
 enum AudioOutput {
     struct Output: Equatable {
         /// mpv's `audio-spdif` codecs, empty to decode everything.
         var spdif: [String]
         /// How many channels the default sink plays, nil when PipeWire did not say.
         var channels: Int?
+        /// Whether the sink is a television's or a receiver's (HDMI or DisplayPort), which has volume to spare.
+        var isRoom = false
     }
 
     /// The output for `setting`; off the main thread.
@@ -35,7 +37,7 @@ enum AudioOutput {
         let channels = sink?.channels.map(String.init) ?? "unknown"
         MidgarLog.notice("Audio passthrough \(setting) on \(sink?.name ?? "no sink") (channels: \(channels)): \(plan.spdif.isEmpty ? "decoded" : plan.spdif.joined(separator: ","))",
                          category: .playback)
-        return Output(spdif: plan.spdif, channels: sink?.channels)
+        return Output(spdif: plan.spdif, channels: sink?.channels, isRoom: sink?.isRoom ?? false)
     }
 
     /// Runs a PipeWire tool from the path and returns what it printed, or nil when it failed or took over three seconds.
