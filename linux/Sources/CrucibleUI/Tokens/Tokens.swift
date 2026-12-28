@@ -213,6 +213,8 @@ public struct Palette: Sendable {
     public let live = Color(hex: 0xE50914)
     public let statusOK: Color
     public let onArt = Color.white
+    /// A surface on a page lit by its title (`Theme.Color.veil`).
+    public var veil: Color { Color.white.withSRGBAlpha(appearance == .dark ? 0.09 : 0.55) }
     public let onArtSecondary = Color.white.withSRGBAlpha(0.78)
     public let onArtMuted = Color.white.withSRGBAlpha(0.85)
     public let artHairline = Color.white.withSRGBAlpha(0.10)

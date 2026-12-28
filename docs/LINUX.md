@@ -221,7 +221,7 @@ Measured in the headless KWin on the mock library (`mock-session.sh`, the captur
 | Screen | Core slice | Linux specifics |
 | --- | --- | --- |
 | Sign in | `Features/Auth` (Plex PIN, QR for the strong PIN) | Same flow; the browser opens with `xdg-open` on a desk |
-| Home | `Features/Home`, `Snapshots` | Full-screen backdrop following focus, non-focusable hero, shelves |
+| Home | `Features/Home`, `Snapshots` | The stage of `docs/ARCHITECTURE.md` (Home's stage) following focus: `StageBackdropView` draws the picture `StageTreatment` cut, faded and read the light of on the decoding thread; `TitleLogos` for the hero's logo; shelves |
 | Discover | `Features/Discovery` | Trakt's charts and For You, film/show switch and genres, title and person pages, the Trakt watchlist and Seerr requests; a title the server has opens its own page, never a second Discover page |
 | Library | `Features/Library`, `Navigation` | Chips, Genre and Sort menus, Browse Folders, grid |
 | Detail (movie, show, season, episode) | `Features/Detail`, `Rating`, `People`, `Watchlist` | Audio and subtitle menus, cast row, More Like This with Trakt's related titles woven into the server's own (a Trakt-only title opens its Discover page and Request, one the server holds opens its Plex page with an In Crucible badge), gaps the server lacks, Seerr requests |

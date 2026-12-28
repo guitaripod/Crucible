@@ -67,6 +67,9 @@ public final class StatsPanelView: View {
     /// The panel's menu (right-click or the Menu key), with the pointer's place in the window when it came from a click.
     public var onContextMenu: ((Point?) -> Void)?
 
+    /// Lets a page lit by its title through the panel instead of laying a grey over it.
+    public var isVeil = false { didSet { setNeedsDisplay() } }
+
     public let content: View
     private let title: String?
     private let accessory: View?
@@ -172,7 +175,7 @@ public final class StatsPanelView: View {
             context.shadow(bounds, radius: radius, blur: theme.metrics.focusShadowRadius, offsetY: theme.metrics.focusShadowOffset,
                            opacity: theme.metrics.focusShadowOpacity * focus.value)
         }
-        context.fill(bounds, radius: radius, color: palette.surface)
+        context.fill(bounds, radius: radius, color: isVeil ? palette.veil : palette.surface)
         if focus.value > 0.001 { context.fill(bounds, radius: radius, color: palette.surfaceHigh.withAlpha(focus.value)) }
         context.stroke(bounds, radius: radius, width: 1, color: palette.separator)
         if let layout = titleLayout(width: frame.width - inset * 2) {

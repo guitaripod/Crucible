@@ -29,7 +29,9 @@ final class HomeScreen: ScreenView {
     private let payload: LaunchPayload
     private let restWatch = StreamWarmUp.restWatch()
     private let feed: HomeFeed
-    private let backdrop = BackdropView()
+    private let backdrop = StageBackdropView()
+    private let logos = TitleLogos()
+    private var logoTask: Task<Void, Never>?
     private let hero = HeroInfoView()
     private let page = PageView()
     /// Home's rows as `render` lists them, before the short ones are put side by side for the width.
@@ -85,9 +87,11 @@ final class HomeScreen: ScreenView {
         }
         coverWatch = CoverWatch { [weak self] in self?.coversChanged() }
         [backdrop, hero, page, topEdge, state].forEach(addSubview)
+        hero.isOnDarkStage = true
         for shelf in skeleton { shelf.count = 4 }
         state.isHidden = true
         page.onScroll = { [weak self] offset in self?.scrolled(offset) }
+        backdrop.onLight = { [weak self] ground in self?.topEdge.ground = ground }
         feed.apply(container: payload.hubs)
         asks = rateFeed.current()
         releases = WatchlistReleases.shared.releases()
@@ -100,7 +104,8 @@ final class HomeScreen: ScreenView {
             guard let self else { return }
             self.restWatch.moved(onto: nil)
             self.hero.configure(info, animated: true)
-            self.backdrop.show(backdrop, immediate: false)
+            self.logoTask?.cancel()
+            self.backdrop.show(StageBackdropView.Subject(picture: backdrop), immediate: false)
         }
         web.onChange = { [weak self] in self?.render() }
         web.shelf.onFocus = { [weak self, previous = web.shelf.onFocus] card in
@@ -114,6 +119,7 @@ final class HomeScreen: ScreenView {
     isolated deinit {
         observers.forEach { $0() }
         liveTask?.cancel()
+        logoTask?.cancel()
     }
 
     /// Keeps the rows in step with what the rest of the app changes: libraries shown on Home, the rows themselves,
@@ -347,6 +353,7 @@ final class HomeScreen: ScreenView {
         }
         rows = sections
         placeRows()
+        prepareLogos()
         if let first = arrangement.hero, window?.focusedView?.isDescendant(of: page) != true { feature(first, bucket: .hero, animated: false) }
         if hadFocus, let target = preferredFocusView { window?.focus.focus(target, animated: false) }
         setNeedsLayout()
@@ -500,12 +507,46 @@ final class HomeScreen: ScreenView {
         let continuing = bucket == .continueWatching || (bucket == .hero && feed.arrangement.heroIsContinue)
         let model = feed.heroModel(for: media, bucket: bucket, continuing: continuing)
         let synopsis = media.visibleSynopsis
-        var info = HeroInfo(eyebrow: model.eyebrow, title: model.title, metaParts: model.metaParts, badges: model.badges,
-                            synopsis: synopsis?.text, progress: model.progress)
+        var info = HeroInfo(eyebrow: model.isNews ? model.eyebrow : nil, title: model.title, metaParts: model.metaParts, badges: model.badges,
+                            synopsis: synopsis?.text, progress: model.progress, titleStyle: .title1, spokenText: model.accessibilityText)
         info.coversSynopsis = synopsis?.isCovered ?? false
+        info.inlinesBadges = true
         featured = (media, bucket)
+        letter(info, logoPath: model.logoPath, animated: animated)
+        backdrop.show(StageBackdropView.Subject(picture: model.backdropPath.map { .path($0, .backdrop) }, light: model.light), immediate: !animated)
+    }
+
+    /// Puts the hero's text up with the title's logo when it is at hand; one still on its way takes the name's place when it
+    /// comes.
+    private func letter(_ info: HeroInfo, logoPath: String?, animated: Bool) {
+        logoTask?.cancel()
+        var info = info
+        guard let logoPath, let window else { return hero.configure(info, animated: animated) }
+        info.logo = logos.ready(logoPath, in: window)
         hero.configure(info, animated: animated)
-        backdrop.show(model.backdropPath.map { .path($0, .backdrop) }, immediate: !animated)
+        guard info.logo == nil else { return }
+        logoTask = Task { [weak self] in
+            guard let self, let logo = await self.logos.load(logoPath, in: window), !Task.isCancelled else { return }
+            info.logo = logo
+            self.hero.configure(info, animated: true)
+        }
+    }
+
+    /// Reads ahead the logos of the titles on the page, the ones nearest the hero first.
+    private func prepareLogos() {
+        guard let window else { return }
+        let arrangement = feed.arrangement
+        let titles = [arrangement.hero].compactMap { $0 } + arrangement.shelf(for: .continueWatching) + arrangement.shelf(for: .upNext) + arrangement.recent
+        var seen = Set<String>()
+        logos.prepare(titles.compactMap(\.artKit?.logo).filter { seen.insert($0).inserted }, in: window)
+    }
+
+    /// Home is built before it is in a window, and only a window can hold its logos.
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        guard window != nil else { return }
+        prepareLogos()
+        if let featured { feature(featured.media, bucket: featured.bucket, animated: false) }
     }
 
     // MARK: See All
@@ -715,8 +756,9 @@ final class HomeScreen: ScreenView {
 
     private func scrolled(_ offset: Float) {
         hero.translation = Point(x: 0, y: -offset)
-        backdrop.dimming = min(max(offset / max(heroRoom.height * 0.8, 1), 0), 1)
-        topEdge.alpha = min(max(offset / Theme.current.metrics.tv(160), 0), 1)
+        backdrop.scrolled = offset
+        let stage = Theme.current.palette.appearance == .dark ? 0 : max(heroRoom.height - SoftTopEdgeView.height, 0)
+        topEdge.alpha = min(max((offset - stage) / Theme.current.metrics.tv(160), 0), 1)
         rootView?.contentScrolled(offset: offset)
     }
 
@@ -728,6 +770,7 @@ final class HomeScreen: ScreenView {
         state.frame = bounds
         let heroHeight = max(metrics.heroHeight, min(frame.height * 0.52, frame.width * 0.3))
         heroRoom.height = heroHeight
+        backdrop.stageHeight = heroHeight - metrics.tv(14)
         hero.frame = Rect(x: metrics.sideMargin, y: metrics.heroTopClearance, width: frame.width - metrics.sideMargin * 2,
                           height: heroHeight - metrics.heroTopClearance - metrics.heroBottomClearance)
         if abs(bounds.width - packedWidth) > 0.5 { placeRows() }

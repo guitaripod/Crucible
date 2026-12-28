@@ -3,7 +3,9 @@ import Kiln
 
 /// What kind of picture a path names, which decides the size the server is asked for (`TVImagePipeline.Kind`).
 public enum ArtworkKind: Sendable {
-    case poster, backdrop, logo
+    case poster, backdrop
+    /// A title's own lettering on nothing, fitted into a box twice as wide as it is tall.
+    case logo
     /// A square mark, as a sidebar draws a library's own picture where it draws a row's symbol.
     case icon
 }
@@ -32,13 +34,14 @@ public enum ArtworkSource: Hashable, Sendable {
     case url(URL)
 
     @MainActor
-    func request(pixelWidth: Int, pixelHeight: Int) -> ImageRequest? {
+    public func request(pixelWidth: Int, pixelHeight: Int, treatment: ImageTreatment? = nil) -> ImageRequest? {
         switch self {
         case .path(let path, let kind):
             guard let url = Artwork.pipeline?.url(path: path, kind: kind, pixelWidth: pixelWidth) else { return nil }
-            return ImageRequest(url: url, pixelWidth: pixelWidth, pixelHeight: pixelHeight, isBlurred: Artwork.pipeline?.isCovered(path: path) ?? false)
+            return ImageRequest(url: url, pixelWidth: pixelWidth, pixelHeight: pixelHeight, isBlurred: Artwork.pipeline?.isCovered(path: path) ?? false,
+                                treatment: treatment)
         case .url(let url):
-            return ImageRequest(url: url, pixelWidth: pixelWidth, pixelHeight: pixelHeight)
+            return ImageRequest(url: url, pixelWidth: pixelWidth, pixelHeight: pixelHeight, treatment: treatment)
         }
     }
 }

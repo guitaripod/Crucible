@@ -18,6 +18,7 @@ final class HomeWeekSection: View, NaturalWidthProviding {
     init() {
         panel = StatsPanelView(content: content)
         super.init()
+        panel.isVeil = true
         addSubview(panel)
     }
 

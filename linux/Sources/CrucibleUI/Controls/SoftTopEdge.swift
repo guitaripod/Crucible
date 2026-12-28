@@ -11,11 +11,14 @@ public final class SoftTopEdgeView: View {
         alpha = 0
     }
 
+    /// The colour the page has under the fade; the canvas when nil.
+    public var ground: Color? { didSet { if ground != oldValue { setNeedsDisplay() } } }
+
     /// How tall the fade is.
     public static var height: Float { Theme.current.metrics.tv(170) }
 
     public override func draw(_ context: inout DrawContext) {
-        let canvas = Theme.current.palette.canvas
+        let canvas = ground ?? Theme.current.palette.canvas
         context.gradient(bounds, vertical: true, stops: [
             (0, canvas.withAlpha(0.94)),
             (0.45, canvas.withAlpha(0.6)),

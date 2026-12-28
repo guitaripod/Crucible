@@ -83,6 +83,8 @@ Each row: `[x]` done, `[ ]` open; **partial** rows say what is missing. Size: S 
 ## Home and libraries
 
 - [x] `browse-home-hero-info` (S) Full-screen Home hero block shows eyebrow, title, meta parts, badges, synopsis and progress for the focused card, and never takes focus. _Apple TV: Sources/CrucibleTV/Home/TVHomeViewController.swift:427-447 (syncHero/showHero)_
+- [x] `browse-home-stage-light` (M) Home takes its light from the focused title's own colours (`UltraBlurColors`), dark and light, with a dark stage in rounded corners in Light, and the picture's own where the server sends none. _Apple TV: Sources/CrucibleTV/Home/TVStageBackdrop.swift_
+- [x] `browse-home-title-logo` (M) The hero shows the title's own logo, sized by its ink, and the title in type where there is none. _Apple TV: Sources/CrucibleTV/DesignSystem/Shelf/TVHeroInfoView.swift_
 - [x] `browse-home-backdrop-follows-focus` (S) Full-screen backdrop swaps to the artwork of the focused card or hero. _Apple TV: Sources/CrucibleTV/Home/TVHomeViewController.swift:443 (backdrop.show in showHero)_
 - [x] `browse-home-backdrop-dims-on-scroll` (S) Backdrop dims in proportion to how far the Home page has scrolled. _Apple TV: Sources/CrucibleTV/Home/TVHomeViewController.swift:698-701 (scrollViewDidScroll, offset / 520)_
 - [x] `browse-home-hero-held-in-place` (S) While the first rail has focus the hero stays fully in view (system scroll ignored, bringHeroBack returns the view to top); focus on lower rails scrolls normally. _Apple TV: Sources/CrucibleTV/Home/TVHomeViewController.swift:TVHomeCollectionView (holdsHeroInPlace, bringHeroBack) 710-736_

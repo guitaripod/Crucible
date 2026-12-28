@@ -6,6 +6,38 @@ public struct DecodedImage: Sendable {
     public let width: Int
     public let height: Int
     public let pixels: [UInt8]
+
+    public init(width: Int, height: Int, pixels: [UInt8]) {
+        self.width = width
+        self.height = height
+        self.pixels = pixels
+    }
+}
+
+/// Work done once on a picture between decoding and uploading it, off the main actor: cutting it, clearing its edges,
+/// reading its colours. `reading` is what the work learnt about the picture, kept beside the texture for whoever draws it.
+public struct ImageTreatment: Hashable, Sendable {
+    public struct Outcome: Sendable {
+        public var image: DecodedImage
+        public var reading: [Double]
+
+        public init(image: DecodedImage, reading: [Double] = []) {
+            self.image = image
+            self.reading = reading
+        }
+    }
+
+    /// Names the work and everything that changes its result; two treatments with one name share a texture.
+    public let name: String
+    let apply: @Sendable (_ image: DecodedImage, _ request: ImageRequest) -> Outcome?
+
+    public init(name: String, apply: @escaping @Sendable (_ image: DecodedImage, _ request: ImageRequest) -> Outcome?) {
+        self.name = name
+        self.apply = apply
+    }
+
+    public static func == (left: ImageTreatment, right: ImageTreatment) -> Bool { left.name == right.name }
+    public func hash(into hasher: inout Hasher) { hasher.combine(name) }
 }
 
 /// An image off the decoding worker: already a texture when the device takes uploads from any thread, else pixels.
@@ -127,12 +159,15 @@ public struct ImageRequest: Hashable, Sendable {
     public let pixelHeight: Int
     /// The picture is shown past recognition; the clear one, if it is resident too, stays apart from it.
     public let isBlurred: Bool
+    /// What is done to the picture before it is a texture; the plain one stays apart from it.
+    public let treatment: ImageTreatment?
 
-    public init(url: URL, pixelWidth: Int, pixelHeight: Int, isBlurred: Bool = false) {
+    public init(url: URL, pixelWidth: Int, pixelHeight: Int, isBlurred: Bool = false, treatment: ImageTreatment? = nil) {
         self.url = url
         self.pixelWidth = pixelWidth
         self.pixelHeight = pixelHeight
         self.isBlurred = isBlurred
+        self.treatment = treatment
     }
 }
 
@@ -144,6 +179,7 @@ public final class ImageStore {
 
     private struct Entry {
         let texture: Texture
+        let reading: [Double]
         var lastUse: UInt64
         var bytes: Int { texture.width * texture.height * 4 }
     }
@@ -202,15 +238,18 @@ public final class ImageStore {
         preloaded[url] = texture
     }
 
-    /// The texture if it is resident; marks it used.
     /// Forgets every decoded texture it holds; the ones views still show stay alive with them and the rest are freed.
     public func purgeMemory() {
         entries.removeAll()
         residentBytes = 0
     }
 
+    /// What the request's treatment read off the picture, while its texture is resident.
+    public func reading(for request: ImageRequest) -> [Double] { entries[request]?.reading ?? [] }
+
+    /// The texture if it is resident; marks it used.
     public func cached(_ request: ImageRequest) -> Texture? {
-        if !request.isBlurred, let texture = preloaded[request.url] { return texture }
+        if !request.isBlurred, request.treatment == nil, let texture = preloaded[request.url] { return texture }
         guard var entry = entries[request] else { return nil }
         clock += 1
         entry.lastUse = clock
@@ -236,7 +275,7 @@ public final class ImageStore {
         let diskURL = diskDirectory?.appendingPathComponent(Self.cacheName(for: request.url))
         let fetch = self.fetch
         let uploader = gpu.uploader
-        let loaded: LoadedImage? = await Task.detached(priority: .userInitiated) {
+        let loaded: (image: LoadedImage, reading: [Double])? = await Task.detached(priority: .userInitiated) {
             var data: Data?
             if let diskURL {
                 data = try? Data(contentsOf: diskURL)
@@ -246,16 +285,17 @@ public final class ImageStore {
                 data = try? await fetch(request.url)
                 if let data, let diskURL { try? data.write(to: diskURL, options: .atomic) }
             }
-            guard let data, let decoded = Self.decode(data, for: request) else { return nil }
-            guard let uploader else { return .decoded(decoded) }
+            guard let data, let outcome = Self.decode(data, for: request) else { return nil }
+            let decoded = outcome.image
+            guard let uploader else { return (.decoded(decoded), outcome.reading) }
             let detached = decoded.pixels.withUnsafeBytes {
                 uploader.rgba8(width: decoded.width, height: decoded.height, pixels: $0.baseAddress!, rowBytes: decoded.width * 4)
             }
-            return detached.map(LoadedImage.uploaded)
+            return detached.map { (.uploaded($0), outcome.reading) }
         }.value
-        guard let texture = loaded.flatMap(adopt) else { return nil }
+        guard let loaded, let texture = adopt(loaded.image) else { return nil }
         clock += 1
-        let entry = Entry(texture: texture, lastUse: clock)
+        let entry = Entry(texture: texture, reading: loaded.reading, lastUse: clock)
         entries[request] = entry
         residentBytes += entry.bytes
         evictIfNeeded()
@@ -267,10 +307,14 @@ public final class ImageStore {
         return texture
     }
 
-    /// The picture as `request` shows it: at the size it is drawn, or small and out of focus.
-    private nonisolated static func decode(_ data: Data, for request: ImageRequest) -> DecodedImage? {
-        guard request.isBlurred else { return try? ImageDecoder.decode(data, minimumWidth: request.pixelWidth, minimumHeight: request.pixelHeight) }
-        return (try? ImageDecoder.decode(data, minimumWidth: 192, minimumHeight: 108))?.outOfFocus()
+    /// The picture as `request` shows it: at the size it is drawn, or small and out of focus, with its treatment done.
+    private nonisolated static func decode(_ data: Data, for request: ImageRequest) -> ImageTreatment.Outcome? {
+        let decoded = request.isBlurred
+            ? (try? ImageDecoder.decode(data, minimumWidth: 192, minimumHeight: 108))?.outOfFocus()
+            : try? ImageDecoder.decode(data, minimumWidth: request.pixelWidth, minimumHeight: request.pixelHeight)
+        guard let decoded else { return nil }
+        guard let treatment = request.treatment else { return ImageTreatment.Outcome(image: decoded) }
+        return treatment.apply(decoded, request)
     }
 
     /// The texture for a loaded image: adopted when the worker already uploaded it, uploaded here otherwise.

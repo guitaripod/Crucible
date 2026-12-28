@@ -31,7 +31,8 @@ final class PlexArtworkPipeline: ArtworkPipeline {
         let height = switch kind {
         case .poster: Int(Double(width) * 1.5)
         case .icon: width
-        case .backdrop, .logo: Int(Double(width) * 0.5625)
+        case .backdrop: Int(Double(width) * 0.5625)
+        case .logo: width / 2
         }
         let base = baseURL.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         guard var components = URLComponents(string: base + "/photo/:/transcode") else { return nil }
@@ -39,8 +40,7 @@ final class PlexArtworkPipeline: ArtworkPipeline {
             URLQueryItem(name: "url", value: path),
             URLQueryItem(name: "width", value: "\(width)"),
             URLQueryItem(name: "height", value: "\(height)"),
-            URLQueryItem(name: "minSize", value: "1"),
-        ]
+        ] + (kind == .logo ? [URLQueryItem(name: "format", value: "png")] : [URLQueryItem(name: "minSize", value: "1")])
         return components.url
     }
 

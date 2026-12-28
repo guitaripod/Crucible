@@ -152,6 +152,20 @@ public struct HeroRating: Hashable, Sendable {
     }
 }
 
+/// A title's own lettering, drawn where its name would be: a texture and the size it takes.
+public struct HeroLogo: Hashable, Sendable {
+    public let texture: Texture
+    public let size: Size
+
+    public init(texture: Texture, size: Size) {
+        self.texture = texture
+        self.size = size
+    }
+
+    public static func == (left: HeroLogo, right: HeroLogo) -> Bool { left.texture === right.texture && left.size == right.size }
+    public func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(texture)) }
+}
+
 /// What the hero block shows (`TVHeroInfo`).
 public struct HeroInfo: Hashable, Sendable {
     public enum TitleStyle: Sendable { case title2, title1 }
@@ -166,6 +180,10 @@ public struct HeroInfo: Hashable, Sendable {
     public var coversSynopsis = false
     public var progress: Double?
     public var titleStyle: TitleStyle
+    /// Stands in for the title's name.
+    public var logo: HeroLogo?
+    /// Puts the badges at the end of the facts instead of on a line of their own.
+    public var inlinesBadges = false
     /// What a screen reader reads for the whole block (`TVHeroInfo.accessibilityText`); built from the fields when nil.
     public var spokenText: String?
 
@@ -201,6 +219,11 @@ public final class HeroInfoView: View, TextSelecting {
 
     /// The viewer clicked something covered, to see it.
     public var onReveal: ((Cover) -> Void)?
+
+    /// The text lies on a stage that is dark whatever the theme is.
+    public var isOnDarkStage = false { didSet { if isOnDarkStage != oldValue { setNeedsDisplay() } } }
+
+    private var palette: Palette { isOnDarkStage ? .dark : Theme.current.palette }
 
     /// The eyebrow's colour, which a feature with its own identity sets (Discover uses Trakt's on-art purple); nil keeps
     /// the app's accent.
@@ -294,8 +317,9 @@ public final class HeroInfoView: View, TextSelecting {
 
     private struct Block {
         enum Kind {
-            case text(TextLayout, Color), coveredText(TextLayout, Color), meta(TextLayout?, [(HeroRating, TextLayout)], Font), badges([TextLayout])
-            case progress(Float)
+            case text(TextLayout, Color), coveredText(TextLayout, Color), badges([TextLayout])
+            case meta(TextLayout?, [(HeroRating, TextLayout)], [TextLayout], Font)
+            case logo(HeroLogo), progress(Float)
         }
         let kind: Kind
         let height: Float
@@ -306,7 +330,6 @@ public final class HeroInfoView: View, TextSelecting {
         guard let scale = window?.scale else { return [] }
         let theme = Theme.current
         let type = theme.type
-        let palette = theme.palette
         let metrics = theme.metrics
         let width = min(columnWidth ?? frame.width, textColumn ?? metrics.heroTextColumn)
         let spacing = metrics.heroBlockSpacing
@@ -315,25 +338,31 @@ public final class HeroInfoView: View, TextSelecting {
             let layout = TextLayout(eyebrow.uppercased(), font: type.caption1, maxWidth: width, scale: scale)
             result.append(Block(kind: .text(layout, eyebrowColor ?? palette.accentText), height: layout.size.height, spacingAfter: spacing))
         }
-        let titleFont = info.titleStyle == .title1 ? type.title1 : type.title2
-        let title = TextLayout(info.title, font: titleFont, maxWidth: width, maxLines: titleLines, scale: scale)
-        result.append(Block(kind: .text(title, palette.label), height: title.size.height, spacingAfter: spacing + metrics.tv(6)))
+        if let logo = info.logo {
+            result.append(Block(kind: .logo(logo), height: logo.size.height, spacingAfter: spacing + metrics.tv(14)))
+        } else {
+            let titleFont = info.titleStyle == .title1 ? type.title1 : type.title2
+            let title = TextLayout(info.title, font: titleFont, maxWidth: width, maxLines: titleLines, scale: scale)
+            result.append(Block(kind: .text(title, palette.label), height: title.size.height, spacingAfter: spacing + metrics.tv(6)))
+        }
+        let badges = info.badges.map { TextLayout($0, font: type.badge, scale: scale) }
+        let badgeHeight = (badges.map(\.size.height).max() ?? 0) + metrics.badgeInsetVertical * 2
         let meta = info.metaParts.filter { !$0.isEmpty }.joined(separator: "  ·  ")
-        if !meta.isEmpty || !info.ratings.isEmpty {
+        let inlined = info.inlinesBadges ? badges : []
+        if !meta.isEmpty || !info.ratings.isEmpty || !inlined.isEmpty {
             let layout = meta.isEmpty ? nil : TextLayout(meta, font: type.callout, maxWidth: width, scale: scale)
             let ratings = info.ratings.map { ($0, TextLayout($0.text, font: type.callout, scale: scale).blurred($0.isCovered)) }
-            let height = max(layout?.size.height ?? 0, ratings.map(\.1.size.height).max() ?? 0)
-            result.append(Block(kind: .meta(layout, ratings, type.callout), height: height, spacingAfter: spacing))
+            let height = max(layout?.size.height ?? 0, ratings.map(\.1.size.height).max() ?? 0, inlined.isEmpty ? 0 : badgeHeight)
+            result.append(Block(kind: .meta(layout, ratings, inlined, type.callout), height: height,
+                                spacingAfter: spacing + (inlined.isEmpty ? 0 : metrics.tv(6))))
         }
-        if !info.badges.isEmpty {
-            let layouts = info.badges.map { TextLayout($0, font: type.badge, scale: scale) }
-            let height = (layouts.map(\.size.height).max() ?? 0) + metrics.badgeInsetVertical * 2
-            result.append(Block(kind: .badges(layouts), height: height, spacingAfter: spacing))
+        if !badges.isEmpty, !info.inlinesBadges {
+            result.append(Block(kind: .badges(badges), height: badgeHeight, spacingAfter: spacing))
         }
         if synopsisLines > 0, let synopsis = info.synopsis, !synopsis.isEmpty {
             let layout = TextLayout(synopsis, font: type.body, maxWidth: width, maxLines: synopsisLines, scale: scale)
             result.append(Block(kind: info.coversSynopsis ? .coveredText(layout.blurred(), palette.labelSecondary) : .text(layout, palette.labelSecondary),
-                                height: layout.size.height, spacingAfter: spacing))
+                                height: layout.size.height, spacingAfter: spacing + metrics.tv(6)))
         }
         if let progress = info.progress, progress > 0, progress < 1 {
             result.append(Block(kind: .progress(Float(progress)), height: metrics.progressBarThickness, spacingAfter: 0))
@@ -373,7 +402,6 @@ public final class HeroInfoView: View, TextSelecting {
     private func draw(_ info: HeroInfo, selectable: Bool, context: inout DrawContext) {
         let laidOut = fitted(info)
         let metrics = Theme.current.metrics
-        let palette = Theme.current.palette
         let total = laidOut.reduce(0) { $0 + $1.height } + laidOut.dropLast().reduce(0) { $0 + $1.spacingAfter }
         var y = frame.height - total
         for (index, block) in laidOut.enumerated() {
@@ -384,20 +412,18 @@ public final class HeroInfoView: View, TextSelecting {
             case .coveredText(let layout, let color):
                 if selectable { covers.append((Rect(origin: Point(x: 0, y: y), size: layout.size), .synopsis)) }
                 context.text(layout, at: Point(x: 0, y: y), color: color)
-            case .meta(let layout, let ratings, let font):
+            case .logo(let logo):
+                context.image(logo.texture, in: Rect(origin: Point(x: 0, y: y), size: logo.size))
+            case .meta(let layout, let ratings, let badges, let font):
+                let line = layout?.size.height ?? ratings.map(\.1.size.height).max() ?? block.height
+                let top = y + ((block.height - line) / 2).rounded()
                 if selectable, let layout {
-                    selector.draw(layout, key: "meta", at: Point(x: 0, y: y), color: SelectableText.highlight, in: &context)
+                    selector.draw(layout, key: "meta", at: Point(x: 0, y: top), color: SelectableText.highlight, in: &context)
                 }
-                drawMeta(layout, ratings: ratings, font: font, at: y, notesCovers: selectable, context: &context)
+                let end = drawMeta(layout, ratings: ratings, font: font, at: top, notesCovers: selectable, context: &context)
+                drawBadges(badges, from: Point(x: end > 0 ? end + metrics.tv(20) : 0, y: y), context: &context)
             case .badges(let layouts):
-                var x: Float = 0
-                for layout in layouts {
-                    let size = Size(width: layout.size.width + metrics.badgeInsetHorizontal * 2, height: block.height)
-                    context.stroke(Rect(x: x, y: y, width: size.width, height: size.height), radius: metrics.radiusXS,
-                                   width: max(metrics.tv(2), 1), color: palette.labelTertiary)
-                    context.text(layout, at: Point(x: x + metrics.badgeInsetHorizontal, y: y + metrics.badgeInsetVertical), color: palette.labelSecondary)
-                    x += size.width + metrics.tv(16)
-                }
+                drawBadges(layouts, from: Point(x: 0, y: y), context: &context)
             case .progress(let progress):
                 ProgressBarStyle.draw(progress: progress, in: Rect(x: 0, y: y, width: metrics.tv(420), height: block.height), onArt: true, context: &context)
             }
@@ -405,12 +431,27 @@ public final class HeroInfoView: View, TextSelecting {
         }
     }
 
+    /// The outlined chips in a row, those that would run past the text column left out.
+    private func drawBadges(_ badges: [TextLayout], from origin: Point, context: inout DrawContext) {
+        let metrics = Theme.current.metrics
+        let column = min(frame.width, textColumn ?? metrics.heroTextColumn)
+        var x = origin.x
+        for badge in badges {
+            let size = Size(width: badge.size.width + metrics.badgeInsetHorizontal * 2, height: badge.size.height + metrics.badgeInsetVertical * 2)
+            guard x + size.width <= column else { break }
+            context.stroke(Rect(origin: Point(x: x, y: origin.y), size: size), radius: metrics.radiusXS, width: max(metrics.tv(2), 1),
+                           color: palette.labelTertiary)
+            context.text(badge, at: Point(x: x + metrics.badgeInsetHorizontal, y: origin.y + metrics.badgeInsetVertical), color: palette.labelSecondary)
+            x += size.width + metrics.tv(16)
+        }
+    }
+
     /// The fact line, then each score under its mark, joined by the line's middle dots; scores that would run past the
-    /// text column are left out rather than clipped.
+    /// text column are left out rather than clipped. Answers where the line ends.
+    @discardableResult
     private func drawMeta(_ layout: TextLayout?, ratings: [(HeroRating, TextLayout)], font: Font, at y: Float, notesCovers: Bool,
-                          context: inout DrawContext) {
-        guard let scale = window?.scale else { return }
-        let palette = Theme.current.palette
+                          context: inout DrawContext) -> Float {
+        guard let scale = window?.scale else { return 0 }
         let column = min(frame.width, textColumn ?? Theme.current.metrics.heroTextColumn)
         let separator = TextLayout("  ·  ", font: font, scale: scale)
         let capHeight = font.size * 0.727
@@ -443,6 +484,7 @@ public final class HeroInfoView: View, TextSelecting {
             }
             x += text.size.width
         }
+        return x
     }
 
     /// A mark sized to the line's capitals: Plex's star a little taller, a wordmark (IMDb) a little shorter than a logo.
