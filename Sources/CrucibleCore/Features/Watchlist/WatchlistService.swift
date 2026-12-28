@@ -43,9 +43,10 @@ package enum WatchlistService {
     package static let changedAddedKey = "added"
 
     /// The plex.tv token whose watchlist a screen holding `token` reads and writes: the watchlist belongs to whoever is
-    /// watching, and a Home profile's lives behind its own plex.tv token, not the server token screens hold.
+    /// watching, and it lives behind their plex.tv token, not the token a shared server or a Home profile's server takes, which
+    /// screens hold.
     package static func accountToken(_ token: String) -> String {
-        HomeProfiles.activePlexTVToken ?? token
+        ServerBootstrap.plexTVToken ?? token
     }
 
     private static func change(_ endpoint: PlexEndpoint, token: String) async throws {

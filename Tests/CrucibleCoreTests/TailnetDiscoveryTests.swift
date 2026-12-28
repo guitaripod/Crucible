@@ -321,7 +321,7 @@ struct TailnetListingTests {
             firstReachable: { _, _ in nil },
             machineIdentifier: { _, _ in nil },
             measure: { _, _ in nil },
-            save: { _, _, _, _ in nil },
+            save: { _, _, _, _, _ in nil },
             isOnTailnet: { onTailnet },
             tailnetRoutes: { targets in
                 asked.update { $0.append(targets.map(\.id)) }
@@ -471,7 +471,7 @@ struct LocalNetworkDiscoveryTests {
             firstReachable: { _, _ in nil },
             machineIdentifier: { _, _ in nil },
             measure: { _, _ in nil },
-            save: { _, _, _, _ in nil },
+            save: { _, _, _, _, _ in nil },
             localServers: { heard }
         )
     }
@@ -501,7 +501,7 @@ struct OfflineLocalDiscoveryTests {
             firstReachable: { _, _ in nil },
             machineIdentifier: { _, _ in nil },
             measure: { _, _ in nil },
-            save: { _, _, _, _ in nil },
+            save: { _, _, _, _, _ in nil },
             localServers: { heard }
         )
     }

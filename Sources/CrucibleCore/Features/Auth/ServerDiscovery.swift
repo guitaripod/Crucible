@@ -11,7 +11,7 @@ package struct ServerDiscoveryEnvironment: Sendable {
     package var firstReachable: @Sendable (_ urls: [URL], _ token: String) async -> URL?
     package var machineIdentifier: @Sendable (_ url: URL, _ token: String) async -> String?
     package var measure: @Sendable (_ url: URL, _ token: String) async -> Int?
-    package var save: @Sendable (_ uri: URL, _ name: String, _ machineIdentifier: String, _ candidates: [URL]) -> PlexConnection?
+    package var save: @Sendable (_ uri: URL, _ name: String, _ machineIdentifier: String, _ candidates: [URL], _ sharedToken: String?) -> PlexConnection?
     package var isOnTailnet: @Sendable () -> Bool
     package var tailnetRoutes: @Sendable (_ targets: [TailnetTarget]) async -> [String: [URL]]
     /// The Plex servers that answer on the local network (`PlexGDM`).
@@ -23,7 +23,7 @@ package struct ServerDiscoveryEnvironment: Sendable {
         firstReachable: @escaping @Sendable ([URL], String) async -> URL?,
         machineIdentifier: @escaping @Sendable (URL, String) async -> String?,
         measure: @escaping @Sendable (URL, String) async -> Int?,
-        save: @escaping @Sendable (URL, String, String, [URL]) -> PlexConnection?,
+        save: @escaping @Sendable (URL, String, String, [URL], String?) -> PlexConnection?,
         isOnTailnet: @escaping @Sendable () -> Bool = { false },
         tailnetRoutes: @escaping @Sendable ([TailnetTarget]) async -> [String: [URL]] = { _ in [:] },
         localServers: @escaping @Sendable () async -> [PlexGDM.Server] = { [] }
@@ -51,8 +51,8 @@ package struct ServerDiscoveryEnvironment: Sendable {
             return identity.MediaContainer.machineIdentifier
         },
         measure: { url, token in await ServerRouteProbe.measure(url, token: token) },
-        save: { uri, name, machineIdentifier, candidates in
-            ServerBootstrap.saveServer(uri: uri, name: name, machineIdentifier: machineIdentifier, candidates: candidates)
+        save: { uri, name, machineIdentifier, candidates, sharedToken in
+            ServerBootstrap.saveServer(uri: uri, name: name, machineIdentifier: machineIdentifier, candidates: candidates, sharedToken: sharedToken)
             return ServerBootstrap.connection()
         },
         isOnTailnet: { TailnetPresence.isConnected },
@@ -196,14 +196,14 @@ package struct ServerDiscovery: Sendable {
         guard let best else {
             return .needsAddress(message: String(localized: "Could not reach \(server.name). Enter its address instead."))
         }
-        return await finish(url: best, name: server.name, machineIdentifier: server.id, candidates: advertised, progress: progress)
+        return await finish(url: best, name: server.name, machineIdentifier: server.id, candidates: advertised, sharedToken: server.sharedToken, progress: progress)
     }
 
     /// Connects to the route the person picked on a server card.
     package func connect(to choice: ServerChoice, route: ServerRoute, progress: @MainActor @Sendable (ConnectProgress) -> Void) async -> ServerConnectOutcome {
         guard let url = URL(string: route.uri) else { return .failed(String(localized: "Invalid server address")) }
         let advertised = choice.routes.compactMap { URL(string: $0.uri) }.filter { $0 != url }
-        return await finish(url: url, name: choice.name, machineIdentifier: choice.id, candidates: advertised, progress: progress)
+        return await finish(url: url, name: choice.name, machineIdentifier: choice.id, candidates: advertised, sharedToken: choice.sharedToken, progress: progress)
     }
 
     /// Connects to a typed address, https first. When the address belongs to a server the person
@@ -216,17 +216,20 @@ package struct ServerDiscovery: Sendable {
         }
         let machineIdentifier: String
         let name: String
+        let sharedToken: String?
         if let known {
             machineIdentifier = known.id
             name = known.name
+            sharedToken = known.sharedToken
         } else {
             let identified = await environment.machineIdentifier(url, token)
             machineIdentifier = identified ?? address.host
-            let resolvedName = await serverName(machineIdentifier: machineIdentifier)
-            name = resolvedName ?? address.host
+            let resource = await resource(machineIdentifier: machineIdentifier)
+            name = resource?.name ?? address.host
+            sharedToken = resource?.sharedToken
         }
         let advertised = (known?.routes.compactMap { URL(string: $0.uri) } ?? []).filter { $0 != url }
-        return await finish(url: url, name: name, machineIdentifier: machineIdentifier, candidates: advertised, progress: progress)
+        return await finish(url: url, name: name, machineIdentifier: machineIdentifier, candidates: advertised, sharedToken: sharedToken, progress: progress)
     }
 
     /// Measures every route in parallel and reports each result as it lands. The stream ends once
@@ -252,9 +255,9 @@ package struct ServerDiscovery: Sendable {
         }
     }
 
-    private func serverName(machineIdentifier: String) async -> String? {
+    private func resource(machineIdentifier: String) async -> PlexResource? {
         let resources = try? await environment.resources(token)
-        return resources?.first { $0.clientIdentifier == machineIdentifier }?.name
+        return resources?.first { $0.clientIdentifier == machineIdentifier }
     }
 
     /// Re-checks the route, persists the server and returns the connection for the app. The save
@@ -265,6 +268,7 @@ package struct ServerDiscovery: Sendable {
         name: String,
         machineIdentifier: String,
         candidates: [URL],
+        sharedToken: String?,
         progress: @MainActor @Sendable (ConnectProgress) -> Void
     ) async -> ServerConnectOutcome {
         await progress(.connectingToRoute(url))
@@ -273,7 +277,7 @@ package struct ServerDiscovery: Sendable {
         }
         await progress(.connected(serverName: name))
         guard !Task.isCancelled else { return .cancelled }
-        guard let connection = environment.save(url, name, machineIdentifier, candidates.filter { $0 != url }) else {
+        guard let connection = environment.save(url, name, machineIdentifier, candidates.filter { $0 != url }, sharedToken) else {
             return .failed(String(localized: "Failed to save connection"))
         }
         return .connected(connection)

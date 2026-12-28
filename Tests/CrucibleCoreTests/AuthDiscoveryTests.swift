@@ -7,6 +7,7 @@ private struct Saved: Sendable, Equatable {
     let name: String
     let machineIdentifier: String
     let candidates: [URL]
+    var sharedToken: String?
 }
 
 private final class DiscoveryStub: @unchecked Sendable {
@@ -34,8 +35,8 @@ private final class DiscoveryStub: @unchecked Sendable {
             },
             machineIdentifier: { [self] url, _ in identified[url] },
             measure: { [self] url, _ in latency[url] },
-            save: { [self] uri, name, machineIdentifier, candidates in
-                saved.update { $0.append(Saved(uri: uri, name: name, machineIdentifier: machineIdentifier, candidates: candidates)) }
+            save: { [self] uri, name, machineIdentifier, candidates, sharedToken in
+                saved.update { $0.append(Saved(uri: uri, name: name, machineIdentifier: machineIdentifier, candidates: candidates, sharedToken: sharedToken)) }
                 guard saveReturnsConnection else { return nil }
                 return PlexConnection(serverURI: uri, serverName: name, machineIdentifier: machineIdentifier, authToken: "tok", clientIdentifier: "client", candidateURIs: [uri] + candidates)
             }
@@ -87,6 +88,27 @@ struct AuthDiscoveryTests {
         #expect(stub.saved.value == [Saved(uri: url(lan), name: "Home", machineIdentifier: "m1", candidates: [url(remote)])])
         #expect(stub.reachabilityQueries.value == [[url(lan), url(remote)]])
         #expect(log.value == ["Finding the best route to Home…", "Connecting to \(lan)...", "Connected to Home"])
+    }
+
+    /// Such a server lets anybody check its route, so it looks fine until the first real request with the account's token.
+    @Test func aSharedServerIsSavedWithTheTokenItTakesFromThisAccount() async {
+        let stub = DiscoveryStub()
+        stub.reachable = [url(lan)]
+        let shared = AuthFixtures.resource(name: "Friend", id: "m1", owned: false, accessToken: "server-token", uris: [lan])
+        let owned = AuthFixtures.resource(name: "Home", id: "m2", accessToken: "owner-token", uris: [lan])
+        let discovery = ServerDiscovery(token: "tok", environment: stub.environment)
+
+        _ = await discovery.connect(toOnly: ServerChoice(resource: shared)) { _ in }
+        let choice = ServerChoice(resource: shared)
+        _ = await discovery.connect(to: choice, route: choice.routes[0]) { _ in }
+        _ = await discovery.connect(toAddress: ServerAddress.parse(lan)!, known: choice) { _ in }
+        stub.resources = [shared]
+        stub.identified = [url(lan): "m1"]
+        _ = await discovery.connect(toAddress: ServerAddress.parse(lan)!, known: nil) { _ in }
+        #expect(stub.saved.value.map(\.sharedToken) == Array(repeating: "server-token", count: 4))
+
+        _ = await discovery.connect(toOnly: ServerChoice(resource: owned)) { _ in }
+        #expect(stub.saved.value.last?.sharedToken == nil, "the owner's server takes the account's token")
     }
 
     @Test func aSingleServerWithoutRoutesAsksForAnAddressSilently() async {

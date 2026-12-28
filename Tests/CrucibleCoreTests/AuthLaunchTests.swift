@@ -47,6 +47,15 @@ struct AuthLaunchTests {
         }
     }
 
+    @Test func aRefusedTokenIsExchangedForTheOneTheSharedServerTakes() {
+        let shared = AuthFixtures.resource(name: "Friend", id: "m1", owned: false, accessToken: "server-token", uris: [])
+        let renewed = saved.renewed(from: shared)
+        #expect(renewed?.authToken == "server-token")
+        #expect(renewed?.plexTVToken == "tok", "plex.tv still takes the account's")
+        #expect(renewed?.renewed(from: shared) == nil, "a token that was refused is not tried twice")
+        #expect(saved.renewed(from: AuthFixtures.resource(name: "Home", id: "m1", accessToken: "owner-token", uris: [])) == nil)
+    }
+
     @Test func onlyAnExplicit401MeansThePlexTokenIsRejected() async {
         #expect(await PlexTokenCheck.isRejected(token: "t") { _ in 401 })
         #expect(!(await PlexTokenCheck.isRejected(token: "t") { _ in 200 }))

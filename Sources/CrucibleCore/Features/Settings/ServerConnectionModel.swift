@@ -131,6 +131,11 @@ package final class ServerConnectionModel {
         environment.connection()?.authToken
     }
 
+    /// The token plex.tv takes, which finds a server typed by its address.
+    package var plexTVToken: String? {
+        environment.connection()?.plexTVToken
+    }
+
     package func probeState(for url: URL) -> ProbeState? {
         probes[url]
     }
@@ -210,7 +215,7 @@ package final class ServerConnectionModel {
         known = Self.knownRoutes(environment)
         let urls = known
         let token = authToken ?? ""
-        let plexTVToken = environment.connection()?.plexTVToken ?? token
+        let plexTVToken = plexTVToken ?? token
         let environment = environment
         for url in urls { probes[url] = .probing }
         isTesting = true

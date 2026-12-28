@@ -24,7 +24,7 @@ final class TVOnboardingFlow {
         case .reauthenticate:
             return TVLinkViewController(flow: self)
         case .switchServer:
-            guard let token = ServerBootstrap.connection()?.authToken else {
+            guard let token = ServerBootstrap.connection()?.plexTVToken else {
                 return TVWelcomeViewController(flow: self)
             }
             return TVChooseServerViewController(flow: self, token: token)

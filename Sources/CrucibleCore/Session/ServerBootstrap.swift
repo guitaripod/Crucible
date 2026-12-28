@@ -4,9 +4,9 @@ package struct PlexConnection: Sendable {
     package let serverURI: URL
     package let serverName: String
     package let machineIdentifier: String
-    /// The token the server takes: the account's, or the Plex Home profile's while one is watching.
+    /// The token the server takes: the account's, the one a shared server gave it, or the Plex Home profile's while one is watching.
     package let authToken: String
-    /// The token plex.tv takes for the same viewer (server list, ownership, watchlist), which for a Home profile is not the server's.
+    /// The token plex.tv takes for the same viewer (server list, ownership, watchlist), which for a Home profile and on a shared server is not the server's.
     package let plexTVToken: String
     package let clientIdentifier: String
     /// Every advertised/manual route to this server, best-first. Used to self-heal when the
@@ -37,6 +37,7 @@ package enum ServerBootstrap {
     private static let serverNameKey = "plex_server_name"
     private static let machineIdKey = "plex_machine_id"
     private static let authTokenKey = "plex_auth_token"
+    private static let sharedTokenKey = "plex_shared_server_token"
     private static let candidateURIsKey = "plex_candidate_uris"
 
     /// The machine identifier of the saved server, without reading the Keychain.
@@ -58,7 +59,7 @@ package enum ServerBootstrap {
             serverURI: uri,
             serverName: name,
             machineIdentifier: machineId,
-            authToken: HomeProfiles.activeServerToken ?? token,
+            authToken: HomeProfiles.activeServerToken ?? KeychainHelper.load(key: sharedTokenKey) ?? token,
             plexTVToken: HomeProfiles.activePlexTVToken ?? token,
             clientIdentifier: PlexHeaders.clientIdentifier,
             candidateURIs: ordered
@@ -83,11 +84,24 @@ package enum ServerBootstrap {
         UserDefaults.standard.string(forKey: machineIdKey)
     }
 
+    /// Keeps the account's token. What a shared server gave another sign-in is of no use to this one.
     package static func saveToken(_ token: String) {
+        if token != accountToken { saveSharedToken(nil) }
         KeychainHelper.save(key: authTokenKey, value: token)
     }
 
-    package static func saveServer(uri: URL, name: String, machineIdentifier: String, candidates: [URL] = []) {
+    /// Keeps the token a shared server takes from this account, or forgets it for a server that takes the account's own.
+    static func saveSharedToken(_ token: String?) {
+        if let token {
+            KeychainHelper.save(key: sharedTokenKey, value: token)
+        } else {
+            KeychainHelper.delete(key: sharedTokenKey)
+        }
+    }
+
+    /// Makes this the server to connect to. `sharedToken` is the token a server somebody shared takes.
+    package static func saveServer(uri: URL, name: String, machineIdentifier: String, candidates: [URL] = [], sharedToken: String? = nil) {
+        saveSharedToken(sharedToken)
         UserDefaults.standard.set(uri.absoluteString, forKey: serverURIKey)
         UserDefaults.standard.set(name, forKey: serverNameKey)
         UserDefaults.standard.set(machineIdentifier, forKey: machineIdKey)
@@ -96,6 +110,7 @@ package enum ServerBootstrap {
 
     package static func clear() {
         KeychainHelper.delete(key: authTokenKey)
+        saveSharedToken(nil)
         HomeProfiles.forgetAll()
         UserDefaults.standard.removeObject(forKey: serverURIKey)
         UserDefaults.standard.removeObject(forKey: serverNameKey)
@@ -119,7 +134,7 @@ package enum ServerBootstrap {
     /// Rewrites the pinned URI after a successful failover, keeping the full candidate list.
     static func repin(uri: URL) {
         guard var candidates = UserDefaults.standard.stringArray(forKey: candidateURIsKey)?.compactMap(URL.init(string:)) else {
-            saveServer(uri: uri, name: UserDefaults.standard.string(forKey: serverNameKey) ?? "Plex Server", machineIdentifier: UserDefaults.standard.string(forKey: machineIdKey) ?? "")
+            saveServer(uri: uri, name: UserDefaults.standard.string(forKey: serverNameKey) ?? "Plex Server", machineIdentifier: UserDefaults.standard.string(forKey: machineIdKey) ?? "", sharedToken: KeychainHelper.load(key: sharedTokenKey))
             return
         }
         UserDefaults.standard.set(uri.absoluteString, forKey: serverURIKey)

@@ -135,7 +135,7 @@ final class AddServerScreen: ScreenView {
             form.showError(AddServerLookup.invalidAddressMessage)
             return
         }
-        guard let token = ServerBootstrap.connection()?.authToken else { return }
+        guard let token = ServerBootstrap.connection()?.plexTVToken else { return }
         form.setBusy(true, status: String(localized: "Connecting…"))
         connectTask = Task { [weak self] in
             let found = await AddServerLookup.find(among: candidates, token: token)

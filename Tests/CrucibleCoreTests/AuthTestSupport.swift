@@ -18,6 +18,7 @@ enum AuthFixtures {
         provides: String = "server",
         owned: Bool = true,
         online: Bool = true,
+        accessToken: String? = nil,
         uris: [String]
     ) -> PlexResource {
         let connections = uris.map { uri in
@@ -26,7 +27,7 @@ enum AuthFixtures {
             return #"{"uri": "\#(uri)", "address": "\#(url?.host ?? "")", "protocol": "http", "local": \#(isLocal), "relay": false}"#
         }
         return decode(PlexResource.self, """
-        {"name": "\(name)", "provides": "\(provides)", "clientIdentifier": "\(id)", "owned": \(owned), "presence": \(online),
+        {"accessToken": \(accessToken.map { "\"\($0)\"" } ?? "null"), "name": "\(name)", "provides": "\(provides)", "clientIdentifier": "\(id)", "owned": \(owned), "presence": \(online),
          "connections": [\(connections.joined(separator: ","))]}
         """)
     }

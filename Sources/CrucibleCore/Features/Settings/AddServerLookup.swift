@@ -7,6 +7,8 @@ package struct FoundServer: Sendable {
     package let name: String
     package let machineIdentifier: String
     package let candidates: [URL]
+    /// The token the server takes when somebody shared it with this account.
+    let sharedToken: String?
 }
 
 /// Add Server by Address: turns what the user typed into URLs, finds the server answering on one
@@ -36,7 +38,7 @@ package enum AddServerLookup {
     }
 
     /// Tries each URL in order and returns the first that answers `/identity` with a machine id,
-    /// enriched with the server's name and other advertised routes from plex.tv when it is known there.
+    /// enriched with the server's name and other advertised routes from plex.tv when it is known there. `token` is the plex.tv one.
     package static func find(among urls: [URL], token: String, environment: Environment = .live) async -> FoundServer? {
         for url in urls {
             guard !Task.isCancelled else { return nil }
@@ -57,14 +59,15 @@ package enum AddServerLookup {
                 url: url,
                 name: match?.name ?? existing.flatMap { $0.machineIdentifier == machineIdentifier ? $0.serverName : nil } ?? url.host ?? "Plex Server",
                 machineIdentifier: machineIdentifier,
-                candidates: unique
+                candidates: unique,
+                sharedToken: match?.sharedToken
             )
         }
         return nil
     }
 
     package static func save(_ server: FoundServer) {
-        ServerBootstrap.saveServer(uri: server.url, name: server.name, machineIdentifier: server.machineIdentifier, candidates: server.candidates)
+        ServerBootstrap.saveServer(uri: server.url, name: server.name, machineIdentifier: server.machineIdentifier, candidates: server.candidates, sharedToken: server.sharedToken)
         MidgarLog.notice("Added server \(server.name) at \(server.url.absoluteString)", category: .networking)
     }
 }

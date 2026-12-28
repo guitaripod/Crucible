@@ -116,6 +116,25 @@ struct AuthSessionResetTests {
         #expect(Preferences.recentSearches.isEmpty)
     }
 
+    @Test func aSharedServersTokenGoesToTheServerAndNeverToPlexTv() {
+        defer { cleanUp() }
+        let shared = URL(string: "http://10.0.0.4:32400")!
+        ServerBootstrap.saveToken("account-token")
+        ServerBootstrap.saveServer(uri: shared, name: "Friend", machineIdentifier: "server-c", sharedToken: "server-token")
+        #expect(ServerBootstrap.connection()?.authToken == "server-token")
+        #expect(ServerBootstrap.connection()?.plexTVToken == "account-token")
+        #expect(WatchlistService.accountToken("server-token") == "account-token")
+        ServerBootstrap.repin(uri: URL(string: "http://10.0.0.5:32400")!)
+        #expect(ServerBootstrap.connection()?.authToken == "server-token", "another route is still the same server")
+
+        ServerBootstrap.saveServer(uri: shared, name: "Home", machineIdentifier: "server-a")
+        #expect(ServerBootstrap.connection()?.authToken == "account-token", "my own server takes the account's token")
+        ServerBootstrap.saveServer(uri: shared, name: "Friend", machineIdentifier: "server-c", sharedToken: "server-token")
+        ServerBootstrap.saveToken("another-account")
+        #expect(ServerBootstrap.connection()?.authToken == "another-account")
+        ServerBootstrap.clear()
+    }
+
     @Test func theRouteStatusForgetsTheOldServer() {
         let status = YouConnectionStatus()
         status.refresh(baseURL: { URL(string: "http://10.0.0.2:32400")! }, identityCheck: { true })

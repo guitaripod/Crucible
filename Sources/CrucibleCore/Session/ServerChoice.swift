@@ -54,6 +54,8 @@ package struct ServerChoice: Hashable, Sendable {
     package let isOwned: Bool
     package let isOnline: Bool
     let lastSeen: Date?
+    /// The token a server somebody shared takes from this account; nil for one that takes the account's own.
+    let sharedToken: String?
     package var routes: [ServerRoute]
 
     /// A server only the local network told of: online, reached at the address it answered from.
@@ -63,6 +65,7 @@ package struct ServerChoice: Hashable, Sendable {
         isOwned = false
         isOnline = true
         lastSeen = nil
+        sharedToken = nil
         routes = [ServerRoute(url: server.url)]
     }
 
@@ -72,6 +75,7 @@ package struct ServerChoice: Hashable, Sendable {
         isOwned = resource.owned ?? false
         isOnline = resource.presence ?? true
         lastSeen = resource.lastSeenAt.flatMap(Self.parseDate)
+        sharedToken = resource.sharedToken
         routes = ServerChoice.ranked(resource.connections).map(ServerRoute.init(connection:))
     }
 

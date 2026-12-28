@@ -47,7 +47,8 @@ package enum AppLaunchSession {
             connection: saved,
             progress: progress,
             validate: { await ServerConnectionResolver.validate(connection: $0, progress: progress) },
-            tokenRejected: { await PlexTokenCheck.isRejected(token: $0) }
+            tokenRejected: { await PlexTokenCheck.isRejected(token: $0) },
+            renewed: { await renewedConnection($0) }
         )
         guard case .failure(.signInExpired) = result, HomeProfiles.active != nil else { return result }
         MidgarLog.notice("The Home profile's sign-in was refused; going back to the account", category: .lifecycle)
@@ -57,7 +58,8 @@ package enum AppLaunchSession {
             connection: account,
             progress: progress,
             validate: { await ServerConnectionResolver.validate(connection: $0, progress: progress) },
-            tokenRejected: { await PlexTokenCheck.isRejected(token: $0) }
+            tokenRejected: { await PlexTokenCheck.isRejected(token: $0) },
+            renewed: { await renewedConnection($0) }
         )
     }
 
@@ -65,7 +67,8 @@ package enum AppLaunchSession {
         connection saved: PlexConnection,
         progress: @escaping @Sendable (String) -> Void,
         validate: (PlexConnection) async -> ServerConnectionResolver.Outcome,
-        tokenRejected: (String) async -> Bool
+        tokenRejected: (String) async -> Bool,
+        renewed: (PlexConnection) async -> PlexConnection? = { _ in nil }
     ) async -> Result<LaunchPayload, LaunchFailure> {
         progress(String(localized: "Connecting to \(saved.serverName)…"))
         let connection: PlexConnection
@@ -91,9 +94,41 @@ package enum AppLaunchSession {
             Task { @MainActor in await Integrations.launched(api: api, server: machine) }
             MidgarLog.notice("Launch ready: \(payload.sections.Directory?.count ?? 0) sections, \(payload.hubs.Hub?.count ?? 0) hubs via \(connection.serverURI.absoluteString)", category: .lifecycle)
             return .success(payload)
+        } catch APIError.unauthorized {
+            guard let other = await renewed(connection) else {
+                MidgarLog.error("The server refused its token and plex.tv has no other for it", category: .networking)
+                return .failure(.signInExpired)
+            }
+            MidgarLog.notice("The server refused its token; trying the one plex.tv has for it", category: .networking)
+            return await run(connection: other, progress: progress, validate: { .connection($0) }, tokenRejected: tokenRejected)
         } catch {
             MidgarLog.error("Launch fetch failed: \(String(describing: error))", category: .networking)
             return .failure(.fetchFailure(error))
         }
+    }
+
+    /// The connection with the token plex.tv has for its server now, kept for the next launch, when that is another one than
+    /// the server just refused: a server somebody shared gives this account a token of its own, and a new one when the share
+    /// changes. A Home profile keeps its own way back to the account.
+    private static func renewedConnection(_ connection: PlexConnection) async -> PlexConnection? {
+        guard HomeProfiles.active == nil,
+              let resources: [PlexResource] = try? await APIClient.plexTVRequest(.resources, token: connection.plexTVToken),
+              let server = resources.first(where: { $0.clientIdentifier == connection.machineIdentifier }),
+              let renewed = connection.renewed(from: server)
+        else { return nil }
+        ServerBootstrap.saveSharedToken(server.sharedToken)
+        return renewed
+    }
+}
+
+extension PlexConnection {
+    /// This connection with the token `server` takes from the account, or nil when that is the one it already uses.
+    func renewed(from server: PlexResource) -> PlexConnection? {
+        let token = server.sharedToken ?? plexTVToken
+        guard token != authToken else { return nil }
+        return PlexConnection(
+            serverURI: serverURI, serverName: serverName, machineIdentifier: machineIdentifier, authToken: token,
+            plexTVToken: plexTVToken, clientIdentifier: clientIdentifier, candidateURIs: candidateURIs
+        )
     }
 }

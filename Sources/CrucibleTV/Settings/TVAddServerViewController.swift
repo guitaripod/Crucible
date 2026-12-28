@@ -67,7 +67,7 @@ final class TVAddServerViewController: UIViewController {
         view.layoutIfNeeded()
         setNeedsFocusUpdate()
         updateFocusIfNeeded()
-        let token = env.connection.authToken
+        let token = env.connection.plexTVToken
         connectTask = Task { [weak self] in
             let found = await AddServerLookup.find(among: candidates, token: token)
             guard !Task.isCancelled, let self else { return }

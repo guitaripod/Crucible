@@ -253,7 +253,7 @@ final class ServerDetailViewController: UIViewController {
     }
 
     private func presentAddServer() {
-        guard let token = model.authToken else { return }
+        guard let token = model.plexTVToken else { return }
         let sheet = AddServerSheetViewController(token: token)
         sheet.modalPresentationStyle = .formSheet
         sheet.onSaved = { [weak self] in self?.reconfigureRoot() }
