@@ -193,6 +193,7 @@ extension PlaybackSession {
 
     func seekAfterReturn(to position: Double, resumesPlayback: Bool) {
         guard let player else { return }
+        forgetSeeks()
         tracker.moved(to: position)
         let tolerance = request.offline == nil ? CMTime.zero : CMTime(seconds: ResumeStrategy.offlineToleranceBefore, preferredTimescale: 600)
         player.seek(

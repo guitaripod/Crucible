@@ -26,6 +26,27 @@ package enum SkipRule {
     }
 }
 
+/// Clicks on one side made close together, which read as one skip: "−15 s", not "−5 s" three times.
+package struct SkipRun: Sendable, Equatable {
+    /// How long after a click the next one still belongs to the same run, in seconds.
+    package static let gap = PictureTaps.runGap
+
+    private var direction: SkipRule.Direction?
+    private var total = 0
+    private var last = 0.0
+
+    package init() {}
+
+    /// Adds a click of `seconds` made at `time` and returns what the run has added up to, negative when it goes back.
+    package mutating func add(_ direction: SkipRule.Direction, seconds: Int, at time: Double) -> Int {
+        if self.direction != direction || time - last > Self.gap { total = 0 }
+        self.direction = direction
+        last = time
+        total += direction == .back ? -seconds : seconds
+        return total
+    }
+}
+
 /// What holding the left or right side of the remote's clickpad does. The system's own scan (rewind or
 /// fast-forward through the picture) is the default; the others jump straight to a place.
 package enum HoldAction: Int, CaseIterable, Sendable {

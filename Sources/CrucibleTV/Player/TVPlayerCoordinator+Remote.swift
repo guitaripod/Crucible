@@ -28,6 +28,10 @@ extension TVPlayerCoordinator {
         guard let session, !isUpNextCardVisible else { return }
         viewerActed()
         session.skip(direction)
+        guard !isInCorner else { return }
+        let seconds = direction == .back ? Preferences.skipBackSeconds : Preferences.skipForwardSeconds
+        let total = skipRun.add(direction, seconds: seconds, at: CACurrentMediaTime())
+        showJump(PictureFirst.skipped(total), symbol: direction == .back ? "gobackward" : "goforward", beside: direction)
     }
 
     /// Every other move the viewer makes on the transport bar: a scrub, the end of a scan, or the ten-second steps the arrows
@@ -100,12 +104,12 @@ extension TVPlayerCoordinator {
         }
     }
 
-    private func showJump(_ text: String, symbol: String) {
+    private func showJump(_ text: String, symbol: String, beside side: SkipRule.Direction? = nil) {
         if let pictureFirst { return pictureFirst.showJump(text) }
         guard let overlay = playerVC.contentOverlayView else { return }
         let indicator = jumpIndicator ?? TVPlayerJumpIndicator.install(in: overlay)
         jumpIndicator = indicator
-        indicator.show(text, symbol: symbol)
+        indicator.show(text, symbol: symbol, beside: side)
     }
 }
 

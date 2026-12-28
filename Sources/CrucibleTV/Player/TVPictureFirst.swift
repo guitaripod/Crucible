@@ -37,7 +37,7 @@ final class TVPictureFirst: NSObject, UIGestureRecognizerDelegate {
     private var offers: [TVPlayerOffer] = []
     private var takeOffer: ((TVPlayerOffer) -> Void)?
     private var controlsShown = false
-    private var run: (direction: SkipRule.Direction, count: Int, at: CFTimeInterval)?
+    private var run = SkipRun()
     private var held: (forward: Bool, began: CFTimeInterval)?
     private var jog = JogDial()
     private var jogTurns = 0.0
@@ -390,11 +390,9 @@ final class TVPictureFirst: NSObject, UIGestureRecognizerDelegate {
         coordinator.viewerActed()
         session.viewerNavigated()
         session.skip(direction)
-        let now = CACurrentMediaTime()
-        let count = run.flatMap { $0.direction == direction && now - $0.at < PictureTaps.runGap ? $0.count + 1 : nil } ?? 1
-        run = (direction, count, now)
-        let seconds = direction == .back ? -Preferences.skipBackSeconds : Preferences.skipForwardSeconds
-        stage.showFlash(PictureFirst.skipped(seconds * count), along: direction == .back ? 1.0 / 6 : 5.0 / 6)
+        let seconds = direction == .back ? Preferences.skipBackSeconds : Preferences.skipForwardSeconds
+        let total = run.add(direction, seconds: seconds, at: CACurrentMediaTime())
+        stage.showFlash(PictureFirst.skipped(total), along: direction == .back ? 1.0 / 6 : 5.0 / 6)
         stage.showBriefly()
     }
 

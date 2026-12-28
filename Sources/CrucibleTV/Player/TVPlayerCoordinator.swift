@@ -147,6 +147,7 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
     /// The press-and-hold recognizers for the sides of the clickpad set to a hold action.
     var holdRecognizers: [UIGestureRecognizer] = []
     var jumpIndicator: TVPlayerJumpIndicator?
+    var skipRun = SkipRun()
     var pictureFirst: TVPictureFirst?
 
     private init(api: APIClient, request: PlaybackRequest, openTitle: (@MainActor (DetailRoute, UIViewController) -> Void)?) {
@@ -379,6 +380,9 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
         let old = playerVC.player
         if !isInCorner { old?.replaceCurrentItem(with: nil) }
         playerVC.player = player
+        #if DEBUG
+        player.isMuted = TVDebugWalk.isMuted
+        #endif
         noteRate()
         if isInCorner, old !== player { old?.replaceCurrentItem(with: nil) }
     }

@@ -1,9 +1,11 @@
+import CrucibleCore
 import CrucibleDesign
 import UIKit
 
-/// A small glass label in the corner of the picture naming the jump a press-and-hold just made. The system player shows its
-/// transport bar only for moves it makes itself, so without this a hold would move the picture with nothing on screen to say
-/// where it went. It fades in, stays a moment and fades out; a jump made meanwhile replaces it.
+/// A small glass label over the picture naming the jump the viewer just made: a press-and-hold in the corner, clicks beside the
+/// side of the picture they go to, where a run of them counts up in place. The system player shows its transport bar only for
+/// moves it makes itself, so without this the picture would move with nothing on screen to say how far. It fades in, stays a
+/// moment and fades out; a jump made meanwhile replaces it.
 @MainActor
 final class TVPlayerJumpIndicator: UIView {
     private static let shown: Duration = .milliseconds(1600)
@@ -11,16 +13,25 @@ final class TVPlayerJumpIndicator: UIView {
     private let symbol = UIImageView()
     private let label = UILabel()
     private var hideTask: Task<Void, Never>?
+    private var places: [Place: [NSLayoutConstraint]] = [:]
+
+    private enum Place {
+        case corner
+        case left
+        case right
+    }
 
     /// Adds the indicator to the bottom corner of `overlay`, where the Up Next card also sits.
     static func install(in overlay: UIView) -> TVPlayerJumpIndicator {
         let indicator = TVPlayerJumpIndicator()
         indicator.translatesAutoresizingMaskIntoConstraints = false
         overlay.addSubview(indicator)
-        NSLayoutConstraint.activate([
-            indicator.trailingAnchor.constraint(equalTo: overlay.safeAreaLayoutGuide.trailingAnchor),
-            indicator.bottomAnchor.constraint(equalTo: overlay.safeAreaLayoutGuide.bottomAnchor),
-        ])
+        let safe = overlay.safeAreaLayoutGuide
+        indicator.places = [
+            .corner: [indicator.trailingAnchor.constraint(equalTo: safe.trailingAnchor), indicator.bottomAnchor.constraint(equalTo: safe.bottomAnchor)],
+            .left: [indicator.leftAnchor.constraint(equalTo: safe.leftAnchor), indicator.centerYAnchor.constraint(equalTo: overlay.centerYAnchor)],
+            .right: [indicator.rightAnchor.constraint(equalTo: safe.rightAnchor), indicator.centerYAnchor.constraint(equalTo: overlay.centerYAnchor)],
+        ]
         return indicator
     }
 
@@ -35,7 +46,9 @@ final class TVPlayerJumpIndicator: UIView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    func show(_ text: String, symbol name: String) {
+    /// Shows `text` in the corner, or beside the side the viewer clicked.
+    func show(_ text: String, symbol name: String, beside side: SkipRule.Direction? = nil) {
+        move(to: side.map { $0 == .back ? .left : .right } ?? .corner)
         label.text = text
         symbol.image = UIImage(systemName: name)
         UIAccessibility.post(notification: .announcement, argument: text)
@@ -48,6 +61,13 @@ final class TVPlayerJumpIndicator: UIView {
         }
     }
 
+    private func move(to place: Place) {
+        guard places[place]?.first?.isActive == false else { return }
+        places.values.forEach(NSLayoutConstraint.deactivate)
+        NSLayoutConstraint.activate(places[place] ?? [])
+        superview?.layoutIfNeeded()
+    }
+
     private func build() {
         let glass = Glass.effectView(fallback: .dark)
         glass.clipsToBounds = true
@@ -58,7 +78,7 @@ final class TVPlayerJumpIndicator: UIView {
         symbol.tintColor = Theme.Color.onArt
         symbol.preferredSymbolConfiguration = UIImage.SymbolConfiguration(font: Theme.Font.headline)
         symbol.contentMode = .scaleAspectFit
-        label.font = Theme.Font.headline
+        label.font = .monospacedDigitSystemFont(ofSize: Theme.Font.headline.pointSize, weight: .semibold)
         label.textColor = Theme.Color.onArt
 
         let row = UIStackView(arrangedSubviews: [symbol, label])

@@ -96,6 +96,19 @@ package final class PlaybackSession {
     var scrubOrigin: Double?
     var scrubSettleTask: Task<Void, Never>?
     var hurryTask: Task<Void, Never>?
+    /// The seeks the session has made and not seen land.
+    var seekChase = SeekChase()
+    var seekWatchTask: Task<Void, Never>?
+    var lastLanding: ContinuousClock.Instant?
+    /// The server refused a segment while a seek was on its way.
+    var wasRefusedOnTheWay = false
+    /// What the server has made of the stream before where it started, and of which item (`layRunway`).
+    var runway = BackRunway(madeFrom: 0)
+    var runwayItem: ObjectIdentifier?
+    var runwayTask: Task<Void, Never>?
+    var segments: SegmentTimeline?
+    /// A seek waits for the server to have made its place.
+    var isSeekHeld = false
     var isRestarting = false
     var pendingRestart: PendingRestart?
     var restartResumesPlayback = true

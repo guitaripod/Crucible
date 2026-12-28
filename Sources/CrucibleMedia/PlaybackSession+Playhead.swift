@@ -64,18 +64,129 @@ extension PlaybackSession {
     /// player was on its way.
     func move(toAbsolute target: Double, plays: Bool, reason: String) {
         guard let stream, let player else { return }
-        let playerTime = stream.isDirectPlay ? target : target - streamOffset
+        let playerTime = target - streamOffset
         guard stream.isDirectPlay || (!isRestarting && canSeekInStream(toAbsolute: target, playerTime: playerTime)) else {
-            restartTranscode(atAbsolute: target, resumesPlayback: plays, reason: reason)
+            let gone = liveness?.mayBeGone(at: now()) ?? false
+            restartTranscode(atAbsolute: target, resumesPlayback: plays, freshSession: gone, reason: reason)
             return
         }
-        tracker.moved(to: target)
-        if !stream.isDirectPlay { lastPlayhead = playerTime }
-        expectPicture(at: playerTime)
-        let wasPlaying = player.rate > 0
-        player.seek(to: CMTime(seconds: playerTime, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) { @Sendable [weak self] _ in
-            Task { @MainActor in self?.playAfterSeek(asked: plays, wasPlaying: wasPlaying) }
+        carriedTimes = nil
+        if target < bestKnownPosition { layRunway(before: target) }
+        go(to: target, plays: plays, in: player)
+    }
+
+    /// Sends the player to `target` within the item it has. Until it lands the viewer counts as being there already.
+    func go(to target: Double, plays: Bool, in player: AVPlayer) {
+        let playerTime = target - streamOffset
+        tracker.beginSeek(to: target)
+        lastPlayhead = playerTime
+        let place = SeekChase.Place(absolute: target, playerTime: playerTime, plays: plays)
+        if seekChase.ask(for: place) { seek(to: place, in: player) }
+    }
+
+    private func seek(to place: SeekChase.Place, in player: AVPlayer) {
+        guard runwayTask == nil || isLoaded(place.playerTime) else {
+            holdSeek()
+            return
         }
+        let token = seekChase.token
+        let began = now()
+        let wasPlaying = player.rate > 0
+        expectPicture(at: place.playerTime)
+        watchSeek(to: place, token: token)
+        player.seek(to: CMTime(seconds: place.playerTime, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) { @Sendable [weak self] finished in
+            Task { @MainActor in self?.seekEnded(token: token, finished: finished, wasPlaying: wasPlaying, began: began) }
+        }
+    }
+
+    private func isLoaded(_ playerTime: Double) -> Bool {
+        player?.currentItem?.loadedRanges.contains { $0.contains(playerTime) } ?? false
+    }
+
+    /// Keeps a seek back while the server makes its place (`layRunway`), for as long as that may take (`BackRunway.patience`): a server
+    /// that does not answer is left to the player, which knows how to wait for it.
+    func holdSeek() {
+        isSeekHeld = true
+        seekWatchTask?.cancel()
+        seekWatchTask = Task { [weak self] in
+            try? await Task.sleep(for: BackRunway.patience)
+            guard !Task.isCancelled, let self else { return }
+            dropRunway()
+            releaseHeldSeek()
+        }
+    }
+
+    private func dropRunway() {
+        runwayTask?.cancel()
+        runwayTask = nil
+    }
+
+    /// The server has made the stretch a seek waited for (`layRunway`).
+    func releaseHeldSeek() {
+        guard isSeekHeld else { return }
+        isSeekHeld = false
+        guard !isStopped, !isRestarting, let player, let place = seekChase.newest() else { return }
+        seek(to: place, in: player)
+    }
+
+    /// A seek is over: the next click's place is next, or the player is there. One the system player cut short with a move of its
+    /// own leaves the clock to say where that went.
+    private func seekEnded(token: Int, finished: Bool, wasPlaying: Bool, began: ContinuousClock.Instant) {
+        guard !isStopped, let player, let landing = seekChase.landed(token) else { return }
+        switch landing {
+        case .goOn(let next):
+            seek(to: next, in: player)
+        case .arrived(let place):
+            seekWatchTask?.cancel()
+            tracker.endSeek()
+            lastLanding = now()
+            MidgarLog.info("Moved ratingKey=\(request.ratingKey) to=\(Int(place.absolute)) in \(Int(began.duration(to: now()).seconds * 1000)) ms finished=\(finished)", category: .playback)
+            guard finished else { return handleJump() }
+            playAfterSeek(asked: place.plays, wasPlaying: wasPlaying)
+            showPictureNow()
+            playheadMoved(to: player.currentTime().seconds)
+        }
+    }
+
+    /// Lets go of the seeks on their way, for an item about to be replaced or sent somewhere by other means.
+    func forgetSeeks() {
+        seekWatchTask?.cancel()
+        dropRunway()
+        isSeekHeld = false
+        seekChase.reset()
+        tracker.endSeek()
+    }
+
+    /// Goes on to a place that has waited long enough for this seek (`SeekChase.patience(encodes:)`), and rebuilds a converted stream at a
+    /// place it has not served in time (`PlaybackTiming.seekPatience`). A file played as it is has nothing to rebuild, so its seek is
+    /// watched until it lands, and time spent away from the app does not count.
+    private func watchSeek(to place: SeekChase.Place, token: Int) {
+        seekWatchTask?.cancel()
+        wasRefusedOnTheWay = false
+        let patience = SeekChase.patience(encodes: stream?.isEncoded ?? false)
+        seekWatchTask = Task { [weak self] in
+            var waited: Duration = .zero
+            while true {
+                try? await Task.sleep(for: patience)
+                guard !Task.isCancelled, let self, !isStopped, let player, token == seekChase.token, seekChase.inFlight != nil else { return }
+                if tracker.isHeld { continue }
+                if let next = seekChase.outOfPatience(token) { return seek(to: next, in: player) }
+                waited += patience
+                let limit = wasRefusedOnTheWay ? PlaybackTiming.refusalPatience : PlaybackTiming.seekPatience
+                guard stream?.isDirectPlay == false, waited >= limit else { continue }
+                return restartTranscode(atAbsolute: place.absolute, resumesPlayback: place.plays, freshSession: true, reason: "a seek the stream did not serve")
+            }
+        }
+    }
+
+    /// Whether a segment the server refused says nothing about its session: a converter started again for a newer place answers the
+    /// requests for the older one that way.
+    var isRefusalOfASeek: Bool {
+        if tracker.isSeeking {
+            wasRefusedOnTheWay = true
+            return true
+        }
+        return lastLanding.map { $0.duration(to: now()) < PlaybackTiming.refusalPatience } ?? false
     }
 
     /// Plays once a seek has landed when the move asked for it. A player that was playing when the seek began and stands paused
@@ -86,13 +197,19 @@ extension PlaybackSession {
         player.play()
     }
 
-    /// Whether the transcode's current stream can show `target` itself: it is not before where the stream started
-    /// encoding, and it is behind the playhead or inside what the player has loaded.
+    /// Whether the transcode's current stream can show `target` itself (`TranscodeSeekPolicy.needsRebuild`), from a session the
+    /// server still has.
     private func canSeekInStream(toAbsolute target: Double, playerTime: Double) -> Bool {
-        guard playerTime >= 0, !TranscodeSeekPolicy.isBeforeStream(target, streamStart: streamStart),
-              let item = player?.currentItem, item.status == .readyToPlay else { return false }
-        let now = item.currentTime().seconds
-        return !TranscodeSeekPolicy.needsRestart(from: now.isFinite ? now : 0, to: playerTime, loaded: item.loadedRanges)
+        guard playerTime >= 0, let item = player?.currentItem, item.status == .readyToPlay, liveness?.mayBeGone(at: now()) != true else { return false }
+        return !needsRebuild(toAbsolute: target, from: item.currentTime().seconds, to: playerTime, on: item)
+    }
+
+    /// `TranscodeSeekPolicy.needsRebuild` for the stream on the player.
+    func needsRebuild(toAbsolute target: Double, from previous: Double, to current: Double, on item: AVPlayerItem) -> Bool {
+        TranscodeSeekPolicy.needsRebuild(
+            clock: tracker.clock, target: target, streamStart: streamStart,
+            from: previous.isFinite ? previous : 0, to: current, loaded: item.loadedRanges
+        )
     }
 
     /// Takes back an automatic skip: returns to where the playhead was when the marker was skipped.
@@ -291,9 +408,9 @@ extension PlaybackSession {
     /// transcode is rebuilt the old item still plays from before the move, so its ticks neither save a position nor bring
     /// back the skip button the viewer just took.
     private func playheadMoved(to seconds: Double) {
-        guard !isStopped, let player, !noticeAbsence(trigger: "playhead") else { return }
+        guard !isStopped, let player, seconds.isFinite, !noticeAbsence(trigger: "playhead") else { return }
         let ready = isItemReady
-        guard ready || stream?.isDirectPlay != false else { return }
+        guard ready || stream?.isDirectPlay != false, !tracker.isSeeking else { return }
         if player.timeControlStatus == .playing { carriedTimes?.noteRate(playing: true, at: now()) }
         if ready, !isRestarting, isCarriedOver(seconds), let item = player.currentItem {
             settleRebuiltItem(item, movedTo: seconds)

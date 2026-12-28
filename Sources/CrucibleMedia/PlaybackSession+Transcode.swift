@@ -45,7 +45,7 @@ extension PlaybackSession {
         case .segmentLoaded:
             liveness?.confirm(at: now())
         case .segmentRefused(let status):
-            guard TranscodeLiveness.isGoneStatus(status) else { return }
+            guard TranscodeLiveness.isGoneStatus(status), !isRefusalOfASeek else { return }
             transcodeGone(session: stream?.sessionId, reason: "segment \(status)")
         case .stalled:
             guard let liveness, liveness.mayBeGone(at: now()) else { return }
@@ -58,11 +58,11 @@ extension PlaybackSession {
     /// the item is ready to show the new place, are the item settling and not the viewer. A scrub made while a
     /// rebuild is still on its way moves the item still playing, which the session leaves alone, so it becomes the
     /// place the rebuild goes to instead of being lost when the rebuild lands.
-    private func handleJump() {
+    func handleJump() {
         guard let player else { return }
-        if scrubOrigin == nil, !isRestarting { expectPicture(at: player.currentItem?.currentTime().seconds) }
+        if scrubOrigin == nil, !isRestarting, !tracker.isSeeking { expectPicture(at: player.currentItem?.currentTime().seconds) }
         if player.rate == 0, pausedSince != nil, !isRecovering { pausedSince = now() }
-        guard stream?.isDirectPlay == false, scrubOrigin == nil else { return }
+        guard stream?.isDirectPlay == false, scrubOrigin == nil, !tracker.isSeeking else { return }
         guard !tracker.isHeld, !isRecovering, let item = player.currentItem, item.status == .readyToPlay else { return }
         let now = item.currentTime().seconds
         guard now.isFinite else { return }
@@ -79,8 +79,7 @@ extension PlaybackSession {
             return
         }
         let target = streamOffset + max(0, now)
-        let beforeStart = TranscodeSeekPolicy.isBeforeStream(target, streamStart: streamStart)
-        guard beforeStart || TranscodeSeekPolicy.needsRestart(from: previous, to: now, loaded: item.loadedRanges) else {
+        guard needsRebuild(toAbsolute: target, from: previous, to: now, on: item) else {
             noteViewerAction()
             return
         }
@@ -124,8 +123,7 @@ extension PlaybackSession {
         guard TranscodeSeekPolicy.isJump(from: origin, to: now) else { return }
         lastPlayhead = now
         let target = streamOffset + now
-        let rebuilds = isRestarting || TranscodeSeekPolicy.isBeforeStream(target, streamStart: streamStart)
-            || TranscodeSeekPolicy.needsRestart(from: origin, to: now, loaded: item.loadedRanges)
+        let rebuilds = isRestarting || needsRebuild(toAbsolute: target, from: origin, to: now, on: item)
         MidgarLog.notice("Scrub let go ratingKey=\(request.ratingKey) from=\(Int(origin + streamOffset)) to=\(Int(target)) playing=\(intendsToPlay) rebuilds=\(rebuilds)", category: .playback)
         guard rebuilds else { return expectPicture(at: now) }
         restartTranscode(atAbsolute: target, resumesPlayback: intendsToPlay, reason: "scrub from \(Int(origin)) to \(Int(now))")
@@ -140,9 +138,8 @@ extension PlaybackSession {
     func settleRebuiltItem(_ item: AVPlayerItem, movedTo seconds: Double) {
         let home = max(0, streamStart - streamOffset)
         MidgarLog.notice("Settling a rebuilt item ratingKey=\(request.ratingKey): the player moved it to \(Int(seconds)) s, back to the start at \(Int(streamStart))", category: .playback)
-        lastPlayhead = home
-        tracker.moved(to: streamStart)
-        item.seek(to: CMTime(seconds: home, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero, completionHandler: nil)
+        guard let player, player.currentItem === item else { return }
+        go(to: home + streamOffset, plays: false, in: player)
     }
 
     /// The end of the item. A transcode that ends short of the credits and of the end of the timeline is a
@@ -253,6 +250,7 @@ extension PlaybackSession {
                 return
             }
             stream = resolved
+            forgetSeeks()
             tracker.beginStream(start: start, isTranscode: true)
             lastPlayhead = start - streamOffset
             tracker.moved(to: start)
@@ -310,6 +308,7 @@ extension PlaybackSession {
         let start = StreamPosition.transcodeStart(target)
         MidgarLog.notice("Transcode restart ratingKey=\(request.ratingKey) at=\(Int(start)) fresh=\(freshSession) plays=\(resumesPlayback) queued=\(isRestarting) reason=\(reason)", category: .playback)
         if clockShownBeforeRebuild == nil { clockShownBeforeRebuild = bestKnownPosition - streamOffset }
+        forgetSeeks()
         tracker.beginRebuild(at: start)
         restartTarget = target
         guard !isRestarting else {
@@ -420,15 +419,7 @@ extension PlaybackSession {
                let exact = StreamPosition.landingCorrection(target: target, landed: landed), let player {
                 let plays = restartResumesPlayback
                 MidgarLog.notice("Transcode rebuild ratingKey=\(request.ratingKey) opened at \(landed), seeking on to \(exact)", category: .playback)
-                tracker.moved(to: exact)
-                lastPlayhead = exact - streamOffset
-                expectPicture(at: exact - streamOffset)
-                player.seek(to: CMTime(seconds: exact - streamOffset, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) { @Sendable [weak self] _ in
-                    Task { @MainActor in
-                        guard plays, let self, !self.isStopped, self.pendingRestart == nil else { return }
-                        self.player?.play()
-                    }
-                }
+                go(to: exact, plays: plays, in: player)
             } else if restartResumesPlayback, pendingRestart == nil {
                 expectPicture()
                 player?.play()

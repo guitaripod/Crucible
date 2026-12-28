@@ -24,6 +24,11 @@ extension PlaybackSession {
         }
     }
 
+    /// The player has landed: its picture shows at once when enough of it is loaded.
+    func showPictureNow() {
+        if hurry(at: nil, waitingSince: now()) { hurryTask?.cancel() }
+    }
+
     /// One look at a player expected to show its picture. Returns whether it was told to play what it has.
     private func hurry(at place: Double?, waitingSince began: ContinuousClock.Instant) -> Bool {
         guard let player, let item = player.currentItem, item.status == .readyToPlay, !isRestarting,

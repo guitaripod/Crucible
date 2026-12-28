@@ -160,6 +160,103 @@ package enum TranscodeSeekPolicy {
         guard current > previous else { return false }
         return !loaded.contains { $0.contains(current) }
     }
+
+    /// Whether a transcode has to be rebuilt to show `target`, which the player's clock reads as `current`. A Plex server never
+    /// needs it: its playlist spans the whole item (`TranscodeClock.itemTimeline`) and it encodes from whichever segment the
+    /// player asks for, in a fraction of the time a new stream takes. A server whose playlist begins at the offset has nothing
+    /// before it and nothing past what it has made.
+    package static func needsRebuild(
+        clock: TranscodeClock, target: Double, streamStart: Double, from previous: Double, to current: Double, loaded: [ClosedRange<Double>]
+    ) -> Bool {
+        guard clock == .fromStreamStart else { return false }
+        return isBeforeStream(target, streamStart: streamStart) || needsRestart(from: previous, to: current, loaded: loaded)
+    }
+}
+
+/// The seeks of a run of clicks. Cutting a seek short for the next click would leave the picture standing until the clicking
+/// stops, and send a server that converts the stream from one place to the next before it has made either; so a click waits for
+/// the seek on its way and then goes straight to the newest place, and the picture follows the clicks. A seek that is slow to
+/// land, on a slow network or a busy server, is dropped for the newest place once it has had its time (`patience(encodes:)`).
+package struct SeekChase: Sendable, Equatable {
+    package struct Place: Sendable, Equatable {
+        /// On the item's timeline.
+        package let absolute: Double
+        /// On the player's clock.
+        package let playerTime: Double
+        /// Whether playback goes on once there.
+        package let plays: Bool
+
+        package init(absolute: Double, playerTime: Double, plays: Bool) {
+            self.absolute = absolute
+            self.playerTime = playerTime
+            self.plays = plays
+        }
+    }
+
+    /// How long a seek may keep a newer place waiting. A server that encodes the picture takes a second or two to start again
+    /// somewhere else and does one start after another, so it is asked for the next place only once it has given this one.
+    package static func patience(encodes: Bool) -> Duration {
+        encodes ? .seconds(3) : .milliseconds(500)
+    }
+
+    package private(set) var inFlight: Place?
+    package private(set) var waiting: Place?
+    /// Tells the landing of the newest seek from that of one it replaced.
+    package private(set) var token = 0
+
+    package init() {}
+
+    /// Asks for `place`. Returns whether to seek there now; otherwise it waits for the seek on its way.
+    package mutating func ask(for place: Place) -> Bool {
+        guard inFlight != nil else {
+            begin(place)
+            return true
+        }
+        waiting = place
+        return false
+    }
+
+    /// The seek numbered `token` has had its time. Returns the place to seek to instead, when one waits for it.
+    package mutating func outOfPatience(_ token: Int) -> Place? {
+        guard token == self.token, inFlight != nil, let next = waiting else { return nil }
+        begin(next)
+        return next
+    }
+
+    /// The seek numbered `token` landed. Returns nil for one that was replaced, else what comes next.
+    package mutating func landed(_ token: Int) -> Landing? {
+        guard token == self.token, let arrived = inFlight else { return nil }
+        guard let next = waiting else {
+            inFlight = nil
+            return .arrived(arrived)
+        }
+        begin(next)
+        return .goOn(next)
+    }
+
+    /// The newest place asked for, as the seek to make now: for one that was held back and may go.
+    package mutating func newest() -> Place? {
+        if let waiting { begin(waiting) }
+        return inFlight
+    }
+
+    /// Forgets every seek, for a player whose item is about to be replaced.
+    package mutating func reset() {
+        inFlight = nil
+        waiting = nil
+        token += 1
+    }
+
+    private mutating func begin(_ place: Place) {
+        inFlight = place
+        waiting = nil
+        token += 1
+    }
+
+    package enum Landing: Sendable, Equatable {
+        case arrived(Place)
+        case goOn(Place)
+    }
 }
 
 /// Timings shared by every playback surface.
@@ -178,6 +275,10 @@ package enum PlaybackTiming {
     package static let startBuffer = 2.0
     /// How long after a start, a jump or a rebuild the player is watched for a picture it holds back.
     package static let startHurryWindow: Duration = .seconds(20)
+    /// How long a seek may wait for a converted stream to serve its place before the stream is rebuilt there instead.
+    package static let seekPatience: Duration = .seconds(8)
+    /// The same when the server has refused a segment meanwhile.
+    package static let refusalPatience: Duration = .seconds(2)
     /// How long after the viewer lets go of the scrubber a transcode is moved to where they let go: by then the system
     /// player has made its last move and plays again if it was playing.
     package static let scrubSettle: Duration = .milliseconds(80)

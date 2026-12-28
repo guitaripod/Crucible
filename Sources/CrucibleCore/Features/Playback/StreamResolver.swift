@@ -47,6 +47,10 @@ package struct ResolvedStream: Sendable {
     /// Which of the title's versions plays, for a title the server keeps in more than one file.
     package let mediaIndex: Int
 
+    /// Whether the server encodes the picture for this stream, rather than sending the file's own or only repackaging it. Counts as
+    /// so when the server did not say.
+    package var isEncoded: Bool { !isDirectPlay && decision?.videoDecision != "copy" }
+
     package init(
         url: URL,
         isDirectPlay: Bool,

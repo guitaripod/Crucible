@@ -18,15 +18,16 @@ package struct PlayheadKeeper: Sendable, Equatable {
     package private(set) var lastGood: Double?
     package private(set) var held: Double?
     package private(set) var isRebuilding = false
+    package private(set) var isSeeking = false
 
     package init() {}
 
     package var isHeld: Bool { held != nil }
 
     /// Records a reading from the player's clock. Readings from an item that is not ready, every reading
-    /// while a snapshot is held and every reading while the stream is being rebuilt are ignored.
+    /// while a snapshot is held and every reading while the player is on its way somewhere are ignored.
     package mutating func observe(absolute: Double?, isReady: Bool) {
-        guard held == nil, !isRebuilding, isReady, let absolute, absolute.isFinite, absolute >= 0 else { return }
+        guard held == nil, !isOnItsWay, isReady, let absolute, absolute.isFinite, absolute >= 0 else { return }
         lastGood = absolute
     }
 
@@ -35,11 +36,26 @@ package struct PlayheadKeeper: Sendable, Equatable {
     package mutating func beginRebuild(at absolute: Double) {
         moved(to: absolute)
         isRebuilding = true
+        isSeeking = false
     }
 
     package mutating func endRebuild() {
         isRebuilding = false
     }
+
+    /// The player was sent to `absolute` and has not arrived: its clock reads the place it is leaving until it does, so the
+    /// viewer counts as being where they asked to go, and the next click goes on from there.
+    package mutating func beginSeek(to absolute: Double) {
+        moved(to: absolute)
+        isSeeking = true
+    }
+
+    package mutating func endSeek() {
+        isSeeking = false
+    }
+
+    /// Whether the player's clock still belongs to a place the viewer has left.
+    package var isOnItsWay: Bool { isRebuilding || isSeeking }
 
     /// The position the viewer asked for with a seek, or the offset a restarted stream begins at.
     package mutating func moved(to absolute: Double) {
@@ -54,7 +70,7 @@ package struct PlayheadKeeper: Sendable, Equatable {
     @discardableResult
     package mutating func hold(observed absolute: Double?, isReady: Bool) -> Double? {
         if let held { return held }
-        let snapshot = Self.snapshot(observed: absolute, isReady: isReady, lastGood: lastGood)
+        let snapshot = isSeeking ? lastGood : Self.snapshot(observed: absolute, isReady: isReady, lastGood: lastGood)
         held = snapshot
         if let snapshot { lastGood = snapshot }
         return snapshot
@@ -65,10 +81,10 @@ package struct PlayheadKeeper: Sendable, Equatable {
     }
 
     /// The position to act on: the held snapshot, else the reading of a ready item, else the last good one,
-    /// which is also the answer while the stream is being rebuilt.
+    /// which is also the answer while the player is on its way somewhere.
     package func position(observed absolute: Double?, isReady: Bool) -> Double? {
         if let held { return held }
-        if !isRebuilding, isReady, let absolute, absolute.isFinite, absolute >= 0 { return absolute }
+        if !isOnItsWay, isReady, let absolute, absolute.isFinite, absolute >= 0 { return absolute }
         return lastGood
     }
 
@@ -196,6 +212,17 @@ package final class PlayheadTracker: Sendable {
         state.withLock { $0.keeper.endRebuild() }
     }
 
+    /// Whether a seek the session made has not landed yet.
+    package var isSeeking: Bool { state.withLock { $0.keeper.isSeeking } }
+
+    package func beginSeek(to absolute: Double) {
+        state.withLock { $0.keeper.beginSeek(to: absolute) }
+    }
+
+    package func endSeek() {
+        state.withLock { $0.keeper.endSeek() }
+    }
+
     @discardableResult
     package func hold(playerSeconds: Double?, isReady: Bool) -> Double? {
         let (position, learned) = state.withLock { state in
@@ -237,7 +264,7 @@ package final class PlayheadTracker: Sendable {
     /// Learns the clock from a reading taken by the playhead's own observers: only on a ready item, never while the stream
     /// is being rebuilt (the clock may still be the old item's) or while the app is away.
     private static func learnIfReady(_ state: inout State, reading: Double, isReady: Bool) -> Learned? {
-        guard isReady, !state.keeper.isRebuilding, !state.keeper.isHeld else { return nil }
+        guard isReady, !state.keeper.isOnItsWay, !state.keeper.isHeld else { return nil }
         return learn(&state, reading: reading)
     }
 

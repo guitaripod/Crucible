@@ -120,6 +120,7 @@ extension PlaybackSession {
         selectedAudioStreamId = resolved.chosenAudioStreamId
         stream = resolved
         rememberLanguagesForShow()
+        forgetSeeks()
         let start = ResumeStrategy.streamStart(resumePosition: position, isDirectPlay: resolved.isDirectPlay)
         tracker.beginStream(start: start, isTranscode: !resolved.isDirectPlay)
         lastPlayhead = resolved.isDirectPlay ? position : start - streamOffset
