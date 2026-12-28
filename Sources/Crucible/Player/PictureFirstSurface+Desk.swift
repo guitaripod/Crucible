@@ -78,6 +78,22 @@ extension PictureFirstSurface {
         MainActor.assumeIsolated { anchorPreview() }
     }
 
+    nonisolated func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        willDisplayMenuFor configuration: UIContextMenuConfiguration,
+        animator: (any UIContextMenuInteractionAnimating)?
+    ) {
+        MainActor.assumeIsolated { menuIs(open: true) }
+    }
+
+    nonisolated func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        willEndFor configuration: UIContextMenuConfiguration,
+        animator: (any UIContextMenuInteractionAnimating)?
+    ) {
+        MainActor.assumeIsolated { menuIs(open: false) }
+    }
+
     /// The menu grows from a point under the finger rather than lifting the whole picture.
     private func anchorPreview() -> UITargetedPreview {
         let parameters = UIPreviewParameters()

@@ -49,6 +49,30 @@ private func anchorAboveTransport(_ view: UIView, in host: UIView) {
     ])
 }
 
+/// A button that says when its menu opens and closes.
+@MainActor
+private final class MenuButton: UIButton {
+    var onMenu: ((Bool) -> Void)?
+
+    override func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        willDisplayMenuFor configuration: UIContextMenuConfiguration,
+        animator: (any UIContextMenuInteractionAnimating)?
+    ) {
+        super.contextMenuInteraction(interaction, willDisplayMenuFor: configuration, animator: animator)
+        onMenu?(true)
+    }
+
+    override func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        willEndFor configuration: UIContextMenuConfiguration,
+        animator: (any UIContextMenuInteractionAnimating)?
+    ) {
+        super.contextMenuInteraction(interaction, willEndFor: configuration, animator: animator)
+        onMenu?(false)
+    }
+}
+
 /// The Skip Intro / Skip Credits control: a 48pt glass capsule whose ember fill sweeps left to
 /// right in proportion to the elapsed marker time.
 @MainActor
@@ -57,12 +81,18 @@ final class SkipPillView: UIView {
 
     private let glass = makeCapsuleGlass(height: SkipPillView.height)
     private let fill = UIView()
-    private let button = UIButton(configuration: .plain())
+    private let button = MenuButton(configuration: .plain())
     private var progress: CGFloat = 0
     private var isRemoving = false
     private var title = ""
     private var compactTitle = ""
     var onTap: (() -> Void)?
+
+    /// The long press's menu opened (true) or closed (false).
+    var onMenu: ((Bool) -> Void)? {
+        get { button.onMenu }
+        set { button.onMenu = newValue }
+    }
 
     /// What a long press offers, built as the menu opens: how the title skips the stretch the pill offers. Nil, or nothing
     /// to offer, leaves the pill a plain button.

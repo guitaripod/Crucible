@@ -571,6 +571,7 @@ final class PlayerCoordinator: NSObject {
             pill = SkipPillView()
             pill.onTap = { [weak self] in self?.performShownSkip() }
             pill.menuElements = { [weak self] in self?.skipRuleMenu() ?? [] }
+            pill.onMenu = { [weak self] open in self?.surface?.menuIs(open: open) }
             pill.present(in: host)
             floatingSkip = pill
         }

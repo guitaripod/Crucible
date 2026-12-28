@@ -189,6 +189,16 @@ final class PictureFirstSurface: UIView, UIGestureRecognizerDelegate, UIContextM
 
     override var canBecomeFirstResponder: Bool { true }
 
+    /// Lets go of the keyboard's shortcuts while one of the player's menus is open. A menu can be searched by typing, so over a
+    /// first responder it brings the software keyboard up on every device without a real one.
+    func menuIs(open: Bool) {
+        if open {
+            resignFirstResponder()
+        } else if window != nil {
+            becomeFirstResponder()
+        }
+    }
+
     // MARK: - Slides
 
     nonisolated func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
