@@ -46996,6 +46996,101 @@
         }
       }
     },
+    "Boost Quiet Sound" : {
+      "comment" : "Setting and player menu switch: quiet movies and shows play louder than full volume",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forstærk svag lyd"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leisen Ton verstärken"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Potenciar sonido bajo"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vahvista hiljaista ääntä"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amplifier les sons faibles"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Magna lágt hljóð"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amplifica audio basso"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "小さい音声を増幅"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "작은 소리 키우기"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forsterk svak lyd"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wzmacniaj cichy dźwięk"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reforçar som baixo"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Förstärk svagt ljud"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "增强过低的音量"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "增強過小的音量"
+          }
+        }
+      }
+    },
     "Born" : {
       "comment" : "Where a fighter was born",
       "localizations" : {
@@ -129391,6 +129486,101 @@
         }
       }
     },
+    "On this version of the system, only titles that play without conversion are boosted." : {
+      "comment" : "Added to the explanation of Boost Quiet Sound before iOS 27 and tvOS 27",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I denne systemversion forstærkes kun titler, der afspilles uden konvertering."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In dieser Systemversion werden nur Titel verstärkt, die ohne Umwandlung abgespielt werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En esta versión del sistema solo se potencian los títulos que se reproducen sin conversión."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tässä järjestelmäversiossa vahvistetaan vain sisältöä, joka toistetaan ilman muunnosta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sur cette version du système, seuls les titres lus sans conversion sont amplifiés."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Í þessari útgáfu kerfisins er aðeins magnað upp efni sem spilast án umbreytingar."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In questa versione del sistema vengono amplificati solo i titoli riprodotti senza conversione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このバージョンのシステムでは、変換なしで再生される作品だけが増幅されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 시스템 버전에서는 변환 없이 재생되는 작품만 소리를 키웁니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I denne systemversjonen forsterkes bare titler som spilles uten konvertering."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "W tej wersji systemu wzmacniane są tylko tytuły odtwarzane bez konwersji."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nesta versão do sistema, só os títulos reproduzidos sem conversão são reforçados."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I den här systemversionen förstärks bara titlar som spelas utan konvertering."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在此系统版本上，仅增强无需转换即可播放的内容。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在此系統版本上，僅增強無需轉換即可播放的內容。"
+          }
+        }
+      }
+    },
     "Play Scene at %@" : {
       "comment" : "Search: a button; the value is a position in the video such as 9:25",
       "localizations" : {
@@ -129482,6 +129672,101 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "播放 %@ 處的場景"
+          }
+        }
+      }
+    },
+    "Plays quiet movies and shows louder than full volume. Holds back the loudest moments so nothing distorts. Dolby Atmos stays untouched on surround speakers." : {
+      "comment" : "Explanation of the Boost Quiet Sound setting",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afspiller stille film og serier højere end fuld lydstyrke. Holder de kraftigste øjeblikke tilbage, så intet forvrænges. Dolby Atmos forbliver uændret på surroundhøjttalere."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spielt leise Filme und Serien lauter als die volle Lautstärke. Fängt die lautesten Momente ab, damit nichts verzerrt. Dolby Atmos bleibt auf Surround-Lautsprechern unverändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reproduce el sonido bajo por encima del volumen máximo. Contiene los momentos más fuertes para que nada se distorsione. Dolby Atmos no se modifica en altavoces envolventes."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toistaa hiljaiset elokuvat ja sarjat täyttä ääntä kovempaa. Hillitsee kovimmat hetket, jotta mikään ei säröydy. Dolby Atmos pysyy koskemattomana tilaäänikaiuttimissa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lit les titres trop faibles au-delà du volume maximal. Retient les moments les plus forts pour éviter toute distorsion. Le Dolby Atmos reste intact sur des enceintes surround."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spilar lágværar myndir og þætti hærra en á fullum styrk. Heldur aftur af háværustu augnablikunum svo ekkert bjagist. Dolby Atmos helst óbreytt í umhverfishátölurum."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riproduce i titoli con audio basso oltre il volume massimo. Contiene i momenti più forti per evitare distorsioni. Dolby Atmos resta intatto sugli altoparlanti surround."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音の小さい映画や番組を最大音量より大きく再生します。特に大きな音は抑えて音割れを防ぎます。サラウンドスピーカーでは、Dolby Atmosはそのまま再生されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "소리가 작은 영화와 프로그램을 최대 음량보다 크게 재생합니다. 가장 큰 순간은 눌러 소리가 깨지지 않게 합니다. 서라운드 스피커에서는 Dolby Atmos를 그대로 재생합니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spiller stille filmer og serier høyere enn fullt volum. Holder igjen de kraftigste øyeblikkene så ingenting forvrenges. Dolby Atmos forblir urørt på surroundhøyttalere."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odtwarza ciche filmy i seriale głośniej niż na maksimum. Powstrzymuje najgłośniejsze momenty, aby nic nie było zniekształcone. Na głośnikach przestrzennych Dolby Atmos pozostaje bez zmian."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reproduz títulos com som baixo acima do volume máximo. Contém os momentos mais altos para que nada distorça. O Dolby Atmos permanece intacto em alto-falantes surround."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spelar tysta filmer och serier högre än full volym. Håller tillbaka de starkaste stunderna så att inget förvrängs. Dolby Atmos lämnas orört på surroundhögtalare."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以高于最大音量的响度播放声音偏小的电影和剧集。压住最响的瞬间，避免失真。使用环绕声扬声器时，Dolby Atmos 保持不变。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以高於最大音量的響度播放聲音偏小的電影和節目。壓住最大聲的瞬間，避免失真。使用環繞聲揚聲器時，Dolby Atmos 保持不變。"
           }
         }
       }
@@ -263973,6 +264258,101 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "調高音量"
+          }
+        }
+      }
+    },
+    "volume, loud, louder, loudness, quiet, normalize, dialogue, voices, amplify" : {
+      "comment" : "Search keywords for the Boost Quiet Sound setting, comma separated",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "lydstyrke, højt, højere, stille, svag, normalisere, dialog, stemmer, forstærke"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lautstärke, laut, lauter, leise, normalisieren, Dialog, Stimmen, verstärken"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "volumen, alto, más alto, bajo, normalizar, diálogos, voces, amplificar"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "äänenvoimakkuus, kova, kovempi, hiljainen, normalisointi, dialogi, puhe, vahvistus"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "volume, fort, plus fort, faible, normaliser, dialogues, voix, amplifier"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hljóðstyrkur, hátt, hærra, lágt, jafna, samtöl, raddir, magna"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "volume, alto, più alto, basso, normalizzare, dialoghi, voci, amplificare"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音量, 大きい, 小さい, ラウドネス, ノーマライズ, セリフ, 声, 増幅"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "음량, 볼륨, 크게, 작은, 평준화, 대사, 목소리, 증폭"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "volum, høyt, høyere, stille, svak, normalisere, dialog, stemmer, forsterke"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "głośność, głośno, głośniej, cicho, normalizacja, dialogi, głosy, wzmocnienie"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "volume, alto, mais alto, baixo, normalizar, diálogos, vozes, amplificar"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "volym, högt, högre, tyst, svagt, normalisera, dialog, röster, förstärka"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音量, 响, 更响, 响度, 小声, 标准化, 对白, 人声, 放大"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音量, 大聲, 更大聲, 響度, 小聲, 標準化, 對白, 人聲, 放大"
           }
         }
       }

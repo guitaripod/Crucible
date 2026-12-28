@@ -59,6 +59,8 @@ package final class PlaybackSession {
     var watchers: [PlaybackWatching] = []
     var remoteCommands: PlaybackRemoteCommands?
     var itemWatcher: PlayerItemWatcher?
+    /// Lifts a quietly mixed title past full volume (Boost Quiet Sound).
+    let soundLift = SoundLift()
     /// Watches what a converted stream shows, so a picture the server's decoder painted a flat colour is reported
     /// (`PictureWatcher`) instead of played on in silence.
     var pictureWatcher: PictureWatcher?
@@ -414,6 +416,7 @@ package final class PlaybackSession {
         player.allowsExternalPlayback = true
         player.appliesMediaSelectionCriteriaAutomatically = false
         self.player = player
+        soundLift.follow(player)
         Self.begun.add(self)
         PlaybackWarmUp.shared.began(self)
         if !request.isExtra {

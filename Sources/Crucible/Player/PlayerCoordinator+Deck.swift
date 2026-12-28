@@ -188,17 +188,32 @@ extension PlayerCoordinator {
         case .subtitles:
             return subtitlesMenu()
         case .audio:
-            guard let stream = session.stream, stream.audioTracks.count > 1 else { return nil }
-            let options = PlaybackTrackMenu.audioOptions(stream.audioTracks, selectedId: session.selectedAudioStreamId)
-            return PlayerTrackMenu.menu(title: String(localized: "Audio"), symbol: "speaker.wave.3", options: options) { [weak self] id in
-                self?.selectStreams(subtitleId: self?.session.selectedSubtitleId, audioId: id)
-            }
+            return audioMenu()
         case .speed:
             return speedMenu()
         case .quality:
             return qualityMenu()
         case .volume, .pictureInPicture:
             return nil
+        }
+    }
+
+    /// The file's audio tracks when there is a choice, and Boost Quiet Sound under them.
+    func audioMenu() -> UIMenu? {
+        guard let stream = session.stream else { return nil }
+        let options = stream.audioTracks.count > 1 ? PlaybackTrackMenu.audioOptions(stream.audioTracks, selectedId: session.selectedAudioStreamId) : []
+        let tracks = PlayerTrackMenu.menu(title: String(localized: "Audio"), symbol: "speaker.wave.3", options: options) { [weak self] id in
+            self?.selectStreams(subtitleId: self?.session.selectedSubtitleId, audioId: id)
+        }
+        return tracks.replacingChildren(tracks.children + [UIMenu(options: .displayInline, children: [boostQuietSoundAction()])])
+    }
+
+    private func boostQuietSoundAction() -> UIAction {
+        UIAction(title: SoundLiftCopy.title, image: UIImage(systemName: SoundLiftCopy.symbol), state: Preferences.boostsQuietSound ? .on : .off) { [weak self] _ in
+            self?.viewerActed()
+            PreferenceSetting.boostQuietSound.setOn(!Preferences.boostsQuietSound)
+            self?.moreButton?.refreshMenu()
+            self?.refreshDeck()
         }
     }
 

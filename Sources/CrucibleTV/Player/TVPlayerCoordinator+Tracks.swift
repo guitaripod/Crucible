@@ -17,12 +17,7 @@ extension TVPlayerCoordinator {
             return
         }
         var menus: [UIMenuElement] = [afterwordMenuItem()].compactMap { $0 }
-        if stream.audioTracks.count > 1 {
-            let options = PlaybackTrackMenu.audioOptions(stream.audioTracks, selectedId: session.selectedAudioStreamId)
-            menus.append(menu(title: String(localized: "Audio"), symbol: "speaker.wave.2", options: options) { [weak self] id in
-                self?.selectStreams(subtitleId: session.selectedSubtitleId, audioId: id)
-            })
-        }
+        menus.append(audioMenu(session, stream: stream))
         let offers = SubtitleMaking.shared.canOffer
         if !stream.subtitles.isEmpty || offers {
             let options = PlaybackTrackMenu.subtitleOptions(stream.subtitles, selectedId: session.selectedSubtitleId)
@@ -43,6 +38,19 @@ extension TVPlayerCoordinator {
             audioId: session.selectedAudioStreamId,
             subtitleId: session.selectedSubtitleId
         ))]
+    }
+
+    /// The file's audio tracks when there is a choice, and Boost Quiet Sound under them.
+    private func audioMenu(_ session: PlaybackSession, stream: ResolvedStream) -> UIMenu {
+        let options = stream.audioTracks.count > 1 ? PlaybackTrackMenu.audioOptions(stream.audioTracks, selectedId: session.selectedAudioStreamId) : []
+        let tracks = menu(title: String(localized: "Audio"), symbol: "speaker.wave.2", options: options) { [weak self] id in
+            self?.selectStreams(subtitleId: session.selectedSubtitleId, audioId: id)
+        }
+        let boost = UIAction(title: SoundLiftCopy.title, image: UIImage(systemName: SoundLiftCopy.symbol), state: Preferences.boostsQuietSound ? .on : .off) { [weak self] _ in
+            PreferenceSetting.boostQuietSound.setOn(!Preferences.boostsQuietSound)
+            self?.refreshTrackMenus()
+        }
+        return tracks.replacingChildren(tracks.children + [UIMenu(options: .displayInline, children: [boost])])
     }
 
     /// This Show (or This Movie): how this title skips each kind of stretch, plays on and counts down over Settings, taken

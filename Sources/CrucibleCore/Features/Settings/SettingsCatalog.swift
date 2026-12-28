@@ -250,9 +250,10 @@ package enum SettingsCatalog {
             Spec(item: .destination(.titleRules), category: .playback, section: skipping, platforms: [.phone, .tv]),
             Spec(item: .destination(.exactSkips), category: .playback, section: skipping, platforms: all),
             Spec(item: .preference(.subtitleSize), category: .playback, section: subtitles, platforms: all),
+            Spec(item: .preference(.boostQuietSound), category: .playback, section: audio, platforms: all),
+            Spec(item: .preference(.audioPassthrough), category: .playback, section: audio, platforms: [.linux]),
             Spec(item: .preference(.pictureFirst), category: .playback, section: PictureFirst.settingsSection, platforms: all),
             Spec(item: .preference(.matchContent), category: .playback, section: video, platforms: [.linux]),
-            Spec(item: .preference(.audioPassthrough), category: .playback, section: audio, platforms: [.linux]),
             Spec(item: .preference(.skipBack), category: .controls, section: nil, platforms: all),
             Spec(item: .preference(.skipForward), category: .controls, section: nil, platforms: all),
             Spec(item: .preference(.holdLeft), category: .controls, section: nil, platforms: [.tv, .linux]),
@@ -535,6 +536,8 @@ package enum SettingsCatalog {
                 return String(localized: "intro, credits, outro, opening, automatic", comment: "Search keywords for the skip intro and credits settings, comma separated")
             case .subtitleSize:
                 return String(localized: "captions, CC, text, font, bigger, smaller", comment: "Search keywords for the subtitle size setting, comma separated")
+            case .boostQuietSound:
+                return SoundLiftCopy.keywords
             case .audioPassthrough:
                 return String(localized: "Dolby, Atmos, TrueHD, DTS, receiver, soundbar, HDMI, surround, bitstream", comment: "Search keywords for the Linux audio passthrough setting, comma separated")
             case .matchContent:

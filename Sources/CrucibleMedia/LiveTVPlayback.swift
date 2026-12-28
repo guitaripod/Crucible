@@ -11,6 +11,7 @@ import MidgarCore
 @MainActor
 package final class LiveTVPlayback {
     package let player = AVPlayer()
+    private let soundLift = SoundLift()
     package private(set) var channel: LiveChannel
     package let guide: LiveTVGuide?
     /// The channel watched before this one, for Previous Channel.
@@ -124,6 +125,8 @@ package final class LiveTVPlayback {
         }
         let item = AVPlayerItem(asset: AVURLAsset(url: url, options: options))
         item.externalMetadata = metadataItems()
+        soundLift.follow(player)
+        soundLift.attach(to: item, track: nil, key: "channel:\(channel.id)")
         statusObservation = item.observe(\.status, options: [.new]) { [weak self] item, _ in
             let status = item.status
             let message = item.error.map { ($0 as? LocalizedError)?.errorDescription ?? $0.localizedDescription }

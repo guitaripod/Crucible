@@ -13,6 +13,7 @@ extension PlaybackSession {
         guard let stream, player == nil, preloaded == nil, !isStopped, request.offline == nil else { return }
         let item = AVPlayerItem(url: stream.url)
         item.preferredForwardBufferDuration = WarmStartRule.forwardBuffer
+        liftSound(of: item)
         let player = AVPlayer(playerItem: item)
         player.allowsExternalPlayback = false
         player.appliesMediaSelectionCriteriaAutomatically = false

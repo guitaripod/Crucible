@@ -90,16 +90,8 @@ extension PlayerCoordinator {
     /// Subtitles and Audio for the streams the server lists, with Make Subtitles from Crucible Server. Showing or hiding the subtitle already in the stream is instant;
     /// another language or audio track resolves the stream again at the playhead.
     private func trackMenus() -> [UIMenuElement] {
-        guard let stream = session.stream else { return [] }
-        var menus: [UIMenuElement] = []
-        if let subtitles = subtitlesMenu() { menus.append(subtitles) }
-        if stream.audioTracks.count > 1 {
-            let options = PlaybackTrackMenu.audioOptions(stream.audioTracks, selectedId: session.selectedAudioStreamId)
-            menus.append(PlayerTrackMenu.menu(title: String(localized: "Audio"), symbol: "speaker.wave.2", options: options) { [weak self] id in
-                self?.selectStreams(subtitleId: self?.session.selectedSubtitleId, audioId: id)
-            })
-        }
-        return menus
+        guard session.stream != nil else { return [] }
+        return [subtitlesMenu(), audioMenu()].compactMap { $0 }
     }
 
     func selectStreams(subtitleId: Int?, audioId: Int?) {

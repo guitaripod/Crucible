@@ -11,6 +11,7 @@ import MidgarCore
 package final class ClipPlayer {
     package let clip: LibraryClip
     package let player = AVPlayer()
+    private let soundLift = SoundLift()
     /// How far the picture is through the clip, from 0 to 1, a few times a second while it plays.
     package var onProgress: ((Double) -> Void)?
     /// Called once, when the first picture of the scene can be shown.
@@ -70,6 +71,8 @@ package final class ClipPlayer {
     private func open(_ url: URL) {
         let item = AVPlayerItem(url: url)
         item.preferredForwardBufferDuration = LibraryClips.length
+        soundLift.follow(player)
+        soundLift.attach(to: item, track: nil, key: "clip:\(clip.item.id)")
         readiness = item.observe(\.status, options: [.new]) { [weak self] item, _ in
             let status = item.status
             Task { @MainActor [weak self] in self?.statusChanged(status) }

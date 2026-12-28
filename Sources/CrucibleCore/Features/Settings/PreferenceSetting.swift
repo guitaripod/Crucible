@@ -34,6 +34,8 @@ package enum PreferenceSetting: CaseIterable, Sendable {
     case skipIntro
     case skipOutro
     case subtitleSize
+    /// A quietly mixed title is lifted past full volume.
+    case boostQuietSound
     /// Linux: bitstreams to the receiver (docs/LINUX.md §7.6).
     case audioPassthrough
     /// Linux: the screen follows the title's frame rate and HDR (docs/LINUX.md §7.4).
@@ -91,6 +93,7 @@ package enum PreferenceSetting: CaseIterable, Sendable {
         case .skipIntro: return String(localized: "Skip Intro")
         case .skipOutro: return String(localized: "Skip Credits", comment: "Setting: what happens when the end credits start")
         case .subtitleSize: return String(localized: "Subtitle Size", comment: "Setting: how big subtitles are drawn")
+        case .boostQuietSound: return SoundLiftCopy.title
         case .audioPassthrough: return String(localized: "Audio Passthrough", comment: "Linux setting: send surround formats to the receiver untouched")
         case .matchContent: return String(localized: "Match Content", comment: "Linux setting: switch the screen to the title's frame rate and HDR")
         case .skipBack: return String(localized: "Skip Back")
@@ -136,6 +139,7 @@ package enum PreferenceSetting: CaseIterable, Sendable {
         case .mergeDuplicateTitles: return String(localized: "Shows a title once when your server lists it twice, such as the same video in two formats or folders, and plays the best copy.", comment: "Footer of the Merge Duplicates setting")
         case .montagePreviews: return MontageCopy.explanation
         case .subtitleSize: return String(localized: "Applies to subtitles the server draws into the picture and to the ones the player draws.")
+        case .boostQuietSound: return SoundLiftCopy.explanation
         case .audioPassthrough:
             return String(localized: "Sends Dolby TrueHD and Atmos, DTS-HD and Dolby Digital to your receiver or TV untouched. Automatic sends what your sound output is set to accept.")
         case .matchContent:
@@ -182,6 +186,7 @@ package enum PreferenceSetting: CaseIterable, Sendable {
         case .skipIntro: return "forward.end"
         case .skipOutro: return "forward.end.circle"
         case .subtitleSize: return "textformat.size"
+        case .boostQuietSound: return SoundLiftCopy.symbol
         case .audioPassthrough: return "speaker.wave.2"
         case .matchContent: return "tv"
         case .skipBack: return "gobackward.10"
@@ -259,6 +264,8 @@ package enum PreferenceSetting: CaseIterable, Sendable {
             return .choice(Self.choices(Preferences.SkipOutroMode.allCases, current: Preferences.skipOutroMode, rawValue: \.rawValue, title: \.title))
         case .subtitleSize:
             return .choice(Self.choices(SubtitleSize.allCases, current: Preferences.subtitleSize, rawValue: \.rawValue, title: \.title))
+        case .boostQuietSound:
+            return .toggle(isOn: Preferences.boostsQuietSound)
         case .audioPassthrough:
             return .choice(Self.choices(AudioPassthrough.allCases, current: Preferences.audioPassthrough, rawValue: \.rawValue, title: \.title))
         case .skipBack:
@@ -406,6 +413,7 @@ package enum PreferenceSetting: CaseIterable, Sendable {
         case .montagePreviews: Preferences.playsMontages = isOn
         case .rewindAfterBreak: Preferences.rewindAfterBreak = isOn
         case .instantStart: Preferences.instantStart = isOn
+        case .boostQuietSound: Preferences.boostsQuietSound = isOn
         case .pictureFirst: PictureFirst.isEnabled = isOn
         case .downloadOverCellular: Preferences.downloadOverCellular = isOn
         case .deleteWatchedDownloads: Preferences.deleteWatchedDownloads = isOn
@@ -459,6 +467,7 @@ package enum PreferenceSetting: CaseIterable, Sendable {
         .montagePreviews: .toggle(isOn: true),
         .rewindAfterBreak: .toggle(isOn: true),
         .instantStart: .toggle(isOn: true),
+        .boostQuietSound: .toggle(isOn: true),
         .pictureFirst: .toggle(isOn: false),
         .skipIntro: .choice(choices(Preferences.SkipIntroMode.allCases, current: .button, rawValue: \.rawValue, title: \.title)),
         .skipOutro: .choice(choices(Preferences.SkipOutroMode.allCases, current: .button, rawValue: \.rawValue, title: \.title)),

@@ -98,6 +98,7 @@ enum SettingsIconStyle {
             return .systemTeal
         case "checkmark.circle.fill", "checkmark.seal.fill", "checkmark.shield", "creditcard":
             return .systemGreen
+        case "speaker.plus": return .systemPink
         case "textformat.size", "safari", "square.and.arrow.up", "hand.thumbsup", "person", "person.fill":
             return .systemBlue
         case "key", "keyboard", "pencil", "list.bullet", "list.number", "pause.circle.fill", "tray.and.arrow.up", "bolt.horizontal":

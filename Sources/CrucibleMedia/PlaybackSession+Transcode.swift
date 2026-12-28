@@ -23,6 +23,14 @@ extension PlaybackSession {
         }
         watchPicture(of: item)
         syncSubtitles(on: item)
+        liftSound(of: item)
+    }
+
+    /// Hands the item to Boost Quiet Sound with the audio track it plays. A preloaded item already has its lift.
+    func liftSound(of item: AVPlayerItem) {
+        let tracks = stream?.audioTracks ?? []
+        let track = tracks.first { $0.id == selectedAudioStreamId } ?? tracks.first { $0.selected == true } ?? tracks.first
+        soundLift.attach(to: item, track: track, key: titleRulesKey ?? "extra:\(request.ratingKey)")
     }
 
     private func handle(_ event: PlayerItemWatcher.Event) {
