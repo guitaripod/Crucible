@@ -26,6 +26,14 @@ struct StageTreatmentTests {
         #expect(alpha(drawn, 40, 10) < alpha(drawn, 70, 10))
     }
 
+    @Test func aPictureIsDarkerUnderTheWords() throws {
+        let source = image(160, 90) { _, _ in [200, 200, 200, 255] }
+        let drawn = try #require(StageTreatment.picture.apply(source, request(160, 90))).image
+        let row = 40 * 160
+        #expect(drawn.pixels[(row + 40) * 4] < 160)
+        #expect(drawn.pixels[(row + 159) * 4] == 200)
+    }
+
     @Test func aPictureIsCutToItsRoom() throws {
         let source = image(160, 90) { _, _ in [200, 100, 50, 255] }
         let wide = try #require(StageTreatment.picture.apply(source, request(320, 90))).image

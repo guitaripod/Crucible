@@ -37,6 +37,9 @@ enum StageTreatment {
     /// How far across the picture its leading edge has dissolved, and where down it the bottom starts to.
     private static let leadingFade = 0.5
     private static let bottomFade = 0.44
+    /// How dark the side under the words is, gone at `leadingShadeShare` of the width: a bright picture is still there under them.
+    private static let leadingShade = 0.55
+    private static let leadingShadeShare = 0.7
     private static let topShade = 0.45
     private static let topShadeShare = 0.2
     /// Which part of a picture taller than its room stays: 0 its top, 1 its bottom.
@@ -63,15 +66,17 @@ enum StageTreatment {
 
     private static func dissolved(_ image: DecodedImage) -> DecodedImage {
         let across = (0..<image.width).map { Float(ease(Double($0) / (Double(image.width) * leadingFade))) }
+        let side = (0..<image.width).map { Float(1 - leadingShade * (1 - ease(Double($0) / (Double(image.width) * leadingShadeShare)))) }
         var pixels = image.pixels
         pixels.withUnsafeMutableBufferPointer { bytes in
             for row in 0..<image.height {
                 let down = Double(row) / Double(image.height)
                 let kept = Float(1 - ease((down - bottomFade) / (1 - bottomFade)))
-                let shade = Float(1 - topShade * (1 - ease(down / topShadeShare)))
+                let top = Float(1 - topShade * (1 - ease(down / topShadeShare)))
                 for column in 0..<image.width {
                     let at = (row * image.width + column) * 4
                     bytes[at + 3] = UInt8((blended(across[column] * kept) * 255).rounded())
+                    let shade = top * side[column]
                     guard shade < 1 else { continue }
                     bytes[at] = UInt8(Float(bytes[at]) * shade)
                     bytes[at + 1] = UInt8(Float(bytes[at + 1]) * shade)

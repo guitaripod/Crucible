@@ -139,6 +139,7 @@ final class TVStageBackdrop: UIView {
     private static func look(in room: CGSize) -> StagePicture.Look {
         var look = StagePicture.Look(size: room, scale: 1, bottomFade: room.height < TVMetrics.Stage.pictureSize.height ? 0.6 : 0.44)
         look.leadingFade = 0.5
+        look.leadingShade = 0.55
         look.topShade = 0.45
         look.topShadeHeight = 170
         return look
