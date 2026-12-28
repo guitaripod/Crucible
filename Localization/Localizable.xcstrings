@@ -331744,6 +331744,481 @@
           }
         }
       }
+    },
+    "Only with Its Button" : {
+      "comment" : "Picture in Picture setting on Apple TV: only the player's own button starts it",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kun med dens knap"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur mit der Taste dafür"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo con su botón"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vain sen painikkeella"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uniquement avec son bouton"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aðeins með hnappinum"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo con il suo pulsante"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "専用ボタンのみ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "전용 버튼으로만"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bare med knappen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tylko przyciskiem"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Só pelo botão"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bara med knappen"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅用专属按钮"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "僅用專屬按鈕"
+          }
+        }
+      }
+    },
+    "When I Press Back" : {
+      "comment" : "Picture in Picture setting on Apple TV: Back shrinks the player into a corner instead of closing it",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Når jeg trykker på Tilbage"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn ich „Zurück“ drücke"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al pulsar Atrás"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kun painan Takaisin"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quand j’appuie sur Retour"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Þegar ég ýti á Til baka"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quando premo Indietro"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「戻る」を押したとき"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "뒤로 버튼을 누를 때"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Når jeg trykker på Tilbake"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gdy nacisnę Wstecz"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quando eu apertar Voltar"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "När jag trycker på Tillbaka"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按下返回键时"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按下返回鍵時"
+          }
+        }
+      }
+    },
+    "Back or Leaving Crucible" : {
+      "comment" : "Picture in Picture setting on Apple TV: Back, or going to the Home Screen, shrinks the player into a corner",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilbage, eller når jeg forlader Crucible"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Zurück“ oder Verlassen von Crucible"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atrás o al salir de Crucible"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Takaisin tai Cruciblesta poistuminen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retour ou en quittant Crucible"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Til baka eða þegar ég fer úr Crucible"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indietro o uscendo da Crucible"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「戻る」またはCrucibleを離れたとき"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "뒤로 버튼 또는 Crucible을 나갈 때"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilbake eller når jeg forlater Crucible"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wstecz lub wyjście z Crucible"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voltar ou sair do Crucible"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tillbaka eller när jag lämnar Crucible"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "返回或离开 Crucible 时"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "返回或離開 Crucible 時"
+          }
+        }
+      }
+    },
+    "What you watch shrinks into a corner and plays on while you browse Crucible or use other apps. Press the TV button on the remote to move it, bring it back or close it." : {
+      "comment" : "Explanation of the Picture in Picture setting on Apple TV",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det, du ser, skrumper ind i et hjørne og spiller videre, mens du kigger rundt i Crucible eller bruger andre apps. Tryk på TV-knappen på fjernbetjeningen for at flytte det, hente det tilbage eller lukke det."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was du schaust, wird in eine Ecke verkleinert und läuft weiter, während du in Crucible stöberst oder andere Apps benutzt. Drücke die TV-Taste auf der Fernbedienung, um es zu verschieben, zurückzuholen oder zu schließen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que ves se reduce a una esquina y sigue reproduciéndose mientras exploras Crucible o usas otras apps. Pulsa el botón TV del mando para moverlo, recuperarlo o cerrarlo."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Katsomasi video kutistuu kulmaan ja jatkaa toistoa, kun selaat Crucible-appia tai käytät muita appeja. Siirrä, palauta tai sulje se painamalla kaukosäätimen TV-painiketta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce que vous regardez se réduit dans un coin et continue pendant que vous parcourez Crucible ou utilisez d’autres apps. Appuyez sur le bouton TV de la télécommande pour le déplacer, le rétablir ou le fermer."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Það sem þú horfir á minnkar út í horn og heldur áfram á meðan þú skoðar Crucible eða notar önnur forrit. Ýttu á TV-hnappinn á fjarstýringunni til að færa það, sækja það aftur eða loka því."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ciò che guardi si riduce in un angolo e continua mentre esplori Crucible o usi altre app. Premi il pulsante TV sul telecomando per spostarlo, riportarlo a schermo intero o chiuderlo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "視聴中のビデオが画面の隅に小さくなり、Crucibleの中を見たりほかのアプリを使ったりしている間も再生が続きます。移動、元に戻す、閉じるには、リモコンのTVボタンを押します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보던 영상이 화면 구석으로 작아져 Crucible을 둘러보거나 다른 앱을 쓰는 동안에도 계속 재생됩니다. 옮기거나 되돌리거나 닫으려면 리모컨의 TV 버튼을 누르세요."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det du ser på, krymper til et hjørne og spiller videre mens du blar i Crucible eller bruker andre apper. Trykk på TV-knappen på fjernkontrollen for å flytte det, hente det tilbake eller lukke det."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To, co oglądasz, zmniejsza się do rogu i odtwarza dalej, gdy przeglądasz Crucible lub korzystasz z innych aplikacji. Naciśnij przycisk TV na pilocie, aby je przesunąć, przywrócić lub zamknąć."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O que você assiste encolhe para um canto e continua enquanto você navega no Crucible ou usa outros apps. Aperte o botão TV do controle para mover, trazer de volta ou fechar."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det du tittar på krymper till ett hörn och spelas vidare medan du bläddrar i Crucible eller använder andra appar. Tryck på TV-knappen på fjärrkontrollen för att flytta det, ta tillbaka det eller stänga det."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在观看的内容会缩小到角落继续播放，你可以同时浏览 Crucible 或使用其他 App。按下遥控器上的 TV 键即可移动、恢复或关闭它。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在觀看的內容會縮小到角落繼續播放，你可以同時瀏覽 Crucible 或使用其他 App。按下遙控器上的 TV 鍵即可移動、恢復或關閉它。"
+          }
+        }
+      }
+    },
+    "pip, corner, mini player, small window, background, multitask, browse while watching" : {
+      "comment" : "Search keywords for the Picture in Picture setting on Apple TV, comma separated",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pip, hjørne, miniafspiller, lille vindue, baggrund, multitasking, kig rundt imens"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pip, ecke, mini-player, kleines fenster, hintergrund, multitasking, stöbern beim schauen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pip, esquina, minirreproductor, ventana pequeña, segundo plano, multitarea, explorar mientras veo"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pip, kulma, minisoitin, pieni ikkuna, tausta, moniajo, selaa katsoessa"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pip, coin, mini-lecteur, petite fenêtre, arrière-plan, multitâche, parcourir en regardant"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pip, horn, smáspilari, lítill gluggi, bakgrunnur, fjölvinnsla, skoða á meðan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pip, angolo, mini player, finestra piccola, sfondo, multitasking, esplorare mentre guardo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pip, 隅, ミニプレーヤー, 小窓, バックグラウンド, マルチタスク, ながら見"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pip, 구석, 미니 플레이어, 작은 창, 백그라운드, 멀티태스킹, 보면서 둘러보기"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pip, hjørne, minispiller, lite vindu, bakgrunn, multitasking, bla mens jeg ser"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pip, róg, mini odtwarzacz, małe okno, w tle, wielozadaniowość, przeglądanie podczas oglądania"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pip, canto, miniplayer, janela pequena, segundo plano, multitarefa, navegar enquanto assiste"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pip, hörn, minispelare, litet fönster, bakgrund, multitasking, bläddra medan jag tittar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pip, 角落, 迷你播放器, 小窗口, 后台, 多任务, 边看边逛"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pip, 角落, 迷你播放器, 小視窗, 背景, 多工, 邊看邊逛"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

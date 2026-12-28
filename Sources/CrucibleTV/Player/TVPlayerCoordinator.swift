@@ -13,7 +13,7 @@ import UIKit
 /// it has torn that playback down.
 @MainActor
 final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControllerDelegate {
-    private static var active: TVPlayerCoordinator?
+    static private(set) var active: TVPlayerCoordinator?
 
     #if DEBUG
     /// The playback on screen, for a debug walk.
@@ -44,10 +44,12 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
 
     private static func play(
         api: APIClient,
-        request: PlaybackRequest,
+        request asked: PlaybackRequest,
         from presenter: UIViewController,
         openTitle: (@MainActor (DetailRoute, UIViewController) -> Void)?
     ) {
+        guard let request = continuing(asked) else { return }
+        TVLiveTVPlayer.endActive()
         if let previous = active {
             guard !previous.isStarting(request) else {
                 MidgarLog.notice("Play ignored: ratingKey=\(request.ratingKey) is already starting", category: .playback)
@@ -83,7 +85,17 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
     var preroll: TVPlayerPrerollViewController?
     weak var rootPresenter: UIViewController?
     /// The screen the viewer pressed Play on, which gets to move on before the player leaves it (`TVPlaybackOrigin`).
-    private weak var origin: UIViewController?
+    weak var origin: UIViewController?
+    /// Whether the picture is over the whole screen or in the system's window in a corner (Picture in Picture).
+    var window = TVPictureWindow.fullScreen
+    var rateChange = TVRateChange()
+    /// Until when a pause is the system's, on the way out of the app with the picture in the corner.
+    var playsThroughUntil: ContinuousClock.Instant?
+    /// The picture shrank because the app stopped being active, and the viewer has not been seen to leave yet.
+    var shrankOnLeaving = false
+    /// What started Picture in Picture, when it was Crucible and not the player's own button.
+    var pictureController: AVPictureInPictureController?
+    var pictureTask: Task<Void, Never>?
     var eventsTask: Task<Void, Never>?
     var prepareTask: Task<Void, Never>?
     var metadataTask: Task<Void, Never>?
@@ -163,6 +175,7 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
         playerVC.modalTransitionStyle = .crossDissolve
         playerVC.appliesPreferredDisplayCriteriaAutomatically = true
         playerVC.speeds = AVPlaybackSpeed.systemDefaultSpeeds
+        playerVC.allowsPictureInPicturePlayback = true
         playerVC.view.accessibilityIdentifier = "player.view"
         hideSystemSubtitleMenu()
         configureSkipping()
@@ -172,7 +185,7 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
     /// Whether this coordinator is still bringing up `other`'s item behind its pre-roll: a second press of Play that lands while
     /// the first pre-roll is still fading in starts nothing new, instead of stacking a second playback under the first.
     private func isStarting(_ other: PlaybackRequest) -> Bool {
-        !isFinishing && request.ratingKey == other.ratingKey && playerVC.presentingViewController == nil
+        !isFinishing && !isInCorner && request.ratingKey == other.ratingKey && playerVC.presentingViewController == nil
     }
 
     /// The app's own Subtitles menu lists every subtitle the server has, the file's own tracks included, and shows or hides the
@@ -231,7 +244,9 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
 
     /// Puts the pre-roll on screen: over the presenting screen for the first start, over the
     /// player when the next episode or a retry starts inside an open player.
+    /// A picture in the corner keeps its last frame until the next one is there instead.
     private func showPreroll() {
+        guard !isInCorner else { return }
         let headline = TVPlayerMetadata.headline(for: request.metadata)
         let preroll = TVPlayerPrerollViewController(
             title: headline.title,
@@ -258,6 +273,7 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
 
     private func playerRevealed() {
         isRevealing = false
+        prepareToLeave()
         MidgarSignals.noteScreen("player", feature: true)
         guard let pending = pendingFailure else { return }
         pendingFailure = nil
@@ -340,11 +356,12 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
             return
         }
         player.preventsDisplaySleepDuringVideoPlayback = true
-        playerVC.player?.replaceCurrentItem(with: nil)
-        playerVC.player = player
+        hand(player)
         installControls()
         DemoTour.shared.record(.play)
-        if preroll == nil, playerVC.presentingViewController == nil {
+        if isInCorner {
+            isAwaitingReveal = false
+        } else if preroll == nil, playerVC.presentingViewController == nil {
             revealAtOnce()
         } else {
             isAwaitingReveal = true
@@ -354,6 +371,16 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
         session.describesDisplay = { [weak self] in self?.displayNote }
         refreshTrackMenus()
         prepareUpNext(for: session)
+    }
+
+    /// Gives the player on screen the next session's player. The old one is emptied first, except in the corner, where a moment
+    /// with nothing to show would close the window.
+    private func hand(_ player: AVPlayer) {
+        let old = playerVC.player
+        if !isInCorner { old?.replaceCurrentItem(with: nil) }
+        playerVC.player = player
+        noteRate()
+        if isInCorner, old !== player { old?.replaceCurrentItem(with: nil) }
     }
 
     /// What can be read of the television for the log's picture line: whether Match Content is on in Settings, whether the
@@ -417,6 +444,7 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
     /// Alerts with Retry and Close; Menu closes. One alert at a time.
     func presentFailure(_ message: String, retry: @escaping @MainActor () -> Void) {
         guard !isShowingAlert, !isFinishing else { return }
+        guard !isInCorner else { return cornerFailed(message) }
         guard !isRevealing else {
             pendingFailure = (message, retry)
             return
@@ -439,6 +467,7 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
     /// every device instead of meeting the same green screen again.
     private func presentPictureTrouble(_ trouble: PictureTrouble) {
         guard !isShowingAlert, !isFinishing else { return }
+        guard !isInCorner else { return cornerFailed(trouble.explanation) }
         isShowingAlert = true
         let alert = UIAlertController(title: trouble.title, message: trouble.explanation, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: IncompatibleCopy.hideThisTitle, style: .default) { [weak self] _ in
@@ -553,6 +582,7 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
         guard !isFinishing else { return }
         isFinishing = true
         MidgarLog.notice("Playback finishing ratingKey=\(request.ratingKey) animated=\(animated)", category: .playback)
+        pictureTask?.cancel()
         freezePicture()
         stopObservingLifecycle()
         let session = self.session
@@ -616,6 +646,8 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
         pictureFirst = nil
         playerVC.player?.replaceCurrentItem(with: nil)
         playerVC.player = nil
+        pictureController = nil
+        window = .fullScreen
     }
 
     /// Closes the player once the sleep timer has paused it, so the stream and the server's transcode stop and the Apple TV is
@@ -648,16 +680,22 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
         lifecycleObservers = [
             observe(UIApplication.willResignActiveNotification) { coordinator in
                 coordinator.session?.noteLifecycle("resignActive")
+                coordinator.shrinkOnLeaving()
+                guard !coordinator.isInCorner else { return coordinator.playThroughLeaving() }
                 coordinator.session?.holdPosition()
             },
             observe(UIApplication.didBecomeActiveNotification) { coordinator in
                 coordinator.session?.noteLifecycle("becomeActive")
                 coordinator.session?.isInForeground = true
                 coordinator.session?.releasePositionIfForeground()
+                coordinator.undoPlayOnReturn()
+                coordinator.settleLeaving()
             },
+            observe(AVPlayer.rateDidChangeNotification) { $0.noteRate() },
             observe(UIApplication.didEnterBackgroundNotification) { coordinator in
                 coordinator.session?.noteLifecycle("background")
-                coordinator.session?.isInForeground = false
+                coordinator.shrankOnLeaving = false
+                coordinator.session?.isInForeground = coordinator.isInCorner
                 coordinator.suspendSession()
             },
             observe(UIApplication.willEnterForegroundNotification) { coordinator in
@@ -678,12 +716,12 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
     }
 
     /// Pauses and saves at once, then reports inside a background task, so the system lets the report leave
-    /// before it suspends the app.
+    /// before it suspends the app. A picture in the corner plays on over the Home Screen and other apps, so it is only saved.
     private func suspendSession() {
         guard let session else { return }
         let application = UIApplication.shared
         let task = application.beginBackgroundTask(withName: "playback-suspend")
-        let report = session.suspendNow()
+        let report = session.suspendNow(pausing: !isInCorner)
         #if DEBUG
         resetPlayerClockForUITests()
         stretchAbsenceForUITests()
@@ -775,7 +813,8 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
 
     func playerViewControllerShouldDismiss(_ playerViewController: AVPlayerViewController) -> Bool {
         MidgarLog.notice("Player asked to dismiss (finishing=\(isFinishing))", category: .playback)
-        if isFinishing { return true }
+        if isFinishing || isInCorner { return true }
+        if Preferences.cornerPlayback.shrinksOnBack, shrinkToCorner() { return false }
         Task { await finish(animated: true) }
         return false
     }

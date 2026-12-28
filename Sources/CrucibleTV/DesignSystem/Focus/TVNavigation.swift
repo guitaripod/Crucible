@@ -55,6 +55,24 @@ enum TVNavigation {
         return true
     }
 
+    /// The screen the viewer is looking at under `root`'s tabs and navigation stacks.
+    static func visibleScreen(under root: UIViewController) -> UIViewController {
+        if let tabs = root as? UITabBarController, let selected = tabs.selectedViewController { return visibleScreen(under: selected) }
+        if let navigation = root as? UINavigationController, let top = navigation.topViewController { return visibleScreen(under: top) }
+        return root
+    }
+
+    /// The root of the window in front, for a player that comes back from the corner to wherever the viewer has got to.
+    static var frontRoot: UIViewController? {
+        UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.windows.first { $0.isKeyWindow } }.first?.rootViewController
+    }
+
+    static func topmost(over root: UIViewController) -> UIViewController {
+        var top = root
+        while let presented = top.presentedViewController, !presented.isBeingDismissed { top = presented }
+        return top
+    }
+
     static func makeNavigationController(root: UIViewController) -> UINavigationController {
         let navigation = UINavigationController(rootViewController: root)
         navigation.setNavigationBarHidden(true, animated: false)

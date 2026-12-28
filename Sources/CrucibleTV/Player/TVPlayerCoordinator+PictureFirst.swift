@@ -36,6 +36,7 @@ extension TVPlayerCoordinator {
     /// Menu on Picture First's remote: the playback finishes as it does when the system's controls ask to close, since
     /// with them away the press would otherwise dismiss the player behind the engine's back.
     func closeOnMenu() {
+        if Preferences.cornerPlayback.shrinksOnBack, shrinkToCorner() { return }
         MidgarLog.notice("Picture First closing the player on Menu ratingKey=\(request.ratingKey)", category: .playback)
         Task { await finish(animated: true) }
     }

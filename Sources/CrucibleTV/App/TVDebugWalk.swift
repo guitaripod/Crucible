@@ -10,7 +10,8 @@ import UIKit
 /// where `play=<rating key>@<seconds>` says, `picturefirst=on|off` switches Picture First for the player on screen (or the next
 /// one), `glide=<points>:<seconds>` swipes across the clickpad that far (negative goes back) and lifts, and
 /// `press=select|playpause|menu|up|down|left|right` presses the remote for it. `afterword=open|close` opens and closes the rating
-/// and the comments beside the picture. A step that cannot run where the walk stands says so in the log.
+/// and the comments beside the picture. `shrink` puts the player in the corner, `grow` brings it back, and `next` goes on to the
+/// episode Up Next holds; `corner=<0|1|2>` sets when that happens by itself (`CornerPlayback`). A step that cannot run where the walk stands says so in the log.
 @MainActor
 enum TVDebugWalk {
     static func startIfRequested(on tabBar: TVRootTabBarController) {
@@ -39,6 +40,15 @@ enum TVDebugWalk {
         case "select":
             guard let home = home(of: tabBar) else { return false }
             return home.selectFirstCard()
+        case "shrink":
+            return TVPlayerCoordinator.current?.shrinkToCorner() ?? false
+        case "grow":
+            guard let player = TVPlayerCoordinator.current else { return false }
+            return TVPlayerCoordinator.continuing(player.request.resuming(at: 1)) == nil
+        case "next":
+            guard let player = TVPlayerCoordinator.current, let offer = player.upNextOffer else { return false }
+            player.advance(to: offer)
+            return true
         case "close":
             Task { await TVPlayerCoordinator.endActive() }
             return true
@@ -59,6 +69,10 @@ enum TVDebugWalk {
                 guard let key = title.first, let item = try? await env.api.requestContainer(.metadata(ratingKey: key)).Metadata?.first, let tabBar else { return }
                 TVScreens.playTitle(env, item: item, resumeSeconds: title.dropFirst().first.flatMap { Double($0) } ?? 0, from: tabBar)
             }
+            return true
+        case "corner":
+            guard let when = Int(argument).flatMap(CornerPlayback.init(rawValue:)) else { return false }
+            Preferences.cornerPlayback = when
             return true
         case "picturefirst":
             guard let player = TVPlayerCoordinator.current else {

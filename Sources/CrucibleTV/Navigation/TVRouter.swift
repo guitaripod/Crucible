@@ -210,7 +210,7 @@ final class TVRouter {
             return
         }
         Task {
-            await TVPlayerCoordinator.endActive()
+            if TVPlayerCoordinator.active?.isInCorner != true { await TVPlayerCoordinator.endActive() }
             guard tabBar.presentedViewController != nil else {
                 action()
                 return

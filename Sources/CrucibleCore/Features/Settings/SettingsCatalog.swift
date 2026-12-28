@@ -253,6 +253,7 @@ package enum SettingsCatalog {
             Spec(item: .preference(.boostQuietSound), category: .playback, section: audio, platforms: all),
             Spec(item: .preference(.audioPassthrough), category: .playback, section: audio, platforms: [.linux]),
             Spec(item: .preference(.pictureFirst), category: .playback, section: PictureFirst.settingsSection, platforms: all),
+            Spec(item: .preference(.cornerPlayback), category: .playback, section: video, platforms: [.tv]),
             Spec(item: .preference(.matchContent), category: .playback, section: video, platforms: [.linux]),
             Spec(item: .preference(.skipBack), category: .controls, section: nil, platforms: all),
             Spec(item: .preference(.skipForward), category: .controls, section: nil, platforms: all),
@@ -528,6 +529,8 @@ package enum SettingsCatalog {
                 return String(localized: "binge, next episode, autoplay, countdown, sleep", comment: "Search keywords for the Up Next settings, comma separated")
             case .rewindAfterBreak:
                 return String(localized: "resume, pause, back", comment: "Search keywords for Rewind After a Break, comma separated")
+            case .cornerPlayback:
+                return CornerPlayback.keywords
             case .pictureFirst:
                 return PictureFirst.keywords
             case .instantStart:

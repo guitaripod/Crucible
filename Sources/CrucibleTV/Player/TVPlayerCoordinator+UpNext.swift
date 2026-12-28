@@ -134,7 +134,7 @@ extension TVPlayerCoordinator {
         _ playerViewController: AVPlayerViewController,
         shouldPresent proposal: AVContentProposal
     ) -> Bool {
-        guard !isFinishing else { return false }
+        guard !isFinishing, !isInCorner else { return false }
         if let session, !session.isAtCreditsOrEnd {
             MidgarLog.notice("Up Next proposal refused before the credits ratingKey=\(request.ratingKey) position=\(Int(session.absolutePosition ?? -1)) credits=\(Int(session.creditsStartSecs ?? -1))", category: .playback)
             session.heal(reason: "Up Next proposal before the credits")

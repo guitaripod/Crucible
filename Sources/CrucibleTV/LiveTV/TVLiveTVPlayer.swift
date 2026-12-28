@@ -7,27 +7,40 @@ import UIKit
 
 /// The live channel player on the Apple TV: the system player with Channel Up, Channel Down, Previous Channel and a
 /// Channels menu in its transport bar, the channels as an info panel swiped down to, the remote's next and previous track
-/// changing channel, and the channel's name and airing in the info panel's title.
+/// changing channel, and the channel's name and airing in the info panel's title. Its Picture in Picture button shrinks the
+/// channel into a corner, where it plays on over Crucible, the Home Screen and other apps.
 @MainActor
 final class TVLiveTVPlayer: NSObject, @preconcurrency AVPlayerViewControllerDelegate {
     private static var active: TVLiveTVPlayer?
 
     private let playback: LiveTVPlayback
     private let playerController = AVPlayerViewController()
+    private var window = TVPictureWindow.fullScreen
 
     private init(channel: LiveChannel, guide: LiveTVGuide) {
         playback = LiveTVPlayback(channel: channel, guide: guide)
         super.init()
     }
 
-    /// Plays `channel` over `host` when the viewer may watch; with a live player already up, it changes channel instead.
+    /// Ends the live channel, on the whole screen or in the corner, for something else that is about to play.
+    static func endActive() {
+        guard let active else { return }
+        active.stop()
+        active.playerController.player = nil
+        guard active.window == .fullScreen else { return }
+        active.playerController.presentingViewController?.dismiss(animated: false)
+    }
+
+    /// Plays `channel` over `host` when the viewer may watch; with a live player already up, or in the corner, it changes
+    /// channel instead.
     static func present(channel: LiveChannel, guide: LiveTVGuide, from host: UIViewController) {
-        if let active, active.playerController.presentingViewController != nil {
+        if let active, active.window != .fullScreen || active.playerController.presentingViewController != nil {
             active.playback.tune(channel)
             return
         }
         ProAccess.shared.requestPlayback {
             active?.playback.stop()
+            Task { await TVPlayerCoordinator.endActive() }
             let player = TVLiveTVPlayer(channel: channel, guide: guide)
             active = player
             player.show(from: host)
@@ -36,6 +49,7 @@ final class TVLiveTVPlayer: NSObject, @preconcurrency AVPlayerViewControllerDele
 
     private func show(from host: UIViewController) {
         playerController.player = playback.player
+        playerController.allowsPictureInPicturePlayback = true
         playerController.delegate = self
         playerController.view.accessibilityIdentifier = "livetv.player"
         playerController.customInfoViewControllers = [TVLiveChannelsPanel(playback: playback)]
@@ -73,6 +87,7 @@ final class TVLiveTVPlayer: NSObject, @preconcurrency AVPlayerViewControllerDele
             self?.playerController.dismiss(animated: TVMotion.animationsEnabled)
             self?.stop()
         })
+        guard window == .fullScreen else { return closeCorner() }
         playerController.present(alert, animated: TVMotion.animationsEnabled)
     }
 
@@ -84,8 +99,45 @@ final class TVLiveTVPlayer: NSObject, @preconcurrency AVPlayerViewControllerDele
     func playerViewControllerShouldDismiss(_ playerViewController: AVPlayerViewController) -> Bool { true }
 
     func playerViewControllerDidEndDismissalTransition(_ playerViewController: AVPlayerViewController) {
+        guard window == .fullScreen else { return }
         stop()
         TVPlayerCoordinator.onEnded?(false)
+    }
+
+    // MARK: - Picture in Picture
+
+    func playerViewControllerWillStartPictureInPicture(_ playerViewController: AVPlayerViewController) {
+        window = .corner
+        MidgarLog.notice("Live channel in Picture in Picture", category: .playback)
+    }
+
+    func playerViewController(_ playerViewController: AVPlayerViewController, failedToStartPictureInPictureWithError error: any Error) {
+        MidgarLog.error("Live Picture in Picture did not start: \(error.localizedDescription)", category: .playback)
+        window = .fullScreen
+    }
+
+    func playerViewController(
+        _ playerViewController: AVPlayerViewController,
+        restoreUserInterfaceForPictureInPictureStopWithCompletionHandler completionHandler: @escaping (Bool) -> Void
+    ) {
+        guard let root = playerController.presentingViewController == nil ? TVNavigation.frontRoot : nil else {
+            return completionHandler(playerController.presentingViewController != nil)
+        }
+        window = .returning
+        TVNavigation.topmost(over: root).present(playerController, animated: false) { completionHandler(true) }
+    }
+
+    func playerViewControllerDidStopPictureInPicture(_ playerViewController: AVPlayerViewController) {
+        guard window == .returning else { return closeCorner() }
+        window = .fullScreen
+    }
+
+    /// The viewer closed the small window, or its channel failed: the stream ends with it.
+    private func closeCorner() {
+        MidgarLog.notice("Live Picture in Picture closed", category: .playback)
+        window = .fullScreen
+        stop()
+        playerController.player = nil
     }
 }
 

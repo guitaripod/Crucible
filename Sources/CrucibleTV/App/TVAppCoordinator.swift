@@ -150,12 +150,19 @@ final class TVAppCoordinator: TVSessionActions {
 
     func signOut() {
         MidgarLog.notice("Signing out", category: .lifecycle)
+        endPlayback()
         launchTask?.cancel()
         router.deactivate()
         TVTopShelfRefresher.deactivate()
         APIClient.onBaseURLChanged.withLock { $0 = nil }
         AccountSessionReset.signOut(.tv)
         showOnboarding()
+    }
+
+    /// Ends what plays in the corner, which would otherwise go on from a server or a profile the viewer has left.
+    private func endPlayback() {
+        TVLiveTVPlayer.endActive()
+        Task { await TVPlayerCoordinator.endActive() }
     }
 
     private func confirmSignOut() {
@@ -173,6 +180,7 @@ final class TVAppCoordinator: TVSessionActions {
     /// The main UI is never on screen with a broken connection: the launch gate holds until the
     /// route is validated (healing it if needed) and both Home and Library payloads are in hand.
     private func launch(connection: PlexConnection) {
+        endPlayback()
         if window.rootViewController is TVRootTabBarController {
             router.deactivate()
         }
