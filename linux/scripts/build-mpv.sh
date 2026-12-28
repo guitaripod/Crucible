@@ -1,7 +1,8 @@
 #!/bin/bash
 # Builds the vendored libmpv and libplacebo (linux/Vendor/mpv: the tags and the patch series) into linux/.build/mpv, and
 # stamps the build with the recipe it came from. `--if-stale` builds only when the prefix lacks a build of the current
-# recipe, so a new patch reaches every install without anyone deleting the prefix by hand.
+# recipe, or when a system library that build loads is gone, so a new patch and a system upgrade both reach every install
+# without anyone deleting the prefix by hand.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 vendor="$root/Vendor/mpv"
@@ -9,7 +10,13 @@ work="${MPV_WORK:-$root/.build/mpv-src}"
 prefix="${MPV_PREFIX:-$root/.build/mpv}"
 source "$vendor/VERSIONS"
 recipe="$(cat "$0" "$vendor/VERSIONS" "$vendor"/patches/*/*.patch | sha256sum | cut -c1-16)"
-if [ "${1:-}" = "--if-stale" ] && [ -f "$prefix/lib/libmpv.so.2" ] && [ "$(cat "$prefix/.recipe" 2>/dev/null)" = "$recipe" ]; then
+
+# Whether every library the built libmpv loads is still on this system.
+loads() {
+    ! LC_ALL=C ldd "$prefix/lib/libmpv.so.2" "$prefix/lib/libplacebo.so" | grep -q "not found"
+}
+
+if [ "${1:-}" = "--if-stale" ] && [ -f "$prefix/lib/libmpv.so.2" ] && [ "$(cat "$prefix/.recipe" 2>/dev/null)" = "$recipe" ] && loads; then
     exit 0
 fi
 identity=(-c user.name=Kiln -c user.email=kiln@localhost)

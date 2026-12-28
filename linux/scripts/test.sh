@@ -5,6 +5,8 @@
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root"
+linux/scripts/build-mpv.sh --if-stale
+[ -f linux/.build/mpv/lib/libaccesskit.a ] || linux/scripts/build-accesskit.sh
 export PKG_CONFIG_PATH="$root/linux/.build/mpv/lib/pkgconfig" LD_LIBRARY_PATH="$root/linux/.build/mpv/lib"
 swift build --build-tests
 config="$(mktemp -d)"
