@@ -322,8 +322,11 @@ final class PlayerScreen: View {
     /// nothing on screen or held keeps it (the pre-roll, the post-play suggestions, the info panel, a menu, a button or
     /// drag on the transport).
     private var canHideChromeNow: Bool {
-        player?.state.isPaused == false && !isMini && preroll == nil && postPlay == nil && infoPanel == nil
-            && contextMenu == nil && !menuHoldsChrome && !transport.holdsChrome
+        player?.state.isPaused == false && nothingHoldsChrome
+    }
+
+    var nothingHoldsChrome: Bool {
+        !isMini && preroll == nil && postPlay == nil && infoPanel == nil && contextMenu == nil && !menuHoldsChrome && !transport.holdsChrome
     }
 
     /// How long the chrome stays after the last sign of the viewer (the pointer moving over the picture, a key, a seek):
@@ -344,6 +347,7 @@ final class PlayerScreen: View {
     func showChrome(autoHide: Bool, rest: Duration? = nil) {
         guard preroll == nil, !isMini else { return }
         if keepsPictureClear { return showReadoutInstead() }
+        pictureIsCleared = false
         chrome.set(1, animation: .fade)
         pacePlayheadReports()
         transport.hidesPointer = false
@@ -368,8 +372,9 @@ final class PlayerScreen: View {
     /// Fades the chrome and the pointer out, remembering where the pointer rests so a nudge from there does not bring
     /// them back; without `animated` they go at once, with the transport and the watch bar already gone and the window
     /// redrawn.
-    private func hideChrome(animated: Bool = true) {
+    func hideChrome(animated: Bool = true) {
         restingPointer = window?.pointerLocation
+        pointerAwake = false
         pictureFirst?.summoned = false
         if animated {
             chrome.set(0, animation: .timed(duration: 0.25, curve: .easeInOut))
@@ -598,7 +603,14 @@ final class PlayerScreen: View {
 
     /// Where the pointer last moved over the player, and where it rested when the chrome hid, in window points.
     private var lastPointer: Point?
-    private var restingPointer: Point?
+    var restingPointer: Point?
+    /// The pointer shows by itself over the picture, without the controls, until `pointerRest` ends.
+    var pointerAwake = false
+    var pointerRest: Task<Void, Never>?
+    /// Whether the pointer's last movement was where it brings the controls (`ControlsReach`).
+    var pointerWasInReach = false
+    /// The viewer moved or clicked the pointer out of reach of the controls, so pausing leaves the picture clear.
+    var pictureIsCleared = false
     /// What the wheel's current run drives (the volume, or else the playhead) and when its last event came.
     /// The transport control the toast on show sits above.
     var toastNear: TransportView.Near?
@@ -620,7 +632,8 @@ final class PlayerScreen: View {
 
     /// The pointer moved over the player, on the transport when `overBar`. Shown chrome stays for another rest, longer
     /// over the transport; hidden chrome comes back, except for a nudge of a few points from where the pointer rested when
-    /// it hid (a bumped desk or a settling mouse). A report of the spot the pointer already was at is no movement at all.
+    /// it hid (a bumped desk or a settling mouse), and only from as far up the picture as Settings' Show Controls says
+    /// (`pointerMovedOutOfReach`). A report of the spot the pointer already was at is no movement at all.
     func pointerActivity(overBar: Bool) {
         guard let location = window?.pointerLocation else { return }
         let previous = lastPointer
@@ -630,13 +643,15 @@ final class PlayerScreen: View {
         if chrome.target < 0.5, let rest = restingPointer, abs(location.x - rest.x) + abs(location.y - rest.y) < Theme.current.metrics.tv(24) { return }
         restingPointer = nil
         stills?.prepare()
+        guard overBar || pointerIsInReach else { return pointerMovedOutOfReach() }
+        pointerWasInReach = true
         showChrome(autoHide: true, rest: overBar ? Self.chromeRestOnBar : Self.chromeRest)
     }
 
     /// The pointer stays hidden with the chrome over the playing picture, so a nudge too small to bring the chrome back
     /// does not show it either; over the pre-roll, the post-play suggestions and the mini player it always shows.
     override func cursor(at point: Point) -> Cursor {
-        !isMini && chrome.target < 0.5 && preroll == nil && postPlay == nil && pictureFirst?.pointerAwake != true ? .hidden : .default
+        !isMini && chrome.target < 0.5 && preroll == nil && postPlay == nil && !pointerAwake ? .hidden : .default
     }
 
     override func pointerDragged(to point: Point) {
@@ -671,6 +686,7 @@ final class PlayerScreen: View {
     /// stays hidden.
     private func pointerLeftWindow() {
         lastPointer = nil
+        pointerWasInReach = false
         guard window?.pointerLocation == nil else { return }
         hideTask?.cancel()
         guard chrome.target > 0 else { return }
@@ -742,7 +758,7 @@ final class PlayerScreen: View {
             if lastClickToggled { togglePause() }
             self.lastClick = nil
             lastClickToggled = false
-            showChrome(autoHide: true)
+            showChromeAfterClick()
             return
         }
         lastClick = now
@@ -751,7 +767,7 @@ final class PlayerScreen: View {
         case .playPause:
             togglePause()
             lastClickToggled = true
-            showChrome(autoHide: true)
+            showChromeAfterClick()
         case .showControls:
             if chromeShown { hideChrome() } else { showChrome(autoHide: true) }
         case .nothing:
@@ -766,7 +782,7 @@ final class PlayerScreen: View {
         case .playPause: togglePause()
         case .fullScreen: window.map { $0.setFullscreen(!$0.isFullscreen) }
         }
-        showChrome(autoHide: true)
+        showChromeAfterClick()
     }
 
     override func showContextMenu(at point: Point?) -> Bool {

@@ -1,7 +1,7 @@
 import CrucibleCore
 import Foundation
 
-/// What the mouse does over the playing picture in the Desktop layout, and how long the player's controls stay after the
+/// What the mouse does over the playing picture in the Desktop layout, where it brings the player's controls up, and how long the player's controls stay after the
 /// pointer rests.
 @MainActor
 enum PlayerMouse {
@@ -35,6 +35,7 @@ enum PlayerMouse {
     private static let wheelKey = "player.mouse.wheel"
     private static let middleKey = "player.mouse.middle"
     private static let restKey = "player.controlsRest"
+    private static let reachKey = "player.mouse.controlsReach"
 
     static var click: Click {
         get { UserDefaults.standard.string(forKey: clickKey).flatMap(Click.init) ?? .playPause }
@@ -54,6 +55,12 @@ enum PlayerMouse {
     static var middleClick: MiddleClick {
         get { UserDefaults.standard.string(forKey: middleKey).flatMap(MiddleClick.init) ?? .nothing }
         set { UserDefaults.standard.set(newValue.rawValue, forKey: middleKey) }
+    }
+
+    /// From how far up the picture the pointer brings the controls.
+    static var reach: ControlsReach {
+        get { (UserDefaults.standard.object(forKey: reachKey) as? Int).flatMap(ControlsReach.init) ?? .standard }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: reachKey) }
     }
 
     /// The rests the controls can be given, in seconds.

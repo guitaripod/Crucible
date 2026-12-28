@@ -13,7 +13,7 @@ enum LinuxSetting: String, CaseIterable {
     case subtitleStyle, subtitlePosition, subtitlesWhenMuted
     case dialogue, volumeBoost, volumePerTitle
     case controlsRest
-    case mouseClick, mouseDoubleClick, mouseWheel, mouseMiddle
+    case mouseReach, mouseClick, mouseDoubleClick, mouseWheel, mouseMiddle
     case appearance, layout, sidebarSide, posterSize
 
     var skipKind: SkipKind? {
@@ -37,6 +37,7 @@ enum LinuxSetting: String, CaseIterable {
         case .volumeBoost: return String(localized: "Volume Boost")
         case .volumePerTitle: return String(localized: "Remember Volume for Each Show", comment: "Linux setting: each show and movie keeps the volume it last played at")
         case .controlsRest: return String(localized: "Hide Controls After", comment: "Linux setting: how long the player's controls stay after the pointer rests")
+        case .mouseReach: return String(localized: "Show Controls", comment: "Player menu item that leaves Picture First for the player with controls")
         case .mouseClick: return String(localized: "Click", comment: "Linux setting: what a click on the playing picture does")
         case .mouseDoubleClick: return String(localized: "Double-Click", comment: "Linux setting: what a double click on the playing picture does")
         case .mouseWheel: return String(localized: "Scroll Wheel", comment: "Linux setting: what the scroll wheel does over the playing picture")
@@ -68,6 +69,9 @@ enum LinuxSetting: String, CaseIterable {
             return String(localized: "Each show and movie starts at the volume it last played at. Off, everything starts where you last set it.", comment: "Linux setting explanation: remember volume")
         case .controlsRest:
             return String(localized: "How long the controls stay over the picture once the pointer stops moving.", comment: "Linux setting explanation: hide controls after")
+        case .mouseReach:
+            return String(localized: "How much of the picture, from the bottom, shows the controls when the pointer is there. Keys always show them.",
+                          comment: "Linux setting explanation: where the pointer shows the player's controls")
         case .mouseClick:
             return String(localized: "A click where the hidden controls sit always brings them back.", comment: "Linux setting explanation: click on the picture")
         case .mouseDoubleClick, .mouseMiddle:
@@ -93,6 +97,7 @@ enum LinuxSetting: String, CaseIterable {
         case .volumeBoost: return "speaker.wave.3"
         case .volumePerTitle: return "speaker.wave.2"
         case .controlsRest: return "timer"
+        case .mouseReach: return "rectangle.bottomthird.inset.filled"
         case .mouseClick, .mouseDoubleClick, .mouseMiddle: return "cursorarrow.click"
         case .mouseWheel: return "computermouse"
         case .appearance: return "circle.lefthalf.filled"
@@ -112,7 +117,7 @@ enum LinuxSetting: String, CaseIterable {
             return String(localized: "captions, CC, text, font, bigger, smaller", comment: "Search keywords for the subtitle size setting, comma separated")
         case .dialogue, .volumeBoost, .volumePerTitle:
             return String(localized: "sound, loud, quiet, voices, volume", comment: "Search keywords for the Linux sound settings, comma separated")
-        case .controlsRest, .mouseClick, .mouseDoubleClick, .mouseWheel, .mouseMiddle:
+        case .controlsRest, .mouseReach, .mouseClick, .mouseDoubleClick, .mouseWheel, .mouseMiddle:
             return String(localized: "mouse, click, wheel, scroll, controls, full screen, pause", comment: "Search keywords for the Linux mouse settings, comma separated")
         case .appearance, .layout, .posterSize:
             return String(localized: "dark mode, light mode, theme", comment: "Search keywords for the appearance setting, comma separated")
@@ -139,6 +144,7 @@ enum LinuxSetting: String, CaseIterable {
         case .volumeBoost: return .toggle(isOn: taste.volumeBoost)
         case .volumePerTitle: return .toggle(isOn: PlayerVolumeStore.isPerTitle())
         case .controlsRest: return Self.choices(PlayerMouse.rests, current: PlayerMouse.rest, title: Self.seconds)
+        case .mouseReach: return Self.choices(ControlsReach.allCases, current: PlayerMouse.reach, title: Self.title)
         case .mouseClick: return Self.choices(PlayerMouse.Click.allCases, current: PlayerMouse.click, title: Self.title)
         case .mouseDoubleClick: return Self.choices(PlayerMouse.DoubleClick.allCases, current: PlayerMouse.doubleClick, title: Self.title)
         case .mouseWheel: return Self.choices(PlayerMouse.Wheel.allCases, current: PlayerMouse.wheel, title: Self.title)
@@ -170,6 +176,7 @@ enum LinuxSetting: String, CaseIterable {
         case .subtitlePosition: Self.pick(Self.positions, index) { position in PlayerTweakStore.changeTaste { $0.subtitlePosition = position } }
         case .dialogue: Self.pick(TitleSound.Dialogue.allCases, index) { dialogue in PlayerTweakStore.changeTaste { $0.dialogue = dialogue } }
         case .controlsRest: Self.pick(PlayerMouse.rests, index) { PlayerMouse.rest = $0 }
+        case .mouseReach: Self.pick(ControlsReach.allCases, index) { PlayerMouse.reach = $0 }
         case .mouseClick: Self.pick(PlayerMouse.Click.allCases, index) { PlayerMouse.click = $0 }
         case .mouseDoubleClick: Self.pick(PlayerMouse.DoubleClick.allCases, index) { PlayerMouse.doubleClick = $0 }
         case .mouseWheel: Self.pick(PlayerMouse.Wheel.allCases, index) { PlayerMouse.wheel = $0 }
@@ -209,6 +216,7 @@ enum LinuxSetting: String, CaseIterable {
         case .volumeBoost: return taste.volumeBoost != fresh.volumeBoost
         case .volumePerTitle: return !PlayerVolumeStore.isPerTitle()
         case .controlsRest: return PlayerMouse.rest != PlayerMouse.defaultRest
+        case .mouseReach: return PlayerMouse.reach != .standard
         case .mouseClick: return PlayerMouse.click != .playPause
         case .mouseDoubleClick: return PlayerMouse.doubleClick != .fullScreen
         case .mouseWheel: return PlayerMouse.wheel != .seekFive
@@ -234,6 +242,7 @@ enum LinuxSetting: String, CaseIterable {
         case .volumeBoost: PlayerTweakStore.changeTaste { $0.volumeBoost = fresh.volumeBoost }
         case .volumePerTitle: PlayerVolumeStore.setPerTitle(true)
         case .controlsRest: PlayerMouse.rest = PlayerMouse.defaultRest
+        case .mouseReach: PlayerMouse.reach = .standard
         case .mouseClick: PlayerMouse.click = .playPause
         case .mouseDoubleClick: PlayerMouse.doubleClick = .fullScreen
         case .mouseWheel: PlayerMouse.wheel = .seekFive
@@ -264,6 +273,11 @@ enum LinuxSetting: String, CaseIterable {
     private static func layoutTitle(_ couch: Bool) -> String {
         couch ? String(localized: "Steam Deck", comment: "Linux layout made for a gamepad, on a Steam Deck or a TV")
               : String(localized: "Desktop", comment: "Linux layout made for a mouse and keyboard on a monitor")
+    }
+
+    private static func title(_ reach: ControlsReach) -> String {
+        reach == .anywhere ? String(localized: "Anywhere", comment: "Linux mouse setting: the pointer brings the player's controls up wherever it moves")
+            : String(localized: "Lower \(reach.rawValue)%", comment: "Linux mouse setting: the pointer brings the player's controls up in this much of the picture's foot, e.g. Lower 25%")
     }
 
     private static func title(_ click: PlayerMouse.Click) -> String {
@@ -403,7 +417,7 @@ enum LinuxSettingsCatalog {
         if category == .controls {
             sections.append(Section(title: String(localized: "Player"), rows: [.linux(.controlsRest)]))
             if !LinuxDisplay.isCouch {
-                sections.append(Section(title: TitleRulesCopy.mouseSection, rows: [.linux(.mouseClick), .linux(.mouseDoubleClick), .linux(.mouseWheel), .linux(.mouseMiddle)]))
+                sections.append(Section(title: TitleRulesCopy.mouseSection, rows: [.linux(.mouseReach), .linux(.mouseClick), .linux(.mouseDoubleClick), .linux(.mouseWheel), .linux(.mouseMiddle)]))
             }
         }
         return sections

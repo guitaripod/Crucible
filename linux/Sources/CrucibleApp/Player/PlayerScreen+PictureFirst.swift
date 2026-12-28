@@ -20,8 +20,6 @@ final class PictureFirstHand {
     /// The skips of a run on one side, which the word over the picture adds up.
     var run: (forward: Bool, count: Int, at: Double)?
     var linger: Task<Void, Never>?
-    var pointerRest: Task<Void, Never>?
-    var pointerAwake = false
     var hinted = false
 }
 
@@ -73,7 +71,6 @@ extension PlayerScreen {
     func removePictureFirst() {
         guard let hand = pictureFirst else { return }
         hand.linger?.cancel()
-        hand.pointerRest?.cancel()
         hand.readout.tearDown()
         hand.readout.removeFromSuperview()
         pictureFirst = nil
@@ -214,15 +211,7 @@ extension PlayerScreen {
             hand.summoned = true
             return false
         }
-        hand.pointerAwake = true
-        window?.setCursor(.default)
-        hand.pointerRest?.cancel()
-        hand.pointerRest = Task { [weak self] in
-            try? await Task.sleep(for: Self.chromeRest)
-            guard !Task.isCancelled, let self, let hand = self.pictureFirst, self.keepsPictureClear, hand.press == nil else { return }
-            hand.pointerAwake = false
-            self.window?.setCursor(.hidden)
-        }
+        glimpsePointer()
         return true
     }
 

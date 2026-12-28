@@ -219,6 +219,7 @@
   "questionmark.circle.fill": {"icon": "circle-question-mark", "knockout": true},
   "record.circle": {"icon": "circle-dot"},
   "record.circle.fill": {"icon": "circle", "fill": true},
+  "rectangle.bottomthird.inset.filled": "panel-bottom",
   "rectangle.connected.to.line.below": "monitor-smartphone",
   "rectangle.grid.1x2": "rows-2",
   "rectangle.on.rectangle": "copy",

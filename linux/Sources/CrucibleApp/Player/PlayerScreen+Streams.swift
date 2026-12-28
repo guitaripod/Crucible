@@ -184,9 +184,10 @@ extension PlayerScreen {
             watchers.forEach { $0.playback(change) }
         }
         if playerState.isPaused, preroll == nil {
-            showChrome(autoHide: false)
-        } else if !playerState.isPaused, wasPaused, chromeShown {
-            showChrome(autoHide: true)
+            if !pictureIsCleared || keepsPictureClear { showChrome(autoHide: false) }
+        } else if !playerState.isPaused, wasPaused {
+            pictureIsCleared = false
+            if chromeShown { showChrome(autoHide: true) }
         }
         pictureFirstStateChanged(paused: playerState.isPaused, wasPaused: wasPaused)
         wasPaused = playerState.isPaused
