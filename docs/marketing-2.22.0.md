@@ -1,7 +1,7 @@
 # Marketing 2.22.0
 
-The release that finds a title from what someone remembers of it. The story for the listing: "Search for what you
-remember". It follows 2.21.0 (in review since 2026-12-25); the version number is a working one until the release starts.
+The release that finds a title from what someone remembers of it, and that is easy on the eyes at night. The story for
+the listing: "Search for what you remember", then Eye Comfort. It follows 2.21.0 (in review since 2026-12-25); the version number is a working one until the release starts.
 
 ## What it says, and where it is true
 
@@ -13,6 +13,9 @@ remember". It follows 2.21.0 (in review since 2026-12-25); the version number is
 | Searching this way is free, on iPhone, iPad, Mac, Apple TV and Linux | no `ProFeature` guards it; playing the scene needs Pro after the free week |
 | Playing is free for 7 days, then needs Crucible Pro; a monthly plan; a lower lifetime price for earlier copies | `ProAccess.requestPlayback`, `ProWeek`, `ProOffer.listed`, `EarlyCopy`; `docs/pricing.md` |
 | Needs Crucible Server 0.17.0 and a model on the viewer's own network, never a hosted one | `find` in `GET /crucible/v1/hello`; `server/README.md`, Search in your own words |
+| Eye Comfort: a warm, dimmer light over the whole app and its video, mild in Evening and very dark in Bedtime, one press apart | `EyeComfort`, `EyeComfortLightView`; no `ProFeature` guards it |
+| Hold Play/Pause anywhere on Apple TV to switch, left and right for the light, up and down for its brightness | the tvOS switch, `tv/UITests/EyeComfortTests` |
+| Each light keeps its own warmth and brightness; Bedtime can come on with the Sleep Timer | `EyeComfort.Mix` in `Preferences`, `EyeComfort.sleepTimerWasSet` |
 | Hold a library's buttons or Home's rows and drag them into order; more ways to sort; tile size | `Features/Arrange`, `Features/Sorting`, Settings › Appearance |
 
 Crucible Server 0.17.0 goes out before or with the app: a paired 0.16.0 answers `find: false`, and search then behaves
@@ -23,6 +26,10 @@ as it did.
 - `store/metadata/{ios,tvos}/version/2.22.0/`: description, promotional text and What's New in 21 locales; keywords
   unchanged. Search leads the description, Spoilers & Scores and share links replace the old Spoiler Shield line, and the
   Pro and privacy paragraphs are shorter to stay within 4,000 characters.
+- Eye Comfort has a section of its own in the description, third after search and Essentials, the second half of the
+  promotional text and the second paragraph of What's New, worded for the remote on Apple TV. The end of the first
+  paragraph, "Both stay off until you connect them" (Private by design says it too) and the Year in Review poster (the
+  Pro paragraph names it) made room for it.
 - Not in it, for room: the fight card, subtitles made in the viewer's language, Clips and the source of the Essentials
   guides; all are on the site.
 
@@ -33,5 +40,11 @@ as it did.
   `marketing/shots/compose.sh` makes the README's banner of them.
 - iPad: `marketing/store/shoot-ipad.sh`, in landscape; the shots harness only gets the iPad upright.
 - Apple TV: `tv/scripts/tv.sh mock-up`, then `tv.sh uitest -only SearchTests/testPictureOfASearchInOwnWords`.
-- The site shows them framed at midgarcorp.cc/crucible. The store's own panels are unchanged so far: the search would
-  take the place of the fight card, which fewer people can use.
+- Eye Comfort: `SHOT_SCRIPT=eyecomfort marketing/shots/run.sh` takes its page in both lights (`22-eye-comfort`) and one
+  still moment of a film without a light, in Evening and in Bedtime (`23-film`, `23b`, `23c`). The film holds no words, so
+  the iPhone panel is composed from the English captures in every language (`wordless` in `captions.json`). iPad:
+  `IPadStoreShots/testCapturesEyeComfort`. Apple TV: `EyeComfortTests/testPicturesOfBothLightsOverAFilm`; for three
+  pictures that differ in nothing but the light, serve the mock a `clip.mp4` made of one frame.
+- Eye Comfort takes the fight card's panel on iPhone and Apple TV, the library grid's on iPad and iPhone Duo.
+- The site shows them framed at midgarcorp.cc/crucible. The search in one's own words is not in the store's panels yet:
+  it would take the place of the older search panel (`05b-search-request`), which it does better.

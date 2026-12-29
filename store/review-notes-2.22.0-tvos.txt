@@ -2,6 +2,7 @@ WHAT'S NEW IN 2.22.0 (Apple TV; follows 2.21.0)
 - Playing needs Crucible Pro after 7 free days, and there is a monthly plan and a lower lifetime price for earlier users: see CRUCIBLE PRO below.
 - Search in your own words: a search no title answers goes to the person's own Crucible Server and the model on their network. The demo has no model, so it searches titles, people and genres.
 - Hold a library's buttons or Home's rows and move them with the remote; Settings > Appearance has the size of the tiles.
+- Eye Comfort, a warm and dimmer light over the app and its video: hold Play/Pause on any screen, then left and right for the light and up and down for its brightness. Also under You > Eye Comfort.
 
 Crucible is a client for the user's own Plex Media Server and has no content of its own. Plex needs a Plex Pass or Remote Watch Pass to stream away from home, so I cannot give App Review a working account and server. The demo runs a fictional Plex server inside the app (Guideline 2.1(a)): no account, server or network needed.
 
