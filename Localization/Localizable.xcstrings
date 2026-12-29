@@ -155824,7 +155824,7 @@
       }
     },
     "Off" : {
-      "comment" : "Subtitle track setting: subtitles are turned off",
+      "comment" : "The off state of a setting, a switch or the subtitles",
       "localizations" : {
         "da" : {
           "stringUnit" : {
@@ -155841,7 +155841,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desactivados"
+            "value" : "Desactivado"
           }
         },
         "fi" : {
@@ -155853,7 +155853,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Désactivés"
+            "value" : "Désactivé"
           }
         },
         "is" : {
@@ -155865,7 +155865,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Disattivati"
+            "value" : "Disattivato"
           }
         },
         "ja" : {
@@ -155895,7 +155895,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desativadas"
+            "value" : "Desativado"
           }
         },
         "sv" : {
