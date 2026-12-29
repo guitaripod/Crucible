@@ -81,8 +81,14 @@ extension PlaybackSession {
         tracker.beginSeek(to: target)
         lastPlayhead = playerTime
         let place = SeekChase.Place(absolute: target, playerTime: playerTime, plays: plays)
-        if seekChase.ask(for: place) { seek(to: place, in: player) }
+        guard seekChase.ask(for: place) else { return }
+        pictureAwaitedSince = now()
+        seek(to: place, in: player)
     }
+
+    /// How long the viewer has looked at the old picture since a move, or since the last picture a run of moves showed; nil when the
+    /// player is where they asked.
+    package var pictureWait: Duration? { pictureAwaitedSince.map { $0.duration(to: now()) } }
 
     private func seek(to place: SeekChase.Place, in player: AVPlayer) {
         guard runwayTask == nil || isLoaded(place.playerTime) else {
@@ -135,10 +141,12 @@ extension PlaybackSession {
         guard !isStopped, let player, let landing = seekChase.landed(token) else { return }
         switch landing {
         case .goOn(let next):
+            pictureAwaitedSince = now()
             seek(to: next, in: player)
         case .arrived(let place):
             seekWatchTask?.cancel()
             tracker.endSeek()
+            pictureAwaitedSince = nil
             lastLanding = now()
             MidgarLog.info("Moved ratingKey=\(request.ratingKey) to=\(Int(place.absolute)) in \(Int(began.duration(to: now()).seconds * 1000)) ms finished=\(finished)", category: .playback)
             guard finished else { return handleJump() }
@@ -154,6 +162,7 @@ extension PlaybackSession {
         dropRunway()
         isSeekHeld = false
         seekChase.reset()
+        pictureAwaitedSince = nil
         tracker.endSeek()
     }
 
@@ -427,6 +436,7 @@ extension PlaybackSession {
         emit(.position(absolute: absolute, rate: Double(player.rate)))
         if upNext.creditsReached(at: absolute) { loadUpNext(reason: .credits) }
         evaluateMarkers(at: absolute)
+        keepRunway(behind: absolute)
     }
 
     /// Learns how a rebuilt transcode's clock reads from its reading once ready, and tells the surface when that moved it.

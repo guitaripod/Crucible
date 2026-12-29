@@ -100,6 +100,8 @@ package final class PlaybackSession {
     var seekChase = SeekChase()
     var seekWatchTask: Task<Void, Never>?
     var lastLanding: ContinuousClock.Instant?
+    /// When the picture on screen stopped being the one the viewer asked for (`pictureWait`).
+    var pictureAwaitedSince: ContinuousClock.Instant?
     /// The server refused a segment while a seek was on its way.
     var wasRefusedOnTheWay = false
     /// What the server has made of the stream before where it started, and of which item (`layRunway`).

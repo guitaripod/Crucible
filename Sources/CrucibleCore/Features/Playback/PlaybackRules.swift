@@ -201,6 +201,10 @@ package struct SeekChase: Sendable, Equatable {
 
     package private(set) var inFlight: Place?
     package private(set) var waiting: Place?
+
+    /// Where the viewer wants to be.
+    package var wanted: Place? { waiting ?? inFlight }
+
     /// Tells the landing of the newest seek from that of one it replaced.
     package private(set) var token = 0
 

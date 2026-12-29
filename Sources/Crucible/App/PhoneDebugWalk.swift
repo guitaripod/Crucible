@@ -1,6 +1,7 @@
 #if DEBUG
 import AVFoundation
 import CrucibleCore
+import CrucibleMedia
 import CrucibleStats
 import MidgarCore
 import QuartzCore
@@ -51,6 +52,8 @@ import UIKit
 ///   `point=<place>` rests a pointer on it there.
 /// - `picturefirst=on|off` switches Picture First for the player on screen (or the next one), `glide=<points>:<seconds>` slides
 ///   across its picture that far (negative goes back) and lets go, and `tapat=<0 to 1>` taps that far across the picture.
+/// - `clicks=back|forward*<count>@<seconds apart>` skips that many times with Settings' distances, as Picture First's taps do, and logs
+///   how long after the last one the picture ran where they lead. `CRUCIBLE_WALK_MUTE=1` keeps the player quiet meanwhile.
 /// - `afterword=open|close` opens and closes the rating and the comments beside the picture of the player on screen.
 /// - `turn=landscape|portrait` turns the screen as a hand turning the phone would, where the screen in front allows it.
 ///
@@ -79,6 +82,9 @@ enum PhoneDebugWalk {
     }
 
     private static var hasStarted = false
+
+    /// `CRUCIBLE_WALK_MUTE=1` keeps a walk quiet, for a room where someone sleeps.
+    static let isMuted = ProcessInfo.processInfo.environment["CRUCIBLE_WALK_MUTE"] != nil
 
     /// Starts the walk `CRUCIBLE_WALK` describes, once per launch, when the main screen is up.
     static func startIfRequested(on tabBar: TabBarController) {
@@ -225,6 +231,9 @@ enum PhoneDebugWalk {
                 await surface.debugSlide(points: parts[0], over: parts[1])
                 PhoneFrameWatch.shared.report("the glide")
             }
+        case "clicks":
+            guard let session = PlayerCoordinator.current?.session else { return false }
+            return session.rehearseClicks(step.argument ?? "") { [weak session] in session?.skip($0) }
         case "afterword":
             guard let player = PlayerCoordinator.current else { return false }
             return step.argument == "close" ? player.closeAfterword() : player.openAfterword()

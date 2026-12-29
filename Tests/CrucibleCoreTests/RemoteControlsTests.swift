@@ -100,6 +100,14 @@ struct RemoteControlsTests {
         #expect(far == [nil, 940, nil, 900])
         let whileMade = [890.0, 899].map { runway.extend(for: $0, isBeingMade: true) }
         #expect(whileMade == [830, nil])
+        var resumed = BackRunway(madeFrom: 1_000)
+        let unasked = [1_003.0, 1_020, 930].map { resumed.extendUnasked(behind: $0, loaded: 40, pace: 30) }
+        #expect(unasked == [883, nil, 810])
+        #expect(resumed.extend(for: 850) == nil)
+        var slow = BackRunway(madeFrom: 1_000)
+        let paces = [3.0, 4].map { slow.extendUnasked(behind: 1_000, loaded: 40, pace: $0) }
+        #expect(paces == [nil, 960])
+        #expect(slow.extendUnasked(behind: 965, loaded: 20, pace: 30) == nil)
         var start = BackRunway(madeFrom: 20)
         let near = [15.0, 0].map { start.extend(for: $0) }
         #expect(near == [0, nil])
@@ -123,6 +131,9 @@ struct RemoteControlsTests {
         #expect(timeline.address(at: 10.5) == "base/00001.ts")
         #expect(timeline.address(at: 19.9) == "base/00001.ts")
         #expect(timeline.address(at: 500) == "base/00002.ts")
+        let shown = timeline.segments(showing: 11...22)
+        #expect(shown.map(\.address) == ["base/00001.ts", "base/00002.ts"])
+        #expect(shown.map(\.end) == [20, .infinity])
         #expect(SegmentTimeline(playlist: "#EXTM3U") == nil)
     }
 

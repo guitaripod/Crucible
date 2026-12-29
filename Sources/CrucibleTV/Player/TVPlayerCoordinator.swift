@@ -148,6 +148,9 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
     var holdRecognizers: [UIGestureRecognizer] = []
     var jumpIndicator: TVPlayerJumpIndicator?
     var skipRun = SkipRun()
+    /// The server's stills of the title, for a jump whose picture is late (`TVPlayerCoordinator+JumpPreview`).
+    var jumpStills: ServerScrubStills?
+    var jumpPreviewTask: Task<Void, Never>?
     var pictureFirst: TVPictureFirst?
 
     private init(api: APIClient, request: PlaybackRequest, openTitle: (@MainActor (DetailRoute, UIViewController) -> Void)?) {
@@ -554,6 +557,7 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
     /// finishing playback releases it once the player is off screen, so its last frame shows until then instead of black.
     private func resetPresentationState() {
         pictureFirst?.sessionEnded()
+        dropJumpPreview()
         eventsTask?.cancel()
         prepareTask?.cancel()
         metadataTask?.cancel()

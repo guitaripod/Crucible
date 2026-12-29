@@ -254,6 +254,9 @@ final class PlayerCoordinator: NSObject {
             isPresenting = false
             return
         }
+        #if DEBUG
+        player.isMuted = PhoneDebugWalk.isMuted
+        #endif
         if let other = Self.playingCoordinator, other !== self {
             other.session.player?.pause()
         }

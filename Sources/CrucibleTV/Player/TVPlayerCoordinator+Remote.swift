@@ -32,6 +32,7 @@ extension TVPlayerCoordinator {
         let seconds = direction == .back ? Preferences.skipBackSeconds : Preferences.skipForwardSeconds
         let total = skipRun.add(direction, seconds: seconds, at: CACurrentMediaTime())
         showJump(PictureFirst.skipped(total), symbol: direction == .back ? "gobackward" : "goforward", beside: direction)
+        previewLateLanding()
     }
 
     /// Every other move the viewer makes on the transport bar: a scrub, the end of a scan, or the ten-second steps the arrows
