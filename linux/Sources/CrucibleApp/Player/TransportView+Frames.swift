@@ -50,13 +50,13 @@ extension TransportView {
         let side = deskButtonSide
         let gap = deskGap
         let transportEnd = deskStart + side * 3 + gap * 2 + metrics.tv(132) + metrics.tv(44)
-        let menus = side * 7 + gap * 6 + metrics.tv(40) + deskStart
+        let menus = side * 8 + gap * 7 + metrics.tv(40) + deskStart
         return transportEnd + metrics.tv(40) + menus
     }
 
     /// The menus, Mini Player and Full Screen, left to right, in the compact layout's own row.
     var deskTopOrder: [Button] {
-        [.control(.audio), .control(.subtitles), .control(.speed), .control(.sleep), .control(.info), .mini, .fullscreen]
+        [.control(.audio), .control(.subtitles), .control(.speed), .control(.sleep), .control(.eyeComfort), .control(.info), .mini, .fullscreen]
     }
 
     var deskTopRowMidY: Float { Theme.current.metrics.tv(70) }
@@ -65,7 +65,7 @@ extension TransportView {
     /// so the title keeps its room, and never below 40 on the tvOS canvas.
     var deskTopSide: Float {
         let metrics = Theme.current.metrics
-        let room = frame.width - deskInset * 2 - deskGap * 6 - metrics.tv(240)
+        let room = frame.width - deskInset * 2 - deskGap * Float(deskTopOrder.count - 1) - metrics.tv(240)
         return min(deskButtonSide, max(metrics.tv(40), (room / Float(deskTopOrder.count)).rounded(.down)))
     }
 
@@ -127,7 +127,7 @@ extension TransportView {
         case .fullscreen: return at(frame.width - deskStart - side)
         case .mini: return at(frame.width - deskStart - side * 2 - gap)
         case .control(let control):
-            let order: [Control] = [.info, .sleep, .speed, .subtitles, .audio]
+            let order: [Control] = [.info, .eyeComfort, .sleep, .speed, .subtitles, .audio]
             let index = Float(order.firstIndex(of: control) ?? 0)
             return at(frame.width - deskStart - side * (index + 3) - gap * (index + 2) - metrics.tv(40))
         default: return at(deskStart)

@@ -37,6 +37,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.backgroundColor = CrystalGlyphView.canvas
         self.window = window
         window.makeKeyAndVisible()
+        EyeComfortLightView.install(in: window)
         traktObserver = TraktToast.observeWatched(in: window)
 
         pendingShared = connectionOptions.userActivities.lazy.compactMap(Self.sharedLink).first

@@ -62,6 +62,7 @@ func runCrucible() -> Int32 {
     window.makeTooltip = { TooltipView(text: $0) }
     let coordinator = AppCoordinator(window: window)
     LinuxDisplay.windows = { coordinator.allWindows }
+    EyeComfortLight.follow { coordinator.allWindows }
     let memoryPressure = MemoryPressure(loop: loop) { coordinator.allWindows }
     let desktopSettings = DesktopSettingsWatch(loop: loop) { coordinator.allWindows }
     let gamepads = Gamepads { coordinator.keyWindow }

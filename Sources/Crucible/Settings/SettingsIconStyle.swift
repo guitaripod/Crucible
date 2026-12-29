@@ -37,6 +37,7 @@ enum SettingsIconStyle {
     static func tint(for destination: SettingsDestination) -> UIColor? {
         switch destination {
         case .trakt, .seerr: return nil
+        case .eyeComfort: return .systemOrange
         case .homeRows, .libraries, .tileSize: return .systemGreen
         case .incompatibleTitles: return .systemOrange
         case .serverConnection: return .systemGray
@@ -107,7 +108,7 @@ enum SettingsIconStyle {
             return .systemPink
         case "doc.on.doc", "slider.horizontal.3", "terminal", "chevron.left", "circle":
             return .systemGray
-        case "star", "star.fill", "star.bubble", "sparkles", "sun.max", "lightbulb", "gift", "gift.fill", "lock", "lock.fill":
+        case "star", "star.fill", "star.bubble", "sparkles", "sun.max", "sunset", "thermometer.medium", "lightbulb", "gift", "gift.fill", "lock", "lock.fill":
             return .systemOrange
         case "translate", "character.bubble", "music.note.list", "link", "dot.radiowaves.left.and.right":
             return .systemTeal

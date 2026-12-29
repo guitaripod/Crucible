@@ -176,6 +176,9 @@ extension PlayerCoordinator {
         switch control {
         case .pictureInPicture:
             startPictureInPicture()
+        case .eyeComfort:
+            Haptics.light()
+            EyeComfort.press()
         case .volume, .subtitles, .audio, .speed, .quality:
             break
         }
@@ -193,6 +196,8 @@ extension PlayerCoordinator {
             return speedMenu()
         case .quality:
             return qualityMenu()
+        case .eyeComfort:
+            return UIMenu(children: [EyeComfortMenu.section()])
         case .volume, .pictureInPicture:
             return nil
         }

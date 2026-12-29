@@ -35,13 +35,14 @@ final class YouScreen: SettingsScaffold {
         static let about = "you.about"
         static let density = "you.density"
         static let appearance = "you.appearance"
+        static let eyeComfort = "you.eyeComfort"
         static let signOut = "you.signOut"
         static let demo = "you.demo"
         static let leaveDemo = "you.leaveDemo"
         static let settings = "you.settings"
         /// The rows that are Settings' own pages, which the Desktop layout leaves to the sidebar's Settings.
         static let settingsPages: Set<String> = [playback, remote, homeRows, libraries, server, crucibleServer, trakt, seerr, privacy, diagnostics,
-                                                 about, density, appearance]
+                                                 about, density, appearance, eyeComfort]
     }
 
     private let payload: LaunchPayload
@@ -57,6 +58,8 @@ final class YouScreen: SettingsScaffold {
     private var traktObserver: UUID?
     private var seerrObserver: UUID?
     private var updateObserver: UUID?
+    /// Removed in deinit, which runs off the main actor; NotificationCenter takes removals from any thread.
+    nonisolated(unsafe) private var eyeComfortObserver: (any NSObjectProtocol)?
 
     init(payload: LaunchPayload) {
         self.payload = payload
@@ -70,6 +73,7 @@ final class YouScreen: SettingsScaffold {
     }
 
     deinit {
+        if let eyeComfortObserver { NotificationCenter.default.removeObserver(eyeComfortObserver) }
         let (library, releases, tour, trakt, seerr, update) = (libraryObserver, releasesObserver, tourObserver, traktObserver, seerrObserver, updateObserver)
         Task { @MainActor in
             library.map(LibraryVisibility.removeObserver)
@@ -90,6 +94,9 @@ final class YouScreen: SettingsScaffold {
         traktObserver = TraktAccount.shared.observe { [weak self] in self?.refreshRows() }
         seerrObserver = SeerrAccount.shared.observe { [weak self] in self?.refreshRows() }
         updateObserver = SoftwareUpdate.shared.observe { [weak self] in self?.refreshRows() }
+        eyeComfortObserver = NotificationCenter.default.addObserver(forName: Preferences.eyeComfortChanged, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshRows() }
+        }
     }
 
     /// How many shows on the watchlist have something new out, when any do.
@@ -257,6 +264,8 @@ final class YouScreen: SettingsScaffold {
                     symbol: Symbol(SettingsCategory.privacy.symbol), accessory: .chevron),
             RowItem(id: RowID.density, title: LinuxDisplay.layoutTitle, subtitle: LinuxDisplay.layoutExplanation, value: LinuxDisplay.densityLabel,
                     symbol: "textformat.size"),
+            RowItem.choice(id: RowID.eyeComfort, title: EyeComfortCopy.title, options: EyeComfort.Level.allCases.map(\.title),
+                           selected: Preferences.eyeComfort.rawValue, symbol: Symbol(Preferences.eyeComfort.symbol)),
             RowItem(id: RowID.appearance, title: String(localized: "Appearance"),
                     value: LinuxDisplay.appearanceLabel, symbol: "circle.lefthalf.filled"),
             RowItem(id: RowID.diagnostics, title: String(localized: "Diagnostics"), symbol: "doc.text.magnifyingglass", accessory: .chevron),
@@ -327,6 +336,8 @@ final class YouScreen: SettingsScaffold {
         case RowID.diagnostics: navigation?.push(DiagnosticsScreen())
         case RowID.about: navigation?.push(AboutScreen())
         case RowID.density: LinuxDisplay.toggleDensity(in: window)
+        case RowID.eyeComfort:
+            EyeComfort.press()
         case RowID.appearance: LinuxDisplay.toggleAppearance(in: window)
         case RowID.demo: navigation?.push(DemoTourScreen(payload: payload))
         case RowID.leaveDemo:

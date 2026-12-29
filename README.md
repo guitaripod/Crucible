@@ -22,6 +22,8 @@ feature except What to Watch and Previously On, which use Crucible's hosted mode
   skip its own way), Up Next at the credits with Rate & Comments beside it, chapters, languages remembered per show, a
   sleep timer, Rewind After a Break, a place kept through sleep and dropped streams, a mini player and Picture in Picture
   on iPhone and iPad, and Picture First (beta), a player where nothing covers the picture.
+- **Eye Comfort**: a warm, dimmer light over the whole app and its video, mild for the evening or very heavy for falling
+  asleep, one press apart; each keeps its own warmth and brightness, and on Apple TV holding Play/Pause anywhere switches.
 - **Essentials**: hides the anime-only episodes of long shows, from the open dataset
   [Crucible Guides](https://github.com/guitaripod/crucible-guides); Dragon Ball Super goes from 131 episodes to 110.
 - **Downloads**: movies and episodes (whole seasons with Pro) at five qualities, a real background HLS engine with a Live Activity,

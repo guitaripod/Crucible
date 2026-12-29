@@ -130,6 +130,8 @@ final class SettingsNavigator {
             host.navigationController?.pushViewController(CompanionViewController.entry(), animated: true)
         case .titleRules:
             host.navigationController?.pushViewController(TitleRulesListViewController(api: api), animated: true)
+        case .eyeComfort:
+            host.navigationController?.pushViewController(EyeComfortViewController(), animated: true)
         case .covers:
             host.navigationController?.pushViewController(CoverSettingsViewController(), animated: true)
         case .trakt:
@@ -242,6 +244,8 @@ final class SettingsNavigator {
             return TitleRulesCopy.listValue(TitleRulesStore.all().count)
         case .destination(.covers):
             return CoverCopy.summary()
+        case .destination(.eyeComfort):
+            return Preferences.eyeComfort.title
         case .destination(.crucibleServer):
             return CompanionStore.current()?.name ?? DemoCrucibleServer.shownName ?? CompanionCopy.notSetUp
         case .destination(.trakt):

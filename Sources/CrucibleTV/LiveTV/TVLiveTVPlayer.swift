@@ -16,6 +16,7 @@ final class TVLiveTVPlayer: NSObject, @preconcurrency AVPlayerViewControllerDele
     private let playback: LiveTVPlayback
     private let playerController = AVPlayerViewController()
     private var window = TVPictureWindow.fullScreen
+    private var eyeComfortWatch: EyeComfortWatch?
 
     private init(channel: LiveChannel, guide: LiveTVGuide) {
         playback = LiveTVPlayback(channel: channel, guide: guide)
@@ -55,6 +56,7 @@ final class TVLiveTVPlayer: NSObject, @preconcurrency AVPlayerViewControllerDele
         playerController.customInfoViewControllers = [TVLiveChannelsPanel(playback: playback)]
         playback.onChannel = { [weak self] _ in self?.refreshTransportBar() }
         playback.onFailure = { [weak self] message in self?.showFailure(message) }
+        eyeComfortWatch = EyeComfortWatch { [weak self] in self?.refreshTransportBar() }
         refreshTransportBar()
         host.present(playerController, animated: TVMotion.animationsEnabled) { [weak self] in self?.playback.start() }
     }
@@ -69,6 +71,7 @@ final class TVLiveTVPlayer: NSObject, @preconcurrency AVPlayerViewControllerDele
                 self?.playback.previousChannel()
             })
         }
+        items.append(TVEyeComfortMenu.item())
         playerController.transportBarCustomMenuItems = items
         if let program = playback.nowAiring {
             playerController.title = program.title

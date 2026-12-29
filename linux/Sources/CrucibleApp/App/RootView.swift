@@ -213,14 +213,15 @@ final class RootView: View, WindowRestoration.Restorable {
     }
 
     private func installSidebarFooter() {
-        sidebar.footer = [
-            .init(id: "settings", title: String(localized: "Settings"), symbol: "gearshape", shortcut: KeyName.chord(KeyName.ctrl, ",")),
-            .init(id: "menu", title: AppCommandCopy.menu, symbol: "line.3.horizontal", shortcut: "F10"),
-        ]
+        showSidebarFooter()
+        notificationObservers.append(NotificationCenter.default.addObserver(forName: Preferences.eyeComfortChanged, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.showSidebarFooter() }
+        })
         sidebar.isCollapsed = UserDefaults.standard.bool(forKey: Self.sidebarCollapsedKey)
         sidebar.onSelect = { [weak self] item, rect in
             guard let self else { return }
             switch item.id {
+            case Self.eyeComfortID: EyeComfort.press()
             case "settings": self.openSettings()
             case "menu": self.presentCommandMenu(anchor: rect)
             default:
@@ -230,6 +231,17 @@ final class RootView: View, WindowRestoration.Restorable {
         sidebar.onBack = { [weak self] in _ = self?.handleBack() }
         sidebar.onForward = { [weak self] in _ = self?.handleForward() }
         addSubview(sidebar)
+    }
+
+    private static let eyeComfortID = "eyeComfort"
+
+    /// Eye Comfort's switch, whose symbol says which light is on, then Settings and the app's menu.
+    private func showSidebarFooter() {
+        sidebar.footer = [
+            .init(id: Self.eyeComfortID, title: EyeComfortCopy.title, symbol: Symbol(EyeComfortCopy.symbol), shortcut: KeyName.chord(KeyName.ctrl, "E")),
+            .init(id: "settings", title: String(localized: "Settings"), symbol: "gearshape", shortcut: KeyName.chord(KeyName.ctrl, ",")),
+            .init(id: "menu", title: AppCommandCopy.menu, symbol: "line.3.horizontal", shortcut: "F10"),
+        ]
     }
 
     /// The Plex server's row: its name, and under it what matters most now with a dot for whether it answers. The column is
@@ -544,6 +556,10 @@ final class RootView: View, WindowRestoration.Restorable {
         if event.key == .tabPrevious || event.key == .tabNext || (event.modifiers == .control && (event.key == .pageUp || event.key == .pageDown)) {
             guard !isCovered else { return false }
             stepTab(forward: event.key == .tabNext || event.key == .pageDown)
+            return true
+        }
+        if event.key == Key.character("e") && event.modifiers == .control {
+            EyeComfort.press()
             return true
         }
         if event.key == Key.character("n") && event.modifiers == .control {

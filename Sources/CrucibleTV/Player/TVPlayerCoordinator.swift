@@ -103,6 +103,7 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
     var upNextTask: Task<Void, Never>?
     var stopTask: Task<Void, Never>?
     var lifecycleObservers: [any NSObjectProtocol] = []
+    private var eyeComfortWatch: EyeComfortWatch?
     var infoItems: [AVMetadataItem] = []
     var upNextOffer: UpNextOffer?
     var upNextPreview: UIImage?
@@ -685,6 +686,7 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
     /// An absence no notification announces (an Apple TV that sleeps from its screen saver) is the session
     /// heartbeat's to notice.
     private func observeLifecycle() {
+        eyeComfortWatch = EyeComfortWatch { [weak self] in self?.refreshTrackMenus() }
         lifecycleObservers = [
             observe(UIApplication.willResignActiveNotification) { coordinator in
                 coordinator.session?.noteLifecycle("resignActive")
@@ -817,6 +819,7 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
     private func stopObservingLifecycle() {
         lifecycleObservers.forEach { NotificationCenter.default.removeObserver($0) }
         lifecycleObservers.removeAll()
+        eyeComfortWatch = nil
     }
 
     func playerViewControllerShouldDismiss(_ playerViewController: AVPlayerViewController) -> Bool {

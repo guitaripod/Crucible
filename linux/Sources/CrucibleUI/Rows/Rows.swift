@@ -11,6 +11,9 @@ public struct RowItem: Hashable, Sendable {
         /// A desk's choice set in place: its options side by side where they fit in two fifths of the row, otherwise a
         /// pop-up button naming the chosen one that opens them as a dropdown.
         case choices([String], selected: Int?)
+        /// A track filled to `fraction` (0 to 1) with its value written beside it, moved by dragging, a click along it, or Left and
+        /// Right on the focused row.
+        case slider(fraction: Float, text: String)
     }
 
     public var id: String
@@ -86,6 +89,10 @@ public final class RowView: View {
     /// A click on a choice row's control: the option clicked among those side by side, or nil for the pop-up button, with
     /// where the button sits in the window for the dropdown to hang from.
     public var onChoose: ((RowItem, Int?, Rect) -> Void)?
+    /// A slider row's track was pressed or dragged to this fraction.
+    public var onSlide: ((RowItem, Float) -> Void)?
+    /// Left (-1) or Right (1) on a focused slider row.
+    public var onNudge: ((RowItem, Int) -> Void)?
     /// The row is one of a card's (a desk's settings): its plates sit inset with the card's smaller corners, and focus
     /// does not lift it out of the card.
     public var isInGroup = false { didSet { if isInGroup != oldValue { setNeedsDisplay() } } }
@@ -98,6 +105,8 @@ public final class RowView: View {
     private var hover = Animated(0)
     private var press = Animated(0)
     private var pressedByPointer = false
+    /// The pointer holds the slider's knob.
+    private var isSliding = false
     /// The part of a choice control the primary button went down on, which a release there chooses.
     private var pressedZone: ChoiceZone?
     /// The option under the pointer among those side by side.
@@ -115,6 +124,7 @@ public final class RowView: View {
     public override var accessibilityValue: String? {
         if case .toggle(let isOn) = item.accessory { return Strings.lookup(isOn ? "On" : "Off") }
         if case .choices(let options, let selected?) = item.accessory, options.indices.contains(selected) { return options[selected] }
+        if case .slider(_, let text) = item.accessory { return text }
         return nil
     }
 
@@ -131,6 +141,54 @@ public final class RowView: View {
         context.shadow(Rect(x: x, y: rect.minY + inset, width: knob, height: knob), radius: knob / 2, blur: 3, offsetY: 1, opacity: 0.3)
         context.fill(Rect(x: x, y: rect.minY + inset, width: knob, height: knob), radius: knob / 2, color: .white)
     }
+
+    /// The slider's track on the row's middle, with room for its value after it.
+    private func sliderTrack(width: Float) -> Rect? {
+        guard case .slider = item.accessory else { return nil }
+        let metrics = Theme.current.metrics
+        let length = min(metrics.tv(380), width * 0.3)
+        let height = metrics.tv(12)
+        return Rect(x: width - metrics.rowInset - Self.sliderTextWidth - length, y: (bounds.height - height) / 2, width: length, height: height)
+    }
+
+    private static var sliderTextWidth: Float { Theme.current.metrics.tv(110) }
+
+    /// Whether `point` is on the track or near enough to take its knob.
+    private func isOnSlider(_ point: Point) -> Bool {
+        guard let track = sliderTrack(width: bounds.width) else { return false }
+        let reach = Theme.current.metrics.tv(24)
+        return point.x >= track.minX - reach && point.x <= track.maxX + reach
+    }
+
+    private func slide(to point: Point) {
+        guard let track = sliderTrack(width: bounds.width) else { return }
+        onSlide?(item, min(max((point.x - track.minX) / track.width, 0), 1))
+    }
+
+    public override func keyPressed(_ event: KeyEvent) -> Bool {
+        guard case .slider = item.accessory, event.modifiers.isEmpty, event.key == .left || event.key == .right else { return super.keyPressed(event) }
+        onNudge?(item, event.key == .left ? -1 : 1)
+        return true
+    }
+
+    private func drawSlider(_ fraction: Float, text: String, in rect: Rect, context: inout DrawContext) {
+        guard let track = sliderTrack(width: rect.width) else { return }
+        let metrics = Theme.current.metrics
+        let palette = Theme.current.palette
+        let ink = palette.label.mixed(with: palette.onFocusFill, amount: focus.value)
+        let radius = track.height / 2
+        context.fill(track, radius: radius, color: ink.withAlpha(0.16))
+        context.fill(Rect(x: track.x, y: track.y, width: max(track.width * fraction, track.height), height: track.height), radius: radius, color: palette.accent)
+        let knob = metrics.tv(34)
+        let place = Rect(x: track.x + track.width * fraction - knob / 2, y: rect.midY - knob / 2, width: knob, height: knob)
+        context.shadow(place, radius: knob / 2, blur: 4, offsetY: 1, opacity: 0.35)
+        context.fill(place, radius: knob / 2, color: .white)
+        let layout = TextLayout(text, font: Theme.current.type.callout, maxLines: 1, scale: rasterScale)
+        let y = ((rect.height - layout.size.height) / 2 * rasterScale).rounded() / rasterScale
+        context.text(layout, at: Point(x: rect.width - metrics.rowInset - layout.size.width, y: y),
+                     color: palette.labelSecondary.mixed(with: palette.onFocusFillSecondary, amount: focus.value))
+    }
+
     public override var accessibilityHint: String? { item.coveredName ?? item.subtitle }
     public override var overdraw: Float { Theme.current.metrics.focusShadowRadius * 2 }
 
@@ -240,6 +298,8 @@ public final class RowView: View {
         if item.symbol != nil || item.brand != nil { textWidth -= metrics.rowIconWell + metrics.tv(32) }
         if case .toggle = item.accessory {
             textWidth -= RowView.switchSize.width + metrics.tv(32)
+        } else if let track = sliderTrack(width: width) {
+            textWidth -= width - metrics.rowInset - track.x + metrics.tv(48)
         } else if let control = choiceControl(width: width) {
             textWidth -= control.frame.width + metrics.tv(32)
         } else if item.accessory != .none || item.value != nil {
@@ -307,6 +367,12 @@ public final class RowView: View {
             return onContextMenu(item, Rect(x: origin.x + point.x, y: origin.y + point.y, width: 1, height: 1))
         }
         guard button == .primary, canBecomeFocused else { return false }
+        if isOnSlider(point) {
+            isSliding = true
+            window?.focus.focus(self, animated: true, reveal: false)
+            slide(to: point)
+            return true
+        }
         if case .choices = item.accessory {
             pressedZone = choiceZone(at: point)
             window?.focus.focus(self, animated: true, reveal: false)
@@ -325,6 +391,7 @@ public final class RowView: View {
     }
 
     public override func pointerDragged(to point: Point) {
+        if isSliding { return slide(to: point) }
         arranger?.dragged(to: transformToWindow.apply(point))
     }
 
@@ -333,6 +400,10 @@ public final class RowView: View {
 
     public override func pointerReleased(_ button: MouseButton, at point: Point, inside: Bool) {
         guard button == .primary else { return }
+        if isSliding {
+            isSliding = false
+            return
+        }
         press.set(0, animation: .press)
         startAnimating()
         if arranger?.released() == true {
@@ -445,6 +516,8 @@ public final class RowView: View {
                     RowView.drawSwitch(isOn, in: Rect(x: trailing - size.width, y: rect.midY - size.height / 2, width: size.width, height: size.height),
                                        context: &inner)
                     trailing -= size.width + metrics.tv(32)
+                case .slider(let fraction, let text):
+                    drawSlider(fraction, text: text, in: rect, context: &inner)
                 case .choices(_, let selected):
                     if let control = choiceControl(width: rect.width) {
                         drawChoices(control, selected: selected, context: &inner)
@@ -516,6 +589,9 @@ public final class RowListView: View {
     public var onFocus: ((RowItem) -> Void)?
     /// A click on a choice row's control (`RowView.onChoose`).
     public var onChoose: ((RowItem, Int?, Rect) -> Void)?
+    /// A slider row was moved by the pointer (`RowView.onSlide`) or by a key (`RowView.onNudge`).
+    public var onSlide: ((RowItem, Float) -> Void)?
+    public var onNudge: ((RowItem, Int) -> Void)?
     public var columnWidth: Float?
     /// The rows on one card with hairlines between them (a desk's settings), instead of each on its own.
     public var isGrouped = false {
@@ -610,6 +686,8 @@ public final class RowListView: View {
             row.onFocus = { [weak self] item in self?.onFocus?(item) }
             row.onContextMenu = { [weak self] item, anchor in self?.onContextMenu?(item, anchor) ?? false }
             row.onChoose = { [weak self] item, index, anchor in self?.onChoose?(item, index, anchor) }
+            row.onSlide = { [weak self] item, fraction in self?.onSlide?(item, fraction) }
+            row.onNudge = { [weak self] item, steps in self?.onNudge?(item, steps) }
             row.isInGroup = isGrouped
             row.arranger = arranger.isEnabled && movable(item.id) ? arranger : nil
             if row.superview == nil { addSubview(row) }

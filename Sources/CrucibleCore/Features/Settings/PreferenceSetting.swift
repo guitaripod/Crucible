@@ -50,6 +50,15 @@ package enum PreferenceSetting: CaseIterable, Sendable {
     case downloadOverCellular
     case deleteWatchedDownloads
     case appearance
+    /// A warm, dimmer light over the whole app, video included.
+    case eyeComfort
+    case eyeComfortEveningWarmth
+    case eyeComfortEveningBrightness
+    case eyeComfortBedtimeWarmth
+    case eyeComfortBedtimeBrightness
+    case eyeComfortPress
+    case eyeComfortSleepTimer
+    case eyeComfortHold
     case libraryGrid
     case mergeDuplicateTitles
     case montagePreviews
@@ -107,6 +116,12 @@ package enum PreferenceSetting: CaseIterable, Sendable {
         case .downloadOverCellular: return String(localized: "Download over Cellular")
         case .deleteWatchedDownloads: return String(localized: "Delete Watched Downloads")
         case .appearance: return String(localized: "Appearance")
+        case .eyeComfort: return EyeComfortCopy.title
+        case .eyeComfortEveningWarmth, .eyeComfortEveningBrightness, .eyeComfortBedtimeWarmth, .eyeComfortBedtimeBrightness:
+            return eyeComfortSlider.map { EyeComfortCopy.title($0.part, of: $0.level) } ?? ""
+        case .eyeComfortPress: return EyeComfortCopy.pressTitle
+        case .eyeComfortSleepTimer: return EyeComfortCopy.followsSleepTimerTitle
+        case .eyeComfortHold: return EyeComfortCopy.holdTitle
         case .libraryGrid: return String(localized: "Poster Size", comment: "Setting: how large posters are in library grids")
         case .notifyRatingReminders: return NotificationKind.ratingReminders.title
         case .ratingReminderTiming: return String(localized: "Remind Me", comment: "Setting: when a rating reminder arrives")
@@ -144,6 +159,12 @@ package enum PreferenceSetting: CaseIterable, Sendable {
         case .montagePreviews: return MontageCopy.explanation
         case .subtitleSize: return String(localized: "Applies to subtitles the server draws into the picture and to the ones the player draws.")
         case .boostQuietSound: return SoundLiftCopy.explanation
+        case .eyeComfort: return EyeComfortCopy.explanation
+        case .eyeComfortEveningWarmth, .eyeComfortEveningBrightness, .eyeComfortBedtimeWarmth, .eyeComfortBedtimeBrightness:
+            return EyeComfortCopy.mixExplanation
+        case .eyeComfortPress: return EyeComfortCopy.pressExplanation
+        case .eyeComfortSleepTimer: return EyeComfortCopy.followsSleepTimerExplanation
+        case .eyeComfortHold: return EyeComfortCopy.holdExplanation
         case .audioPassthrough:
             return String(localized: "Sends Dolby TrueHD and Atmos, DTS-HD and Dolby Digital to your receiver or TV untouched. Automatic sends what your sound output is set to accept.")
         case .matchContent:
@@ -202,6 +223,12 @@ package enum PreferenceSetting: CaseIterable, Sendable {
         case .downloadOverCellular: return "antenna.radiowaves.left.and.right"
         case .deleteWatchedDownloads: return "trash"
         case .appearance: return "circle.lefthalf.filled"
+        case .eyeComfort: return "sunset"
+        case .eyeComfortEveningWarmth, .eyeComfortBedtimeWarmth: return EyeComfortCopy.symbol(.warmth)
+        case .eyeComfortEveningBrightness, .eyeComfortBedtimeBrightness: return EyeComfortCopy.symbol(.brightness)
+        case .eyeComfortPress: return "arrow.left.arrow.right"
+        case .eyeComfortSleepTimer: return "moon.zzz"
+        case .eyeComfortHold: return "playpause"
         case .libraryGrid: return "square.grid.3x3"
         case .notifyRatingReminders: return NotificationKind.ratingReminders.symbol
         case .ratingReminderTiming: return "clock"
@@ -231,6 +258,23 @@ package enum PreferenceSetting: CaseIterable, Sendable {
         case .notifyDownloads: return .downloads
         default: return nil
         }
+    }
+
+    /// The light and the slider a setting stands for, for the four sliders of Eye Comfort.
+    package var eyeComfortSlider: (part: EyeComfort.Part, level: EyeComfort.Level)? {
+        switch self {
+        case .eyeComfortEveningWarmth: return (.warmth, .evening)
+        case .eyeComfortEveningBrightness: return (.brightness, .evening)
+        case .eyeComfortBedtimeWarmth: return (.warmth, .bedtime)
+        case .eyeComfortBedtimeBrightness: return (.brightness, .bedtime)
+        default: return nil
+        }
+    }
+
+    /// A slider's places in percent; one set to a value between them keeps it.
+    private static func percentChoices(_ part: EyeComfort.Part, current: Int) -> [SettingChoice] {
+        let places = Set(stride(from: part.range.lowerBound, through: part.range.upperBound, by: EyeComfort.Part.step)).union([current])
+        return places.sorted().map { SettingChoice(id: $0, title: EyeComfortCopy.percent($0), isSelected: $0 == current) }
     }
 
     package var control: Control {
@@ -291,6 +335,16 @@ package enum PreferenceSetting: CaseIterable, Sendable {
             return .toggle(isOn: Preferences.downloadOverCellular)
         case .deleteWatchedDownloads:
             return .toggle(isOn: Preferences.deleteWatchedDownloads)
+        case .eyeComfort:
+            return .choice(Self.choices(EyeComfort.Level.allCases, current: Preferences.eyeComfort, rawValue: \.rawValue, title: \.title))
+        case .eyeComfortEveningWarmth, .eyeComfortEveningBrightness, .eyeComfortBedtimeWarmth, .eyeComfortBedtimeBrightness:
+            return .choice(eyeComfortSlider.map { Self.percentChoices($0.part, current: EyeComfort.value($0.part, of: $0.level)) } ?? [])
+        case .eyeComfortPress:
+            return .choice(Self.choices(EyeComfort.Press.allCases, current: Preferences.eyeComfortPress, rawValue: \.rawValue, title: \.title))
+        case .eyeComfortSleepTimer:
+            return .toggle(isOn: Preferences.eyeComfortFollowsSleepTimer)
+        case .eyeComfortHold:
+            return .toggle(isOn: Preferences.eyeComfortHold)
         case .appearance:
             return .choice(Self.choices(Preferences.Appearance.allCases, current: Preferences.appearance, rawValue: \.rawValue, title: \.title))
         case .libraryGrid:
@@ -396,6 +450,15 @@ package enum PreferenceSetting: CaseIterable, Sendable {
         case .downloadQuality:
             guard let quality = DownloadQuality(rawValue: choice.id) else { return }
             Preferences.downloadQuality = quality
+        case .eyeComfort:
+            guard let level = EyeComfort.Level(rawValue: choice.id) else { return }
+            EyeComfort.set(level)
+        case .eyeComfortEveningWarmth, .eyeComfortEveningBrightness, .eyeComfortBedtimeWarmth, .eyeComfortBedtimeBrightness:
+            guard let slider = eyeComfortSlider else { return }
+            EyeComfort.set(slider.part, to: choice.id, of: slider.level)
+        case .eyeComfortPress:
+            guard let press = EyeComfort.Press(rawValue: choice.id) else { return }
+            Preferences.eyeComfortPress = press
         case .appearance:
             guard let appearance = Preferences.Appearance(rawValue: choice.id) else { return }
             Preferences.appearance = appearance
@@ -424,6 +487,8 @@ package enum PreferenceSetting: CaseIterable, Sendable {
         case .rewindAfterBreak: Preferences.rewindAfterBreak = isOn
         case .instantStart: Preferences.instantStart = isOn
         case .boostQuietSound: Preferences.boostsQuietSound = isOn
+        case .eyeComfortSleepTimer: Preferences.eyeComfortFollowsSleepTimer = isOn
+        case .eyeComfortHold: Preferences.eyeComfortHold = isOn
         case .pictureFirst: PictureFirst.isEnabled = isOn
         case .downloadOverCellular: Preferences.downloadOverCellular = isOn
         case .deleteWatchedDownloads: Preferences.deleteWatchedDownloads = isOn
@@ -496,6 +561,14 @@ package enum PreferenceSetting: CaseIterable, Sendable {
         .downloadOverCellular: .toggle(isOn: false),
         .deleteWatchedDownloads: .toggle(isOn: false),
         .appearance: .choice(choices(Preferences.Appearance.allCases, current: .system, rawValue: \.rawValue, title: \.title)),
+        .eyeComfort: .choice(choices(EyeComfort.Level.allCases, current: .off, rawValue: \.rawValue, title: \.title)),
+        .eyeComfortEveningWarmth: .choice(percentChoices(.warmth, current: EyeComfort.Mix.standard(.evening).warmth)),
+        .eyeComfortEveningBrightness: .choice(percentChoices(.brightness, current: EyeComfort.Mix.standard(.evening).brightness)),
+        .eyeComfortBedtimeWarmth: .choice(percentChoices(.warmth, current: EyeComfort.Mix.standard(.bedtime).warmth)),
+        .eyeComfortBedtimeBrightness: .choice(percentChoices(.brightness, current: EyeComfort.Mix.standard(.bedtime).brightness)),
+        .eyeComfortPress: .choice(choices(EyeComfort.Press.allCases, current: .betweenLights, rawValue: \.rawValue, title: \.title)),
+        .eyeComfortSleepTimer: .toggle(isOn: false),
+        .eyeComfortHold: .toggle(isOn: true),
         .ratingReminderTiming: .choice(choices(RatingReminderTiming.allCases, current: .anHourLater, rawValue: \.rawValue, title: \.title)),
         .notifyRatingReminders: .toggle(isOn: true),
         .notifyNewEpisodes: .toggle(isOn: true),

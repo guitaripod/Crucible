@@ -7,7 +7,7 @@ import UIKit
 
 extension TVPlayerCoordinator {
     /// Rate & Comments, then Audio, Subtitles and Quality menus in the transport bar for the streams the server lists, This Show
-    /// (or This Movie), the sleep timer, then Picture First's switch. Off and the subtitle travelling with the stream switch at once; another
+    /// (or This Movie), the sleep timer, Eye Comfort, then Picture First's switch. Off and the subtitle travelling with the stream switch at once; another
     /// subtitle or audio track resolves the stream again at the playhead, like choosing it on the detail screen before
     /// pressing Play. Image-based subtitles are listed but disabled. A new quality re-resolves the stream at the playhead so
     /// the change is what plays.
@@ -29,6 +29,7 @@ extension TVPlayerCoordinator {
         menus.append(qualityMenu(for: stream))
         if let rules = titleRulesMenu(session) { menus.append(rules) }
         menus.append(sleepMenu(session))
+        menus.append(TVEyeComfortMenu.item())
         menus.append(pictureFirstMenuItem())
         playerVC.transportBarCustomMenuItems = menus
         playerVC.customInfoViewControllers = [TVStreamInfoViewController(lines: StreamInfo.lines(

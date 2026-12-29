@@ -57,7 +57,8 @@ final class TabBarController: UITabBarController {
         return sidebar
     }()
     private lazy var sidebarContent = CrucibleSidebar(host: self, home: homeNavigation, libraries: libraries)
-    private lazy var libraryTabMenu = LibraryTabMenu(title: String(localized: "Library")) { [weak self] in self?.libraryTabMenuContents() }
+    private lazy var libraryTabMenu = TabHoldMenu(title: String(localized: "Library")) { [weak self] in self?.libraryTabMenuContents() }
+    private let youTabMenu = TabHoldMenu(title: String(localized: "You")) { UIMenu(children: [EyeComfortMenu.section()]) }
 
     /// `preloadsHome` hands Home the shelves the launch fetched; a window opened later passes false so Home loads its own.
     init(payload: LaunchPayload, preloadsHome: Bool = true) {
@@ -131,6 +132,7 @@ final class TabBarController: UITabBarController {
         if !libraries.isEmpty {
             libraryTabMenu.attach(in: tabBar)
         }
+        youTabMenu.attach(in: tabBar)
         miniPlayer.layoutFallback()
     }
 
@@ -707,6 +709,7 @@ final class TabBarController: UITabBarController {
     override func validate(_ command: UICommand) {
         super.validate(command)
         guard let appCommand = AppCommand(sender: command) else { return }
+        if appCommand == .eyeComfort { command.state = Preferences.eyeComfort == .off ? .off : .on }
         if appCommand == .skip {
             command.title = presentedPlayer?.skipTitle ?? appCommand.title
             return
@@ -768,6 +771,7 @@ final class TabBarController: UITabBarController {
         case .dismiss: return canDismiss
         case .biggerText: return TextSizeControl.canGrow
         case .smallerText: return TextSizeControl.canShrink
+        case .eyeComfort: return true
         case .standardText: return TextSizeControl.isAvailable && !TextSizeControl.isStandard
         default: break
         }
@@ -786,7 +790,7 @@ final class TabBarController: UITabBarController {
         case .play, .rate:
             guard !isEditingText else { return false }
             return contentHandler?.canPerform(command) ?? false
-        case .newWindow, .skip, .playNext, .closePlayer, .dismiss, .biggerText, .smallerText, .standardText:
+        case .newWindow, .skip, .playNext, .closePlayer, .dismiss, .biggerText, .smallerText, .standardText, .eyeComfort:
             return false
         }
     }
@@ -818,6 +822,7 @@ final class TabBarController: UITabBarController {
         case .biggerText: TextSizeControl.grow()
         case .smallerText: TextSizeControl.shrink()
         case .standardText: TextSizeControl.reset()
+        case .eyeComfort: EyeComfort.press()
         case .refresh, .largerPosters, .smallerPosters, .play, .toggleWatched, .download, .rate:
             contentHandler?.perform(command)
         }

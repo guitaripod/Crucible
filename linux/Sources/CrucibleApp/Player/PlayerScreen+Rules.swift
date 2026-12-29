@@ -65,6 +65,9 @@ extension PlayerScreen {
                 self.applyAudioFilters()
             }
         })
+        settingsObservers.append(center.addObserver(forName: Preferences.eyeComfortChanged, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.transport.setNeedsDisplay() }
+        })
         settingsObservers.append(center.addObserver(forName: .coversChanged, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, !self.closed, case .plex(_, let item, _) = self.source else { return }

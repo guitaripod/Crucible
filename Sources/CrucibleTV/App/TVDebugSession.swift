@@ -71,6 +71,7 @@ enum TVDebugSession {
     static func bootstrapIfRequested() {
         let environment = ProcessInfo.processInfo.environment
         if environment["CRUCIBLE_FRESH"] == "1" {
+            EyeComfort.forget()
             AccountSessionReset.signOut(.tv)
             forgetDemo()
             ProMomentLedger().reset()

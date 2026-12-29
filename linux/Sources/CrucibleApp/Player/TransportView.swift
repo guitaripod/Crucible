@@ -14,11 +14,12 @@ import Kiln
 @MainActor
 final class TransportView: View {
     enum Control: String, CaseIterable {
-        case info, speed, sleep, audio, subtitles
+        case info, eyeComfort, speed, sleep, audio, subtitles
 
         var title: String {
             switch self {
             case .info: String(localized: "Info")
+            case .eyeComfort: EyeComfortCopy.title
             case .speed: String(localized: "Playback Speed")
             case .sleep: String(localized: "Sleep Timer")
             case .audio: String(localized: "Audio")
@@ -29,6 +30,7 @@ final class TransportView: View {
         var symbol: Symbol {
             switch self {
             case .info: "info.circle"
+            case .eyeComfort: Preferences.eyeComfort == .bedtime ? "bed.double" : "sunset"
             case .speed: "gauge.with.dots.needle.33percent"
             case .sleep: "moon.zzz"
             case .audio: "waveform"
@@ -40,6 +42,7 @@ final class TransportView: View {
         var shortcut: String {
             switch self {
             case .info: "I"
+            case .eyeComfort: "E"
             case .speed: "[ ]"
             case .sleep: "T"
             case .audio: "A"
@@ -593,6 +596,7 @@ final class TransportView: View {
                 context.fill(rect, radius: rect.height / 2, color: label.withAlpha(pressed == button ? 0.24 : 0.14))
             }
             let lit = (button == .control(.sleep) && isSleepTimerSet) || (button == .control(.speed) && isSpeedChanged)
+                || (button == .control(.eyeComfort) && Preferences.eyeComfort != .off)
             let inset = button == .play ? rect.width * 0.28 : rect.width * 0.29
             context.symbol(symbol(of: button), in: rect.insetBy(inset, inset), color: lit ? accent : label)
         }
@@ -714,7 +718,7 @@ final class TransportView: View {
         let accent = Theme.current.palette.accent
         for control in Control.allCases {
             let button = frame(of: control)
-            let lit = (control == .sleep && isSleepTimerSet) || (control == .speed && isSpeedChanged)
+            let lit = (control == .sleep && isSleepTimerSet) || (control == .speed && isSpeedChanged) || (control == .eyeComfort && Preferences.eyeComfort != .off)
             let symbol: Symbol = control == .sleep && isSleepTimerSet ? "moon.zzz.fill" : control.symbol
             let label = GlassStyle.label(tone: labelTone(.button(.control(control)), over: button, context))
             context.symbol(symbol, in: button.insetBy(button.width * 0.22, button.height * 0.22), color: lit ? accent : label)

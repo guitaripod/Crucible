@@ -9,7 +9,7 @@ final class YouViewController: UICollectionViewController {
     }
 
     enum Item: Hashable {
-        case demo, freePreview, profile, switchProfile, year, playlists, watchlist, downloads, liveTV, requests, activity, dashboard, history, statistics, settings, server, bugBoard, about
+        case demo, freePreview, profile, switchProfile, year, playlists, watchlist, downloads, liveTV, requests, activity, dashboard, history, statistics, eyeComfort, settings, server, bugBoard, about
     }
 
     private let api: APIClient
@@ -235,6 +235,18 @@ final class YouViewController: UICollectionViewController {
                 cell.contentConfiguration = IconRowContentConfiguration(symbol: "chart.bar", title: String(localized: "Statistics"))
                 cell.accessories = [.disclosureIndicator()]
                 cell.accessibilityIdentifier = "you.statistics"
+            case .eyeComfort:
+                var content = IconRowContentConfiguration(symbol: "sunset", title: EyeComfortCopy.title)
+                content.isActionable = true
+                cell.contentConfiguration = content
+                let control = EyeComfortLevelControl(named: false)
+                cell.accessories = [
+                    .customView(configuration: .init(
+                        customView: control, placement: .trailing(), reservedLayoutWidth: .custom(control.bounds.width), maintainsFixedSize: true
+                    )),
+                    .disclosureIndicator(),
+                ]
+                cell.accessibilityIdentifier = "you.eyeComfort"
             case .settings:
                 cell.contentConfiguration = IconRowContentConfiguration(symbol: "gearshape", title: String(localized: "Settings"))
                 cell.accessories = [.disclosureIndicator()]
@@ -308,7 +320,7 @@ final class YouViewController: UICollectionViewController {
         }
         snapshot.appendSections([.activity, .app, .about])
         snapshot.appendItems([.history, .statistics, .playlists, .watchlist, .downloads] + [.liveTV] + (SeerrAccount.shared.isConnected ? [.requests] : []) + [.activity] + (ServerOwnership.isOwner() ? [.dashboard] : []), toSection: .activity)
-        snapshot.appendItems(isInDemo ? [.settings] : [.settings, .server], toSection: .app)
+        snapshot.appendItems(isInDemo ? [.eyeComfort, .settings] : [.eyeComfort, .settings, .server], toSection: .app)
         snapshot.appendItems(BugBoardDoor.current == nil ? [.about] : [.bugBoard, .about], toSection: .about)
         snapshot.reconfigureItems(snapshot.itemIdentifiers)
         dataSource.apply(snapshot, animatingDifferences: false)
@@ -358,6 +370,7 @@ final class YouViewController: UICollectionViewController {
         case .activity: return ActivityScreen.serverActivity(api: api)
         case .dashboard: return ServerDashboardViewController(api: api)
         case .history: return ActivityHistoryViewController(api: api)
+        case .eyeComfort: return EyeComfortViewController()
         case .settings: return SettingsViewController(api: api)
         case .bugBoard:
             BugBoardDoor.current?.open(self)

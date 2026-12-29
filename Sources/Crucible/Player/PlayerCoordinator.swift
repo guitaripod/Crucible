@@ -56,6 +56,7 @@ final class PlayerCoordinator: NSObject {
     weak var dock: MiniPlayerDock?
     private var lastOfflineWrite: Double = 0
     var moreButton: PlayerMoreButton?
+    var eyeComfortWatch: EyeComfortWatch?
     var floatingSkip: SkipPillView?
     var deck: PlayerDeck?
     var surface: PictureFirstSurface?
@@ -485,6 +486,7 @@ final class PlayerCoordinator: NSObject {
     /// that window going to the background counts as leaving even while another Crucible window stays
     /// up, and closing the window ends playback.
     private func observeSuspension() {
+        followEyeComfort()
         let center = NotificationCenter.default
         suspensionObservers = [
             center.addObserver(forName: UIScene.didEnterBackgroundNotification, object: windowScene, queue: .main) { [weak self] _ in

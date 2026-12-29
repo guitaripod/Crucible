@@ -270,6 +270,8 @@ final class SettingsCategoryScreen: ScreenView {
     /// The choice menu open over this screen, closed when the screen leaves so it never lingers over the next one.
     private weak var openMenu: MenuView?
     private weak var openContextMenu: ContextMenuView?
+    /// Removed in deinit, which runs off the main actor; NotificationCenter takes removals from any thread.
+    nonisolated(unsafe) private var eyeComfortObserver: (any NSObjectProtocol)?
 
     init(category: SettingsCategory, api: APIClient) {
         content = .category(category)
@@ -292,6 +294,19 @@ final class SettingsCategoryScreen: ScreenView {
         addSubview(page)
         page.onScroll = { [weak self] offset in self?.rootView?.contentScrolled(offset: offset) }
         restore.onSelect = { [weak self] _ in self?.confirmRestoreDefaults() }
+        eyeComfortObserver = NotificationCenter.default.addObserver(forName: Preferences.eyeComfortChanged, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.eyeComfortChanged() }
+        }
+        reload()
+    }
+
+    deinit {
+        if let eyeComfortObserver { NotificationCenter.default.removeObserver(eyeComfortObserver) }
+    }
+
+    /// The switch and the sliders follow a light changed from the keyboard, the sidebar or their own row.
+    private func eyeComfortChanged() {
+        guard rowsByID.values.contains(where: { if case .entry(let entry) = $0 { entry.item == .preference(.eyeComfort) } else { false } }) else { return }
         reload()
     }
 
@@ -408,10 +423,24 @@ final class SettingsCategoryScreen: ScreenView {
         list.onSelect = { [weak self] item in self?.select(item.id, anchor: nil) }
         list.onChoose = { [weak self] item, index, anchor in self?.choose(item.id, index: index, anchor: anchor) }
         list.onContextMenu = { [weak self] item, anchor in self?.rowMenu(item.id, at: anchor) ?? false }
+        list.onSlide = { [weak self] item, fraction in
+            guard let slider = self?.eyeComfortSlider(item.id) else { return }
+            EyeComfort.set(slider.part, toFraction: Double(fraction), of: slider.level)
+        }
+        list.onNudge = { [weak self] item, steps in
+            guard let slider = self?.eyeComfortSlider(item.id) else { return }
+            EyeComfort.adjust(slider.part, of: slider.level, by: steps)
+        }
         return list
     }
 
     // MARK: Rows
+
+    /// The light and the slider of the row `id`, for Eye Comfort's four.
+    private func eyeComfortSlider(_ id: String) -> (part: EyeComfort.Part, level: EyeComfort.Level)? {
+        guard case .entry(let entry)? = rowsByID[id], case .preference(let setting) = entry.item else { return nil }
+        return setting.eyeComfortSlider
+    }
 
     private func item(_ row: SettingsRow) -> RowItem {
         switch row {
@@ -438,6 +467,11 @@ final class SettingsCategoryScreen: ScreenView {
     private func item(_ entry: SettingsEntry, explanation: String?) -> RowItem {
         switch entry.item {
         case .preference(let setting):
+            if let slider = setting.eyeComfortSlider {
+                let value = EyeComfort.value(slider.part, of: slider.level)
+                return RowItem(id: entry.id, title: entry.title, symbol: Symbol(entry.symbol),
+                               accessory: .slider(fraction: Float(EyeComfort.fraction(slider.part, of: slider.level)), text: EyeComfortCopy.percent(value)))
+            }
             return item(id: entry.id, title: entry.title, explanation: explanation, symbol: entry.symbol, control: setting.control)
         case .action(let action):
             return RowItem(id: entry.id, title: entry.title, subtitle: explanation, symbol: Symbol(entry.symbol), isDestructive: action.needsConfirmation)

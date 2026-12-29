@@ -196,7 +196,15 @@ final class PlayerDeck: UIView {
             chipsRow.insertArrangedSubview(chip, at: index)
         }
         chips[.speed]?.show(value: Self.speedLabel(speed))
+        showEyeComfort()
         setNeedsLayout()
+    }
+
+    /// Eye Comfort's chip fills its symbol while the light is on.
+    func showEyeComfort() {
+        guard let chip = chips[.eyeComfort] else { return }
+        chip.show(symbol: EyeComfortCopy.symbol)
+        chip.button.accessibilityValue = PreferenceSetting.eyeComfort.valueLabel
     }
 
     /// Gives the scrub preview the slider it reads, so it works on this scrubber rather than the system player's.

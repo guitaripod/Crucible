@@ -120,6 +120,7 @@ final class TVSettingsCategoryViewController: TVSettingsScaffold {
         case .destination(.homeRows): return String(localized: "\(HomeLayout.visibleRows().count) rows", comment: "How many Home rows are on, e.g. 5 rows")
         case .destination(.tileSize): return TileSize.saved().title
         case .destination(.covers): return CoverCopy.summary()
+        case .destination(.eyeComfort): return Preferences.eyeComfort.title
         case .destination(.bugBoard): return BugBoardDoor.current?.status()
         case .destination(.about): return AppInfo.versionSummary
         case .destination(.titleRules): return TitleRulesCopy.listValue(TitleRulesStore.all().count)
@@ -143,6 +144,7 @@ final class TVSettingsCategoryViewController: TVSettingsScaffold {
         case .homeRows: screen = TVHomeRowsViewController()
         case .tileSize: screen = TVTileSizeViewController(api: env.api)
         case .covers: screen = TVCoverSettingsViewController()
+        case .eyeComfort: screen = TVEyeComfortViewController()
         case .libraries: screen = TVScreens.settings(env, page: .libraries)
         case .incompatibleTitles: screen = TVIncompatibleTitlesViewController(api: env.api)
         case .serverConnection: screen = TVScreens.settings(env, page: .server)

@@ -15,11 +15,13 @@ extension PlayerScreen {
     // MARK: Menus
 
     func present(_ control: TransportView.Control, anchor: Rect) {
+        if control == .eyeComfort { return EyeComfort.press() }
         if Theme.current.density == .desk, control != .info {
             presentDeskMenu(for: control, anchor: anchor)
             return
         }
         switch control {
+        case .eyeComfort: EyeComfort.press()
         case .info: toggleInfo()
         case .speed: presentSpeeds(anchor: anchor)
         case .sleep: presentSleepTimer(anchor: anchor)
@@ -161,6 +163,7 @@ extension PlayerScreen {
         restoreVolumeAfterFade()
         sleepTimer = choice.map { SleepTimer(choice: $0) }
         transport.isSleepTimerSet = sleepTimer != nil
+        if choice != nil { EyeComfort.sleepTimerWasSet() }
         if let card, sleepTimer?.stopsAtEndOfItem == true { card.stopCounting() }
         MidgarLog.notice("Sleep timer \(choice.map { "\($0)" } ?? "off")", category: .playback)
     }

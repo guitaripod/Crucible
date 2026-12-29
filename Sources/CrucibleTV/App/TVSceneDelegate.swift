@@ -5,6 +5,7 @@ import UIKit
 final class TVSceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
     private var coordinator: TVAppCoordinator?
+    private var eyeComfortHold: TVEyeComfortHold?
 
     func scene(
         _ scene: UIScene,
@@ -18,6 +19,8 @@ final class TVSceneDelegate: UIResponder, UIWindowSceneDelegate {
         TVAppearanceController.apply(to: window)
         self.window = window
         window.makeKeyAndVisible()
+        EyeComfortLightView.install(in: window)
+        eyeComfortHold = TVEyeComfortHold(window: window)
 
         let coordinator = TVAppCoordinator(window: window)
         self.coordinator = coordinator

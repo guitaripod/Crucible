@@ -7,16 +7,16 @@ Each row: `[x]` done, `[ ]` open; **partial** rows say what is missing. Size: S 
 | Area | Done | Partial | Missing | n/a |
 | --- | --- | --- | --- | --- |
 | Sign in, launch, tabs and navigation | 58 | 0 | 0 | 1 |
-| Home and libraries | 80 | 0 | 0 | 0 |
+| Home and libraries | 82 | 0 | 0 | 0 |
 | Title pages, collections, playlists and server activity | 84 | 0 | 0 | 1 |
 | Player and What to Watch | 69 | 0 | 0 | 1 |
 | Search, Pro features (free on Linux) and demo | 56 | 0 | 0 | 8 |
 | You, profiles, history, statistics and manage | 84 | 0 | 0 | 3 |
-| Settings and integrations | 69 | 0 | 0 | 2 |
+| Settings and integrations | 70 | 0 | 0 | 2 |
 | Design system | 98 | 0 | 0 | 0 |
 | Linux-only requirements (docs/LINUX.md) | 105 | 1 | 0 | 0 |
 | Live TV (Beta) | 9 | 0 | 0 | 0 |
-| **All** | 712 | 1 | 0 | 16 |
+| **All** | 715 | 1 | 0 | 16 |
 
 ## Sign in, launch, tabs and navigation
 
@@ -511,6 +511,7 @@ Each row: `[x]` done, `[ ]` open; **partial** rows say what is missing. Size: S 
 - [x] `settings-shortcut-ctrl-comma` (S) Ctrl+comma opens Settings from anywhere (Linux doc section 6 menu shortcut list)
 - [x] `settings-interface-size` (S) Interface Size switches the layout between Desk and Couch density (Linux-only, a Settings entry in the doc's design)
 - [x] `settings-appearance-toggle` (S) Appearance switches the interface between light and dark (Linux addition; the Apple TV has no appearance setting)
+- [x] `settings-eye-comfort` (M) Eye Comfort lays a warm, dimmer light over the window and its video as Evening or a much heavier Bedtime, each with its own warmth and brightness sliders: Settings › Appearance, the sidebar's foot, You in the Steam Deck layout, the View menu, Ctrl+E, and the player's button, menu and E _Apple TV: Sources/CrucibleTV/EyeComfort/TVEyeComfortViewController.swift, Sources/CrucibleDesign/EyeComfort/EyeComfortLightView.swift_
 - [x] `settings-sidebar-side` (S) Sidebar stands on the left or the right of the Desktop layout's window, chosen in Settings › Appearance and kept for the next launch _Apple TV: docs/LINUX.md §5.5 The Desktop layout's sidebar_
 - [x] `pb-quality-home` (S) Quality at Home: Original or a bitrate ladder, applied to streams started on the home network _Apple TV: Sources/CrucibleCore/Features/Settings/SettingsCatalog.swift (Playback, Streaming Quality section)_
 - [x] `pb-quality-away` (S) Quality Away from Home: same as at home or its own bitrate, for servers reached over the internet or relay _Apple TV: Sources/CrucibleCore/Features/Settings/PreferenceSetting.swift (remoteQuality choices)_

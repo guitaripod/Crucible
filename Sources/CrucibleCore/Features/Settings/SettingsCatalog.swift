@@ -24,6 +24,8 @@ package enum SettingsDestination: String, Hashable, Sendable {
     case liveTV
     /// What is blurred until the viewer wants it.
     case covers
+    /// The two lights, their sliders and what switches them; Linux lists them on Appearance itself.
+    case eyeComfort
     /// How big the Apple TV's cards are, picked from pictures of each size.
     case tileSize
     case manageStorage
@@ -284,9 +286,17 @@ package enum SettingsCatalog {
             Spec(item: .preference(.translateAutomatically), category: .translation, section: nil, platforms: both),
             Spec(item: .preference(.translationLanguage), category: .translation, section: nil, platforms: both),
             Spec(item: .preference(.appearance), category: .appearance, section: nil, platforms: both),
+            Spec(item: .destination(.eyeComfort), category: .appearance, section: nil, platforms: both),
             Spec(item: .preference(.libraryGrid), category: .appearance, section: nil, platforms: phone),
             Spec(item: .destination(.tileSize), category: .appearance, section: nil, platforms: [.tv]),
             Spec(item: .destination(.covers), category: .appearance, section: nil, platforms: all),
+            Spec(item: .preference(.eyeComfort), category: .appearance, section: EyeComfortCopy.title, platforms: [.linux]),
+            Spec(item: .preference(.eyeComfortEveningWarmth), category: .appearance, section: EyeComfortCopy.title, platforms: [.linux]),
+            Spec(item: .preference(.eyeComfortEveningBrightness), category: .appearance, section: EyeComfortCopy.title, platforms: [.linux]),
+            Spec(item: .preference(.eyeComfortBedtimeWarmth), category: .appearance, section: EyeComfortCopy.title, platforms: [.linux]),
+            Spec(item: .preference(.eyeComfortBedtimeBrightness), category: .appearance, section: EyeComfortCopy.title, platforms: [.linux]),
+            Spec(item: .preference(.eyeComfortPress), category: .appearance, section: EyeComfortCopy.title, platforms: [.linux]),
+            Spec(item: .preference(.eyeComfortSleepTimer), category: .appearance, section: EyeComfortCopy.title, platforms: [.linux]),
             Spec(item: .destination(.serverConnection), category: .connection, section: nil, platforms: all),
             Spec(item: .destination(.crucibleServer), category: .connection, section: nil, platforms: both),
             Spec(item: .preference(.preferLocalConnection), category: .connection, section: nil, platforms: all),
@@ -426,6 +436,7 @@ package enum SettingsCatalog {
         case .seerr: return SeerrCopy.name
         case .liveTV: return LiveTVCopy.title
         case .covers: return CoverCopy.title
+        case .eyeComfort: return EyeComfortCopy.title
         case .tileSize: return String(localized: "Tile Size", comment: "Apple TV setting: how big the posters and stills are")
         case .manageStorage: return String(localized: "Manage Storage")
         case .notificationPermission: return String(localized: "Allow Notifications", comment: "Settings row showing whether iOS lets Crucible notify")
@@ -450,6 +461,7 @@ package enum SettingsCatalog {
         case .seerr: return "tray.and.arrow.down"
         case .liveTV: return "antenna.radiowaves.left.and.right"
         case .covers: return "eye.slash"
+        case .eyeComfort: return "sunset"
         case .tileSize: return "rectangle.grid.3x2"
         case .manageStorage: return "internaldrive"
         case .notificationPermission: return "bell"
@@ -474,6 +486,7 @@ package enum SettingsCatalog {
         case .seerr: return SeerrCopy.tagline
         case .liveTV: return LiveTVCopy.settingsSummary
         case .covers: return CoverCopy.explanation
+        case .eyeComfort: return EyeComfortCopy.explanation
         case .tileSize: return String(localized: "Fit more titles on the screen, or make each one bigger. The preview is drawn to scale.", comment: "Apple TV setting: what Tile Size does")
         case .manageStorage: return String(localized: "What is downloaded and how much space it takes.")
         case .notificationPermission: return String(localized: "Crucible can only notify you when iOS allows it.")
@@ -549,6 +562,9 @@ package enum SettingsCatalog {
                 return String(localized: "remote, seek, jump, rewind, fast forward, seconds, headphones", comment: "Search keywords for the skip and remote settings, comma separated")
             case .downloadQuality, .downloadOverCellular, .deleteWatchedDownloads:
                 return String(localized: "offline, storage, space, cellular, wifi, data, plane", comment: "Search keywords for the download settings, comma separated")
+            case .eyeComfort, .eyeComfortEveningWarmth, .eyeComfortEveningBrightness, .eyeComfortBedtimeWarmth, .eyeComfortBedtimeBrightness,
+                 .eyeComfortPress, .eyeComfortSleepTimer, .eyeComfortHold:
+                return EyeComfortCopy.keywords
             case .appearance:
                 return String(localized: "dark mode, light mode, theme", comment: "Search keywords for the appearance setting, comma separated")
             case .libraryGrid:
@@ -581,6 +597,7 @@ package enum SettingsCatalog {
             case .seerr: return String(localized: "seerr, overseerr, jellyseerr, request, requests, missing, sonarr, radarr, integration, plugin", comment: "Search keywords for Seerr, comma separated")
             case .liveTV: return String(localized: "live, tv, iptv, m3u, playlist, channels, guide, epg, xmltv, dvr, tuner, antenna, record, recording", comment: "Search keywords for Live TV, comma separated")
             case .covers: return CoverCopy.keywords
+            case .eyeComfort: return EyeComfortCopy.keywords
             case .tileSize: return String(localized: "layout, grid, columns, poster, bigger, smaller, compact, large, size", comment: "Search keywords for Tile Size, comma separated")
             case .manageStorage: return String(localized: "storage, space, delete, offline", comment: "Search keywords for Manage Storage, comma separated")
             case .notificationPermission: return String(localized: "permission, allow, notifications", comment: "Search keywords for the notification permission row, comma separated")

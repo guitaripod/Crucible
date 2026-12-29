@@ -236,6 +236,7 @@ extension PlaybackSession {
     package func setSleepTimer(_ choice: SleepTimerChoice?) {
         restoreVolumeAfterFade()
         sleepTimer = choice.map { SleepTimer(choice: $0, now: wallClock()) }
+        if choice != nil { EyeComfort.sleepTimerWasSet() }
         MidgarLog.notice("Sleep timer \(choice.map { "\($0)" } ?? "off") ratingKey=\(request.ratingKey)", category: .playback)
     }
 

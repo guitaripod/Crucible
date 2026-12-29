@@ -20,6 +20,8 @@ import UIKit
 /// - `unseal` reaches for the sealed part of the answer on screen, which opens the paywall.
 /// - `paywall` opens the Crucible Pro sheet over whatever is in front, as the Crucible Pro row of You does.
 /// - `pro` has Crucible Pro arrive for this launch, as after a purchase, so a sealed answer opens where it stands.
+/// - `eye=off|evening|bedtime` switches Eye Comfort there; the frame watch reports the second after it. A walk on a
+///   device in real use ends with `eye=off`.
 /// - `light` and `dark` pin the appearance for this launch without touching the viewer's setting.
 /// - `scroll` runs the front screen's list to its end and back, and `scroll=<0 to 1>` takes it that far down and stays.
 /// - `flick` flings the front screen's list down and back to the top as a thumb does, three times, and `flick=<0 to 1>:<times>` sets
@@ -188,6 +190,12 @@ enum PhoneDebugWalk {
             PaywallPresenter.showOffer(from: front)
         case "pro":
             ProAccess.shared.apply(.pro(ProEntitlement(kind: .lifetime, productIdentifier: "debug.walk")))
+        case "eye":
+            let levels: [String: EyeComfort.Level] = ["off": .off, "evening": .evening, "bedtime": .bedtime]
+            guard let level = levels[step.argument ?? "evening"] else { return false }
+            PhoneFrameWatch.shared.report("until Eye Comfort")
+            EyeComfort.set(level)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { PhoneFrameWatch.shared.report("Eye Comfort \(step.argument ?? "evening")") }
         case "light":
             tabBar.view.window?.overrideUserInterfaceStyle = .light
         case "dark":

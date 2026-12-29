@@ -201,6 +201,7 @@ final class AppCoordinator: WindowDelegate {
         LinuxDisplay.applyCanvas(to: opened)
         LinuxDisplay.applyLaunchSize(to: opened)
         DesktopAccessibility.apply(to: opened)
+        EyeComfortLight.apply(to: opened, animated: false)
         if sessionImages.map({ opened.useImages($0) }) != true {
             opened.useImages(diskDirectory: LinuxSession.imageCacheDirectory, fetch: PlexArtworkPipeline.fetcher(token: payload.connection.authToken))
         }

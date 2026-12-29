@@ -123,6 +123,7 @@ final class TVSettingsSearchViewController: TVSettingsScaffold {
         case .homeRows: screen = TVHomeRowsViewController()
         case .tileSize: screen = TVTileSizeViewController(api: env.api)
         case .covers: screen = TVCoverSettingsViewController()
+        case .eyeComfort: screen = TVEyeComfortViewController()
         case .libraries: screen = TVScreens.settings(env, page: .libraries)
         case .incompatibleTitles: screen = TVIncompatibleTitlesViewController(api: env.api)
         case .serverConnection: screen = TVScreens.settings(env, page: .server)

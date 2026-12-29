@@ -1,3 +1,4 @@
+import CrucibleCore
 @preconcurrency import UIKit
 
 /// Everything the keyboard and the iPad menu bar can do. Each command reaches the window's `TabBarController` through the responder
@@ -8,6 +9,7 @@ enum AppCommand: String, CaseIterable {
     case browseFolders, statistics, history, surpriseMe
     case refresh, largerPosters, smallerPosters
     case biggerText, smallerText, standardText
+    case eyeComfort
     case play, skip, playNext, closePlayer, toggleWatched, download, rate
     case settings, switchServer
     case newWindow
@@ -40,6 +42,7 @@ enum AppCommand: String, CaseIterable {
         case .toggleWatched: return String(localized: "Mark as Watched")
         case .download: return String(localized: "Download")
         case .rate: return String(localized: "Rate…", comment: "Menu bar command that opens the star rating control for the title on screen")
+        case .eyeComfort: return EyeComfortCopy.title
         case .settings: return String(localized: "Settings…")
         case .switchServer: return String(localized: "Switch Server…")
         case .newWindow: return String(localized: "New Window")
@@ -67,6 +70,7 @@ enum AppCommand: String, CaseIterable {
         case .biggerText: return "textformat.size.larger"
         case .smallerText: return "textformat.size.smaller"
         case .standardText: return "textformat.size"
+        case .eyeComfort: return "sunset"
         case .play: return "play.fill"
         case .skip: return "forward.end"
         case .playNext: return "forward.frame"
@@ -102,6 +106,7 @@ enum AppCommand: String, CaseIterable {
         case .biggerText: return ("+", [.command, .alternate])
         case .smallerText: return ("-", [.command, .alternate])
         case .standardText: return ("0", [.command, .alternate])
+        case .eyeComfort: return ("e", [.command, .alternate])
         case .play: return (" ", [])
         case .skip: return ("s", [])
         case .playNext: return ("n", [])
@@ -175,6 +180,7 @@ enum AppMenu {
                 UIMenu(options: .displayInline, children: [AppCommand.largerPosters, .smallerPosters].map { $0.menuElement() }),
                 atEndOfMenu: .view
             )
+            builder.insertChild(UIMenu(options: .displayInline, children: [AppCommand.eyeComfort.menuElement()]), atEndOfMenu: .view)
             if TextSizeControl.isAvailable {
                 builder.insertChild(
                     UIMenu(options: .displayInline, children: [AppCommand.biggerText, .smallerText, .standardText].map { $0.menuElement() }),
@@ -183,7 +189,7 @@ enum AppMenu {
             }
             builder.insertSibling(go(), afterMenu: .view)
         } else {
-            builder.insertSibling(go(including: [.refresh, .largerPosters, .smallerPosters]), afterMenu: anchor)
+            builder.insertSibling(go(including: [.refresh, .largerPosters, .smallerPosters, .eyeComfort]), afterMenu: anchor)
         }
         builder.insertSibling(media, afterMenu: goIdentifier)
         let cancel = UIMenu(options: .displayInline, children: [AppCommand.dismiss.menuElement()])

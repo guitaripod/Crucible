@@ -24,6 +24,7 @@ final class TVYouViewController: TVSettingsScaffold {
         static let remote = "you.remote"
         static let homeRows = "you.homeRows"
         static let appearance = "you.appearance"
+        static let eyeComfort = "you.eyeComfort"
         static let privacy = "you.privacy"
         static let translation = "you.translation"
         static let libraries = "you.libraries"
@@ -49,6 +50,7 @@ final class TVYouViewController: TVSettingsScaffold {
     private lazy var remoteContentSlot = makeTaskSlot()
     private var remoteContentThrottle = ReloadThrottle(interval: 60)
     private var libraryObserver: UUID?
+    private var eyeComfortWatch: EyeComfortWatch?
     private var proObserver: UUID?
     private var tourObserver: UUID?
     private var releasesObserver: UUID?
@@ -87,6 +89,7 @@ final class TVYouViewController: TVSettingsScaffold {
         YouConnectionStatus.shared.onChange = { [weak self] _ in self?.refreshProfile() }
         libraryObserver = LibraryVisibility.addObserver { [weak self] in self?.refreshRows() }
         proObserver = ProAccess.shared.observe { [weak self] _ in self?.refreshRows() }
+        eyeComfortWatch = EyeComfortWatch { [weak self] in self?.refreshRows() }
         tourObserver = DemoTour.shared.observe { [weak self] in self?.refreshRows() }
         releasesObserver = WatchlistReleases.shared.addObserver { [weak self] in self?.refreshRows() }
         plexObserver = PlexServerWatch.shared.addObserver { [weak self] _ in self?.refreshRows() }
@@ -128,6 +131,7 @@ final class TVYouViewController: TVSettingsScaffold {
         case RowID.remote: push(TVScreens.settings(env, page: .remote))
         case RowID.homeRows: push(TVScreens.settings(env, page: .homeRows))
         case RowID.appearance: push(TVScreens.settings(env, page: .appearance))
+        case RowID.eyeComfort: push(TVEyeComfortViewController())
         case RowID.privacy: push(TVScreens.settings(env, page: .privacy))
         case RowID.translation: push(TVScreens.settings(env, page: .translation))
         case RowID.libraries: push(TVScreens.settings(env, page: .libraries))
@@ -250,6 +254,7 @@ final class TVYouViewController: TVSettingsScaffold {
             TVRowItem(id: RowID.playlists, title: String(localized: "Playlists"), symbol: "list.bullet.rectangle", accessory: .chevron),
             TVRowItem(id: RowID.watchlist, title: WatchlistService.title, value: watchlistNews, symbol: "bookmark", accessory: .chevron),
             TVRowItem(id: RowID.activity, title: ServerActivity.title, symbol: "dot.radiowaves.left.and.right", accessory: .chevron),
+            TVRowItem(id: RowID.eyeComfort, title: EyeComfortCopy.title, value: Preferences.eyeComfort.title, symbol: "sunset", accessory: .chevron),
             TVRowItem(id: RowID.searchSettings, title: String(localized: "Search Settings", comment: "Placeholder of the Settings search field"), symbol: "magnifyingglass", accessory: .chevron),
             TVRowItem(id: RowID.playback, title: SettingsCategory.playback.title(on: .tv), value: SettingsCatalog.summary(of: .playback, on: .tv), symbol: SettingsCategory.playback.symbol, accessory: .chevron),
             TVRowItem(id: RowID.remote, title: SettingsCategory.controls.title(on: .tv), symbol: "appletvremote.gen4", accessory: .chevron),

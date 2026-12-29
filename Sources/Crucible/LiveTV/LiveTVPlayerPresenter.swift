@@ -73,7 +73,7 @@ final class LiveTVPlayerPresenter: NSObject, @preconcurrency AVPlayerViewControl
             action.subtitle = program?.title
             return action
         }
-        var children: [UIMenuElement] = []
+        var children: [UIMenuElement] = [EyeComfortMenu.section { [weak self] in self?.controls.refreshMenu() }]
         if let previous = playback.previous {
             children.append(UIAction(title: LiveTVCopy.previousChannel, image: UIImage(systemName: "arrow.uturn.backward"), handler: { [weak self] _ in
                 self?.playback.previousChannel()

@@ -514,6 +514,9 @@ final class PlayerScreen: View {
             present(.subtitles, anchor: transport.transformToWindow.apply(transport.frame(of: .subtitles)))
         case Key.character("t"):
             present(.sleep, anchor: transport.transformToWindow.apply(transport.frame(of: .sleep)))
+        case Key.character("e"):
+            EyeComfort.press()
+            return true
         case Key.character("f"), .f11:
             if let window { window.setFullscreen(!window.isFullscreen) }
         case Key.character("g"):

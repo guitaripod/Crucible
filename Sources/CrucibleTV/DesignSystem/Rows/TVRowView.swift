@@ -19,6 +19,8 @@ struct TVRowItem: Hashable, Sendable {
     var value: String?
     /// Why the value is drawn out of focus; it is a stand-in then, and this is what is read aloud.
     var valueCover: String?
+    /// How far along the value stands, from 0 to 1, drawn as a track before it.
+    var gauge: Double?
     var symbol: String?
     /// A service's official mark in place of the symbol, filling the icon well.
     var brand: BrandMark?
@@ -80,6 +82,9 @@ final class TVRowContentView: UIView, UIContentView {
     private let subtitleLabel = CoverableLabel()
     private let valueLabel = CoverableLabel()
     private let accessoryView = UIImageView()
+    private let gaugeView = TVGauge()
+    /// Keeps the gauges of a list in one line whatever their values' widths.
+    private lazy var gaugeValueWidth = valueLabel.widthAnchor.constraint(greaterThanOrEqualToConstant: 92)
     private var showsFocus: Bool?
 
     init(configuration: TVRowConfiguration) {
@@ -123,7 +128,7 @@ final class TVRowContentView: UIView, UIContentView {
         accessoryView.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: TVMetrics.Symbol.accessory, weight: .semibold)
         accessoryView.setContentHuggingPriority(.required, for: .horizontal)
 
-        let row = UIStackView(arrangedSubviews: [iconWell, text, UIView(), valueLabel, accessoryView])
+        let row = UIStackView(arrangedSubviews: [iconWell, text, UIView(), gaugeView, valueLabel, accessoryView])
         row.axis = .horizontal
         row.alignment = .center
         row.spacing = Theme.Space.m
@@ -143,6 +148,8 @@ final class TVRowContentView: UIView, UIContentView {
             row.leadingAnchor.constraint(equalTo: plate.leadingAnchor),
             row.trailingAnchor.constraint(equalTo: plate.trailingAnchor),
             plate.heightAnchor.constraint(greaterThanOrEqualToConstant: TVMetrics.Row.height),
+            gaugeView.widthAnchor.constraint(equalToConstant: 260),
+            gaugeView.heightAnchor.constraint(equalToConstant: 12),
             iconWell.widthAnchor.constraint(equalToConstant: TVMetrics.Row.iconWell),
             iconWell.heightAnchor.constraint(equalToConstant: TVMetrics.Row.iconWell),
             iconView.centerXAnchor.constraint(equalTo: iconWell.centerXAnchor),
@@ -182,6 +189,10 @@ final class TVRowContentView: UIView, UIContentView {
         valueLabel.textColor = secondary
         valueLabel.show(item.value.map { CoverableText(standIn: $0, isCovered: item.valueCover != nil) })
         valueLabel.isHidden = (item.value ?? "").isEmpty
+
+        gaugeView.isHidden = item.gauge == nil
+        gaugeValueWidth.isActive = item.gauge != nil
+        if let gauge = item.gauge { gaugeView.show(gauge, track: secondary.withAlphaComponent(0.25), animated: true) }
 
         iconWell.isHidden = item.symbol == nil && item.brand == nil
         iconWell.backgroundColor = item.brand != nil ? .clear : (focused ? TVColor.onFocusFill.withAlphaComponent(0.08) : Theme.Color.accentTint)

@@ -32,7 +32,7 @@ extension PlayerScreen {
             case .subtitles: return self.subtitleEntries()
             case .speed: return self.speedEntries()
             case .sleep: return self.sleepEntries()
-            case .info: return []
+            case .info, .eyeComfort: return []
             }
         }
         contextMenu?.dismiss()
@@ -102,6 +102,11 @@ extension PlayerScreen {
         entries.append(.submenu(String(localized: "Screenshot", comment: "Player menu"), symbol: "camera") { [weak self] in self?.screenshotEntries() ?? [] })
         entries.append(.submenu(SleepTimer.title, detail: sleepTimer?.menuTitle(isEpisode: isEpisode), symbol: "moon") {
             [weak self] in self?.sleepEntries() ?? []
+        })
+        entries.append(.submenu(EyeComfortCopy.title, detail: Preferences.eyeComfort.title, symbol: Symbol(EyeComfortCopy.symbol)) {
+            EyeComfort.Level.allCases.map { level in
+                .action(Action(level.title, isChecked: Preferences.eyeComfort == level, keepsOpen: true) { EyeComfort.set(level) })
+            }
         })
         if let rules = titleRulesSubmenu() { entries.append(rules) }
         entries.append(.separator)

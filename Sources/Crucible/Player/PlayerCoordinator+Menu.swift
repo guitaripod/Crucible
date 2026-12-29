@@ -8,6 +8,14 @@ import MidgarCore
 /// The player's menu: the button the phone and the deck's More open, and the rows inside it — the sleep timer, the
 /// tracks, the quality, the chapters and the sheet that chooses the deck's controls.
 extension PlayerCoordinator {
+    /// Keeps the deck's Eye Comfort button and the player's menu on the light that is on, wherever it was changed from.
+    func followEyeComfort() {
+        eyeComfortWatch = EyeComfortWatch { [weak self] in
+            self?.deck?.showEyeComfort()
+            self?.moreButton?.refreshMenu()
+        }
+    }
+
     func installMoreButton(on playerVC: AVPlayerViewController) {
         playerVC.loadViewIfNeeded()
         guard let host = playerVC.contentOverlayView else { return }
@@ -20,6 +28,7 @@ extension PlayerCoordinator {
     /// Picture First has none of.
     func playerMenu(customizing: Bool = true) -> UIMenu {
         var children: [UIMenuElement] = [afterwordMenuItem()].compactMap { $0 }.map { UIMenu(options: .displayInline, children: [$0]) }
+        children.append(EyeComfortMenu.section { [weak self] in self?.viewerActed() })
         children += trackMenus()
         if let speed = menu(for: .speed) { children.append(speed) }
         if let quality = menu(for: .quality) { children.append(quality) }

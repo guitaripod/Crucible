@@ -48,6 +48,7 @@ extension RootView {
             AppCommand(String(localized: "Switch Layout", comment: "Linux app menu: between the Desktop and Steam Deck layouts")) { [weak self] in
                 LinuxDisplay.toggleDensity(in: self?.window)
             },
+            AppCommand(EyeComfortCopy.title, keys: [KeyName.chord(KeyName.ctrl, "E")]) { EyeComfort.press() },
             AppCommand(String(localized: "Appearance")) { [weak self] in LinuxDisplay.toggleAppearance(in: self?.window) },
             AppCommand(String(localized: "Show or Hide Sidebar", comment: "Linux app menu: narrows the sidebar to a rail of symbols or widens it"),
                        keys: [KeyName.chord(KeyName.ctrl, "B")]) { [weak self] in self?.toggleSidebar() },
@@ -83,6 +84,7 @@ extension RootView {
             AppCommand(String(localized: "Subtitle Sync", comment: "Shortcut list: subtitles earlier or later"), keys: ["Z", "X"]),
             AppCommand(String(localized: "Sound Sync", comment: "Shortcut list: sound earlier or later"), keys: ["−", "="]),
             AppCommand(String(localized: "Sleep Timer"), keys: ["T"], run: send(.character("t"))),
+            AppCommand(EyeComfortCopy.title, keys: ["E"], run: send(.character("e"))),
             AppCommand(String(localized: "Playback Speed"), keys: ["[", "]"]),
             AppCommand(AppCommandCopy.mute, keys: ["M"], run: send(.character("m"))),
             AppCommand(AppCommandCopy.volumeUp, keys: [KeyName.up], run: send(.up)),
