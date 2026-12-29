@@ -51,7 +51,7 @@ private func anchorAboveTransport(_ view: UIView, in host: UIView) {
 
 /// A button that says when its menu opens and closes.
 @MainActor
-private final class MenuButton: UIButton {
+final class MenuButton: UIButton {
     var onMenu: ((Bool) -> Void)?
 
     override func contextMenuInteraction(

@@ -11,7 +11,7 @@ final class PlayerMoreButton: NSObject, UIGestureRecognizerDelegate {
     private static let visibleFor: Duration = .seconds(4)
 
     private let glass = Glass.effectView(fallback: .systemThinMaterialDark, interactive: true)
-    private let button = UIButton(configuration: .plain())
+    private let button = MenuButton(configuration: .plain())
     private var hideTask: Task<Void, Never>?
     private var tap: UITapGestureRecognizer?
     private let makeMenu: @MainActor () -> UIMenu
@@ -34,6 +34,7 @@ final class PlayerMoreButton: NSObject, UIGestureRecognizerDelegate {
         configuration.baseForegroundColor = .white
         button.configuration = configuration
         button.showsMenuAsPrimaryAction = true
+        button.onMenu = { [weak self] open in if open { self?.letGoOfTheKeyboard() } }
         button.menu = makeMenu()
         button.accessibilityLabel = String(localized: "More", comment: "Accessibility label of the player's own menu button")
         button.accessibilityIdentifier = "player.more"
@@ -64,6 +65,13 @@ final class PlayerMoreButton: NSObject, UIGestureRecognizerDelegate {
     /// Rebuilds the menu, so it shows the sleep timer as it stands now.
     func refreshMenu() {
         button.menu = makeMenu()
+    }
+
+    /// Since iOS 27 a menu can be searched by typing, so over a first responder (the system player is one) it brings the software
+    /// keyboard up over the film.
+    private func letGoOfTheKeyboard() {
+        button.window?.endEditing(true)
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 
     func remove() {
