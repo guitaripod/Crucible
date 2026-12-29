@@ -427,7 +427,7 @@ async fn subtitles(paths: &Paths, rating_key: &str, language: &str, from_speech:
     let client = setup::client_id(paths).map_err(|error| error.to_string())?;
     let plex = Plex::new(&config.plex_url, &client);
     let subtitler = Subtitler::new(plex, Brain::with_stored_key(model, paths), config.clone());
-    let made = subtitler.make(rating_key, language, token.trim(), false, from_speech).await.map_err(|error| error.to_string())?;
+    let made = subtitler.make(rating_key, language, token.trim(), false, from_speech, &|_| {}).await.map_err(|error| error.to_string())?;
     println!(
         "Wrote {} ({} lines from the video's {}) in {} s{}.",
         made.file,

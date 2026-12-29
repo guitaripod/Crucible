@@ -6,6 +6,7 @@
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -94,6 +95,38 @@ pub enum Origin {
     Subtitles,
     Speech,
 }
+
+/// The share of the lines' work the first translation takes; the review is the rest.
+const TRANSLATING_SHARE: f64 = 0.6;
+
+/// What is being done for a request right now. `fraction` is how much of the lines' work, translation and review
+/// together, is done; the other stages cannot say how long they take.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase", tag = "stage")]
+pub enum Step {
+    Reading,
+    Listening,
+    Translating { fraction: f64 },
+    Checking { fraction: f64 },
+    Adding,
+}
+
+impl Step {
+    fn translating(done: usize, of: usize) -> Self {
+        Step::Translating { fraction: TRANSLATING_SHARE * share(done, of) }
+    }
+
+    fn checking(done: usize, of: usize) -> Self {
+        Step::Checking { fraction: TRANSLATING_SHARE + (1.0 - TRANSLATING_SHARE) * share(done, of) }
+    }
+}
+
+fn share(done: usize, of: usize) -> f64 {
+    done.min(of) as f64 / of.max(1) as f64
+}
+
+/// Told each step as a request reaches it.
+pub type Report<'a> = &'a (dyn Fn(Step) + Send + Sync);
 
 /// What a request made.
 #[derive(Clone, Debug, Serialize)]
@@ -354,7 +387,7 @@ impl Subtitler {
 
     /// Makes subtitles in `language` (a two-letter code such as "en") for one item, writes them beside the video, has
     /// Plex list them and, with `select`, chooses them for the person whose `token` asked.
-    pub async fn make(&self, rating_key: &str, language: &str, token: &str, select: bool, from_speech: bool) -> Result<Made, SubtitleError> {
+    pub async fn make(&self, rating_key: &str, language: &str, token: &str, select: bool, from_speech: bool, report: Report<'_>) -> Result<Made, SubtitleError> {
         let started = Instant::now();
         let wanted = plex_language(language).ok_or_else(|| SubtitleError::Language(language.into()))?;
         let short = language.split(['-', '_']).next().unwrap_or("en").to_lowercase();
@@ -365,7 +398,7 @@ impl Subtitler {
                 return Err(SubtitleError::Busy);
             }
         }
-        let result = self.make_now(rating_key, wanted, &short, name, token, select, from_speech, started).await;
+        let result = self.make_now(rating_key, wanted, &short, name, token, select, from_speech, started, report).await;
         self.making.lock().unwrap_or_else(PoisonError::into_inner).remove(rating_key);
         result
     }
@@ -381,6 +414,7 @@ impl Subtitler {
         select: bool,
         from_speech: bool,
         started: Instant,
+        report: Report<'_>,
     ) -> Result<Made, SubtitleError> {
         let item = self.plex.item(rating_key, token).await?;
         let part = item.part().ok_or(SubtitleError::NotLocal)?;
@@ -394,12 +428,14 @@ impl Subtitler {
         let source = if from_speech { None } else { source_stream(&item, wanted) };
         let (mut cues, origin, origin_note) = match source {
             Some(stream) => {
+                report(Step::Reading);
                 let srt = self.stream_srt(&item, &video, &stream, token).await?;
                 let note = format!("the {} subtitles", stream.language_code.as_deref().unwrap_or("source"));
                 (parse_cues(&srt), Origin::Subtitles, note)
             }
             None => {
                 let transcriber = self.transcriber().await.ok_or(SubtitleError::NothingToTranslate)?;
+                report(Step::Listening);
                 let language = audio_language(&item);
                 let cues = self.transcribe(&transcriber, &video, language.as_deref()).await?;
                 (cues, Origin::Speech, format!("speech heard by {}", transcriber.name))
@@ -410,13 +446,14 @@ impl Subtitler {
         }
         tracing::info!(rating_key, cues = cues.len(), ?origin, "translating subtitles");
         let context = self.context(&item, token).await;
-        self.translate(&mut cues, name, &context).await?;
+        self.translate(&mut cues, name, &context, report).await?;
         pace(&mut cues);
         let title = format!("{} {} · {name}", item.grandparent_title.as_deref().unwrap_or(&item.title), item.label());
         let document = render_ass(&cues, &title, &format!("{origin_note}, translated by {}", self.brain.model.name));
         write_atomically(&target, &document)?;
         let file = target.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
         tracing::info!(rating_key, %file, cues = cues.len(), seconds = started.elapsed().as_secs(), "subtitles written");
+        report(Step::Adding);
         let stream_id = self.listed(rating_key, wanted, token).await;
         if let (true, Some(id)) = (select, stream_id) {
             if let Err(error) = self.plex.select_subtitle(part.id, id, token).await {
@@ -456,11 +493,21 @@ impl Subtitler {
 
     /// Translates every cue in place, a batch at a time with a few batches at once; a batch the model answers only
     /// in part is asked again once for what it left out.
-    async fn translate(&self, cues: &mut [Cue], language: &str, context: &str) -> Result<(), SubtitleError> {
+    async fn translate(&self, cues: &mut [Cue], language: &str, context: &str, report: Report<'_>) -> Result<(), SubtitleError> {
         let system = TRANSLATE_SYSTEM.replace("{language}", language);
         let ranges: Vec<(usize, usize)> = (0..cues.len()).step_by(BATCH).map(|start| (start, (start + BATCH).min(cues.len()))).collect();
         let snapshot = cues.to_vec();
-        let answers = join_all(ranges.iter().map(|&(start, end)| self.translate_batch(&system, context, &snapshot, start, end))).await;
+        report(Step::translating(0, ranges.len()));
+        let done = AtomicUsize::new(0);
+        let answers = join_all(ranges.iter().map(|&(start, end)| {
+            let batch = self.translate_batch(&system, context, &snapshot, start, end);
+            async {
+                let answer = batch.await;
+                report(Step::translating(done.fetch_add(1, Ordering::Relaxed) + 1, ranges.len()));
+                answer
+            }
+        }))
+        .await;
         let mut translated: BTreeMap<usize, String> = BTreeMap::new();
         let mut failure = None;
         for answer in answers {
@@ -492,7 +539,7 @@ impl Subtitler {
                 _ => SubtitleError::Incomplete,
             });
         }
-        self.review(&mut translated, &snapshot, language, context).await;
+        self.review(&mut translated, &snapshot, language, context, report).await;
         for (index, cue) in cues.iter_mut().enumerate() {
             let dialogue = cue.speakers.iter().flatten().collect::<HashSet<_>>().len() >= 2 && cue.lines.len() >= 2;
             cue.lines = translated.get(&index).map(|text| layout(text, dialogue)).unwrap_or_default();
@@ -503,11 +550,14 @@ impl Subtitler {
     /// A second read of every translated cue beside its source and speaker, fixing what the first pass got wrong:
     /// who is speaking to whom, idioms taken literally, lines that say the opposite. A batch that fails keeps the
     /// first pass.
-    async fn review(&self, translated: &mut BTreeMap<usize, String>, cues: &[Cue], language: &str, context: &str) {
+    async fn review(&self, translated: &mut BTreeMap<usize, String>, cues: &[Cue], language: &str, context: &str, report: Report<'_>) {
         let system = REVIEW_SYSTEM.replace("{language}", language);
         let indices: Vec<usize> = translated.keys().copied().collect();
         let batches: Vec<&[usize]> = indices.chunks(REVIEW_BATCH).collect();
         let snapshot = translated.clone();
+        report(Step::checking(0, batches.len()));
+        let done = AtomicUsize::new(0);
+        let (done, of) = (&done, batches.len());
         let answers = join_all(batches.iter().map(|batch| {
             let pairs: Vec<Value> = batch
                 .iter()
@@ -520,7 +570,11 @@ impl Subtitler {
                 .collect();
             let user = format!("{context}\n\ncues: {}", serde_json::to_string(&pairs).unwrap_or_default());
             let system = system.clone();
-            async move { self.brain.ask_json_thinking(&system, &user, BATCH_TOKENS).await }
+            async move {
+                let answer = self.brain.ask_json_thinking(&system, &user, BATCH_TOKENS).await;
+                report(Step::checking(done.fetch_add(1, Ordering::Relaxed) + 1, of));
+                answer
+            }
         }))
         .await;
         let mut fixed = 0;
@@ -776,6 +830,15 @@ mod tests {
         let document = render_ass(&cues, "Show S1 · E1 · English", "the jpn subtitles");
         assert!(document.contains(SIGNATURE));
         assert!(document.contains("Dialogue: 0,1:02:05.12,1:02:07.00,Top,,0,0,0,,{\\fad(90,70)\\blur0.7}Hello (there)\\Nline two"));
+    }
+
+    #[test]
+    fn steps_run_through_one_fraction_from_the_first_line_to_the_last_check() {
+        assert_eq!(json!(Step::Listening), json!({"stage": "listening"}));
+        assert_eq!(json!(Step::translating(1, 2)), json!({"stage": "translating", "fraction": 0.3}));
+        assert_eq!(Step::translating(2, 2), Step::Translating { fraction: TRANSLATING_SHARE });
+        assert_eq!(Step::checking(0, 3), Step::Checking { fraction: TRANSLATING_SHARE });
+        assert_eq!(Step::checking(3, 3), Step::Checking { fraction: 1.0 });
     }
 
     #[test]

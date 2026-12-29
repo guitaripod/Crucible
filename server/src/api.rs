@@ -29,7 +29,7 @@ use crate::segments;
 use crate::sharpen;
 use crate::sports::runner::Sports;
 use crate::store::{hash_token, Device, Store};
-use crate::subtitles::Subtitler;
+use crate::subtitles::{Step, Subtitler};
 
 pub const PROTOCOL: u32 = 1;
 const ACCEPTED_FOR: Duration = Duration::from_secs(600);
@@ -620,7 +620,7 @@ fn selects() -> bool {
 }
 
 /// Starts making subtitles for an item in the caller's language (or the one asked for), written beside the video
-/// and chosen for the caller once Plex lists them.
+/// and chosen for the caller once Plex lists them. Asked again while they are being made, it answers the job under way.
 async fn start_subtitles(State(state): State<Shared>, headers: HeaderMap, Json(body): Json<SubtitlesRequest>) -> Result<(StatusCode, Json<Value>), ApiError> {
     let caller = caller(&state, &headers).await?;
     let subtitler = state.subtitler.clone().ok_or_else(|| {
@@ -628,13 +628,19 @@ async fn start_subtitles(State(state): State<Shared>, headers: HeaderMap, Json(b
             .hint("Choose one with crucible-server model.")
     })?;
     let item = sanitize_key(&body.item).ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "not_found", "Plex has no such item."))?.to_string();
+    let language = language(&headers, body.language.as_deref());
+    let about = format!("subtitles:{item}:{language}");
+    if let Some(id) = state.jobs.running(&caller.person, &about) {
+        tracing::info!(device = %caller.device.id, job = %id, "joined subtitles already being made");
+        return Ok((StatusCode::ACCEPTED, Json(json!({"id": id}))));
+    }
     if !state.jobs.has_room(&caller.person) {
         return Err(ApiError::new(StatusCode::TOO_MANY_REQUESTS, "busy", "Something for you is still being made."));
     }
-    let language = language(&headers, body.language.as_deref());
     let token = caller.plex_token.clone();
-    let id = state.jobs.start(&caller.person, async move {
-        subtitler.make(&item, &language, &token, body.select, body.from_speech).await.map(|made| json!(made)).map_err(|error| error.to_string())
+    let id = state.jobs.start_reporting(&caller.person, Some(about), |reporter| async move {
+        let report = |step: Step| reporter.report(json!(step));
+        subtitler.make(&item, &language, &token, body.select, body.from_speech, &report).await.map(|made| json!(made)).map_err(|error| error.to_string())
     });
     tracing::info!(device = %caller.device.id, job = %id, "subtitles started");
     Ok((StatusCode::ACCEPTED, Json(json!({"id": id}))))
@@ -726,14 +732,16 @@ async fn find(State(state): State<Shared>, headers: HeaderMap, Json(body): Json<
 #[derive(Deserialize)]
 struct WaitQuery {
     wait: Option<u64>,
+    /// The progress revision the device already shows; the answer comes as soon as there is a newer one.
+    after: Option<u64>,
 }
 
 async fn collect(State(state): State<Shared>, headers: HeaderMap, Path(id): Path<String>, Query(query): Query<WaitQuery>) -> Result<Json<Value>, ApiError> {
     let caller = caller(&state, &headers).await?;
     let wait = Duration::from_secs(query.wait.unwrap_or(0)).min(MAX_WAIT);
-    match state.jobs.wait(&id, &caller.person, wait).await {
+    match state.jobs.wait(&id, &caller.person, wait, query.after).await {
         None => Err(ApiError::new(StatusCode::NOT_FOUND, "not_found", "No such job.")),
-        Some(JobState::Working) => Ok(Json(json!({"status": "working"}))),
+        Some(JobState::Working(progress)) => Ok(Json(json!({"status": "working", "revision": progress.revision, "progress": progress.value}))),
         Some(JobState::Done(result)) => Ok(Json(json!({"status": "ready", "result": result}))),
         Some(JobState::Failed(message)) => Ok(Json(json!({"status": "failed", "message": message}))),
     }

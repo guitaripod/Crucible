@@ -237,7 +237,9 @@ how each one's download stands.
 
 A video with subtitles only in another language, or none at all, gets them in yours on demand: in the player's
 Subtitles menu on iPhone, iPad, Apple TV and Linux, choose **Make Subtitles in English** (or your device's language).
-About a minute later they are on, and Plex lists them for every client.
+About a minute later they are on, and Plex lists them for every client. The player says what the server is
+doing meanwhile (reading, listening, translating, checking, adding) and how far the lines have come; close it and open it
+again, or ask from another device, and it shows the same work going on.
 
 - **From the file's own subtitles** when it has them in another language: the studio's timing and text, read with the
   speaker labels of a track for the hard of hearing when there is one, so the model knows who says what.
