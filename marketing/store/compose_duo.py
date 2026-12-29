@@ -13,15 +13,17 @@ to be read at the size the store shows a screenshot, and the device fills the pa
 header: the product page Header (3840x1646) and the Search Results image (3840x2560), each made for its own
 placement, into marketing/appstore/header/<locale> as header.png and search.png. Apple crops both differently on every
 device and promises only an art safe area in the middle (creative assets specifications, App Store Connect Help), so
-the phrase from captions.json's "creative" and the top of the iPhone that proves it sit inside that box, and four more
-iPhones run out of it as atmosphere. The phones come from marketing/shots/out/raw-dark[-language] (run.sh), in the
-frames CLI's bezel. --guides also draws the safe area, into header-guides.png and search-guides.png, for looking at.
+the phrase from captions.json's "creative" and the top of the Apple TV that proves it sit inside that box, with an iPhone
+and an iPad (a second iPhone where the app is localized) at its sides. The TV is marketing/appstore/tvos/01.png, the others
+come from marketing/shots/out/raw-dark[-language] and raw-ipad, all in the frames CLI's bezel. --guides also draws the safe area, into header-guides.png and search-guides.png, for looking at.
 Arabic and Thai, which this pipeline cannot shape, use the English text, as their screenshots do.
 """
 
 import json
 import os
+import subprocess
 import sys
+import tempfile
 
 from PIL import Image, ImageDraw
 
@@ -125,17 +127,17 @@ CREATIVE = {
     "header": {
         "size": (3840, 1646), "safe": (1097, 493, 1646, 661),
         "headline": (150, 100, 168), "subline": (76, 54, 92), "gap": 20, "device_gap": 40,
-        "hero": 880, "side": 770, "far": 680, "step": 80, "spacing": 74,
+        "tv": 1400, "phone": 430, "ipad": 760,
     },
     "search": {
         "size": (3840, 2560), "safe": (836, 765, 2168, 1030),
         "headline": (236, 150, 262), "subline": (116, 80, 140), "gap": 36, "device_gap": 70,
-        "hero": 1280, "side": 1100, "far": 960, "step": 120, "spacing": 96,
+        "tv": 2020, "phone": 660, "ipad": 1010,
     },
 }
-CREATIVE_SCREENS = ["02b-library-settled", "04c-essentials-offer", "15-what-to-watch", "01-home", "07c-share-preview"]
-CREATIVE_DIM = (1.0, 0.86, 0.7)
-REQUEST_FIELD_BOTTOM = 0.385
+SIDE_DROP = 0.2
+SIDE_OVERLAP = 0.1
+TV_IN_SIGHT = 0.21
 SMALLEST_HERO = 0.8
 SMALLEST_TYPE = 0.7
 
@@ -164,23 +166,43 @@ def phone_raw(language):
     return os.path.join(ROOT, "marketing/shots/out", "raw-dark" if language == "en" else f"raw-dark-{language}")
 
 
-def dimmed(device, factor):
-    """The device darkened towards the backdrop, so the one in the middle is the one that is looked at."""
-    if factor >= 1:
-        return device
-    red, green, blue, alpha = device.split()
-    scale = lambda channel: channel.point(lambda value: round(value * factor))
-    return Image.merge("RGBA", (scale(red), scale(green), scale(blue), alpha))
+def framed_tv(path, width):
+    """The 4K Apple TV capture in the slim bezel of marketing/tv/make-tv-frame.py, which the frames CLI's own pack lacks."""
+    with tempfile.TemporaryDirectory(prefix="tv-bezel-") as assets:
+        subprocess.run([sys.executable, os.path.join(ROOT, "marketing/tv/make-tv-frame.py"), assets], check=True, capture_output=True)
+        return compose.framed(path, None, width, assets)
+
+
+def creative_devices(locale, spec, shrink):
+    """The devices of a Header or Search Results image, each with its place: the Apple TV in the middle, the library on
+    an iPhone at its right, and at its left the iPad, or a second iPhone where the app speaks the listing's language, as
+    the iPad captures are in English only."""
+    language = language_of(locale)
+    raw = phone_raw(language)
+    tv = framed_tv(os.path.join(ROOT, "marketing/appstore/tvos/01.png"), round(spec["tv"] * shrink))
+    phone_width = round(spec["phone"] * shrink)
+    right = compose.framed(os.path.join(raw, "02b-library-settled.png"), "Black", phone_width)
+    if language == "en":
+        left = compose.framed(os.path.join(ROOT, "marketing/shots/out/raw-ipad/02-library.png"), None, round(spec["ipad"] * shrink))
+    else:
+        left = compose.framed(os.path.join(raw, "01-home.png"), "Black", phone_width)
+    centre = spec["size"][0] // 2
+    edge = tv.width // 2
+    drop = round(tv.height * SIDE_DROP)
+    return [
+        (tv, centre - edge, 0),
+        (left, centre - edge - round(left.width * (1 - SIDE_OVERLAP * phone_width / left.width)), drop),
+        (right, centre + edge - round(right.width * SIDE_OVERLAP), drop),
+    ]
 
 
 def compose_creative(kind, captions, locale, guides=False):
     """One product page image. Apple shows it cropped differently on every device and lays its own controls over the
     edges, and promises only the art safe area: the phrase and the line under it sit inside that box with the top of
-    the phone that proves them down to its request field (`REQUEST_FIELD_BOTTOM` of the phone's width below its top),
-    and the other phones run out of it as atmosphere, each darker the further out it is. The phones run off the
-    bottom edge, where the App Store sets the app's name and button; long words make every phone a little smaller."""
+    the Apple TV down to `TV_IN_SIGHT` of its height, and the handheld devices stand at its sides. They run off the
+    bottom edge, where the App Store sets the app's name and button; long words make every device a little smaller."""
     spec = CREATIVE[kind]
-    width, height = spec["size"]
+    width = spec["size"][0]
     left, top, safe_width, safe_height = spec["safe"]
     text, text_locale = creative_text(captions, locale)
     compose.LOCALE = text_locale
@@ -192,24 +214,11 @@ def compose_creative(kind, captions, locale, guides=False):
     y = compose.draw_lines(draw, headline[1], headline[0], headline[2], top + 6, width, compose.HEADLINE_COLOR)
     y = compose.draw_lines(draw, subline[1], subline[0], subline[2], y + spec["gap"], width, compose.SUBHEAD_COLOR)
     device_top = y + spec["device_gap"] - round(subline[2] * 0.2)
-    shrink = min(1.0, (top + safe_height - device_top) / (REQUEST_FIELD_BOTTOM * spec["hero"]))
+    shrink = min(1.0, (top + safe_height - device_top) / (TV_IN_SIGHT * spec["tv"]))
     if shrink < SMALLEST_HERO:
-        sys.exit(f"{locale}/{kind}: the words leave no room in the safe area for the phone down to its request field (phone starts at {device_top})")
-
-    raw = phone_raw(language_of(locale))
-    widths = [round(spec[name] * shrink) for name in ("far", "side", "hero", "side", "far")]
-    order = [0, 4, 1, 3, 2]
-    centre = width // 2
-    offsets = {2: 0}
-    offsets[1] = -(widths[2] + widths[1]) // 2 - spec["spacing"]
-    offsets[3] = -offsets[1]
-    offsets[0] = offsets[1] - (widths[1] + widths[0]) // 2 - spec["spacing"]
-    offsets[4] = -offsets[0]
-    for index in order:
-        rank = abs(index - 2)
-        device = dimmed(compose.framed(os.path.join(raw, CREATIVE_SCREENS[index] + ".png"), "Black", widths[index]), CREATIVE_DIM[rank])
-        x = centre + offsets[index] - device.width // 2
-        compose.paste_with_shadow(canvas, device, (x, device_top + rank * spec["step"]))
+        sys.exit(f"{locale}/{kind}: the words leave no room in the safe area for the Apple TV (it starts at {device_top})")
+    for device, x, drop in creative_devices(locale, spec, shrink):
+        compose.paste_with_shadow(canvas, device, (x, device_top + drop))
     image = canvas.convert("RGB")
     if guides:
         overlay = ImageDraw.Draw(image)

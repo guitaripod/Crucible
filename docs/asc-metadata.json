@@ -1,12 +1,12 @@
 {
  "appId": "6822066419",
  "versions": {
-  "IOS": "cb23d35c-e9e3-44d9-8429-4189131944a1",
-  "TV_OS": "7c86100d-1f92-4535-b6ed-16b0706c9c81"
+  "IOS": "52c246a2-7329-4fb4-a0b2-410979811da7",
+  "TV_OS": "1b5697ef-1962-4b5f-bdd9-642840f0391b"
  },
  "releaseType": "AFTER_APPROVAL",
- "name": "Crucible for Plex",
- "subtitle": "Native client for your server",
+ "name": "Crucible: Player for Plex",
+ "subtitle": "Native media server client",
  "primaryCategory": "ENTERTAINMENT",
  "secondaryCategory": "PHOTO_AND_VIDEO",
  "privacyPolicyUrl": "https://midgarcorp.cc/crucible/privacy",

@@ -181,12 +181,15 @@ def background(size):
     return Image.fromarray(np.clip(canvas, 0, 255).astype(np.uint8)).convert("RGBA")
 
 
-def framed(path, color, width):
-    """The capture inside Apple's own bezel for its device, rendered by the frames CLI and trimmed to the device."""
+def framed(path, color, width, assets=None):
+    """The capture inside Apple's own bezel for its device, rendered by the frames CLI and trimmed to the device. `assets` is
+    another folder of bezels for a device the CLI's own pack lacks."""
     out_dir = tempfile.mkdtemp(prefix="frames-")
     command = ["/usr/bin/python3", FRAMES, "--json", "-o", out_dir, path]
     if color:
         command[3:3] = ["-c", color]
+    if assets:
+        command[2:2] = ["--assets", assets]
     run = subprocess.run(command, check=True, capture_output=True, text=True)
     device = Image.open(json.loads(run.stdout)["output"]).convert("RGBA")
     device = device.crop(device.getchannel("A").getbbox())

@@ -23,8 +23,8 @@ as it did.
 
 ## Listing (staged)
 
-- `store/metadata/{ios,tvos}/version/2.22.0/`: description, promotional text and What's New in 21 locales; keywords
-  unchanged. Search leads the description, Spoilers & Scores and share links replace the old Spoiler Shield line, and the
+- `store/metadata/{ios,tvos}/version/2.22.0/`: description, promotional text and What's New in 24 locales. The
+  name, subtitle, keywords and search pictures are new too, and why is in `docs/aso-2026-12.md`. Search leads the description, Spoilers & Scores and share links replace the old Spoiler Shield line, and the
   Pro and privacy paragraphs are shorter to stay within 4,000 characters.
 - Eye Comfort has a section of its own in the description, third after search and Essentials, the second half of the
   promotional text and the second paragraph of What's New, worded for the remote on Apple TV. The end of the first

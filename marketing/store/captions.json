@@ -1,12 +1,12 @@
 {
   "iphone": [
+    {"screen": "01-home", "headline": "Pick up where you left off", "subhead": "A Resume-first Home for your whole Plex library"},
     {"screen": "15-what-to-watch", "headline": "Ask what to watch", "subhead": "Say what you feel like, get picks from your own library"},
     {"screen": "04c-essentials-offer", "headline": "Skip the filler", "subhead": "Essentials hides the anime-only episodes of long shows"},
     {"screen": "23-film", "headline": "Easy on your eyes at night", "subhead": "A warm light for the evening, a very dark one for bed", "stack": ["23-film", "23b-film-evening", "23c-film-bedtime"], "stack_width": 1190, "stack_gap": 36, "labels": ["Off", "Evening", "Bedtime"], "wordless": true},
     {"screen": "18-livetv", "headline": "Live TV with a real guide", "subhead": "Plex's free channels, your tuner and your own playlists"},
     {"screen": "09c-scrub-preview", "headline": "Scrub with a preview", "subhead": "The moment under your finger, with Skip Intro and Skip Recap", "stack": ["09c-scrub-preview", "09b-skip-recap"]},
     {"screen": "17-community", "headline": "See what people say", "subhead": "Reviews, replies and reactions from Trakt on every title"},
-    {"screen": "01-home", "headline": "Pick up where you left off", "subhead": "A Resume-first Home for your whole Plex library"},
     {"screen": "05b-search-request", "headline": "Find anything, even what's missing", "subhead": "Not on your server? Request it through Seerr"},
     {"screen": "06-downloads", "headline": "Take it offline", "subhead": "Movies, seasons or episodes in the quality you pick"},
     {"screen": "07-stats", "headline": "Know your viewing", "subhead": "Streaks, heatmaps and binges from Plex and Trakt"}
@@ -35,7 +35,7 @@
     {"screen": "06b-search-request", "headline": "Find anything, even what's missing", "subhead": "Not on your server? Request it through Seerr"},
     {"screen": "07-stats", "headline": "Know your viewing", "subhead": "Streaks, heatmaps and binges from Plex and Trakt"}
   ],
-  "creative": {"headline": "Ask what to watch", "subline": "Picks from your own Plex library"},
+  "creative": {"headline": "Watch your Plex library", "subline": "On Apple TV, iPhone and iPad"},
   "l10n": {
     "de-DE": {
       "23-film": {"headline": "Schont deine Augen am Abend", "subhead": "Warmes Licht für den Abend, sehr dunkles zum Einschlafen", "labels": ["Aus", "Abend", "Schlafenszeit"]},
@@ -56,7 +56,7 @@
       "15-what-to-watch": {"headline": "Frag, was du schauen willst", "subhead": "Sag, worauf du Lust hast: Tipps aus deiner Bibliothek"},
       "16-previously-on": {"headline": "Erst nachholen, dann schauen", "subhead": "Ein Rückblick auf deine letzten Folgen, auf Wunsch"},
       "17-community": {"headline": "Sieh, was Leute sagen", "subhead": "Rezensionen, Antworten und Reaktionen von Trakt zu jedem Titel"},
-      "creative": {"headline": "Frag, was du schauen willst", "subline": "Tipps aus deiner eigenen Plex-Bibliothek"}
+      "creative": {"headline": "Schau deine Plex-Bibliothek", "subline": "Auf Apple TV, iPhone und iPad"}
     },
     "es-ES": {
       "23-film": {"headline": "Descansa la vista de noche", "subhead": "Una luz cálida para la noche y otra muy oscura para dormir", "labels": ["Desactivado", "Noche", "Hora de dormir"]},
@@ -77,7 +77,7 @@
       "15-what-to-watch": {"headline": "Pregúntale qué ver", "subhead": "Dile lo que te apetece y recibe ideas de tu biblioteca"},
       "16-previously-on": {"headline": "Ponte al día antes de ver", "subhead": "Un resumen de tus últimos episodios, cuando lo pidas"},
       "17-community": {"headline": "Mira lo que dice la gente", "subhead": "Reseñas, respuestas y reacciones de Trakt en cada título"},
-      "creative": {"headline": "Pregúntale qué ver", "subline": "Ideas de tu propia biblioteca de Plex"}
+      "creative": {"headline": "Mira tu biblioteca de Plex", "subline": "En Apple TV, iPhone y iPad"}
     },
     "fr-FR": {
       "23-film": {"headline": "Doux pour vos yeux le soir", "subhead": "Une lumière chaude pour la soirée, très sombre au coucher", "labels": ["Désactivé", "Soirée", "Coucher"]},
@@ -98,7 +98,7 @@
       "15-what-to-watch": {"headline": "Demande quoi regarder", "subhead": "Dis ce qui te tente, reçois des idées de ta bibliothèque"},
       "16-previously-on": {"headline": "Fais le point avant de regarder", "subhead": "Un résumé de tes derniers épisodes, quand tu le demandes"},
       "17-community": {"headline": "Découvre ce qu'en disent les gens", "subhead": "Critiques, réponses et réactions de Trakt sur chaque titre"},
-      "creative": {"headline": "Demande quoi regarder", "subline": "Des idées de ta propre bibliothèque Plex"}
+      "creative": {"headline": "Ta bibliothèque Plex", "subline": "Sur Apple TV, iPhone et iPad"}
     },
     "it": {
       "23-film": {"headline": "Riposa gli occhi di sera", "subhead": "Una luce calda per la sera, una molto scura per dormire", "labels": ["Disattivato", "Sera", "Ora di dormire"]},
@@ -119,7 +119,7 @@
       "15-what-to-watch": {"headline": "Chiedi cosa guardare", "subhead": "Di' cosa ti va, ricevi consigli dalla tua libreria"},
       "16-previously-on": {"headline": "Fai il punto prima di guardare", "subhead": "Un riepilogo degli ultimi episodi, quando lo chiedi"},
       "17-community": {"headline": "Scopri cosa dicono le persone", "subhead": "Recensioni, risposte e reazioni da Trakt su ogni titolo"},
-      "creative": {"headline": "Chiedi cosa guardare", "subline": "Consigli dalla tua libreria Plex"}
+      "creative": {"headline": "Guarda la tua libreria Plex", "subline": "Su Apple TV, iPhone e iPad"}
     },
     "ja": {
       "23-film": {"headline": "夜は目にやさしく", "subhead": "夜は暖かい光、就寝時はとても暗い光に", "labels": ["オフ", "夜", "就寝"]},
@@ -140,7 +140,7 @@
       "15-what-to-watch": {"headline": "何を観るか聞く", "subhead": "気分を伝えると、自分のライブラリからおすすめ"},
       "16-previously-on": {"headline": "観る前におさらい", "subhead": "頼んだときだけ、直近の数話を振り返ります"},
       "17-community": {"headline": "みんなの声を見る", "subhead": "全作品のTraktのレビュー、返信、リアクション"},
-      "creative": {"headline": "何を観るか聞く", "subline": "自分のPlexライブラリからおすすめ"}
+      "creative": {"headline": "Plexライブラリを観よう", "subline": "Apple TV、iPhone、iPadで"}
     },
     "ko": {
       "23-film": {"headline": "밤에는 눈이 편하게", "subhead": "저녁에는 따뜻한 빛, 취침에는 아주 어두운 빛", "labels": ["끔", "저녁", "취침"]},
@@ -161,7 +161,7 @@
       "15-what-to-watch": {"headline": "뭘 볼지 물어보기", "subhead": "기분을 말하면 내 라이브러리에서 골라 드려요"},
       "16-previously-on": {"headline": "보기 전에 따라잡기", "subhead": "요청하면 최근 에피소드를 요약해 드려요"},
       "17-community": {"headline": "사람들의 의견 보기", "subhead": "모든 작품의 Trakt 리뷰, 답글, 반응"},
-      "creative": {"headline": "뭘 볼지 물어보기", "subline": "내 Plex 라이브러리에서 골라 드려요"}
+      "creative": {"headline": "내 Plex 라이브러리 감상", "subline": "Apple TV, iPhone, iPad에서"}
     },
     "pl": {
       "23-film": {"headline": "Ulga dla oczu wieczorem", "subhead": "Ciepłe światło na wieczór, bardzo ciemne do zasypiania", "labels": ["Wyłączony", "Wieczór", "Pora snu"]},
@@ -182,7 +182,7 @@
       "15-what-to-watch": {"headline": "Zapytaj, co obejrzeć", "subhead": "Powiedz, na co masz ochotę: propozycje z twojej biblioteki"},
       "16-previously-on": {"headline": "Nadrób, zanim włączysz", "subhead": "Streszczenie ostatnich odcinków, gdy o nie poprosisz"},
       "17-community": {"headline": "Zobacz, co mówią widzowie", "subhead": "Recenzje, odpowiedzi i reakcje z Trakt przy każdym tytule"},
-      "creative": {"headline": "Zapytaj, co obejrzeć", "subline": "Propozycje z twojej biblioteki Plex"}
+      "creative": {"headline": "Twoja biblioteka Plex", "subline": "Na Apple TV, iPhonie i iPadzie"}
     },
     "pt-BR": {
       "23-film": {"headline": "Descanse os olhos à noite", "subhead": "Uma luz quente para a noite e outra bem escura para dormir", "labels": ["Desativado", "Noite", "Hora de dormir"]},
@@ -203,7 +203,7 @@
       "15-what-to-watch": {"headline": "Pergunte o que assistir", "subhead": "Diga o que você está a fim e receba dicas da sua biblioteca"},
       "16-previously-on": {"headline": "Fique em dia antes de assistir", "subhead": "Um resumo dos últimos episódios, quando você pedir"},
       "17-community": {"headline": "Veja o que as pessoas dizem", "subhead": "Resenhas, respostas e reações do Trakt em cada título"},
-      "creative": {"headline": "Pergunte o que assistir", "subline": "Sugestões da sua própria biblioteca Plex"}
+      "creative": {"headline": "Assista à sua biblioteca Plex", "subline": "Na Apple TV, no iPhone e no iPad"}
     },
     "zh-Hans": {
       "23-film": {"headline": "夜里更护眼", "subhead": "傍晚用温暖的光，睡前用非常暗的光", "labels": ["关", "傍晚", "睡前"]},
@@ -224,7 +224,7 @@
       "15-what-to-watch": {"headline": "问问该看什么", "subhead": "说说你现在的心情，从你的媒体库里挑出推荐"},
       "16-previously-on": {"headline": "看之前先补补前情", "subhead": "需要时，为你回顾最近几集的剧情"},
       "17-community": {"headline": "看看大家怎么说", "subhead": "每部作品的 Trakt 影评、回复与表态"},
-      "creative": {"headline": "问问该看什么", "subline": "只从你自己的 Plex 媒体库里挑选"}
+      "creative": {"headline": "观看你的 Plex 媒体库", "subline": "在 Apple TV、iPhone 和 iPad 上"}
     },
     "zh-Hant": {
       "23-film": {"headline": "夜裡更護眼", "subhead": "傍晚用溫暖的光，睡前用非常暗的光", "labels": ["關", "傍晚", "睡前"]},
@@ -245,7 +245,7 @@
       "15-what-to-watch": {"headline": "問問該看什麼", "subhead": "說說你現在的心情，從你的媒體庫裡挑出推薦"},
       "16-previously-on": {"headline": "看之前先補補前情", "subhead": "需要時，為你回顧最近幾集的劇情"},
       "17-community": {"headline": "看看大家怎麼說", "subhead": "每部作品的 Trakt 影評、回覆與表態"},
-      "creative": {"headline": "問問該看什麼", "subline": "只從你自己的 Plex 媒體庫裡挑選"}
+      "creative": {"headline": "觀看你的 Plex 媒體庫", "subline": "在 Apple TV、iPhone 和 iPad 上"}
     },
     "sv": {
       "23-film": {"headline": "Skönt för ögonen på kvällen", "subhead": "Ett varmt ljus för kvällen, ett mycket mörkt för läggdags", "labels": ["Av", "Kväll", "Läggdags"]},
@@ -265,7 +265,7 @@
       "15-what-to-watch": {"headline": "Fråga vad du ska titta på", "subhead": "Säg vad du är sugen på, få tips från ditt eget bibliotek"},
       "16-previously-on": {"headline": "Hinn ikapp innan du tittar", "subhead": "En sammanfattning av dina senaste avsnitt, när du ber om det"},
       "17-community": {"headline": "Se vad folk säger", "subhead": "Recensioner, svar och reaktioner från Trakt på varje titel"},
-      "creative": {"headline": "Fråga vad du ska titta på", "subline": "Tips från ditt eget Plex-bibliotek"}
+      "creative": {"headline": "Titta på ditt Plex-bibliotek", "subline": "På Apple TV, iPhone och iPad"}
     },
     "da": {
       "23-film": {"headline": "Skånsomt for øjnene om aftenen", "subhead": "Et varmt lys til aftenen, et meget mørkt til sengetid", "labels": ["Fra", "Aften", "Sengetid"]},
@@ -285,7 +285,7 @@
       "15-what-to-watch": {"headline": "Spørg, hvad du skal se", "subhead": "Sig hvad du har lyst til, få forslag fra dit eget bibliotek"},
       "16-previously-on": {"headline": "Kom ajour, før du ser videre", "subhead": "Et resumé af dine seneste afsnit, når du beder om det"},
       "17-community": {"headline": "Se, hvad folk siger", "subhead": "Anmeldelser, svar og reaktioner fra Trakt på hver titel"},
-      "creative": {"headline": "Spørg, hvad du skal se", "subline": "Forslag fra dit eget Plex-bibliotek"}
+      "creative": {"headline": "Se dit Plex-bibliotek", "subline": "På Apple TV, iPhone og iPad"}
     },
     "no": {
       "23-film": {"headline": "Skånsomt for øynene om kvelden", "subhead": "Et varmt lys for kvelden, et svært mørkt for leggetid", "labels": ["Av", "Kveld", "Leggetid"]},
@@ -305,7 +305,7 @@
       "15-what-to-watch": {"headline": "Spør hva du vil se", "subhead": "Si hva du har lyst på, få forslag fra ditt eget bibliotek"},
       "16-previously-on": {"headline": "Bli oppdatert før du ser videre", "subhead": "Et sammendrag av de siste episodene, når du ber om det"},
       "17-community": {"headline": "Se hva folk sier", "subhead": "Anmeldelser, svar og reaksjoner fra Trakt på hver tittel"},
-      "creative": {"headline": "Spør hva du vil se", "subline": "Tips fra ditt eget Plex-bibliotek"}
+      "creative": {"headline": "Se Plex-biblioteket ditt", "subline": "På Apple TV, iPhone og iPad"}
     },
     "fi": {
       "23-film": {"headline": "Lepoa silmille illalla", "subhead": "Lämmin valo iltaan, hyvin tumma nukkumaan mennessä", "labels": ["Pois", "Ilta", "Nukkumaan"]},
@@ -325,31 +325,31 @@
       "15-what-to-watch": {"headline": "Kysy, mitä katsoa", "subhead": "Kerro mitä tekee mieli, saat ehdotuksia omasta kirjastostasi"},
       "16-previously-on": {"headline": "Kertaa ennen kuin jatkat", "subhead": "Kertaus viimeisimmistä jaksoista, kun pyydät sitä"},
       "17-community": {"headline": "Katso, mitä ihmiset sanovat", "subhead": "Traktin arvostelut, vastaukset ja reaktiot jokaisesta nimikkeestä"},
-      "creative": {"headline": "Kysy, mitä katsoa", "subline": "Ehdotukset omasta Plex-kirjastostasi"}
+      "creative": {"headline": "Katso omaa Plex-kirjastoasi", "subline": "Apple TV:llä, iPhonella ja iPadilla"}
     },
     "ru": {
       "23-film": {"headline": "Глазам легче вечером", "subhead": "Тёплый свет для вечера и очень тёмный перед сном"},
       "18-livetv": {"headline": "Прямой эфир с настоящей программой", "subhead": "Бесплатные каналы Plex, ваш тюнер и ваши собственные списки"},
       "19-fight-card": {"headline": "Весь кард боёв", "subhead": "Все бои, рекорды и сравнение бойцов в день турнира"},
-      "creative": {"headline": "Спроси, что посмотреть", "subline": "Подборка из твоей библиотеки Plex"}
+      "creative": {"headline": "Твоя библиотека Plex", "subline": "На Apple TV, iPhone и iPad"}
     },
     "tr": {
       "23-film": {"headline": "Geceleri gözleriniz dinlensin", "subhead": "Akşam için sıcak bir ışık, uyku için çok karanlık bir ışık"},
       "18-livetv": {"headline": "Gerçek rehberli canlı TV", "subhead": "Plex'in ücretsiz kanalları, tuner'ınız ve kendi listeleriniz"},
       "19-fight-card": {"headline": "Tüm dövüş kartı", "subhead": "Her dövüş, rekor ve dövüş gecesinde yan yana karşılaştırma"},
-      "creative": {"headline": "Ne izlesem diye sor", "subline": "Kendi Plex kütüphanenden öneriler"}
+      "creative": {"headline": "Plex kütüphaneni izle", "subline": "Apple TV, iPhone ve iPad’de"}
     },
     "id": {
       "23-film": {"headline": "Nyaman di mata saat malam", "subhead": "Cahaya hangat untuk malam, sangat gelap untuk tidur"},
       "18-livetv": {"headline": "TV langsung dengan panduan sungguhan", "subhead": "Saluran gratis Plex, tuner Anda, dan daftar saluran Anda sendiri"},
       "19-fight-card": {"headline": "Seluruh kartu pertandingan", "subhead": "Setiap laga, rekor, dan tale of the tape di malam pertarungan"},
-      "creative": {"headline": "Tanya mau nonton apa", "subline": "Saran dari perpustakaan Plex-mu sendiri"}
+      "creative": {"headline": "Perpustakaan Plex-mu", "subline": "Di Apple TV, iPhone, dan iPad"}
     },
     "vi": {
       "23-film": {"headline": "Dịu mắt vào ban đêm", "subhead": "Ánh sáng ấm cho buổi tối, rất tối cho giờ ngủ"},
       "18-livetv": {"headline": "Truyền hình trực tiếp với lịch phát sóng", "subhead": "Kênh miễn phí của Plex, bộ thu của bạn và danh sách kênh của riêng bạn"},
       "19-fight-card": {"headline": "Trọn bảng đấu", "subhead": "Mọi trận, thành tích và bảng so sánh trong đêm thi đấu"},
-      "creative": {"headline": "Hỏi nên xem gì", "subline": "Gợi ý từ chính thư viện Plex của bạn"}
+      "creative": {"headline": "Xem thư viện Plex của bạn", "subline": "Trên Apple TV, iPhone và iPad"}
     }
   }
 }
