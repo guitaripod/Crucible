@@ -57,6 +57,7 @@ import UIKit
 /// - `clicks=back|forward*<count>@<seconds apart>` skips that many times with Settings' distances, as Picture First's taps do, and logs
 ///   how long after the last one the picture ran where they lead. `CRUCIBLE_WALK_MUTE=1` keeps the player quiet meanwhile.
 /// - `afterword=open|close` opens and closes the rating and the comments beside the picture of the player on screen.
+/// - `makesubtitles` asks Crucible Server for the subtitles of what plays, as the menu does (`CRUCIBLE_SUBTITLES` stages the server).
 /// - `turn=landscape|portrait` turns the screen as a hand turning the phone would, where the screen in front allows it.
 ///
 /// A step that cannot run where the walk stands says so in the log instead of doing something else.
@@ -221,6 +222,9 @@ enum PhoneDebugWalk {
         case "point":
             guard let place = step.argument.flatMap(Double.init), let preview = PlayerCoordinator.current?.scrubPreview else { return false }
             return preview.debugPoint(at: place)
+        case "makesubtitles":
+            guard let player = PlayerCoordinator.current else { return false }
+            SubtitleMaking.shared.start(ratingKey: player.request.ratingKey)
         case "close":
             guard let player = PlayerCoordinator.current else { return false }
             player.close()

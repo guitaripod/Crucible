@@ -555,10 +555,12 @@ package struct CompanionClient: Sendable {
         let id: String
     }
 
-    private struct Collected<Result: Decodable>: Decodable {
+    private struct Collected<Result: Decodable & Sendable>: Decodable, Sendable {
         let status: String
         let result: Result?
         let message: String?
+        var revision: Int? = nil
+        var progress: SubtitleStep? = nil
     }
 
     private struct RecapRequest: Encodable {
@@ -756,15 +758,42 @@ package struct CompanionClient: Sendable {
     }
 
     /// Subtitles for `item` in this device's language, made by the server from the video's own subtitles in another
-    /// language or from its speech, written beside the video and chosen for this person; waits up to about seven
-    /// minutes, as a long film takes a few.
-    package func makeSubtitles(item: String) async throws(CompanionError) -> CompanionSubtitles {
-        let language = Bundle.main.preferredLocalizations.first
-        return try await onFirstHost(timeout: 35) { connection throws(CompanionError) in
-            let started: Started = try await connection.send("POST", "subtitles", body: SubtitlesRequest(item: item, language: language), headers: headers)
-            return try await collect(connection, path: "subtitles/\(started.id)", rounds: 16)
+    /// language or from its speech, written beside the video and chosen for this person; waits up to ten minutes, as a
+    /// long film takes a few. `onStep` hears each step as the server reaches it; a server from before 0.19.0 names none.
+    /// The server works on whether or not this device can hear it, so a connection lost on the way (the device slept,
+    /// the Wi-Fi changed) is taken up again instead of failing.
+    package func makeSubtitles(item: String, onStep: @Sendable @MainActor (SubtitleStep) -> Void) async throws(CompanionError) -> CompanionSubtitles {
+        let request = SubtitlesRequest(item: item, language: Bundle.main.preferredLocalizations.first)
+        let started: Started = try await ask("POST", "subtitles", body: request, timeout: 35)
+        let deadline = ContinuousClock.now.advanced(by: .seconds(600))
+        var revision = 0
+        var losses = 0
+        while ContinuousClock.now < deadline, !Task.isCancelled {
+            let collected: Collected<CompanionSubtitles>
+            do throws(CompanionError) {
+                collected = try await ask("GET", "subtitles/\(started.id)?wait=25&after=\(revision)", body: Nothing?.none, timeout: 35)
+            } catch {
+                losses += 1
+                guard error == .unreachable, losses < Self.lossesAllowed else { throw error }
+                try? await Task.sleep(for: .seconds(2))
+                continue
+            }
+            losses = 0
+            switch collected.status {
+            case "ready":
+                if let result = collected.result { return result }
+            case "failed":
+                throw .failed(collected.message ?? "")
+            default:
+                revision = collected.revision ?? revision
+                if let step = collected.progress { await onStep(step) }
+            }
         }
+        throw Self.tookTooLong
     }
+
+    /// How many times in a row the server may not answer before making subtitles is given up.
+    private static let lossesAllowed = 6
 
     /// An answer about `item` from what has been seen up to `playheadMs`.
     package func ask(item: String, playheadMs: Int, finished: [String], question: String) async throws(CompanionError) -> CompanionAnswer {
@@ -931,7 +960,11 @@ package struct CompanionClient: Sendable {
                 continue
             }
         }
-        throw .failed(String(localized: "Crucible Server took too long. Try again in a moment.", comment: "Crucible Server error"))
+        throw Self.tookTooLong
+    }
+
+    private static var tookTooLong: CompanionError {
+        .failed(String(localized: "Crucible Server took too long. Try again in a moment.", comment: "Crucible Server error"))
     }
 }
 

@@ -7,6 +7,12 @@ import MidgarCore
 
 /// What follows once nothing plays next: titles like the one that ended, a card of it to share, and its rating and comments.
 extension PlayerCoordinator {
+    /// The episode about to play as the advance card names it: its code and title.
+    static func indicatorTitle(for offer: UpNextOffer) -> String {
+        let code = Formatters.episodeCode(offer.episode.parentIndex, offer.episode.index)
+        return [code, offer.episode.visibleTitle].compactMap { $0 }.joined(separator: " · ")
+    }
+
     /// Once nothing plays next, titles like the one that ended wait over its last frame. Without any, the last episode of a
     /// show closes the player as it always has, and a movie stays on its last frame.
     func offerWhatsNext(after finish: PlaybackFinish) {

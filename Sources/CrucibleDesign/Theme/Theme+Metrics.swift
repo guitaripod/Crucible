@@ -3,7 +3,7 @@ import UIKit
 extension Theme {
     /// Resolves a token to its phone or Apple TV value. Every platform-specific metric in the design
     /// system funnels through here, so the rest of the module never branches on the platform.
-    private static func metric<Value>(phone: Value, tv: Value) -> Value {
+    package static func metric<Value>(phone: Value, tv: Value) -> Value {
         #if os(tvOS)
         return tv
         #else

@@ -116,8 +116,12 @@ extension PlayerScreen {
             run.unattendedEpisodes = count
             run.viewerActedThisEpisode = false
         }
+        #if DEBUG
+        if environment["CRUCIBLE_SUBTITLES"] != nil, case .plex(_, let item, _) = source {
+            Task { SubtitleMaking.shared.start(ratingKey: item.id) }
+        }
+        #endif
     }
-
 
     func showPreroll() {
         let headline = prerollHeadline

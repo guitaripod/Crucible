@@ -15,7 +15,8 @@ import UIKit
 /// episode Up Next holds; `corner=<0|1|2>` sets when that happens by itself (`CornerPlayback`).
 /// `clicks=back|forward*<count>@<seconds apart>` clicks a side that many times and logs where the playhead stood once the picture
 /// ran on, where the clicks should have put it, and how long after the last one that was. `subtitle=<stream id>|off` picks a
-/// subtitle, which the server remembers for the title. A step that cannot run where the walk stands says so in the log.
+/// subtitle, which the server remembers for the title, and `makesubtitles` asks Crucible Server for them as the menu does
+/// (`CRUCIBLE_SUBTITLES` stages the server). A step that cannot run where the walk stands says so in the log.
 @MainActor
 enum TVDebugWalk {
     /// `CRUCIBLE_WALK_MUTE=1` keeps a walk quiet, for a television in a room where someone sleeps.
@@ -55,6 +56,10 @@ enum TVDebugWalk {
         case "next":
             guard let player = TVPlayerCoordinator.current, let offer = player.upNextOffer else { return false }
             player.advance(to: offer)
+            return true
+        case "makesubtitles":
+            guard let player = TVPlayerCoordinator.current else { return false }
+            SubtitleMaking.shared.start(ratingKey: player.request.ratingKey)
             return true
         case "close":
             Task { await TVPlayerCoordinator.endActive() }

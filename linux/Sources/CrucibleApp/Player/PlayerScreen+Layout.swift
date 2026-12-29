@@ -11,7 +11,7 @@ import Kiln
 extension PlayerScreen {
     func layoutPlayer() {
         let metrics = Theme.current.metrics
-        for overlay in [skip, card, infoPanel, toast] as [View?] { overlay?.alpha = isMini ? 0 : 1 }
+        for overlay in [skip, card, infoPanel, toast, subtitleCard] as [View?] { overlay?.alpha = isMini ? 0 : 1 }
         transport.alpha = isMini ? 0 : chrome.value
         afterword.button.alpha = isMini ? 0 : 1
         if isMini {
@@ -48,6 +48,7 @@ extension PlayerScreen {
             infoPanel.frame = Rect(x: transport.frame.x, y: transport.frame.y - panelHeight - metrics.tv(24), width: width, height: panelHeight)
         }
         layoutToast()
+        layoutSubtitleCard()
         placeSubtitles()
         layoutPictureFirst()
         let above = infoPanel?.frame.y ?? transport.frame.y

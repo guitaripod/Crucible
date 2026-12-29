@@ -117,40 +117,6 @@ extension TVPlayerCoordinator {
         refreshTrackMenus()
     }
 
-    /// Make Subtitles in the TV's language from the paired Crucible Server, or "Making…" while it works.
-    private func makeSubtitlesAction() -> UIAction {
-        let ratingKey = request.ratingKey
-        guard !SubtitleMaking.shared.isMaking(ratingKey) else {
-            return UIAction(title: SubtitleMakingCopy.making, image: UIImage(systemName: "hourglass"), attributes: .disabled) { _ in }
-        }
-        return UIAction(title: SubtitleMakingCopy.offer, subtitle: SubtitleMakingCopy.offerDetail, image: UIImage(systemName: "captions.bubble.fill")) { [weak self] _ in
-            self?.makeSubtitles(ratingKey: ratingKey)
-        }
-    }
-
-    /// Asks Crucible Server for the subtitles and turns them on once Plex lists them; a failure says why.
-    private func makeSubtitles(ratingKey: String) {
-        Task { [weak self] in
-            do throws(CompanionError) {
-                let made = try await SubtitleMaking.shared.make(ratingKey: ratingKey)
-                guard let self, self.request.ratingKey == ratingKey, let session = self.session else { return }
-                if let id = made.streamId {
-                    self.selectStreams(subtitleId: id, audioId: session.selectedAudioStreamId)
-                }
-            } catch {
-                self?.showSubtitleFailure(SubtitleMakingCopy.failure(error))
-            }
-            self?.refreshTrackMenus()
-        }
-        refreshTrackMenus()
-    }
-
-    private func showSubtitleFailure(_ message: String) {
-        let alert = UIAlertController(title: SubtitleMakingCopy.failedTitle, message: message, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .default))
-        topmost(from: rootPresenter ?? playerVC).present(alert, animated: true)
-    }
-
     private func menu(
         title: String,
         symbol: String,

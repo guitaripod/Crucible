@@ -13,6 +13,7 @@ extension PlayerScreen {
         if run.beganWindowed == nil { run.beganWindowed = !window.isFullscreen }
         sleepTimer = run.sleepTimer
         applyTestPresets()
+        followSubtitleMaking()
         do {
             let player = try takeWarmPlayer() ?? VideoPlayer(gpu: window.gpu, loop: loop)
             let view = VideoView(player: player)

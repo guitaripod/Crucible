@@ -142,6 +142,8 @@ final class PlayerScreen: View {
     /// The sync, framing and taste set for this title (`PlayerTweaks`).
     var tweaks = PlayerTweaks()
     var toast: PlayerToast?
+    var subtitleWatch: SubtitleMakingWatch?
+    var subtitleCard: SubtitleMakingCard?
     /// A subtitle shown on its own for a while: while the sound is muted, or until the stretch a skip back replays has
     /// played again (`until`, on the title's timeline).
     var borrowedSubtitle: Int?

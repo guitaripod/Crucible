@@ -134,7 +134,7 @@ extension TVPlayerCoordinator: UIGestureRecognizerDelegate {
     }
 
     /// Whether focus is on one of the transport bar's buttons or in one of its menus rather than on the picture.
-    private var isFocusOnPlayerControl: Bool {
+    var isFocusOnPlayerControl: Bool {
         let focused = UIFocusSystem.focusSystem(for: playerVC.view)?.focusedItem
         return focused is UIControl || focused is UICollectionViewCell
     }

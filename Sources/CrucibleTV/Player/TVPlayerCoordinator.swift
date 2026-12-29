@@ -153,6 +153,10 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
     var jumpStills: ServerScrubStills?
     var jumpPreviewTask: Task<Void, Never>?
     var pictureFirst: TVPictureFirst?
+    var subtitleWatch: SubtitleMakingWatch?
+    var subtitleCard: SubtitleMakingCard?
+    /// The step the Subtitles menu names, so it is rebuilt when that changes and not for every percent.
+    var subtitleMenuStep: SubtitleStep.Stage?
 
     private init(api: APIClient, request: PlaybackRequest, openTitle: (@MainActor (DetailRoute, UIViewController) -> Void)?) {
         self.api = api
@@ -375,6 +379,7 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
         observeEvents(of: session)
         session.describesDisplay = { [weak self] in self?.displayNote }
         refreshTrackMenus()
+        followSubtitleMaking()
         prepareUpNext(for: session)
     }
 
@@ -574,6 +579,7 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
         postPlayTask = nil
         postPlay = nil
         dropAfterword()
+        dropSubtitleCard()
         clearContextualActions()
         playerVC.transportBarCustomMenuItems = []
         infoItems = []
@@ -820,6 +826,7 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
         lifecycleObservers.forEach { NotificationCenter.default.removeObserver($0) }
         lifecycleObservers.removeAll()
         eyeComfortWatch = nil
+        subtitleWatch = nil
     }
 
     func playerViewControllerShouldDismiss(_ playerViewController: AVPlayerViewController) -> Bool {

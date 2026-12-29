@@ -5,33 +5,70 @@ import Kiln
 import MidgarCore
 
 extension PlayerScreen {
-    /// Make Subtitles in the app's language from the paired Crucible Server, or "Making…" while it works; nil when no
+    /// The Plex title on screen; nil for a file, a channel or a web video, which Crucible Server cannot write beside.
+    private var subtitleRatingKey: String? {
+        guard case .plex(_, let item, _) = source else { return nil }
+        return item.id
+    }
+
+    /// Make Subtitles in the app's language from the paired Crucible Server, or what it is doing while it works; nil when no
     /// server is paired or what plays is not a Plex item.
     func makeSubtitlesEntry() -> ContextMenuView.Entry? {
-        guard SubtitleMaking.shared.canOffer, case .plex(_, let item, _) = source else { return nil }
-        let ratingKey = item.id
-        if SubtitleMaking.shared.isMaking(ratingKey) {
-            return .action(ContextMenuView.Action(SubtitleMakingCopy.making, isEnabled: false) {})
+        guard SubtitleMaking.shared.canOffer, let ratingKey = subtitleRatingKey else { return nil }
+        if let step = SubtitleMaking.shared.step(of: ratingKey) {
+            return .action(ContextMenuView.Action(SubtitleMakingCopy.making, detail: SubtitleMakingCopy.menuDetail(step), isEnabled: false) {})
         }
-        return .action(ContextMenuView.Action(SubtitleMakingCopy.offer, detail: SubtitleMakingCopy.offerDetail, symbol: "captions.bubble") { [weak self] in
-            self?.makeSubtitles(ratingKey: ratingKey)
+        return .action(ContextMenuView.Action(SubtitleMakingCopy.offer, detail: SubtitleMakingCopy.offerDetail, symbol: "captions.bubble") {
+            SubtitleMaking.shared.start(ratingKey: ratingKey)
         })
     }
 
-    /// Asks Crucible Server for the subtitles and turns them on once Plex lists them: a file playing directly takes the
-    /// new track beside it, a converted stream is asked for again with it. A failure says why.
-    private func makeSubtitles(ratingKey: String) {
-        say(SubtitleMakingCopy.making, symbol: "captions.bubble")
-        Task { [weak self] in
-            do throws(CompanionError) {
-                let made = try await SubtitleMaking.shared.make(ratingKey: ratingKey)
-                guard let self, case .plex(let api, let item, _) = self.source, item.id == ratingKey, let id = made.streamId else { return }
-                await self.adopt(subtitle: id, ratingKey: ratingKey, api: api)
-                self.say(SubtitleMakingCopy.ready, symbol: "captions.bubble")
-            } catch {
-                self?.say("\(SubtitleMakingCopy.failedTitle): \(SubtitleMakingCopy.failure(error))")
+    /// Shows how the making of this title's subtitles goes, whichever player asked for them, and turns them on once Plex
+    /// lists them: a file playing directly takes the new track beside it, a converted stream is asked for again with it.
+    func followSubtitleMaking() {
+        guard subtitleRatingKey != nil else { return }
+        let watch = SubtitleMakingWatch(
+            ratingKey: { [weak self] in self?.subtitleRatingKey },
+            onChange: { [weak self] change in self?.subtitlesChanged(change) }
+        )
+        subtitleWatch = watch
+        watch.titleChanged()
+    }
+
+    private func subtitlesChanged(_ change: SubtitleMakingWatch.Change) {
+        guard !closed else { return }
+        switch change {
+        case .show(let status): showSubtitleStatus(status)
+        case .turnOn(let id):
+            guard case .plex(let api, let item, _) = source else { return }
+            Task { [weak self] in
+                await self?.adopt(subtitle: id, ratingKey: item.id, api: api)
+                guard let self, !closed else { return }
+                showSubtitleStatus(.ready)
             }
+        case .clear: subtitleCard?.dismiss()
         }
+    }
+
+    private func showSubtitleStatus(_ status: SubtitleMakingStatus) {
+        let card = subtitleCard ?? {
+            let view = SubtitleMakingCard()
+            addSubview(view)
+            subtitleCard = view
+            return view
+        }()
+        layoutSubtitleCard()
+        card.show(status)
+    }
+
+    func layoutSubtitleCard() {
+        guard let subtitleCard else { return }
+        let metrics = Theme.current.metrics
+        let stage = pictureStage.isEmpty ? bounds : pictureStage
+        let margin = metrics.tv(48)
+        let width = max(min(stage.width - margin * 2, metrics.tv(800)), 1)
+        subtitleCard.frame = Rect(x: stage.maxX - margin - width, y: stage.minY + margin, width: width, height: metrics.tv(260))
+        subtitleCard.alpha = isMini ? 0 : 1
     }
 
     /// Puts the server's new subtitle `id` in the stream's list when the file plays directly, then chooses it.

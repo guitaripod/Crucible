@@ -57,6 +57,7 @@ final class PlayerCoordinator: NSObject {
     private var lastOfflineWrite: Double = 0
     var moreButton: PlayerMoreButton?
     var eyeComfortWatch: EyeComfortWatch?
+    var subtitleMaking = SubtitleMakingViews()
     var floatingSkip: SkipPillView?
     var deck: PlayerDeck?
     var surface: PictureFirstSurface?
@@ -311,6 +312,7 @@ final class PlayerCoordinator: NSObject {
     }
 
     private func observeEvents() {
+        followSubtitleMaking()
         eventsTask?.cancel()
         let events = session.events
         eventsTask = Task { [weak self] in
@@ -826,12 +828,6 @@ final class PlayerCoordinator: NSObject {
         advanceIndicator = indicator
         indicator.show(in: host, title: title)
         return indicator
-    }
-
-    /// The episode about to play as the advance card names it: its code and title.
-    private static func indicatorTitle(for offer: UpNextOffer) -> String {
-        let code = Formatters.episodeCode(offer.episode.parentIndex, offer.episode.index)
-        return [code, offer.episode.visibleTitle].compactMap { $0 }.joined(separator: " · ")
     }
 
     /// Gives up on an advance that never reached the screen. The item before has already stopped, so all that is left on screen
