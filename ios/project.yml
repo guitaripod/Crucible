@@ -23,7 +23,7 @@ packages:
     from: 7.0.0
   MidgarKit:
     url: https://github.com/guitaripod/MidgarKit.git
-    exactVersion: 4.35.0
+    exactVersion: 4.37.0
 targets:
   CrucibleApp:
     type: application
@@ -39,6 +39,10 @@ targets:
       - path: Resources/PrivacyInfo.xcprivacy
         buildPhase: resources
       - path: Resources/InfoPlist.xcstrings
+        buildPhase: resources
+      - path: Resources/SidebarIcon.webp
+        buildPhase: resources
+      - path: Resources/SidebarIconTurn.webp
         buildPhase: resources
       - path: ../Localization/Localizable.xcstrings
         buildPhase: resources
