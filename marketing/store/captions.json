@@ -17,7 +17,7 @@
     {"screen": "09b-skip-recap", "state": "outer-landscape", "from": "outer-portrait", "cut": 0.2, "headline": "Skip the recap", "subhead": "Skip Intro, Recap and Preview from your files' own chapters"},
     {"screen": "16-previously-on", "state": "outer-portrait", "cut": 0.1, "headline": "Catch up before you play", "subhead": "A recap of your last episodes, when you ask"},
     {"screen": "17-community", "state": "inner-portrait"},
-    {"screen": "03-detail", "state": "inner-landscape", "cut": 0.18},
+    {"screen": "03-detail", "state": "inner-landscape", "cut": 0.18, "headline": "Everything about a title", "subhead": "Trakt and IMDb scores, audio and subtitles, cast and crew"},
     {"screen": "05b-search-request", "state": "inner-portrait", "cut": 0.18},
     {"screen": "06-downloads", "state": "outer-portrait"},
     {"screen": "22-eye-comfort", "caption": "23-film", "state": "inner-landscape"},
