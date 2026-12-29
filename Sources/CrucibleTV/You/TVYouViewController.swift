@@ -36,6 +36,7 @@ final class TVYouViewController: TVSettingsScaffold {
         static let diagnostics = "you.diagnostics"
         static let moreApps = "you.moreApps"
         static let bugBoard = "you.bugBoard"
+        static let rate = "you.rate"
         static let about = "you.about"
         static let signOut = "you.signOut"
         static let leaveDemo = "you.leaveDemo"
@@ -143,6 +144,7 @@ final class TVYouViewController: TVSettingsScaffold {
         case RowID.diagnostics: push(TVScreens.settings(env, page: .diagnostics))
         case RowID.moreApps: _ = Midgar.present(from: self, config: MidgarConfig(placement: "settings", account: MidgarAccount.client))
         case RowID.bugBoard: BugBoardDoor.current?.open(self)
+        case RowID.rate: push(TVShareViewController.rating())
         case RowID.about: push(TVScreens.settings(env, page: .about))
         case RowID.signOut: confirmSignOut()
         case RowID.leaveDemo: confirmLeaveDemo()
@@ -267,6 +269,7 @@ final class TVYouViewController: TVSettingsScaffold {
             TVRowItem(id: RowID.seerr, title: SeerrCopy.name, subtitle: SeerrCopy.tagline, value: SeerrAccount.shared.connection?.displayName ?? String(localized: "Off", comment: "Integrations summary when nothing is connected"), symbol: SettingsCatalog.symbol(.seerr), brand: .seerr, accessory: .chevron),
             TVRowItem(id: RowID.privacy, title: SettingsCategory.privacy.title(on: .tv), value: SettingsCatalog.summary(of: .privacy, on: .tv), symbol: SettingsCategory.privacy.symbol, accessory: .chevron),
             TVRowItem(id: RowID.diagnostics, title: String(localized: "Diagnostics"), symbol: "doc.text.magnifyingglass", accessory: .chevron),
+            TVRowItem(id: RowID.rate, title: SettingsCatalog.title(SettingsDestination.rateApp), symbol: SettingsCatalog.symbol(SettingsDestination.rateApp), accessory: .chevron),
             TVRowItem(id: RowID.about, title: String(localized: "About Crucible"), value: AppInfo.versionSummary, symbol: "info.circle", accessory: .chevron),
             signOutRow(inDemo: inDemo),
         ]

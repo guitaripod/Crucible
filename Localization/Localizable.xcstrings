@@ -175779,6 +175779,101 @@
         }
       }
     },
+    "Point your phone’s camera at the code to rate Crucible or write a review." : {
+      "comment" : "Text on the Apple TV screen with a QR code that opens the App Store's Write a Review page for Crucible on a phone",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ret telefonens kamera mod koden for at bedømme Crucible eller skrive en anmeldelse."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Richte die Kamera deines Telefons auf den Code, um Crucible zu bewerten oder eine Rezension zu schreiben."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apunta con la cámara del teléfono al código para valorar Crucible o escribir una reseña."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Osoita puhelimen kameralla koodia, niin voit arvioida Cruciblen tai kirjoittaa arvostelun."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pointez l’appareil photo de votre téléphone vers le code pour noter Crucible ou rédiger un avis."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beindu myndavél símans að kóðanum til að gefa Crucible einkunn eða skrifa umsögn."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inquadra il codice con la fotocamera del telefono per valutare Crucible o scrivere una recensione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スマートフォンのカメラをコードに向けると、Crucible の評価やレビューの投稿ができます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "휴대폰 카메라로 코드를 비추면 Crucible을 평가하거나 리뷰를 쓸 수 있어요."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rett telefonkameraet mot koden for å vurdere Crucible eller skrive en anmeldelse."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skieruj aparat telefonu na kod, aby ocenić Crucible lub napisać recenzję."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aponte a câmera do celular para o código para avaliar o Crucible ou escrever uma avaliação."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rikta telefonens kamera mot koden för att betygsätta Crucible eller skriva en recension."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将手机相机对准二维码，即可为 Crucible 评分或撰写评论。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將手機相機對準 QR 碼，即可為 Crucible 評分或撰寫評論。"
+          }
+        }
+      }
+    },
     "Political Attack" : {
       "comment" : "Reason for reporting a Trakt comment",
       "localizations" : {

@@ -25,6 +25,19 @@ final class SettingsTests: TVTestCase {
         (element.value as? String) ?? ""
     }
 
+    func testRatingOpensACodeForThePhone() {
+        let app = TVTest.launch()
+        YouNavigation.openYouTab(app)
+        YouNavigation.openRow(app, "you.rate")
+        let code = AppNavigation.element(app, "share.code")
+        XCTAssertTrue(code.waitForExistence(timeout: 15), "the code screen never opened")
+        XCTAssertEqual(value(of: code), "https://apps.apple.com/app/id6822066419?action=write-review")
+        TVTest.settle()
+        TVTest.capture("rate-code", in: self)
+        TVTest.remote.press(.menu)
+        XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "you.rate"))
+    }
+
     func testPlaybackSelectionListAndToggle() {
         let app = TVTest.launch()
         YouNavigation.openYouTab(app)

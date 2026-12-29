@@ -310,7 +310,7 @@ package enum SettingsCatalog {
             Spec(item: .action(.shareLogs), category: .help, section: nil, platforms: phone),
             Spec(item: .destination(.diagnostics), category: .help, section: nil, platforms: [.tv, .linux]),
             Spec(item: .destination(.sourceCode), category: .help, section: nil, platforms: phone),
-            Spec(item: .destination(.rateApp), category: .help, section: nil, platforms: phone),
+            Spec(item: .destination(.rateApp), category: .help, section: nil, platforms: both),
             Spec(item: .destination(.about), category: .help, section: nil, platforms: all),
         ]
     }

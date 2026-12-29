@@ -198,9 +198,9 @@ struct SettingsCatalogTests {
         #expect(!tv.contains { $0.item == .preference(.cellularQuality) })
     }
 
-    @Test func theRateRowIsOnlyOnThePhoneUnderHelpAndSearchFindsIt() {
+    @Test func theRateRowIsUnderHelpOnThePhoneAndTheTVAndSearchFindsIt() {
         #expect(SettingsCatalog.entries(on: .phone).contains { $0.item == .destination(.rateApp) && $0.category == .help })
-        #expect(!SettingsCatalog.entries(on: .tv).contains { $0.item == .destination(.rateApp) })
+        #expect(SettingsCatalog.entries(on: .tv).contains { $0.item == .destination(.rateApp) && $0.category == .help })
         #expect(!SettingsCatalog.entries(on: .linux).contains { $0.item == .destination(.rateApp) })
         #expect(SettingsCatalog.search("rate", on: .phone).first?.item == .destination(.rateApp))
         #expect(SettingsCatalog.search("app store", on: .phone).contains { $0.item == .destination(.rateApp) })

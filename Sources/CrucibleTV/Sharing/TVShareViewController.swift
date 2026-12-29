@@ -1,6 +1,7 @@
 import CrucibleCore
 import CrucibleDesign
 import MidgarCore
+import MidgarUI
 import UIKit
 
 /// The code a phone scans to open a title's or a list's page on the web, from where it can be sent to anyone, with the
@@ -8,7 +9,9 @@ import UIKit
 final class TVShareViewController: UIViewController {
     private static let codeSide: CGFloat = 480
 
+    private let heading: String?
     private let name: String
+    private let instruction: String
     private let link: @MainActor () async throws -> URL
     private let codeView = UIImageView()
     private let codeCard = UIView()
@@ -22,8 +25,13 @@ final class TVShareViewController: UIViewController {
         TVNavigation.pop(from: self)
     }
 
-    init(name: String, link: @escaping @MainActor () async throws -> URL) {
+    init(
+        heading: String? = SharingCopy.scan, name: String, instruction: String = SharingCopy.scanText,
+        link: @escaping @MainActor () async throws -> URL
+    ) {
+        self.heading = heading
         self.name = name
+        self.instruction = instruction
         self.link = link
         super.init(nibName: nil, bundle: nil)
     }
@@ -33,6 +41,14 @@ final class TVShareViewController: UIViewController {
 
     deinit {
         making?.cancel()
+    }
+
+    /// The code that opens the App Store's Write a Review page on a phone: tvOS has no rating prompt and no such page of its own.
+    static func rating() -> TVShareViewController {
+        let page = MidgarSettingsRow.writeReviewURL(appStoreID: AppInfo.appStoreID)
+        return TVShareViewController(
+            heading: nil, name: SettingsCatalog.title(SettingsDestination.rateApp), instruction: SharingCopy.scanToRate, link: { page }
+        )
     }
 
     override var preferredFocusEnvironments: [UIFocusEnvironment] {
@@ -62,7 +78,7 @@ final class TVShareViewController: UIViewController {
         codeView.layer.magnificationFilter = .nearest
         codeView.contentMode = .scaleAspectFit
         codeView.isAccessibilityElement = true
-        codeView.accessibilityLabel = SharingCopy.scanText
+        codeView.accessibilityLabel = instruction
         codeView.accessibilityIdentifier = "share.code"
         spinner.hidesWhenStopped = true
         spinner.color = Theme.Color.labelSecondary
@@ -84,10 +100,11 @@ final class TVShareViewController: UIViewController {
     }
 
     private func makeText() -> UIView {
-        let heading = UILabel()
-        heading.font = Theme.Font.headline
-        heading.textColor = Theme.Color.accent
-        heading.text = SharingCopy.scan
+        let headingLabel = UILabel()
+        headingLabel.font = Theme.Font.headline
+        headingLabel.textColor = Theme.Color.accent
+        headingLabel.text = heading
+        headingLabel.isHidden = heading == nil
         let title = UILabel()
         title.font = Theme.Font.title1
         title.textColor = Theme.Color.label
@@ -106,7 +123,7 @@ final class TVShareViewController: UIViewController {
         addressLabel.accessibilityIdentifier = "share.address"
         let buttons = UIStackView(arrangedSubviews: [retryButton, doneButton])
         buttons.spacing = Theme.Space.m
-        let text = UIStackView(arrangedSubviews: [heading, title, textLabel, addressLabel, buttons])
+        let text = UIStackView(arrangedSubviews: [headingLabel, title, textLabel, addressLabel, buttons])
         text.axis = .vertical
         text.alignment = .leading
         text.spacing = Theme.Space.m
@@ -140,7 +157,7 @@ final class TVShareViewController: UIViewController {
         codeCard.backgroundColor = .white
         codeView.image = TVQRCode.image(for: url.absoluteString, side: Self.codeSide, scale: traitCollection.displayScale)
         codeView.accessibilityValue = url.absoluteString
-        textLabel.text = SharingCopy.scanText
+        textLabel.text = instruction
         addressLabel.text = SharedLink(url: url)?.typedAddress
         addressLabel.isHidden = addressLabel.text == nil
     }

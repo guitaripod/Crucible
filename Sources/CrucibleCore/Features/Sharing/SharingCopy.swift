@@ -11,6 +11,10 @@ package enum SharingCopy {
         localized: "Point your phone’s camera at the code to open the page, then send it to anyone.",
         comment: "Text on the Apple TV screen with a QR code that opens the web page of a title or a list of titles on a phone"
     )
+    package static let scanToRate = String(
+        localized: "Point your phone’s camera at the code to rate Crucible or write a review.",
+        comment: "Text on the Apple TV screen with a QR code that opens the App Store's Write a Review page for Crucible on a phone"
+    )
     package static let unidentified = String(
         localized: "This title isn’t matched to a known movie or show, so it has no page to share.",
         comment: "Shown when a title on the server has no known id and cannot be shared as a link"

@@ -137,7 +137,8 @@ final class TVSettingsSearchViewController: TVSettingsScaffold {
         case .bugBoard:
             BugBoardDoor.current?.open(self)
             return
-        case .manageStorage, .notificationPermission, .sourceCode, .rateApp: return
+        case .rateApp: screen = TVShareViewController.rating()
+        case .manageStorage, .notificationPermission, .sourceCode: return
         }
         TVNavigation.push(screen, from: self)
     }
