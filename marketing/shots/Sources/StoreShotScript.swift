@@ -1,6 +1,8 @@
+import AVKit
 import UIKit
 @testable import Crucible
 @testable import CrucibleCore
+import CrucibleDesign
 @testable import CrucibleStats
 
 /// The screens the store images are made from and nothing else, in one launch: Home, a library, a title and its Trakt
@@ -49,7 +51,63 @@ enum StoreShotScript {
         await statistics(tabBar: tabBar, api: api)
         await ShotScript.playRecap(api: api, tabBar: tabBar)
         await liveTV(tabBar: tabBar, api: api)
+        await eyeComfort(api: api, tabBar: tabBar)
         await ShotHarness.capture("done")
+    }
+
+    /// Only Eye Comfort, for adding its two lights to a set without the whole store run (SHOT_SCRIPT=eyecomfort).
+    static func runEyeComfort() async {
+        guard let tabBar = await ShotHarness.waitForTabBar() else { return }
+        let api = APIClient(baseURL: ServerBootstrap.connection()!.serverURI, token: "mock-token")
+        await ShotHarness.settle(3)
+        await eyeComfort(api: api, tabBar: tabBar)
+        await ShotHarness.capture("done")
+    }
+
+    /// Eye Comfort's page in both lights, then one still moment of a film without a light, in Evening and in Bedtime. The film
+    /// fills the screen in landscape with nothing over it, so its three pictures hold no words and serve every language.
+    private static func eyeComfort(api: APIClient, tabBar: TabBarController) async {
+        tabBar.presentedViewController?.dismiss(animated: false)
+        await ShotHarness.settle(1)
+        EyeComfort.forget()
+        tabBar.select(.you)
+        await ShotHarness.settle(1.5)
+        let you = ShotScript.navigation(tabBar)
+        you?.popToRootViewController(animated: false)
+        you?.pushViewController(EyeComfortViewController(), animated: false)
+        for (level, name) in [(EyeComfort.Level.evening, "22-eye-comfort"), (.bedtime, "22b-eye-comfort-bedtime")] {
+            EyeComfort.set(level)
+            await ShotHarness.settle(2)
+            await ShotHarness.capture(name)
+        }
+        you?.popToRootViewController(animated: false)
+        await filmInBothLights(api: api, tabBar: tabBar)
+        EyeComfort.forget()
+    }
+
+    private static func filmInBothLights(api: APIClient, tabBar: TabBarController) async {
+        EyeComfort.set(.off)
+        guard let item = try? await api.requestContainer(.metadata(ratingKey: "1001")).Metadata?.first else { return }
+        let coordinator = Theme.quickPlay(api: api, item: item, from: tabBar)
+        await ShotHarness.settle(6)
+        DemoShotScript.rotate(to: .landscapeRight)
+        await ShotHarness.settle(3)
+        if let player = tabBar.presentedViewController as? AVPlayerViewController {
+            player.videoGravity = .resizeAspectFill
+            await player.player?.seek(to: CMTime(seconds: 30, preferredTimescale: 600))
+            await ShotHarness.settle(4)
+            player.player?.pause()
+            player.showsPlaybackControls = false
+            for (level, name) in [(EyeComfort.Level.off, "23-film"), (.evening, "23b-film-evening"), (.bedtime, "23c-film-bedtime")] {
+                EyeComfort.set(level)
+                await ShotHarness.settle(1.5)
+                await ShotHarness.capture(name)
+            }
+        }
+        DemoShotScript.rotate(to: .portrait)
+        tabBar.presentedViewController?.dismiss(animated: false)
+        await ShotHarness.settle(1)
+        withExtendedLifetime(coordinator) {}
     }
 
     /// Only the screens 2.22.0 brings, a search in the viewer's own words and a show with Spoilers & Scores on, for adding

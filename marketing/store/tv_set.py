@@ -18,7 +18,7 @@ from PIL import Image
 
 PANELS = [
     ("DemoTests.testEnteringShowsTheIntroThenAPopulatedHome", "04-home"),
-    ("FightCardTests.testTheCardSitsUnderTheButtonsAndABoutOpensItsTaleOfTheTape", "01-main-event"),
+    ("EyeComfortTests.testPicturesOfBothLightsOverAFilm", "evening"),
     ("DemoTests.testLiveTVShowsTheDemoGuide", "11-live-tv"),
     ("DemoTests.testWhatToWatchAnswersItsExamplesFromPreparedPicks", "watch-picks"),
     ("DemoTests.testAShowStartedInTheDemoWritesItsPreparedRecap", "recap"),

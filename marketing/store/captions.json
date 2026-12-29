@@ -2,7 +2,7 @@
   "iphone": [
     {"screen": "15-what-to-watch", "headline": "Ask what to watch", "subhead": "Say what you feel like, get picks from your own library"},
     {"screen": "04c-essentials-offer", "headline": "Skip the filler", "subhead": "Essentials hides the anime-only episodes of long shows"},
-    {"screen": "19-fight-card", "headline": "The whole fight card", "subhead": "Every bout, record and tale of the tape on fight night"},
+    {"screen": "23-film", "headline": "Easy on your eyes at night", "subhead": "A warm light for the evening, a very dark one for bed", "stack": ["23-film", "23b-film-evening", "23c-film-bedtime"], "stack_width": 1190, "stack_gap": 36, "labels": ["Off", "Evening", "Bedtime"], "wordless": true},
     {"screen": "18-livetv", "headline": "Live TV with a real guide", "subhead": "Plex's free channels, your tuner and your own playlists"},
     {"screen": "09c-scrub-preview", "headline": "Scrub with a preview", "subhead": "The moment under your finger, with Skip Intro and Skip Recap", "stack": ["09c-scrub-preview", "09b-skip-recap"]},
     {"screen": "17-community", "headline": "See what people say", "subhead": "Reviews, replies and reactions from Trakt on every title"},
@@ -20,7 +20,7 @@
     {"screen": "03-detail", "state": "inner-landscape", "cut": 0.18},
     {"screen": "05b-search-request", "state": "inner-portrait", "cut": 0.18},
     {"screen": "06-downloads", "state": "outer-portrait"},
-    {"screen": "02b-library-settled", "state": "inner-portrait"},
+    {"screen": "22-eye-comfort", "caption": "23-film", "state": "inner-landscape"},
     {"screen": "07-stats", "state": "outer-portrait"}
   ],
   "ipad": [
@@ -28,7 +28,7 @@
     {"screen": "09-what-to-watch", "headline": "Ask what to watch", "subhead": "Say what you feel like, get picks from your own library"},
     {"screen": "11-livetv", "headline": "Live TV with a real guide", "subhead": "Plex's free channels, your tuner and your own playlists"},
     {"screen": "04c-essentials", "headline": "Skip the filler", "subhead": "Essentials hides the anime-only episodes of long shows"},
-    {"screen": "02-library", "headline": "Your whole library at a glance", "subhead": "Poster grids that grow with your window"},
+    {"screen": "12-eye-comfort", "headline": "Easy on your eyes at night", "subhead": "A warm light for the evening, a very dark one for bed"},
     {"screen": "03-detail", "headline": "Everything about a title", "subhead": "Trakt and IMDb scores, audio and subtitles, cast and crew"},
     {"screen": "10-community", "headline": "See what people say", "subhead": "Reviews, replies and reactions from Trakt on every title"},
     {"screen": "05-player", "headline": "Skip the intro", "subhead": "The system player, Picture in Picture and keyboard shortcuts"},
@@ -38,6 +38,7 @@
   "creative": {"headline": "Ask what to watch", "subline": "Picks from your own Plex library"},
   "l10n": {
     "de-DE": {
+      "23-film": {"headline": "Schont deine Augen am Abend", "subhead": "Warmes Licht für den Abend, sehr dunkles zum Einschlafen", "labels": ["Aus", "Abend", "Schlafenszeit"]},
       "18-livetv": {"headline": "Live-TV mit echtem Programm", "subhead": "Kostenlose Plex-Kanäle, dein Tuner und deine eigenen Kanallisten"},
       "19-fight-card": {"headline": "Die ganze Kampfkarte", "subhead": "Jeder Kampf, jede Bilanz und jeder Vergleich am Kampfabend"},
       "04c-essentials-offer": {"headline": "Füllfolgen überspringen", "subhead": "Essentials blendet die reinen Anime-Folgen langer Serien aus"},
@@ -58,6 +59,7 @@
       "creative": {"headline": "Frag, was du schauen willst", "subline": "Tipps aus deiner eigenen Plex-Bibliothek"}
     },
     "es-ES": {
+      "23-film": {"headline": "Descansa la vista de noche", "subhead": "Una luz cálida para la noche y otra muy oscura para dormir", "labels": ["Desactivado", "Noche", "Hora de dormir"]},
       "18-livetv": {"headline": "TV en directo con guía", "subhead": "Los canales gratis de Plex, tu sintonizador y tus propias listas"},
       "19-fight-card": {"headline": "Toda la cartelera", "subhead": "Cada combate, récord y comparativa en la noche de combates"},
       "04c-essentials-offer": {"headline": "Sáltate el relleno", "subhead": "Esenciales oculta los episodios exclusivos del anime en series largas"},
@@ -78,6 +80,7 @@
       "creative": {"headline": "Pregúntale qué ver", "subline": "Ideas de tu propia biblioteca de Plex"}
     },
     "fr-FR": {
+      "23-film": {"headline": "Doux pour vos yeux le soir", "subhead": "Une lumière chaude pour la soirée, très sombre au coucher", "labels": ["Désactivé", "Soirée", "Coucher"]},
       "18-livetv": {"headline": "La TV en direct, avec un vrai guide", "subhead": "Les chaînes gratuites de Plex, ton tuner et tes propres listes"},
       "19-fight-card": {"headline": "Toute la carte de combat", "subhead": "Chaque combat, bilan et comparatif, le soir des combats"},
       "04c-essentials-offer": {"headline": "Passe les fillers", "subhead": "Essentiels masque les épisodes hors-série des longues séries"},
@@ -98,6 +101,7 @@
       "creative": {"headline": "Demande quoi regarder", "subline": "Des idées de ta propre bibliothèque Plex"}
     },
     "it": {
+      "23-film": {"headline": "Riposa gli occhi di sera", "subhead": "Una luce calda per la sera, una molto scura per dormire", "labels": ["Disattivato", "Sera", "Ora di dormire"]},
       "18-livetv": {"headline": "TV in diretta con una vera guida", "subhead": "I canali gratuiti di Plex, il tuo sintonizzatore e le tue liste"},
       "19-fight-card": {"headline": "Tutto il cartellone", "subhead": "Ogni incontro, ogni record e il confronto nella serata dei combattimenti"},
       "04c-essentials-offer": {"headline": "Salta i filler", "subhead": "Essenziali nasconde gli episodi esclusivi dell'anime nelle serie lunghe"},
@@ -118,6 +122,7 @@
       "creative": {"headline": "Chiedi cosa guardare", "subline": "Consigli dalla tua libreria Plex"}
     },
     "ja": {
+      "23-film": {"headline": "夜は目にやさしく", "subhead": "夜は暖かい光、就寝時はとても暗い光に", "labels": ["オフ", "夜", "就寝"]},
       "18-livetv": {"headline": "番組表つきのライブTV", "subhead": "Plexの無料チャンネル、チューナー、自分のチャンネルリスト"},
       "19-fight-card": {"headline": "対戦カード全体", "subhead": "全試合、戦績、対戦比較を試合の夜に"},
       "04c-essentials-offer": {"headline": "フィラーをスキップ", "subhead": "エッセンシャルで長編アニメのアニメオリジナル回を非表示に"},
@@ -138,6 +143,7 @@
       "creative": {"headline": "何を観るか聞く", "subline": "自分のPlexライブラリからおすすめ"}
     },
     "ko": {
+      "23-film": {"headline": "밤에는 눈이 편하게", "subhead": "저녁에는 따뜻한 빛, 취침에는 아주 어두운 빛", "labels": ["끔", "저녁", "취침"]},
       "18-livetv": {"headline": "편성표가 있는 라이브 TV", "subhead": "Plex 무료 채널, 내 튜너, 내 채널 목록까지"},
       "19-fight-card": {"headline": "전체 대진표", "subhead": "경기마다 전적과 선수 비교를 경기 당일에"},
       "04c-essentials-offer": {"headline": "필러는 건너뛰기", "subhead": "에센셜이 긴 시리즈의 애니 오리지널 회차를 숨겨요"},
@@ -158,6 +164,7 @@
       "creative": {"headline": "뭘 볼지 물어보기", "subline": "내 Plex 라이브러리에서 골라 드려요"}
     },
     "pl": {
+      "23-film": {"headline": "Ulga dla oczu wieczorem", "subhead": "Ciepłe światło na wieczór, bardzo ciemne do zasypiania", "labels": ["Wyłączony", "Wieczór", "Pora snu"]},
       "18-livetv": {"headline": "Telewizja na żywo z prawdziwym programem", "subhead": "Darmowe kanały Plex, Twój tuner i Twoje własne listy"},
       "19-fight-card": {"headline": "Cała karta walk", "subhead": "Każda walka, rekordy i porównanie zawodników w dniu gali"},
       "04c-essentials-offer": {"headline": "Pomiń fillery", "subhead": "Essentials ukrywa odcinki tylko z anime w długich serialach"},
@@ -178,6 +185,7 @@
       "creative": {"headline": "Zapytaj, co obejrzeć", "subline": "Propozycje z twojej biblioteki Plex"}
     },
     "pt-BR": {
+      "23-film": {"headline": "Descanse os olhos à noite", "subhead": "Uma luz quente para a noite e outra bem escura para dormir", "labels": ["Desativado", "Noite", "Hora de dormir"]},
       "18-livetv": {"headline": "TV ao vivo com guia de verdade", "subhead": "Os canais grátis do Plex, seu sintonizador e suas próprias listas"},
       "19-fight-card": {"headline": "O card completo da luta", "subhead": "Cada luta, cartel e comparativo no dia da luta"},
       "04c-essentials-offer": {"headline": "Pule os fillers", "subhead": "Essenciais esconde os episódios exclusivos do anime em séries longas"},
@@ -198,6 +206,7 @@
       "creative": {"headline": "Pergunte o que assistir", "subline": "Sugestões da sua própria biblioteca Plex"}
     },
     "zh-Hans": {
+      "23-film": {"headline": "夜里更护眼", "subhead": "傍晚用温暖的光，睡前用非常暗的光", "labels": ["关", "傍晚", "睡前"]},
       "18-livetv": {"headline": "带节目指南的直播电视", "subhead": "Plex 免费频道、你的调谐器和你自己的频道列表"},
       "19-fight-card": {"headline": "整张格斗赛程", "subhead": "每场对决、战绩与选手对比，尽在格斗之夜"},
       "04c-essentials-offer": {"headline": "跳过填充集", "subhead": "「精选」隐藏长篇动画的动画原创集"},
@@ -218,6 +227,7 @@
       "creative": {"headline": "问问该看什么", "subline": "只从你自己的 Plex 媒体库里挑选"}
     },
     "zh-Hant": {
+      "23-film": {"headline": "夜裡更護眼", "subhead": "傍晚用溫暖的光，睡前用非常暗的光", "labels": ["關", "傍晚", "睡前"]},
       "18-livetv": {"headline": "附節目表的直播電視", "subhead": "Plex 免費頻道、你的調諧器和你自己的頻道清單"},
       "19-fight-card": {"headline": "整張格鬥賽程", "subhead": "每場對決、戰績與選手對比，盡在格鬥之夜"},
       "04c-essentials-offer": {"headline": "跳過填充集", "subhead": "「精選」隱藏長篇動畫的動畫原創集"},
@@ -238,6 +248,7 @@
       "creative": {"headline": "問問該看什麼", "subline": "只從你自己的 Plex 媒體庫裡挑選"}
     },
     "sv": {
+      "23-film": {"headline": "Skönt för ögonen på kvällen", "subhead": "Ett varmt ljus för kvällen, ett mycket mörkt för läggdags", "labels": ["Av", "Kväll", "Läggdags"]},
       "18-livetv": {"headline": "Live-tv med riktig tablå", "subhead": "Plex gratiskanaler, din tuner och dina egna kanallistor"},
       "19-fight-card": {"headline": "Hela galakortet", "subhead": "Varje match, facit och jämförelse på galakvällen"},
       "01-home": {"headline": "Fortsätt där du slutade", "subhead": "Startsidan med Återuppta först för hela ditt Plex-bibliotek"},
@@ -257,6 +268,7 @@
       "creative": {"headline": "Fråga vad du ska titta på", "subline": "Tips från ditt eget Plex-bibliotek"}
     },
     "da": {
+      "23-film": {"headline": "Skånsomt for øjnene om aftenen", "subhead": "Et varmt lys til aftenen, et meget mørkt til sengetid", "labels": ["Fra", "Aften", "Sengetid"]},
       "18-livetv": {"headline": "Live-tv med rigtig programoversigt", "subhead": "Plex' gratis kanaler, din tuner og dine egne kanallister"},
       "19-fight-card": {"headline": "Hele kampkortet", "subhead": "Alle kampe, rekorder og kæmpersammenligninger på kampaftenen"},
       "01-home": {"headline": "Fortsæt, hvor du slap", "subhead": "Startsiden med Genoptag først for hele dit Plex-bibliotek"},
@@ -276,6 +288,7 @@
       "creative": {"headline": "Spørg, hvad du skal se", "subline": "Forslag fra dit eget Plex-bibliotek"}
     },
     "no": {
+      "23-film": {"headline": "Skånsomt for øynene om kvelden", "subhead": "Et varmt lys for kvelden, et svært mørkt for leggetid", "labels": ["Av", "Kveld", "Leggetid"]},
       "18-livetv": {"headline": "Direkte-TV med ekte programoversikt", "subhead": "Plex' gratiskanaler, tuneren din og dine egne kanallister"},
       "19-fight-card": {"headline": "Hele kampkortet", "subhead": "Hver kamp, rekorder og sammenligning på kampkvelden"},
       "01-home": {"headline": "Fortsett der du slapp", "subhead": "Startsiden med Fortsett først for hele Plex-biblioteket ditt"},
@@ -295,6 +308,7 @@
       "creative": {"headline": "Spør hva du vil se", "subline": "Tips fra ditt eget Plex-bibliotek"}
     },
     "fi": {
+      "23-film": {"headline": "Lepoa silmille illalla", "subhead": "Lämmin valo iltaan, hyvin tumma nukkumaan mennessä", "labels": ["Pois", "Ilta", "Nukkumaan"]},
       "18-livetv": {"headline": "Suora TV oikealla ohjelmaoppaalla", "subhead": "Plexin ilmaiskanavat, virittimesi ja omat kanavalistasi"},
       "19-fight-card": {"headline": "Koko ottelukortti", "subhead": "Jokainen ottelu, tilasto ja vertailu otteluillassa"},
       "01-home": {"headline": "Jatka siitä, mihin jäit", "subhead": "Koti, jossa Jatka on ensin, koko Plex-kirjastollesi"},
@@ -314,21 +328,25 @@
       "creative": {"headline": "Kysy, mitä katsoa", "subline": "Ehdotukset omasta Plex-kirjastostasi"}
     },
     "ru": {
+      "23-film": {"headline": "Глазам легче вечером", "subhead": "Тёплый свет для вечера и очень тёмный перед сном"},
       "18-livetv": {"headline": "Прямой эфир с настоящей программой", "subhead": "Бесплатные каналы Plex, ваш тюнер и ваши собственные списки"},
       "19-fight-card": {"headline": "Весь кард боёв", "subhead": "Все бои, рекорды и сравнение бойцов в день турнира"},
       "creative": {"headline": "Спроси, что посмотреть", "subline": "Подборка из твоей библиотеки Plex"}
     },
     "tr": {
+      "23-film": {"headline": "Geceleri gözleriniz dinlensin", "subhead": "Akşam için sıcak bir ışık, uyku için çok karanlık bir ışık"},
       "18-livetv": {"headline": "Gerçek rehberli canlı TV", "subhead": "Plex'in ücretsiz kanalları, tuner'ınız ve kendi listeleriniz"},
       "19-fight-card": {"headline": "Tüm dövüş kartı", "subhead": "Her dövüş, rekor ve dövüş gecesinde yan yana karşılaştırma"},
       "creative": {"headline": "Ne izlesem diye sor", "subline": "Kendi Plex kütüphanenden öneriler"}
     },
     "id": {
+      "23-film": {"headline": "Nyaman di mata saat malam", "subhead": "Cahaya hangat untuk malam, sangat gelap untuk tidur"},
       "18-livetv": {"headline": "TV langsung dengan panduan sungguhan", "subhead": "Saluran gratis Plex, tuner Anda, dan daftar saluran Anda sendiri"},
       "19-fight-card": {"headline": "Seluruh kartu pertandingan", "subhead": "Setiap laga, rekor, dan tale of the tape di malam pertarungan"},
       "creative": {"headline": "Tanya mau nonton apa", "subline": "Saran dari perpustakaan Plex-mu sendiri"}
     },
     "vi": {
+      "23-film": {"headline": "Dịu mắt vào ban đêm", "subhead": "Ánh sáng ấm cho buổi tối, rất tối cho giờ ngủ"},
       "18-livetv": {"headline": "Truyền hình trực tiếp với lịch phát sóng", "subhead": "Kênh miễn phí của Plex, bộ thu của bạn và danh sách kênh của riêng bạn"},
       "19-fight-card": {"headline": "Trọn bảng đấu", "subhead": "Mọi trận, thành tích và bảng so sánh trong đêm thi đấu"},
       "creative": {"headline": "Hỏi nên xem gì", "subline": "Gợi ý từ chính thư viện Plex của bạn"}

@@ -158,6 +158,7 @@ final class IPadStoreShots: XCTestCase {
         press(app, "y", settle: 5)
         IOSTest.capture("08-history", in: self)
 
+        captureEyeComfort(app)
         captureWhatToWatch(app)
     }
 
@@ -174,6 +175,32 @@ final class IPadStoreShots: XCTestCase {
         XCTAssertTrue(IOSTest.element(app, "livetv.guide").waitForExistence(timeout: 30), "Live TV did not open")
         IOSTest.settle(8)
         IOSTest.capture("11-livetv", in: self)
+    }
+
+    /// Only Eye Comfort's page in Evening, for adding its screen to a set without the whole tour.
+    func testCapturesEyeComfort() {
+        let app = IPadDemo.enter(extraEnvironment: ["CRUCIBLE_PRO": "lifetime"])
+        XCUIDevice.shared.orientation = .landscapeLeft
+        IOSTest.settle(4)
+        captureEyeComfort(app)
+    }
+
+    /// Opens Eye Comfort's page from You, captures it in Bedtime and in Evening and leaves the light off again.
+    private func captureEyeComfort(_ app: XCUIApplication) {
+        press(app, "4")
+        let row = IOSTest.element(app, "you.eyeComfort")
+        for _ in 0..<10 where !row.isHittable {
+            scrollContent(app)
+        }
+        XCTAssertTrue(row.waitForExistence(timeout: 20), "You has no Eye Comfort row")
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).tap()
+        XCTAssertTrue(app.sliders["Bedtime Warmth"].firstMatch.waitForExistence(timeout: 20), "Eye Comfort's page did not open")
+        for (light, name) in [("Bedtime", "12b-eye-comfort-bedtime"), ("Evening", "12-eye-comfort")] {
+            app.buttons[light].firstMatch.tap()
+            IOSTest.settle(2)
+            IOSTest.capture(name, in: self)
+        }
+        app.buttons["Off"].firstMatch.tap()
     }
 
     /// Only What to Watch, for adding its screen to a set without the whole tour.

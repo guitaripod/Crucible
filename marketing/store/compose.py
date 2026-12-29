@@ -16,7 +16,9 @@ the 6.9-inch set in marketing/appstore/iphone. ipad: 2752x2064 landscape capture
 under the captions. Each entry of captions.json names a
 capture, a headline and a subhead; the capture is set into Apple's bezel by the `frames` CLI, placed on the ember gradient
 with a soft shadow, and the captions are typeset above it. An iPhone entry with a "stack" names landscape captures (2868x1320)
-shown one above the other instead, as the player is. scripts/asc-screenshots.py uploads both folders.
+shown one above the other instead, as the player is; "labels" names each under it and "stack_width" and "stack_gap" make
+them small enough to show whole. A "wordless" entry's captures hold no text, so every language is composed from
+the English ones. scripts/asc-screenshots.py uploads both folders.
 """
 
 import json
@@ -41,6 +43,7 @@ CJK_FACES = {
 LANGUAGE = {"de-DE": "de", "es-ES": "es", "fr-FR": "fr", "it": "it", "ja": "ja", "ko": "ko", "pl": "pl", "pt-BR": "pt-BR", "zh-Hans": "zh-Hans", "zh-Hant": "zh-Hant",
             "sv": "sv", "da": "da", "no": "nb", "fi": "fi"}
 LOCALE = None
+ENGLISH_RAW = os.path.join(ROOT, "marketing/shots/out/raw-dark")
 
 GRADIENT_TOP = (46, 26, 10)
 GRADIENT_BOTTOM = (9, 8, 7)
@@ -65,6 +68,7 @@ DEVICES = {
         "landscape_width": 1480,
         "landscape_gap": 100,
         "landscape_margin": 44,
+        "label_gap": 22,
     },
     "ipad": {
         "raw": os.path.join(ROOT, "marketing/shots/out/raw-ipad"),
@@ -216,15 +220,19 @@ def caption_bottom(kind, entry):
     return spec["headline_top"] + headline[2] * len(headline[1]) + spec["gap"] + subhead[2] * len(subhead[1])
 
 
+def capture_path(kind, entry, screen):
+    """Where `screen` was captured: the language's own folder, or the English one for an entry without words in it."""
+    return os.path.join(ENGLISH_RAW if kind == "iphone" and entry.get("wordless") else DEVICES[kind]["raw"], f"{screen}.png")
+
+
 def compose(kind, entry, device_top):
     """One screenshot: the captions centred in the band above `device_top`, where every device of the set starts."""
     spec = DEVICES[kind]
     width, height = spec["size"]
     stack = entry.get("stack", [])
-    path = os.path.join(spec["raw"], f"{entry['screen']}.png")
     for screen in stack or [entry["screen"]]:
         expected = spec["size"][::-1] if stack else spec["size"]
-        with Image.open(os.path.join(spec["raw"], f"{screen}.png")) as capture:
+        with Image.open(capture_path(kind, entry, screen)) as capture:
             if capture.size != expected:
                 sys.exit(f"{kind}/{screen}: capture is {capture.size}, expected {expected}")
     canvas = background(spec["size"])
@@ -234,10 +242,10 @@ def compose(kind, entry, device_top):
     y = draw_lines(draw, headline[1], headline[0], headline[2], spec["headline_top"] + offset, width, HEADLINE_COLOR)
     draw_lines(draw, subhead[1], subhead[0], subhead[2], y + spec["gap"], width, SUBHEAD_COLOR)
     if stack:
-        devices = [framed(os.path.join(spec["raw"], f"{screen}.png"), spec["color"], spec["landscape_width"]) for screen in stack]
-        paste_stack(canvas, devices, spec, device_top)
+        devices = [framed(capture_path(kind, entry, screen), spec["color"], entry.get("stack_width", spec["landscape_width"])) for screen in stack]
+        paste_stack(canvas, devices, spec, device_top, entry.get("labels", []), entry.get("stack_gap", spec["landscape_gap"]))
         return canvas.convert("RGB")
-    device = framed(path, spec["color"], spec["device_width"])
+    device = framed(capture_path(kind, entry, entry["screen"]), spec["color"], spec["device_width"])
     top = device_top
     if not spec["bleed"] and top + device.height > height - spec["device_gap"]:
         scale = (height - spec["device_gap"] - top) / device.height
@@ -246,16 +254,20 @@ def compose(kind, entry, device_top):
     return canvas.convert("RGB")
 
 
-def paste_stack(canvas, devices, spec, device_top):
+def paste_stack(canvas, devices, spec, device_top, labels, gap):
     """Landscape captures stacked one above the other, each as wide as `landscape_width`, centred together in the room under
     the captions. Wider than the canvas, each keeps its right edge `landscape_margin` inside it, where the player's skip
-    button sits, and runs off the left."""
+    button sits, and runs off the left. With `labels`, each has its name centred under it."""
     width, height = spec["size"]
-    total = sum(device.height for device in devices) + spec["landscape_gap"] * (len(devices) - 1)
+    size, _, leading = spec["subhead"]
+    named = leading + spec["label_gap"] if labels else 0
+    total = sum(device.height for device in devices) + gap * (len(devices) - 1) + named * len(devices)
     top = device_top + (height - device_top - total) // 2
-    for device in devices:
+    for index, device in enumerate(devices):
         paste_with_shadow(canvas, device, (min((width - device.width) // 2, width - spec["landscape_margin"] - device.width), top))
-        top += device.height + spec["landscape_gap"]
+        if labels:
+            draw_lines(ImageDraw.Draw(canvas), [labels[index]], font("Bold", size), leading, top + device.height + spec["label_gap"], width, HEADLINE_COLOR)
+        top += device.height + named + gap
 
 
 def localized(captions, locale):

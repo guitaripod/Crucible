@@ -49,12 +49,14 @@ def language_of(locale):
 
 def captions_for(captions, locale):
     """The Duo stories with the locale's headline and subhead: the iPhone set's for the same screen, or the story's
-    own where the iPhone set has no such screen."""
+    own where the iPhone set has no such screen. A story's "caption" names the screen whose words it takes when it shows
+    another one."""
     text = captions["l10n"].get(locale, {}) if locale != "en-US" else {}
     stories = []
     for entry in captions["duo"]:
-        base = next((item for item in captions["iphone"] if item["screen"] == entry["screen"]), {})
-        stories.append({**base, **entry, **text.get(entry["screen"], {})})
+        words = entry.get("caption", entry["screen"])
+        base = next((item for item in captions["iphone"] if item["screen"] == words), {})
+        stories.append({**base, **entry, **text.get(words, {})})
     return stories
 
 

@@ -76,6 +76,8 @@ enum ShotHarness {
                         await StoreShotScript.run()
                     } else if environment["CRUCIBLE_SHOT_SCRIPT"] == "words" {
                         await StoreShotScript.runWords()
+                    } else if environment["CRUCIBLE_SHOT_SCRIPT"] == "eyecomfort" {
+                        await StoreShotScript.runEyeComfort()
                     } else if environment["CRUCIBLE_SHOT_SCRIPT"] == "livetv" {
                         await StoreShotScript.runLiveTV()
                     } else if environment["CRUCIBLE_SHOT_SCRIPT"] == "community" {

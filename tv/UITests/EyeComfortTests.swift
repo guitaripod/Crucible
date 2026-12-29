@@ -117,4 +117,25 @@ final class EyeComfortTests: PlayerTestCase {
         TVTest.capture("02-on", in: self)
         XCTAssertLessThan(try blueness(), before * 0.85, "the video stayed as blue as it was")
     }
+
+    /// The pictures the store set and the site show: a film with the switch up, in Bedtime, in Evening and with no light.
+    func testPicturesOfBothLightsOverAFilm() throws {
+        setProgress(Self.movie, seconds: 20)
+        let app = launch(playing: Self.movie, environment: ["CRUCIBLE_FRESH": "1"])
+        XCTAssertTrue(waitForPlayback(in: app))
+        TVTest.settle(8)
+        TVTest.remote.longPress(.playPause, duration: 0.9)
+        XCTAssertTrue(card(app).waitForExistence(timeout: 5), "holding Play/Pause over a film brought no switch up")
+        TVTest.settle(1)
+        TVTest.capture("evening", in: self)
+        TVTest.remote.press(.right)
+        TVTest.settle(1)
+        TVTest.capture("bedtime", in: self)
+        TVTest.remote.press(.left)
+        TVTest.settle(0.4)
+        TVTest.remote.press(.left)
+        TVTest.settle(1)
+        TVTest.capture("off", in: self)
+        XCTAssertTrue(card(app).exists, "the switch left before its last picture")
+    }
 }
