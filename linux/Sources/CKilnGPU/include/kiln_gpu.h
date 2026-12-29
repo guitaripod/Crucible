@@ -66,6 +66,17 @@ void kiln_surface_release(kiln_gpu *gpu, kiln_surface *surface);
 void kiln_surface_destroy(kiln_gpu *gpu, kiln_surface *surface);
 /** Multiplies the light presented by `gain` (1 leaves it), and presents SDR (sRGB) rather than scRGB while `sdr`. */
 void kiln_surface_set_output(kiln_surface *surface, float gain, bool sdr);
+/** Two coloured lights over the presented picture: `inner` multiplies linear red, green and blue inside `front` times `reach`
+ * pixels of (x, y) and `outer` multiplies them outside it, the one turning into the other over `edge` times `reach`. */
+typedef struct kiln_light {
+    float inner[3];
+    float outer[3];
+    float x, y;
+    float reach;
+    float front, edge;
+} kiln_light;
+/** Shines `light` on every picture presented from now on; NULL puts it out. */
+void kiln_surface_set_light(kiln_surface *surface, const kiln_light *light);
 /** Resizes the swapchain; width and height come back as the swapchain chose them. */
 bool kiln_surface_resize(kiln_surface *surface, int *width, int *height);
 /** Tells the compositor, through the swapchain's HDR metadata, the brightest the window's content gets (cd/m² on the

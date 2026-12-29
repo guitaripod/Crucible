@@ -44,6 +44,8 @@ struct kiln_surface {
     VkSurfaceKHR surface;
     pl_swapchain swapchain;
     float output_gain;
+    kiln_light light;
+    bool lit;
     bool sdr_output;
     bool released;
     struct kiln_frame frame;

@@ -82,13 +82,15 @@ public final class Window {
     private var retryAfter: Double = 0
     private var wakeArmed: Double?
     private var animating: [ObjectIdentifier: View] = [:]
+    /// The coloured light over the window's picture.
+    var light = ScreenLight()
     private var parked: [ObjectIdentifier: ParkedView] = [:]
     private var lastShaderSave = Window.now()
     var lastFrameTime: Double?
     private var hovered: View?
     private var pressed: (view: View, button: MouseButton)?
     private var pointer: Point?
-    private var shownCursor: Cursor?
+    private(set) var shownCursor: Cursor?
     private var lastClick: (time: Double, point: Point, button: MouseButton)?
     /// How many presses of the same button, close in time and place, the latest one ends: 2 for a double click.
     public private(set) var clickCount = 1
@@ -552,7 +554,7 @@ public final class Window {
         setNeedsDisplay()
     }
 
-    public var isAnimating: Bool { !animating.isEmpty }
+    public var isAnimating: Bool { !animating.isEmpty || light.isAnimating }
 
     /// Lays out, advances animations to `time` (seconds, monotonic) and draws, if anything changed.
     func renderIfNeeded(time: Double = Window.now()) {
@@ -565,10 +567,11 @@ public final class Window {
         frame.animatingViews = animating.count
         if trace.isWriting { frame.animatingNames = animating.values.map { String(describing: type(of: $0)) } }
         let dt = Float(min(max(time - (lastFrameTime ?? time), 0), 0.1))
-        lastFrameTime = animating.isEmpty ? nil : time
+        lastFrameTime = isAnimating ? time : nil
         var mark = Window.now()
         advanceAnimations(dt, at: time)
-        if !animating.isEmpty { lastFrameTime = time }
+        light.advance(dt)
+        if isAnimating { lastFrameTime = time }
         frame.animate = Window.now() - mark
         mark = Window.now()
         contentView.layoutIfNeeded()
@@ -583,6 +586,7 @@ public final class Window {
             mark = Window.now()
             surface.requestFrame()
             trace.frameRequested()
+            swapchain.setLight(light.shine(size: size, scale: Float(renderer.viewport.width) / max(size.width, 1), edge: ScreenLight.edge))
             if swapchain.present(renderer.target, width: renderer.viewport.width, height: renderer.viewport.height) {
                 waitingForFrame = true
                 lastPresent = mark
@@ -593,7 +597,7 @@ public final class Window {
             frame.present = Window.now() - mark
             trace.gpu(swapchain.takeGPUMilliseconds())
         }
-        let settled = animating.isEmpty && !showsPerformanceHUD
+        let settled = !isAnimating && !showsPerformanceHUD
         trace.end(frame, settled: settled)
         accessibility?.frameDrawn()
         if settled {
@@ -610,7 +614,7 @@ public final class Window {
     /// frame. The views' own requests to draw while they stepped are what the schedule replaces. While the window lacks the
     /// keyboard (Steam's overlay or screensaver is over it, or another window is in front) ambient views step once a second.
     private func ambientFrameDue() -> Double? {
-        guard !showsPerformanceHUD else { return nil }
+        guard !showsPerformanceHUD, !light.isAnimating else { return nil }
         var due = Double.infinity
         for (key, view) in animating {
             guard let interval = view.animationInterval else { return nil }

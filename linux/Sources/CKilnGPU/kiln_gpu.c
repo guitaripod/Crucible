@@ -803,6 +803,39 @@ void kiln_surface_set_output(kiln_surface *s, float gain, bool sdr) {
         : &(struct pl_color_space) { .primaries = PL_COLOR_PRIM_BT_709, .transfer = PL_COLOR_TRC_SCRGB });
 }
 
+void kiln_surface_set_light(kiln_surface *s, const kiln_light *light) {
+    if (!s) return;
+    s->lit = light != NULL;
+    if (light) s->light = *light;
+}
+
+/* Multiplies the picture by the surface's light on its way to the swapchain. Its values are dynamic, so the shader compiles
+ * once however the light moves, and it says its size, without which the renderer takes it for one that resizes the picture. */
+static struct pl_hook_res shine(void *priv, const struct pl_hook_params *params) {
+    const kiln_light *light = priv;
+    const float place[4] = { light->x, light->y, light->reach, light->edge };
+    const float inner[4] = { light->inner[0], light->inner[1], light->inner[2], light->front };
+    const float outer[4] = { light->outer[0], light->outer[1], light->outer[2], 1 };
+    struct pl_shader_var variables[] = {
+        { .var = pl_var_vec4("kiln_light_place"), .data = place, .dynamic = true },
+        { .var = pl_var_vec4("kiln_light_inner"), .data = inner, .dynamic = true },
+        { .var = pl_var_vec4("kiln_light_outer"), .data = outer, .dynamic = true },
+    };
+    bool ok = pl_shader_custom(params->sh, &(struct pl_custom_shader) {
+        .description = "screen light",
+        .body = "float kiln_away = distance(gl_FragCoord.xy, kiln_light_place.xy) / kiln_light_place.z;\n"
+                "float kiln_lit = 1.0 - smoothstep(kiln_light_inner.w - kiln_light_place.w, kiln_light_inner.w, kiln_away);\n"
+                "color.rgb *= mix(kiln_light_outer.rgb, kiln_light_inner.rgb, kiln_lit);\n",
+        .input = PL_SHADER_SIG_COLOR, .output = PL_SHADER_SIG_COLOR,
+        .variables = variables, .num_variables = 3,
+        .output_w = (int) roundf(fabsf(pl_rect_w(params->rect))), .output_h = (int) roundf(fabsf(pl_rect_h(params->rect))),
+    });
+    return (struct pl_hook_res) {
+        .failed = !ok, .output = PL_HOOK_SIG_COLOR, .sh = params->sh,
+        .repr = params->repr, .color = params->color, .components = params->components, .rect = params->rect,
+    };
+}
+
 bool kiln_surface_present(kiln_gpu *g, kiln_surface *s, kiln_tex *source, int width, int height) {
     if (!s || !s->swapchain) return false;
     struct pl_swapchain_frame frame;
@@ -822,11 +855,16 @@ bool kiln_surface_present(kiln_gpu *g, kiln_surface *s, kiln_tex *source, int wi
     color_map.gamut_mapping = &pl_gamut_map_clip;
     struct pl_color_adjustment gain = pl_color_adjustment_neutral;
     gain.contrast = s->output_gain;
+    const struct pl_hook light = {
+        .stages = PL_HOOK_SCALED, .input = PL_HOOK_SIG_COLOR, .priv = &s->light, .hook = shine, .signature = 0x6b696c6e6c697465,
+    };
+    const struct pl_hook *hooks[] = { &light };
     pl_render_image(g->renderer, &image, &target, pl_render_params(
         .upscaler = &pl_filter_bilinear, .downscaler = &pl_filter_bilinear,
         .skip_anti_aliasing = true, .disable_linear_scaling = true,
         .color_map_params = &color_map,
         .color_adjustment = s->output_gain != 1 ? &gain : NULL,
+        .hooks = hooks, .num_hooks = s->lit ? 1 : 0,
     ));
     bool ok = pl_swapchain_submit_frame(s->swapchain);
     if (ok) pl_swapchain_swap_buffers(s->swapchain);

@@ -30,6 +30,15 @@ public final class Swapchain {
         kiln_surface_set_output(handle, gain, sdr)
     }
 
+    /// Shines `shine` on every picture presented from now on; nil puts the light out.
+    func setLight(_ shine: ScreenLight.Shine?) {
+        guard let shine else { return kiln_surface_set_light(handle, nil) }
+        var light = kiln_light(inner: (shine.inner.red, shine.inner.green, shine.inner.blue),
+                               outer: (shine.outer.red, shine.outer.green, shine.outer.blue), x: shine.x, y: shine.y, reach: shine.reach,
+                               front: shine.front, edge: shine.edge)
+        kiln_surface_set_light(handle, &light)
+    }
+
     public func resize(width: Int, height: Int) -> (width: Int, height: Int)? {
         var w = Int32(width)
         var h = Int32(height)
