@@ -3,8 +3,8 @@ import CrucibleDesign
 import UIKit
 
 /// What lies behind Home: the light of the title on the stage over the whole page, and that title's picture at its top, under
-/// the bars. Pages turned by a finger dissolve into each other and drift at their own speed, and the picture falls behind as
-/// the rows scroll over it.
+/// the bars. Under a finger one picture fades into that light before the next comes out of it, each drifting at its own speed,
+/// so no two are ever seen through each other, and the picture falls behind as the rows scroll over it.
 final class HomeStageBackdrop: UIView {
     struct Page: Equatable {
         let id: String
@@ -101,15 +101,24 @@ final class HomeStageBackdrop: UIView {
             if abs(CGFloat(index) - held) < 1.5 { load(page) }
             guard let picture = pictures[page.id] else { continue }
             let distance = CGFloat(index) - held
-            picture.frame = CGRect(origin: .zero, size: geometry.pictureLook.size)
-            picture.isHidden = abs(distance) >= 1
-            picture.alpha = max(0, 1 - abs(distance) * 1.15)
-            picture.transform = UIAccessibility.isReduceMotionEnabled ? .identity : CGAffineTransform(translationX: distance * geometry.window.width * 0.28, y: 0)
+            stand(picture, at: distance, in: geometry.pictureLook.size)
+            picture.isHidden = abs(distance) >= 0.5
+            picture.alpha = max(0, 1 - 4 * distance * distance)
         }
         let near = pages.isEmpty ? nil : light(of: pages[first])
         let far = pages.isEmpty ? nil : light(of: pages[next])
         wash.mix(near, far, amount)
         ground.mix(near, far, amount)
+    }
+
+    /// Moves a picture that is `distance` pages from the middle a little to its side, grown from its foot by just enough
+    /// that its own edge never comes into the window and its foot still dissolves inside the stage.
+    private func stand(_ picture: UIImageView, at distance: CGFloat, in room: CGSize) {
+        let drift = UIAccessibility.isReduceMotionEnabled ? 0 : distance * 0.16
+        let growth = 1 + abs(drift) * 2
+        picture.bounds = CGRect(origin: .zero, size: room)
+        picture.transform = CGAffineTransform(scaleX: growth, y: growth)
+        picture.center = CGPoint(x: room.width * (0.5 + drift), y: room.height * (1 - growth / 2))
     }
 
     private func light(of page: Page) -> TitleLight? { page.light ?? lights[page.id] }
@@ -135,11 +144,14 @@ final class HomeStageBackdrop: UIView {
         stage.center = CGPoint(x: bounds.midX, y: 0)
     }
 
+    /// A load that was cancelled leaves `loads` alone: the entry under its page is by then the load that replaced it, and
+    /// clearing that one would let a second picture of the same page onto the stage, where nothing would ever take it away.
     private func load(_ page: Page) {
         guard let geometry, let path = page.picturePath, pictures[page.id] == nil, loads[page.id] == nil else { return }
         loads[page.id] = Task { [weak self] in
             let source = await ImageLoader.shared.loadBackdrop(path: path, width: geometry.pixelWidth)
-            guard !Task.isCancelled, let source else {
+            guard !Task.isCancelled else { return }
+            guard let source else {
                 self?.loads[page.id] = nil
                 return
             }
