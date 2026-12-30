@@ -93,10 +93,7 @@ final class TVLiveTVViewController: TVScreenViewController {
         header.alignment = .fill
         sortButton.accessibilityIdentifier = "tv.sort"
         sortButton.setContentCompressionResistancePriority(.required, for: .horizontal)
-        let chipLine = UIStackView(arrangedSubviews: [chips, sortButton, UIView()])
-        chipLine.axis = .horizontal
-        chipLine.spacing = Theme.Space.xs
-        [titleRow, chipLine, info].forEach(header.addArrangedSubview)
+        [titleRow, chipLine(), info].forEach(header.addArrangedSubview)
         header.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(header)
         let betaGuide = UIFocusGuide()
@@ -128,6 +125,28 @@ final class TVLiveTVViewController: TVScreenViewController {
     }
 
     // MARK: Header
+
+    /// The filters and Sort on one line that moves with the focus when a language, or a guide with favorites and recents, asks
+    /// for more than the screen's width.
+    private func chipLine() -> UIView {
+        let line = UIStackView(arrangedSubviews: [chips, sortButton])
+        line.axis = .horizontal
+        line.spacing = Theme.Space.xs
+        line.translatesAutoresizingMaskIntoConstraints = false
+        let scroller = UIScrollView()
+        scroller.clipsToBounds = false
+        scroller.showsHorizontalScrollIndicator = false
+        scroller.contentInsetAdjustmentBehavior = .never
+        scroller.addSubview(line)
+        NSLayoutConstraint.activate([
+            line.leadingAnchor.constraint(equalTo: scroller.contentLayoutGuide.leadingAnchor),
+            line.trailingAnchor.constraint(equalTo: scroller.contentLayoutGuide.trailingAnchor),
+            line.topAnchor.constraint(equalTo: scroller.contentLayoutGuide.topAnchor),
+            line.bottomAnchor.constraint(equalTo: scroller.contentLayoutGuide.bottomAnchor),
+            line.heightAnchor.constraint(equalTo: scroller.frameLayoutGuide.heightAnchor),
+        ])
+        return scroller
+    }
 
     private func updateBetaInvitation() {
         betaTag.layer.removeAllAnimations()

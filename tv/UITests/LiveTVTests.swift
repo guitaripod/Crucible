@@ -33,6 +33,34 @@ final class LiveTVTests: TVTestCase {
         TVTest.capture("03-tuner-channels", in: self)
     }
 
+    /// Every button over the guide keeps its words: the line moves with the focus instead of squeezing the last of them, which
+    /// once left Playlists a sliver.
+    func testTheLineOverTheGuideShowsEveryButtonWhole() {
+        let mock = ProcessInfo.processInfo.environment["CRUCIBLE_MOCK"] ?? ""
+        for language in ["en", "de"] {
+            let app = TVTest.launch(
+                extraEnvironment: ["CRUCIBLE_STYLE": "dark", "CRUCIBLE_PLEXTV": mock], arguments: ["-AppleLanguages", "(\(language))"])
+            XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 90), "the main screen opens")
+            AppNavigation.selectTab(language == "de" ? "Live-TV" : "Live TV", in: app)
+            let playlists = AppNavigation.element(app, "tv.chip.playlists")
+            XCTAssertTrue(playlists.waitForExistence(timeout: 30), "the guide offers Playlists in \(language)")
+            XCTAssertTrue(TVTest.waitForFocus(app.cells.matching(identifier: "livetv.program").firstMatch, timeout: 30), "the focus lands in the guide")
+            TVTest.settle(1)
+            TVTest.capture("line-\(language)", in: self)
+            XCTAssertGreaterThan(playlists.frame.width, playlists.frame.height * 2, "Playlists is squeezed in \(language)")
+            TVTest.remote.press(.up)
+            TVTest.settle(0.6)
+            for _ in 0..<9 {
+                TVTest.remote.press(.right)
+                TVTest.settle(0.3)
+            }
+            XCTAssertEqual(AppNavigation.focusedIdentifier(app), "tv.sort", "the focus reaches Sort at the end of the line in \(language)")
+            TVTest.settle(0.6)
+            TVTest.capture("line-end-\(language)", in: self)
+            app.terminate()
+        }
+    }
+
     func testTheBetaTagOpensItsNote() {
         let app = openLiveTV()
         TVTest.remote.press(.up)
