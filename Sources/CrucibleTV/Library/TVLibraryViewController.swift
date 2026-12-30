@@ -257,6 +257,7 @@ final class TVLibraryViewController: TVScreenViewController {
             onGenre: { [weak self] in self?.model.setGenre($0) },
             onBrowseFolders: { [weak self] in self?.browseFolders() },
             onCollections: { [weak self] in self?.openCollections() },
+            onForYouReport: { [weak self] in self?.showForYouReport() },
             manageMenu: { [weak self] in
                 guard let self else { return nil }
                 return TVManageMenus.libraryMenu(sectionId: section.id, env: env, host: self, cleanUp: TVCleanup.menu(section: section, env: env, host: self))
@@ -264,6 +265,10 @@ final class TVLibraryViewController: TVScreenViewController {
         )
         content.showsManage = ServerOwnership.isOwner()
         return content
+    }
+
+    private func showForYouReport() {
+        present(ForYouReportSheet(report: ForYouReport(record: ForYouStore.shared.record(section.id), kind: section.kind)), animated: true)
     }
 
     /// "1,248 movies", or "12 movies · Filtered" while a filter narrows the grid; empty until the first page arrived.

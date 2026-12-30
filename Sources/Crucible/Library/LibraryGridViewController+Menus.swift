@@ -70,7 +70,17 @@ extension LibraryGridViewController {
     }
 
     private func sortMenu() -> UIMenu {
-        SortMenu.menu(sortChoices, onSelect: { [weak self] in self?.model.setSort($0) })
+        var children = SortMenu.elements(sortChoices, titled: false, onSelect: { [weak self] in self?.model.setSort($0) })
+        if model.options.isForYou {
+            children.append(UIAction(title: String(localized: "About This Order"), image: UIImage(systemName: "info.circle")) { [weak self] _ in
+                self?.showForYouReport()
+            })
+        }
+        return UIMenu(title: ListSortMenu.title, image: SortMenu.symbol, children: children)
+    }
+
+    private func showForYouReport() {
+        present(ForYouReportSheet(report: ForYouReport(record: ForYouStore.shared.record(model.sectionId), kind: kind)), animated: true)
     }
 
     private var sortChoices: ListSortMenu { model.options.sortMenu(for: kind, sources: model.ratingSources) }

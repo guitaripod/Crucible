@@ -30,6 +30,7 @@ package final class ForYouListing {
         let weights: [Double]
         let learnedFrom: String
         let lastPlayedAt: [String: TimeInterval]
+        let learning: ForYouLearner.Learning?
     }
 
     /// A kept order younger than this is opened on at once, unless something was watched here since.
@@ -44,7 +45,7 @@ package final class ForYouListing {
     private static let changeEvery: TimeInterval = 60
     private static let batch = 300
     private nonisolated static let cataloguePage = 2000
-    private nonisolated static let historyRows = 1000
+    package nonisolated static let historyRows = 1000
 
     private let api: APIClient
     private let sectionId: String
@@ -178,6 +179,7 @@ package final class ForYouListing {
         record.rankedAt = at
         record.weights = result.weights
         record.learnedFrom = result.learnedFrom
+        if let learning = result.learning { record.learning = learning }
         record.forgive(watched: { result.lastPlayedAt[$0] }, today: ForYouRecord.day(at.timeIntervalSince1970))
         store.save(record, for: sectionId)
         return result
@@ -194,6 +196,7 @@ package final class ForYouListing {
         let known = kept.learnedFrom == learnedFrom && kept.weights.count == ForYouSignal.count ? ForYouVector(kept.weights) : nil
         let ranker = ForYouRanker(titles: titles, plays: plays, passes: passes, weights: known)
         let order = ranker.order(at: at.timeIntervalSince1970)
+        let learning = known == nil || kept.learning == nil ? ForYouLearner(catalog: ranker.catalog, plays: plays).learning() : nil
         MidgarLog.info(
             "For You section=\(sectionId): \(titles.count) titles, \(plays.count) plays, \(known == nil ? "learned" : "known"), \(ContinuousClock.now - started)",
             category: .ui
@@ -202,7 +205,8 @@ package final class ForYouListing {
             order: order,
             weights: ranker.weights.values,
             learnedFrom: learnedFrom,
-            lastPlayedAt: Dictionary(titles.compactMap { title in title.lastPlayedAt.map { (title.id, $0) } }, uniquingKeysWith: max)
+            lastPlayedAt: Dictionary(titles.compactMap { title in title.lastPlayedAt.map { (title.id, $0) } }, uniquingKeysWith: max),
+            learning: learning
         )
     }
 

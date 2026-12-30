@@ -15,6 +15,8 @@ package struct ForYouRecord: Codable, Equatable, Sendable {
     package var weights: [Double] = []
     /// The history the weights were learned from, told apart by its size and its newest play.
     package var learnedFrom = ""
+    /// What the fit of the weights said of itself; nil on records kept before it was, and until an order is worked out again.
+    package var learning: ForYouLearner.Learning?
     package var passes: [String: Pass] = [:]
 
     package init() {}
@@ -22,7 +24,7 @@ package struct ForYouRecord: Codable, Equatable, Sendable {
     /// How many titles at the top count as seen when the library is opened.
     package static let led = 12
     /// A title that has not led for this many days gets a fresh start.
-    private static let forgiven = 30
+    package static let forgiven = 30
 
     /// Counts today for the titles at the top, once a day however often the library is opened.
     package mutating func pass(over ids: [String], on day: Int) {

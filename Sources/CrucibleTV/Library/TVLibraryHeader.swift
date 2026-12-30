@@ -23,6 +23,7 @@ struct TVLibraryHeaderContent: Hashable {
         var onGenre: @MainActor (String?) -> Void = { _ in }
         var onBrowseFolders: @MainActor () -> Void = {}
         var onCollections: @MainActor () -> Void = {}
+        var onForYouReport: @MainActor () -> Void = {}
         var manageMenu: @MainActor () -> UIMenu? = { nil }
 
         static func == (lhs: Handlers, rhs: Handlers) -> Bool { true }
@@ -140,9 +141,14 @@ final class TVLibraryHeaderView: UIView {
         let arrange = UIAction(title: ArrangeCopy.arrangeButtons, image: UIImage(systemName: "arrow.left.arrow.right")) { [weak self] _ in
             self?.arrangeButtons()
         }
-        return UIMenu(title: ListSortMenu.title, children: SortMenu.elements(content.sort.menu, titled: false, onSelect: content.sort.onSelect) + [
-            UIMenu(options: .displayInline, children: [arrange]),
-        ])
+        var children = SortMenu.elements(content.sort.menu, titled: false, onSelect: content.sort.onSelect)
+        if content.sort.menu.fields.contains({ $0.isSelected && $0.key == LibraryGridOptions.forYou }) {
+            children.append(UIMenu(options: .displayInline, children: [UIAction(title: String(localized: "About This Order"), image: UIImage(systemName: "info.circle")) { [weak self] _ in
+                self?.content?.handlers.onForYouReport()
+            }]))
+        }
+        children.append(UIMenu(options: .displayInline, children: [arrange]))
+        return UIMenu(title: ListSortMenu.title, children: children)
     }
 
     private func filtersMenu(_ content: TVLibraryHeaderContent) -> UIMenu {
