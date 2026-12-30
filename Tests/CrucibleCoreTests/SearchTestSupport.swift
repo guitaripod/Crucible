@@ -113,8 +113,10 @@ final class SearchMemoryRecents: @unchecked Sendable {
     }
 }
 
+/// Returns as soon as `condition` holds. The limit is generous because every main-actor test shares one thread, which a
+/// slow machine keeps busy for seconds at a time while the whole suite runs; only a test that fails waits for all of it.
 @MainActor
-func searchWaitUntil(timeout: Duration = .seconds(3), _ condition: () -> Bool) async {
+func searchWaitUntil(timeout: Duration = .seconds(60), _ condition: () -> Bool) async {
     let deadline = ContinuousClock.now + timeout
     while !condition(), ContinuousClock.now < deadline {
         try? await Task.sleep(for: .milliseconds(5))
