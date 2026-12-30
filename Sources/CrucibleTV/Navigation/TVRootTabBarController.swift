@@ -18,6 +18,7 @@ final class TVRootTabBarController: UITabBarController {
     private static let discoverIdentifier = "discover"
     private static let searchIdentifier = "search"
     private static let youIdentifier = "you"
+    private static let youSymbol = "person.crop.circle"
     private static let liveIdentifier = "livetv"
 
     let environment: TVAppEnvironment
@@ -46,15 +47,17 @@ final class TVRootTabBarController: UITabBarController {
         badgeYou(PlexServerCard(PlexServerWatch.shared.status))
     }
 
-    /// You, where Server & Connection says how the Plex server is, wears a badge while the server does not answer or has an
-    /// update waiting; a job at work is not worth one. A waiting update is a 1, because Apple TV draws a badge over the tab and
-    /// a word hides You itself.
+    /// You, where Server & Connection says how the Plex server is, changes its symbol while the server does not answer or has an
+    /// update waiting; a job at work is not worth it. It is the symbol and not a badge, because Apple TV draws a badge over the
+    /// tab's name, and even one figure hides half of You.
     private func badgeYou(_ card: PlexServerCard) {
-        let badge = card.needsAttention ? (card.isAlarming ? card.badge : "1") : nil
+        let symbol = card.needsAttention ? (card.isAlarming ? "exclamationmark.triangle.fill" : "arrow.down.circle.fill") : Self.youSymbol
+        let image = UIImage(systemName: symbol)
+        image?.accessibilityLabel = card.needsAttention ? card.status : nil
         if #available(tvOS 18.0, *) {
-            tab(forIdentifier: Self.youIdentifier)?.badgeValue = badge
+            tab(forIdentifier: Self.youIdentifier)?.image = image
         } else {
-            navigations[Self.youIdentifier]?.tabBarItem.badgeValue = badge
+            navigations[Self.youIdentifier]?.tabBarItem.image = image
         }
     }
 
@@ -117,7 +120,7 @@ final class TVRootTabBarController: UITabBarController {
             result.append(Entry(identifier: Self.liveIdentifier, title: LiveTVCopy.title, symbol: "antenna.radiowaves.left.and.right") { TVScreens.liveTV(env) })
         }
         result.append(Entry(identifier: Self.searchIdentifier, title: String(localized: "Search", comment: "Tab bar title"), symbol: "magnifyingglass") { TVScreens.search(env) })
-        result.append(Entry(identifier: Self.youIdentifier, title: String(localized: "You", comment: "Tab bar title"), symbol: "person.crop.circle") { TVScreens.you(env) })
+        result.append(Entry(identifier: Self.youIdentifier, title: String(localized: "You", comment: "Tab bar title"), symbol: Self.youSymbol) { TVScreens.you(env) })
         return result
     }
 
