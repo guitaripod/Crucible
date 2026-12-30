@@ -75,4 +75,29 @@ package enum ArtworkCopy {
     package static var empty: String {
         String(localized: "Nothing to Choose From", comment: "Artwork picker empty state")
     }
+
+    package static var save: String {
+        String(localized: "Save to Photos", comment: "Button that saves a poster or background to the photo library")
+    }
+
+    package static var share: String { String(localized: "Share", comment: "Button that shares the Wrapped image") }
+    package static var copy: String { String(localized: "Copy") }
+    package static var copied: String { String(localized: "Copied") }
+    package static var close: String { String(localized: "Close", comment: "Button that dismisses the paywall") }
+
+    package static var saved: String {
+        String(localized: "Saved to Photos", comment: "Confirmation after the watch card was saved to the photo library")
+    }
+
+    package static var saveFailed: String {
+        String(localized: "Couldn't Save to Photos", comment: "Shown when the watch card could not be saved to the photo library")
+    }
+
+    package static var shareFailed: String {
+        String(localized: "Couldn’t Share", comment: "Title of the alert shown when a title or list could not be shared as a link")
+    }
+
+    package static var allowPhotos: String {
+        String(localized: "To save pictures, let Crucible add photos in Settings.", comment: "Message of the alert shown when Crucible may not save a poster or background to the photo library")
+    }
 }

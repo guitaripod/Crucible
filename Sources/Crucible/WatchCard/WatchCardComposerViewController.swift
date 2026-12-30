@@ -633,7 +633,7 @@ final class WatchCardComposerViewController: UIViewController, UITextFieldDelega
                 announce(String(localized: "Saved to Photos", comment: "Confirmation after the watch card was saved to the photo library"), symbol: "checkmark.circle.fill")
             case .denied:
                 Haptics.error()
-                presentPhotosDenied()
+                presentPhotosDenied(String(localized: "To save cards, let Crucible add photos in Settings.", comment: "Message of the alert shown when Crucible may not save the watch card to the photo library"))
             case .failed:
                 Haptics.error()
                 announce(String(localized: "Couldn't Save to Photos", comment: "Shown when the watch card could not be saved to the photo library"), symbol: "exclamationmark.triangle.fill")
@@ -645,18 +645,5 @@ final class WatchCardComposerViewController: UIViewController, UITextFieldDelega
     private func announce(_ text: String, symbol: String) {
         TraktToast.show(text, symbol: symbol, in: navigationController?.view ?? view, belowBar: navigationController != nil)
         UIAccessibility.post(notification: .announcement, argument: text)
-    }
-
-    private func presentPhotosDenied() {
-        let alert = UIAlertController(
-            title: String(localized: "Allow Adding to Photos", comment: "Title of the alert shown when Crucible may not save the watch card to the photo library"),
-            message: String(localized: "To save cards, let Crucible add photos in Settings.", comment: "Message of the alert shown when Crucible may not save the watch card to the photo library"),
-            preferredStyle: .alert
-        )
-        alert.addAction(UIAlertAction(title: String(localized: "Open Settings"), style: .default) { _ in
-            if let settings = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(settings) }
-        })
-        alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
-        present(alert, animated: true)
     }
 }

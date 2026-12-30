@@ -96,7 +96,7 @@ targets:
         CADisableMinimumFrameDurationOnPhone: true
         NSCameraUsageDescription: Crucible uses the camera to scan the pairing code Crucible Server shows on your computer.
         NSLocalNetworkUsageDescription: Crucible connects to your Plex Media Server on your home network to browse and play your library.
-        NSPhotoLibraryAddUsageDescription: Crucible saves the cards you make of what you watched to your photo library.
+        NSPhotoLibraryAddUsageDescription: Crucible saves the artwork you choose and the cards you make of what you watched to your photo library.
         NSApplicationServices:
           Advertises:
             - NSApplicationServiceIdentifier: crucible-pair

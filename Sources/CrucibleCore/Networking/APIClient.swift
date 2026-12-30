@@ -127,21 +127,45 @@ package actor APIClient {
     }
 
     private func requestRaw(_ endpoint: PlexEndpoint) async throws -> (Data, HTTPURLResponse) {
+        try await requestRaw { [token] in try endpoint.urlRequest(baseURL: $0, token: token) }
+    }
+
+    /// Sends what `build` makes of the server's address, again at another of its addresses when this one stopped answering.
+    private func requestRaw(_ build: @Sendable (URL) throws -> URLRequest) async throws -> (Data, HTTPURLResponse) {
         followMovedRoute()
         let used = baseURLStorage
-        let urlRequest = try endpoint.urlRequest(baseURL: used, token: token)
+        let urlRequest = try build(used)
         do {
             return try await Self.performWithRetry { try await Self.send(urlRequest) }
         } catch {
             guard Self.isTransportFailure(error), Self.canAttemptFailover else { throw error }
             followMovedRoute()
             if baseURLStorage != used {
-                let moved = try endpoint.urlRequest(baseURL: baseURLStorage, token: token)
+                let moved = try build(baseURLStorage)
                 return try await Self.performWithRetry { try await Self.send(moved) }
             }
             try await Self.backoff(attempt: 1)
-            return try await failover { try await Self.send(try endpoint.urlRequest(baseURL: $0, token: token)) }
+            return try await failover { try await Self.send(try build($0)) }
         }
+    }
+
+    /// The file at `address` as it is stored: a path on the server, or a whole address elsewhere, which never sees the token.
+    package func file(at address: String) async throws -> Data {
+        let answer: (Data, HTTPURLResponse)
+        if address.hasPrefix("/") {
+            answer = try await requestRaw { [token] base in
+                guard let url = URL(string: base.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + address) else { throw APIError.invalidURL }
+                var request = URLRequest(url: url)
+                PlexHeaders.allHeaders(token: token).forEach { request.setValue($0.value, forHTTPHeaderField: $0.key) }
+                request.setValue("*/*", forHTTPHeaderField: "Accept")
+                return request
+            }
+        } else {
+            guard let url = URL(string: address), ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { throw APIError.invalidURL }
+            answer = try await Self.performWithRetry { try await Self.send(URLRequest(url: url)) }
+        }
+        try Self.validateStatus(answer.1.statusCode, data: answer.0)
+        return answer.0
     }
 
     package func requestContainer(_ endpoint: PlexEndpoint) async throws -> PlexMediaContainer {

@@ -75,8 +75,11 @@ extension HomeViewController {
         warmLead()
     }
 
+    /// The rating key of the title Home leads with.
+    var leadingKey: String? { stagedID ?? feed.arrangement.continueRail.first?.id }
+
     func playHighlightedTitle() {
-        guard let id = stagedID ?? feed.arrangement.continueRail.first?.id else { return }
+        guard let id = leadingKey else { return }
         play(id: id)
     }
 

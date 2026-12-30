@@ -89,3 +89,51 @@ struct ArtworkChooserTests {
         #expect(ArtworkChooser(item: episode, api: api, isOwner: false) == nil)
     }
 }
+
+@MainActor
+struct ArtworkOriginalTests {
+    private static let jpeg = Data([0xFF, 0xD8, 0xFF, 0xE0] + Array(repeating: 7, count: 40))
+
+    private func chooser(_ choices: [[String: Any]], _ server: DetailStubServer) async throws -> ArtworkChooser {
+        server.reply(path: "/library/metadata/1/posters", body: ["MediaContainer": ["Metadata": choices]])
+        let chooser = try #require(ArtworkChooser(item: F.item("1", type: "movie"), api: server.client, isOwner: true))
+        chooser.load()
+        for _ in 0..<400 where chooser.phase == .loading { try? await Task.sleep(for: .milliseconds(5)) }
+        return chooser
+    }
+
+    @Test func whatIsSavedIsTheWholeFileAndNotTheSmallCopy() async throws {
+        let server = DetailStubServer()
+        server.reply(path: "/library/metadata/1/file", file: Self.jpeg)
+        let choice: [String: Any] = ["key": "/library/metadata/1/file?url=metadata%3A%2F%2Fposters%2Fa", "ratingKey": "metadata://posters/a", "thumb": "/small"]
+        let chooser = try await chooser([choice], server)
+        let original = try await chooser.original(of: chooser.choices[0])
+        #expect(original.data == Self.jpeg)
+        #expect(original.format == .jpeg)
+        #expect(server.requestedURLs.last?.hasSuffix("/library/metadata/1/file?url=metadata%3A%2F%2Fposters%2Fa") == true)
+    }
+
+    @Test func aPictureKeptUnderTheServersOwnNameIsAskedForThroughItsTitle() async throws {
+        let server = DetailStubServer()
+        server.reply(path: "/library/metadata/1/file", file: Self.jpeg)
+        let chooser = try await chooser([["key": "upload://posters/a&b", "ratingKey": "upload://posters/a&b"]], server)
+        _ = try await chooser.original(of: chooser.choices[0])
+        #expect(server.requestedURLs.last?.hasSuffix("/library/metadata/1/file?url=upload%3A%2F%2Fposters%2Fa%26b") == true)
+    }
+
+    @Test func anAnswerThatIsNoPictureIsAFailure() async throws {
+        let server = DetailStubServer()
+        server.reply(path: "/page", file: Data("<html>sign in</html>".utf8))
+        let chooser = try await chooser([["key": "/page", "ratingKey": "a"], ["key": "/gone", "ratingKey": "b"]], server)
+        await #expect(throws: (any Error).self) { try await chooser.original(of: chooser.choices[0]) }
+        await #expect(throws: (any Error).self) { try await chooser.original(of: chooser.choices[1]) }
+    }
+
+    @Test func aFileIsNamedAfterItsTitleAndWhatItIs() throws {
+        let place = ArtworkPlace(ratingKey: "1", role: .background)
+        let png = try ArtworkOriginal(data: Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]))
+        #expect(png.fileName(title: "Face/Off", place: place, number: 3) == "Face Off Background 3.png")
+        #expect(try ArtworkOriginal(data: Data("RIFF1234WEBPVP8 ".utf8)).format == .webp)
+        #expect(try ArtworkOriginal(data: Self.jpeg).fileName(title: String(repeating: "a", count: 300), place: place, number: 1).count == 84)
+    }
+}

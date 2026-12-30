@@ -1,5 +1,6 @@
 import CrucibleCore
 import CrucibleDesign
+import MidgarCore
 @preconcurrency import UIKit
 
 /// Change Artwork in a title's menu, for its owner only: the posters and backgrounds the server offers for it, each seen
@@ -30,31 +31,28 @@ enum ArtworkMenu {
     }
 }
 
-/// The picture looked at, as large as the screen allows, over the places it may be for and a strip of everything the server
-/// offers for the one chosen. A tap in the strip only looks; the button makes the picture the title's.
+/// Everything the server offers for one of a title's pictures, as a grid under the places it may be for. A tap opens a
+/// picture full screen (`ArtworkViewer`), where it is used, saved or shared; a held finger offers the same from the grid,
+/// and Select takes several at once.
 final class ArtworkViewController: UIViewController {
     private let chooser: ArtworkChooser
+    private let exporter: ArtworkExporter
+    private let heading: String
     private let onApplied: @MainActor () -> Void
     private let placeControl: UISegmentedControl
-    private let stage = UIView()
-    private let frameView = UIView()
-    private let imageView = UIImageView()
-    private let captionLabel = UILabel()
-    private let useButton = ThemeButton.primary(title: ArtworkCopy.use)
-    private let columns = UIStackView()
-    private let panel = UIStackView()
-    private var strip: UICollectionView!
-    private var stripHeight: NSLayoutConstraint!
-    private var aspect: NSLayoutConstraint?
+    private let placeBar = UIView()
+    private var grid: UICollectionView!
     private var dataSource: UICollectionViewDiffableDataSource<Int, String>!
+    private lazy var selection = MultiSelectController(collectionView: grid, host: self)
     private var shownPlace: ArtworkPlace?
-    private var shownPath: String?
-    private var imageTask: Task<Void, Never>?
     private var isApplying = false
+    private var exported: (done: Int, total: Int)?
 
     init(chooser: ArtworkChooser, heading: String, onApplied: @escaping @MainActor () -> Void) {
         self.chooser = chooser
+        self.heading = heading
         self.onApplied = onApplied
+        exporter = ArtworkExporter(chooser: chooser, heading: heading)
         placeControl = UISegmentedControl(items: chooser.places.map(\.title))
         super.init(nibName: nil, bundle: nil)
         title = heading
@@ -63,20 +61,26 @@ final class ArtworkViewController: UIViewController {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    deinit { imageTask?.cancel() }
-
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = Theme.Color.canvas
         view.accessibilityIdentifier = "artwork"
         navigationItem.leftBarButtonItem = UIBarButtonItem(systemItem: .cancel, primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) })
-        configureControls()
-        configureStrip()
-        layOut()
+        configureGrid()
+        configurePlaces()
+        configureSelection()
         chooser.onChange = { [weak self] in self?.render() }
         chooser.load()
         render()
-        registerForTraitChanges([UITraitVerticalSizeClass.self]) { (screen: ArtworkViewController, _: UITraitCollection) in screen.arrange() }
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        let top = placeBar.isHidden ? 0 : placeBar.bounds.height
+        guard grid.contentInset.top != top else { return }
+        grid.contentInset.top = top
+        grid.verticalScrollIndicatorInsets.top = top
+        grid.contentOffset.y = -grid.adjustedContentInset.top
     }
 
     override func viewDidDisappear(_ animated: Bool) {
@@ -84,132 +88,93 @@ final class ArtworkViewController: UIViewController {
         if navigationController?.isBeingDismissed == true { chooser.stop() }
     }
 
-    private func configureControls() {
+    private func configurePlaces() {
         placeControl.selectedSegmentIndex = chooser.places.firstIndex(of: chooser.place) ?? 0
-        placeControl.isHidden = chooser.places.count < 2
         placeControl.accessibilityIdentifier = "artwork.places"
         placeControl.addAction(UIAction { [weak self] _ in
             guard let self else { return }
             Haptics.selection()
+            selection.setEditing(false)
             chooser.show(chooser.places[placeControl.selectedSegmentIndex])
         }, for: .valueChanged)
-        captionLabel.font = Theme.Font.footnote
-        captionLabel.adjustsFontForContentSizeCategory = true
-        captionLabel.textColor = Theme.Color.labelSecondary
-        captionLabel.textAlignment = .center
-        useButton.accessibilityIdentifier = "artwork.use"
-        useButton.addAction(UIAction { [weak self] _ in self?.use() }, for: .primaryActionTriggered)
-        imageView.contentMode = .scaleAspectFill
-        imageView.clipsToBounds = true
-        frameView.backgroundColor = Theme.Color.surfaceRaised
-        frameView.layer.cornerRadius = Theme.Radius.m
-        frameView.layer.cornerCurve = .continuous
-        frameView.layer.borderWidth = 1
-        frameView.layer.borderColor = Theme.Color.artHairline.cgColor
-        frameView.clipsToBounds = true
-        frameView.isAccessibilityElement = true
-        frameView.accessibilityTraits = .image
-        frameView.accessibilityIdentifier = "artwork.preview"
+        placeBar.isHidden = chooser.places.count < 2
+        [placeBar, placeControl].forEach { $0.translatesAutoresizingMaskIntoConstraints = false }
+        placeBar.addSubview(placeControl)
+        view.addSubview(placeBar)
+        NSLayoutConstraint.activate([
+            placeBar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            placeBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            placeBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            placeControl.topAnchor.constraint(equalTo: placeBar.topAnchor, constant: Theme.Space.xs),
+            placeControl.bottomAnchor.constraint(equalTo: placeBar.bottomAnchor, constant: -Theme.Space.s),
+            placeControl.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: Theme.Space.m),
+            placeControl.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -Theme.Space.m),
+        ])
+        letTheGridPassUnder(placeBar)
     }
 
-    private func configureStrip() {
-        strip = UICollectionView(frame: .zero, collectionViewLayout: stripLayout())
-        strip.backgroundColor = .clear
-        strip.alwaysBounceVertical = false
-        strip.delegate = self
-        strip.accessibilityIdentifier = "artwork.strip"
-        let thumbnail = UICollectionView.CellRegistration<UICollectionViewCell, String> { [weak self] cell, _, id in
+    /// The pictures fade out behind the places as they do behind the navigation bar; before iOS 26 the bar is solid.
+    private func letTheGridPassUnder(_ bar: UIView) {
+        guard #available(iOS 26.0, *) else {
+            bar.backgroundColor = Theme.Color.canvas
+            return
+        }
+        let edge = UIScrollEdgeElementContainerInteraction()
+        edge.scrollView = grid
+        edge.edge = .top
+        bar.addInteraction(edge)
+    }
+
+    private func configureGrid() {
+        grid = UICollectionView(frame: .zero, collectionViewLayout: gridLayout())
+        grid.backgroundColor = .clear
+        grid.alwaysBounceVertical = true
+        grid.delegate = self
+        grid.dragDelegate = self
+        grid.accessibilityIdentifier = "artwork.grid"
+        grid.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(grid)
+        NSLayoutConstraint.activate([
+            grid.topAnchor.constraint(equalTo: view.topAnchor),
+            grid.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            grid.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            grid.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+        ])
+        let thumbnail = UICollectionView.CellRegistration<UICollectionViewCell, String> { [weak self] cell, indexPath, id in
             guard let self, let choice = chooser.choices.first(where: { $0.id == id }) else { return }
-            cell.contentConfiguration = ArtworkThumbnailConfiguration(
-                path: choice.imagePath, isWide: chooser.place.isWide, isInUse: choice.selected == true, isLooked: chooser.looked?.id == id
-            )
+            cell.contentConfiguration = ArtworkThumbnailConfiguration(path: choice.imagePath, isWide: chooser.place.isWide, isInUse: choice.selected == true)
             cell.isAccessibilityElement = true
-            cell.accessibilityLabel = choice.selected == true ? ArtworkCopy.inUse : choice.source ?? chooser.place.title
-            cell.accessibilityTraits = chooser.looked?.id == id ? [.button, .selected] : .button
+            let detail = choice.selected == true ? ArtworkCopy.inUse : choice.source
+            cell.accessibilityLabel = ["\(chooser.place.title) \(indexPath.item + 1)", detail].compactMap { $0 }.joined(separator: ", ")
+            cell.accessibilityTraits = [.button, .image]
             cell.accessibilityIdentifier = "artwork.\(id)"
         }
-        dataSource = UICollectionViewDiffableDataSource(collectionView: strip) { collectionView, indexPath, id in
+        dataSource = UICollectionViewDiffableDataSource(collectionView: grid) { collectionView, indexPath, id in
             collectionView.dequeueConfiguredReusableCell(using: thumbnail, for: indexPath, item: id)
         }
     }
 
-    private static let thumbnailHeight: CGFloat = 108
-
-    private func stripLayout() -> UICollectionViewLayout {
-        let configuration = UICollectionViewCompositionalLayoutConfiguration()
-        configuration.scrollDirection = .horizontal
-        return UICollectionViewCompositionalLayout(sectionProvider: { [weak self] _, _ in
-            let height = Self.thumbnailHeight
-            let width = self?.chooser.place.isWide == true ? height * 16 / 9 : height * 2 / 3
-            let size = NSCollectionLayoutSize(widthDimension: .absolute(width.rounded()), heightDimension: .absolute(height))
-            let section = NSCollectionLayoutSection(group: .horizontal(layoutSize: size, subitems: [NSCollectionLayoutItem(layoutSize: size)]))
-            section.interGroupSpacing = 10
-            section.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: Theme.Space.m, bottom: 4, trailing: Theme.Space.m)
+    /// Three posters or two backgrounds across a phone, and as many more as fit at a size worth looking at.
+    private func gridLayout() -> UICollectionViewLayout {
+        UICollectionViewCompositionalLayout { [weak self] _, environment in
+            let isWide = self?.chooser.place.isWide == true
+            let width = environment.container.effectiveContentSize.width - Theme.Space.m * 2
+            let columns = isWide ? max(2, Int(width / 260)) : max(3, Int(width / 190))
+            let spacing: CGFloat = 10
+            let side = (width - spacing * CGFloat(columns - 1)) / CGFloat(columns)
+            let height = (isWide ? side * 9 / 16 : side * 3 / 2).rounded()
+            let item = NSCollectionLayoutItem(layoutSize: .init(widthDimension: .fractionalWidth(1 / CGFloat(columns)), heightDimension: .fractionalHeight(1)))
+            let row = NSCollectionLayoutGroup.horizontal(layoutSize: .init(widthDimension: .fractionalWidth(1), heightDimension: .absolute(height)),
+                                                         repeatingSubitem: item, count: columns)
+            row.interItemSpacing = .fixed(spacing)
+            let section = NSCollectionLayoutSection(group: row)
+            section.interGroupSpacing = spacing
+            section.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: Theme.Space.m, bottom: Theme.Space.l, trailing: Theme.Space.m)
             return section
-        }, configuration: configuration)
-    }
-
-    private func layOut() {
-        imageView.translatesAutoresizingMaskIntoConstraints = false
-        frameView.translatesAutoresizingMaskIntoConstraints = false
-        frameView.addSubview(imageView)
-        stage.addSubview(frameView)
-        [placeControl, captionLabel, useButton].forEach {
-            $0.setContentHuggingPriority(.required, for: .vertical)
-            $0.setContentCompressionResistancePriority(.required, for: .vertical)
         }
-        panel.axis = .vertical
-        panel.spacing = Theme.Space.s
-        [Self.inset([placeControl]), strip, Self.inset([captionLabel, useButton])].forEach(panel.addArrangedSubview)
-        [stage, panel].forEach(columns.addArrangedSubview)
-        columns.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(columns)
-        stripHeight = strip.heightAnchor.constraint(equalToConstant: Self.thumbnailHeight + 8)
-        let fill = [frameView.widthAnchor.constraint(equalTo: stage.widthAnchor), frameView.heightAnchor.constraint(equalTo: stage.heightAnchor)]
-        fill.forEach { $0.priority = .fittingSizeLevel }
-        stage.setContentHuggingPriority(.defaultLow, for: .vertical)
-        NSLayoutConstraint.activate(fill + [
-            columns.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: Theme.Space.xs),
-            columns.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
-            columns.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
-            columns.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -Theme.Space.s),
-            stripHeight,
-            frameView.centerXAnchor.constraint(equalTo: stage.centerXAnchor),
-            frameView.centerYAnchor.constraint(equalTo: stage.centerYAnchor),
-            frameView.widthAnchor.constraint(lessThanOrEqualTo: stage.widthAnchor, constant: -Theme.Space.m * 2),
-            frameView.heightAnchor.constraint(lessThanOrEqualTo: stage.heightAnchor),
-            imageView.topAnchor.constraint(equalTo: frameView.topAnchor),
-            imageView.leadingAnchor.constraint(equalTo: frameView.leadingAnchor),
-            imageView.trailingAnchor.constraint(equalTo: frameView.trailingAnchor),
-            imageView.bottomAnchor.constraint(equalTo: frameView.bottomAnchor),
-        ])
-        arrange()
     }
 
-    /// `views` one under the other, kept off the sides of the sheet that the strip runs to.
-    private static func inset(_ views: [UIView]) -> UIStackView {
-        let stack = UIStackView(arrangedSubviews: views)
-        stack.axis = .vertical
-        stack.spacing = Theme.Space.s
-        stack.isHidden = views.allSatisfy(\.isHidden)
-        stack.isLayoutMarginsRelativeArrangement = true
-        stack.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 0, leading: Theme.Space.m, bottom: 0, trailing: Theme.Space.m)
-        return stack
-    }
-
-    /// The preview over the strip, or beside it when the screen is too short for both.
-    private func arrange() {
-        let isShort = traitCollection.verticalSizeClass == .compact
-        columns.axis = isShort ? .horizontal : .vertical
-        columns.alignment = isShort ? .center : .fill
-        columns.distribution = isShort ? .fillEqually : .fill
-        columns.spacing = Theme.Space.m
-        stageHeight?.isActive = false
-        stageHeight = isShort ? stage.heightAnchor.constraint(equalTo: columns.heightAnchor) : nil
-        stageHeight?.isActive = true
-    }
-
-    private var stageHeight: NSLayoutConstraint?
+    // MARK: - What the server offers
 
     private func render() {
         switch chooser.phase {
@@ -233,102 +198,201 @@ final class ArtworkViewController: UIViewController {
         }
     }
 
-    /// In place of the preview and its strip; the places stay, so another can be tried.
+    /// In place of the grid; the places stay, so another can be tried.
     private func show(unavailable configuration: UIContentUnavailableConfiguration) {
         contentUnavailableConfiguration = configuration
         shownPlace = nil
-        shownPath = nil
-        [stage, strip, captionLabel, useButton].forEach { $0?.alpha = 0 }
-        useButton.isEnabled = false
+        grid.isHidden = true
+        navigationItem.rightBarButtonItem = nil
+        view.bringSubviewToFront(placeBar)
     }
 
     private func show(_ choices: [PlexArtworkChoice]) {
+        guard shownPlace != chooser.place else { return }
         contentUnavailableConfiguration = nil
-        [stage, strip, captionLabel, useButton].forEach { $0?.alpha = 1 }
-        let isNewPlace = shownPlace != chooser.place
         shownPlace = chooser.place
-        if isNewPlace {
-            strip.setCollectionViewLayout(stripLayout(), animated: false)
-            var snapshot = NSDiffableDataSourceSnapshot<Int, String>()
-            snapshot.appendSections([0])
-            snapshot.appendItems(choices.map(\.id))
-            dataSource.applySnapshotUsingReloadData(snapshot)
-            strip.setContentOffset(.zero, animated: false)
-            frame(aspect: chooser.place.isWide ? 16 / 9 : 2 / 3)
+        grid.isHidden = false
+        navigationItem.rightBarButtonItem = selection.barButton
+        var snapshot = NSDiffableDataSourceSnapshot<Int, String>()
+        snapshot.appendSections([0])
+        snapshot.appendItems(choices.map(\.id))
+        dataSource.applySnapshotUsingReloadData(snapshot)
+        grid.collectionViewLayout.invalidateLayout()
+        grid.setContentOffset(CGPoint(x: 0, y: -grid.adjustedContentInset.top), animated: false)
+    }
+
+    private func pick(at indexPath: IndexPath) -> ArtworkExporter.Pick? {
+        guard let id = dataSource.itemIdentifier(for: indexPath), let choice = chooser.choices.first(where: { $0.id == id }) else { return nil }
+        return ArtworkExporter.Pick(choice: choice, number: indexPath.item + 1)
+    }
+
+    // MARK: - Looking and using
+
+    private func open(at indexPath: IndexPath) {
+        guard let id = dataSource.itemIdentifier(for: indexPath) else { return }
+        chooser.look(at: id)
+        let viewer = ArtworkViewer(chooser: chooser, exporter: exporter) { [weak self] viewer in await self?.use(from: viewer) }
+        if #available(iOS 18.0, *) {
+            let options = UIViewController.Transition.ZoomOptions()
+            options.interactiveDismissShouldBegin = { [weak viewer] context in
+                context.willBegin && viewer?.isZoomed == false && context.velocity.dy > abs(context.velocity.dx)
+            }
+            viewer.preferredTransition = .zoom(options: options) { [weak self] _ in self?.pictureLookedAt() }
         } else {
-            var snapshot = dataSource.snapshot()
-            snapshot.reconfigureItems(snapshot.itemIdentifiers)
-            dataSource.apply(snapshot, animatingDifferences: false)
+            viewer.modalTransitionStyle = .crossDissolve
         }
-        useButton.isEnabled = chooser.canUse && !isApplying
-        guard let looked = chooser.looked else { return }
-        captionLabel.text = looked.selected == true ? ArtworkCopy.inUse : looked.source ?? " "
-        frameView.accessibilityLabel = [chooser.place.title, captionLabel.text ?? ""].joined(separator: ", ")
-        preview(looked, crossfades: !isNewPlace)
+        present(viewer, animated: true)
     }
 
-    private func frame(aspect ratio: CGFloat) {
-        aspect?.isActive = false
-        aspect = frameView.widthAnchor.constraint(equalTo: frameView.heightAnchor, multiplier: ratio)
-        aspect?.isActive = true
+    /// The grid's own copy of the picture on screen in the viewer, brought into view so the viewer can shrink into it.
+    private func pictureLookedAt() -> UIView? {
+        guard let id = chooser.looked?.id, let indexPath = dataSource.indexPath(for: id) else { return nil }
+        if !grid.indexPathsForVisibleItems.contains(indexPath) {
+            grid.scrollToItem(at: indexPath, at: .centeredVertically, animated: false)
+            grid.layoutIfNeeded()
+        }
+        return (grid.cellForItem(at: indexPath)?.contentView as? ArtworkThumbnailView)?.imageView
     }
 
-    /// The thumbnail at once, then the picture at the size it is shown.
-    private func preview(_ choice: PlexArtworkChoice, crossfades: Bool) {
-        guard let path = choice.fullPath ?? choice.imagePath, path != shownPath else { return }
-        shownPath = path
-        imageTask?.cancel()
-        let isWide = chooser.place.isWide
-        let thumbnail = choice.imagePath.flatMap { ArtworkThumbnailView.cached($0, isWide: isWide) }
-        swap(to: thumbnail, crossfades: crossfades)
-        imageTask = Task { [weak self] in
-            let image = isWide
-                ? await ImageLoader.shared.loadBackdrop(path: path, width: 1600)
-                : await ImageLoader.shared.loadImage(path: path, width: 1000)
-            guard let self, !Task.isCancelled, let image else { return }
-            swap(to: image, crossfades: thumbnail == nil)
-        }
-    }
-
-    private func swap(to image: UIImage?, crossfades: Bool) {
-        guard crossfades, !UIAccessibility.isReduceMotionEnabled else {
-            imageView.image = image
-            return
-        }
-        UIView.transition(with: imageView, duration: 0.2, options: [.transitionCrossDissolve, .allowUserInteraction, .beginFromCurrentState]) {
-            self.imageView.image = image
-        }
-    }
-
-    private func use() {
+    /// Makes the picture looked at the title's and closes everything over the title; `screen` tells of a refusal.
+    private func use(from screen: UIViewController) async {
         guard !isApplying, chooser.canUse else { return }
         isApplying = true
-        useButton.isEnabled = false
-        useButton.configuration?.showsActivityIndicator = true
-        Task { [weak self] in
-            guard let self else { return }
-            do {
-                try await chooser.use()
-                Haptics.success()
-                dismiss(animated: true)
-                onApplied()
-            } catch {
-                isApplying = false
-                useButton.isEnabled = true
-                useButton.configuration?.showsActivityIndicator = false
-                Haptics.error()
-                presentSimpleAlert(title: ManageCopy.failed, message: ConnectionError.message(for: error))
+        defer { isApplying = false }
+        do {
+            try await chooser.use()
+            Haptics.success()
+            navigationController?.presentingViewController?.dismiss(animated: true)
+            onApplied()
+        } catch {
+            Haptics.error()
+            screen.presentSimpleAlert(title: ManageCopy.failed, message: ConnectionError.message(for: error))
+        }
+    }
+
+    // MARK: - Several at once
+
+    private func configureSelection() {
+        selection.toolbarItemsProvider = { [weak self] count in self?.toolbarItems(picked: count) ?? [] }
+    }
+
+    private func toolbarItems(picked count: Int) -> [UIBarButtonItem] {
+        let share = UIBarButtonItem(image: UIImage(systemName: "square.and.arrow.up"))
+        share.primaryAction = UIAction(image: UIImage(systemName: "square.and.arrow.up")) { [weak self] action in
+            self?.exportPicked { exporter, picks, host, progress in
+                await exporter.share(picks, from: host, anchor: action.sender as? UIBarButtonItem, progress: progress)
             }
         }
+        share.accessibilityLabel = ArtworkCopy.share
+        share.accessibilityIdentifier = "artwork.shareSelected"
+        let save = UIBarButtonItem(primaryAction: UIAction(image: UIImage(systemName: "square.and.arrow.down")) { [weak self] _ in
+            self?.exportPicked { exporter, picks, host, progress in await exporter.save(picks, from: host, progress: progress) }
+        })
+        save.accessibilityLabel = ArtworkCopy.save
+        save.accessibilityIdentifier = "artwork.saveSelected"
+        [share, save].forEach { $0.isEnabled = count > 0 && exported == nil }
+        let label = UILabel()
+        label.font = Theme.Font.footnoteSemibold
+        label.textColor = Theme.Color.labelSecondary
+        label.text = exported.map { SelectionCopy.working($0.done, of: $0.total) } ?? SelectionCopy.count(count)
+        return [share, .flexibleSpace(), UIBarButtonItem(customView: label), .flexibleSpace(), save]
+    }
+
+    private func exportPicked(_ export: @escaping @MainActor (ArtworkExporter, [ArtworkExporter.Pick], UIViewController, @escaping @MainActor (Int) -> Void) async -> Void) {
+        let picks = (grid.indexPathsForSelectedItems ?? []).sorted().compactMap(pick(at:))
+        guard !picks.isEmpty, exported == nil else { return }
+        exported = (0, picks.count)
+        selection.selectionChanged()
+        Task { [weak self, exporter] in
+            guard let self else { return }
+            await export(exporter, picks, self) { [weak self] done in
+                self?.exported = (done, picks.count)
+                self?.selection.selectionChanged()
+            }
+            exported = nil
+            selection.selectionChanged()
+        }
+    }
+
+    private func menu(for pick: ArtworkExporter.Pick, at indexPath: IndexPath) -> UIMenu {
+        let use = UIAction(title: ArtworkCopy.use, image: UIImage(systemName: "checkmark"), attributes: pick.choice.selected == true ? .disabled : []) { [weak self] _ in
+            guard let self else { return }
+            chooser.look(at: pick.choice.id)
+            Task { await self.use(from: self) }
+        }
+        let save = UIAction(title: ArtworkCopy.save, image: UIImage(systemName: "square.and.arrow.down")) { [weak self] _ in
+            guard let self else { return }
+            Task { await self.exporter.save([pick], from: self) }
+        }
+        let share = UIAction(title: ArtworkCopy.share, image: UIImage(systemName: "square.and.arrow.up")) { [weak self] _ in
+            guard let self else { return }
+            Task { await self.exporter.share([pick], from: self, anchor: self.grid.cellForItem(at: indexPath)) }
+        }
+        let copy = UIAction(title: ArtworkCopy.copy, image: UIImage(systemName: "doc.on.doc")) { [weak self] _ in
+            guard let self else { return }
+            Task { await self.exporter.copy(pick, from: self) }
+        }
+        return MenuSections.menu([[use], [save, share, copy]])
     }
 }
 
 extension ArtworkViewController: UICollectionViewDelegate {
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
+        guard !selection.isEditing else { return selection.selectionChanged() }
         collectionView.deselectItem(at: indexPath, animated: false)
-        guard !isApplying, let id = dataSource.itemIdentifier(for: indexPath), chooser.looked?.id != id else { return }
-        Haptics.selection()
-        chooser.look(at: id)
-        collectionView.scrollToItem(at: indexPath, at: .centeredHorizontally, animated: true)
+        guard !isApplying else { return }
+        open(at: indexPath)
+    }
+
+    func collectionView(_ collectionView: UICollectionView, didDeselectItemAt indexPath: IndexPath) {
+        if selection.isEditing { selection.selectionChanged() }
+    }
+
+    func collectionView(_ collectionView: UICollectionView, shouldBeginMultipleSelectionInteractionAt indexPath: IndexPath) -> Bool { true }
+
+    func collectionView(_ collectionView: UICollectionView, didBeginMultipleSelectionInteractionAt indexPath: IndexPath) {
+        selection.setEditing(true)
+    }
+
+    func collectionView(_ collectionView: UICollectionView, contextMenuConfigurationForItemsAt indexPaths: [IndexPath], point: CGPoint) -> UIContextMenuConfiguration? {
+        guard !selection.isEditing, let indexPath = indexPaths.first, let pick = pick(at: indexPath) else { return nil }
+        return UIContextMenuConfiguration(actionProvider: { [weak self] _ in self?.menu(for: pick, at: indexPath) })
     }
 }
+
+extension ArtworkViewController: UICollectionViewDragDelegate {
+    func collectionView(_ collectionView: UICollectionView, itemsForBeginning session: any UIDragSession, at indexPath: IndexPath) -> [UIDragItem] {
+        pick(at: indexPath).map { [UIDragItem(itemProvider: exporter.itemProvider(for: $0))] } ?? []
+    }
+}
+
+#if DEBUG
+/// `PhoneDebugWalk`'s hands on the screen.
+extension ArtworkViewController {
+    func debugShow(place number: Int) -> Bool {
+        guard chooser.places.indices.contains(number - 1) else { return false }
+        placeControl.selectedSegmentIndex = number - 1
+        chooser.show(chooser.places[number - 1])
+        return true
+    }
+
+    func debugOpen(picture number: Int) -> Bool {
+        guard chooser.choices.indices.contains(number - 1) else { return false }
+        open(at: IndexPath(item: number - 1, section: 0))
+        return true
+    }
+
+    func debugMeasureOriginal() {
+        guard let looked = chooser.looked else { return }
+        Task { [chooser] in
+            do {
+                let original = try await chooser.original(of: looked)
+                let size = UIImage(data: original.data)?.size ?? .zero
+                MidgarLog.notice("Artwork original \(original.format.rawValue) \(original.data.count) bytes \(Int(size.width))x\(Int(size.height)) of \(chooser.choices.count)", category: .lifecycle)
+            } catch {
+                MidgarLog.error("Artwork original failed: \(error.localizedDescription)", category: .lifecycle)
+            }
+        }
+    }
+}
+#endif

@@ -60,6 +60,9 @@ import UIKit
 ///   how long after the last one the picture ran where they lead. `CRUCIBLE_WALK_MUTE=1` keeps the player quiet meanwhile.
 /// - `afterword=open|close` opens and closes the rating and the comments beside the picture of the player on screen.
 /// - `makesubtitles` asks Crucible Server for the subtitles of what plays, as the menu does (`CRUCIBLE_SUBTITLES` stages the server).
+/// - `artwork` opens Change Artwork for what Home leads with, `artwork=<rating key>` for that title. There `artworkplace=<n>` shows
+///   its nth place, `artworkpicture=<n>` opens the nth picture full screen, and `artworkfile` fetches the file of the picture looked
+///   at as saving does, logs its kind and size, and keeps nothing.
 /// - `turn=landscape|portrait` turns the screen as a hand turning the phone would, where the screen in front allows it.
 ///
 /// A step that cannot run where the walk stands says so in the log instead of doing something else.
@@ -254,6 +257,18 @@ enum PhoneDebugWalk {
         case "tapat":
             guard let along = step.argument.flatMap(Double.init), let surface = PlayerCoordinator.current?.surface else { return false }
             surface.debugTap(along: along)
+        case "artwork":
+            guard let key = step.argument ?? tabBar.homeScreen?.leadingKey else { return false }
+            openArtwork(of: key, on: tabBar)
+        case "artworkplace":
+            guard let screen = front as? ArtworkViewController else { return false }
+            return screen.debugShow(place: step.argument.flatMap(Int.init) ?? 1)
+        case "artworkpicture":
+            guard let screen = front as? ArtworkViewController else { return false }
+            return screen.debugOpen(picture: step.argument.flatMap(Int.init) ?? 1)
+        case "artworkfile":
+            guard let screen = views(UICollectionView.self, in: tabBar.view.window ?? tabBar.view).lazy.compactMap({ $0.delegate as? ArtworkViewController }).first else { return false }
+            screen.debugMeasureOriginal()
         case "turn":
             guard let scene = front.view.window?.windowScene else { return false }
             let mask: UIInterfaceOrientationMask = step.argument == "portrait" ? .portrait : .landscapeRight
@@ -368,6 +383,16 @@ enum PhoneDebugWalk {
                     self?.next()
                 }
             }
+        }
+    }
+
+    private static func openArtwork(of key: String, on tabBar: TabBarController) {
+        Task {
+            guard let item = try? await tabBar.api.requestContainer(.metadata(ratingKey: key)).Metadata?.first,
+                  let open = ArtworkMenu.elements(for: item, api: tabBar.api, host: front(of: tabBar), onChange: {}).first as? UIAction else {
+                return MidgarLog.notice("Debug walk: no artwork to change", category: .lifecycle)
+            }
+            open.performWithSender(nil, target: nil)
         }
     }
 
