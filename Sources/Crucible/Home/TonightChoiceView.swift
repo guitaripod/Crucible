@@ -17,7 +17,8 @@ struct TonightChoiceConfiguration: UIContentConfiguration {
     func updated(for state: UIConfigurationState) -> TonightChoiceConfiguration { self }
 }
 
-/// The four times share one row of equal chips, so every choice shows on the narrowest phone without scrolling; on a wide
+/// The four times share one row of equal chips, so every choice shows on the narrowest phone without scrolling; where a
+/// language's word for any length needs more than a quarter of it, each chip is as wide as its words ask instead. On a wide
 /// screen the row stops at a comfortable width, and at the largest text sizes the chips stack.
 final class TonightChoiceView: UIView, UIContentView {
     private static let rowMaxWidth: CGFloat = 520
@@ -50,7 +51,7 @@ final class TonightChoiceView: UIView, UIContentView {
         captionLeading = captionRow.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Theme.Space.m)
         rowLeading = chipRow.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Theme.Space.m)
         rowTrailing = chipRow.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Theme.Space.m)
-        rowTrailing.priority = .defaultHigh
+        rowTrailing.priority = UILayoutPriority(999)
         NSLayoutConstraint.activate([
             captionRow.topAnchor.constraint(equalTo: topAnchor, constant: Theme.Space.xs),
             captionLeading,
@@ -83,7 +84,16 @@ final class TonightChoiceView: UIView, UIContentView {
         captionLeading.constant = room.gutter + bar.leading
         rowLeading.constant = room.gutter + bar.leading
         rowTrailing.constant = -(room.gutter + bar.trailing)
+        shareRow(width: min(Self.rowMaxWidth, bounds.width - rowLeading.constant + rowTrailing.constant))
         super.layoutSubviews()
+    }
+
+    private func shareRow(width: CGFloat) {
+        let gaps = chipRow.spacing * CGFloat(chips.count - 1)
+        let share = (width - gaps) / CGFloat(max(chips.count, 1))
+        let fits = chipRow.axis == .vertical || chips.values.allSatisfy { $0.intrinsicContentSize.width <= share }
+        let distribution: UIStackView.Distribution = fits ? .fillEqually : .fillProportionally
+        if chipRow.distribution != distribution { chipRow.distribution = distribution }
     }
 
     private func buildCaption() {
