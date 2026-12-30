@@ -91,10 +91,11 @@ extension PlaybackSession {
     package var pictureWait: Duration? { pictureAwaitedSince.map { $0.duration(to: now()) } }
 
     private func seek(to place: SeekChase.Place, in player: AVPlayer) {
-        guard runwayTask == nil || isLoaded(place.playerTime) else {
+        guard runwayTask == nil else {
             holdSeek()
             return
         }
+        dropOutdatedBuffer(before: place, in: player)
         let token = seekChase.token
         let began = now()
         let wasPlaying = player.rate > 0
@@ -103,6 +104,16 @@ extension PlaybackSession {
         player.seek(to: CMTime(seconds: place.playerTime, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) { @Sendable [weak self] finished in
             Task { @MainActor in self?.seekEnded(token: token, finished: finished, wasPlaying: wasPlaying, began: began) }
         }
+    }
+
+    /// Has the player forget what it loaded from a converter that has been started again since (`BackRunway`). A seek to a place it
+    /// has not loaded does that by itself; one that would stay within the old stretch, such as a click forward made while the server
+    /// was still making the place of a click back, goes by way of that place, and the seek after it overtakes this one.
+    private func dropOutdatedBuffer(before place: SeekChase.Place, in player: AVPlayer) {
+        guard let outdatedBy = bufferOutdatedBy else { return }
+        bufferOutdatedBy = nil
+        guard isLoaded(place.playerTime) else { return }
+        player.seek(to: CMTime(seconds: outdatedBy - streamOffset, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
     }
 
     private func isLoaded(_ playerTime: Double) -> Bool {
@@ -436,7 +447,6 @@ extension PlaybackSession {
         emit(.position(absolute: absolute, rate: Double(player.rate)))
         if upNext.creditsReached(at: absolute) { loadUpNext(reason: .credits) }
         evaluateMarkers(at: absolute)
-        keepRunway(behind: absolute)
     }
 
     /// Learns how a rebuilt transcode's clock reads from its reading once ready, and tells the surface when that moved it.

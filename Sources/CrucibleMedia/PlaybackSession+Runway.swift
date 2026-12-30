@@ -6,20 +6,12 @@ import MidgarCore
 extension PlaybackSession {
     /// Has the server make the stretch before `target` when the viewer goes back towards the edge of what it has (`BackRunway`).
     func layRunway(before target: Double) {
-        guard let playlist = runwayPlaylist() else { return }
-        guard let place = runway.extend(for: target, isBeingMade: runwayTask != nil) else { return }
+        guard let playlist = runwayPlaylist(), let item = player?.currentItem else { return }
+        let offset = streamOffset
+        let loaded = item.loadedRanges.map { $0.lowerBound + offset...$0.upperBound + offset }
+        guard let place = runway.extend(for: target, loaded: loaded, isBeingMade: runwayTask != nil) else { return }
+        bufferOutdatedBy = target
         lay { await $0.makeRunway(from: place, to: target, playlist: playlist) }
-    }
-
-    /// Has the stretch before the viewer made ahead of a first click back, once the picture has enough loaded to never notice.
-    func keepRunway(behind absolute: Double) {
-        guard runwayTask == nil, let player, player.timeControlStatus == .playing, let item = player.currentItem,
-              lastLanding.map({ $0.duration(to: now()) > BackRunway.rest }) ?? true, let playlist = runwayPlaylist() else { return }
-        let clock = item.currentTime().seconds
-        guard let loaded = item.loadedRanges.first(where: { $0.contains(clock) }), let pace = item.deliveryPace,
-              let place = runway.extendUnasked(behind: absolute, loaded: loaded.upperBound - clock, pace: pace) else { return }
-        MidgarLog.info("Runway unasked from \(Int(place)) s: \(Int(loaded.upperBound - clock)) s loaded, arriving at \(Int(pace))x", category: .playback)
-        lay { await $0.walkRunway(from: place, to: loaded.upperBound, playlist: playlist) }
     }
 
     /// The playlist of a stream a stretch can be made of, with `runway` counting for its item. Only for a picture the server
@@ -31,6 +23,7 @@ extension PlaybackSession {
             runwayItem = ObjectIdentifier(item)
             runway = BackRunway(madeFrom: streamStart)
             segments = nil
+            bufferOutdatedBy = nil
         }
         return playlist
     }
@@ -61,19 +54,6 @@ extension PlaybackSession {
         MidgarLog.info("Runway from \(Int(place)) s before \(Int(target)) s in \(Int(began.duration(to: now()).seconds * 1000)) ms", category: .playback)
     }
 
-    /// Asks for every segment from `place` to `end`, which the player has loaded, one after another. The server's converter stops a
-    /// minute past the last segment asked for; left behind the viewer it would keep the player waiting for the next one ahead.
-    /// Ends as soon as it has made where a click meanwhile goes to, for the player to take it from there.
-    private func walkRunway(from place: Double, to end: Double, playlist: URL) async {
-        let began = now()
-        guard let timeline = await segmentTimeline(at: playlist), place < end else { return }
-        for segment in timeline.segments(showing: place...end) {
-            guard !Task.isCancelled, await Self.hasSegment(segment.address, of: playlist) else { return }
-            if let wanted = seekChase.wanted, wanted.playerTime < segment.end || wanted.playerTime > end { return }
-        }
-        MidgarLog.info("Runway from \(Int(place)) s to \(Int(end)) s in \(Int(began.duration(to: now()).seconds * 1000)) ms", category: .playback)
-    }
-
     private func segmentTimeline(at playlist: URL) async -> SegmentTimeline? {
         if let segments { return segments }
         guard let (data, _) = try? await HTTPSession.current.data(from: playlist) else { return nil }
@@ -95,15 +75,5 @@ extension PlaybackSession {
         }
         var first = bytes.makeAsyncIterator()
         return (try? await first.next()) != nil
-    }
-}
-
-private extension AVPlayerItem {
-    /// How many seconds of the title have arrived for each second spent fetching them; nil before anything has.
-    var deliveryPace: Double? {
-        let events = accessLog()?.events ?? []
-        let spent = events.map(\.transferDuration).filter { $0 > 0 }.reduce(0, +)
-        let arrived = events.map(\.segmentsDownloadedDuration).filter { $0 > 0 }.reduce(0, +)
-        return spent > 0 ? arrived / spent : nil
     }
 }

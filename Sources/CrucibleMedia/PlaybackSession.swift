@@ -109,6 +109,9 @@ package final class PlaybackSession {
     var runwayItem: ObjectIdentifier?
     var runwayTask: Task<Void, Never>?
     var segments: SegmentTimeline?
+    /// The place, on the item's timeline, the server's converter was started again for after the player loaded what it has; nil
+    /// once the player has dropped that (`dropOutdatedBuffer`).
+    var bufferOutdatedBy: Double?
     /// A seek waits for the server to have made its place.
     var isSeekHeld = false
     var isRestarting = false
