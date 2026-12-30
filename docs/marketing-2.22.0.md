@@ -35,6 +35,16 @@ as it did.
 
 ## Pictures
 
+Every set was taken again on 2026-12-30, when Discover had taken Downloads' place in the tab bar. How a whole set is taken:
+
+- `SHOT_SCRIPT=store LAUNCH_ENV=CRUCIBLE_ONLY=15-what-to-watch,07-stats` takes only the screens named, so a language's
+  iPhone set or one position of the Duo is two minutes instead of ten. `02b-library-settled` is the header's phone.
+- `mac-run.sh`, `shoot-ipad.sh` and the Apple TV run (`tv_set.py` says how) give the app a time zone in which it is
+  between nine and ten in the morning (`marketing/shots/morning-zone.sh`), so Live TV's guide and Watch History read as a day whenever they are taken.
+- The server is called Nimbus and has no update waiting (`MOCK_SERVER_NAME`, `MOCK_NO_UPDATE`); the built-in demo's
+  update is hidden by `CRUCIBLE_DEMO_UP_TO_DATE=1`.
+- Build once, then `SKIP_BUILD=1` for each language, and `APP_LOCALE` with `APP_LANGUAGE`, or the dates and numbers stay American.
+
 - `SHOT_SCRIPT=store LAUNCH_ENV=CRUCIBLE_FIND=picture marketing/shots/run.sh` takes the phone set with the search
   (`20-own-words`) and Spoilers & Scores (`21b-covered-episodes`); `SHOT_SCRIPT=words` takes those two alone.
   `marketing/shots/compose.sh` makes the README's banner of them.

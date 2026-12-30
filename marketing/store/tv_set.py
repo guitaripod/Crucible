@@ -9,7 +9,10 @@ uploads from. Run the tests on an Apple TV 4K simulator at 4K (`TV_SIM_TYPE`), o
 
 Two traps of a simulator that is not fresh or is too fresh: run `TourTests/testDeepLinksOpenTheRealDetailOnHomeAndTheRealPlayer`
 alone first so the "Open in Crucible?" prompt is answered once, and uninstall the app before the Essentials test, which
-is offered only once per install.
+is offered only once per install. Export `TEST_RUNNER_TZ=$(marketing/shots/morning-zone.sh)` for a guide in the morning, not in the
+middle of the night, and `TEST_RUNNER_CRUCIBLE_DEMO_UP_TO_DATE=1`, with the mock started under `MOCK_NO_UPDATE=1`, for a You tab without
+the update's mark. The mock needs its film (`assets/clip.mp4`, `livetv.ts`, `hls`) and posters drawn where the fonts are, or the player tests wait for
+a picture that never comes and the library stands without titles.
 """
 import os
 import sys
