@@ -36,8 +36,8 @@ final class WatchPickContentView: UIView, UIContentView {
     private let whyLabel = UILabel()
     private var imageTask: Task<Void, Never>?
     private var shownPosterPath: String? = "__unset__"
-    /// The text stops at the margin beside the disclosure arrow of a pick that opens, and keeps the same distance from
-    /// the edge in a sealed pick, which has no arrow to stand off from.
+    /// The text stops short of the star at the end of a pick that opens, and keeps its distance from the edge in a sealed
+    /// pick, which has no star to stand off from.
     private var trailingBesideAccessory: NSLayoutConstraint?
     private var trailingAtEdge: NSLayoutConstraint?
 
@@ -99,7 +99,7 @@ final class WatchPickContentView: UIView, UIContentView {
 
         let bottom = row.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Theme.Space.s)
         bottom.priority = .defaultHigh
-        trailingBesideAccessory = row.trailingAnchor.constraint(equalTo: layoutMarginsGuide.trailingAnchor)
+        trailingBesideAccessory = row.trailingAnchor.constraint(equalTo: layoutMarginsGuide.trailingAnchor, constant: -Theme.Space.s)
         trailingAtEdge = row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Theme.Space.m)
         NSLayoutConstraint.activate([
             row.topAnchor.constraint(equalTo: topAnchor, constant: Theme.Space.s),
