@@ -1,6 +1,6 @@
 # Crucible mock Plex server (marketing screenshots)
 
-Fictional library ("Marcus-PC", Movies / TV Shows / Documentaries) served as Plex JSON. Stdlib-only Python 3.
+Fictional library ("Marcus-PC", or the name in `MOCK_SERVER_NAME`; Movies / TV Shows / Documentaries) served as Plex JSON. Stdlib-only Python 3.
 
 The screenshot harness (`marketing/shots/run.sh`) starts its own copy per `NAME` on a port derived from it (`PORT=` overrides), so parallel runs never share a server or a simulator.
 

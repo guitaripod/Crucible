@@ -896,6 +896,9 @@ class Handler(BaseHTTPRequestHandler):
                         for sid, at in SCANS.items() if now - at < SCAN_SECONDS]
             self.send_json(container(size=len(rows), Activity=rows))
             return True
+        if p == "/updater/status" and env("MOCK_NO_UPDATE") == "1":
+            self.send_json(container(size=0, canInstall=False))
+            return True
         if p == "/updater/status":
             self.send_json(container(size=1, canInstall=False, Release=[{
                 "version": "1.43.6.10123", "state": "notify",

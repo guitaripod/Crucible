@@ -20,7 +20,7 @@ enum ShotHarness {
         }
         ServerBootstrap.clear()
         ServerBootstrap.saveToken("mock-token")
-        ServerBootstrap.saveServer(uri: base, name: "Marcus-PC", machineIdentifier: "9c1f0e2a7b3d4e5f8a6b1c2d3e4f5a6b")
+        ServerBootstrap.saveServer(uri: base, name: "Nimbus", machineIdentifier: "9c1f0e2a7b3d4e5f8a6b1c2d3e4f5a6b")
         UserDefaults.standard.set("Marcus", forKey: "plex_account_name")
         if environment["CRUCIBLE_LIGHT"] == "1" {
             Preferences.appearance = .light

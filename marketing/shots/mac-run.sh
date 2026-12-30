@@ -67,7 +67,7 @@ stop_mock
 mkdir -p "$RAW" "$SIGNALS"
 rm -f "$RAW"/*.png "$SIGNALS"/*
 
-PORT=$PORT nohup python3 "$ROOT/marketing/mock/server.py" > "$MOCK_LOG" 2>&1 < /dev/null &
+MOCK_SERVER_NAME=Nimbus MOCK_NO_UPDATE=1 PORT=$PORT nohup python3 "$ROOT/marketing/mock/server.py" > "$MOCK_LOG" 2>&1 < /dev/null &
 echo $! > "$PIDFILE"
 mock_up=0
 for _ in $(seq 1 150); do
@@ -91,7 +91,7 @@ APP=$ROOT/.dd/Build/Products/Debug-iphonesimulator/CrucibleShots.app
 if [ "${SKIP_BUILD:-0}" = 1 ] && [ -d "$APP" ]; then
   echo "reusing the built harness"
 else
-  perl -0pi -e 's/let iosStamp: \[LinkerSetting\] = \[.*?\n\]\n/let iosStamp: [LinkerSetting] = []\n/s' Package.swift
+  perl -0pi -e 's/let iosStamp: \[LinkerSetting\] = \[\n.*?\n\]\n/let iosStamp: [LinkerSetting] = []\n/s' Package.swift
   sed -i '' 's/^@main$//' Sources/Crucible/App/CrucibleApp.swift
   sed -i '' '/requestAuthorization/d' Sources/Crucible/App/AppDelegate.swift
 
@@ -196,7 +196,9 @@ xcrun simctl install "$UDID" "$APP"
 
 LIGHT=0
 [ "$MODE" = light ] && LIGHT=1
+SIMCTL_CHILD_TZ=$("$ROOT/marketing/shots/morning-zone.sh") \
 SIMCTL_CHILD_CRUCIBLE_MOCK="http://127.0.0.1:$PORT" \
+SIMCTL_CHILD_CRUCIBLE_PLEXTV="http://127.0.0.1:$PORT" \
 SIMCTL_CHILD_CRUCIBLE_SIGNAL_DIR="$SIGNALS" \
 SIMCTL_CHILD_CRUCIBLE_LIGHT="$LIGHT" \
 SIMCTL_CHILD_CRUCIBLE_SHOT_SCRIPT="${SHOT_SCRIPT:-}" \

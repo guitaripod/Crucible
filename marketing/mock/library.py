@@ -20,7 +20,7 @@ GENRES = ["Action", "Adventure", "Animation", "Comedy", "Documentary", "Drama", 
 GENRE_ID = {g: str(i + 1) for i, g in enumerate(GENRES)}
 
 MACHINE_ID = "9c1f0e2a7b3d4e5f8a6b1c2d3e4f5a6b"
-SERVER_NAME = "Marcus-PC"
+SERVER_NAME = os.environ.get("MOCK_SERVER_NAME") or "Marcus-PC"
 CLIP_DURATION_MS = 150000
 CLIP_CREDITS_START_MS = 110000
 CLIP_MARKERS = False

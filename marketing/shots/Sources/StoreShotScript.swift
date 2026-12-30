@@ -17,42 +17,64 @@ enum StoreShotScript {
         await ShotHarness.settle(4)
         await ShotHarness.capture("01-home")
 
-        tabBar.select(.library)
-        await ShotHarness.settle(8.5)
-        await ShotHarness.capture("02b-library-settled")
+        if wants("02b-library-settled") {
+            tabBar.select(.library)
+            await ShotHarness.settle(8.5)
+            await ShotHarness.capture("02b-library-settled")
+        }
 
         tabBar.select(.home)
         await ShotHarness.settle(1)
         let home = ShotScript.navigation(tabBar)
+        if wants("03-detail", "17-community") { await title(api: api, home: home) }
+        if wants("19-fight-card") { await fightCard(api: api, home: home) }
+        if wants("04c-essentials-offer") { await essentialsOffer(api: api, home: home) }
+        if wants("05b-search-request") { await missingTitle(tabBar: tabBar) }
+        if wants("20-own-words") { await ownWords(tabBar: tabBar) }
+        if wants("21-covered", "21b-covered-episodes") { await covered(api: api, tabBar: tabBar) }
+
+        if wants("06-downloads") {
+            await ShotScript.openDownloads(on: tabBar, api: api)
+            await ShotHarness.capture("06-downloads")
+            ShotScript.navigation(tabBar)?.popToRootViewController(animated: false)
+        }
+
+        if wants("15-what-to-watch", "16-previously-on") { await WatchShotScript.scenes(tabBar: tabBar, api: api) }
+        if wants("07-stats", "07c-share-preview") { await statistics(tabBar: tabBar, api: api) }
+        if wants("09b-skip-recap", "09c-scrub-preview") { await ShotScript.playRecap(api: api, tabBar: tabBar) }
+        if wants("18-livetv") { await liveTV(tabBar: tabBar, api: api) }
+        if wants("22-eye-comfort", "23-film") { await eyeComfort(api: api, tabBar: tabBar) }
+        await ShotHarness.capture("done")
+    }
+
+    /// The screens `CRUCIBLE_ONLY` names, comma separated, or nil for all of them. A Duo state's pictures come from three or
+    /// four screens, so each state is shot in every language in a fraction of the whole run's time.
+    private static let only: Set<String>? = ProcessInfo.processInfo.environment["CRUCIBLE_ONLY"]
+        .map { Set($0.split(separator: ",").map(String.init)) }
+
+    private static func wants(_ screens: String...) -> Bool {
+        guard let only else { return true }
+        return !only.isDisjoint(with: screens)
+    }
+
+    /// A film's page, then its Trakt community further down the same page.
+    private static func title(api: APIClient, home: UINavigationController?) async {
         let detail = MediaDetailViewController(api: api, ratingKey: "1001", mediaType: "movie")
         home?.pushViewController(detail, animated: false)
         await ShotHarness.settle(4)
         await ShotHarness.capture("03-detail")
         await community(on: detail)
         home?.popToRootViewController(animated: false)
-        await fightCard(api: api, home: home)
-        await essentialsOffer(api: api, home: home)
+    }
 
+    /// A search that finds what the server lacks and offers to request it.
+    private static func missingTitle(tabBar: TabBarController) async {
         tabBar.select(.search)
         await ShotHarness.settle(1.5)
-        if let search = ShotScript.navigation(tabBar)?.topViewController as? SearchViewController {
-            await look(for: "orchard", in: search)
-            await ShotHarness.capture("05b-search-request")
-            search.navigationItem.searchController?.isActive = false
-        }
-        await ownWords(tabBar: tabBar)
-        await covered(api: api, tabBar: tabBar)
-
-        tabBar.select(.downloads)
-        await ShotHarness.settle(2.5)
-        await ShotHarness.capture("06-downloads")
-
-        await WatchShotScript.scenes(tabBar: tabBar, api: api)
-        await statistics(tabBar: tabBar, api: api)
-        await ShotScript.playRecap(api: api, tabBar: tabBar)
-        await liveTV(tabBar: tabBar, api: api)
-        await eyeComfort(api: api, tabBar: tabBar)
-        await ShotHarness.capture("done")
+        guard let search = ShotScript.navigation(tabBar)?.topViewController as? SearchViewController else { return }
+        await look(for: "orchard", in: search)
+        await ShotHarness.capture("05b-search-request")
+        search.navigationItem.searchController?.isActive = false
     }
 
     /// Only Eye Comfort, for adding its two lights to a set without the whole store run (SHOT_SCRIPT=eyecomfort).
@@ -301,7 +323,7 @@ enum StoreShotScript {
         for _ in 0..<120 {
             let snapshot = try? await StatsManager.shared.store?.snapshot(range: .year, source: .everything)
             let counted = snapshot?.overview.coverage ?? 0
-            if counted >= 0.99, snapshot?.traktImportPending == false { return }
+            if counted >= 1, snapshot?.traktImportPending == false { return }
             unchanged = counted == last && counted > 0.5 ? unchanged + 1 : 0
             if unchanged >= 6 { return }
             last = counted

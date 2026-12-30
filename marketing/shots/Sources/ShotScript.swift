@@ -60,9 +60,9 @@ enum ShotScript {
             await ShotHarness.capture("05b-search-request")
         }
 
-        tabBar.select(.downloads)
-        await ShotHarness.settle(2.5)
+        await openDownloads(on: tabBar, api: api)
         await ShotHarness.capture("06-downloads")
+        navigation(tabBar)?.popToRootViewController(animated: false)
 
         tabBar.select(.you)
         await ShotHarness.settle(2)
@@ -264,6 +264,14 @@ enum ShotScript {
         await ShotHarness.settle(0.5)
         await ShotHarness.capture("09c-scrub-preview")
         await ShotHarness.capture("release-scrubber")
+    }
+
+    /// Downloads the way a phone reaches it, from its row on You: it has a tab only where a sidebar can hold one.
+    static func openDownloads(on tabBar: TabBarController, api: APIClient) async {
+        tabBar.select(.you)
+        await ShotHarness.settle(1.5)
+        navigation(tabBar)?.pushViewController(DownloadsViewController(api: api), animated: false)
+        await ShotHarness.settle(2.5)
     }
 
     static func navigation(_ tabBar: TabBarController) -> UINavigationController? {
