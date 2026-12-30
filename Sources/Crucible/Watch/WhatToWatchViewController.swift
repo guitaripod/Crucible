@@ -32,6 +32,10 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
         case skeleton(Int)
     }
 
+    /// Above what a button asks for its words, so the header and the list are as wide as the screen says and never as wide
+    /// as an example. At equal priorities the two took turns where a bar stands at one side, as on iPhone Duo's outer
+    /// screen: the wider header reached under the bar, its margin grew, the words wrapped and it was narrow again.
+    private static let widthPriority = UILayoutPriority(999)
     private let api: APIClient
     private let session: WatchSession
     private let answersExamplesOnly = !HostedBrain.takesAnyRequest
@@ -232,7 +236,7 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
             header.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor),
         ])
         let headerWidth = header.widthAnchor.constraint(equalTo: view.readableContentGuide.widthAnchor, constant: 2 * Theme.Space.l)
-        headerWidth.priority = .defaultHigh
+        headerWidth.priority = Self.widthPriority
         headerWidth.isActive = true
     }
 
@@ -249,7 +253,7 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
             collectionView.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
         ])
         let listWidth = collectionView.widthAnchor.constraint(equalTo: view.readableContentGuide.widthAnchor, constant: 2 * Theme.Space.l)
-        listWidth.priority = .defaultHigh
+        listWidth.priority = Self.widthPriority
         listWidth.isActive = true
         let registration = UICollectionView.CellRegistration<UICollectionViewListCell, Row> { [weak self] cell, _, row in
             guard let self else { return }
