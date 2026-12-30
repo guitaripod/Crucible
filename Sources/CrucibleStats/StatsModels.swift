@@ -139,6 +139,13 @@ package struct StatsTime {
         (monthEpoch / 12, monthEpoch % 12 + 1)
     }
 
+    /// The grid can open with a month's last week or two, too narrow for its name: the next month's name would print over it.
+    private static func dropCrowdedFirstLabel(from monthLabels: inout [Int: String]) {
+        let columns = monthLabels.keys.sorted()
+        guard columns.count > 1, columns[1] - columns[0] < 3 else { return }
+        monthLabels[columns[0]] = nil
+    }
+
     /// Builds a GitHub-style 53-week grid (7 rows, Sunday-aligned columns) from daily counts,
     /// quantile-bucketing intensity so light watchers still get contrast.
     package func heatmapModel(days: [DayCount], today: Int, columns: Int = 53) -> HeatmapModel {
@@ -169,6 +176,7 @@ package struct StatsTime {
                 previousMonth = month
             }
         }
+        Self.dropCrowdedFirstLabel(from: &monthLabels)
 
         return HeatmapModel(cells: cells, columns: columns, firstDayEpoch: firstSunday, lastDayEpoch: today, monthLabels: monthLabels)
     }

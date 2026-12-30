@@ -26,7 +26,8 @@ package final class ContributionHeatmapView: UIView {
     private var model = HeatmapModel()
     private var pendingReveal = false
 
-    package init(metrics: StatsMetrics = .platform) {
+    /// `sideInset` is the room kept before the first week and after the last one, for a card whose calendar scrolls edge to edge.
+    package init(metrics: StatsMetrics = .platform, sideInset: CGFloat = 0) {
         geometry = HeatmapGeometry(metrics: metrics.heatmap)
         content = GridContentView(geometry: geometry)
         super.init(frame: .zero)
@@ -36,6 +37,7 @@ package final class ContributionHeatmapView: UIView {
         scrollView.showsVerticalScrollIndicator = false
         scrollView.contentInsetAdjustmentBehavior = .never // duo-audit:ignore scrolls inside a Statistics card, whose container keeps the safe area
         scrollView.delaysContentTouches = false
+        scrollView.contentInset = UIEdgeInsets(top: 0, left: sideInset, bottom: 0, right: sideInset)
         scrollView.backgroundColor = .clear
         addSubview(scrollView)
         isAccessibilityElement = true
@@ -97,14 +99,15 @@ package final class ContributionHeatmapView: UIView {
             content.alpha = 1
             return
         }
-        let target = CGPoint(x: max(0, width - scrollView.bounds.width), y: 0)
+        let start = CGPoint(x: -scrollView.contentInset.left, y: 0)
+        let target = CGPoint(x: max(start.x, width + scrollView.contentInset.right - scrollView.bounds.width), y: 0)
         if UIAccessibility.isReduceMotionEnabled {
             content.alpha = 1
             scrollView.contentOffset = target
             return
         }
         content.alpha = 0
-        scrollView.contentOffset = .zero
+        scrollView.contentOffset = start
         UIView.animate(withDuration: 0.6, delay: 0.05, options: [.curveEaseInOut]) {
             self.content.alpha = 1
             self.scrollView.contentOffset = target

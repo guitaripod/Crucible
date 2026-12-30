@@ -112,6 +112,16 @@ struct StatsTimeTests {
         #expect(labels.count >= 12)
     }
 
+    @Test func heatmapLabelsNeverStandCloserThanAMonthsNameIsWide() {
+        let time = StatsTime(calendar: Self.utc)
+        let start = time.todayDayEpoch(now: date(2026, 1, 1))
+        for today in start..<(start + 366 * 4) {
+            let columns = time.heatmapModel(days: [], today: today).monthLabels.keys.sorted()
+            #expect(columns.count >= 12)
+            #expect(zip(columns, columns.dropFirst()).allSatisfy { $1 - $0 >= 3 })
+        }
+    }
+
     @Test func rangeLowerBoundsAreRelativeToNow() {
         let now = date(2026, 6, 15, hour: 12)
         let nowSeconds = Int(now.timeIntervalSince1970)

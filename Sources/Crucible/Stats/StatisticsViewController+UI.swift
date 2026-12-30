@@ -157,7 +157,7 @@ extension StatisticsViewController {
 
         let heatmapReg = UICollectionView.CellRegistration<UICollectionViewCell, Int> { [weak self] cell, _, _ in
             guard let self else { return }
-            let heatmap = ContributionHeatmapView()
+            let heatmap = ContributionHeatmapView(sideInset: StatsMetrics.platform.card.inset)
             heatmap.setModel(page.heatmap)
             heatmap.onSelectDay = { [weak self] dayEpoch in self?.pushDayDetail(dayEpoch: dayEpoch) }
             host(StatsCardView(

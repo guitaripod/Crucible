@@ -391,6 +391,7 @@ package final class StatsHeatLegendView: UIView {
         label.font = Theme.Font.caption1Regular
         label.adjustsFontForContentSizeCategory = true
         label.textColor = Theme.Color.labelSecondary
+        label.setContentHuggingPriority(.required, for: .horizontal)
         return label
     }
 
