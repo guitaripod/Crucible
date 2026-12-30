@@ -7,7 +7,8 @@ import Testing
 
 /// The rules that take a title the app cannot play out of every device: what a mark hides, and what the label write
 /// through the server carries. The server's own answers are exercised against a stub in the app's UI tests; here nothing
-/// touches the network, so these run beside every other suite.
+/// touches the network, so these run beside every other suite, and each forgets its marks before it ends: another suite's
+/// library would leave the same titles out.
 @Suite(.serialized)
 @MainActor
 final class IncompatibleTitlesTests {
@@ -74,6 +75,7 @@ final class IncompatibleTitlesTests {
     }
 
     @Test func aMarkLeavesItsTitleOutAndStaysOutUntilItIsForgotten() {
+        defer { IncompatibleTitles.forgetServer() }
         IncompatibleTitles.restore([Self.mark("42")])
         #expect(IncompatibleTitles.isHidden("42"))
         #expect(IncompatibleTitles.shown([Self.item("42"), Self.item("43")]).map(\.id) == ["43"])
@@ -84,6 +86,7 @@ final class IncompatibleTitlesTests {
     }
 
     @Test func aMarkedSeriesTakesItsSeasonsAndEpisodesWithIt() {
+        defer { IncompatibleTitles.forgetServer() }
         IncompatibleTitles.restore([Self.mark("7", type: "show")])
         let episode = Self.item("8", type: "episode", series: "7", season: "6")
         let season = Self.item("6", type: "season", series: "7")
@@ -94,6 +97,7 @@ final class IncompatibleTitlesTests {
     }
 
     @Test func aMarkedEpisodeLeavesItsShowAlone() {
+        defer { IncompatibleTitles.forgetServer() }
         IncompatibleTitles.restore([Self.mark("8", type: "episode")])
         let show = Self.item("7", type: "show")
         let other = Self.item("8", type: "episode", series: "7")
