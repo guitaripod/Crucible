@@ -33,6 +33,8 @@ import UIKit
 ///   `unpack` deletes every download, so a walk can pack again from empty.
 /// - `tonight=<budget>` chooses Tonight I have on Home (`any`, `halfHour`, `hour`, `twoHours`), as a tap on its chip does; end a
 ///   walk on a device in real use with `tonight=any`, since the choice otherwise holds until five in the morning.
+/// - `stage=<position>` holds Home's stage between its pages (`stage=1.5` is halfway from the second to the third) and logs how many
+///   pictures it holds and how many of them show; whole numbers turn to that page.
 /// - `destination=<identifier>` selects any tab or sidebar entry by its identifier (`crucibleServer`, `you.watchlist`), and
 ///   `crucibleserver` opens Crucible Server's page on top of You, as Settings does: the guided setup until this device is
 ///   paired. `companionsetup` opens the guided setup whatever is paired, `companionsetup=found` as it stands once the server
@@ -261,12 +263,12 @@ enum PhoneDebugWalk {
         case "scroll":
             return scroll(front, to: step.argument.flatMap(Double.init))
         case "flick":
-            guard let list = lists(in: front.view).max(by: { $0.bounds.height < $1.bounds.height }) else { return false }
+            guard let list = views(UIScrollView.self, in: front.view).max(by: { $0.bounds.height < $1.bounds.height }) else { return false }
             let parts = (step.argument ?? "0.7:3").split(separator: ":")
             PhoneDebugFlick.run(on: list, to: parts.first.flatMap { Double($0) } ?? 0.7, rounds: parts.last.flatMap { Int($0) } ?? 3)
         case "rush":
             let parts = (step.argument ?? "4000:10").split(separator: ":").compactMap { Double($0) }
-            let grids = lists(in: front.view).compactMap { $0 as? UICollectionView }
+            let grids = views(UIScrollView.self, in: front.view).compactMap { $0 as? UICollectionView }
             guard parts.count == 2, let list = grids.max(by: { $0.bounds.height < $1.bounds.height }) else { return false }
             PhoneDebugRush.run(on: list, speed: parts[0], for: parts[1])
         case "clips":
@@ -292,6 +294,8 @@ enum PhoneDebugWalk {
         case "tonight":
             guard let budget = step.argument.flatMap(TonightBudget.init(rawValue:)) else { return false }
             TonightBudgetStore.set(budget)
+        case "stage":
+            return holdStage(at: step.argument.flatMap(Double.init), on: tabBar)
         case "sidebar":
             return sidebar(step.argument, on: tabBar)
         case "dismiss":
@@ -400,6 +404,22 @@ enum PhoneDebugWalk {
         return true
     }
 
+    private static func holdStage(at position: Double?, on tabBar: TabBarController) -> Bool {
+        guard let position, let home = tabBar.homeScreen, let stage = views(HomeStageView.self, in: home.view).first,
+              let pager = views(UIScrollView.self, in: stage).first else { return false }
+        pager.contentOffset.x = position * pager.bounds.width
+        let pictures = views(UIImageView.self, in: home.stageBackdrop)
+        let showing = pictures.filter { !$0.isHidden && $0.alpha > 0 }
+        MidgarLog.notice("Stage at \(position): \(pictures.count) pictures, \(showing.count) showing", category: .lifecycle)
+        return true
+    }
+
+    private static func views<Kind: UIView>(_ kind: Kind.Type, in view: UIView) -> [Kind] {
+        view.subviews.flatMap { subview in
+            [subview as? Kind].compactMap { $0 } + views(kind, in: subview)
+        }
+    }
+
     /// The words to ask: the example a number names, else the words themselves.
     private static func request(_ argument: String?) -> String? {
         guard let argument, !argument.isEmpty else { return nil }
@@ -410,7 +430,7 @@ enum PhoneDebugWalk {
     /// Runs the largest list on `screen` to its end and back, the way the scroll view animates a jump, so every row on the way
     /// is built at speed.
     private static func scroll(_ screen: UIViewController, to place: Double?) -> Bool {
-        guard let list = lists(in: screen.view).max(by: { $0.bounds.height < $1.bounds.height }) else { return false }
+        guard let list = views(UIScrollView.self, in: screen.view).max(by: { $0.bounds.height < $1.bounds.height }) else { return false }
         let top = CGPoint(x: list.contentOffset.x, y: -list.adjustedContentInset.top)
         let end = CGPoint(x: top.x, y: max(top.y, list.contentSize.height - list.bounds.height + list.adjustedContentInset.bottom))
         if let place {
@@ -420,12 +440,6 @@ enum PhoneDebugWalk {
         list.setContentOffset(end, animated: true)
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { list.setContentOffset(top, animated: true) }
         return true
-    }
-
-    private static func lists(in view: UIView) -> [UIScrollView] {
-        view.subviews.flatMap { subview in
-            [subview as? UIScrollView].compactMap { $0 } + lists(in: subview)
-        }
     }
 
     /// Writes the window as it stands to `Library/Logs/<name>.png`. The frame watch reports first and leaves the drawing out
