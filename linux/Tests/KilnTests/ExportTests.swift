@@ -33,6 +33,8 @@ struct ExportTests {
         defer { try? FileManager.default.removeItem(at: folder) }
         let first = try PicturesFolder.write(Data([1]), named: "My 2026 in Crucible (Story)", in: folder)
         let second = try PicturesFolder.write(Data([2]), named: "My 2026 in Crucible (Story)", in: folder)
+        let photo = try PicturesFolder.write(Data([4]), named: "My 2026 in Crucible (Story)", fileExtension: "jpg", in: folder)
+        #expect(photo.lastPathComponent == "My 2026 in Crucible (Story).jpg")
         let slashed = try PicturesFolder.write(Data([3]), named: "AC/DC", in: folder)
         #expect(first.lastPathComponent == "My 2026 in Crucible (Story).png")
         #expect(second.lastPathComponent == "My 2026 in Crucible (Story) 2.png")

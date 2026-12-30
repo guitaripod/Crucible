@@ -28,14 +28,15 @@ public enum PicturesFolder {
         return nil
     }
 
-    /// Writes `data` as `name`.png in the folder, creating it, with " 2", " 3" and on added when the name is taken.
-    public static func write(_ data: Data, named name: String, in folder: URL = url) throws -> URL {
+    /// Writes `data` as `name` with `fileExtension` in the folder, creating it, with " 2", " 3" and on added when the name is
+    /// taken.
+    public static func write(_ data: Data, named name: String, fileExtension: String = "png", in folder: URL = url) throws -> URL {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let base = name.replacingOccurrences(of: "/", with: "-")
-        var candidate = folder.appendingPathComponent("\(base).png")
+        var candidate = folder.appendingPathComponent("\(base).\(fileExtension)")
         var number = 2
         while FileManager.default.fileExists(atPath: candidate.path) {
-            candidate = folder.appendingPathComponent("\(base) \(number).png")
+            candidate = folder.appendingPathComponent("\(base) \(number).\(fileExtension)")
             number += 1
         }
         try data.write(to: candidate, options: .withoutOverwriting)
