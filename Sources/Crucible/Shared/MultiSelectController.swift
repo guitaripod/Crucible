@@ -61,7 +61,6 @@ final class MultiSelectController {
         barButton.primaryAction = UIAction(title: editing ? String(localized: "Done") : String(localized: "Select")) { [weak self] _ in
             self?.setEditing(!editing)
         }
-        barButton.style = editing ? .done : .plain
     }
 
     private func updateToolbar() {
