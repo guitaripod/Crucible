@@ -135,6 +135,8 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
         field.layer.borderWidth = 1
         field.leftView = Self.fieldIcon()
         field.leftViewMode = .always
+        field.rightView = UIView(frame: CGRect(x: 0, y: 0, width: Theme.Space.s, height: Theme.Space.s))
+        field.rightViewMode = .unlessEditing
         field.clearButtonMode = .whileEditing
         field.returnKeyType = .go
         field.enablesReturnKeyAutomatically = true
@@ -145,6 +147,7 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
         field.addAction(UIAction { [weak self] _ in self?.updateSuggestButton() }, for: .editingChanged)
         field.addAction(UIAction { [weak self] _ in self?.applyFieldBorder() }, for: .editingDidBegin)
         field.addAction(UIAction { [weak self] _ in self?.applyFieldBorder() }, for: .editingDidEnd)
+        field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         applyFieldBorder()
 
         suggestButton.accessibilityIdentifier = "watch.suggest"
@@ -226,6 +229,7 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
             header.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
             header.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             header.widthAnchor.constraint(lessThanOrEqualToConstant: Theme.readableWidth + 2 * Theme.Space.l),
+            header.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor),
         ])
         let headerWidth = header.widthAnchor.constraint(equalTo: view.readableContentGuide.widthAnchor, constant: 2 * Theme.Space.l)
         headerWidth.priority = .defaultHigh

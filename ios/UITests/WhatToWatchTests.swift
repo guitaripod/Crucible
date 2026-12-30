@@ -49,6 +49,30 @@ final class WhatToWatchTests: XCTestCase {
         IOSTest.capture("pick-page", in: self)
     }
 
+    /// The field and its button stay on the screen in a language whose example request is long: a text field asks for the
+    /// width of its placeholder, and once pushed both off the sides of an iPhone.
+    func testTheFieldAndItsButtonFitInALanguageWithLongWords() throws {
+        guard let mock = ProcessInfo.processInfo.environment["CRUCIBLE_PHONE_MOCK"] else {
+            throw XCTSkip("Needs the mock server named in CRUCIBLE_PHONE_MOCK")
+        }
+        for language in ["fr", "de", "pt-BR"] {
+            let app = IOSTest.launch(
+                extraEnvironment: ["CRUCIBLE_PHONE_MOCK": mock, "CRUCIBLE_PLEXTV": mock, "CRUCIBLE_PRO": "lifetime"],
+                arguments: ["-AppleLanguages", "(\(language))"])
+            XCTAssertTrue(IOSTest.element(app, "home.whatToWatch").waitForExistence(timeout: 90), "Home never showed its What to Watch button")
+            IOSTest.capture("home-\(language)", in: self)
+            openWhatToWatch(app)
+            IOSTest.settle(1)
+            IOSTest.capture("asking-\(language)", in: self)
+            let screen = app.windows.firstMatch.frame
+            for part in ["watch.field", "watch.suggest"] {
+                let frame = IOSTest.element(app, part).frame
+                XCTAssertTrue(screen.contains(frame), "\(part) runs off the screen in \(language): \(frame) in \(screen)")
+            }
+            app.terminate()
+        }
+    }
+
     func testWithoutProAskingOpensThePaywallThatNamesIt() throws {
         let app = try launch(pro: "free")
         openWhatToWatch(app)
