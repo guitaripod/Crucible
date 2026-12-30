@@ -7,6 +7,7 @@ SIM_TYPE=com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5-12GB
 SIM_RUNTIME=com.apple.CoreSimulator.SimRuntime.iOS-27-0
 OUT=$ROOT/marketing/shots/out/raw-ipad
 CAPTURES=$ROOT/ios/out/ui-ipad/IPadStoreShots.testCapturesTheStoreScreens
+LIVE_TV=$ROOT/ios/out/ui-ipad/IPadStoreShots.testCapturesLiveTV
 
 usage() {
   cat << 'USAGE'
@@ -35,11 +36,11 @@ xcrun simctl bootstatus "$udid" -b > /dev/null
 xcrun simctl ui "$udid" appearance dark
 xcrun simctl status_bar "$udid" override --time "2022-01-09T09:41:00.000+02:00" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularMode notSupported
 
-rm -rf "$CAPTURES"
-CRUCIBLE_STORE_SHOTS=1 IPAD_SIM_NAME=$SIM_NAME "$ROOT/ios/scripts/ipad-uitest.sh" -only IPadStoreShots
+rm -rf "$CAPTURES" "$LIVE_TV"
+TEST_RUNNER_TZ=$("$ROOT/marketing/shots/morning-zone.sh") TEST_RUNNER_CRUCIBLE_DEMO_UP_TO_DATE=1 CRUCIBLE_STORE_SHOTS=1 IPAD_SIM_NAME=$SIM_NAME "$ROOT/ios/scripts/ipad-uitest.sh" -only IPadStoreShots
 [[ -f $CAPTURES/09-what-to-watch.png ]] || { echo "the store test stopped before its last screen; see ios/out/ui-ipad" >&2; exit 1; }
 
 rm -rf "$OUT"
 mkdir -p "$OUT"
-cp "$CAPTURES"/*.png "$OUT"/
+cp "$CAPTURES"/*.png "$LIVE_TV"/*.png "$OUT"/
 ls "$OUT"

@@ -10,7 +10,7 @@ enum IOSTest {
         app.launchEnvironment["CRUCIBLE_UITEST"] = "1"
         app.launchEnvironment["CRUCIBLE_PRO"] = "free"
         if fresh { app.launchEnvironment["CRUCIBLE_FRESH"] = "1" }
-        for (key, value) in ProcessInfo.processInfo.environment where key.hasPrefix("CRUCIBLE_") {
+        for (key, value) in ProcessInfo.processInfo.environment where key.hasPrefix("CRUCIBLE_") || key == "TZ" {
             app.launchEnvironment[key] = value
         }
         app.launchEnvironment.merge(extraEnvironment) { _, new in new }

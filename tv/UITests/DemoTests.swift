@@ -20,7 +20,7 @@ final class DemoTests: TVTestCase {
         let app = XCUIApplication()
         app.launchEnvironment["CRUCIBLE_UITEST"] = "1"
         let environment = ProcessInfo.processInfo.environment
-        for (key, value) in environment where key.hasPrefix("CRUCIBLE_") && key != "CRUCIBLE_MOCK" && key != "CRUCIBLE_DEMO_URL" {
+        for (key, value) in environment where key == "TZ" || (key.hasPrefix("CRUCIBLE_") && key != "CRUCIBLE_MOCK" && key != "CRUCIBLE_DEMO_URL") {
             app.launchEnvironment[key] = value
         }
         app.launchEnvironment["CRUCIBLE_PRO"] = "free"
@@ -316,12 +316,27 @@ final class DemoTests: TVTestCase {
         TVTest.capture("11-live-tv", in: self)
     }
 
+    /// Opens Statistics in the demo and, while the year is still an estimate, starts the app again: one launch learns the
+    /// running time of only so many titles, and the demo's year holds more.
+    private func launchUntilEveryPlayIsCounted() -> XCUIApplication {
+        var app = launchIntoHome()
+        for attempt in 0..<4 {
+            openYou(app)
+            YouNavigation.openRow(app, "you.statistics")
+            XCTAssertTrue(app.collectionViews["stats.collection"].waitForExistence(timeout: 90))
+            TVTest.settle(2)
+            let estimate = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'estimate'")).firstMatch
+            for _ in 0..<10 where estimate.exists { TVTest.settle(1.5) }
+            guard estimate.exists, attempt < 3 else { return app }
+            app.terminate()
+            app = launch(fresh: false)
+            XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 90), "the demo should resume into the main UI")
+        }
+        return app
+    }
+
     func testStatisticsHasEveryRangeUnlocked() {
-        let app = launchIntoHome()
-        openYou(app)
-        YouNavigation.openRow(app, "you.statistics")
-        XCTAssertTrue(app.collectionViews["stats.collection"].waitForExistence(timeout: 90))
-        TVTest.settle(2)
+        let app = launchUntilEveryPlayIsCounted()
         TVTest.capture("10-statistics", in: self)
         for range in ["week", "month", "year", "all"] {
             let chip = app.buttons["stats.range.\(range)"]

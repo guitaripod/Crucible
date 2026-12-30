@@ -189,6 +189,10 @@ final class IPadStoreShots: XCTestCase {
     private func captureEyeComfort(_ app: XCUIApplication) {
         press(app, "4")
         let row = IOSTest.element(app, "you.eyeComfort")
+        for _ in 0..<3 where !row.exists && IPadDemo.backButton(app).exists {
+            IPadDemo.backButton(app).tap()
+            IOSTest.settle(2)
+        }
         for _ in 0..<10 where !row.isHittable {
             scrollContent(app)
         }

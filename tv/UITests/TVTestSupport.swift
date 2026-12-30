@@ -56,7 +56,7 @@ enum TVTest {
         let app = XCUIApplication()
         app.launchArguments += arguments
         app.launchEnvironment["CRUCIBLE_UITEST"] = "1"
-        for (key, value) in ProcessInfo.processInfo.environment where key.hasPrefix("CRUCIBLE_") {
+        for (key, value) in ProcessInfo.processInfo.environment where key.hasPrefix("CRUCIBLE_") || key == "TZ" {
             app.launchEnvironment[key] = value
         }
         app.launchEnvironment.merge(extraEnvironment) { _, new in new }
