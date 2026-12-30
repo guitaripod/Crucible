@@ -16,7 +16,8 @@ import UIKit
 /// `clicks=back|forward*<count>@<seconds apart>` clicks a side that many times and logs where the playhead stood once the picture
 /// ran on, where the clicks should have put it, and how long after the last one that was. `subtitle=<stream id>|off` picks a
 /// subtitle, which the server remembers for the title, and `makesubtitles` asks Crucible Server for them as the menu does
-/// (`CRUCIBLE_SUBTITLES` stages the server). A step that cannot run where the walk stands says so in the log.
+/// (`CRUCIBLE_SUBTITLES` stages the server). `artwork=<rating key>` opens Change Artwork for that title, `artworkplace=<n>` shows
+/// its nth place and `artworkpicture=<n>` opens the nth picture there. A step that cannot run where the walk stands says so in the log.
 @MainActor
 enum TVDebugWalk {
     /// `CRUCIBLE_WALK_MUTE=1` keeps a walk quiet, for a television in a room where someone sleeps.
@@ -82,6 +83,18 @@ enum TVDebugWalk {
                 TVScreens.playTitle(env, item: item, resumeSeconds: title.dropFirst().first.flatMap { Double($0) } ?? 0, from: tabBar)
             }
             return true
+        case "artwork":
+            let env = tabBar.environment
+            Task { @MainActor [weak tabBar] in
+                guard let item = try? await env.api.requestContainer(.metadata(ratingKey: argument)).Metadata?.first, let tabBar,
+                      let chooser = ArtworkChooser(item: item, api: env.api) else { return }
+                TVNavigation.push(TVArtworkViewController(chooser: chooser, heading: item.visibleTitle) {}, from: TVNavigation.visibleScreen(under: tabBar))
+            }
+            return true
+        case "artworkplace":
+            return Int(argument).flatMap { artwork(on: tabBar)?.debugShow(place: $0) } ?? false
+        case "artworkpicture":
+            return Int(argument).flatMap { artwork(on: tabBar)?.debugOpen($0) } ?? false
         case "clicks":
             return click(argument)
         case "subtitle":
@@ -116,6 +129,10 @@ enum TVDebugWalk {
         default:
             return false
         }
+    }
+
+    private static func artwork(on tabBar: TVRootTabBarController) -> TVArtworkViewController? {
+        TVNavigation.visibleScreen(under: tabBar) as? TVArtworkViewController
     }
 
     private static func click(_ argument: String) -> Bool {
