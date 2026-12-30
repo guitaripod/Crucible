@@ -181,6 +181,16 @@ extension DemoLibrary {
         return .empty()
     }
 
+    /// Whether the server starts out with nothing newer to install, so the store's pictures do not carry the update's mark:
+    /// `CRUCIBLE_DEMO_UP_TO_DATE=1` (DEBUG only).
+    static var startsUpToDate: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.environment["CRUCIBLE_DEMO_UP_TO_DATE"] == "1"
+        #else
+        false
+        #endif
+    }
+
     /// The release the server offers, until Install Now has put it on.
     func updaterResponse() -> DemoResponse {
         .container(["size": 1, "canInstall": !updateInstalled, "Release": [[

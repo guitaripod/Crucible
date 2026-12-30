@@ -23,7 +23,7 @@ actor DemoLibrary {
     var stoppedSessions = Set<String>()
     var showPreferences: [String: [String: String]] = [:]
     var scans: [String: (title: String, at: Date)] = [:]
-    var updateInstalled = false
+    var updateInstalled = DemoLibrary.startsUpToDate
     var streamSelections: [Int: DemoStreamChoice] = [:]
     let events = DemoEvents()
     var history: [DemoHistoryRow] = []
