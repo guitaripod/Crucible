@@ -23,9 +23,9 @@ package enum FinishedNextUp {
 
     /// `/hubs` with every finished leftover in Continue Watching and On Deck replaced by what comes after it. A show whose
     /// episodes cannot be read keeps its card as the server sent it.
-    package static func applied(to container: PlexMediaContainer, fetchLeaves: FetchLeaves) async -> PlexMediaContainer {
+    package static func applied(to container: PlexMediaContainer, fetchLeaves: @escaping FetchLeaves) async -> PlexMediaContainer {
         guard var hubs = container.Hub else { return container }
-        var leaves: [String: [PlexMetadata]?] = [:]
+        let leaves = await fetchLeavesConcurrently(in: hubs, fetchLeaves: fetchLeaves)
         var changed = false
         for index in hubs.indices where isNextUpHub(hubs[index]) {
             guard let items = hubs[index].Metadata, items.contains(where: isFinishedLeftover) else { continue }
@@ -36,7 +36,7 @@ package enum FinishedNextUp {
                     continue
                 }
                 changed = true
-                guard let replacement = await successor(of: item, leaves: &leaves, fetchLeaves: fetchLeaves) else { continue }
+                guard let replacement = successor(of: item, leaves: leaves) else { continue }
                 if !kept.contains(where: { $0.id == replacement.id }) { kept.append(replacement) }
             }
             hubs[index].Metadata = kept
@@ -47,21 +47,31 @@ package enum FinishedNextUp {
         return adjusted
     }
 
+    private static func fetchLeavesConcurrently(in hubs: [PlexHub], fetchLeaves: @escaping FetchLeaves) async -> [String: [PlexMetadata]?] {
+        var shows: [String] = []
+        var seen = Set<String>()
+        for hub in hubs where isNextUpHub(hub) {
+            for item in hub.Metadata ?? [] where isFinishedLeftover(item) && item.mediaType == "episode" {
+                if let show = item.grandparentRatingKey, seen.insert(show).inserted { shows.append(show) }
+            }
+        }
+        guard !shows.isEmpty else { return [:] }
+        return await withTaskGroup(of: (String, [PlexMetadata]?).self) { group in
+            for show in shows { group.addTask { (show, try? await fetchLeaves(show)) } }
+            var leaves: [String: [PlexMetadata]?] = [:]
+            for await (show, episodes) in group { leaves[show] = episodes }
+            return leaves
+        }
+    }
+
     private static func isNextUpHub(_ hub: PlexHub) -> Bool {
         let id = hub.hubIdentifier?.lowercased() ?? ""
         return id.contains("continue") || id.contains("inprogress") || id.contains("ondeck")
     }
 
     /// What `item` gives way to: nil for a film or a show with nothing left, `item` itself when the show cannot be read.
-    private static func successor(
-        of item: PlexMetadata,
-        leaves: inout [String: [PlexMetadata]?],
-        fetchLeaves: FetchLeaves
-    ) async -> PlexMetadata? {
+    private static func successor(of item: PlexMetadata, leaves: [String: [PlexMetadata]?]) -> PlexMetadata? {
         guard item.mediaType == "episode", let show = item.grandparentRatingKey else { return nil }
-        if leaves[show] == nil {
-            leaves[show] = .some(try? await fetchLeaves(show))
-        }
         guard let episodes = leaves[show] ?? nil, episodes.contains(where: { $0.id == item.id }) else { return item }
         return next(after: item, in: episodes)
     }
