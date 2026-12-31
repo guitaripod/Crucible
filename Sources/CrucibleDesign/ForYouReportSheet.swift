@@ -14,9 +14,9 @@ package final class ForYouReportSheet: UIViewController {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    override func viewDidLoad() {
+    package override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = Theme.Color.canvas
 
         let stack = UIStackView(arrangedSubviews: bodyRows())
         stack.axis = .vertical
@@ -41,7 +41,7 @@ package final class ForYouReportSheet: UIViewController {
         ])
 
         let done = UIButton(configuration: .borderedProminent(), primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) })
-        done.configuration.title = String(localized: "Done")
+        done.configuration?.title = String(localized: "Done")
         done.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(done)
         NSLayoutConstraint.activate([
@@ -52,7 +52,7 @@ package final class ForYouReportSheet: UIViewController {
 
     private func heading() -> UILabel {
         let label = UILabel()
-        label.font = .title2.weight(.bold)
+        label.font = Theme.Font.title2
         label.numberOfLines = 0
         label.text = stateText()
         return label
@@ -104,20 +104,26 @@ package final class ForYouReportSheet: UIViewController {
     }
 
     private func section(_ title: String, _ rows: [String]) -> UIStackView {
-        let stack = UIStackView(arrangedSubviews: [row(title, font: .callout.weight(.bold))] + rows.map { row($0, font: .body) })
+        let stack = UIStackView(arrangedSubviews: [row(title, font: Self.bold(Theme.Font.callout), color: Theme.Color.label)]
+            + rows.map { row($0, font: Theme.Font.body, color: Theme.Color.labelSecondary) })
         stack.axis = .vertical
         stack.alignment = .leading
         stack.spacing = Theme.Space.s
         return stack
     }
 
-    private func row(_ text: String, font: UIFont) -> UILabel {
+    private func row(_ text: String, font: UIFont, color: UIColor) -> UILabel {
         let label = UILabel()
         label.font = font
-        label.textColor = font.weight == .bold ? .label : .secondaryLabel
+        label.textColor = color
         label.numberOfLines = 0
         label.text = text
         return label
+    }
+
+    /// The same letters, bold: tvOS carries no `UIFont.weight`, so the descriptor holds the trait.
+    private static func bold(_ font: UIFont) -> UIFont {
+        font.fontDescriptor.withSymbolicTraits(.traitBold).map { UIFont(descriptor: $0, size: font.pointSize) } ?? font
     }
 
     private func formatted(_ value: Double) -> String { String(format: "%.2f", value) }

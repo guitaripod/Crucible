@@ -142,7 +142,7 @@ final class TVLibraryHeaderView: UIView {
             self?.arrangeButtons()
         }
         var children = SortMenu.elements(content.sort.menu, titled: false, onSelect: content.sort.onSelect)
-        if content.sort.menu.fields.contains({ $0.isSelected && $0.key == LibraryGridOptions.forYou }) {
+        if content.sort.menu.fields.contains { $0.isSelected && $0.key == LibraryGridOptions.forYou } {
             children.append(UIMenu(options: .displayInline, children: [UIAction(title: String(localized: "About This Order"), image: UIImage(systemName: "info.circle")) { [weak self] _ in
                 self?.content?.handlers.onForYouReport()
             }]))
