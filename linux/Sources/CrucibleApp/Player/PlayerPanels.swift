@@ -51,7 +51,8 @@ final class PlayerInfoPanel: View {
         var summary: String?
         /// The summary is one the viewer has blurred: drawn out of focus, with a button beside the tabs that shows it.
         var coversSummary = false
-        var facts: String?
+        /// One line per fact under the subtitle: the genres, the rating, the year, the people and the studio.
+        var facts: [String] = []
         var posterPath: String?
         /// The artwork is a sixteen by nine picture (a web video's thumbnail), not a poster.
         var posterIsLandscape = false
@@ -221,14 +222,16 @@ final class PlayerInfoPanel: View {
         let title = TextLayout(content.title, font: theme.type.title3, maxWidth: width, maxLines: 2, scale: scale)
         context.text(title, at: Point(x: x, y: y), color: label)
         y += title.size.height + metrics.tv(8)
-        for (text, font, color, lines, isCovered) in [(content.subtitle, theme.type.callout, secondary, 1, false),
-                                                      (content.facts, theme.type.callout, secondary, 1, false),
-                                                      (content.summary, theme.type.body, label, 6, content.coversSummary)] {
-            guard let text, !text.isEmpty else { continue }
-            let layout = TextLayout(text, font: font, maxWidth: width, maxLines: lines, scale: scale).blurred(isCovered)
+        for text in [content.subtitle].compactMap({ $0 }) + content.facts where !text.isEmpty {
+            let layout = TextLayout(text, font: theme.type.callout, maxWidth: width, maxLines: 1, scale: scale)
             guard y + layout.size.height <= body.maxY else { break }
-            context.text(layout, at: Point(x: x, y: y), color: color)
+            context.text(layout, at: Point(x: x, y: y), color: secondary)
             y += layout.size.height + metrics.tv(12)
+        }
+        if let summary = content.summary, !summary.isEmpty {
+            let layout = TextLayout(summary, font: theme.type.body, maxWidth: width, maxLines: 6, scale: scale).blurred(content.coversSummary)
+            guard y + layout.size.height <= body.maxY else { return }
+            context.text(layout, at: Point(x: x, y: y), color: label)
         }
     }
 }

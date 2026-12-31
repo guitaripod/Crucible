@@ -105,6 +105,8 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
     var lifecycleObservers: [any NSObjectProtocol] = []
     private var eyeComfortWatch: EyeComfortWatch?
     var infoItems: [AVMetadataItem] = []
+    /// The server's full record of the title, read when playback starts: the info panel's section on what the title is.
+    var titleDetail: PlexMetadata?
     var upNextOffer: UpNextOffer?
     var upNextPreview: UIImage?
     var upNextCard: TVUpNextViewController?
@@ -583,6 +585,7 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
         clearContextualActions()
         playerVC.transportBarCustomMenuItems = []
         infoItems = []
+        titleDetail = nil
         upNextOffer = nil
         upNextPreview = nil
         upNextCard = nil

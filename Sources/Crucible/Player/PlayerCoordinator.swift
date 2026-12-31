@@ -26,6 +26,9 @@ final class PlayerCoordinator: NSObject {
     private(set) var playerVC: AVPlayerViewController?
     private var nowPlaying: NowPlayingBridge?
     private var resolveTask: Task<Void, Never>?
+    var titleDetailTask: Task<Void, Never>?
+    /// The server's full record of the title, read when playback starts: what the info panel and the deck's line under the title say about the content.
+    var titleDetail: PlexMetadata?
     private var eventsTask: Task<Void, Never>?
     private var advanceTask: Task<Void, Never>?
     private var isPresenting = false
@@ -171,6 +174,7 @@ final class PlayerCoordinator: NSObject {
         }
         MidgarLog.notice("Play requested ratingKey=\(request.ratingKey) type=\(request.mediaType) resumeSecs=\(Int(request.resumePosition))", category: .playback)
         session.askedAt = .now
+        loadTitleDetail()
 
         if request.offline != nil {
             MidgarLog.notice("Playing offline asset for ratingKey=\(request.ratingKey)", category: .playback)
@@ -794,6 +798,7 @@ final class PlayerCoordinator: NSObject {
         next.continueSleepTimer(from: session)
         self.request = request
         self.session = next
+        titleDetail = nil; loadTitleDetail()
         if isDocked {
             dock?.follow(self, to: player)
         } else {

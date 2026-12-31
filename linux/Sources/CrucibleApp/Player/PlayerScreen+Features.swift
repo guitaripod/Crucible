@@ -234,7 +234,13 @@ extension PlayerScreen {
         }
         let record = detail ?? item
         let genres = (record.Genre ?? []).compactMap(\.tag).prefix(3).joined(separator: ", ")
-        let facts = [genres, item.grandparentTitle == nil ? nil : record.contentRating].compactMap { $0 }.filter { !$0.isEmpty }
+        let isMovie = item.grandparentTitle == nil
+        let facts = [genres,
+                     isMovie ? record.contentRating : nil,
+                     isMovie ? record.year.map(String.init) : nil,
+                     record.directors.prefix(3).joined(separator: ", "),
+                     isMovie ? record.studio : nil]
+            .compactMap { $0 }.filter { !$0.isEmpty }
         var lines = stream.map {
             StreamInfo.lines(stream: $0, route: HomeServerRoute.classify($0.url), quality: QualityPolicy.current(for: $0.url),
                              audioId: $0.chosenAudioStreamId, subtitleId: $0.chosenSubtitleId)
@@ -246,7 +252,7 @@ extension PlayerScreen {
         }
         let synopsis = record.visibleSynopsis
         return PlayerInfoPanel.Content(title: item.visibleTitle, subtitle: headline.subtitle, summary: synopsis?.text, coversSummary: synopsis?.isCovered ?? false,
-                                       facts: facts.isEmpty ? nil : facts.joined(separator: " · "), posterPath: item.grandparentThumb ?? item.visibleThumb,
+                                       facts: facts, posterPath: item.grandparentThumb ?? item.visibleThumb,
                                        chapters: ChapterList.playable(stream?.chapters ?? []), streamLines: lines, liveLines: livePlaybackLines, deliveryLines: liveDeliveryLines,
                                        bitrates: bitrateHistory)
     }

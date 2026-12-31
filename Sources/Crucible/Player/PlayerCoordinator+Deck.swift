@@ -103,10 +103,15 @@ extension PlayerCoordinator {
         deck.show(volume: player.volume, muted: player.isMuted, speed: player.defaultRate, pictureInPicture: isInPiP)
     }
 
-    /// The show and the episode number under the title, as the item's own card writes them.
+    /// What the deck says under the title: the show and the episode number for an episode, the year and the rating for a
+    /// movie, as the item's own card writes them.
     private var subtitleLine: String? {
-        guard let metadata = request.metadata, let show = metadata.showName else { return nil }
-        return [show, Formatters.episodeCode(metadata.seasonNumber, metadata.episodeNumber)].compactMap { $0 }.joined(separator: " · ")
+        guard let metadata = request.metadata else { return nil }
+        if let show = metadata.showName {
+            return [show, Formatters.episodeCode(metadata.seasonNumber, metadata.episodeNumber)].compactMap { $0 }.joined(separator: " · ")
+        }
+        let parts = [titleDetail?.year.map(String.init), titleDetail?.contentRating].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     /// The length of what plays, on the player's own clock: a transcode's item runs from where it started encoding.

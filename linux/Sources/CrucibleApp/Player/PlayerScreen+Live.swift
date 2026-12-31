@@ -130,7 +130,7 @@ extension PlayerScreen {
         var summary = [now?.episodeTitle, now?.summary].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n\n")
         if let next { summary += (summary.isEmpty ? "" : "\n\n") + "\(LiveTVCopy.upNext): \(LiveGuideMath.slotLabel(next.start))  \(next.title)" }
         return PlayerInfoPanel.Content(title: now?.title ?? label.name, subtitle: [channel, when].compactMap { $0 }.joined(separator: "  ·  "),
-                                       summary: summary.isEmpty ? nil : summary, facts: facts.isEmpty ? nil : facts.joined(separator: " · "),
+                                       summary: summary.isEmpty ? nil : summary, facts: facts,
                                        chapters: [], streamLines: [], liveLines: livePlaybackLines, deliveryLines: liveDeliveryLines, bitrates: bitrateHistory)
     }
 

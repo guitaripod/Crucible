@@ -18,6 +18,8 @@ extension TVPlayerCoordinator {
             guard !Task.isCancelled, let self else { return }
             infoItems = TVPlayerMetadata.items(display: display, detail: record, artwork: picture)
             session?.player?.currentItem?.externalMetadata = infoItems
+            titleDetail = request.isExtra ? nil : record
+            if session?.stream != nil { refreshTrackMenus() }
         }
     }
 

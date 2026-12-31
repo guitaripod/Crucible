@@ -764,7 +764,7 @@ extension PlayerScreen {
             facts = [facts, Self.webViewers(viewers)].compactMap { $0 }.joined(separator: " · ")
         }
         return PlayerInfoPanel.Content(title: entry?.title ?? transport.title, subtitle: entry?.channel, summary: web?.video?.summary,
-                                       facts: facts, posterPath: entry.flatMap { WebArtwork.url($0.thumbnailCandidates)?.absoluteString },
+                                       facts: facts.map { [$0] } ?? [], posterPath: entry.flatMap { WebArtwork.url($0.thumbnailCandidates)?.absoluteString },
                                        posterIsLandscape: true, chapters: ChapterList.playable(stream?.chapters ?? []), streamLines: lines,
                                        liveLines: livePlaybackLines, deliveryLines: liveDeliveryLines, bitrates: bitrateHistory)
     }

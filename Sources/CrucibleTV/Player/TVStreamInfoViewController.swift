@@ -2,19 +2,28 @@ import CrucibleCore
 import CrucibleDesign
 import UIKit
 
-/// The Stream Info panel in the player's info area: how the title reaches the screen, one label and value per line.
+/// The player's info panel in the player's info area: what the title is and how its stream reaches the screen, one
+/// label and value per line under each section's heading, scrolling when the title has a great deal to say.
 final class TVStreamInfoViewController: UIViewController {
+    private let sections: [TitleInfoSection]
     private let stack = UIStackView()
 
-    init(lines: [StreamInfoLine]) {
+    init(sections: [TitleInfoSection]) {
+        self.sections = sections
         super.init(nibName: nil, bundle: nil)
-        title = StreamInfo.title
+        title = TitleInfo.title
         stack.axis = .vertical
         stack.spacing = 14
-        for line in lines {
-            stack.addArrangedSubview(Self.row(line))
+        var height = 0
+        for section in sections {
+            stack.addArrangedSubview(Self.heading(section.name))
+            height += 44
+            for line in section.lines {
+                stack.addArrangedSubview(Self.row(line))
+                height += line.wraps ? 130 : 50
+            }
         }
-        preferredContentSize = CGSize(width: 1_400, height: CGFloat(lines.count) * 50 + 80)
+        preferredContentSize = CGSize(width: 1_400, height: min(CGFloat(height) + 80, 980))
     }
 
     @available(*, unavailable)
@@ -22,14 +31,33 @@ final class TVStreamInfoViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        let scroll = UIScrollView()
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        scroll.alwaysBounceVertical = true
         stack.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(stack)
+        scroll.addSubview(stack)
+        view.addSubview(scroll)
         NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: view.topAnchor, constant: 40),
-            stack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 60),
-            stack.trailingAnchor.constraint(lessThanOrEqualTo: view.trailingAnchor, constant: -60),
+            scroll.topAnchor.constraint(equalTo: view.topAnchor),
+            scroll.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            scroll.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            stack.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 40),
+            stack.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor, constant: 60),
+            stack.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor, constant: -60),
+            stack.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -40),
+            stack.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
         ])
-        view.accessibilityIdentifier = "player.streamInfo"
+        view.accessibilityIdentifier = "player.titleInfo"
+    }
+
+    private static func heading(_ name: String) -> UIView {
+        let label = UILabel()
+        label.font = Theme.Font.caption1
+        label.textColor = Theme.Color.labelSecondary
+        label.text = name
+        label.widthAnchor.constraint(equalToConstant: 260).isActive = true
+        return label
     }
 
     private static func row(_ line: StreamInfoLine) -> UIView {
@@ -42,7 +70,7 @@ final class TVStreamInfoViewController: UIViewController {
         value.font = Theme.Font.callout
         value.textColor = Theme.Color.label
         value.text = line.value
-        value.numberOfLines = 2
+        value.numberOfLines = line.wraps ? 0 : 2
         let row = UIStackView(arrangedSubviews: [label, value])
         row.axis = .horizontal
         row.spacing = 24

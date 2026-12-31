@@ -32,12 +32,14 @@ extension TVPlayerCoordinator {
         menus.append(TVEyeComfortMenu.item())
         menus.append(pictureFirstMenuItem())
         playerVC.transportBarCustomMenuItems = menus
-        playerVC.customInfoViewControllers = [TVStreamInfoViewController(lines: StreamInfo.lines(
+        playerVC.customInfoViewControllers = [TVStreamInfoViewController(sections: TitleInfo.sections(
             stream: stream,
             route: HomeServerRoute.classify(stream.url),
             quality: QualityPolicy.current(for: stream.url),
             audioId: session.selectedAudioStreamId,
-            subtitleId: session.selectedSubtitleId
+            subtitleId: session.selectedSubtitleId,
+            detail: titleDetail,
+            durationSecs: request.durationSecs
         ))]
     }
 

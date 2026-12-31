@@ -51,8 +51,8 @@ extension PlayerCoordinator {
             }))
         }
         if session.stream != nil {
-            children.append(UIAction(title: StreamInfo.title, image: UIImage(systemName: "info.circle")) { [weak self] _ in
-                self?.showStreamInfo()
+            children.append(UIAction(title: TitleInfo.title, image: UIImage(systemName: "info.circle")) { [weak self] _ in
+                self?.showTitleInfo()
             })
         }
         guard customizing else { return UIMenu(children: children) }
@@ -119,18 +119,17 @@ extension PlayerCoordinator {
         }
     }
 
-    private func showStreamInfo() {
+    private func showTitleInfo() {
         guard let stream = session.stream else { return }
-        let lines = StreamInfo.lines(
+        let sections = TitleInfo.sections(
             stream: stream,
             route: HomeServerRoute.classify(stream.url),
             quality: QualityPolicy.current(for: stream.url),
             audioId: session.selectedAudioStreamId,
-            subtitleId: session.selectedSubtitleId
+            subtitleId: session.selectedSubtitleId,
+            detail: titleDetail,
+            durationSecs: request.durationSecs
         )
-        let message = lines.map { "\($0.label): \($0.value)" }.joined(separator: "\n")
-        let alert = UIAlertController(title: StreamInfo.title, message: message, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .default))
-        alertHost?.present(alert, animated: true)
+        alertHost?.present(TitleInfoViewController(sections: sections), animated: true)
     }
 }

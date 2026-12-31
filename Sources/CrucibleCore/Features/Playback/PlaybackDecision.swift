@@ -82,14 +82,17 @@ package enum PlaybackDecisionCopy {
     }
 }
 
-/// One line of the Stream Info panel.
+/// One line of the player's info panel: a label and the value beside it.
 package struct StreamInfoLine: Hashable, Sendable {
     package let label: String
     package let value: String
+    /// Whether the value is long enough to draw over several lines, as a synopsis is.
+    package let wraps: Bool
 
-    package init(label: String, value: String) {
+    package init(label: String, value: String, wraps: Bool = false) {
         self.label = label
         self.value = value
+        self.wraps = wraps
     }
 }
 
