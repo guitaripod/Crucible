@@ -176,6 +176,24 @@ struct JellyfinLiveTests {
 /// runs alone in a throwaway profile.
 @Suite("Jellyfin first, live", .enabled(if: ProcessInfo.processInfo.environment["CRUCIBLE_JELLYFIN_PASSWORD"] != nil), .serialized)
 struct JellyfinFirstLiveTests {
+    /// Connects to the Seerr at `CRUCIBLE_SEERR`, set up for the same Jellyfin, with no password and no key.
+    @MainActor
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["CRUCIBLE_SEERR"] != nil))
+    func seerrTakesTheJellyfinSignIn() async throws {
+        let environment = ProcessInfo.processInfo.environment
+        guard case .open(let door) = await ServerDoor.find(try #require(environment["CRUCIBLE_JELLYFIN"])) else { Issue.record("nobody there"); return }
+        _ = try await door.enter(name: "Marcus", password: try #require(environment["CRUCIBLE_JELLYFIN_PASSWORD"])).becomeFirst()
+        ServerFleet.disband()
+        defer { ServerBootstrap.clear() }
+        let (address, settings) = try await SeerrDiscovery.resolve(typed: try #require(environment["CRUCIBLE_SEERR"])).get()
+        #expect(settings.serves == .jellyfin)
+        try await SeerrAccount.shared.connect(address: address, settings: settings)
+        #expect(SeerrAccount.shared.connection?.user?.name == "Marcus" && SeerrAccount.shared.connection?.auth == .jellyfin)
+        #expect(SeerrAccount.shared.managesRequests)
+        await SeerrAccount.shared.disconnect()
+        #expect(SeerrAccount.shared.status == .disconnected)
+    }
+
     @Test func theAppOpensWithJellyfinAlone() async throws {
         let environment = ProcessInfo.processInfo.environment
         let typed = try #require(environment["CRUCIBLE_JELLYFIN"])

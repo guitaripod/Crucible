@@ -318,7 +318,7 @@ final class SeerrSettingsViewController: UICollectionViewController {
 
     private func presentFailure(_ error: Error, address: URL, settings: SeerrPublicSettings) {
         let alert = UIAlertController(title: SeerrCopy.connectFailed, message: error.localizedDescription, preferredStyle: .alert)
-        if error as? SeerrError == .plexSignInOff || error as? SeerrError == .accessDenied {
+        if (error as? SeerrError)?.isPassedWithKey == true {
             alert.addAction(UIAlertAction(title: SeerrCopy.useAPIKey, style: .default) { [weak self] _ in self?.askForAPIKey() })
         }
         alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .cancel))

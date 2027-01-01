@@ -4,17 +4,17 @@ import Foundation
 package enum SeerrCopy {
     package static let name = "Seerr"
     package static let tagline = String(localized: "Ask for what isn't on your server", comment: "Subtitle of the Seerr integration")
-    package static let worksWith = String(localized: "Works with Seerr, Overseerr and Jellyseerr set up for Plex.", comment: "Which request apps the Seerr integration supports")
+    package static let worksWith = String(localized: "Works with Seerr, Overseerr and Jellyseerr.", comment: "Which request apps the Seerr integration supports")
 
     /// Why connect Seerr: "it's not on Plex" stops being a dead end.
     package static let pitch = IntegrationPitch(
         headline: String(localized: "Want something? Ask for it", comment: "Headline of the Seerr pitch in Settings"),
-        story: String(localized: "Seerr runs beside your Plex server and turns “it’s not on Plex” into one tap. Request a film or a missing season in Crucible, and Seerr has it added to your server, ready to play.", comment: "Story under the Seerr pitch headline"),
+        story: String(localized: "Seerr runs beside your server and turns “we don’t have that” into one tap. Request a film or a missing season in Crucible, and Seerr has it added to your server, ready to play.", comment: "Story under the Seerr pitch headline"),
         benefits: [
             .init(
                 symbol: "plus.circle",
                 title: String(localized: "Request it where you find it", comment: "Seerr benefit title: request anywhere"),
-                detail: String(localized: "Search, your Plex watchlist and a show's page offer Request for anything that isn't on the server.", comment: "Seerr benefit detail: request anywhere")
+                detail: String(localized: "Search, your watchlist and a show's page offer Request for anything that isn't on the server.", comment: "Seerr benefit detail: request anywhere")
             ),
             .init(
                 symbol: "arrow.down.circle",
@@ -24,7 +24,7 @@ package enum SeerrCopy {
             .init(
                 symbol: "bell.badge",
                 title: String(localized: "Know when it lands", comment: "Seerr benefit title: arrival notification"),
-                detail: String(localized: "Requests join your Plex watchlist, so Watchlist Arrivals tells you the moment they're ready.", comment: "Seerr benefit detail: arrival notification")
+                detail: String(localized: "Requests join your watchlist, so Watchlist Arrivals tells you the moment they're ready.", comment: "Seerr benefit detail: arrival notification")
             ),
             .init(
                 symbol: "person.2.badge.gearshape",
@@ -34,12 +34,16 @@ package enum SeerrCopy {
             ),
         ]
     )
-    package static let privacy = String(localized: "Seerr runs on your own server. Crucible talks to it directly and signs in with your Plex account; nothing goes anywhere else.", comment: "Privacy note in Seerr settings")
+    package static let privacy = String(localized: "Seerr runs on your own server. Crucible talks to it directly and signs in with your own account; nothing goes anywhere else.", comment: "Privacy note in Seerr settings")
 
-    package static let searching = String(localized: "Looking for Seerr on your network…", comment: "Status while Crucible looks for Seerr next to the Plex server")
+    package static let searching = String(localized: "Looking for Seerr on your network…", comment: "Status while Crucible looks for Seerr next to the media server")
     package static let found = String(localized: "Found Seerr", comment: "Section title when Crucible found Seerr on the network")
-    package static let notFound = String(localized: "Crucible didn't find Seerr next to your Plex server. Enter its address.", comment: "Status when discovery found nothing")
-    package static let connect = String(localized: "Connect with Plex", comment: "Button that signs in to Seerr with the viewer's Plex account")
+    package static let notFound = String(localized: "Crucible didn't find Seerr next to your server. Enter its address.", comment: "Status when discovery found nothing")
+    package static var connect: String {
+        ServerKind.ofFirst == .plex
+            ? String(localized: "Connect with Plex", comment: "Button that signs in to Seerr with the viewer's Plex account")
+            : String(localized: "Connect with \(ServerKind.ofFirst.name)", comment: "Button that signs in to Seerr with the viewer's account on their own server; the placeholder is Jellyfin or Emby")
+    }
     package static let enterAddress = String(localized: "Enter Address", comment: "Button that lets the viewer type the Seerr address")
     package static let guideSubtitle = String(localized: "Step by step, with the commands for your server", comment: "Subtitle of the row that opens the Seerr setup guide")
     package static let addressTitle = String(localized: "Seerr Address", comment: "Title of the prompt for the Seerr address")
@@ -94,7 +98,7 @@ package enum SeerrCopy {
         String(localized: "Season \(season) is missing episodes on the server.", comment: "Message of a Seerr issue reported from Crucible for a season")
     }
     package static let play = String(localized: "Play", comment: "Button that opens a requested title once it arrived")
-    package static let alsoWatchlist = String(localized: "Added to your Watchlist, so you'll hear when it arrives.", comment: "Note after requesting: the title was saved to the Plex watchlist")
+    package static let alsoWatchlist = String(localized: "Added to your Watchlist, so you'll hear when it arrives.", comment: "Note after requesting: the title was saved to the watchlist")
     package static let requested = String(localized: "Requested", comment: "Toast after a request was sent")
     package static let seeRequests = String(localized: "See Your Requests", comment: "Button after requesting that opens the requests screen")
 
@@ -186,7 +190,7 @@ package enum SeerrCopy {
         case .moving:
             let parts = [transfer.speed > 0 ? speed(transfer.speed) : nil, ready].compactMap { $0 }
             return parts.isEmpty ? nil : parts.joined(separator: " · ")
-        case .done: return String(localized: "Waiting for Plex to add it", comment: "Under a request whose download finished, before Plex added the file")
+        case .done: return String(localized: "Waiting for your server to add it", comment: "Under a request whose download finished, before the media server added the file")
         case .stalled: return String(localized: "Nobody is sending it right now", comment: "Under a request whose download has no peers sending data")
         case .metadata: return String(localized: "Looking for peers", comment: "Under a request whose download is still fetching its file list")
         case .queued: return String(localized: "Waiting its turn to download", comment: "Under a request whose download is queued in the download client")
@@ -201,7 +205,7 @@ package enum SeerrCopy {
         let percent = progress.map { Int(($0 * 100).rounded()) }
         switch phase {
         case .moving: return nil
-        case .done: return String(localized: "Downloaded", comment: "Seerr state: the download finished, Plex has not added it yet")
+        case .done: return String(localized: "Downloaded", comment: "Seerr state: the download finished, the media server has not added it yet")
         case .stalled:
             guard let percent else { return String(localized: "Stalled", comment: "Seerr state: the download is not moving") }
             return String(localized: "Stalled at \(percent)%", comment: "Seerr state: the download is not moving, with percent done")

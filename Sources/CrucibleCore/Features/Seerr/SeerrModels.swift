@@ -129,7 +129,7 @@ package struct SeerrSeasonStatus: Codable, Equatable, Sendable {
 }
 
 /// What Seerr knows of a title it has seen: its availability, its requests, its downloads and, once it is on the server,
-/// the Plex rating key it plays under.
+/// the id it plays under there.
 package struct SeerrMediaInfo: Codable, Equatable, Sendable {
     package let id: Int?
     package let tmdbId: Int?
@@ -154,6 +154,34 @@ package struct SeerrMediaInfo: Codable, Equatable, Sendable {
         self.seasons = seasons
         self.downloadStatus = downloadStatus
         self.ratingKey = ratingKey
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, tmdbId, tvdbId, mediaType, status, requests, seasons, downloadStatus, ratingKey, jellyfinMediaId
+    }
+
+    package init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        try self.init(
+            id: container.decodeIfPresent(Int.self, forKey: .id), tmdbId: container.decodeIfPresent(Int.self, forKey: .tmdbId),
+            tvdbId: container.decodeIfPresent(Int.self, forKey: .tvdbId), mediaType: container.decodeIfPresent(String.self, forKey: .mediaType),
+            status: container.decodeIfPresent(Int.self, forKey: .status), requests: container.decodeIfPresent([SeerrRequest].self, forKey: .requests),
+            seasons: container.decodeIfPresent([SeerrSeasonStatus].self, forKey: .seasons), downloadStatus: container.decodeIfPresent([SeerrDownload].self, forKey: .downloadStatus),
+            ratingKey: container.decodeIfPresent(String.self, forKey: .ratingKey) ?? container.decodeIfPresent(String.self, forKey: .jellyfinMediaId)
+        )
+    }
+
+    package func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(id, forKey: .id)
+        try container.encodeIfPresent(tmdbId, forKey: .tmdbId)
+        try container.encodeIfPresent(tvdbId, forKey: .tvdbId)
+        try container.encodeIfPresent(mediaType, forKey: .mediaType)
+        try container.encodeIfPresent(status, forKey: .status)
+        try container.encodeIfPresent(requests, forKey: .requests)
+        try container.encodeIfPresent(seasons, forKey: .seasons)
+        try container.encodeIfPresent(downloadStatus, forKey: .downloadStatus)
+        try container.encodeIfPresent(ratingKey, forKey: .ratingKey)
     }
 
     package var mediaStatus: SeerrMediaStatus { status.flatMap(SeerrMediaStatus.init(rawValue:)) ?? .unknown }
@@ -321,6 +349,12 @@ package struct SeerrServerStatus: Decodable, Equatable, Sendable {
     package let version: String
 }
 
+/// A code Jellyfin gave Seerr, and what proves later that it was Seerr that asked for it.
+struct SeerrQuickConnect: Decodable, Sendable {
+    let code: String
+    let secret: String
+}
+
 /// The settings Seerr shows anyone, before signing in.
 package struct SeerrPublicSettings: Codable, Equatable, Sendable {
     package let initialized: Bool?
@@ -339,8 +373,15 @@ package struct SeerrPublicSettings: Codable, Equatable, Sendable {
         self.partialRequestsEnabled = partialRequestsEnabled
     }
 
-    /// Seerr set up for Plex; Jellyfin and Emby setups cannot take a Plex sign-in.
-    package var servesPlex: Bool { mediaServerType == nil || mediaServerType == 1 }
+    /// The software Seerr is set up for, nil for one whose setup is not finished. Overseerr knows only Plex and says nothing.
+    package var serves: ServerKind? {
+        switch mediaServerType {
+        case nil, 1: .plex
+        case 2: .jellyfin
+        case 3: .emby
+        default: nil
+        }
+    }
 }
 
 /// How many requests the viewer has left, when Seerr limits them.

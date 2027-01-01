@@ -169,6 +169,13 @@ package final class ServerFleet: Sendable {
         return answer.0
     }
 
+    /// Approves `code` on the first server, for an app the viewer lets in under their own name.
+    static func approve(code: String) async throws {
+        guard let first = current?.first else { throw APIError.noServerConfigured }
+        let answer = try await first.ask(ServerQuestion(method: "POST", path: "/quickConnect", query: [URLQueryItem(name: "code", value: code)]))
+        try APIClient.validateStatus(answer.1.statusCode, data: answer.0)
+    }
+
     private static let watchlistSize = 500
 
     /// The answer to `endpoint` from whichever servers it is about. `first` asks the first server.

@@ -90,13 +90,13 @@ final class TVSeerrGuideViewController: TVSettingsScaffold {
             switch watcher.seerr {
             case .looking: return nil
             case .notFound: return (SeerrGuide.statusNotYet, "circle.dashed")
-            case .needsSetup, .notPlex, .ready: return (SeerrGuide.statusFound, "checkmark.circle.fill")
+            case .needsSetup, .otherServer, .ready: return (SeerrGuide.statusFound, "checkmark.circle.fill")
             }
         case .setUp:
             switch watcher.seerr {
             case .ready: return (SeerrGuide.statusDone, "checkmark.circle.fill")
             case .needsSetup: return (SeerrGuide.statusUnfinished, "circle.dashed")
-            case .notPlex: return (SeerrGuide.statusWrongServer, "exclamationmark.triangle")
+            case .otherServer: return (SeerrGuide.statusWrongServer, "exclamationmark.triangle")
             case .looking, .notFound: return nil
             }
         case .away:

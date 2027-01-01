@@ -40,6 +40,9 @@ package actor JellyfinTranslator {
         case "status": return try await status(parts, question)
         case "photo": return picture(question)
         case "video": return try await video(parts, question)
+        case "quickConnect" where question.method == "POST":
+            _ = try await server.send("POST", "/QuickConnect/Authorize", ["code": question.query["code"] ?? "", "userId": server.userID])
+            return .done
         case "actions": return try await act(parts.last ?? "", on: question.query["ratingKey"] ?? "")
         default: return .unavailable
         }

@@ -14,7 +14,7 @@ package enum SeerrConfig {
     }
 }
 
-/// The Seerr a viewer connected on one Plex server, as saved on the device. The secrets sit in the Keychain.
+/// The Seerr a viewer connected on one media server, as saved on the device. The secrets sit in the Keychain.
 package struct SeerrConnection: Codable, Equatable, Sendable {
     /// Where Seerr last answered.
     package var address: URL
@@ -249,13 +249,13 @@ package final class SeerrAccount {
         switch await SeerrDiscovery.survey(addresses, client: client) {
         case .ready(let address, let settings): return (address, settings)
         case .needsSetup(let address): return (address, SeerrPublicSettings(initialized: false))
-        case .notPlex, .notFound, .looking: return nil
+        case .otherServer, .notFound, .looking: return nil
         }
     }
 
-    /// Connects to the Seerr at `address`: signs in with the viewer's Plex account, or checks `apiKey` when one is given.
+    /// Connects to the Seerr at `address`: signs in with the viewer's own account, or checks `apiKey` when one is given.
     package func connect(address: URL, settings: SeerrPublicSettings, apiKey: String? = nil) async throws {
-        let auth: SeerrTarget.Auth = apiKey == nil ? .plex : .apiKey
+        guard let auth = apiKey == nil ? client.ownSignIn : .apiKey else { throw SeerrError.keyOnly }
         var connection = SeerrConnection(address: address, auth: auth, title: settings.applicationTitle, partialRequests: settings.partialRequestsEnabled ?? true, remembered: [address])
         let target = target(for: connection)
         let previous = await client.current
@@ -284,7 +284,7 @@ package final class SeerrAccount {
     /// Signs out of Seerr and forgets the connection of the viewer watching now.
     package func disconnect() async {
         guard let connection else { return }
-        if connection.auth == .plex { try? await client.sendVoid(.signOut) }
+        if connection.auth != .apiKey { try? await client.sendVoid(.signOut) }
         await client.forget(target(for: connection))
         await client.use(nil)
         save(nil)

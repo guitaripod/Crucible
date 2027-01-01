@@ -128,13 +128,13 @@ final class SeerrGuideViewController: UICollectionViewController {
             switch watcher.seerr {
             case .looking: return [.status(SeerrGuide.looking, .busy)]
             case .notFound: return [.status(SeerrGuide.notYet(home), .waiting)]
-            case .needsSetup(let url), .notPlex(let url), .ready(let url, _): return [.status(SeerrGuide.running(SeerrDiscovery.displayAddress(url)), .done)]
+            case .needsSetup(let url), .otherServer(let url), .ready(let url, _): return [.status(SeerrGuide.running(SeerrDiscovery.displayAddress(url)), .done)]
             }
         case .setUp:
             switch watcher.seerr {
             case .ready: return [.status(SeerrGuide.setUpDone, .done)]
             case .needsSetup: return [.status(SeerrGuide.needsSetup, .waiting)]
-            case .notPlex: return [.status(SeerrGuide.notPlex, .problem)]
+            case .otherServer: return [.status(SeerrGuide.otherServer, .problem)]
             case .looking, .notFound: return []
             }
         case .away:

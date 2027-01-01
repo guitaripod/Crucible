@@ -53,8 +53,11 @@ enum SeerrFixtures {
         SeerrTarget(address: base, auth: auth, secretKey: "seerr.test")
     }
 
-    static func client(_ script: SeerrScript, vault: SeerrVault = .memory(), token: String? = "plex-token") -> SeerrClient {
-        SeerrClient(transport: script.transport, vault: vault, plexToken: { token }, isAwayFromHome: { false })
+    static func client(
+        _ script: SeerrScript, vault: SeerrVault = .memory(), token: String? = "plex-token", server: ServerKind = .plex,
+        approve: @escaping @Sendable (String) async throws -> Void = { _ in }
+    ) -> SeerrClient {
+        SeerrClient(transport: script.transport, vault: vault, plexToken: { token }, server: { server }, approve: approve, isAwayFromHome: { false })
     }
 
     static func details(_ json: String) -> SeerrTitleDetails {
@@ -363,8 +366,52 @@ struct SeerrClientTests {
         let settings = try await client.probe(SeerrFixtures.base)
         #expect(settings.applicationTitle == "Requests")
         #expect(settings.partialRequestsEnabled == false)
-        await #expect(throws: SeerrError.notPlex) { _ = try await client.probe(SeerrFixtures.base) }
+        await #expect(throws: SeerrError.otherServer) { _ = try await client.probe(SeerrFixtures.base) }
         await #expect(throws: SeerrError.notSeerr) { _ = try await client.probe(SeerrFixtures.base) }
+    }
+}
+
+/// Seerr beside a Jellyfin server: it asks Jellyfin for a code, and Crucible approves it under the viewer's own name.
+struct SeerrQuickConnectTests {
+    private actor Approvals {
+        private(set) var codes: [String] = []
+        func approve(_ code: String) { codes.append(code) }
+    }
+
+    private static let door = #"{"code":"123456","secret":"s3cret"}"#
+
+    @Test func aCodeApprovedInJellyfinSignsIn() async throws {
+        let script = SeerrScript()
+        script.queue("/api/v1/auth/jellyfin/quickconnect/initiate", 200, Self.door)
+        script.queue("/api/v1/auth/jellyfin/quickconnect/authenticate", 200, SeerrFixtures.user, headers: ["Set-Cookie": "connect.sid=abc; Path=/"])
+        let jellyfin = Approvals()
+        let client = SeerrFixtures.client(script, server: .jellyfin) { await jellyfin.approve($0) }
+        await client.use(SeerrFixtures.target(.jellyfin))
+        #expect(try await client.signIn().id == 7)
+        #expect(await jellyfin.codes == ["123456"])
+        #expect(script.json(at: 1)?["secret"] as? String == "s3cret")
+    }
+
+    @Test(arguments: [(404, SeerrError.tooOldForJellyfin), (500, .quickConnectOff)])
+    func aSeerrThatCannotAskSaysWhatToDo(status: Int, error: SeerrError) async {
+        let script = SeerrScript()
+        script.queue("/api/v1/auth/jellyfin/quickconnect/initiate", status)
+        let client = SeerrFixtures.client(script, server: .jellyfin)
+        await client.use(SeerrFixtures.target(.jellyfin))
+        await #expect(throws: error) { try await client.signIn() }
+        #expect(error.isPassedWithKey)
+    }
+
+    @Test func aSeerrForPlexIsNoUseBesideJellyfin() async {
+        let script = SeerrScript()
+        script.queue("/api/v1/status", 200, #"{"version":"3.5.1"}"#)
+        script.queue("/api/v1/settings/public", 200, #"{"initialized":true,"mediaServerType":1}"#)
+        await #expect(throws: SeerrError.otherServer) { try await SeerrFixtures.client(script, server: .jellyfin).probe(SeerrFixtures.base) }
+    }
+
+    @Test func aTitleOnJellyfinIsKnownByItsIDThere() throws {
+        let media = try JSONDecoder().decode(SeerrMediaInfo.self, from: Data(#"{"id":1,"status":5,"ratingKey":null,"jellyfinMediaId":"708f997a05026d978a7c590dabc0d19a"}"#.utf8))
+        #expect(media.ratingKey == "708f997a05026d978a7c590dabc0d19a")
     }
 }
 

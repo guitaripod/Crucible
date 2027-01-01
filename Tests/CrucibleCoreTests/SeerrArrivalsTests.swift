@@ -119,7 +119,7 @@ struct SeerrArrivalsTests {
         #expect(SeerrCopy.label(at(.paused)) == "Paused at 40%")
         #expect(SeerrCopy.label(at(.done)) == "Downloaded")
         #expect(SeerrCopy.label(at(.queued)) == "Queued")
-        #expect(SeerrCopy.detail(at(.done)) == "Waiting for Plex to add it")
+        #expect(SeerrCopy.detail(at(.done)) == "Waiting for your server to add it")
         #expect(SeerrCopy.detail(at(.stalled)) == "Nobody is sending it right now")
         let now = Date()
         let fast = SeerrAvailability.downloading(progress: 0.5, eta: now.addingTimeInterval(900), transfer: SeerrTransfer(phase: .moving, speed: 13_600_000))

@@ -89,8 +89,8 @@ package enum SeerrDiscovery {
         return found.map { ($0.1, $0.2) }
     }
 
-    /// What answers among `addresses`, all asked at once: a Seerr set up for Plex first, then one whose setup is not finished,
-    /// then one set up for Jellyfin or Emby, each the earliest of its kind in `addresses`.
+    /// What answers among `addresses`, all asked at once: a Seerr set up for the viewer's kind of server first, then one whose
+    /// setup is not finished, then one set up for another kind, each the earliest of its kind in `addresses`.
     package static func survey(_ addresses: [URL], client: SeerrClient = .shared) async -> SeerrSetupWatcher.Seerr {
         guard !addresses.isEmpty else { return .notFound }
         let outcomes = await withTaskGroup(of: (Int, Result<SeerrPublicSettings, SeerrError>).self) { group in
@@ -110,21 +110,21 @@ package enum SeerrDiscovery {
             return outcomes
         }
         var unfinished: URL?
-        var jellyfin: URL?
+        var other: URL?
         for (index, address) in addresses.enumerated() {
             switch outcomes[index] {
             case .success(let settings) where settings.initialized == false:
                 if unfinished == nil { unfinished = address }
             case .success(let settings):
                 return .ready(address, settings)
-            case .failure(.notPlex):
-                if jellyfin == nil { jellyfin = address }
+            case .failure(.otherServer):
+                if other == nil { other = address }
             default:
                 break
             }
         }
         if let unfinished { return .needsSetup(unfinished) }
-        if let jellyfin { return .notPlex(jellyfin) }
+        if let other { return .otherServer(other) }
         return .notFound
     }
 
@@ -152,7 +152,7 @@ package enum SeerrDiscovery {
         return pick(addresses: addresses, outcomes: outcomes)
     }
 
-    /// The earliest reading that answered as Seerr; failing that, a Jellyfin or Emby Seerr, then something that is not Seerr.
+    /// The earliest reading that answered as Seerr; failing that, a Seerr for another kind of server, then something that is not Seerr.
     static func pick(addresses: [URL], outcomes: [Int: Result<SeerrPublicSettings, SeerrError>]) -> Result<(URL, SeerrPublicSettings), SeerrError> {
         for (index, address) in addresses.enumerated() {
             if case .success(let settings) = outcomes[index] { return .success((address, settings)) }
@@ -161,7 +161,7 @@ package enum SeerrDiscovery {
             if case .failure(let error) = outcome { return error }
             return nil
         }
-        if errors.contains(.notPlex) { return .failure(.notPlex) }
+        if errors.contains(.otherServer) { return .failure(.otherServer) }
         if errors.contains(.notSeerr) { return .failure(.notSeerr) }
         return .failure(.unreachable)
     }

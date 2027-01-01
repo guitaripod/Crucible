@@ -17,7 +17,7 @@ struct DemoSeerrTests {
         try await withDemo { demo in
             let (client, address) = client(demo)
             let settings = try await client.probe(address)
-            #expect(settings.servesPlex)
+            #expect(settings.serves == .plex)
             #expect(settings.partialRequestsEnabled == true)
             await client.use(SeerrTarget(address: address, auth: .plex, secretKey: "demo"))
             let user = try await client.signIn()
