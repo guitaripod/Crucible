@@ -109,6 +109,7 @@ extension PlaybackSession {
         case .subtitlesChanged:
             subtitleFeed.refresh()
         case .subtitleAsked(let id):
+            MidgarLog.notice("The system's subtitle menu asks for \(id.map(String.init) ?? "none") ratingKey=\(request.ratingKey)", category: .playback)
             guard id != selectedSubtitleId, chooseInOriginal(StreamChoice(subtitleId: id, audioStreamId: selectedAudioStreamId)) else { return }
             subtitlesTurnedOff = id == nil
             rememberLanguagesForShow()

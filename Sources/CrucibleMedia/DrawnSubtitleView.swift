@@ -112,9 +112,9 @@ package final class DrawnSubtitleView: UIView {
 
     /// Puts one line or block of text in its corner, past the ones already there, and returns how much height it took.
     private func put(_ runs: [DrawnSubtitle.Run], in corner: Int, after taken: CGFloat) -> CGFloat {
-        let block = CaptionBlock(text: look.text(runs, pictureHeight: drawnIn.height, alignment: Self.alignment(corner)), look: look)
+        let block = CaptionBlock(text: look.text(runs, picture: drawnIn.size, alignment: Self.alignment(corner)), look: look)
         let room = visible
-        let margin = CGSize(width: room.width * 0.05, height: room.height * 0.055)
+        let margin = CGSize(width: room.width * 0.05, height: room.height * 0.05)
         let size = block.fitting(width: room.width - 2 * margin.width)
         let x: CGFloat = switch Self.alignment(corner) {
         case .left: room.minX + margin.width
@@ -133,7 +133,7 @@ package final class DrawnSubtitleView: UIView {
 
     /// Puts text where the subtitle itself says, such as beside a sign in the picture.
     private func put(_ runs: [DrawnSubtitle.Run], standing corner: Int, at anchor: CGPoint) {
-        let block = CaptionBlock(text: look.text(runs, pictureHeight: drawnIn.height, alignment: Self.alignment(corner)), look: look)
+        let block = CaptionBlock(text: look.text(runs, picture: drawnIn.size, alignment: Self.alignment(corner)), look: look)
         let size = block.fitting(width: drawnIn.width)
         let point = CGPoint(x: drawnIn.minX + anchor.x * drawnIn.width, y: drawnIn.minY + anchor.y * drawnIn.height)
         let x: CGFloat = switch Self.alignment(corner) {
@@ -173,10 +173,10 @@ private final class CaptionBlock: UIView {
 
     init(text: NSAttributedString, look: CaptionLook) {
         let size = (text.length > 0 ? text.attribute(.font, at: 0, effectiveRange: nil) as? UIFont : nil)?.pointSize ?? 16
-        inset = CGSize(width: size * 0.3, height: size * 0.08)
+        inset = CGSize(width: size * 0.37, height: size * 0.07)
         super.init(frame: .zero)
         backgroundColor = look.ground
-        layer.cornerRadius = look.cornerRadius > 0 ? look.cornerRadius : size * 0.18
+        layer.cornerRadius = look.cornerRadius > 0 ? look.cornerRadius : size * 0.28
         layer.cornerCurve = .continuous
         label.numberOfLines = 0
         label.attributedText = text
@@ -197,10 +197,12 @@ private final class CaptionBlock: UIView {
     }
 }
 
-/// How the viewer wants captions to look: the system's own caption style, and the size chosen in Crucible on top of the system's.
+/// How the viewer wants captions to look: the system's own caption style, and the size chosen in Crucible on top of the system's. What the
+/// viewer never changed looks as it does in the system player, which draws more than the system's settings then say.
 private struct CaptionLook: Equatable {
-    /// The system player draws captions at a twentieth of the picture's height.
-    private static let share = 0.05
+    /// The system player's captions are this much of the height of a 16:9 picture, and a wider film's are no smaller here.
+    private static let share = 0.046
+    private static let untouchedGround = UIColor.black.withAlphaComponent(0.6)
     private static let smallest: CGFloat = 13
 
     let font: UIFontDescriptor
@@ -217,20 +219,29 @@ private struct CaptionLook: Equatable {
         let domain = MACaptionAppearanceDomain.user
         var behaviour = MACaptionAppearanceBehavior.useValue
         let colour = UIColor(cgColor: MACaptionAppearanceCopyForegroundColor(domain, &behaviour).takeRetainedValue())
-        let ground = UIColor(cgColor: MACaptionAppearanceCopyBackgroundColor(domain, nil).takeRetainedValue())
         return CaptionLook(
             font: MACaptionAppearanceCopyFontDescriptorForStyle(domain, nil, .default).takeRetainedValue() as UIFontDescriptor,
             scale: MACaptionAppearanceGetRelativeCharacterSize(domain, nil) * Double(Preferences.subtitleSize.rawValue) / 100,
             colour: colour.withAlphaComponent(MACaptionAppearanceGetForegroundOpacity(domain, nil)),
             letsOwnColourBe: behaviour == .useContentIfAvailable,
-            ground: ground.withAlphaComponent(MACaptionAppearanceGetBackgroundOpacity(domain, nil)),
+            ground: hasItsOwnGround ? ground(.user) : untouchedGround,
             cornerRadius: MACaptionAppearanceGetWindowRoundedCornerRadius(domain, nil),
             edge: MACaptionAppearanceGetTextEdgeStyle(domain, nil)
         )
     }
 
-    func text(_ runs: [DrawnSubtitle.Run], pictureHeight: CGFloat, alignment: NSTextAlignment) -> NSAttributedString {
-        let size = max(Self.smallest, pictureHeight * Self.share * scale)
+    private static func ground(_ domain: MACaptionAppearanceDomain) -> UIColor {
+        UIColor(cgColor: MACaptionAppearanceCopyBackgroundColor(domain, nil).takeRetainedValue())
+            .withAlphaComponent(MACaptionAppearanceGetBackgroundOpacity(domain, nil))
+    }
+
+    /// Whether the viewer chose what is behind the text, or an edge around it instead.
+    private static var hasItsOwnGround: Bool {
+        ground(.user) != ground(.default) || MACaptionAppearanceGetTextEdgeStyle(.user, nil) != MACaptionAppearanceGetTextEdgeStyle(.default, nil)
+    }
+
+    func text(_ runs: [DrawnSubtitle.Run], picture: CGSize, alignment: NSTextAlignment) -> NSAttributedString {
+        let size = max(Self.smallest, max(picture.height, picture.width * 9 / 16) * Self.share * scale)
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = alignment
         let text = NSMutableAttributedString()

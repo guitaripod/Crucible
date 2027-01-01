@@ -28,7 +28,9 @@ final class EngineFile: OriginalFile {
     private weak var item: AVPlayerItem?
     private var cues: [SubtitleCue] = []
     private var subtitle: Int?
-    private var menu: OriginalSubtitleMenu?
+    /// The item whose subtitle menu has shown the subtitle ticked. Until it has, nothing ticked says only that the item is new.
+    private weak var ticked: AVPlayerItem?
+    private var tickedTrack: Int?
 
     /// Opens the file and returns once it stands, paused, where playback is to start.
     static func open(_ request: OriginalFileRequest) async throws -> EngineFile {
@@ -95,14 +97,13 @@ final class EngineFile: OriginalFile {
     /// Starts the engine on the tracks asked for. The sound went along when the file was opened, and is only changed here when the number
     /// the server gave it named another track.
     private func takeTracks() {
-        menu = makeMenu()
         if let sound = request.chosenSound, let track = sound.find(in: sounds), track != engine.activeAudioTrackIndex {
             engine.selectAudioTrack(index: track)
         }
         _ = choose(subtitle: request.subtitle)
     }
 
-    private func makeMenu() -> OriginalSubtitleMenu {
+    private var menu: OriginalSubtitleMenu {
         let pictures: Set = ["pgssub", "hdmv_pgs_subtitle", "dvbsub", "dvb_subtitle", "dvdsub", "dvd_subtitle", "xsub"]
         let captions: Set = ["eia_608", "eia_708", "cc_dec"]
         let lines = { (isMeant: (String) -> Bool) in
@@ -137,6 +138,7 @@ final class EngineFile: OriginalFile {
     private func took(_ new: AVPlayerItem?) {
         guard let new, new !== item else { return }
         item = new
+        mark(subtitle)
         tell?(.itemChanged)
     }
 
@@ -204,7 +206,7 @@ final class EngineFile: OriginalFile {
     /// Ticks the subtitle in the system player's own menu, which draws nothing: the app draws it. An Apple TV hides that menu.
     private func mark(_ track: Int?) {
         #if os(iOS)
-        engine.setNativeSubtitleSelected(track: track.flatMap { menu?.place(of: $0) }, markerOnly: true)
+        engine.setNativeSubtitleSelected(track: track.flatMap(menu.place(of:)), markerOnly: true)
         #endif
     }
 
@@ -227,15 +229,19 @@ final class EngineFile: OriginalFile {
     /// The viewer picked a subtitle, or none, in the system player's own menu.
     private func selectionChanged(on item: AVPlayerItem?) {
         #if os(iOS)
-        guard let item, item === player.currentItem, screen == .app, let menu else { return }
+        guard let item, item === player.currentItem, screen == .app else { return }
         Task { [weak self] in
             guard let group = try? await item.asset.loadMediaSelectionGroup(for: .legible), let self, item === player.currentItem else { return }
             guard let picked = item.currentMediaSelection.selectedMediaOption(in: group) else {
-                guard subtitle != nil, engine.nativeSubtitleSelectionState.emptySelectionMeansOff else { return }
+                guard subtitle != nil, ticked === item, engine.nativeSubtitleSelectionState.emptySelectionMeansOff else { return }
+                (ticked, tickedTrack) = (nil, nil)
                 tell?(.subtitleAsked(nil))
                 return
             }
-            guard let track = group.options.firstIndex(of: picked).flatMap(menu.track(at:)), track != subtitle else { return }
+            let track = group.options.firstIndex(of: picked).flatMap(menu.track(at:))
+            let isNew = ticked !== item || tickedTrack != track
+            (ticked, tickedTrack) = (item, track)
+            guard isNew, let track, track != subtitle else { return }
             systemAsked(for: track)
         }
         #endif

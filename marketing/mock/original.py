@@ -1,4 +1,4 @@
-"""One film for the mock server that the system's player cannot open: a Matroska file with a 10-bit HEVC picture cut to a wide screen,
+"""One film for the mock server that the system's player cannot open: a Matroska file whose picture is cut to a wide screen, with
 DTS, TrueHD and a commentary, and Blu-ray, SRT and ASS subtitles, one of them placed where the disc's black bar was. The running time is
 burned into the picture and every subtitle names its second, so a picture of a player shows whether they belong together. Made once, by
 ffmpeg and Pillow, into assets/original.mkv (`python3 original.py` makes it now)."""
@@ -13,12 +13,12 @@ FILM = os.path.join(HERE, "assets", "original.mkv")
 SECONDS = 150
 WIDTH, HEIGHT, DISC_HEIGHT = 1920, 800, 1080
 SHADES = 16
-TITLE = ""
+TITLES = []
 FONTS = ["/usr/share/fonts/TTF/DejaVuSans-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
          "/System/Library/Fonts/Supplemental/Arial Bold.ttf"]
 
 STREAMS = [
-    {"streamType": 1, "index": 0, "codec": "hevc", "bitDepth": 10, "profile": "main 10", "frameRate": 23.976, "displayTitle": "1080p (HEVC Main 10)",
+    {"streamType": 1, "index": 0, "codec": "h264", "bitDepth": 8, "profile": "high", "frameRate": 23.976, "displayTitle": "1080p (H.264)",
      "selected": True, "default": True},
     {"streamType": 2, "index": 1, "codec": "dca", "language": "English", "languageCode": "eng", "languageTag": "en", "channels": 6,
      "displayTitle": "English (DTS 5.1)", "selected": True, "default": True},
@@ -44,23 +44,23 @@ def media(rating_key, duration_ms):
             made["key"] = made["key"].format(id=made["id"])
         streams.append(made)
     return [{"id": number, "duration": duration_ms, "bitrate": 42000, "width": WIDTH, "height": HEIGHT, "aspectRatio": 2.35, "audioChannels": 6,
-             "audioCodec": "dca", "videoCodec": "hevc", "videoResolution": "1080", "container": "mkv", "videoFrameRate": "24p", "videoProfile": "main 10",
+             "audioCodec": "dca", "videoCodec": "h264", "videoResolution": "1080", "container": "mkv", "videoFrameRate": "24p", "videoProfile": "high",
              "Part": [{"id": part_id, "key": f"/library/parts/{part_id}/{1700000000 + number}/original.mkv", "duration": duration_ms,
                        "file": f"/media/movies/{number}.mkv", "size": os.path.getsize(FILM) if os.path.exists(FILM) else 0, "container": "mkv",
                        "indexes": "sd", "Stream": streams}]}]
 
 
 def holds(stream):
-    """Whether stream number `stream` is the French subtitle beside the title the film stands in for."""
-    return bool(TITLE) and int(stream) == int(TITLE) * 10 + len(STREAMS)
+    """Whether stream number `stream` is the French subtitle beside a title the film stands in for."""
+    return any(int(stream) == int(title) * 10 + len(STREAMS) for title in TITLES)
 
 
-def stand_in(items, title):
-    """Puts the film in the place of title number `title`'s own file, until the library is made anew."""
-    global TITLE
-    TITLE = title
-    if title:
+def stand_in(items, titles):
+    """Puts the film in the place of the own file of each title numbered in `titles` (`1001` or `4013,4014`), until the library is made anew."""
+    TITLES[:] = [title for title in titles.split(",") if title]
+    if TITLES:
         make()
+    for title in TITLES:
         items[title]["_media"] = media(title, items[title]["duration"])
 
 
@@ -161,7 +161,7 @@ def make():
         with open(beside("spa.ass"), "w") as file:
             file.write(ass())
         picture = (f"gradients=s={WIDTH}x{HEIGHT}:r=24000/1001:c0=0x0b2e4a:c1=0x7a2f5d:speed=0.01:d={SECONDS},drawtext="
-                   + (f"fontfile={font}:" if font else "") + "text='%{pts\\:hms}':fontsize=96:fontcolor=white:x=(w-tw)/2:y=(h-th)/2,format=yuv420p10le")
+                   + (f"fontfile={font}:" if font else "") + "text='%{pts\\:hms}':fontsize=96:fontcolor=white:x=(w-tw)/2:y=(h-th)/2,format=yuv420p")
         tone = lambda hertz, layout: ["-f", "lavfi", "-i", f"sine=frequency={hertz}:sample_rate=48000:duration={SECONDS},volume=0.2,aformat=channel_layouts={layout}"]
         making = beside("original.mkv")
         subprocess.run(
@@ -169,7 +169,7 @@ def make():
              *tone(220, "5.1(side)"), *tone(440, "5.1(side)"), *tone(880, "stereo"),
              "-i", beside("disc.sup"), "-i", beside("fin.srt"), "-i", beside("spa.ass"),
              *sum((["-map", str(number)] for number in range(7)), []),
-             "-c:v", "libx265", "-preset", "veryfast", "-crf", "30", "-x265-params", "keyint=48:min-keyint=48:log-level=error",
+             "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-profile:v", "high", "-g", "48", "-keyint_min", "48",
              "-c:a:0", "dca", "-b:a:0", "1509k", "-c:a:1", "truehd", "-c:a:2", "ac3", "-strict", "-2",
              "-c:s:0", "copy", "-c:s:1", "srt", "-c:s:2", "ass",
              *sum((["-metadata:s:" + stream, "language=" + code] for stream, code in

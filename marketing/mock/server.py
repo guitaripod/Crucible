@@ -1187,7 +1187,7 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/photo/:/transcode":
             return self.send_picture(resolve_image(one("url", "")))
 
-        if re.match(r"^/library/parts/\d+/\d+/file\.\w+$", p):
+        if re.match(r"^/library/parts/\d+/\d+/(?:file|original)\.\w+$", p):
             if FLAGS["fail_parts"]:
                 return self.send_json(container(size=0, error="mock part failure"), 500)
             if p.endswith("/original.mkv"):
