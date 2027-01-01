@@ -99,7 +99,7 @@ final class PersonScreen: DetailScreen {
         let opening = startingView
         person = next
         if next.isEmpty {
-            showUnavailable(next.isFallback ? PersonCopy.signInForProfile : PersonCopy.noProfile)
+            showUnavailable(unansweredText(next) ?? PersonCopy.noProfile)
             return
         }
         portrait.source = next.portraitPath.map { .path($0, .poster) }
@@ -194,11 +194,17 @@ final class PersonScreen: DetailScreen {
                  titleStyle: .title1, spokenText: person.accessibilityLabel)
     }
 
+    /// Why nothing could be read of the person: nobody to ask without a Plex account, or no answer.
+    private func unansweredText(_ page: PersonPage) -> String? {
+        guard page.isFallback else { return nil }
+        return PersonProfileStore.shared.canAsk(seed.tagKey) ? PersonCopy.profileUnavailable : PersonCopy.signInForProfile
+    }
+
     /// The biography with its Wikipedia credit; when Plex has no profile, why the page holds only the server's titles.
     private var synopsisText: String? {
         if let body = person.biography { return [body, person.biographyCredit].compactMap { $0 }.joined(separator: "\n\n") }
         guard !person.isLoading else { return nil }
-        if person.isFallback { return PersonCopy.signInForProfile }
+        if let unanswered = unansweredText(person) { return unanswered }
         return person.libraryTitles.isEmpty ? PersonCopy.noLibraryTitles : nil
     }
 

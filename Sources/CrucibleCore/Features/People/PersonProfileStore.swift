@@ -1,15 +1,16 @@
 import Foundation
 import MidgarCore
 
-/// Why a person's Plex profile could not be read at all.
+/// Why a person's profile could not be read at all.
 package enum PersonProfileError: Error, Sendable {
     /// No plex.tv account is signed in, so Plex's catalogue cannot be asked.
     case noAccount
 }
 
-/// Plex's person records, kept so a person opened twice opens at once: the profile for seven days, the credits and Known For
-/// for a day, in memory and on disk, and one request in flight per person and answer however many pages ask. An empty answer
-/// is an answer and is kept; a failure or a cancellation is never kept, so the next visit asks again.
+/// Person records, kept so a person opened twice opens at once: the profile for seven days, the credits and Known For for a day, in
+/// memory and on disk, and one request in flight per person and answer however many pages ask. An empty answer is an answer and is
+/// kept; a failure or a cancellation is never kept, so the next visit asks again. Plex's catalogue knows the people of a Plex server,
+/// with everything they made; a Jellyfin or Emby server keeps its own people, and what they made is what it has of them.
 @MainActor
 package final class PersonProfileStore {
     package static let shared = PersonProfileStore()
@@ -37,6 +38,7 @@ package final class PersonProfileStore {
     }
 
     private let fetch: @Sendable (PlexEndpoint, String) async throws -> Data
+    private let ask: @Sendable (String) async throws -> Data
     private let token: () -> String?
     private let now: () -> Date
     private let directory: URL?
@@ -47,20 +49,30 @@ package final class PersonProfileStore {
 
     package init(
         fetch: @escaping @Sendable (PlexEndpoint, String) async throws -> Data = { try await APIClient.plexTVData($0, token: $1) },
+        ask: @escaping @Sendable (String) async throws -> Data = { try await ServerFleet.person($0) },
         token: @escaping () -> String? = { ServerBootstrap.plexTVToken },
         now: @escaping () -> Date = Date.init,
         directory: URL? = AppPlatform.cachesDirectory.appendingPathComponent("People", isDirectory: true)
     ) {
         self.fetch = fetch
+        self.ask = ask
         self.token = token
         self.now = now
         self.directory = directory
     }
 
-    /// Whether the catalogue can be asked at all.
-    package var hasAccount: Bool { token()?.isEmpty == false }
+    /// Whether anyone can be asked about `tagKey`: the person's own server, or Plex's catalogue with a Plex account.
+    package func canAsk(_ tagKey: String?) -> Bool {
+        guard let tagKey else { return false }
+        return Self.isServersOwn(tagKey) || token()?.isEmpty == false
+    }
 
-    /// The person's profile; nil when Plex does not know the id.
+    /// Whether `tagKey` is how a Jellyfin or Emby server names a person of its own.
+    package nonisolated static func isServersOwn(_ tagKey: String) -> Bool { tagKey.count != catalogueKeyLength && ServerSeat.isTitle(tagKey) }
+
+    private nonisolated static let catalogueKeyLength = 24
+
+    /// The person's profile; nil when nobody knows the id.
     package func profile(_ tagKey: String) async throws -> PlexPersonProfile? {
         try await value(.profile, tagKey) { PlexPersonDecoder.profile(from: $0, tagKey: tagKey) }
     }
@@ -82,7 +94,7 @@ package final class PersonProfileStore {
 
     /// Starts reading the profile behind a cast bubble the viewer is pressing, so the page it opens shares the request.
     package func prefetch(_ tagKey: String) {
-        guard hasAccount, cachedProfile(tagKey) == nil else { return }
+        guard canAsk(tagKey), cachedProfile(tagKey) == nil else { return }
         Task { _ = try? await profile(tagKey) }
     }
 
@@ -109,16 +121,14 @@ package final class PersonProfileStore {
     private func value<Value: Codable & Sendable>(_ part: Part, _ tagKey: String, decode: @escaping @Sendable (Data) -> Value) async throws -> Value {
         try Task.checkCancellation()
         if let kept: Value = fresh(part, tagKey) { return kept }
-        guard let token = token(), !token.isEmpty else { throw PersonProfileError.noAccount }
+        let read = try reader(of: part, tagKey)
         let key = Self.cacheKey(part, tagKey)
         let started = generation
         let task: Task<Data, Error>
         if let inFlight = running[key] {
             task = inFlight
         } else {
-            let fetch = fetch
-            let endpoint = part.endpoint(tagKey)
-            task = Task { try await fetch(endpoint, token) }
+            task = Task { try await read() }
             running[key] = task
         }
         let data: Data
@@ -137,6 +147,18 @@ package final class PersonProfileStore {
         memory[key] = (value, at)
         write(Kept(value: value, at: at), key: key)
         return value
+    }
+
+    /// How `part` of a person is read: from their own server, which has only a profile, or from Plex's catalogue.
+    private func reader(of part: Part, _ tagKey: String) throws -> @Sendable () async throws -> Data {
+        if Self.isServersOwn(tagKey) {
+            let ask = ask
+            return { part == .profile ? try await ask(tagKey) : Data() }
+        }
+        guard let token = token(), !token.isEmpty else { throw PersonProfileError.noAccount }
+        let fetch = fetch
+        let endpoint = part.endpoint(tagKey)
+        return { try await fetch(endpoint, token) }
     }
 
     private func fresh<Value: Codable & Sendable>(_ part: Part, _ tagKey: String) -> Value? {

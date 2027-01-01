@@ -99,6 +99,7 @@ package actor JellyfinTranslator {
         case ("metadata", 4...):
             return JellyfinFiles.picture(question.path, width: nil, height: nil).map(JellyfinAnswer.file) ?? .unavailable
         case ("collections", 3...): return try await listing(["parentId": parts[1]], question, sort: [:])
+        case ("people", 2): return try await person(parts[1])
         case ("onDeck", 1): return container(try await onDeck(size: question.int("X-Plex-Container-Size") ?? Self.hubSize))
         case ("recentlyAdded", 1): return try await recentlyAdded(question)
         case ("parts", 2) where question.method == "PUT":
@@ -313,6 +314,10 @@ package actor JellyfinTranslator {
             media[place]["Part"] = parts
         }
         fields["Media"] = media
+    }
+
+    private func person(_ id: String) async throws -> JellyfinAnswer {
+        container([JellyfinWriting.person(try await server.ask(JellyfinItem.self, "/Items/\(id)", ["userId": server.userID]))])
     }
 
     /// The library a title is in: known from a listing, the only one of its kind, or asked of the server by what the title lies under.

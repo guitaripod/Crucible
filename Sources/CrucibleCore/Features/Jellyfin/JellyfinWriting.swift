@@ -160,7 +160,21 @@ enum JellyfinWriting {
         return out
     }
 
-    /// What a title's own page adds: who made it, its chapters and the sites that know it.
+    /// Someone who made or played in titles, as Plex's catalogue describes a person. Jellyfin keeps their birth as the premiere, their
+    /// death as the end and their birthplace as where they were made.
+    static func person(_ person: JellyfinItem) -> Fields {
+        var out: Fields = ["title": person.name ?? "", "tagKey": person.id]
+        if let life = person.overview, !life.isEmpty { out["summary"] = life }
+        if let born = person.premiereDate { out["bornAt"] = String(born.prefix(10)) }
+        if let died = person.endDate { out["diedAt"] = String(died.prefix(10)) }
+        if let place = person.productionLocations?.first, !place.isEmpty { out["birthPlace"] = place }
+        if let face = person.imageTags?["Primary"] { out["thumb"] = "\(key(person.id))/thumb/\(face)" }
+        let pages = [("imdb", person.providerIds?["Imdb"] ?? nil, "https://www.imdb.com/name/"), ("tmdb", person.providerIds?["Tmdb"] ?? nil, "https://www.themoviedb.org/person/")]
+        out["External"] = pages.compactMap { kind, id, page in id.flatMap { $0.isEmpty ? nil : ["type": kind, "url": page + $0] } }
+        return out
+    }
+
+    /// What a title's own page adds: who made it and its chapters.
     static func details(_ item: JellyfinItem) -> Fields {
         var out: Fields = [:]
         let people = item.people ?? []

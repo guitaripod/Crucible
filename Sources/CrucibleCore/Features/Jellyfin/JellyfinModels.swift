@@ -20,6 +20,8 @@ struct JellyfinItem: Decodable, Sendable {
     let criticRating: Double?
     let productionYear: Int?
     let premiereDate: String?
+    let endDate: String?
+    let productionLocations: [String]?
     let dateCreated: String?
     let runTimeTicks: Int64?
     let indexNumber: Int?

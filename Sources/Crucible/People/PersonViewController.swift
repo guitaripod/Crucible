@@ -196,9 +196,9 @@ final class PersonViewController: CardCollectionViewController {
 
     /// What the page says about itself under the hero: still loading, Plex knows nothing, or Plex could not be asked.
     private func noteTexts() -> [String] {
-        if page.isEmpty { return [page.isFallback && !PersonProfileStore.shared.hasAccount && seed.tagKey != nil ? PersonCopy.signInForProfile : PersonCopy.noLibraryTitles] }
+        if page.isEmpty { return [page.isFallback && !PersonProfileStore.shared.canAsk(seed.tagKey) && seed.tagKey != nil ? PersonCopy.signInForProfile : PersonCopy.noLibraryTitles] }
         guard !page.isLoading else { return [] }
-        if page.isFallback, seed.tagKey != nil { return [PersonProfileStore.shared.hasAccount ? PersonCopy.profileUnavailable : PersonCopy.signInForProfile] }
+        if page.isFallback, seed.tagKey != nil { return [PersonProfileStore.shared.canAsk(seed.tagKey) ? PersonCopy.profileUnavailable : PersonCopy.signInForProfile] }
         if page.profile == nil, page.groups.isEmpty, seed.tagKey != nil { return [PersonCopy.noProfile] }
         return []
     }

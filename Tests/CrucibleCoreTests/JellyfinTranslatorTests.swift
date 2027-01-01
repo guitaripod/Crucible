@@ -201,6 +201,79 @@ struct JellyfinTranslatorTests {
         #expect(streams?.last?.selected == true)
     }
 
+    @Test func aFolderLeadsIntoTheFoldersInIt() async throws {
+        let jellyfin = RecordedJellyfin(["/base/UserViews": Recorded.views, "/base/Items": #"{"items":[{"id":"f1","name":"Trips","type":"Folder","isFolder":true},{"id":"1a","name":"Ebb","type":"Video"}]}"#])
+        let translator = jellyfin.translator
+        let listing = LibraryFolderListing(container: try await read(translator, "/library/sections/\(Recorded.movies)/folder"))
+        #expect(listing.folders.map(\.title) == ["Trips"] && listing.media.map(\.id) == ["1a"])
+        _ = try await read(translator, try #require(listing.folders.first?.key))
+        #expect(jellyfin.query(of: "/base/Items")["parentId"] == "f1")
+    }
+
+    @Test func aPersonIsReadAsPlexsCatalogueTellsOfOne() async throws {
+        let id = "708f997a05026d978a7c590dabc0d19a"
+        let jellyfin = RecordedJellyfin(["/base/Items/\(id)": ##"{"id":"\##(id)","name":"Ana Dahl","type":"Person","overview":"Born by the sea.","premiereDate":"1942-07-13T00:00:00.0000000Z","endDate":"2020-01-02T00:00:00.0000000Z","productionLocations":["Bergen, Norway"],"providerIds":{"Imdb":"nm0000148","Tmdb":"3"},"imageTags":{"Primary":"f00d"}}"##])
+        let answer = try await json(jellyfin.translator, "/library/people/\(id)")
+        let person = try #require(PlexPersonDecoder.profile(from: answer, tagKey: id))
+        #expect(person.name == "Ana Dahl" && person.biography == "Born by the sea." && person.birthplace == "Bergen, Norway")
+        #expect(person.bornAt == "1942-07-13" && person.diedAt == "2020-01-02")
+        #expect(person.portrait == "/library/metadata/\(id)/thumb/f00d")
+        #expect(person.links.map(\.url.absoluteString) == ["https://www.imdb.com/name/nm0000148", "https://www.themoviedb.org/person/3"])
+    }
+
+    /// The owner's tools change the server, so each must be the one request meant and never pass for the title's own page.
+    @Test(arguments: [
+        (PlexEndpoint.deleteItem(ratingKey: "1a"), ["DELETE /base/Items/1a"]),
+        (.refreshItem(ratingKey: "1a"), ["POST /base/Items/1a/Refresh"]),
+        (.mergeItems(ratingKey: "1a", others: ["2b"]), ["POST /base/Videos/MergeVersions"]),
+        (.splitItem(ratingKey: "1a"), ["DELETE /base/Videos/1a/AlternateSources"]),
+        (.terminateSession(sessionId: "s1", reason: "Back soon."), ["POST /base/Sessions/s1/Message", "POST /base/Sessions/s1/Playing/Stop"]),
+        (.scanSection(sectionId: String(Recorded.movies), force: false), ["GET /base/UserViews", "POST /base/Items/f137a2dd21bbc1b99aa5c0f6bf02a805/Refresh"]),
+    ])
+    func anOwnersToolIsTheOneRequestMeant(endpoint: PlexEndpoint, asked: [String]) async throws {
+        let jellyfin = RecordedJellyfin(["/base/UserViews": Recorded.views, "/base/Items/1a": Recorded.episode])
+        guard case .done = try await jellyfin.translator.answer(Self.question(endpoint)) else { Issue.record("not done: \(endpoint.path)"); return }
+        #expect(jellyfin.asked == asked)
+    }
+
+    @Test func whatJellyfinHasNothingLikeIsSaidSoAndAsksNothing() async throws {
+        for endpoint in [PlexEndpoint.analyzeItem(ratingKey: "1a"), .unmatch(ratingKey: "1a"), .deleteMedia(ratingKey: "1a", mediaId: 7), .activities, .updaterStatus] {
+            let jellyfin = RecordedJellyfin(["/base/Items/1a": Recorded.episode])
+            guard case .unavailable = try await jellyfin.translator.answer(Self.question(endpoint)) else { Issue.record("answered: \(endpoint.path)"); return }
+            #expect(jellyfin.asked.isEmpty)
+        }
+    }
+
+    @Test func anEditSendsTheWholeTitleBackWithWhatTheOwnerWroteLocked() async throws {
+        let jellyfin = RecordedJellyfin(["/base/UserViews": Recorded.views, "/base/Items/1a": #"{"id":"1a","name":"Old","overview":"As it was","lockedFields":["Genres"],"tags":["kept"]}"#])
+        let endpoint = PlexEndpoint.editFields(sectionId: String(Recorded.movies), ratingKey: "1a", type: 1, values: ["title": "New", "year": "1999"])
+        guard case .done = try await jellyfin.translator.answer(Self.question(endpoint)) else { Issue.record("not edited"); return }
+        let sent = jellyfin.body(of: "/base/Items/1a")
+        #expect(sent["name"] as? String == "New" && sent["overview"] as? String == "As it was" && sent["productionYear"] as? Int == 1999)
+        #expect(sent["tags"] as? [String] == ["kept"] && sent["lockedFields"] as? [String] == ["Genres", "Name"])
+    }
+
+    @Test func aMatchIsTakenAsTheCatalogueSaidItAndOnlyOnceItWasOffered() async throws {
+        let jellyfin = RecordedJellyfin([
+            "/base/Items/1a": #"{"id":"1a","name":"Dune","type":"Movie","providerIds":{"Tmdb":"841"}}"#,
+            "/base/Items/RemoteSearch/Movie": #"[{"Name":"Dune","ProviderIds":{"Tmdb":"438631"},"ProductionYear":2021,"SearchProviderName":"TheMovieDb"},{"Name":"Dune","ProviderIds":{"Tmdb":"841"},"ProductionYear":1984}]"#,
+        ])
+        let translator = jellyfin.translator
+        let take = Self.question(.match(ratingKey: "1a", guid: "tmdb://438631", name: "Dune", year: 2021))
+        guard case .unavailable = try await translator.answer(take) else { Issue.record("taken unseen"); return }
+        struct Found: Decodable { struct Body: Decodable { let SearchResult: [PlexMatchResult] }; let MediaContainer: Body }
+        guard case .json(let data) = try await translator.answer(Self.question(.matches(ratingKey: "1a", title: "Dune", year: nil))) else { Issue.record("nothing found"); return }
+        let found = try JSONDecoder().decode(Found.self, from: data).MediaContainer.SearchResult
+        #expect(found.map(\.guid) == ["tmdb://438631", "tmdb://841"] && found.map(\.matched) == [false, true])
+        guard case .done = try await translator.answer(take) else { Issue.record("not taken"); return }
+        #expect(jellyfin.body(of: "/base/Items/RemoteSearch/Apply/1a")["productionYear"] as? Int == 2021)
+    }
+
+    private static func question(_ endpoint: PlexEndpoint) -> JellyfinQuestion {
+        let asked = ServerQuestion(endpoint)
+        return JellyfinQuestion(method: asked.method, path: asked.path, query: Dictionary(asked.query.map { ($0.name, $0.value ?? "") }) { $1 })
+    }
+
     @Test func picturesAndFilesAreNamedWhereTheyAre() async throws {
         let translator = RecordedJellyfin([:]).translator
         #expect(try await file(translator, "/photo/:/transcode", ["url": "/library/metadata/1a/thumb/f892", "width": "300", "height": "450"])

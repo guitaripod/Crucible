@@ -35,6 +35,7 @@ enum SeatMarking {
         if titles.contains(name) { return (value as? String ?? (value as? Int).map(String.init)).map(seat.marked(id:)) }
         if let text = value as? String {
             if paths.contains(name), text.hasPrefix("/") { return seat.marked(path: text) }
+            if name == "tagKey" { return PersonProfileStore.isServersOwn(text) ? seat.marked(id: text) : nil }
             if name == "guid" { return WatchlistService.ownKey(fromGuid: text).map { text.dropLast($0.count) + seat.marked(id: $0) } }
             if numbers.contains(name), let number = Int(text) { return String(seat.marked(number: number)) }
             return name == "id" && parent == "Session" ? seat.marked(id: text) : nil

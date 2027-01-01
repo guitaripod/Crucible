@@ -62,7 +62,7 @@ package enum PersonPageLoader {
         now: Date,
         yield: @MainActor (PersonPage) -> Void
     ) async {
-        let tagKey = seed.tagKey.flatMap { store.hasAccount ? $0 : nil }
+        let tagKey = seed.tagKey.flatMap { store.canAsk($0) ? $0 : nil }
         if force, let tagKey { store.invalidate(tagKey) }
         let cached = tagKey.flatMap { store.cachedProfile($0) } ?? nil
         let readsLibrary = PersonFilmography.canOpen(seed.role)

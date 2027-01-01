@@ -183,10 +183,25 @@ struct PersonProfileStoreTests {
         #expect(calls.all.filter { $0.hasSuffix("p2/credits") }.count == 2)
     }
 
+    /// A Jellyfin server's own people are asked of that server, which takes no Plex account, and plex.tv never hears of them.
+    @Test func aServersOwnPersonIsAskedOfTheServerAlone() async throws {
+        let person = "2~708f997a05026d978a7c590dabc0d19a"
+        let store = PersonProfileStore(
+            fetch: { _, _ in Issue.record("asked Plex"); return Data() },
+            ask: { Data(#"{"MediaContainer":{"Metadata":[{"title":"\#($0)","summary":"Born by the sea."}]}}"#.utf8) },
+            token: { nil }, directory: nil
+        )
+        #expect(store.canAsk(person))
+        let profile = try await store.profile(person)
+        #expect(profile?.name == person && profile?.biography == "Born by the sea.")
+        #expect(try await store.credits(person).isEmpty)
+        #expect(PersonPage(seed: PersonSeed(role: PlexRole(id: 1, tag: "Ana Dahl", role: nil, thumb: nil)), profile: profile).sourceLine == nil)
+    }
+
     @Test func noAccountAsksNothing() async {
         let calls = Calls()
         let store = store(calls, clock: Clock(), token: nil)
-        #expect(!store.hasAccount)
+        #expect(!store.canAsk("5d776825880197001ec90d4e"))
         await #expect(throws: PersonProfileError.self) { try await store.profile("p1") }
         #expect(calls.all.isEmpty)
     }

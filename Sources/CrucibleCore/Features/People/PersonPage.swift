@@ -334,8 +334,8 @@ package struct PersonPage: Sendable {
     /// The cast of the title the page was opened from.
     package var castmates: [PlexRole] { seed.otherCastmates }
 
-    /// The footer that names where the page's facts come from.
-    package var sourceLine: String? { profile == nil ? nil : PersonCopy.sourcePlex }
+    /// The footer that names where the page's facts come from, unless they are the server's own.
+    package var sourceLine: String? { profile.map { PersonProfileStore.isServersOwn($0.tagKey) } == false ? PersonCopy.sourcePlex : nil }
 
     /// What the page says when Plex knows nothing of the person and the server has none of their titles.
     package var isEmpty: Bool { !isLoading && profile == nil && groups.isEmpty && library.isEmpty }

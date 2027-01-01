@@ -47,7 +47,7 @@ final class TVPersonViewController: TVScreenViewController {
     /// The page the loader hands back first: the cached face, the loading flags the loader starts with, and library loading
     /// switched on for anyone whose server titles can be listed, so the opening frame never claims to be empty.
     private static func initialPage(seed: PersonSeed) -> PersonPage {
-        let tagKey = seed.tagKey.flatMap { PersonProfileStore.shared.hasAccount ? $0 : nil }
+        let tagKey = seed.tagKey.flatMap { PersonProfileStore.shared.canAsk($0) ? $0 : nil }
         let cached = tagKey.flatMap { PersonProfileStore.shared.cachedProfile($0) } ?? nil
         let readsLibrary = PersonFilmography.canOpen(seed.role)
         return PersonPage(
@@ -260,7 +260,7 @@ final class TVPersonViewController: TVScreenViewController {
     }
 
     private var canRetryEmptyPage: Bool {
-        if page.isFallback, !PersonProfileStore.shared.hasAccount, seed.tagKey != nil { return false }
+        if page.isFallback, !PersonProfileStore.shared.canAsk(seed.tagKey), seed.tagKey != nil { return false }
         return seed.tagKey != nil || PersonFilmography.canOpen(seed.role)
     }
 
@@ -295,23 +295,20 @@ final class TVPersonViewController: TVScreenViewController {
 
     private var noteText: String? {
         if page.isEmpty {
-            return page.isFallback && !PersonProfileStore.shared.hasAccount && seed.tagKey != nil
+            return page.isFallback && !PersonProfileStore.shared.canAsk(seed.tagKey) && seed.tagKey != nil
                 ? PersonCopy.signInForProfile
                 : PersonCopy.noLibraryTitles
         }
         guard !page.isLoading else { return nil }
         if page.isFallback, seed.tagKey != nil {
-            return PersonProfileStore.shared.hasAccount ? PersonCopy.profileUnavailable : PersonCopy.signInForProfile
+            return PersonProfileStore.shared.canAsk(seed.tagKey) ? PersonCopy.profileUnavailable : PersonCopy.signInForProfile
         }
         if page.profile == nil, page.groups.isEmpty, seed.tagKey != nil { return PersonCopy.noProfile }
         return nil
     }
 
     private var footerText: String {
-        var parts: [String] = []
-        if let source = page.sourceLine, !source.isEmpty { parts.append(source) }
-        if !parts.contains(PersonCopy.sourcePlex) { parts.append(PersonCopy.sourcePlex) }
-        return parts.joined(separator: "\n")
+        page.sourceLine ?? ""
     }
 
     private var informationFacts: [DetailFact] {
