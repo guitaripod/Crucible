@@ -183,6 +183,11 @@ package enum ServerSignInCopy {
     package static let notAnAddress = String(localized: "That isn't an address. Try something like jellyfin.example.com or 192.168.1.20.", comment: "Shown under the address field; keep the addresses")
     package static let isPlex = String(localized: "That's a Plex server. Go back and sign in with Plex.", comment: "The address typed for Jellyfin or Emby belongs to a Plex server")
 
+    /// Under "Your sign-in expired" on a phone or tablet.
+    package static func expired(_ server: String) -> String {
+        String(localized: "Sign in to \(server) again to keep watching. Your downloads and settings stay here.", comment: "Under Your sign-in expired; the placeholder is the server's name")
+    }
+
     package static func viewerTitle(_ door: ServerDoor) -> String {
         String(localized: "Sign In to \(door.name)", comment: "Title; the placeholder is the server's name")
     }

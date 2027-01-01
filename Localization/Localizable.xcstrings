@@ -343073,6 +343073,101 @@
           }
         }
       }
+    },
+    "Sign in to %@ again to keep watching. Your downloads and settings stay here." : {
+      "comment" : "Under Your sign-in expired; the placeholder is the server's name",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log ind på %@ igen for at se videre. Dine downloads og indstillinger bliver her."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Melde dich wieder bei %@ an, um weiterzuschauen. Deine Downloads und Einstellungen bleiben hier."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vuelve a iniciar sesión en %@ para seguir viendo. Tus descargas y ajustes se quedan aquí."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kirjaudu uudelleen palvelimelle %@ jatkaaksesi katselua. Lataukset ja asetukset säilyvät täällä."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconnectez-vous à %@ pour continuer à regarder. Vos téléchargements et réglages restent ici."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skráðu þig aftur inn á %@ til að halda áfram að horfa. Niðurhal og stillingar haldast hér."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accedi di nuovo a %@ per continuare a guardare. I tuoi download e le impostazioni restano qui."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "視聴を続けるには、もう一度 %@ にサインインしてください。ダウンロードと設定はそのまま残ります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "계속 시청하려면 %@에 다시 로그인하세요. 다운로드와 설정은 그대로 유지됩니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logg på %@ igjen for å fortsette å se. Nedlastingene og innstillingene dine blir værende her."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zaloguj się ponownie do %@, aby oglądać dalej. Pobrane pliki i ustawienia pozostaną tutaj."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entre em %@ novamente para continuar assistindo. Seus downloads e ajustes ficam aqui."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logga in på %@ igen för att fortsätta titta. Dina hämtningar och inställningar finns kvar här."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新登录 %@ 即可继续观看。你的下载和设置会保留在这里。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新登入 %@ 即可繼續觀看。你的下載項目和設定會保留在這裡。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

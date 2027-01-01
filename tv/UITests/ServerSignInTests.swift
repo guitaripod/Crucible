@@ -202,6 +202,32 @@ final class ServerSignInTests: TVTestCase {
         XCTAssertEqual(scheduled, 1, "the server has the one recording that was asked for")
     }
 
+    /// A server that no longer takes the saved sign-in is asked itself, at the address the app knows, and Home comes back.
+    func testASignInTheServerTookAwayIsGivenAgain() async throws {
+        let server = try jellyfin()
+        let environment = ["CRUCIBLE_MOCK": "", "CRUCIBLE_PLEXTV": mock]
+        var app = TVTest.launch(extraEnvironment: environment.merging(["CRUCIBLE_FRESH": "1"]) { _, new in new })
+        XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "onboarding.signIn", timeout: 30))
+        signIn(app, server)
+        let other = try await AnotherDevice(signingInTo: server.address, password: server.password, controls: "Apple TV")
+        try await other.turnThePlayerOut()
+        app.terminate()
+        app = TVTest.launch(extraEnvironment: environment)
+        XCTAssertTrue(app.buttons["Sign In Again"].waitForExistence(timeout: 60), "the app never said that its sign-in ran out")
+        TVTest.settle(2)
+        TVTest.capture("30-sign-in-expired", in: self)
+        TVTest.remote.press(.select)
+        XCTAssertTrue(YouNavigation.row(app, "signin.account.Marcus").waitForExistence(timeout: 40), "signing in again goes straight to the server the app knows")
+        TVTest.settle(3)
+        TVTest.capture("31-who-is-watching", in: self)
+        YouNavigation.openRow(app, "signin.account.Marcus")
+        XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "signin.password", timeout: 10))
+        typePassword(server.password, in: app)
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 90), "the app never opened after the sign-in")
+        TVTest.settle(4)
+        TVTest.capture("32-home-again", in: self)
+    }
+
     func testAJellyfinServerStandsBesideThePlexServer() throws {
         let server = try jellyfin()
         let app = TVTest.launch(extraEnvironment: ["CRUCIBLE_PRO": "lifetime"])

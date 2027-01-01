@@ -15,6 +15,7 @@ struct AnotherDevice: Sendable {
     private struct Session: Decodable {
         let Id: String
         let Client: String?
+        let DeviceId: String?
         let DeviceName: String?
         let SupportsRemoteControl: Bool
         let NowPlayingItem: Title?
@@ -51,6 +52,15 @@ struct AnotherDevice: Sendable {
         let timers = try await ask(Timers.self, "GET", "/LiveTv/Timers").Items
         for timer in timers { _ = try await send("DELETE", "/LiveTv/Timers/\(timer.Id)") }
         return timers.count
+    }
+
+    /// Takes the player's access away, as the server's owner can in its dashboard: its saved sign-in is refused from now on.
+    func turnThePlayerOut() async throws {
+        let player = try await ask([Session].self, "GET", "/Sessions").first { $0.Client == "Crucible" && $0.DeviceName == platform }
+        let id = try XCTUnwrap(player?.DeviceId, "the server knows no such player")
+        var query = URLComponents()
+        query.queryItems = [URLQueryItem(name: "id", value: id)]
+        _ = try await send("DELETE", "/Devices?\(query.percentEncodedQuery ?? "")")
     }
 
     /// Waits until the player under test plays what `matches`, nil for nothing; returns whether it did.

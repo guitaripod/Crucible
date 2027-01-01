@@ -6,6 +6,7 @@ import UIKit
 final class LaunchViewController: UIViewController {
     var onRetry: (() -> Void)?
     var onSwitchServer: (() -> Void)?
+    var onSignInAgain: (() -> Void)?
     var onOpenDownloads: (() -> Void)?
     var switchTitle = String(localized: "Switch Server") {
         didSet { applySwitchTitle() }
@@ -20,6 +21,7 @@ final class LaunchViewController: UIViewController {
     private let switchButton = UIButton(configuration: .plain())
     private let downloadsButton = UIButton(configuration: .plain())
     private let actions = UIStackView()
+    private var signInExpired = false
 
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
 
@@ -52,7 +54,19 @@ final class LaunchViewController: UIViewController {
         glyph.setDimmed(false)
     }
 
+    /// The saved sign-in is no longer accepted: trying again cannot help, so the first button signs in again.
+    func showSignInExpired(message: String, canOpenDownloads: Bool) {
+        show(title: String(localized: "Your sign-in expired"), message: message, canOpenDownloads: canOpenDownloads, signInExpired: true)
+    }
+
     func showFailure(title: String, message: String, canOpenDownloads: Bool) {
+        show(title: title, message: message, canOpenDownloads: canOpenDownloads, signInExpired: false)
+    }
+
+    private func show(title: String, message: String, canOpenDownloads: Bool, signInExpired: Bool) {
+        self.signInExpired = signInExpired
+        retryButton.configuration?.title = signInExpired ? String(localized: "Sign In Again") : String(localized: "Try Again")
+        retryButton.configuration?.image = UIImage(systemName: signInExpired ? "person.crop.circle.badge.checkmark" : "arrow.clockwise")
         spinner.stopAnimating()
         spinner.isHidden = true
         statusLabel.text = title
@@ -69,6 +83,10 @@ final class LaunchViewController: UIViewController {
     func playSuccess(completion: @escaping () -> Void) {
         spinner.stopAnimating()
         glyph.flare(completion: completion)
+    }
+
+    private func takeFirstAction() {
+        if signInExpired { onSignInAgain?() } else { onRetry?() }
     }
 
     private func applySwitchTitle() {
@@ -132,7 +150,7 @@ final class LaunchViewController: UIViewController {
         retry.buttonSize = .large
         retryButton.configuration = retry
         retryButton.tintColor = Theme.Color.accent
-        retryButton.addAction(UIAction { [weak self] _ in self?.onRetry?() }, for: .touchUpInside)
+        retryButton.addAction(UIAction { [weak self] _ in self?.takeFirstAction() }, for: .touchUpInside)
         retryButton.isPointerInteractionEnabled = true
 
         var switchConfig = Glass.glassButton {

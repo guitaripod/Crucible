@@ -9,8 +9,8 @@ final class ServerSignInController: UINavigationController {
     private let finder: FindServerViewController
     private var viewer: ViewerSignInViewController?
 
-    init(onSignedIn: @escaping (ServerPass) -> Void) {
-        model = ServerSignInModel(onSignedIn: onSignedIn)
+    init(known: [URL] = [], onSignedIn: @escaping (ServerPass) -> Void) {
+        model = ServerSignInModel(known: known, onSignedIn: onSignedIn)
         finder = FindServerViewController(model: model)
         super.init(nibName: nil, bundle: nil)
         setViewControllers([finder], animated: false)

@@ -11,6 +11,7 @@ final class ServerSetupViewController: UIViewController {
     var onConnected: ((PlexConnection) -> Void)?
     private let allowsCancel: Bool
     private let purpose: ServerPurpose
+    private var opensPlexAtOnce: Bool
 
     private let glow = EmberGlowView()
     private let glyph = CrystalGlyphView()
@@ -30,10 +31,12 @@ final class ServerSetupViewController: UIViewController {
     private var pendingManualAddress: ServerAddress?
     private let log = Logger(subsystem: "com.guitaripod.crucible", category: "auth")
 
-    init(purpose: ServerPurpose = .first, allowsCancel: Bool = false) {
+    /// `signsInAgain` is for a Plex account whose sign-in ran out: plex.tv's page opens by itself.
+    init(purpose: ServerPurpose = .first, allowsCancel: Bool = false, signsInAgain: Bool = false) {
         self.purpose = purpose
         self.allowsCancel = allowsCancel
-        signedInToken = allowsCancel ? ServerBootstrap.accountToken : nil
+        opensPlexAtOnce = signsInAgain
+        signedInToken = allowsCancel && !signsInAgain ? ServerBootstrap.accountToken : nil
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -53,6 +56,13 @@ final class ServerSetupViewController: UIViewController {
         super.viewDidAppear(animated)
         MidgarSignals.noteScreen("setup")
         startGlyphMotion()
+        openPlexIfOwed()
+    }
+
+    private func openPlexIfOwed() {
+        guard opensPlexAtOnce else { return }
+        opensPlexAtOnce = false
+        startPlex()
     }
 
     override func viewWillDisappear(_ animated: Bool) {

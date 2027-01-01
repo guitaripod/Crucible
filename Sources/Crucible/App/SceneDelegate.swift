@@ -309,11 +309,15 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     private func showFailure(_ failure: LaunchFailure, connection: PlexConnection) {
         let gate = launchGate()
         let hasOffline = DownloadManager.shared.items.contains { $0.state == .completed }
-        gate.showFailure(
-            title: String(localized: "Couldn't Reach \(connection.serverName)"),
-            message: failure.message,
-            canOpenDownloads: hasOffline
-        )
+        if case .signInExpired = failure {
+            gate.showSignInExpired(message: ServerSignInCopy.expired(connection.serverName), canOpenDownloads: hasOffline)
+        } else {
+            gate.showFailure(
+                title: String(localized: "Couldn't Reach \(connection.serverName)"),
+                message: failure.message,
+                canOpenDownloads: hasOffline
+            )
+        }
         gate.onOpenDownloads = { [weak self] in self?.showOfflineDownloads(connection: ServerBootstrap.connection() ?? connection) }
     }
 
@@ -343,6 +347,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         let gate = LaunchViewController()
         gate.onRetry = { [weak self] in self?.reconfigureRoot() }
         gate.onSwitchServer = { [weak self] in self?.switchServerFromLaunchFailure() }
+        gate.onSignInAgain = { [weak self] in self?.signInAgain() }
         gate.switchTitle = DemoMode.shared.isActive ? DemoPhoneCopy.leaveTitle : String(localized: "Switch Server")
         endMainAppPlayback()
         guard isShowingServerSetup, let window else {
@@ -456,9 +461,21 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         DemoCoordinator.shared.leave(scene: self)
     }
 
-    private func presentServerSwitcher() {
+    /// Signing in again keeps the server and replaces only the account: plex.tv's page opens at once, and a server with accounts of its
+    /// own is asked itself.
+    private func signInAgain() {
+        guard ServerKind.ofFirst != .plex else { return presentServerSwitcher(signsInAgain: true) }
         guard let gate = window?.rootViewController else { return }
-        let setup = ServerSetupViewController(allowsCancel: true)
+        gate.present(ServerSignInController(known: ServerPurpose.knownAddresses) { [weak self] pass in
+            guard ServerPurpose.first.admit(pass) != nil else { return }
+            Haptics.success()
+            gate.dismiss(animated: true) { self?.reconfigureRoot() }
+        }, animated: true)
+    }
+
+    private func presentServerSwitcher(signsInAgain: Bool = false) {
+        guard let gate = window?.rootViewController else { return }
+        let setup = ServerSetupViewController(allowsCancel: true, signsInAgain: signsInAgain)
         setup.onConnected = { [weak self] _ in
             gate.dismiss(animated: true) { self?.reconfigureRoot() }
         }

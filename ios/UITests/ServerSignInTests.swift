@@ -130,6 +130,31 @@ final class ServerSignInTests: XCTestCase {
         XCTAssertEqual(scheduled, 1, "the server has the one recording that was asked for")
     }
 
+    /// A server that no longer takes the saved sign-in is asked itself, at the address the app knows, and Home comes back.
+    func testASignInTheServerTookAwayIsGivenAgain() async throws {
+        let environment = ["CRUCIBLE_PHONE_MOCK": "", "CRUCIBLE_PRO": "lifetime"]
+        var app = IOSTest.launch(extraEnvironment: environment)
+        signIn(app)
+        assertHome(app, "05-home-of-jellyfin-alone")
+        let other = try await AnotherDevice(signingInTo: address, password: password, controls: UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone")
+        try await other.turnThePlayerOut()
+        app.terminate()
+        app = IOSTest.launch(fresh: false, extraEnvironment: environment)
+        let again = app.buttons["Sign In Again"]
+        XCTAssertTrue(again.waitForExistence(timeout: 60), "the app never said that its sign-in ran out")
+        IOSTest.capture("30-sign-in-expired", in: self)
+        again.tap()
+        let account = element(app, "signin.account.Marcus")
+        XCTAssertTrue(account.waitForExistence(timeout: 30), "signing in again goes straight to the server the app knows")
+        IOSTest.settle(2)
+        IOSTest.capture("31-who-is-watching", in: self)
+        account.tap()
+        let secure = app.secureTextFields.firstMatch
+        XCTAssertTrue(IOSTest.wait(for: secure, "hasKeyboardFocus == true", timeout: 10))
+        secure.typeText(password + "\n")
+        assertHome(app, "32-home-again")
+    }
+
     func testAJellyfinServerStandsBesideThePlexServer() {
         let app = IOSTest.launch(extraEnvironment: ["CRUCIBLE_PRO": "lifetime", "CRUCIBLE_WALK": "2:serverDetail"])
         let add = app.buttons["Add a Server"].firstMatch
