@@ -118,6 +118,7 @@ final class PlayerScreen: View {
     var pingTask: Task<Void, Never>?
     var sessionWatch: SessionWatch?
     var streamOffset: Double = 0
+    var arriving: ArrivingFile?
     var segments: [SkipMarker] = []
     var subtitlesTurnedOff = false
     var detail: PlexMetadata?

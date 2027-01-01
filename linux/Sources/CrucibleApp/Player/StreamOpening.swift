@@ -11,6 +11,18 @@ struct StreamOpening: Equatable {
     var start: Double { offset + opensAt }
 }
 
+/// A file mpv was just asked for. Until it plays, mpv tells the place in the last file and then none at all, so the title is where
+/// this one opens.
+struct ArrivingFile: Equatable {
+    /// Where on the title's timeline it opens.
+    let place: Double
+    /// mpv has it open and can be sent to another place in it.
+    var isOpen = false
+
+    /// Whether `position`, which mpv tells, is a place in this file.
+    func hasArrived(at position: Double) -> Bool { isOpen && position > 0 }
+}
+
 extension ResolvedStream {
     /// Opens the stream for `position` on the title's timeline: a file, and a playlist that is the whole title, is opened right
     /// there; a stream converted from a place on starts where the server can begin it.

@@ -149,6 +149,7 @@ extension PlayerScreen {
         if mode == .exact, abs(target - position) >= Self.jumpWorthReturning { veil(at: target) }
         seekTarget = (target, .now)
         stills?.titleSeeks(true)
+        if arriving?.isOpen == true { arriving = nil }
         player?.seek(to: target - streamOffset, mode: mode)
         controls?.seeked(to: target)
         showChrome(autoHide: true)

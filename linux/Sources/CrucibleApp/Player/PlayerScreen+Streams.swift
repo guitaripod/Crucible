@@ -103,6 +103,7 @@ extension PlayerScreen {
         applyDisplay()
         reapplyLoop()
         if !adoptsWarmFile(resolved.url, start: opening.opensAt) {
+            arriving = ArrivingFile(place: opening.start)
             player?.load(resolved.url, start: opening.opensAt, headers: ServerAddressBook.headers(for: resolved.url, token: api.token),
                          options: resolved.isDirectPlay ? FileTracks(resolved).loadOptions : [:])
         }
@@ -142,7 +143,7 @@ extension PlayerScreen {
         }
     }
 
-    var position: Double { (player?.state.position ?? 0) + streamOffset }
+    var position: Double { arriving?.place ?? (player?.state.position ?? 0) + streamOffset }
 
     /// The position a relative move starts from: where a seek still on its way is going, else the playhead.
     var playhead: Double {
@@ -163,12 +164,13 @@ extension PlayerScreen {
     }
 
     func stateChanged(_ playerState: VideoPlayer.State) {
+        if arriving?.hasArrived(at: playerState.position) == true { arriving = nil }
         if let preroll, !preroll.isRevealed, playerState.videoWidth > 0 { revealPicture() }
         transport.update(position: position, duration: duration, buffered: playerState.cachedSeconds, paused: playerState.isPaused,
                          buffering: playerState.isBuffering)
         transport.updateSound(volume: playerState.volume, muted: playerState.isMuted, maximum: player?.maximumVolume ?? 100)
         liveTick(paused: playerState.isPaused)
-        updateSkip()
+        if arriving == nil { updateSkip() }
         afterwordFollows()
         if var resolver = upNext, card == nil, postPlay == nil, resolver.creditsReached(at: position) {
             upNext = resolver
@@ -201,6 +203,7 @@ extension PlayerScreen {
         switch event {
         case .loaded:
             live?.failures = 0
+            arriving?.isOpen = true
             settleFileTracks()
             recheckAudioPassthrough()
         case .seeked:
