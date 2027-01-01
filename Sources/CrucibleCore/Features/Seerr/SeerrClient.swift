@@ -83,7 +83,7 @@ package enum SeerrError: Error, Equatable, LocalizedError, Sendable {
             if message.contains("quota") { return .quotaReached }
             if message.contains("blocklist") || message.contains("blacklist") { return .blocklisted }
             return .notAllowed
-        case 404, 405 where endpoint == .startQuickConnect: return .tooOldForJellyfin
+        case 404 where endpoint == .startQuickConnect, 405 where endpoint == .startQuickConnect: return .tooOldForJellyfin
         case 404: return .notFound
         case 409: return .alreadyRequested
         case 500 where message.contains("plex login is disabled"): return .plexSignInOff

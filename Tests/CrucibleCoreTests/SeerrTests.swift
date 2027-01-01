@@ -402,6 +402,14 @@ struct SeerrQuickConnectTests {
         #expect(error.isPassedWithKey)
     }
 
+    @Test func whatIsMissingElsewhereSaysNothingOfSeerrsAge() async {
+        let script = SeerrScript()
+        script.queue("/api/v1/auth/me", 404)
+        let client = SeerrFixtures.client(script, server: .jellyfin)
+        await client.use(SeerrFixtures.target(.jellyfin))
+        await #expect(throws: SeerrError.notFound) { try await client.send(.me, as: SeerrUser.self) }
+    }
+
     /// Emby has no code to approve, so the viewer's password is asked for once and the session it opens is what is kept.
     @Test func anEmbyViewerIsLetInByTheirPassword() async throws {
         let script = SeerrScript()
