@@ -37,8 +37,9 @@ enum TVLibraryChannelActions {
 
     /// Makes the channel of a show or a collection, or takes it away when there is one, and says so.
     static func toggle(_ maker: LibraryChannelMaker, host: UIViewController?) {
-        guard let message = maker.toggle() else { return }
-        host?.presentAlert(title: message)
+        maker.press { [weak host] message in
+            if let message { host?.presentAlert(title: message) }
+        }
     }
 
     static func makeAction(for item: PlexMetadata, host: UIViewController?) -> UIAction? {

@@ -5,8 +5,8 @@ import Security
 #endif
 
 /// A week of everything in Crucible for every viewer who has not bought Pro, once per device, from the first film, episode or
-/// channel they play. Nothing is charged and nothing renews. When it ends playing needs Pro, while browsing, search, Trakt and
-/// requests stay open; titles downloaded during the week stay downloaded.
+/// channel they play. Nothing is charged and nothing renews. When it ends playing goes on as before and what is part of Pro waits
+/// for it; titles downloaded during the week stay downloaded.
 ///
 /// The calendar is derived from the start date alone, so a relaunch, a reinstall or a clock change all agree.
 package enum ProWeek {
@@ -46,13 +46,9 @@ package enum ProWeek {
         end.formatted(.dateTime.weekday(.wide).month(.wide).day())
     }
 
-    /// The line the paywall leads with around the week: that it is over, for a viewer who pressed Play after it, or until when it
-    /// runs. Nil otherwise, where the paywall says why it opened instead.
-    package static func paywallLine(reachedFor feature: ProFeature?, endsAt: Date?) -> String? {
-        if feature == .playback {
-            return String(localized: "Your Pro week has ended. Crucible Pro keeps your library playing.", comment: "First line of the Crucible Pro sheet when Play is pressed after the free week")
-        }
-        return endsAt.map(runningLine)
+    /// The line the paywall leads with while the week runs: until when. Nil otherwise, where the paywall says why it opened instead.
+    package static func paywallLine(endsAt: Date?) -> String? {
+        endsAt.map(runningLine)
     }
 
     package static func runningLine(until end: Date) -> String {
@@ -65,24 +61,24 @@ package enum ProWeek {
     /// What the announcement of the week says: until when, that it costs nothing, and what comes after it.
     package static func startMessage(endsAt: Date) -> String {
         let date = endDateText(endsAt)
-        return String(localized: "Everything is open until \(date), with nothing charged and nothing renewing. After that, playing your library is part of Crucible Pro.", comment: "Announcement of the free Pro week after the first play, with its end date")
+        return String(localized: "Everything in Crucible Pro is open until \(date), with nothing charged and nothing renewing. Playing your library stays free after that.", comment: "Announcement of the free Pro week after the first play, with its end date")
     }
 
     /// Added to the announcement for a copy that keeps the early price (`EarlyCopy`).
     package static func earlyPriceLine(_ price: String) -> String {
-        String(localized: "You were here early, so Crucible Pro is \(price) for you, once and for good.", comment: "Added to the announcement of the free Pro week for people who had the app before playing needed Pro, with their lower lifetime price")
+        String(localized: "You were here early, so Crucible Pro is \(price) for you, once and for good.", comment: "Added to the announcement of the free Pro week for people who had the app early, with their lower lifetime price")
     }
 }
 
-/// Where the Pro Week's dates and its two notes live. Before 2.22 the week began with the first title watched to the end and
-/// opened only the extras; its dates had other names, so a device that used that week still gets this one.
+/// Where the Pro Week's dates and its two notes live. Until 2.22 the week began with the first title watched to the end, and until
+/// 3.0 playing ended with it; the dates of those weeks had other names, so a device that used one still gets to try what 3.0 adds.
 ///
 /// The live store keeps the start in the keychain as well, because a reinstall would otherwise hand out another week; the item is
 /// never synchronizable, so a week belongs to one device. The demo's store keeps its own week under keys of its own, only in the
 /// defaults, so it can be forgotten. Tests and previews get a store of their own that forgets everything with the process.
 package final class ProWeekStore: @unchecked Sendable {
     private static let keychainService = "com.guitaripod.crucible.proweek"
-    private static let keychainAccount = "firstPlay"
+    private static let keychainAccount = "three"
     private static let demoPrefix = "demo."
 
     private let defaults: UserDefaults
@@ -97,9 +93,9 @@ package final class ProWeekStore: @unchecked Sendable {
         self.keyPrefix = keyPrefix
     }
 
-    private var startKey: String { keyPrefix + "playWeek.start" }
-    private var announcedKey: String { keyPrefix + "playWeek.announced" }
-    private var lastDayNoticeKey: String { keyPrefix + "playWeek.lastDayNoticeShown" }
+    private var startKey: String { keyPrefix + "week3.start" }
+    private var announcedKey: String { keyPrefix + "week3.announced" }
+    private var lastDayNoticeKey: String { keyPrefix + "week3.lastDayNoticeShown" }
 
     deinit {
         if let suiteName { defaults.removePersistentDomain(forName: suiteName) }

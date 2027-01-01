@@ -314,14 +314,12 @@ package final class LiveTVGuide {
         return copies.filter { $0.id != channelID }
     }
 
-    /// The channel `offset` places from `channelID` in the visible list, wrapping around, for channel up and down.
-    package func channel(from channelID: String, offset: Int) -> LiveChannel? {
+    /// The channel `offset` places from `channelID` in the visible list, wrapping around, for channel up and down. Only the channels
+    /// that `isOpen` lets through count, besides the one it starts from.
+    package func channel(from channelID: String, offset: Int, where isOpen: (LiveChannel) -> Bool = { _ in true }) -> LiveChannel? {
         let visible = visibleChannels
         let channelID = visible.contains { $0.id == channelID } ? channelID : canonicalID(channelID)
-        let list = visible.contains { $0.id == channelID } ? visible : channels
-        guard !list.isEmpty, let index = list.firstIndex(where: { $0.id == channelID }) else { return list.first }
-        let next = ((index + offset) % list.count + list.count) % list.count
-        return list[next]
+        return (visible.contains { $0.id == channelID } ? visible : channels).neighbour(of: channelID, offset: offset, where: isOpen)
     }
 
     package func isFavorite(_ channelID: String) -> Bool {
@@ -470,4 +468,14 @@ package enum LiveTVPreferences {
 extension Notification.Name {
     /// Posted on the main thread when Live TV's tab was turned on or off.
     package static let liveDestinationChanged = Notification.Name("crucible.liveDestinationChanged")
+}
+
+extension [LiveChannel] {
+    /// The channel `offset` places from `channelID`, wrapping around and counting only the channels that `isOpen` lets through. The
+    /// first of them when the list holds no such channel.
+    func neighbour(of channelID: String, offset: Int, where isOpen: (LiveChannel) -> Bool) -> LiveChannel? {
+        let list = filter { $0.id == channelID || isOpen($0) }
+        guard let index = list.firstIndex(where: { $0.id == channelID }) else { return list.first }
+        return list[((index + offset) % list.count + list.count) % list.count]
+    }
 }

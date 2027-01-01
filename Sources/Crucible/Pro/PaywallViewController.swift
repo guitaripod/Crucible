@@ -263,10 +263,10 @@ final class PaywallViewController: UIViewController, UISheetPresentationControll
         return header
     }
 
-    /// The Pro Week comes first, while it runs or when Play is pressed after it; then the feature the user reached for. With neither, the
+    /// The Pro Week comes first while it runs; then the feature the user reached for. With neither, the
     /// viewer's own year so far when there is enough of it, or what Pro unlocks.
     private static func subtitle(for request: PaywallRequest, facts: ProViewerFacts) -> String {
-        if let line = ProWeek.paywallLine(reachedFor: request.feature, endsAt: ProAccess.shared.proWeekEndsAt) {
+        if let line = ProWeek.paywallLine(endsAt: ProAccess.shared.proWeekEndsAt) {
             return line
         }
         guard let feature = request.feature else {

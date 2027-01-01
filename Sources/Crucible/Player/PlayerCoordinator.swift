@@ -160,13 +160,7 @@ final class PlayerCoordinator: NSObject {
             docked.expand()
             return
         }
-        guard !request.isExtra else { return start(from: viewController) }
-        ProAccess.shared.requestPlayback { self.start(from: viewController) }
-    }
-
-    /// Brings the player up over `viewController`, once the viewer may watch.
-    private func start(from viewController: UIViewController) {
-        guard !isPresenting else { return }
+        if !request.isExtra { ProAccess.shared.notePlay() }
         isPresenting = true
         presentingVC = viewController
         if let resolving = Self.resolvingCoordinator, resolving !== self {

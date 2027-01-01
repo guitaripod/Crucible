@@ -25,6 +25,7 @@ final class LiveTVViewController: UIViewController, UICollectionViewDelegate {
     private var clock: Task<Void, Never>?
     private var scheduledKeys: Set<String> = []
     private var observers: [NSObjectProtocol] = []
+    private var proObserver: UUID?
     private var selectedItem: String?
     private var hasScrolledToNow = false
     private lazy var searchResults = LiveSearchResultsController(guide: guide)
@@ -44,6 +45,9 @@ final class LiveTVViewController: UIViewController, UICollectionViewDelegate {
     deinit {
         clock?.cancel()
         for observer in observers { NotificationCenter.default.removeObserver(observer) }
+        if let proObserver {
+            Task { @MainActor in ProAccess.shared.stopObserving(proObserver) }
+        }
     }
 
     override func viewDidLoad() {
@@ -91,6 +95,7 @@ final class LiveTVViewController: UIViewController, UICollectionViewDelegate {
         observers.append(NotificationCenter.default.addObserver(forName: .liveRecordingsChanged, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.loadScheduled() }
         })
+        proObserver = ProAccess.shared.observe { [weak self] _ in self?.refreshLocks() }
         registerForTraitChanges([UITraitVerticalSizeClass.self, UITraitHorizontalSizeClass.self]) { (controller: LiveTVViewController, _: UITraitCollection) in
             controller.arrangeHead()
         }
@@ -285,6 +290,7 @@ final class LiveTVViewController: UIViewController, UICollectionViewDelegate {
             guard let self, let id = self.dataSource.sectionIdentifier(for: indexPath.section), let channel = self.guide.channel(id: id) else { return }
             let label = LiveChannelLabel(channel)
             view.configure(number: label.number, title: label.name, logoURL: channel.logo, library: channel.libraryChannel, isFavorite: self.guide.isFavorite(id), tags: label.tags)
+            view.isLocked = ProAccess.shared.isLocked(channel)
         }
         let time = UICollectionView.SupplementaryRegistration<LiveTimeHeaderView>(elementKind: LiveGuideLayout.timeKind) { [weak self] view, _, indexPath in
             guard let self else { return }
@@ -499,6 +505,10 @@ final class LiveTVViewController: UIViewController, UICollectionViewDelegate {
         })
         items.append(contentsOf: library.suffix(1))
         return items
+    }
+
+    private func refreshLocks() {
+        LiveChannelHeaderView.refreshLocks(in: collectionView) { dataSource.sectionIdentifier(for: $0.section).flatMap(guide.channel(id:)) }
     }
 
     private func reloadChannelHeaders() {

@@ -554,7 +554,7 @@ final class PlayerTests: PlayerTestCase {
             _ = announcement.waitForExistence(timeout: 5)
         }
         XCTAssertTrue(announcement.exists, "closing the first video never announced the Pro Week")
-        XCTAssertTrue(announcement.staticTexts.containing(NSPredicate(format: "label CONTAINS 'part of Crucible Pro'")).firstMatch.exists)
+        XCTAssertTrue(announcement.staticTexts.containing(NSPredicate(format: "label CONTAINS 'stays free after that'")).firstMatch.exists)
         XCTAssertTrue(announcement.staticTexts.containing(NSPredicate(format: "label CONTAINS '$14.99'")).firstMatch.exists, "an early copy hears its price")
         TVTest.capture("01-pro-week-after-the-first-video", in: self)
         XCTAssertTrue(announcement.buttons["Not Now"].exists)
@@ -563,23 +563,15 @@ final class PlayerTests: PlayerTestCase {
         XCTAssertTrue(AppNavigation.element(app, "paywall.offer.lifetime").waitForExistence(timeout: 20), "the button leads to the early price")
     }
 
-    /// After the week Play asks for Pro first, leaving plays nothing, and the title starts once Pro is bought.
-    func testPlayingAfterTheProWeekAsksForProAndPlaysOnceBought() {
+    /// After the week a free viewer plays as before.
+    func testPlayingAfterTheProWeekStaysFree() {
         setProgress(Self.movie, seconds: 20)
         let mark = timelineMark()
         let app = launch(playing: Self.movie, environment: ["CRUCIBLE_FRESH": "1", "CRUCIBLE_PRO": "free", "CRUCIBLE_PRO_WEEK": "8"])
-        let buy = app.buttons["paywall.buy"]
-        XCTAssertTrue(buy.waitForExistence(timeout: 60), "Play never asked for Crucible Pro after the week")
-        XCTAssertTrue(TVTest.waitForFocus(buy))
-        XCTAssertTrue(AppNavigation.element(app, "paywall.header").label.contains("Your Pro week has ended"), AppNavigation.element(app, "paywall.header").label)
-        XCTAssertFalse(app.otherElements["player.view"].exists)
-        XCTAssertFalse(hasPlayed(Self.movie, since: mark), "the title played behind the paywall")
-        TVTest.settle(1)
-        TVTest.capture("01-play-after-the-week", in: self)
-        TVTest.remote.press(.select)
-        XCTAssertTrue(waitForPlayback(in: app), "the title never started once Crucible Pro was bought")
+        XCTAssertTrue(waitForPlayback(in: app), "the title never played after the week")
+        XCTAssertFalse(app.buttons["paywall.buy"].exists, "playing asked for Crucible Pro after the week")
         XCTAssertTrue(waitForReport(Self.movie, state: "playing", since: mark, timeout: 40), "the server never heard the title play")
-        TVTest.capture("02-playing-once-bought", in: self)
+        TVTest.capture("01-playing-after-the-week", in: self)
     }
 
     /// On a real server the transcode's playlist spans the whole item and starts the player at the resume offset, so the player's clock

@@ -140,7 +140,7 @@ final class ProTests: TVTestCase {
 
     func testPaywallReadyStateWithTheFreeTrial() {
         let app = launchYou()
-        XCTAssertEqual(YouNavigation.row(app, "you.pro").label, "Crucible Pro, Unlock playback, full Statistics and Top Shelf")
+        XCTAssertEqual(YouNavigation.row(app, "you.pro").label, "Crucible Pro, Several servers in one Home, channels from your library and more")
         YouNavigation.moveFocus(app, to: "you.pro")
         TVTest.capture("00-you-list-free-row", in: self)
         YouNavigation.openRow(app, "you.pro")
@@ -448,7 +448,7 @@ final class ProTests: TVTestCase {
         XCTAssertTrue(chip(app, "week").isSelected, "after the week a free install opens on the Week range again")
 
         let you = launchYou(["CRUCIBLE_PRO_WEEK": "8"])
-        XCTAssertEqual(YouNavigation.row(you, "you.pro").label, "Crucible Pro, Unlock playback, full Statistics and Top Shelf")
+        XCTAssertEqual(YouNavigation.row(you, "you.pro").label, "Crucible Pro, Several servers in one Home, channels from your library and more")
     }
 
     func testTrialEndingSoonShowsTheNoticeOnce() {

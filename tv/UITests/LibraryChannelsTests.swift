@@ -11,9 +11,9 @@ final class LibraryChannelsTests: TVTestCase {
     private func focused(_ app: XCUIApplication) -> String { AppNavigation.focusedElement(app).label }
 
     /// Opens the guide and moves down it to the first channel of the library, whose films carry their year.
-    private func openLibraryChannel() -> XCUIApplication {
+    private func openLibraryChannel(_ store: [String: String] = [:]) -> XCUIApplication {
         let mock = ProcessInfo.processInfo.environment["CRUCIBLE_MOCK"] ?? ""
-        let app = AppNavigation.launchHome(extraEnvironment: ["CRUCIBLE_STYLE": "dark", "CRUCIBLE_PLEXTV": mock])
+        let app = AppNavigation.launchHome(extraEnvironment: ["CRUCIBLE_STYLE": "dark", "CRUCIBLE_PLEXTV": mock].merging(store) { _, new in new })
         AppNavigation.selectTab("Live TV", in: app)
         XCTAssertTrue(AppNavigation.element(app, "livetv.guide").waitForExistence(timeout: 30), "the guide opens")
         for _ in 0..<30 where AppNavigation.focusedIdentifier(app) != "livetv.program" { TVTest.settle(1) }
@@ -60,6 +60,23 @@ final class LibraryChannelsTests: TVTestCase {
         XCTAssertTrue(TVTest.waitForNoElement(AppNavigation.element(app, "livetv.player"), timeout: 20), "the channel gives way to the title")
         TVTest.settle(8)
         TVTest.capture("05-from-the-start", in: self)
+    }
+
+    /// Once the Pro week is over a free viewer still sees the channels, each with a lock, and one plays as soon as Pro is bought.
+    func testAChannelAsksForProAfterTheWeekAndPlaysOnceBought() {
+        let app = openLibraryChannel(["CRUCIBLE_FRESH": "1", "CRUCIBLE_PRO": "free", "CRUCIBLE_PRO_WEEK": "8"])
+        TVTest.capture("10-locked-channel", in: self)
+        TVTest.remote.press(.select)
+        let buy = app.buttons["paywall.buy"]
+        XCTAssertTrue(buy.waitForExistence(timeout: 30), "a library channel never asked for Crucible Pro after the week")
+        XCTAssertTrue(TVTest.waitForFocus(buy))
+        XCTAssertFalse(AppNavigation.element(app, "livetv.player").exists, "the channel played behind the paywall")
+        TVTest.settle(1)
+        TVTest.capture("11-asked-for-pro", in: self)
+        TVTest.remote.press(.select)
+        XCTAssertTrue(AppNavigation.element(app, "livetv.player").waitForExistence(timeout: 40), "the channel never played once Crucible Pro was bought")
+        TVTest.settle(6)
+        TVTest.capture("12-playing-once-bought", in: self)
     }
 
     func testAChannelIsRemovedFromItsAiringsMenu() {

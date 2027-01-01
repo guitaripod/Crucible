@@ -44,7 +44,7 @@ final class TVLiveTVPlayer: NSObject, @preconcurrency AVPlayerViewControllerDele
             active.playback.tune(channel)
             return
         }
-        ProAccess.shared.requestPlayback {
+        ProAccess.shared.requestTuning(to: channel) {
             active?.playback.stop()
             Task { await TVPlayerCoordinator.endActive() }
             let player = TVLiveTVPlayer(channel: channel, guide: guide, env: env)

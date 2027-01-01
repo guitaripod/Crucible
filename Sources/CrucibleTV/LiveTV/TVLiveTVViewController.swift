@@ -26,6 +26,7 @@ final class TVLiveTVViewController: TVScreenViewController {
     private lazy var clockSlot = makeTaskSlot()
     private var hasFocusedGuide = false
     nonisolated(unsafe) private var recordingsObserver: (any NSObjectProtocol)?
+    private var proObserver: UUID?
 
     init(env: TVAppEnvironment) {
         self.env = env
@@ -40,6 +41,9 @@ final class TVLiveTVViewController: TVScreenViewController {
 
     deinit {
         if let recordingsObserver { NotificationCenter.default.removeObserver(recordingsObserver) }
+        if let proObserver {
+            Task { @MainActor in ProAccess.shared.stopObserving(proObserver) }
+        }
     }
 
     override var hidesBarsWhileScrolling: Bool { false }
@@ -58,7 +62,12 @@ final class TVLiveTVViewController: TVScreenViewController {
         recordingsObserver = NotificationCenter.default.addObserver(forName: .liveRecordingsChanged, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.loadScheduled() }
         }
+        proObserver = ProAccess.shared.observe { [weak self] _ in self?.refreshLocks() }
         guide.load()
+    }
+
+    private func refreshLocks() {
+        LiveChannelHeaderView.refreshLocks(in: collectionView) { dataSource.sectionIdentifier(for: $0.section).flatMap(guide.channel(id:)) }
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -287,6 +296,7 @@ final class TVLiveTVViewController: TVScreenViewController {
             guard let self, let id = self.dataSource.sectionIdentifier(for: indexPath.section), let channel = self.guide.channel(id: id) else { return }
             let label = LiveChannelLabel(channel)
             view.configure(number: label.number, title: label.name, logoURL: channel.logo, library: channel.libraryChannel, isFavorite: self.guide.isFavorite(id), tags: label.tags)
+            view.isLocked = ProAccess.shared.isLocked(channel)
         }
         let time = UICollectionView.SupplementaryRegistration<LiveTimeHeaderView>(elementKind: LiveGuideLayout.timeKind) { [weak self] view, _, indexPath in
             guard let self else { return }

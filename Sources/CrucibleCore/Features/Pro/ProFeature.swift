@@ -1,9 +1,10 @@
 import Foundation
 
-/// What Crucible Pro unlocks, in the order the paywall lists it. Playback is open to everyone for the Pro Week and needs Pro after
-/// it; browsing, search, trailers, Trakt and requests stay free.
+/// What Crucible Pro unlocks, in the order the paywall lists it. Playing, browsing, search, trailers, Trakt and requests are never
+/// in this list: they are free for good (Midgar D96).
 package enum ProFeature: String, CaseIterable, Sendable {
-    case playback
+    case severalServers
+    case libraryChannels
     case whatToWatch
     case previouslyOn
     case sceneSearch
@@ -12,7 +13,6 @@ package enum ProFeature: String, CaseIterable, Sendable {
     case traktCommunity
     case yearInReviewPoster
     case topShelf
-    case severalServers
     case watchTogether
     case manageRequests
     case sportsResearch
@@ -20,7 +20,6 @@ package enum ProFeature: String, CaseIterable, Sendable {
 
     package var title: String {
         switch self {
-        case .playback: return String(localized: "Playback")
         case .whatToWatch: return WatchCopy.title
         case .previouslyOn: return CompanionCopy.previouslyOn
         case .sceneSearch: return String(localized: "Search by Scene", comment: "Pro feature: type what happens in a film or episode and search names it")
@@ -32,6 +31,7 @@ package enum ProFeature: String, CaseIterable, Sendable {
         case .manageRequests: return String(localized: "Manage Requests", comment: "Pro feature: approve and decline Seerr requests")
         case .sportsResearch: return SportsCopy.title
         case .shortcuts: return String(localized: "Sidebar Shortcuts", comment: "Pro feature: the sidebar's direct rows to each library and to the pages of You")
+        case .libraryChannels: return LibraryChannelCopy.setting
         case .severalServers: return String(localized: "Several Servers in One Home", comment: "Pro feature: Plex, Jellyfin and Emby servers shown as one library")
         case .watchTogether: return TogetherCopy.title
         }
@@ -39,7 +39,6 @@ package enum ProFeature: String, CaseIterable, Sendable {
 
     package var summary: String {
         switch self {
-        case .playback: return String(localized: "Your films, shows and Live TV, on iPhone, iPad and Apple TV.", comment: "Pro feature summary for Playback")
         case .whatToWatch: return String(localized: "Say what you feel like and get picks from your own library, with a reason for each.", comment: "Pro feature summary for What to Watch")
         case .previouslyOn: return String(localized: "A recap of your last episodes, written before you press play.", comment: "Pro feature summary for Previously On")
         case .sceneSearch: return String(localized: "Type what you remember, a scene, a line or a face, and search finds the film or the episode.", comment: "Pro feature summary for Search by Scene")
@@ -50,6 +49,7 @@ package enum ProFeature: String, CaseIterable, Sendable {
         case .topShelf: return String(localized: "Continue Watching and Up Next on the Apple TV Home screen.")
         case .manageRequests: return String(localized: "Approve, decline and retry everyone's Seerr requests from the couch.", comment: "Pro feature summary for managing Seerr requests")
         case .shortcuts: return String(localized: "Swipe Home aside and go straight to any library, your watchlist, your history, your statistics or your playlists.", comment: "Pro feature summary for Sidebar Shortcuts")
+        case .libraryChannels: return String(localized: "Your shows, decades and genres in the TV guide, each always on. Switch on and something you own is playing.", comment: "Pro feature summary for Channels from Your Library")
         case .severalServers: return String(localized: "Plex, Jellyfin and Emby side by side: one Home, one search, and what you watched is the same on all of them.", comment: "Pro feature summary for Several Servers in One Home")
         case .watchTogether: return String(localized: "Start a film for everyone, each at home on their own device, and a pause is a pause for all. Joining is free.", comment: "Pro feature summary for Watch Together")
         case .sportsResearch: return String(localized: "Your own model looks up the videos Plex has no agent for, sports, adult or anything else, and gives each a real title, date, people and poster.", comment: "Pro feature summary for Library Research")
@@ -58,7 +58,6 @@ package enum ProFeature: String, CaseIterable, Sendable {
 
     package var symbol: String {
         switch self {
-        case .playback: return "play.circle"
         case .whatToWatch: return "wand.and.stars"
         case .previouslyOn: return "text.quote"
         case .sceneSearch: return "sparkle.magnifyingglass"
@@ -70,6 +69,7 @@ package enum ProFeature: String, CaseIterable, Sendable {
         case .manageRequests: return "tray.full"
         case .sportsResearch: return "sportscourt"
         case .shortcuts: return "sidebar.leading"
+        case .libraryChannels: return "sparkles.tv"
         case .severalServers: return "server.rack"
         case .watchTogether: return TogetherCopy.symbol
         }
@@ -87,7 +87,7 @@ package enum ProFeature: String, CaseIterable, Sendable {
             case .whatToWatch, .previouslyOn, .sceneSearch: return includingHosted
             case .unlimitedDownloads: return !isTV
             case .topShelf: return isTV
-            case .playback, .fullStatistics, .yearInReviewPoster, .severalServers: return true
+            case .fullStatistics, .yearInReviewPoster, .severalServers, .libraryChannels: return true
             case .manageRequests: return includingRequests
             case .sportsResearch: return includingServer
             case .traktCommunity: return includingTrakt

@@ -66,23 +66,19 @@ package struct WarmConditions: Sendable, Equatable {
     package var isHot: Bool
     /// Something is already playing here, which the network and the server's transcoder belong to.
     package var isPlaying: Bool
-    /// Play asks for Crucible Pro first (`ProAccess.isPlaybackLocked`).
-    package var isLocked: Bool
 
     /// Why nothing may be made ready at all, in a word for the log, or nil when it may.
     package var refusal: String? {
         if !isEnabled { return "switched off" }
-        if isLocked { return "playing needs Crucible Pro" }
         return isHot ? "the device is hot" : nil
     }
 
-    package init(isEnabled: Bool = true, isCellular: Bool = false, savesPower: Bool = false, isHot: Bool = false, isPlaying: Bool = false, isLocked: Bool = false) {
+    package init(isEnabled: Bool = true, isCellular: Bool = false, savesPower: Bool = false, isHot: Bool = false, isPlaying: Bool = false) {
         self.isEnabled = isEnabled
         self.isCellular = isCellular
         self.savesPower = savesPower
         self.isHot = isHot
         self.isPlaying = isPlaying
-        self.isLocked = isLocked
     }
 }
 

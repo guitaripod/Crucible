@@ -1,7 +1,7 @@
 import XCTest
 
 /// The free week on iPhone and iPad, against the mock Plex server named in `CRUCIBLE_PHONE_MOCK` (`tv.sh mock-up` prints it): the
-/// first play begins it and plays at once, closing the player announces it, and after it Play asks for Crucible Pro.
+/// first play begins it and plays at once, closing the player announces it, and after it playing stays free while what is part of Crucible Pro asks for it.
 @MainActor
 final class FreeWeekTests: XCTestCase {
     private static let show = "The Salt Road"
@@ -43,34 +43,29 @@ final class FreeWeekTests: XCTestCase {
         XCTAssertFalse(start.waitForExistence(timeout: 4), "the week was announced twice")
     }
 
-    func testPlayAfterTheWeekAsksForProAndPlaysOnceBought() throws {
+    func testPlayAfterTheWeekPlaysAsBefore() throws {
         let app = try launch(["CRUCIBLE_PRO_WEEK": "8"])
         PhonePlayer.openShow(app, Self.show)
-        PhonePlayer.pressPlay(app)
-        let buy = IOSTest.element(app, "paywall.buy")
-        XCTAssertTrue(IOSTest.element(app, "paywall.offer.monthly").waitForExistence(timeout: 30), "Play never asked for Crucible Pro after the week")
-        XCTAssertTrue(app.staticTexts["Your Pro week has ended. Crucible Pro keeps your library playing."].exists)
-        IOSTest.settle(1)
-        IOSTest.capture("01-play-after-the-week", in: self)
-        app.buttons["Close"].firstMatch.tap()
-        XCTAssertTrue(buy.waitForNonExistence(timeout: 10))
-        XCTAssertTrue(PhonePlayer.primary(app).isHittable, "leaving the paywall leaves the page as it was")
-
-        PhonePlayer.pressPlay(app)
-        XCTAssertTrue(IOSTest.element(app, "paywall.offer.monthly").waitForExistence(timeout: 30))
-        buy.tap()
-        XCTAssertTrue(buy.waitForNonExistence(timeout: 30), "the paywall never closed after the purchase")
-        XCTAssertTrue(IOSTest.wait(for: PhonePlayer.primary(app), "hittable == false", timeout: 40), "the title never started once Crucible Pro was bought")
+        PhonePlayer.playFromThePage(app)
         IOSTest.settle(4)
-        IOSTest.capture("02-playing-once-bought", in: self)
+        XCTAssertFalse(IOSTest.element(app, "paywall.buy").exists, "playing asked for Crucible Pro after the week")
+        IOSTest.capture("01-playing-after-the-week", in: self)
+        PhonePlayer.close(app)
+        XCTAssertFalse(IOSTest.element(app, "proWeek.start").waitForExistence(timeout: 4), "a week that is over was announced")
     }
 
-    func testAnEarlyCopySeesItsPriceTheMonthAndNoYear() throws {
+    func testMakingAChannelAfterTheWeekShowsAnEarlyCopyItsPriceTheMonthAndNoYear() throws {
         let app = try launch(["CRUCIBLE_PRO_EARLY": "1", "CRUCIBLE_PRO_WEEK": "8"])
         PhonePlayer.openShow(app, Self.show)
-        PhonePlayer.pressPlay(app)
+        let more = app.navigationBars.buttons["More"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 20))
+        more.tap()
+        let make = app.buttons["Make a Channel"]
+        XCTAssertTrue(make.waitForExistence(timeout: 20), "a show's menu makes a channel of it")
+        make.tap()
         let lifetime = IOSTest.element(app, "paywall.offer.lifetime")
-        XCTAssertTrue(lifetime.waitForExistence(timeout: 30))
+        XCTAssertTrue(lifetime.waitForExistence(timeout: 30), "a channel from the library never asked for Crucible Pro")
+        XCTAssertTrue(app.staticTexts["Channels from Your Library is part of Crucible Pro"].exists)
         XCTAssertTrue(lifetime.isSelected && lifetime.label.contains("Early price") && lifetime.label.contains("$14.99"), lifetime.label)
         XCTAssertTrue(IOSTest.element(app, "paywall.offer.monthly").exists)
         XCTAssertFalse(IOSTest.element(app, "paywall.offer.annual").exists, "the year costs as much as lifetime for an early copy")

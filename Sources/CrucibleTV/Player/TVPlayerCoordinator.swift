@@ -30,24 +30,14 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
     /// How long a side of the clickpad set to a hold action has to be held before the action runs; a shorter press is a click.
     static let holdDuration: TimeInterval = 0.6
 
-    /// Plays `request` when the viewer may watch; an extra is open to everyone. `openTitle` opens a show picked at the end of playback
-    /// on the screen the player was started from.
+    /// Plays `asked`. `openTitle` opens a show picked at the end of playback on the screen the player was started from.
     static func start(
-        api: APIClient,
-        request: PlaybackRequest,
-        from presenter: UIViewController,
-        openTitle: (@MainActor (DetailRoute, UIViewController) -> Void)? = nil
-    ) {
-        guard !request.isExtra else { return play(api: api, request: request, from: presenter, openTitle: openTitle) }
-        ProAccess.shared.requestPlayback { play(api: api, request: request, from: presenter, openTitle: openTitle) }
-    }
-
-    private static func play(
         api: APIClient,
         request asked: PlaybackRequest,
         from presenter: UIViewController,
-        openTitle: (@MainActor (DetailRoute, UIViewController) -> Void)?
+        openTitle: (@MainActor (DetailRoute, UIViewController) -> Void)? = nil
     ) {
+        if !asked.isExtra { ProAccess.shared.notePlay() }
         guard let request = continuing(asked) else { return }
         TVLiveTVPlayer.endActive()
         if let previous = active {

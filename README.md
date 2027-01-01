@@ -12,12 +12,13 @@ channels, downloads for offline, and picks up on any screen at the second you le
 [Crucible Server](#crucible-server), a free companion that uses a model on your own network; most of the rest works with
 your Plex server alone. No server yet? Choose *Try the demo* on the welcome screen.
 
-**What it costs**: the download is free. Playing from your server is free for 7 days from your first play and then needs
-Crucible Pro; browsing, search, trailers, Trakt and requests stay free. Crucible Pro (once, yearly or monthly; one purchase
-unlocks every device) also adds What to Watch, Previously On, every Trakt comment and member, unlimited downloads, full
-Statistics, the Year in Review poster, Top Shelf, Sidebar Shortcuts, Seerr request management and Library Research. The
-source is GPL-3.0, and a build from source plays everything and unlocks every Pro feature except What to Watch and
-Previously On, which use Crucible's hosted model.
+**What it costs**: the download is free, and so is playing from your server, for good. Browsing, search, trailers, Trakt,
+requests and Live TV from your tuner or a playlist are free too. Crucible Pro (once, yearly or monthly; one purchase unlocks
+every device) adds several servers in one Home, channels made from your library, What to Watch, Previously On, every Trakt
+comment and member, unlimited downloads, full Statistics, the Year in Review poster, Top Shelf, Watch Together, Sidebar
+Shortcuts, Seerr request management and Library Research, and everybody gets a week of it from their first play. The source
+is GPL-3.0, and a build from source unlocks every Pro feature except What to Watch and Previously On, which use Crucible's
+hosted model.
 
 ![Screenshots](screenshots.png)
 

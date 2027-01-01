@@ -61,10 +61,9 @@ struct ReviewMomentsTests {
         defer { ReviewMoments.notePaywallShown = saved }
         ReviewMoments.notePaywallShown = { placements.append($0) }
         ReviewMoments.paywallShown(PaywallRequest(feature: .topShelf).placement)
-        ReviewMoments.paywallShown(PaywallRequest(feature: .playback).placement)
         ReviewMoments.paywallShown(PaywallRequest().placement)
         ReviewMoments.paywallShown(PaywallRequest(placement: .settings).placement)
-        #expect(placements == [.feature, .limit, .paywall, .settings])
+        #expect(placements == [.feature, .paywall, .settings])
     }
 
     @Test func onlyAFailureThatBlamesSomeoneIsFriction() {

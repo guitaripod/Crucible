@@ -142,7 +142,8 @@ package final class LiveProgramCell: UICollectionViewCell {
     }
 }
 
-/// A channel in the guide's pinned column: its logo, its number and its name, with a star for a favourite.
+/// A channel in the guide's pinned column: its logo, its number and its name, with a star for a favourite and a lock for one that
+/// waits for Crucible Pro.
 package final class LiveChannelHeaderView: UICollectionReusableView {
     package override func preferredLayoutAttributesFitting(_ layoutAttributes: UICollectionViewLayoutAttributes) -> UICollectionViewLayoutAttributes {
         layoutAttributes
@@ -152,6 +153,13 @@ package final class LiveChannelHeaderView: UICollectionReusableView {
     private let number = UILabel()
     private let name = UILabel()
     private let star = UIImageView(image: UIImage(systemName: "star.fill"))
+    private var isFavorite = false
+    private var spokenName = ""
+
+    package var isLocked = false {
+        didSet { markState() }
+    }
+
     private let texts = UIStackView()
     private let row = UIStackView()
     private var logoTask: Task<Void, Never>?
@@ -243,8 +251,9 @@ package final class LiveChannelHeaderView: UICollectionReusableView {
         texts.isHidden = false
         setLogoFillsColumn(false)
         #endif
-        star.isHidden = !isFavorite
-        accessibilityLabel = ([number, title] + tags.map { Optional($0) }).compactMap { $0 }.joined(separator: " ")
+        self.isFavorite = isFavorite
+        spokenName = ([number, title] + tags.map { Optional($0) }).compactMap { $0 }.joined(separator: " ")
+        markState()
         if let library { return wear(library) }
         guard logoURL != self.logoURL else { return }
         self.logoURL = logoURL
@@ -255,6 +264,23 @@ package final class LiveChannelHeaderView: UICollectionReusableView {
             let image = await RemoteImageLoader.shared.image(at: logoURL)
             guard !Task.isCancelled, let self, self.logoURL == logoURL else { return }
             self.logo.image = image
+        }
+    }
+
+    /// The star or the lock, and what VoiceOver says of the channel.
+    private func markState() {
+        star.image = UIImage(systemName: isLocked ? "lock.fill" : "star.fill")
+        star.tintColor = isLocked ? Theme.Color.labelSecondary : Theme.Color.accent
+        star.isHidden = !isLocked && !isFavorite
+        accessibilityLabel = isLocked ? String(localized: "\(spokenName), locked") : spokenName
+    }
+
+    /// Opens or closes the locks of the channels on screen, once Crucible Pro is bought or the Pro Week ends.
+    package static func refreshLocks(in collectionView: UICollectionView, channel: (IndexPath) -> LiveChannel?) {
+        let kind = LiveGuideLayout.channelKind
+        for indexPath in collectionView.indexPathsForVisibleSupplementaryElements(ofKind: kind) {
+            guard let header = collectionView.supplementaryView(forElementKind: kind, at: indexPath) as? LiveChannelHeaderView else { continue }
+            header.isLocked = channel(indexPath).map(ProAccess.shared.isLocked) ?? false
         }
     }
 

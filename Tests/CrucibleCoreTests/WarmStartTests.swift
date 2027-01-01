@@ -52,7 +52,6 @@ struct WarmStartTests {
         #expect(WarmConditions().refusal == nil)
         #expect(WarmConditions(isEnabled: false).refusal == "switched off")
         #expect(WarmConditions(isHot: true).refusal == "the device is hot")
-        #expect(WarmConditions(isLocked: true).refusal == "playing needs Crucible Pro")
         #expect(WarmConditions(isCellular: true, savesPower: true).refusal == nil)
     }
 
@@ -81,7 +80,7 @@ struct WarmStartTests {
     }
 
     @Test func switchedOffOrOnAHotDeviceNothingIsMadeReady() {
-        for conditions in [WarmConditions(isEnabled: false), WarmConditions(isHot: true), WarmConditions(isLocked: true)] {
+        for conditions in [WarmConditions(isEnabled: false), WarmConditions(isHot: true)] {
             #expect(!WarmStartRule.allows(conditions))
             #expect(WarmStartRule.depth(intent: .poised, cost: .file, conditions: conditions) == .none)
         }

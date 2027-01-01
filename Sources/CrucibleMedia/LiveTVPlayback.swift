@@ -68,11 +68,15 @@ package final class LiveTVPlayback {
         PlaybackAudio.shared.claim(for: self)
         installRemoteCommands()
         orders = PlayerOrders.shared.take { [weak self] in self?.follow($0) }
-        tune(channel)
+        press(channel)
     }
 
-    /// Plays `channel`, freeing the previous one's tuner and relay first.
+    /// Plays `channel` for whoever may watch it, freeing the previous one's tuner and relay first.
     package func tune(_ channel: LiveChannel) {
+        ProAccess.shared.requestTuning(to: channel) { [weak self] in self?.press(channel) }
+    }
+
+    private func press(_ channel: LiveChannel) {
         triedCopies = [channel.id]
         failures = 0
         clock.press()
@@ -277,9 +281,10 @@ package final class LiveTVPlayback {
         MidgarLog.notice("Playing live channel \(channel.id)\(relayed ? " through the relay" : "")", category: .liveTV)
     }
 
-    /// Channel up (`offset` 1) or down (-1) in the guide's list.
+    /// Channel up (`offset` 1) or down (-1) in the guide's list, past the ones that wait for Crucible Pro.
     package func zap(by offset: Int) {
-        guard let next = guide?.channel(from: channel.id, offset: offset), next.id != channel.id else { return }
+        let access = ProAccess.shared
+        guard let next = guide?.channel(from: channel.id, offset: offset, where: { !access.isLocked($0) }), next.id != channel.id else { return }
         tune(next)
     }
 

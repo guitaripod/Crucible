@@ -26,9 +26,9 @@ package enum WelcomeCopy {
     static func title(of standing: WelcomePlan.Standing) -> String {
         switch standing {
         case .checking, .free:
-            return String(localized: "Your library is ready", comment: "Welcome heading while the App Store has not said whether the viewer has Crucible Pro, and once their free week is over")
+            return String(localized: "Your library is ready", comment: "Welcome heading while the App Store has not said whether the viewer has Crucible Pro, and once their free Pro week is over")
         case .freeWeekAhead:
-            return String(localized: "Your first week is on the house", comment: "Welcome heading for a viewer whose free week of everything begins with their first play")
+            return String(localized: "Free to watch, for good", comment: "Welcome heading for a viewer without Crucible Pro")
         case .proWeek:
             return String(localized: "Your Pro week is on", comment: "Welcome heading during the free Pro week")
         case .trial:
@@ -45,9 +45,9 @@ package enum WelcomeCopy {
         case .checking:
             return String(localized: "Play, browse and search everything on your server.", comment: "Welcome message while the App Store has not answered")
         case .freeWeekAhead:
-            return String(localized: "Press Play and everything is open for a week, with nothing charged and nothing renewing. After that, playing your library is part of Crucible Pro; browsing, requests and your history stay free.", comment: "Welcome message for a free viewer whose Pro week begins with their first play")
+            return String(localized: "Playing your library, browsing and your history are free for good. Your first play also opens Crucible Pro for a week, with nothing charged and nothing renewing.", comment: "Welcome message for a free viewer whose Pro week begins with their first play")
         case .free:
-            return String(localized: "Browsing, requests and your history are free. Playing your library is part of Crucible Pro.", comment: "Welcome message for a free viewer whose Pro week is over")
+            return String(localized: "Playing your library, browsing and your history are free for good. Crucible Pro is there when you want more.", comment: "Welcome message for a free viewer whose Pro week is over")
         case .proWeek(let endsAt):
             let date = ProWeek.endDateText(endsAt)
             return String(localized: "Everything in Crucible Pro is open until \(date). Nothing is charged and nothing renews.", comment: "Welcome message during the Pro week, with its end date")

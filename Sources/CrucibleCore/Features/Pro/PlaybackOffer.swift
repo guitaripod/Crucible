@@ -1,7 +1,7 @@
 import Foundation
 
-/// What the end of a playback leads to: the announcement of the Pro Week its first play began (`ProAccess.requestPlayback`), and on
-/// the week's last day the way to keep everything playing. After the week the next Play itself says so, so nothing is said here.
+/// What the end of a playback leads to: the announcement of the Pro Week its first play began (`ProAccess.notePlay`), and on the
+/// week's last day the way to keep everything open. After the week a Pro feature says so itself when it is reached for.
 @MainActor
 package enum PlaybackOffer {
     package enum Outcome: Equatable, Sendable {

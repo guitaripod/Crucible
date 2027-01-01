@@ -9,16 +9,7 @@ package struct PaywallRequest: Equatable, Sendable {
 
     package init(feature: ProFeature? = nil, placement: MidgarSignal.Placement? = nil) {
         self.feature = feature
-        self.placement = placement ?? Self.placement(feature: feature)
-    }
-
-    /// Play pressed after the Pro Week, a feature the viewer reached for, or otherwise the paywall on its own.
-    private static func placement(feature: ProFeature?) -> MidgarSignal.Placement {
-        switch feature {
-        case .playback: return .limit
-        case .some: return .feature
-        case nil: return .paywall
-        }
+        self.placement = placement ?? (feature == nil ? .paywall : .feature)
     }
 }
 
@@ -113,22 +104,37 @@ package final class ProAccess {
         weekStore.lastDayNoticeShown = true
     }
 
-    /// Whether Play asks for Pro now: the store has said this viewer has none, and their Pro Week has been used. A store that has
-    /// not answered never holds a title back.
-    package var isPlaybackLocked: Bool {
-        guard provider.isStoreBacked, status == .free, !demoUnlocked, case .ended = proWeekPhase else { return false }
-        return true
+    /// Whether the store has said that this viewer has no Pro and neither the Pro Week nor the demo stands in for it. A store that has
+    /// not answered holds nothing back.
+    package var isKnownFree: Bool {
+        provider.isStoreBacked && status == .free && !hasFullAccess
     }
 
-    /// Runs `play` at once for whoever may watch, which begins the Pro Week with a free viewer's first play. After the week it asks
-    /// for Pro, and plays once Pro is on. A title already playing is never held back, nor are the episodes that follow it in the
-    /// same sitting.
-    package func requestPlayback(_ play: @escaping @MainActor () -> Void) {
+    /// A film, an episode or a channel is about to play, which begins the Pro Week with a free viewer's first one. Playing itself is
+    /// never part of Pro.
+    package func notePlay() {
         refreshProWeek()
         startProWeekIfEligible()
-        guard isPlaybackLocked else { return play() }
-        requestUnlock(.playback) { unlocked in
-            if unlocked { play() }
+    }
+
+    /// Whether `channel` waits for Pro: the channels made from the viewer's own library do, a tuner's and a playlist's never.
+    package func isLocked(_ channel: LiveChannel) -> Bool {
+        channel.libraryChannel != nil && isKnownFree
+    }
+
+    /// Runs `tune` for whoever may watch `channel`, and otherwise once Pro is on.
+    package func requestTuning(to channel: LiveChannel, _ tune: @escaping @MainActor () -> Void) {
+        notePlay()
+        guard isLocked(channel) else { return tune() }
+        requestLibraryChannels(tune)
+    }
+
+    /// Runs `body` for whoever may have channels from their library, and otherwise once Pro is on.
+    package func requestLibraryChannels(_ body: @escaping @MainActor () -> Void) {
+        refreshProWeek()
+        guard isKnownFree else { return body() }
+        requestUnlock(.libraryChannels) { unlocked in
+            if unlocked { body() }
         }
     }
 

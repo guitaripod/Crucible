@@ -9,12 +9,12 @@ final class LibraryChannelsTests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func launch() throws -> XCUIApplication {
+    private func launch(_ store: [String: String] = [:]) throws -> XCUIApplication {
         guard let mock = ProcessInfo.processInfo.environment["CRUCIBLE_PHONE_MOCK"] else {
             throw XCTSkip("Needs the mock server named in CRUCIBLE_PHONE_MOCK")
         }
         _ = URL(string: mock + "/mock/reset").flatMap { try? Data(contentsOf: $0) }
-        return IOSTest.launch(extraEnvironment: ["CRUCIBLE_PHONE_MOCK": mock, "CRUCIBLE_PLEXTV": mock])
+        return IOSTest.launch(extraEnvironment: ["CRUCIBLE_PHONE_MOCK": mock, "CRUCIBLE_PLEXTV": mock].merging(store) { _, new in new })
     }
 
     private func labelled(_ app: XCUIApplication, _ text: String) -> XCUIElement {
@@ -82,6 +82,23 @@ final class LibraryChannelsTests: XCTestCase {
         IOSTest.settle(7)
         IOSTest.capture("05-from-the-start", in: self)
         XCTAssertFalse(app.alerts.firstMatch.exists, "the title plays without an error")
+    }
+
+    /// Once the Pro week is over a free viewer still sees the channels, each with a lock, and one plays as soon as Pro is bought.
+    func testAChannelAsksForProAfterTheWeekAndPlaysOnceBought() throws {
+        let app = try launch(["CRUCIBLE_PRO": "free", "CRUCIBLE_PRO_WEEK": "8"])
+        openLibraryChannels(app)
+        IOSTest.capture("10-locked-channels", in: self)
+        IOSTest.element(app, "livetv.info").tap()
+        let buy = IOSTest.element(app, "paywall.buy")
+        XCTAssertTrue(buy.waitForExistence(timeout: 30), "a library channel never asked for Crucible Pro after the week")
+        XCTAssertFalse(IOSTest.element(app, "livetv.player").exists, "the channel played behind the paywall")
+        IOSTest.settle(1)
+        IOSTest.capture("11-asked-for-pro", in: self)
+        buy.tap()
+        XCTAssertTrue(IOSTest.element(app, "livetv.player").waitForExistence(timeout: 40), "the channel never played once Crucible Pro was bought")
+        IOSTest.settle(6)
+        IOSTest.capture("12-playing-once-bought", in: self)
     }
 
     /// An iPhone simulator can lose the first key, which connects its keyboard. Escape, which closes a channel like any player, never

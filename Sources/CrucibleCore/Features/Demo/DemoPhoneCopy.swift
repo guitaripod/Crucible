@@ -13,7 +13,7 @@ package enum DemoPhoneCopy {
     package static let leaveConfirmMessage = String(localized: "The demo library and your progress in it are removed, and you return to the welcome screen.")
     package static let tourFooter = String(localized: "Everything here is fictional. All of Crucible is unlocked while the demo runs.")
     package static let unlockProTitle = String(localized: "Unlock Crucible Pro")
-    package static let unlockProDetail = String(localized: "Unlock playback, downloads and full Statistics")
+    package static let unlockProDetail = String(localized: "Several servers, channels from your library and unlimited downloads")
     package static let stepDone = String(localized: "Done", comment: "Demo tour step is complete")
     package static let stepNotDone = String(localized: "Not done yet", comment: "Demo tour step is not complete")
     package static let downloadQueued = String(localized: "Download started")

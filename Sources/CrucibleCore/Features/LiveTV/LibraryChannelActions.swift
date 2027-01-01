@@ -72,6 +72,14 @@ package struct LibraryChannelMaker: Sendable {
     package var title: String { isMade ? LibraryChannelCopy.removeChannel : LibraryChannelCopy.makeChannel }
     package var symbol: String { isMade ? "minus.circle" : "antenna.radiowaves.left.and.right" }
 
+    /// The press on the button: takes the channel away at once, and makes it for whoever may have one (`ProAccess`). `done` hears what to
+    /// tell the viewer, if anything.
+    @MainActor
+    package func press(access: ProAccess = .shared, done: @escaping @MainActor (String?) -> Void) {
+        guard !isMade else { return done(toggle()) }
+        access.requestLibraryChannels { done(toggle()) }
+    }
+
     /// Makes the channel, or takes it away when it is there, and answers what to tell the viewer, if anything.
     package func toggle() -> String? {
         var choices = LibraryChannelChoices.on(server: server)

@@ -1,6 +1,18 @@
 # Crucible Pro pricing
 
-## Since 2.22.0: a free week of playing, then Pro
+## From 3.0: playing is free, Pro is what Crucible adds
+
+Decided 2027-01-02 (Midgar D96). Playing from the viewer's own server is free for good, as Plex, Jellyfin and Emby's own apps
+make it; what is part of Crucible Pro is what those apps do not have: several servers in one Home, channels made from the
+library, Original Files, Watch Together, What to Watch, Previously On, scene search through Crucible's model, unlimited
+downloads, full Statistics and the rest of `ProFeature`. Live TV from a tuner, a playlist or Plex stays free.
+
+- **The prices and who sees them stay as below**, the early price included.
+- **Everybody gets a fresh Pro week** from their first play on 3.0, also whoever used one before: it opens all of Pro, and when
+  it ends playing goes on as before.
+- **Watch:** D96 in Midgar says how it is judged.
+
+## 2.22.0 until 3.0: a free week of playing, then Pro
 
 Decided 2026-12-27 (Midgar D82). Playing from the viewer's own server is free for 7 days from their first play and then needs
 Crucible Pro; browsing, search, trailers, Trakt, requests and a week of Statistics stay free.

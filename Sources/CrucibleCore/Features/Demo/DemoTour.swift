@@ -82,7 +82,7 @@ package enum DemoCopy {
     package static let connectBody = String(localized: "Leave the demo and sign in to your server to use Crucible with your own library.")
     package static let tourTitle = String(localized: "Demo tour")
     package static let finaleTitle = String(localized: "Enjoying the demo?")
-    package static let finaleBody = String(localized: "Connect your own server and everything is open for a week from your first play. After that, Crucible Pro keeps it playing on every device: by the month, by the year or once for good.")
+    package static let finaleBody = String(localized: "Connect your own server and play for free, for good. Crucible Pro adds several servers in one Home, channels from your library and unlimited downloads on every device: by the month, by the year or once for good.")
     package static let finaleKeepExploring = String(localized: "Keep exploring")
     package static let finalePro = String(localized: "See Crucible Pro")
     package static let freePreviewTitle = String(localized: "Preview Free Version", comment: "Demo switch that locks Crucible Pro's features the way a free install has them")

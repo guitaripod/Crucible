@@ -56,10 +56,11 @@ enum LibraryChannelActions {
         }
         button.primaryAction = UIAction { [weak host] _ in
             guard let maker = LibraryChannelMaker(item) else { return }
-            Haptics.success()
-            let message = maker.toggle()
-            dress()
-            if let message { host?.presentSimpleAlert(title: message, message: "") }
+            maker.press { message in
+                Haptics.success()
+                dress()
+                if let message { host?.presentSimpleAlert(title: message, message: "") }
+            }
         }
         button.accessibilityIdentifier = "collection.channel"
         dress()
@@ -70,9 +71,10 @@ enum LibraryChannelActions {
     static func makeAction(for item: PlexMetadata, host: UIViewController?) -> UIAction? {
         guard let maker = LibraryChannelMaker(item) else { return nil }
         return UIAction(title: maker.title, image: UIImage(systemName: maker.symbol)) { [weak host] _ in
-            Haptics.success()
-            guard let message = maker.toggle() else { return }
-            host?.presentSimpleAlert(title: message, message: "")
+            maker.press { message in
+                Haptics.success()
+                if let message { host?.presentSimpleAlert(title: message, message: "") }
+            }
         }
     }
 }

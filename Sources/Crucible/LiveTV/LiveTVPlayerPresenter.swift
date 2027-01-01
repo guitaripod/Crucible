@@ -31,7 +31,7 @@ final class LiveTVPlayerPresenter: NSObject, @preconcurrency AVPlayerViewControl
             active.playback.tune(channel)
             return
         }
-        ProAccess.shared.requestPlayback {
+        ProAccess.shared.requestTuning(to: channel) {
             active?.stop()
             let presenter = LiveTVPlayerPresenter(channel: channel, guide: guide)
             active = presenter

@@ -15,8 +15,8 @@ struct ProTVPresentationTests {
     }
 
     @Test func theRowPitchesForFreeUsersAndShowsThePlanForProUsers() {
-        #expect(ProTVPresentation.rowSubtitle(for: .free) == "Unlock playback, full Statistics and Top Shelf")
-        #expect(ProTVPresentation.rowSubtitle(for: .unknown) == "Unlock playback, full Statistics and Top Shelf")
+        #expect(ProTVPresentation.rowSubtitle(for: .free) == ProTVPresentation.pitch)
+        #expect(ProTVPresentation.rowSubtitle(for: .unknown) == ProTVPresentation.pitch)
         #expect(ProTVPresentation.rowSubtitle(for: lifetime) == "Lifetime")
         let renewal = ProTVPresentation.rowSubtitle(for: renewing)
         #expect(renewal.hasPrefix("Annual \u{00B7} renews "))

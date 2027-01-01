@@ -3,7 +3,7 @@ import Foundation
 import MidgarCore
 
 extension DownloadManager {
-    /// Queues one title. A free install that already has a download going, or whose Pro Week is over, is offered Crucible Pro first,
+    /// Queues one title. A free install that already has a download going is offered Crucible Pro first,
     /// and the title is queued as soon as Pro is on.
     func requestDownload(metadata: PlexMetadata, quality: DownloadQuality? = nil) {
         requestDownloads([metadata], quality: quality)
@@ -42,7 +42,7 @@ extension DownloadManager {
     private func gate(adding: Int, completion: @escaping @MainActor (Int?) -> Void, run: @escaping @MainActor () -> Int) {
         let access = ProAccess.shared
         let decision = ProPolicy.downloadDecision(
-            isPro: access.hasFullAccess, isPlaybackLocked: access.isPlaybackLocked, activeDownloads: activeDownloadCount, adding: adding)
+            isPro: access.hasFullAccess, activeDownloads: activeDownloadCount, adding: adding)
         guard adding > 0, decision == .requiresPro else {
             completion(run())
             return

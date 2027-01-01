@@ -29,10 +29,8 @@ struct ProWeekCalendarTests {
 
     @Test func thePaywallLeadsWithTheWeekOnlyAroundIt() throws {
         let end = start.addingTimeInterval(7 * day)
-        #expect(ProWeek.paywallLine(reachedFor: nil, endsAt: nil) == nil)
-        #expect(ProWeek.paywallLine(reachedFor: .topShelf, endsAt: nil) == nil)
-        #expect(ProWeek.paywallLine(reachedFor: .playback, endsAt: nil) == "Your Pro week has ended. Crucible Pro keeps your library playing.")
-        let running = try #require(ProWeek.paywallLine(reachedFor: nil, endsAt: end))
+        #expect(ProWeek.paywallLine(endsAt: nil) == nil)
+        let running = try #require(ProWeek.paywallLine(endsAt: end))
         #expect(running.contains(ProWeek.endDateText(end)))
     }
 }
@@ -154,7 +152,6 @@ struct ProWeekTVTests {
 
     @Test func thePaywallReasonPutsTheWeekBeforeTheFeature() {
         let end = start.addingTimeInterval(7 * day)
-        #expect(ProTVPresentation.reasonLine(for: PaywallRequest(feature: .playback), proWeekEndsAt: nil) == "Your Pro week has ended. Crucible Pro keeps your library playing.")
         #expect(ProTVPresentation.reasonLine(for: PaywallRequest(feature: .topShelf), proWeekEndsAt: end)?.contains(ProWeek.endDateText(end)) == true)
         #expect(ProTVPresentation.reasonLine(for: PaywallRequest(feature: .topShelf), proWeekEndsAt: nil) == ProTVPresentation.reasonLine(for: .topShelf))
         #expect(ProTVPresentation.reasonLine(for: PaywallRequest(), proWeekEndsAt: nil) == nil)
