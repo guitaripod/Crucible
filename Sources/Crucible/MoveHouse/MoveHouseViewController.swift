@@ -138,13 +138,13 @@ final class MoveHouseViewController: UICollectionViewController {
         case .from: configure(cell, title: MoveHouseCopy.from, home: model.old, symbol: "house") { [weak self] in self?.model.choose(old: $0) }
         case .to: configure(cell, title: MoveHouseCopy.to, home: model.new, symbol: "house.fill") { [weak self] in self?.model.choose(new: $0) }
         case .turnAround:
-            var content = IconRowContentConfiguration(symbol: "arrow.up.arrow.down", title: MoveHouseCopy.turnAround)
+            var content = IconRowContentConfiguration(symbol: "arrow.up.arrow.down", iconTint: .systemGray, title: MoveHouseCopy.turnAround)
             content.isActionable = true
             cell.contentConfiguration = content
             cell.accessibilityIdentifier = "moveHouse.turnAround"
         case .belonging(let what):
             guard let belonging = model.belongings.first(where: { $0.what == what }) else { return }
-            var content = IconRowContentConfiguration(symbol: MoveHouseCopy.symbol(of: what), title: MoveHouseCopy.name(of: what), value: belonging.count.formatted())
+            var content = IconRowContentConfiguration(symbol: MoveHouseCopy.symbol(of: what), iconTint: Self.tint(of: what), title: MoveHouseCopy.name(of: what), value: belonging.count.formatted())
             content.toggle = .init(isOn: belonging.isTaken, isEnabled: model.stage == .ready) { [weak self] in self?.model.setTaken($0, what) }
             cell.contentConfiguration = content
             cell.accessibilityIdentifier = "moveHouse.\(what.rawValue)"
@@ -153,9 +153,19 @@ final class MoveHouseViewController: UICollectionViewController {
         }
     }
 
+    private static func tint(of belonging: Belonging) -> UIColor {
+        switch belonging {
+        case .watched: .systemGreen
+        case .places: .systemBlue
+        case .stars: .systemYellow
+        case .playlists: .systemIndigo
+        case .collections: .systemPurple
+        }
+    }
+
     /// One end of the move, a menu of every server while nothing is under way.
     private func configure(_ cell: UICollectionViewListCell, title: String, home: Home?, symbol: String, choose: @escaping (Home) -> Void) {
-        var content = IconRowContentConfiguration(symbol: symbol, title: title, value: home?.name)
+        var content = IconRowContentConfiguration(symbol: symbol, iconTint: symbol == "house" ? .systemGray : .systemOrange, title: title, value: home?.name)
         if !model.isMoving {
             let servers = UIMenu(options: [.displayInline, .singleSelection], children: model.homes.map { other in
                 UIAction(title: other.name, subtitle: other.kind.name, state: other == home ? .on : .off) { _ in
@@ -170,7 +180,7 @@ final class MoveHouseViewController: UICollectionViewController {
     }
 
     private func configure(_ cell: UICollectionViewListCell, title: String, count: Int, symbol: String) {
-        var content = IconRowContentConfiguration(symbol: symbol, title: title, value: count.formatted())
+        var content = IconRowContentConfiguration(symbol: symbol, iconTint: .systemGray, title: title, value: count.formatted())
         content.isActionable = true
         cell.contentConfiguration = content
         cell.accessories = [.disclosureIndicator()]

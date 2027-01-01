@@ -231,15 +231,16 @@ final class IconRowContentView: UIView, UIContentView {
         titleLabel.text = config.title
         subtitleLabel.text = config.subtitle
         updateSubtitleLines()
-        subtitleLabel.isHidden = config.subtitle == nil
-        badgeContainer.isHidden = config.badge == nil
+        subtitleLabel.hide(config.subtitle == nil)
+        badgeContainer.hide(config.badge == nil)
         badgeLabel.attributedText = config.badge.map {
             NSAttributedString(string: $0, attributes: [.kern: 0.8])
         }
         valueLabel.text = config.value
-        valueLabel.isHidden = config.value == nil
-        menuChevron.isHidden = config.menu == nil
-        toggleSwitch.isHidden = config.toggle == nil
+        valueLabel.hide(config.value == nil)
+        menuChevron.hide(config.menu == nil)
+        toggleSwitch.hide(config.toggle == nil)
+        trailingStack.setCustomSpacing(config.toggle == nil ? UIStackView.spacingUseDefault : 12, after: valueLabel)
         placeValue()
         hideEmptyTrailing()
         rootStack.isUserInteractionEnabled = config.toggle != nil
@@ -296,7 +297,7 @@ final class IconRowContentView: UIView, UIContentView {
 
     /// A trailing stack with nothing to show leaves the row, so it cannot take the text's width.
     private func hideEmptyTrailing() {
-        trailingStack.isHidden = trailingStack.arrangedSubviews.allSatisfy(\.isHidden)
+        trailingStack.hide(trailingStack.arrangedSubviews.allSatisfy(\.isHidden))
     }
 
     /// Whether the value would take more than its share of the room the text has, or push the title onto a second line;
@@ -315,6 +316,14 @@ final class IconRowContentView: UIView, UIContentView {
         var titleWidth = ((titleLabel.text ?? "") as NSString).size(withAttributes: [.font: titleLabel.font as Any]).width.rounded(.up)
         if !badgeContainer.isHidden { titleWidth += badgeContainer.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).width + 8 }
         return titleWidth + rootStack.spacing + valueWidth > room
+    }
+}
+
+private extension UIView {
+    /// A stack counts every hiding of a view while it animates, and shows the view again only after as many showings, so one that is
+    /// hidden already is left alone.
+    func hide(_ isHidden: Bool) {
+        if self.isHidden != isHidden { self.isHidden = isHidden }
     }
 }
 

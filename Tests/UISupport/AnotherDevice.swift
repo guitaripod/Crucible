@@ -60,6 +60,25 @@ struct AnotherDevice: Sendable {
         return timers.count
     }
 
+    /// Somebody new on the server who has watched nothing yet, without a password and among the accounts it shows. The one of the last
+    /// run goes only now: Jellyfin gives a new account the number of the last one deleted, and with it what it remembers of that one.
+    func newcomer() async throws -> Title {
+        let kind = "Mover \(platform)"
+        let older = try await ask([Title].self, "GET", "/Users").filter { $0.Name.hasPrefix(kind) }
+        let account = try await ask(Title.self, "POST", "/Users/New", body: ["Name": "\(kind) \(UUID().uuidString.prefix(4))"])
+        for user in older { _ = try await send("DELETE", "/Users/\(user.Id)") }
+        let user = try JSONSerialization.jsonObject(with: try await send("GET", "/Users/\(account.Id)")) as? [String: Any]
+        var policy = try XCTUnwrap(user?["Policy"] as? [String: Any])
+        policy["IsHidden"] = false
+        _ = try await send("POST", "/Users/\(account.Id)/Policy", json: try JSONSerialization.data(withJSONObject: policy))
+        return account
+    }
+
+    /// How many films and episodes the account has watched.
+    func watched(by account: Title) async throws -> Int {
+        try await ask(Titles.self, "GET", "/Users/\(account.Id)/Items?recursive=true&isPlayed=true&includeItemTypes=Movie,Episode").Items.count
+    }
+
     /// Takes the player's access away, as the server's owner can in its dashboard: its saved sign-in is refused from now on.
     func turnThePlayerOut() async throws {
         let player = try await ask([Session].self, "GET", "/Sessions").first { $0.Client == "Crucible" && $0.DeviceName == platform }
@@ -93,12 +112,16 @@ struct AnotherDevice: Sendable {
     }
 
     private func send(_ method: String, _ path: String, body: [String: String]? = nil) async throws -> Data {
+        try await send(method, path, json: try body.map { try JSONEncoder().encode($0) })
+    }
+
+    private func send(_ method: String, _ path: String, json: Data?) async throws -> Data {
         var request = URLRequest(url: try XCTUnwrap(URL(string: address.absoluteString + path)))
         request.httpMethod = method
         request.setValue("MediaBrowser Client=\"Test\", Device=\"Test\", DeviceId=\"another-device-\(platform.filter(\.isLetter))\", Version=\"1\"" + (token.map { ", Token=\"\($0)\"" } ?? ""), forHTTPHeaderField: "Authorization")
-        if let body {
+        if let json {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.httpBody = try JSONEncoder().encode(body)
+            request.httpBody = json
         }
         let (data, response) = try await URLSession.shared.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0

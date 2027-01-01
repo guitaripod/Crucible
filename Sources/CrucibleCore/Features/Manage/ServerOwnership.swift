@@ -41,24 +41,42 @@ package enum ServerOwnership {
     /// Asks who may say, and remembers which servers the viewer runs: plex.tv for the account's Plex servers, any other server about
     /// the viewer's account on it.
     package static func refresh(_ connection: PlexConnection, api: APIClient) async {
-        let members = ServerFleet.current?.everyone ?? []
-        var accounts = members.compactMap { member in
-            ServerFleet.current?.book(of: member.seat).flatMap { book in member.userID.map { (server: member.id, user: $0, book: book) } }
-        }
-        if connection.kind != .plex, let user = connection.userID {
-            accounts.append((server: connection.machineIdentifier, user: user, book: await api.addresses))
-        }
         if !connection.plexTVToken.isEmpty { await refresh(token: connection.plexTVToken, machineIdentifier: connection.machineIdentifier) }
-        for account in accounts {
-            guard let there = try? await JellyfinAccount.read(account.user, at: account.book) else { continue }
-            remember([account.server: there.isOwner])
-        }
+        for account in await accounts(beside: connection, api: api) { await ask(about: account) }
     }
 
-    /// Whether the server is the viewer's, asked now if nobody has said so yet, as of a server that only just joined.
+    /// Whether the server is the viewer's now. One with accounts of its own is asked again, since the viewer may have signed in to it as
+    /// somebody else; plex.tv only when it has not said so yet.
     static func learn(_ machineIdentifier: String, api: APIClient) async -> Bool {
-        if stored()[machineIdentifier] == nil, let connection = ServerBootstrap.connection() { await refresh(connection, api: api) }
+        guard let connection = ServerBootstrap.connection() else { return isOwner(machineIdentifier: machineIdentifier) }
+        if let account = await accounts(beside: connection, api: api).first(where: { $0.server == machineIdentifier }) {
+            await ask(about: account)
+        } else if stored()[machineIdentifier] == nil {
+            await refresh(connection, api: api)
+        }
         return isOwner(machineIdentifier: machineIdentifier)
+    }
+
+    private struct Account {
+        let server: String
+        let user: String
+        let book: ServerAddressBook
+    }
+
+    /// The viewer's accounts on the servers that have accounts of their own.
+    private static func accounts(beside connection: PlexConnection, api: APIClient) async -> [Account] {
+        var accounts = (ServerFleet.current?.everyone ?? []).compactMap { member in
+            ServerFleet.current?.book(of: member.seat).flatMap { book in member.userID.map { Account(server: member.id, user: $0, book: book) } }
+        }
+        if connection.kind != .plex, let user = connection.userID {
+            accounts.append(Account(server: connection.machineIdentifier, user: user, book: await api.addresses))
+        }
+        return accounts
+    }
+
+    private static func ask(about account: Account) async {
+        guard let there = try? await JellyfinAccount.read(account.user, at: account.book) else { return }
+        remember([account.server: there.isOwner])
     }
 
     /// Asks plex.tv which servers the account owns, remembers all of them and answers for `machineIdentifier`.
