@@ -143,6 +143,14 @@ enum HLSDownloader {
         return max(written, mapURI(in: playlist) == nil ? 3 : 6)
     }
 
+    /// The list of a download made before 2.23, which calls itself version 3 whatever its pieces are. Served with the version they need.
+    static func repaired(_ list: Data) -> Data {
+        let body = String(decoding: list, as: UTF8.self)
+        let version = version(of: body)
+        guard version > 3, body.contains("#EXT-X-VERSION:3\n") else { return list }
+        return Data(body.replacingOccurrences(of: "#EXT-X-VERSION:3\n", with: "#EXT-X-VERSION:\(version)\n").utf8)
+    }
+
     private static func rewritePlaylist(_ playlist: String) -> String {
         var out = ["#EXTM3U", "#EXT-X-VERSION:\(version(of: playlist))", "#EXT-X-PLAYLIST-TYPE:VOD"]
         for raw in playlist.split(whereSeparator: \.isNewline) {
