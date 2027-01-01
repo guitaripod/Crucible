@@ -21,7 +21,8 @@ package enum FinishedNextUp {
         return ordered[(index + 1)...].first { !$0.isWatched }
     }
 
-    /// `/hubs` with every finished leftover in Continue Watching and On Deck replaced by what comes after it. A show whose
+    /// `/hubs` with every finished leftover in Continue Watching and On Deck replaced by what comes after it, unless the
+    /// row lists that already. A show whose
     /// episodes cannot be read keeps its card as the server sent it.
     package static func applied(to container: PlexMediaContainer, fetchLeaves: @escaping FetchLeaves) async -> PlexMediaContainer {
         guard var hubs = container.Hub else { return container }
@@ -30,6 +31,7 @@ package enum FinishedNextUp {
         for index in hubs.indices where isNextUpHub(hubs[index]) {
             guard let items = hubs[index].Metadata, items.contains(where: isFinishedLeftover) else { continue }
             var kept: [PlexMetadata] = []
+            var listed = Set(items.filter { !isFinishedLeftover($0) }.map(\.id))
             for item in items {
                 guard isFinishedLeftover(item) else {
                     kept.append(item)
@@ -37,7 +39,7 @@ package enum FinishedNextUp {
                 }
                 changed = true
                 guard let replacement = successor(of: item, leaves: leaves) else { continue }
-                if !kept.contains(where: { $0.id == replacement.id }) { kept.append(replacement) }
+                if listed.insert(replacement.id).inserted { kept.append(replacement) }
             }
             hubs[index].Metadata = kept
         }

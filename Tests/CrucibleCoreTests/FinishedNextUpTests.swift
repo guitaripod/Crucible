@@ -60,6 +60,18 @@ struct FinishedNextUpTests {
         #expect(fetches.count == 1)
     }
 
+    @Test func anEpisodeTheRowListsFurtherDownIsNotListedTwice() async {
+        let container = F.hubsContainer([
+            F.hub("home.continue", [
+                Self.episode("e1", number: 1, fields: ["viewCount": 1, "viewOffset": 800_000]),
+                F.raw("m", fields: ["viewOffset": 300_000, "duration": 1_000_000]),
+                Self.episode("e3", number: 3, fields: ["viewOffset": 300_000]),
+            ]),
+        ])
+        let moved = await FinishedNextUp.applied(to: container) { _ in Self.season }
+        #expect(Self.keys(moved, hub: 0) == ["m", "e3"])
+    }
+
     @Test func aFinishedFilmLeavesAndAShowThatCannotBeReadKeepsItsCard() async {
         struct Offline: Error {}
         let container = F.hubsContainer([
