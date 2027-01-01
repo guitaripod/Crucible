@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use clap::{Parser, Subcommand, ValueEnum};
+use clap::{Args, Parser, Subcommand, ValueEnum};
 
 use crucible_server::brain::Brain;
 use crucible_server::config::{Config, Policy};
@@ -28,6 +28,33 @@ enum PolicyArgument {
     OnlyMe,
     MyPlexHome,
     Everyone,
+}
+
+/// What a first start may be told, each from the environment too since a container has no command line of its own. A server that is
+/// set up keeps what its setup wrote.
+#[derive(Args)]
+struct FirstStart {
+    #[arg(long, env = "PLEX_URL")]
+    plex_url: Option<String>,
+    /// An OpenAI-compatible model server, such as http://192.168.1.20:11434/v1 for Ollama on another computer.
+    #[arg(long, env = "CRUCIBLE_MODEL_URL")]
+    model_url: Option<String>,
+    /// The model's name as its server lists it; the best it finds when left out.
+    #[arg(long, env = "CRUCIBLE_MODEL")]
+    model: Option<String>,
+}
+
+impl FirstStart {
+    /// The setup these ask for. A form on a NAS passes a field left empty as an empty value, which says nothing.
+    fn setup(self) -> setup::Options {
+        let said = |value: Option<String>| value.map(|text| text.trim().to_string()).filter(|text| !text.is_empty());
+        setup::Options {
+            plex_url: said(self.plex_url),
+            model: setup::ModelOptions { url: said(self.model_url), name: said(self.model), pick_first: true, ..Default::default() },
+            no_service: true,
+            ..Default::default()
+        }
+    }
 }
 
 #[derive(Subcommand)]
@@ -68,7 +95,14 @@ enum Command {
         ask: bool,
     },
     /// Run the server (what the service runs).
-    Serve,
+    Serve {
+        /// On a computer that is not set up yet, set up first and then run: the code to scan goes to the log. This is how a
+        /// container starts, so a NAS needs no second command.
+        #[arg(long)]
+        set_up_first: bool,
+        #[command(flatten)]
+        first: FirstStart,
+    },
     /// Show how requested titles download, live on Crucible's request and Discover cards, from your qBittorrent.
     /// Without options, says what it finds; qBittorrent on this computer that skips sign-in for localhost needs nothing.
     Downloads {
@@ -243,6 +277,12 @@ fn context(paths: &Paths) -> Result<(Config, Store), String> {
     Ok((config, store))
 }
 
+/// Whether an earlier setup finished here: it knows the Plex server and is signed in to it.
+fn is_set_up(paths: &Paths) -> bool {
+    Config::load_set_up(&paths.config()).is_ok_and(|config| !config.machine_identifier.is_empty())
+        && std::fs::read_to_string(paths.plex_token()).is_ok_and(|token| !token.trim().is_empty())
+}
+
 async fn run(command: Command, paths: Paths) -> Result<(), String> {
     match command {
         Command::Setup { plex_url, token_file, model_url, model, model_key_file, model_context, policy, yes, no_service, ask } => {
@@ -258,7 +298,15 @@ async fn run(command: Command, paths: Paths) -> Result<(), String> {
         Command::Model { url, name, key_file, context, off, yes } => {
             setup::model(&paths, setup::ModelOptions { url, name, key_file, context, assume_yes: yes, pick_first: false }, off).await
         }
-        Command::Serve => serve::run(&paths).await,
+        Command::Serve { set_up_first, first } => {
+            if set_up_first && !is_set_up(&paths) {
+                tokio::select! {
+                    done = setup::run(&paths, first.setup()) => done?,
+                    _ = serve::asked_to_stop() => return Ok(()),
+                }
+            }
+            serve::run(&paths).await
+        }
         Command::Downloads { url, username, password_file, auto, off, on } => {
             setup::downloads(&paths, setup::DownloadsOptions { url, username, password_file, auto, off, on }).await
         }
@@ -466,5 +514,32 @@ async fn main() -> ExitCode {
             eprintln!("{message}");
             ExitCode::FAILURE
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn first_start(words: &[&str]) -> setup::Options {
+        let cli = Cli::parse_from(["crucible-server", "serve", "--set-up-first"].iter().chain(words));
+        match cli.command {
+            Command::Serve { set_up_first: true, first } => first.setup(),
+            _ => panic!("serve with a first start"),
+        }
+    }
+
+    #[test]
+    fn a_form_s_empty_fields_say_nothing() {
+        let options = first_start(&["--plex-url", "", "--model-url", " ", "--model", ""]);
+        assert_eq!((options.plex_url, options.model.url, options.model.name), (None, None, None));
+    }
+
+    #[test]
+    fn a_first_start_sets_up_without_asking_or_installing_a_service() {
+        let options = first_start(&["--plex-url", "http://192.168.1.5:32400", "--model-url", "http://192.168.1.20:11434/v1 "]);
+        assert_eq!(options.plex_url.as_deref(), Some("http://192.168.1.5:32400"));
+        assert_eq!(options.model.url.as_deref(), Some("http://192.168.1.20:11434/v1"));
+        assert!(options.no_service && options.model.pick_first && !options.ask);
     }
 }

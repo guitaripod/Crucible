@@ -19,4 +19,4 @@ ENV PATH=/usr/local/bin:/usr/bin:/bin CRUCIBLE_SERVER_HOME=/config
 VOLUME /config
 EXPOSE 32500
 ENTRYPOINT ["crucible-server"]
-CMD ["serve"]
+CMD ["serve", "--set-up-first"]

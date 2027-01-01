@@ -79,7 +79,7 @@ pub async fn run(paths: &Paths) -> Result<(), String> {
     let handle = axum_server::Handle::new();
     let stopping = handle.clone();
     tokio::spawn(async move {
-        let _ = tokio::signal::ctrl_c().await;
+        asked_to_stop().await;
         stopping.graceful_shutdown(Some(std::time::Duration::from_secs(5)));
     });
     tracing::info!(
@@ -94,4 +94,19 @@ pub async fn run(paths: &Paths) -> Result<(), String> {
         .serve(router(state).into_make_service_with_connect_info::<SocketAddr>())
         .await
         .map_err(|error| format!("Could not listen on port {}: {error}", config.port))
+}
+
+/// Returns when the terminal interrupts the server or whoever runs it asks it to end. A container's first process is asked that
+/// way too, and ends only if it listens: without this every stop waits ten seconds and then cuts the server off.
+pub async fn asked_to_stop() {
+    use tokio::signal::unix::{signal, SignalKind};
+    match signal(SignalKind::terminate()) {
+        Ok(mut ended) => tokio::select! {
+            _ = tokio::signal::ctrl_c() => {}
+            _ = ended.recv() => {}
+        },
+        Err(_) => {
+            let _ = tokio::signal::ctrl_c().await;
+        }
+    }
 }
