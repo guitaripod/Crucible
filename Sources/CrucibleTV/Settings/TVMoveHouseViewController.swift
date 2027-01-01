@@ -7,6 +7,7 @@ final class TVMoveHouseViewController: TVSettingsScaffold {
     private let env: TVAppEnvironment
     private let model: MoveHouseModel
     private let panel = TVMoveHousePanel()
+    private var isOpening = false
 
     init(env: TVAppEnvironment) {
         self.env = env
@@ -32,7 +33,9 @@ final class TVMoveHouseViewController: TVSettingsScaffold {
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
-        if isMovingFromParent, !model.isMoving { model.stop() }
+        guard isMovingFromParent else { return }
+        if !model.isMoving { model.stop() }
+        if model.isHomeNew, !isOpening { env.session.reconnect() }
     }
 
     private func render() {
@@ -57,6 +60,7 @@ final class TVMoveHouseViewController: TVSettingsScaffold {
         case .to: choose(MoveHouseCopy.to, except: model.new) { [model] in model.choose(new: $0) }
         case .turnAround: model.turnAround()
         case .belonging(let what): model.setTaken(row.isOn == false, what)
+        case .inStep: setInStep(row.isOn == false)
         case .behind: show(row.title, nil, model.behind)
         case .guesses:
             guard let plan = model.plan else { return }
@@ -70,7 +74,21 @@ final class TVMoveHouseViewController: TVSettingsScaffold {
         case .move: model.move()
         case .stop: model.stop()
         case .again: model.again()
-        case .open: if model.open() != nil { env.session.reconnect() }
+        case .open: open()
+        }
+    }
+
+    private func open() {
+        guard model.open() != nil else { return }
+        isOpening = true
+        env.session.reconnect()
+    }
+
+    /// Both servers stand in Home from now on, which is part of Crucible Pro.
+    private func setInStep(_ isOn: Bool) {
+        guard isOn else { return model.setInStep(false) }
+        ProAccess.shared.requestUnlock(.severalServers) { [weak self] isUnlocked in
+            if isUnlocked { self?.model.setInStep(true) }
         }
     }
 

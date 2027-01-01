@@ -7,6 +7,8 @@ package struct MoveHouseRow: Hashable, Sendable {
         case from, to, turnAround
         case belonging(Belonging)
         case behind, guesses
+        /// Both servers hear of everything from now on.
+        case inStep
     }
 
     package let kind: Kind
@@ -30,6 +32,7 @@ package struct MoveHouseRow: Hashable, Sendable {
         case .belonging(let what): "moveHouse.\(what.rawValue)"
         case .behind: "moveHouse.behind"
         case .guesses: "moveHouse.guesses"
+        case .inStep: "moveHouse.inStep"
         }
     }
 
@@ -40,6 +43,7 @@ extension MoveHouseModel {
     /// Everything there is to do and to choose, the next thing to do first.
     package var rows: [MoveHouseRow] {
         var rows = actions.enumerated().map { row(for: $1, isFirst: $0 == 0) }
+        if let isInStep { rows.append(MoveHouseRow(kind: .inStep, title: InStepCopy.afterMove, subtitle: InStepCopy.afterMoveDetail, symbol: InStepCopy.symbol, isOn: isInStep)) }
         if new != nil {
             rows.append(MoveHouseRow(kind: .from, title: MoveHouseCopy.from, value: old?.name, symbol: "house", isEnabled: !isMoving, opens: !isMoving))
             rows.append(MoveHouseRow(kind: .to, title: MoveHouseCopy.to, value: new?.name, symbol: "house.fill", isEnabled: !isMoving, opens: !isMoving))

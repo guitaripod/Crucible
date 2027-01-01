@@ -31,8 +31,6 @@ package final class InStep {
     }
 
     package static let shared = InStep()
-    /// Posted when `state` changes.
-    package static let changed = Notification.Name("crucible.inStep.changed")
 
     private static let key = "servers.inStep"
     /// How long after a look at both servers the next one is not worth it.
@@ -41,10 +39,11 @@ package final class InStep {
 
     package private(set) var state = State.off {
         didSet {
-            if state != oldValue { NotificationCenter.default.post(name: Self.changed, object: nil) }
+            if state != oldValue { observers.values.forEach { $0() } }
         }
     }
 
+    private var observers: [UUID: @MainActor () -> Void] = [:]
     private let environment: Environment
     private var api: APIClient?
     private var keepers: [StepKeeper] = []
@@ -65,6 +64,15 @@ package final class InStep {
     package init(environment: Environment = Environment()) {
         self.environment = environment
     }
+
+    /// Hears of every change of `state` until `stopObserving`.
+    func observe(_ change: @escaping @MainActor () -> Void) -> UUID {
+        let id = UUID()
+        observers[id] = change
+        return id
+    }
+
+    func stopObserving(_ id: UUID) { observers[id] = nil }
 
     // MARK: The choice
 
@@ -125,6 +133,7 @@ package final class InStep {
     }
 
     private func restart() {
+        if isOn { environment.defaults().set(chosen.union(Self.names(environment.pairs())).sorted(), forKey: Self.key) }
         work?.cancel()
         retry?.cancel()
         own.task?.cancel()
@@ -138,7 +147,7 @@ package final class InStep {
             state = .off
             return
         }
-        keepers = environment.pairs().filter { chosen.contains($0.name) }.map { StepKeeper($0, api: api, shelf: environment.shelf) }
+        keepers = environment.pairs().map { StepKeeper($0, api: api, shelf: environment.shelf) }
         state = .same(nil)
         listening = ServerEventHub.shared.follow(api: api) { [weak self] event in
             guard let change = event.stateChange, change.movesWatchState else { return }
@@ -271,7 +280,8 @@ package enum InStepCopy {
     package static let title = String(localized: "Keep in Step", comment: "Switch: what was watched is kept the same on all of the viewer's media servers")
     package static let footer = String(localized: "What you watch on one server counts on the others too, and so does where you stopped. Turning it on tells each server what the others know.", comment: "Under Keep in Step")
     package static let symbol = "arrow.triangle.2.circlepath"
-    package static let afterMove = String(localized: "Keep Both in Step", comment: "Button after Move House: what is watched on either server counts on both from now on")
+    package static let afterMove = String(localized: "Keep Both in Step", comment: "Switch after Move House: what is watched on either server counts on both from now on")
+    package static let afterMoveDetail = String(localized: "What you watch on either counts on both", comment: "Under Keep Both in Step")
 
     package static func detail(_ state: InStep.State) -> String? {
         switch state {

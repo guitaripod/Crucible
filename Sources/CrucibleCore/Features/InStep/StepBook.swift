@@ -124,8 +124,11 @@ private extension StepDeed {
     }
 }
 
-/// Keeps the books on the device, one for each two servers that are in step now and no other.
+/// Keeps the books on the device, one for each two servers that are in step. Only the ones used last are kept: a book that is gone is
+/// written anew when its servers are read whole.
 struct StepShelf: Sendable {
+    private static let most = 8
+
     var directory = AppPlatform.persistentDirectory.appendingPathComponent("InStep", isDirectory: true)
 
     func book(_ name: String) -> StepBook? {
@@ -135,6 +138,10 @@ struct StepShelf: Sendable {
     func keep(_ book: StepBook, as name: String) {
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try? JSONEncoder().encode(book).write(to: file(name), options: .atomic)
+        let books = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        guard books.count > Self.most else { return }
+        func used(_ file: URL) -> Date { (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast }
+        for file in books.sorted(by: { used($0) > used($1) }).dropFirst(Self.most) { try? FileManager.default.removeItem(at: file) }
     }
 
     /// Throws every book away but those of `names`.

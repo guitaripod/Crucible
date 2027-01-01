@@ -130,6 +130,7 @@ extension PlayerScreen {
             let pending = Task { @MainActor in
                 await stopped.value
                 self.noteLanded()
+                if case .plex(_, let item, _) = self.source { InStep.shared.did([item.id]) }
                 PlayerScreen.pendingStop = nil
             }
             PlayerScreen.pendingStop = pending

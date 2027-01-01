@@ -8,6 +8,7 @@ import Kiln
 final class MoveHouseScreen: SettingsScaffold {
     private let model: MoveHouseModel
     private let panel = MoveHousePanel()
+    private var isOpening = false
 
     init(api: APIClient) {
         model = MoveHouseModel.underWay ?? MoveHouseModel(api: api)
@@ -25,6 +26,7 @@ final class MoveHouseScreen: SettingsScaffold {
 
     override func screenWillDisappear() {
         if !model.isMoving { model.stop() }
+        if model.isHomeNew, !isOpening, navigation?.screens.contains(where: { $0 === self }) == false { rootView?.onReconnect?() }
     }
 
     private func render() {
@@ -49,6 +51,7 @@ final class MoveHouseScreen: SettingsScaffold {
         case .to: choose(row, chosen: model.new) { [model] in model.choose(new: $0) }
         case .turnAround: model.turnAround()
         case .belonging(let what): model.setTaken(row.isOn == false, what)
+        case .inStep: model.setInStep(row.isOn == false)
         case .behind: navigation?.push(MoveHouseLinesScreen(title: row.title, detail: nil, lines: model.behind))
         case .guesses:
             guard let plan = model.plan else { return }
@@ -62,7 +65,10 @@ final class MoveHouseScreen: SettingsScaffold {
         case .move: model.move()
         case .stop: model.stop()
         case .again: model.again()
-        case .open: if model.open() != nil { rootView?.onReconnect?() }
+        case .open:
+            guard model.open() != nil else { return }
+            isOpening = true
+            rootView?.onReconnect?()
         }
     }
 

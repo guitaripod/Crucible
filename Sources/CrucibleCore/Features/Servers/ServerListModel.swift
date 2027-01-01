@@ -28,7 +28,15 @@ package final class ServerListModel {
         /// Where the server of that kind and id answers, of the addresses given.
         package var find: @Sendable (_ member: ServerMember) async -> URL? = { await $0.answering() }
 
+        package var inStep: @MainActor @Sendable () -> InStep = { .shared }
+
         package init() {}
+    }
+
+    /// The switch that keeps what was watched the same on all of them.
+    package struct Step: Equatable, Sendable {
+        package let isOn: Bool
+        package let detail: String?
     }
 
     private enum Health { case asking, answering, silent }
@@ -40,6 +48,7 @@ package final class ServerListModel {
     private let environment: Environment
     private var health: [String: Health] = [:]
     private var asking: Task<Void, Never>?
+    private var stepping: UUID?
 
     package init(environment: Environment = Environment()) {
         self.environment = environment
@@ -47,11 +56,23 @@ package final class ServerListModel {
 
     deinit {
         asking?.cancel()
+        Task { @MainActor [environment, stepping] in stepping.map(environment.inStep().stopObserving) }
     }
 
     package var rows: [Row] {
         let first = environment.first().map { row($0.asMember, canLeave: false) }
         return [first].compactMap(\.self) + environment.roster.members.map { row($0, canLeave: true) }
+    }
+
+    /// Nil with a single server in Home.
+    package var step: Step? {
+        let inStep = environment.inStep()
+        return inStep.isOffered ? Step(isOn: inStep.isOn, detail: InStepCopy.detail(inStep.state)) : nil
+    }
+
+    package func setInStep(_ isOn: Bool) {
+        environment.inStep().setOn(isOn)
+        onChange?()
     }
 
     private func row(_ member: ServerMember, canLeave: Bool) -> Row {
@@ -72,6 +93,7 @@ package final class ServerListModel {
     /// Asks every server whether it is there.
     package func start() {
         asking?.cancel()
+        if stepping == nil { stepping = environment.inStep().observe { [weak self] in self?.onChange?() } }
         let find = environment.find
         let members = [environment.first()?.asMember].compactMap(\.self) + environment.roster.members
         asking = Task { [weak self] in
@@ -89,6 +111,8 @@ package final class ServerListModel {
 
     package func stop() {
         asking?.cancel()
+        stepping.map(environment.inStep().stopObserving)
+        stepping = nil
     }
 
     /// A server that is here only for a move stands in Home with the others from now on.
@@ -113,6 +137,9 @@ package final class ServerListModel {
 package enum ServerListCopy {
     package static let title = String(localized: "Your Servers", comment: "Heading over the list of servers whose libraries the app shows as one")
     package static let footer = String(localized: "Films and shows from every server here stand in one Home, one search and one set of libraries.", comment: "Under the list of servers")
+    /// `footer`, and what the switch under the servers does where there is one.
+    package static func footer(hasStep: Bool) -> String { hasStep ? footer + "\n\n" + InStepCopy.footer : footer }
+
     package static let add = String(localized: "Add a Server", comment: "Button: one more server beside the ones here")
     package static let addBody = String(localized: "Sign in to one more server. It stands beside the ones you have.", comment: "Under Add a Server")
     package static let remove = String(localized: "Remove Server", comment: "Takes a server out of the app")

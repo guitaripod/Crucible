@@ -153,6 +153,7 @@ final class AppCoordinator: WindowDelegate {
         }
         ServerRouteMonitor.shared.mainAppReady()
         PlexServerWatch.shared.attach(api: payload.api)
+        InStep.shared.attach(api: payload.api)
         CardMontages.shared.api = payload.api
         MontageSlot.source = CardMontages.shared
         ChoiceSync.shared.start(plexToken: payload.api.token)
@@ -291,7 +292,9 @@ final class AppCoordinator: WindowDelegate {
         resignedAt = nil
         guard root != nil else { return }
         Task { _ = await GuideStore.shared.refresh() }
-        if away >= Self.shownAgainInterval { showAgain(window) }
+        guard away >= Self.shownAgainInterval else { return }
+        InStep.shared.enteredForeground()
+        showAgain(window)
     }
 
     /// The screen on top of the window that came back reads again everything it loads when it shows, so Home offers what

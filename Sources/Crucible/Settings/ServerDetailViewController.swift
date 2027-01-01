@@ -12,6 +12,7 @@ final class ServerDetailViewController: UIViewController {
     private enum Item: Hashable {
         case server
         case joined(String)
+        case inStep
         case addServer
         case moveHouse
         case route(URL)
@@ -120,6 +121,15 @@ final class ServerDetailViewController: UIViewController {
             cell.backgroundConfiguration = Theme.groupedCellBackground(cornerRadius: Theme.Radius.s)
         }
 
+        let stepCell = UICollectionView.CellRegistration<UICollectionViewListCell, Item> { [weak self] cell, _, _ in
+            guard let self, let step = servers.step else { return }
+            var content = IconRowContentConfiguration(symbol: InStepCopy.symbol, iconTint: .systemTeal, title: InStepCopy.title, subtitle: step.detail)
+            content.toggle = .init(isOn: step.isOn) { [weak self] in self?.setInStep($0) }
+            cell.contentConfiguration = content
+            cell.applyThemedBackground(cornerRadius: Theme.Radius.s)
+            cell.accessibilityIdentifier = "server.inStep"
+        }
+
         let toggleCell = UICollectionView.CellRegistration<UICollectionViewListCell, Item> { cell, _, item in
             let setting: PreferenceSetting = item == .preferLocal ? .preferLocalConnection : .allowRelayConnection
             var content = IconRowContentConfiguration(symbol: setting.symbol, title: setting.title)
@@ -166,6 +176,8 @@ final class ServerDetailViewController: UIViewController {
                 return collectionView.dequeueConfiguredReusableCell(using: serverCell, for: indexPath, item: item)
             case .joined(let id):
                 return collectionView.dequeueConfiguredReusableCell(using: joinedCell, for: indexPath, item: id)
+            case .inStep:
+                return collectionView.dequeueConfiguredReusableCell(using: stepCell, for: indexPath, item: item)
             case .route(let url):
                 return collectionView.dequeueConfiguredReusableCell(using: routeCell, for: indexPath, item: url)
             case .preferLocal, .allowRelay:
@@ -188,7 +200,7 @@ final class ServerDetailViewController: UIViewController {
         }
         let footer = UICollectionView.SupplementaryRegistration<UICollectionViewListCell>(elementKind: UICollectionView.elementKindSectionFooter) { footer, _, indexPath in
             var content = UIListContentConfiguration.groupedFooter().textSized()
-            content.text = Section(rawValue: indexPath.section) == .servers ? ServerListCopy.footer : ServerConnectionModel.routesFooter
+            content.text = Section(rawValue: indexPath.section) == .servers ? ServerListCopy.footer(hasStep: InStep.shared.isOffered) : ServerConnectionModel.routesFooter
             content.textProperties.color = Theme.Color.labelSecondary
             footer.contentConfiguration = content
         }
@@ -228,6 +240,14 @@ final class ServerDetailViewController: UIViewController {
         }
     }
 
+    /// Keeping servers in step is part of Crucible Pro like having several of them is.
+    private func setInStep(_ isOn: Bool) {
+        guard isOn else { return servers.setInStep(false) }
+        ProAccess.shared.requestUnlock(.severalServers) { [weak self] isUnlocked in
+            if isUnlocked { self?.servers.setInStep(true) } else { self?.reconfigureLive() }
+        }
+    }
+
     private func askToRemove(_ row: ServerListModel.Row) {
         let alert = UIAlertController(title: ServerListCopy.removeTitle(row.name), message: ServerListCopy.removeBody, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: ServerListCopy.remove, style: .destructive) { [weak self] _ in self?.servers.leave(row.id) })
@@ -260,7 +280,7 @@ final class ServerDetailViewController: UIViewController {
         snapshot.appendSections(Section.allCases)
         snapshot.appendItems([.server], toSection: .server)
         let rows = servers.rows
-        snapshot.appendItems((rows.count > 1 ? rows.map { .joined($0.id) } : []) + [.addServer] + (MoveHouseModel.isOffered ? [.moveHouse] : []), toSection: .servers)
+        snapshot.appendItems((rows.count > 1 ? rows.map { .joined($0.id) } : []) + (servers.step == nil ? [] : [.inStep]) + [.addServer] + (MoveHouseModel.isOffered ? [.moveHouse] : []), toSection: .servers)
         snapshot.appendItems(model.routes.map { .route($0) }, toSection: .connections)
         snapshot.appendItems([.preferLocal] + (ServerKind.anyHasRelay ? [.allowRelay] : []), toSection: .preferences)
         snapshot.appendItems([.test], toSection: .test)
@@ -279,7 +299,7 @@ final class ServerDetailViewController: UIViewController {
 
     private func reconfigureLive() {
         var snapshot = dataSource.snapshot()
-        let live: [Item] = [.server, .test] + model.routes.map { .route($0) } + servers.rows.map { .joined($0.id) }
+        let live: [Item] = [.server, .test, .inStep] + model.routes.map { .route($0) } + servers.rows.map { .joined($0.id) }
         snapshot.reconfigureItems(live.filter { snapshot.indexOfItem($0) != nil })
         dataSource.apply(snapshot, animatingDifferences: false)
     }

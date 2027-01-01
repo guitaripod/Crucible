@@ -39,6 +39,7 @@ package final class MoveHouseModel {
         package var homes: @Sendable () -> [Home] = { Home.all }
         /// Makes a server the one the app opens with.
         package var lead: @Sendable (Home) -> SeatChange? = { ServerRoster().lead($0.seat) }
+        package var inStep: @MainActor @Sendable () -> InStep = { .shared }
         var survey: @Sendable (_ move: HouseMove, _ told: @escaping @Sendable (Double) -> Void) async throws -> MovePlan = { try await $0.survey(told: $1) }
         var carry: @Sendable (_ move: HouseMove, _ plan: MovePlan, _ told: @escaping @Sendable (Double) -> Void) async throws -> Int = { try await $0.carry(out: $1, told: $2) }
 
@@ -148,6 +149,32 @@ package final class MoveHouseModel {
         if home == old { old = new }
         new = home
         start()
+    }
+
+    /// Whether both servers can be kept in step from now on; nil while one does not know everything the other does.
+    package var isInStep: Bool? {
+        switch stage {
+        case .done: environment.inStep().isOn
+        case .ready where plan?.isEmpty == true: environment.inStep().isOn
+        default: nil
+        }
+    }
+
+    /// Whether servers stand in Home that did not when the screen opened. The session connects anew when the viewer leaves it.
+    package private(set) var isHomeNew = false
+
+    /// What is watched on either server counts on both from now on, and both stand in Home.
+    package func setInStep(_ isOn: Bool) {
+        if isOn {
+            let roster = ServerRoster()
+            for member in roster.members where member.isGuest && [old?.id, new?.id].contains(member.id) {
+                roster.keep(member.seat)
+                isHomeNew = true
+            }
+            if isHomeNew { ServerFleet.disband() }
+        }
+        environment.inStep().setOn(isOn)
+        onChange?()
     }
 
     /// Reads both servers again and goes on from where a move ended.

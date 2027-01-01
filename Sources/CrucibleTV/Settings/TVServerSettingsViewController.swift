@@ -9,6 +9,7 @@ final class TVServerSettingsViewController: TVSettingsScaffold {
         static let test = "server.test"
         static let preferLocal = "server.preferLocal"
         static let allowRelay = "server.allowRelay"
+        static let inStep = "server.inStep"
         static let addServer = "server.addServer"
         static let moveHouse = "server.moveHouse"
         static let switchServer = "server.switchServer"
@@ -62,6 +63,8 @@ final class TVServerSettingsViewController: TVSettingsScaffold {
             flip(.preferLocalConnection)
         case RowID.allowRelay:
             flip(.allowRelayConnection)
+        case RowID.inStep:
+            flipInStep()
         case RowID.addServer:
             addServer()
         case RowID.moveHouse:
@@ -79,6 +82,14 @@ final class TVServerSettingsViewController: TVSettingsScaffold {
     private func addServer() {
         ProAccess.shared.requestUnlock(.severalServers) { [env] isUnlocked in
             if isUnlocked { env.session.addServer() }
+        }
+    }
+
+    /// Keeping servers in step is part of Crucible Pro like having several of them is.
+    private func flipInStep() {
+        guard servers.step?.isOn == false else { return servers.setInStep(false) }
+        ProAccess.shared.requestUnlock(.severalServers) { [weak self] isUnlocked in
+            if isUnlocked { self?.servers.setInStep(true) }
         }
     }
 
@@ -139,6 +150,11 @@ final class TVServerSettingsViewController: TVSettingsScaffold {
         let joined = servers.rows
         if joined.count > 1 {
             rows += joined.map { TVRowItem(id: RowID.joinedPrefix + $0.id, title: $0.name, subtitle: $0.detail, symbol: "server.rack", isStatic: !$0.canLeave) }
+        }
+        if let step = servers.step {
+            rows.append(TVRowItem(
+                id: RowID.inStep, title: InStepCopy.title, subtitle: step.isOn ? step.detail : InStepCopy.footer, value: step.isOn ? String(localized: "On") : String(localized: "Off"), symbol: InStepCopy.symbol
+            ))
         }
         rows.append(TVRowItem(id: RowID.addServer, title: ServerListCopy.add, symbol: "plus", accessory: .chevron))
         if MoveHouseModel.isOffered {

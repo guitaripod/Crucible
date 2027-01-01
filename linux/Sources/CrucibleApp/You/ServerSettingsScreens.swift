@@ -12,6 +12,7 @@ final class ServerConnectionScreen: SettingsScaffold {
         static let test = "server.test"
         static let preferLocal = "server.preferLocal"
         static let allowRelay = "server.allowRelay"
+        static let inStep = "server.inStep"
         static let addServer = "server.addServer"
         static let moveHouse = "server.moveHouse"
         static let switchServer = "server.switchServer"
@@ -52,6 +53,8 @@ final class ServerConnectionScreen: SettingsScaffold {
             flip(.preferLocalConnection)
         case RowID.allowRelay:
             flip(.allowRelayConnection)
+        case RowID.inStep:
+            servers.setInStep(servers.step?.isOn == false)
         case RowID.addServer:
             rootView?.onAddServer?()
         case RowID.moveHouse:
@@ -128,6 +131,9 @@ final class ServerConnectionScreen: SettingsScaffold {
         let joined = servers.rows
         if joined.count > 1 {
             items += joined.map { RowItem(id: RowID.joinedPrefix + $0.id, title: $0.name, subtitle: $0.detail, symbol: "server.rack", isStatic: !$0.canLeave) }
+        }
+        if let step = servers.step {
+            items.append(.onOff(id: RowID.inStep, title: InStepCopy.title, subtitle: step.isOn ? step.detail : InStepCopy.footer, isOn: step.isOn, symbol: Symbol(InStepCopy.symbol)))
         }
         items.append(RowItem(id: RowID.addServer, title: ServerListCopy.add, symbol: "plus", accessory: .chevron))
         if MoveHouseModel.isOffered {

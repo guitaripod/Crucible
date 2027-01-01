@@ -5,7 +5,7 @@ import CrucibleDesign
 /// Move House: the two servers and how far the move between them is, what comes along, what does not, and the one thing to do next.
 final class MoveHouseViewController: UICollectionViewController {
     private enum Section: Hashable {
-        case hero, actions, ends, belongings, notes
+        case hero, actions, inStep, ends, belongings, notes
     }
 
     private enum Item: Hashable {
@@ -14,9 +14,11 @@ final class MoveHouseViewController: UICollectionViewController {
         case from, to, turnAround
         case belonging(Belonging)
         case behind, guesses
+        case inStep
     }
 
     private let model: MoveHouseModel
+    private weak var scene: SceneDelegate?
     private var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
 
     init(api: APIClient) {
@@ -47,9 +49,16 @@ final class MoveHouseViewController: UICollectionViewController {
         render()
     }
 
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        scene = view.window?.windowScene?.delegate as? SceneDelegate
+    }
+
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
-        if isMovingFromParent, !model.isMoving { model.stop() }
+        guard isMovingFromParent else { return }
+        if !model.isMoving { model.stop() }
+        if model.isHomeNew { reconnect() }
     }
 
     /// The move goes on after the viewer left this screen, so nothing here may need it.
@@ -66,6 +75,7 @@ final class MoveHouseViewController: UICollectionViewController {
     private var content: [(section: Section, items: [Item])] {
         let isIdle = !model.isMoving
         var content: [(Section, [Item])] = [(.hero, [.hero]), (.actions, model.actions.map(Item.action))]
+        if model.isInStep != nil { content.append((.inStep, [.inStep])) }
         if model.new != nil { content.append((.ends, [.from, .to] + (isIdle ? [.turnAround] : []))) }
         content.append((.belongings, model.belongings.map { .belonging($0.what) }))
         if let plan = model.plan { content.append((.notes, (model.behind.isEmpty ? [] : [.behind]) + (plan.guesses.isEmpty ? [] : [.guesses]))) }
@@ -135,6 +145,11 @@ final class MoveHouseViewController: UICollectionViewController {
                 title: MoveHouseCopy.title(of: action, in: model), isFirst: action == model.actions.first && action != .stop, isEnabled: action != .move || model.isReady
             ) { [weak self] in self?.perform(action) }
             cell.accessibilityIdentifier = "moveHouse.action.\(action.rawValue)"
+        case .inStep:
+            var content = IconRowContentConfiguration(symbol: InStepCopy.symbol, iconTint: .systemTeal, title: InStepCopy.afterMove, subtitle: InStepCopy.afterMoveDetail)
+            content.toggle = .init(isOn: model.isInStep == true) { [weak self] in self?.setInStep($0) }
+            cell.contentConfiguration = content
+            cell.accessibilityIdentifier = "moveHouse.inStep"
         case .from: configure(cell, title: MoveHouseCopy.from, home: model.old, symbol: "house") { [weak self] in self?.model.choose(old: $0) }
         case .to: configure(cell, title: MoveHouseCopy.to, home: model.new, symbol: "house.fill") { [weak self] in self?.model.choose(new: $0) }
         case .turnAround:
@@ -241,8 +256,20 @@ final class MoveHouseViewController: UICollectionViewController {
     private func open() {
         guard let change = model.open() else { return Haptics.error() }
         DownloadManager.shared.rename(change)
+        scene = nil
         (view.window?.windowScene?.delegate as? SceneDelegate)?.reconfigureRoot()
     }
+
+    /// Both servers stand in Home from now on, which is part of Crucible Pro.
+    private func setInStep(_ isOn: Bool) {
+        guard isOn else { return model.setInStep(false) }
+        ProAccess.shared.requestUnlock(.severalServers) { [weak self] isUnlocked in
+            if isUnlocked { self?.model.setInStep(true) } else { self?.render() }
+        }
+    }
+
+    /// The viewer left the screen after a server joined Home.
+    private func reconnect() { scene?.reconfigureRoot() }
 }
 
 /// What stays behind, or what was recognised by its name alone: a line for each.
