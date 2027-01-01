@@ -65,6 +65,10 @@ final class LiveTVPlayerPresenter: NSObject, @preconcurrency AVPlayerViewControl
             self.controls.refreshMenu()
         }
         playback.onFailure = { [weak self] message in self?.showFailure(message) }
+        playback.onStopped = { [weak self] in
+            guard let self else { return }
+            if isInPictureInPicture { stop() } else { close() }
+        }
         host.present(playerController, animated: true) { [weak self] in self?.playback.start() }
     }
 

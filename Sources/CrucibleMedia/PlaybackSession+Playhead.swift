@@ -563,6 +563,13 @@ extension PlaybackSession {
         }
     }
 
+    /// Listens to the viewer's other devices.
+    func takeOrders() {
+        orders = PlayerOrders.shared.take { [weak self] order in
+            if let action = PlaybackRemoteCommands.Action(order) { self?.perform(action) }
+        }
+    }
+
     private func perform(_ action: PlaybackRemoteCommands.Action) {
         guard let player else { return }
         switch action {

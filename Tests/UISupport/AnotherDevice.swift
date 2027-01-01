@@ -9,6 +9,8 @@ struct AnotherDevice: Sendable {
     }
 
     private struct SignedIn: Decodable { let AccessToken: String }
+    private struct Timers: Decodable { let Items: [Timer] }
+    private struct Timer: Decodable { let Id: String }
     private struct Titles: Decodable { let Items: [Title] }
     private struct Session: Decodable {
         let Id: String
@@ -44,6 +46,13 @@ struct AnotherDevice: Sendable {
     func play(_ title: Title) async throws { try await order("Playing?playCommand=PlayNow&itemIds=\(title.Id)") }
     func stop() async throws { try await order("Playing/Stop") }
 
+    /// Takes back every recording the server was asked for, and returns how many there were.
+    func cancelRecordings() async throws -> Int {
+        let timers = try await ask(Timers.self, "GET", "/LiveTv/Timers").Items
+        for timer in timers { _ = try await send("DELETE", "/LiveTv/Timers/\(timer.Id)") }
+        return timers.count
+    }
+
     /// Waits until the player under test plays what `matches`, nil for nothing; returns whether it did.
     func waits(until matches: @Sendable (String?) -> Bool, timeout: TimeInterval = 30) async throws -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
@@ -70,7 +79,7 @@ struct AnotherDevice: Sendable {
     private func send(_ method: String, _ path: String, body: [String: String]? = nil) async throws -> Data {
         var request = URLRequest(url: try XCTUnwrap(URL(string: address.absoluteString + path)))
         request.httpMethod = method
-        request.setValue("MediaBrowser Client=\"Test\", Device=\"Test\", DeviceId=\"another-device\", Version=\"1\"" + (token.map { ", Token=\"\($0)\"" } ?? ""), forHTTPHeaderField: "Authorization")
+        request.setValue("MediaBrowser Client=\"Test\", Device=\"Test\", DeviceId=\"another-device-\(platform.filter(\.isLetter))\", Version=\"1\"" + (token.map { ", Token=\"\($0)\"" } ?? ""), forHTTPHeaderField: "Authorization")
         if let body {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try JSONEncoder().encode(body)

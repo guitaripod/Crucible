@@ -164,6 +164,44 @@ final class ServerSignInTests: TVTestCase {
         try await other.stop()
     }
 
+    /// The server's channels stand in the guide, one plays and closes from another device, and an airing to come is recorded.
+    func testTheTelevisionOfAJellyfinServerPlaysAndRecords() async throws {
+        let server = try jellyfin()
+        let app = TVTest.launch(extraEnvironment: ["CRUCIBLE_MOCK": "", "CRUCIBLE_PLEXTV": mock, "CRUCIBLE_FRESH": "1", "CRUCIBLE_PRO": "lifetime"])
+        XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "onboarding.signIn", timeout: 30))
+        signIn(app, server)
+        AppNavigation.selectTab("Live TV", in: app)
+        XCTAssertTrue(TVTest.waitForFocus(app.cells.matching(identifier: "livetv.program").firstMatch, timeout: 40), "the focus lands in the guide")
+        TVTest.settle(3)
+        TVTest.capture("20-guide", in: self)
+        TVTest.remote.press(.select)
+        let player = AppNavigation.element(app, "livetv.player")
+        XCTAssertTrue(player.waitForExistence(timeout: 30), "the channel never opened")
+        TVTest.settle(8)
+        TVTest.capture("21-channel", in: self)
+        let other = try await AnotherDevice(signingInTo: server.address, password: server.password, controls: "Apple TV")
+        try await other.stop()
+        XCTAssertTrue(TVTest.waitForNoElement(player, timeout: 20), "the channel went on after another device stopped it")
+        TVTest.settle(2)
+        TVTest.remote.press(.right)
+        TVTest.settle(0.8)
+        TVTest.remote.press(.select)
+        let record = app.buttons["Record"].firstMatch
+        XCTAssertTrue(record.waitForExistence(timeout: 10), "an airing to come offers Record")
+        for _ in 0..<4 where !record.hasFocus {
+            TVTest.remote.press(.down)
+            TVTest.settle(0.4)
+        }
+        TVTest.remote.press(.select)
+        XCTAssertTrue(app.buttons["Record This Episode"].firstMatch.waitForExistence(timeout: 15), "the server's choices are offered")
+        TVTest.settle(0.8)
+        TVTest.capture("22-record-options", in: self)
+        TVTest.remote.press(.select)
+        XCTAssertTrue(app.alerts["Recording scheduled"].waitForExistence(timeout: 15), "the recording is scheduled")
+        let scheduled = try await other.cancelRecordings()
+        XCTAssertEqual(scheduled, 1, "the server has the one recording that was asked for")
+    }
+
     func testAJellyfinServerStandsBesideThePlexServer() throws {
         let server = try jellyfin()
         let app = TVTest.launch(extraEnvironment: ["CRUCIBLE_PRO": "lifetime"])

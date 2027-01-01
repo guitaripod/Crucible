@@ -8,7 +8,7 @@ import UIKit
 enum TVInstantStart {
     /// The viewer may be about to play `request`, exactly as `TVScreens.play` would start it.
     static func warm(_ env: TVAppEnvironment, request: TVPlaybackRequest, intent: PlayIntent) {
-        PlaybackWarmUp.shared.warm(api: env.api, request: request.playbackRequest, intent: intent, installsRemoteCommands: false)
+        PlaybackWarmUp.shared.warm(api: env.api, request: request.playbackRequest, intent: intent, listensTo: .orders)
     }
 
     /// Home is on screen: the first time since the app was opened (`AppOpening`), what its first card plays is made ready

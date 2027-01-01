@@ -36,12 +36,10 @@ final class PlaybackRemoteCommands {
 
     private let handler: @MainActor @Sendable (Action) -> Void
     private var targets: [(command: MPRemoteCommand, target: Any)] = []
-    private var orders: UUID?
 
     init(supportsNextTrack: Bool, handler: @escaping @MainActor @Sendable (Action) -> Void) {
         self.handler = handler
         configure(supportsNextTrack: supportsNextTrack)
-        orders = PlayerOrders.shared.take { order in Action(order).map(handler) }
     }
 
     private func configure(supportsNextTrack: Bool) {
@@ -103,7 +101,5 @@ final class PlaybackRemoteCommands {
             command.removeTarget(target)
         }
         targets.removeAll()
-        orders.map(PlayerOrders.shared.release)
-        orders = nil
     }
 }

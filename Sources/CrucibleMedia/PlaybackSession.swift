@@ -58,6 +58,7 @@ package final class PlaybackSession {
     /// The connected integrations following this playback (Trakt's scrobbler), told of each play, pause and the end.
     var watchers: [PlaybackWatching] = []
     var remoteCommands: PlaybackRemoteCommands?
+    var orders: UUID?
     var itemWatcher: PlayerItemWatcher?
     /// Lifts a quietly mixed title past full volume (Boost Quiet Sound).
     let soundLift = SoundLift()
@@ -150,7 +151,7 @@ package final class PlaybackSession {
     var fadeTask: Task<Void, Never>?
     /// Whether the player was playing when an audio interruption began, which is the only case its end may resume.
     var playingBeforeInterruption = false
-    let installsRemoteCommands: Bool
+    let listensTo: PlaybackControls
     var isChangingStreams = false
     /// The latest audio and subtitle the viewer asked for while a change was still resolving; the running change takes it up
     /// when it finishes, so no choice is lost.
@@ -209,12 +210,10 @@ package final class PlaybackSession {
     package var startedFrom: WarmDepth = .none
     package var askedAt: ContinuousClock.Instant?
 
-    /// `installsRemoteCommands` is false for a player whose system UI already owns the remote
-    /// commands (the tvOS player): a second set of handlers would double-toggle play and pause.
     package init(
         api: APIClient,
         request: PlaybackRequest,
-        installsRemoteCommands: Bool = true,
+        listensTo: PlaybackControls = .everything,
         resumeStore: PlaybackResumeStore = .shared
     ) {
         self.api = api
@@ -222,7 +221,7 @@ package final class PlaybackSession {
         serverID = ServerBootstrap.savedMachineIdentifier ?? "unknown"
         tracker = PlayheadTracker(server: serverID)
         self.request = request
-        self.installsRemoteCommands = installsRemoteCommands
+        self.listensTo = listensTo
         CellularWatch.start()
         selectedSubtitleId = request.selectedSubtitleId
         selectedAudioStreamId = request.selectedAudioStreamId
@@ -470,7 +469,8 @@ package final class PlaybackSession {
         )
         applyTitleRules()
         reporter?.credits = .init(closing: PlexMarker.closingCreditsStart(in: stream.markers), first: PlexMarker.firstCreditsStart(in: stream.markers))
-        if installsRemoteCommands { configureRemoteCommands() }
+        if listensTo == .everything { configureRemoteCommands() }
+        if listensTo != .nothing { takeOrders() }
         if !stream.isDirectPlay {
             liveness = TranscodeLiveness(confirmedAt: now())
             startPing(session: stream.sessionId)
@@ -511,6 +511,8 @@ package final class PlaybackSession {
         let finished = finalPosition.map { hasFinished(at: $0) } ?? false
         remoteCommands?.tearDown()
         remoteCommands = nil
+        orders.map(PlayerOrders.shared.release)
+        orders = nil
         cancelBackgroundWork()
         stopFollowingSubtitles()
         itemWatcher?.invalidate()

@@ -152,7 +152,7 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
     var jumpIndicator: TVPlayerJumpIndicator?
     var skipRun = SkipRun()
     /// The server's stills of the title, for a jump whose picture is late (`TVPlayerCoordinator+JumpPreview`).
-    var jumpStills: ServerScrubStills?
+    var jumpStills: (any ServerStills)?
     var jumpPreviewTask: Task<Void, Never>?
     var pictureFirst: TVPictureFirst?
     var subtitleWatch: SubtitleMakingWatch?
@@ -210,7 +210,7 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
     func startSession() {
         MidgarLog.notice("Play requested ratingKey=\(request.ratingKey) type=\(request.mediaType) resumeSecs=\(Int(request.resumePosition))", category: .playback)
         isAdvancing = false
-        let session = PlaybackWarmUp.shared.take(api: api, request: request) ?? PlaybackSession(api: api, request: request, installsRemoteCommands: false)
+        let session = PlaybackWarmUp.shared.take(api: api, request: request) ?? PlaybackSession(api: api, request: request, listensTo: .orders)
         session.askedAt = .now
         session.configureItem = { [weak self] item in self?.configure(item: item) }
         session.adoptSleepTimer(carriedSleepTimer)

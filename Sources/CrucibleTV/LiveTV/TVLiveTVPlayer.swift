@@ -65,6 +65,7 @@ final class TVLiveTVPlayer: NSObject, @preconcurrency AVPlayerViewControllerDele
             self?.refreshTransportBar()
         }
         playback.onFailure = { [weak self] message in self?.showFailure(message) }
+        playback.onStopped = { Self.endActive() }
         eyeComfortWatch = EyeComfortWatch { [weak self] in self?.refreshTransportBar() }
         refreshTransportBar()
         host.present(playerController, animated: TVMotion.animationsEnabled) { [weak self] in self?.playback.start() }

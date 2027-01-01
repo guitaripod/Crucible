@@ -30,6 +30,8 @@ package final class LiveTVPlayback {
     package var onReady: (() -> Void)?
     /// Called with a message when the channel could not be played.
     package var onFailure: ((String) -> Void)?
+    /// Called when another of the viewer's devices ended the channel.
+    package var onStopped: (() -> Void)?
 
     private var plan: LivePlaybackPlan?
     private var relay: LiveStreamRelay?
@@ -45,6 +47,7 @@ package final class LiveTVPlayback {
     private var clock = LiveChannelClock()
     private var pictureObservation: NSKeyValueObservation?
     private var commandTargets: [(MPRemoteCommand, Any)] = []
+    private var orders: UUID?
     private var stopped = false
     private var triedCopies: Set<String> = []
 
@@ -64,6 +67,7 @@ package final class LiveTVPlayback {
     package func start() {
         PlaybackAudio.shared.claim(for: self)
         installRemoteCommands()
+        orders = PlayerOrders.shared.take { [weak self] in self?.follow($0) }
         tune(channel)
     }
 
@@ -161,7 +165,7 @@ package final class LiveTVPlayback {
     private func openTitle(on channel: LiveChannel, following ended: LiveProgram?) async throws {
         guard let api else { throw LivePlayback.Failure.noServer }
         let join = try await LivePlayback.join(channel, following: ended, api: api)
-        let session = PlaybackSession(api: api, request: join.request, installsRemoteCommands: false)
+        let session = PlaybackSession(api: api, request: join.request, listensTo: .nothing)
         session.configureItem = { [weak self] item in
             guard let self else { return }
             item.externalMetadata = self.metadataItems()
@@ -306,6 +310,8 @@ package final class LiveTVPlayback {
         }
         plan = nil
         removeRemoteCommands()
+        orders.map(PlayerOrders.shared.release)
+        orders = nil
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
     }
 
@@ -356,9 +362,24 @@ package final class LiveTVPlayback {
         add(center.previousTrackCommand) { $0.zap(by: -1) }
         add(center.playCommand) { $0.player.play() }
         add(center.pauseCommand) { $0.player.pause() }
-        add(center.togglePlayPauseCommand) { playback in
-            if playback.player.timeControlStatus == .paused { playback.player.play() } else { playback.player.pause() }
+        add(center.togglePlayPauseCommand) { $0.togglePause() }
+    }
+
+    /// Does what another of the viewer's devices says; a channel is left and not moved in.
+    private func follow(_ order: PlayerOrder) {
+        switch order {
+        case .play: player.play()
+        case .pause: player.pause()
+        case .togglePause: togglePause()
+        case .next: zap(by: 1)
+        case .previous: zap(by: -1)
+        case .stop: onStopped?()
+        case .start, .seek: break
         }
+    }
+
+    private func togglePause() {
+        if player.timeControlStatus == .paused { player.play() } else { player.pause() }
     }
 
     private func removeRemoteCommands() {

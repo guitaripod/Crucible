@@ -51,7 +51,7 @@ package final class PlaybackWarmUp {
 
     /// The viewer may be about to play `request`. Asking again for the title already held costs nothing, and a stronger
     /// `intent` for it makes it ready further.
-    package func warm(api: APIClient, request: PlaybackRequest, intent: PlayIntent, installsRemoteCommands: Bool = true) {
+    package func warm(api: APIClient, request: PlaybackRequest, intent: PlayIntent, listensTo: PlaybackControls = .everything) {
         guard let key = WarmKey(request) else { return }
         let refusal = conditions.refusal
         if refusal != lastRefusal {
@@ -71,7 +71,7 @@ package final class PlaybackWarmUp {
             return
         }
         cool()
-        let session = PlaybackSession(api: api, request: request, installsRemoteCommands: installsRemoteCommands)
+        let session = PlaybackSession(api: api, request: request, listensTo: listensTo)
         held = Held(key: key, api: api, session: session, intent: intent, since: .now)
         MidgarLog.notice("Instant Start: resolving ratingKey=\(request.ratingKey) intent=\(intent)", category: .playback)
         work = Task { [weak self] in

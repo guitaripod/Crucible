@@ -44,6 +44,18 @@ final class ServerSignInTests: XCTestCase {
         secure.typeText(password + "\n")
     }
 
+    /// iOS offers to keep the password in its own sheet, which no picture of a test shows and which takes the next touch.
+    private func declineToSaveThePassword(_ app: XCUIApplication) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+        IOSTest.settle(2)
+    }
+
+    /// The guide begins at the last half hour, so what starts past two thirds of its width has not begun yet.
+    private func airingToCome(_ programs: XCUIElementQuery, in app: XCUIApplication) -> XCUIElement? {
+        let edge = app.frame.width * 0.68
+        return programs.allElementsBoundByIndex.first { $0.frame.minX > edge && $0.frame.minX < app.frame.width - 40 && $0.frame.maxY < app.frame.height * 0.85 }
+    }
+
     private func assertHome(_ app: XCUIApplication, _ name: String) {
         XCTAssertTrue(IOSTest.tab(app, "Home").waitForExistence(timeout: 90), "the app never opened after the sign-in")
         IOSTest.settle(4)
@@ -74,6 +86,48 @@ final class ServerSignInTests: XCTestCase {
         IOSTest.settle(4)
         IOSTest.capture("08-sent-from-another-device", in: self)
         try await other.stop()
+    }
+
+    /// The server's channels stand in the guide, one plays and closes from another device, and an airing to come is recorded.
+    func testTheTelevisionOfAJellyfinServerPlaysAndRecords() async throws {
+        let app = IOSTest.launch(extraEnvironment: ["CRUCIBLE_PHONE_MOCK": "", "CRUCIBLE_PRO": "lifetime"])
+        signIn(app)
+        assertHome(app, "05-home-of-jellyfin-alone")
+        let you = IOSTest.tab(app, "You")
+        if !you.isHittable { declineToSaveThePassword(app) }
+        you.tap()
+        let row = element(app, "you.liveTV")
+        XCTAssertTrue(row.waitForExistence(timeout: 20), "You offers Live TV")
+        row.tap()
+        let programs = app.descendants(matching: .any).matching(identifier: "livetv.program")
+        XCTAssertTrue(programs.element(boundBy: 2).waitForExistence(timeout: 40), "the server's airings never came")
+        IOSTest.settle(3)
+        IOSTest.capture("20-guide", in: self)
+        element(app, "livetv.info").tap()
+        let player = element(app, "livetv.player")
+        XCTAssertTrue(player.waitForExistence(timeout: 20), "the channel never opened")
+        IOSTest.settle(8)
+        IOSTest.capture("21-channel", in: self)
+        let other = try await AnotherDevice(signingInTo: address, password: password, controls: UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone")
+        try await other.stop()
+        XCTAssertTrue(IOSTest.wait(for: player, "exists == false", timeout: 20), "the channel went on after another device stopped it")
+        try XCTUnwrap(airingToCome(programs, in: app)).tap()
+        let record = app.buttons["Record"]
+        XCTAssertTrue(record.waitForExistence(timeout: 10), "an airing to come offers Record")
+        record.tap()
+        let episode = app.buttons["Record This Episode"]
+        XCTAssertTrue(episode.waitForExistence(timeout: 15), "the server's choices are offered")
+        IOSTest.capture("22-record-options", in: self)
+        episode.tap()
+        XCTAssertTrue(app.alerts["Recording scheduled"].waitForExistence(timeout: 15), "the recording is scheduled")
+        app.alerts.buttons.firstMatch.tap()
+        element(app, "livetv.actions").tap()
+        app.buttons["Recordings"].tap()
+        XCTAssertTrue(element(app, "livetv.recordings").waitForExistence(timeout: 15))
+        IOSTest.settle(2)
+        IOSTest.capture("23-recordings", in: self)
+        let scheduled = try await other.cancelRecordings()
+        XCTAssertEqual(scheduled, 1, "the server has the one recording that was asked for")
     }
 
     func testAJellyfinServerStandsBesideThePlexServer() {
