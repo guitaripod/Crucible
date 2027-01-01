@@ -22,7 +22,7 @@ extension PlaybackSession {
         if !stream.isDirectPlay { startPing(session: stream.sessionId) }
         guard case .seekExact(let position) = ResumeStrategy.make(
             resumePosition: request.resumePosition,
-            isDirectPlay: stream.isDirectPlay,
+            needsSeek: stream.needsSeek,
             isOffline: false
         ) else { return }
         preloadSeekPending = true

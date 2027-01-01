@@ -257,7 +257,7 @@ extension PlaybackSession {
         guard let player else { return }
         switch ResumeStrategy.make(
             resumePosition: request.resumePosition,
-            isDirectPlay: stream?.isDirectPlay ?? true,
+            needsSeek: stream?.needsSeek ?? true,
             isOffline: request.offline != nil
         ) {
         case .none:
@@ -276,7 +276,7 @@ extension PlaybackSession {
     func startPlayback(player: AVPlayer, stream: ResolvedStream, resumePosition: Double, autoplay: Bool) {
         switch ResumeStrategy.make(
             resumePosition: resumePosition,
-            isDirectPlay: stream.isDirectPlay,
+            needsSeek: stream.needsSeek,
             isOffline: request.offline != nil
         ) {
         case .none:

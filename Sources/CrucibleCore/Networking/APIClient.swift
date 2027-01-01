@@ -44,6 +44,8 @@ package enum APIError: Error, LocalizedError, Sendable {
 
 package actor APIClient {
     package nonisolated let token: String
+    /// The server beside the first one this client is for; nil for the first server, whose client asks for all of them.
+    private nonisolated let member: ServerMember?
     private var baseURLStorage: URL
     private let decoder: JSONDecoder
 
@@ -73,8 +75,13 @@ package actor APIClient {
     package var addresses: ServerAddressBook { ServerAddressBook(baseURL: baseURL, token: token) }
 
     package init(baseURL: URL, token: String) {
+        self.init(baseURL: baseURL, token: token, member: nil)
+    }
+
+    init(baseURL: URL, token: String, member: ServerMember?) {
         self.baseURLStorage = baseURL
         self.token = token
+        self.member = member
         self.decoder = JSONDecoder()
     }
 
@@ -131,7 +138,14 @@ package actor APIClient {
     }
 
     private func requestRaw(_ endpoint: PlexEndpoint) async throws -> (Data, HTTPURLResponse) {
-        try await requestRaw { [token] in try endpoint.urlRequest(baseURL: $0, token: token) }
+        guard member == nil, !endpoint.isPlexTV, let fleet = ServerFleet.current else { return try await ownAnswer(endpoint) }
+        return try await fleet.answer(endpoint) { try await self.ownAnswer($0) }
+    }
+
+    /// What this client's own server answers.
+    private func ownAnswer(_ endpoint: PlexEndpoint) async throws -> (Data, HTTPURLResponse) {
+        if member == nil, let first = ServerFleet.current?.first, !endpoint.isPlexTV { return try await first.ask(ServerQuestion(endpoint)) }
+        return try await requestRaw { [token] in try endpoint.urlRequest(baseURL: $0, token: token) }
     }
 
     /// Sends what `build` makes of the server's address, again at another of its addresses when this one stopped answering.
@@ -142,7 +156,7 @@ package actor APIClient {
         do {
             return try await Self.performWithRetry { try await Self.send(urlRequest) }
         } catch {
-            guard Self.isTransportFailure(error), Self.canAttemptFailover else { throw error }
+            guard Self.isTransportFailure(error), canAttemptFailover else { throw error }
             followMovedRoute()
             if baseURLStorage != used {
                 let moved = try build(baseURLStorage)
@@ -187,7 +201,10 @@ package actor APIClient {
     /// Asks once, at the route in use, and not again when that fails: for what a stream about to start does better without than
     /// wait for.
     package func requestOnce(_ endpoint: PlexEndpoint) async throws {
-        let (data, response) = try await Self.send(try endpoint.urlRequest(baseURL: baseURL, token: token))
+        let once: @Sendable (PlexEndpoint) async throws -> (Data, HTTPURLResponse) = { [token] in
+            try await Self.send(try $0.urlRequest(baseURL: await self.baseURL, token: token))
+        }
+        let (data, response) = if member == nil, let fleet = ServerFleet.current { try await fleet.answer(endpoint, first: once) } else { try await once(endpoint) }
         try Self.validateStatus(response.statusCode, data: data)
     }
 
@@ -274,7 +291,7 @@ package actor APIClient {
         try validateStatus(httpResponse.statusCode, data: data)
     }
 
-    private static func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+    static func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         do {
             let (data, response) = try await HTTPSession.current.data(for: request)
             guard let httpResponse = response as? HTTPURLResponse else {
@@ -286,7 +303,7 @@ package actor APIClient {
         }
     }
 
-    private static func isTransportFailure(_ error: Error) -> Bool {
+    static func isTransportFailure(_ error: Error) -> Bool {
         switch error {
         case APIError.timedOut:
             return true
@@ -297,8 +314,9 @@ package actor APIClient {
         }
     }
 
-    private static var canAttemptFailover: Bool {
-        ServerBootstrap.isAuthenticated && ServerBootstrap.machineIdentifier != nil
+    private var canAttemptFailover: Bool {
+        if let member { return member.addresses.count > 1 }
+        return ServerBootstrap.isAuthenticated && ServerBootstrap.machineIdentifier != nil
     }
     private static let transportURLErrorCodes: Set<URLError.Code> = transientURLErrorCodes.union([.secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasBadDate, .serverCertificateHasUnknownRoot, .serverCertificateNotYetValid])
 
@@ -310,6 +328,7 @@ package actor APIClient {
         _ replay: @Sendable (URL) async throws -> (Data, HTTPURLResponse)
     ) async throws -> (Data, HTTPURLResponse) {
         MidgarLog.error("Transport failure on \(self.baseURLStorage.absoluteString); attempting failover", category: .networking)
+        if let member { return try await failover(of: member, replay) }
         let candidates = await Self.discoverCandidates(token: ServerBootstrap.plexTVToken ?? token, pinned: baseURL).filter { $0 != baseURL }
         var reachable = await ServerConnectionResolver.firstReachable(candidates, token: token)
         if reachable == nil, let connection = ServerBootstrap.connection() {
@@ -325,6 +344,19 @@ package actor APIClient {
         ServerBootstrap.repin(uri: candidate)
         Self.move(to: candidate, replacing: Set(candidates + [baseURLStorage]))
         followMovedRoute()
+        return try await Self.performWithRetry { try await replay(candidate) }
+    }
+
+    /// Another server's way in is one of those it was added with; nobody else knows of more.
+    private func failover(
+        of member: ServerMember, _ replay: @Sendable (URL) async throws -> (Data, HTTPURLResponse)
+    ) async throws -> (Data, HTTPURLResponse) {
+        guard let candidate = await ServerConnectionResolver.firstReachable(member.addresses.filter { $0 != baseURLStorage }, token: token) else {
+            throw APIError.serverUnavailable
+        }
+        baseURLStorage = candidate
+        ServerRoster().prefer(candidate, for: member.seat)
+        ServerFleet.current?.moved(member.seat, to: ServerAddressBook(baseURL: candidate, token: token))
         return try await Self.performWithRetry { try await replay(candidate) }
     }
 
@@ -369,7 +401,7 @@ package actor APIClient {
     private static let baseBackoff: TimeInterval = 0.5
     private static let maxBackoff: TimeInterval = 4
 
-    private static func performWithRetry(
+    static func performWithRetry(
         _ operation: () async throws -> (Data, HTTPURLResponse)
     ) async throws -> (Data, HTTPURLResponse) {
         var attempt = 0
@@ -420,5 +452,14 @@ package actor APIClient {
         let jitter = Double.random(in: 0...(capped / 2))
         let delay = capped + jitter
         try await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+    }
+}
+
+extension APIClient: FleetServer {
+    func ask(_ question: ServerQuestion) async throws -> (Data, HTTPURLResponse) {
+        try await requestRaw { [token] base in
+            guard let request = question.request(to: ServerAddressBook(baseURL: base, token: token)) else { throw APIError.invalidURL }
+            return request
+        }
     }
 }

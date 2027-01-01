@@ -122,7 +122,7 @@ extension PlaybackSession {
         rememberLanguagesForShow()
         forgetSeeks()
         let start = ResumeStrategy.streamStart(resumePosition: position, isDirectPlay: resolved.isDirectPlay)
-        tracker.beginStream(start: start, isTranscode: !resolved.isDirectPlay)
+        tracker.beginStream(start: start, isTranscode: !resolved.isDirectPlay, clock: resolved.clock)
         lastPlayhead = resolved.isDirectPlay ? position : start - streamOffset
         tracker.moved(to: resolved.isDirectPlay ? position : start)
         isRestarting = false

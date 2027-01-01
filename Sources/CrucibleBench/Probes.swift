@@ -379,16 +379,16 @@ enum Probes {
 
     /// A transcode resumes through its offset and is never seeked again; a direct-play file seeks.
     private static let resumeStrategy = Probe(id: "resume.strategy", group: .resume, title: "a transcode resumes through its offset, a file seeks") {
-        if ResumeStrategy.make(resumePosition: 600, isDirectPlay: false, isOffline: false) != .none {
+        if ResumeStrategy.make(resumePosition: 600, needsSeek: false, isOffline: false) != .none {
             return "a transcode would seek"
         }
         if ResumeStrategy.streamStart(resumePosition: 600.7, isDirectPlay: false) != 600 {
             return "the transcode offset is not the whole second"
         }
-        if ResumeStrategy.make(resumePosition: 600, isDirectPlay: true, isOffline: false) != .seekExact(600) {
+        if ResumeStrategy.make(resumePosition: 600, needsSeek: true, isOffline: false) != .seekExact(600) {
             return "a direct-play file would not seek"
         }
-        if ResumeStrategy.make(resumePosition: 600, isDirectPlay: true, isOffline: true) != .seekWhenReady(600) {
+        if ResumeStrategy.make(resumePosition: 600, needsSeek: true, isOffline: true) != .seekWhenReady(600) {
             return "an offline item would not wait for its item"
         }
         return nil

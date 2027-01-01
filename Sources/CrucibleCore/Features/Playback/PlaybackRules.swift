@@ -103,10 +103,10 @@ package enum ResumeStrategy: Equatable, Sendable {
     /// decoding on to the exact second would only make the viewer wait.
     package static let channelToleranceBefore = 12.0
 
-    package static func make(resumePosition: Double, isDirectPlay: Bool, isOffline: Bool) -> ResumeStrategy {
+    package static func make(resumePosition: Double, needsSeek: Bool, isOffline: Bool) -> ResumeStrategy {
         guard resumePosition > 0 else { return .none }
         if isOffline { return .seekWhenReady(resumePosition) }
-        return isDirectPlay ? .seekExact(resumePosition) : .none
+        return needsSeek ? .seekExact(resumePosition) : .none
     }
 
     /// Where on the item's timeline the stream begins: the URL offset of a transcode, zero for a file.

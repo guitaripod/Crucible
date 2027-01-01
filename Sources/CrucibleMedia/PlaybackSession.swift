@@ -425,7 +425,7 @@ package final class PlaybackSession {
     package func begin(autoplay: Bool = true) -> AVPlayer? {
         guard let stream, player == nil, !isStopped else { return nil }
         let start = ResumeStrategy.streamStart(resumePosition: request.resumePosition, isDirectPlay: stream.isDirectPlay)
-        tracker.beginStream(start: start, isTranscode: !stream.isDirectPlay)
+        tracker.beginStream(start: start, isTranscode: !stream.isDirectPlay, clock: stream.clock)
         tracker.moved(to: request.resumePosition)
         if !stream.isDirectPlay { lastPlayhead = start - streamOffset }
         PlaybackAudio.shared.claim(for: self)

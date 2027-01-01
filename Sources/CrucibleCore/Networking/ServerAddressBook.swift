@@ -8,19 +8,43 @@ import FoundationNetworking
 /// What the app asks of a server goes through `APIClient`. What the system player, an image loader, a background download or
 /// the Top Shelf fetches by itself needs a URL instead, and every such URL is made here: a server of another kind is another
 /// book, and nothing else has to know where it keeps things.
+///
+/// The first server's book also finds what another server keeps: a path with that server's seat in it is looked up in that
+/// server's own book.
 package struct ServerAddressBook: Sendable, Hashable {
+    package let kind: ServerKind
     package let baseURL: URL
     package let token: String
 
-    package init(baseURL: URL, token: String) {
+    package init(kind: ServerKind = .plex, baseURL: URL, token: String) {
+        self.kind = kind
         self.baseURL = baseURL
         self.token = token
     }
+
+    /// The book `path` is in, and the path as that book has it; nil when its server left.
+    private func entry(_ path: String) -> (book: ServerAddressBook, path: String)? {
+        let seat = ServerSeat.of(path)
+        guard seat != .first else { return (self, path) }
+        return ServerFleet.current?.book(of: seat).map { ($0, ServerSeat.bare(path)) }
+    }
+
+    /// Whether what `id` names is on a Plex server.
+    package func isPlex(_ id: String) -> Bool { entry(id)?.book.kind == .plex }
 
     /// The server's picture at `path`, drawn to fill `width` by `height`. `keepsClear` asks for one whose see-through parts
     /// stay so, at the size it fits. `carriesToken` is for a reader that cannot send `headers`; every other picture's URL
     /// says nothing secret, since it ends up in caches and logs.
     package func picture(_ path: String, width: Int, height: Int, keepsClear: Bool = false, carriesToken: Bool = false) -> URL? {
+        guard let (book, path) = entry(path) else { return nil }
+        switch book.kind {
+        case .plex: return book.plexPicture(path, width, height, keepsClear: keepsClear, carriesToken: carriesToken)
+        case .jellyfin, .emby:
+            return JellyfinFiles.picture(path, width: width, height: height).flatMap { URL(string: book.root + $0 + (carriesToken ? "&ApiKey=\(book.token)" : "")) }
+        }
+    }
+
+    private func plexPicture(_ path: String, _ width: Int, _ height: Int, keepsClear: Bool, carriesToken: Bool) -> URL? {
         guard var components = URLComponents(string: root + "/photo/:/transcode") else { return nil }
         components.queryItems = [
             URLQueryItem(name: "url", value: path),
@@ -33,24 +57,33 @@ package struct ServerAddressBook: Sendable, Hashable {
 
     /// The file at `key` as it lies on the server, for `device` to play.
     package func file(_ key: String, for device: Device = .current) -> URL? {
-        URL(string: root + key + (key.contains("?") ? "&" : "?") + Self.query(identity(of: device)))
+        guard let (book, key) = entry(key) else { return nil }
+        guard book.kind == .plex else { return JellyfinFiles.part(key).flatMap { URL(string: book.root + $0 + "&ApiKey=\(book.token)") } }
+        return URL(string: book.root + key + (key.contains("?") ? "&" : "?") + Self.query(book.identity(of: device)))
     }
 
     /// The playlist of `order`, which the server packs or converts as it is played.
     package func stream(_ order: StreamOrder) -> URL? {
-        URL(string: root + "/video/:/transcode/universal/start.m3u8?" + Self.query(order.fields + identity(of: order.device)))
+        guard let (book, path) = entry(order.path) else { return nil }
+        var order = order
+        order.path = path
+        order.session = ServerSeat.bare(order.session)
+        guard book.kind == .plex else { return URL(string: book.root + JellyfinFiles.stream(order) + "&ApiKey=\(book.token)") }
+        return URL(string: book.root + "/video/:/transcode/universal/start.m3u8?" + Self.query(order.fields + book.identity(of: order.device)))
     }
 
     /// What lies at `path` on the server, asked with everything that proves who asks.
     package func request(_ path: String) -> URLRequest? {
-        guard let url = URL(string: root + path) else { return nil }
+        guard let (book, path) = entry(path), let url = URL(string: book.root + path) else { return nil }
         var request = URLRequest(url: url)
-        for (key, value) in headers { request.setValue(value, forHTTPHeaderField: key) }
+        for (key, value) in book.headers { request.setValue(value, forHTTPHeaderField: key) }
         return request
     }
 
     /// What proves who asks, for a reader that sends headers.
-    package var headers: [String: String] { PlexHeaders.allHeaders(token: token) }
+    package var headers: [String: String] {
+        kind == .plex ? PlexHeaders.allHeaders(token: token) : ["Authorization": JellyfinServer.authorization(token: token, deviceID: PlexHeaders.clientIdentifier)]
+    }
 
     private var root: String { baseURL.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")) }
 
@@ -107,6 +140,9 @@ package struct StreamOrder: Sendable, Hashable {
     /// What becomes of the subtitles: Plex's word for it, or nil where there are none.
     package var subtitles: String?
     package var subtitleSize: Int?
+    /// The sound and the subtitle by their numbers, for a server that keeps no choice of its own; Plex reads them off the part.
+    package var audioStream: Int?
+    package var subtitleStream: Int?
     /// What the device takes as it is, in the words of `StreamProfile`.
     package var profile: String?
     /// The most the stream may take, in kbps; nil keeps the title's own quality.

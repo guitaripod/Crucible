@@ -47,6 +47,14 @@ package struct ResolvedStream: Sendable {
     /// Which of the title's versions plays, for a title the server keeps in more than one file.
     package let mediaIndex: Int
 
+    /// Whether the player starts where the stream was asked from by itself, as a Plex server's playlist makes it. Another server's
+    /// playlist is the whole title, which plays from its beginning unless the player is sent on.
+    package let opensWhereAsked: Bool
+    /// Whether the player has to be sent to the place to start from.
+    package var needsSeek: Bool { isDirectPlay || !opensWhereAsked }
+    /// How the player's clock reads on this stream, when that is known before it plays.
+    package var clock: TranscodeClock? { opensWhereAsked ? nil : .itemTimeline }
+
     /// Whether the server encodes the picture for this stream, rather than sending the file's own or only repackaging it. Counts as
     /// so when the server did not say.
     package var isEncoded: Bool { !isDirectPlay && decision?.videoDecision != "copy" }
@@ -65,8 +73,10 @@ package struct ResolvedStream: Sendable {
         chosenAudioStreamId: Int? = nil,
         segments: [SkipMarker]? = nil,
         subtitleDelivery: SubtitleDelivery = .none,
-        mediaIndex: Int = 0
+        mediaIndex: Int = 0,
+        opensWhereAsked: Bool = true
     ) {
+        self.opensWhereAsked = opensWhereAsked
         self.mediaIndex = mediaIndex
         self.segments = segments ?? markers.compactMap(SkipMarker.init)
         self.subtitleDelivery = subtitleDelivery
@@ -90,7 +100,8 @@ package struct ResolvedStream: Sendable {
             media: media, decision: decision, chapters: chapters, chosenSubtitleId: chosenSubtitleId, chosenAudioStreamId: chosenAudioStreamId,
             segments: segments,
             subtitleDelivery: subtitleDelivery,
-            mediaIndex: mediaIndex
+            mediaIndex: mediaIndex,
+            opensWhereAsked: opensWhereAsked
         )
     }
 }
@@ -170,7 +181,7 @@ package enum StreamResolver {
         }
         let media = versions[mediaIndex]
 
-        let sessionId = UUID().uuidString
+        let sessionId = ServerSeat.of(ratingKey).marked(id: UUID().uuidString)
         let book = await api.addresses
         let token = api.token
 
@@ -242,6 +253,8 @@ package enum StreamResolver {
             session: sessionId,
             startSecs: startSecs,
             subtitlesMode: delivery.transcodeParameter,
+            audioStream: selectedAudioStreamId ?? defaultAudioId,
+            subtitleStream: selectedSubtitleId,
             capabilities: capabilities
         ) else {
             throw StreamResolverError.noConnectionURL
@@ -271,7 +284,8 @@ package enum StreamResolver {
             chosenAudioStreamId: selectedAudioStreamId,
             segments: segments,
             subtitleDelivery: delivery,
-            mediaIndex: mediaIndex
+            mediaIndex: mediaIndex,
+            opensWhereAsked: book.isPlex(ratingKey)
         )
     }
 
@@ -342,18 +356,19 @@ package enum StreamResolver {
     package static func transcodeRestartURL(
         api: APIClient,
         ratingKey: String,
-        mediaIndex: Int = 0,
         offsetSecs: Double,
         sessionId: String,
-        subtitleDelivery: SubtitleDelivery
+        stream: ResolvedStream
     ) async -> URL? {
         transcodeURL(
             from: await api.addresses,
             ratingKey: ratingKey,
-            mediaIndex: mediaIndex,
+            mediaIndex: stream.mediaIndex,
             session: sessionId,
             startSecs: offsetSecs,
-            subtitlesMode: subtitleDelivery.transcodeParameter
+            subtitlesMode: stream.subtitleDelivery.transcodeParameter,
+            audioStream: stream.chosenAudioStreamId,
+            subtitleStream: stream.chosenSubtitleId
         )
     }
 
@@ -398,12 +413,16 @@ package enum StreamResolver {
         session: String,
         startSecs: Double?,
         subtitlesMode: String,
+        audioStream: Int? = nil,
+        subtitleStream: Int? = nil,
         capabilities: PlaybackCapabilities = .current
     ) -> URL? {
         var order = StreamOrder(title: ratingKey, session: session)
         order.mediaIndex = mediaIndex
         order.start = startSecs
         order.subtitles = subtitlesMode
+        order.audioStream = audioStream
+        order.subtitleStream = subtitleStream
         order.subtitleSize = Preferences.subtitleSize.rawValue
         order.profile = StreamProfile.extra(for: capabilities)
         order.maxBitrate = QualityPolicy.current(for: book.baseURL).ceiling

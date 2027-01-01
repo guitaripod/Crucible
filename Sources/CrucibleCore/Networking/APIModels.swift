@@ -82,10 +82,9 @@ package struct PlexHistoryEntry: Decodable, Sendable {
     /// The rating key a metadata path names (`/library/metadata/3052` is 3052): play history gives an episode's series only
     /// as `grandparentKey`, without `grandparentRatingKey`.
     static func ratingKey(fromKey key: String?) -> String? {
-        guard let key, key.hasPrefix("/library/metadata/") else { return nil }
-        let rest = key.dropFirst("/library/metadata/".count)
-        let id = rest.prefix { $0 != "/" }
-        return id.isEmpty ? nil : String(id)
+        guard let key, case let bare = ServerSeat.bare(key), bare.hasPrefix("/library/metadata/") else { return nil }
+        let id = bare.dropFirst("/library/metadata/".count).prefix { $0 != "/" }
+        return id.isEmpty ? nil : ServerSeat.of(key).marked(id: String(id))
     }
 }
 

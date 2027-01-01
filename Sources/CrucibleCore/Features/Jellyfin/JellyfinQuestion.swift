@@ -79,8 +79,13 @@ package struct JellyfinServer: Sendable {
         return data
     }
 
-    package var authorization: String {
-        "MediaBrowser Client=\"Crucible\", Device=\"Crucible\", DeviceId=\"\(deviceID)\", Version=\"3.0\", Token=\"\(token)\""
+    package var authorization: String { Self.authorization(token: token, deviceID: deviceID) }
+
+    /// Who asks, as Jellyfin wants it said; without a token before there is one.
+    static func authorization(token: String?, deviceID: String) -> String {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "3.0"
+        return "MediaBrowser Client=\"Crucible\", Device=\"\(AppPlatform.plexName)\", DeviceId=\"\(deviceID)\", Version=\"\(version)\""
+            + (token.map { ", Token=\"\($0)\"" } ?? "")
     }
 
     static func url(_ base: URL, _ path: String, _ query: [String: String]) -> URL? {

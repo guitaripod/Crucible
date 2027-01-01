@@ -251,7 +251,7 @@ extension PlaybackSession {
             }
             stream = resolved
             forgetSeeks()
-            tracker.beginStream(start: start, isTranscode: true)
+            tracker.beginStream(start: start, isTranscode: true, clock: resolved.clock)
             lastPlayhead = start - streamOffset
             tracker.moved(to: start)
             liveness = TranscodeLiveness(confirmedAt: now())
@@ -261,7 +261,7 @@ extension PlaybackSession {
             configureItem?(item)
             player.replaceCurrentItem(with: item)
             watchCurrentItem()
-            player.play()
+            startPlayback(player: player, stream: resolved, resumePosition: start, autoplay: true)
             MidgarLog.notice("Transcode fallback playing ratingKey=\(request.ratingKey)", category: .playback)
         } catch {
             guard !isStopped else { return }
@@ -323,19 +323,16 @@ extension PlaybackSession {
         isRestarting = true
         restartResumesPlayback = resumesPlayback
         let previous = stream.sessionId
-        let sessionId = freshSession ? UUID().uuidString : previous
-        let subtitleDelivery = stream.subtitleDelivery
-        let mediaIndex = stream.mediaIndex
+        let sessionId = freshSession ? ServerSeat.of(request.ratingKey).marked(id: UUID().uuidString) : previous
         Task { [weak self] in
             guard let self else { return }
             await selectionUpdateTask?.value
             let url = await StreamResolver.transcodeRestartURL(
                 api: api,
                 ratingKey: request.ratingKey,
-                mediaIndex: mediaIndex,
                 offsetSecs: start,
                 sessionId: sessionId,
-                subtitleDelivery: subtitleDelivery
+                stream: stream
             )
             guard let url, !isStopped, let current = self.stream, current.sessionId == previous else {
                 isRestarting = false
@@ -380,7 +377,7 @@ extension PlaybackSession {
             afterAbsence: freshSession
         )
         clockShownBeforeRebuild = nil
-        tracker.beginStream(start: target, isTranscode: true)
+        tracker.beginStream(start: target, isTranscode: true, clock: stream?.clock)
         lastPlayhead = target - streamOffset
         tracker.moved(to: target)
         if pendingRestart == nil { finishRecovery() }
@@ -416,7 +413,7 @@ extension PlaybackSession {
                 Task { await carry.apply(to: item) }
             }
             if pendingRestart == nil, let target = restartTarget, let landed = absolutePosition,
-               let exact = StreamPosition.landingCorrection(target: target, landed: landed), let player {
+               let exact = stream?.opensWhereAsked == false ? target : StreamPosition.landingCorrection(target: target, landed: landed), let player {
                 let plays = restartResumesPlayback
                 MidgarLog.notice("Transcode rebuild ratingKey=\(request.ratingKey) opened at \(landed), seeking on to \(exact)", category: .playback)
                 go(to: exact, plays: plays, in: player)

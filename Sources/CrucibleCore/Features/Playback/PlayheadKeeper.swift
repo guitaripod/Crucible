@@ -169,7 +169,8 @@ package final class PlayheadTracker: Sendable {
 
     /// A new stream is on the player. A file's clock is the item's own. A transcode asked to start at `start` is read the
     /// way this server's transcodes were last seen to read, until its first reading on a ready item says otherwise.
-    package func beginStream(start: Double, isTranscode: Bool) {
+    /// A server whose clock is known beforehand (`clock`) is not read for it.
+    package func beginStream(start: Double, isTranscode: Bool, clock: TranscodeClock? = nil) {
         state.withLock { state in
             guard isTranscode else {
                 state.streamStart = 0
@@ -177,9 +178,10 @@ package final class PlayheadTracker: Sendable {
                 state.pendingStart = nil
                 return
             }
+            if let clock { state.clock = clock }
             state.streamStart = start
             state.streamOffset = state.clock.offset(start: start)
-            state.pendingStart = start >= TranscodeClock.decisiveStart ? start : nil
+            state.pendingStart = clock == nil && start >= TranscodeClock.decisiveStart ? start : nil
         }
     }
 

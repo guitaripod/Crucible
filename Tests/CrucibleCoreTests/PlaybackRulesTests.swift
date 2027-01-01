@@ -51,23 +51,23 @@ struct PlaybackRulesTests {
     }
 
     @Test func aTranscodeResumesThroughItsUrlAndIsNeverSeeked() {
-        #expect(ResumeStrategy.make(resumePosition: 600, isDirectPlay: false, isOffline: false) == .none)
+        #expect(ResumeStrategy.make(resumePosition: 600, needsSeek: false, isOffline: false) == .none)
         #expect(ResumeStrategy.streamStart(resumePosition: 600, isDirectPlay: false) == 600)
     }
 
     @Test func aDirectPlayFileSeeksExactlyAndHasNoStreamOffset() {
-        #expect(ResumeStrategy.make(resumePosition: 600, isDirectPlay: true, isOffline: false) == .seekExact(600))
+        #expect(ResumeStrategy.make(resumePosition: 600, needsSeek: true, isOffline: false) == .seekExact(600))
         #expect(ResumeStrategy.streamStart(resumePosition: 600, isDirectPlay: true) == 0)
     }
 
     @Test func aDownloadSeeksOnceItIsReady() {
-        #expect(ResumeStrategy.make(resumePosition: 600, isDirectPlay: true, isOffline: true) == .seekWhenReady(600))
+        #expect(ResumeStrategy.make(resumePosition: 600, needsSeek: true, isOffline: true) == .seekWhenReady(600))
     }
 
     @Test func noStoredPositionMeansNoSeekAtAll() {
-        #expect(ResumeStrategy.make(resumePosition: 0, isDirectPlay: true, isOffline: false) == .none)
-        #expect(ResumeStrategy.make(resumePosition: 0, isDirectPlay: true, isOffline: true) == .none)
-        #expect(ResumeStrategy.make(resumePosition: 0, isDirectPlay: false, isOffline: false) == .none)
+        #expect(ResumeStrategy.make(resumePosition: 0, needsSeek: true, isOffline: false) == .none)
+        #expect(ResumeStrategy.make(resumePosition: 0, needsSeek: true, isOffline: true) == .none)
+        #expect(ResumeStrategy.make(resumePosition: 0, needsSeek: false, isOffline: false) == .none)
     }
 
     @Test func positionsAddTheStreamOffsetAndRejectUnusableClocks() {

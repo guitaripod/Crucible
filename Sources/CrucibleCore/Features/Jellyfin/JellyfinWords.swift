@@ -123,4 +123,27 @@ package enum JellyfinFiles {
         query.append("quality=90")
         return "/Items/\(id)/Images/\(kind)?" + query.joined(separator: "&")
     }
+
+    /// The file of a part (`/library/parts/<title>/<version>/<name>.<container>`) as it lies on the server.
+    static func part(_ key: String) -> String? {
+        let parts = key.split(separator: "?").first.map { $0.split(separator: "/").map(String.init) } ?? []
+        guard parts.count == 5, parts[0] == "library", parts[1] == "parts" else { return nil }
+        return "/Videos/\(parts[2])/stream.\(parts[4].split(separator: ".").last ?? "mkv")?static=true&mediaSourceId=\(parts[3])"
+    }
+
+    /// The converted stream of a title. Its playlist runs the title's whole length whatever the start.
+    static func stream(_ order: StreamOrder) -> String {
+        let id = order.path.split(separator: "/").last.map(String.init) ?? ""
+        var fields = [
+            "mediaSourceId": id, "deviceId": order.device.identifier, "playSessionId": order.session, "videoCodec": "h264,hevc", "audioCodec": "aac,ac3,eac3",
+            "segmentContainer": "mp4", "minSegments": "1", "breakOnNonKeyFrames": "true", "transcodingMaxAudioChannels": "6",
+        ]
+        if let kilobits = order.maxBitrate { fields["videoBitRate"] = String(kilobits * 1000) }
+        fields["audioStreamIndex"] = order.audioStream.flatMap(JellyfinNumber.trackIndex).map(String.init)
+        if let subtitle = order.subtitleStream.flatMap(JellyfinNumber.trackIndex) {
+            fields["subtitleStreamIndex"] = String(subtitle)
+            fields["subtitleMethod"] = order.subtitles == "burn" ? "Encode" : "Hls"
+        }
+        return "/Videos/\(id)/master.m3u8?" + fields.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: "&")
+    }
 }
