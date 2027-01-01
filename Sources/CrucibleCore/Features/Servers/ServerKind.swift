@@ -13,6 +13,11 @@ package enum ServerKind: String, Codable, Sendable, CaseIterable {
         }
     }
 
+    /// The server program itself, as its owner knows it.
+    package var software: String {
+        self == .plex ? String(localized: "Plex Media Server", comment: "Server dashboard row showing the server version") : name
+    }
+
     /// Where a server listens unless its owner chose otherwise.
     package var port: Int { self == .plex ? ConnectionRoute.defaultPort : 8096 }
 

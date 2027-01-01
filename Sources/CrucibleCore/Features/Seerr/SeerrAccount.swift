@@ -216,7 +216,6 @@ package final class SeerrAccount {
         await refreshUser()
     }
 
-    /// Asks Seerr who the viewer is, which also renews a session that ran out.
     /// Asks Seerr who the viewer is, which also renews a session that ran out. Only the user is written back, onto the
     /// connection as it is once Seerr answered, and only for the viewer who asked.
     package func refreshUser() async {

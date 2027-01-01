@@ -158,7 +158,7 @@ package final class ServerConnectionModel {
     }
 
     package var card: Card {
-        var subtitle = environment.connection().map { $0.kind == .plex ? "Plex Media Server" : $0.kind.name } ?? "Plex Media Server"
+        var subtitle = (environment.connection()?.kind ?? .plex).software
         if let version { subtitle += " \(version)" }
         if let isOwned { subtitle += isOwned ? String(localized: " · Owned by you") : String(localized: " · Shared with you") }
 

@@ -108,7 +108,7 @@ final class TVServerDashboardViewController: TVSettingsScaffold {
                 )
             }
         }
-        rows.append(TVRowItem(id: Self.versionID, title: String(localized: "Plex Media Server", comment: "Server dashboard row showing the server version"), value: version, symbol: "server.rack", isStatic: true))
+        rows.append(TVRowItem(id: Self.versionID, title: PlexServerCopy.title, value: version, symbol: "server.rack", isStatic: true))
         if let release {
             rows.append(TVRowItem(id: Self.updateID, title: String(localized: "Update Available", comment: "Server dashboard row when a server update is waiting"), value: release.version, symbol: "arrow.down.app", accessory: .chevron))
         }

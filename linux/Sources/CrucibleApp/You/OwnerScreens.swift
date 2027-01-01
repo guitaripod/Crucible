@@ -162,7 +162,7 @@ final class ServerDashboardScreen: SettingsScaffold {
                         value: activity.progress.map { "\($0)%" }, symbol: "gearshape.2", isStatic: activity.cancellable != true)
             }
         }
-        items.append(RowItem(id: RowID.version, title: String(localized: "Plex Media Server", comment: "Server dashboard row showing the server version"),
+        items.append(RowItem(id: RowID.version, title: PlexServerCopy.title,
                              value: version, symbol: "server.rack", isStatic: true))
         if let release {
             items.append(RowItem(id: RowID.update, title: String(localized: "Update Available", comment: "Server dashboard row when a server update is waiting"),

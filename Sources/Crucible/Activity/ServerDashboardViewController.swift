@@ -129,7 +129,7 @@ final class ServerDashboardViewController: UICollectionViewController {
                 content.text = String(localized: "Nothing running", comment: "Server dashboard: the server has no background tasks")
                 content.textProperties.color = Theme.Color.labelSecondary
             case .version:
-                content.text = String(localized: "Plex Media Server", comment: "Server dashboard row showing the server version")
+                content.text = PlexServerCopy.title
                 content.secondaryText = version
                 content.image = UIImage(systemName: "server.rack")
             case .update:
