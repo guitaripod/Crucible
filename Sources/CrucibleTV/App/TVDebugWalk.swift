@@ -16,7 +16,8 @@ import UIKit
 /// `clicks=back|forward*<count>@<seconds apart>` clicks a side that many times and logs where the playhead stood once the picture
 /// ran on, where the clicks should have put it, and how long after the last one that was. `subtitle=<stream id>|off` picks a
 /// subtitle, which the server remembers for the title, and `makesubtitles` asks Crucible Server for them as the menu does
-/// (`CRUCIBLE_SUBTITLES` stages the server). `artwork=<rating key>` opens Change Artwork for that title, `artworkplace=<n>` shows
+/// (`CRUCIBLE_SUBTITLES` stages the server). `track=<n>|off` picks the title's nth subtitle, `sound=<n>` its nth sound track and
+/// `seek=<seconds>` goes to that moment. `artwork=<rating key>` opens Change Artwork for that title, `artworkplace=<n>` shows
 /// its nth place and `artworkpicture=<n>` opens the nth picture there. A step that cannot run where the walk stands says so in the log.
 @MainActor
 enum TVDebugWalk {
@@ -95,6 +96,14 @@ enum TVDebugWalk {
             return Int(argument).flatMap { artwork(on: tabBar)?.debugShow(place: $0) } ?? false
         case "artworkpicture":
             return Int(argument).flatMap { artwork(on: tabBar)?.debugOpen($0) } ?? false
+        case "seek":
+            guard let session = TVPlayerCoordinator.current?.session, let place = Double(argument) else { return false }
+            session.seek(toAbsolute: place)
+            return true
+        case "track":
+            return TVPlayerCoordinator.current?.session?.debugChoose("subtitle", Int(argument)) ?? false
+        case "sound":
+            return TVPlayerCoordinator.current?.session?.debugChoose("sound", Int(argument)) ?? false
         case "clicks":
             return click(argument)
         case "subtitle":

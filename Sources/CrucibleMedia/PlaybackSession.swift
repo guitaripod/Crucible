@@ -315,6 +315,18 @@ package final class PlaybackSession {
     package func debugAdvanceClock(by duration: Duration) {
         debugClockShift += duration
     }
+
+    /// Picks the `number`th subtitle or sound track of the title as the player's menu does, for a debug walk; no number turns the subtitle off.
+    package func debugChoose(_ kind: String, _ number: Int?) -> Bool {
+        guard let stream else { return false }
+        let tracks = kind == "sound" ? stream.audioTracks : stream.subtitles
+        let id = number.flatMap { tracks.indices.contains($0 - 1) ? tracks[$0 - 1].id : nil }
+        guard id != nil || (number == nil && kind != "sound") else { return false }
+        Task {
+            try? await selectStreams(subtitleId: kind == "sound" ? selectedSubtitleId : id, audioStreamId: kind == "sound" ? id : selectedAudioStreamId)
+        }
+        return true
+    }
     #endif
 
     /// The position to act on when the player's clock cannot be trusted right now.

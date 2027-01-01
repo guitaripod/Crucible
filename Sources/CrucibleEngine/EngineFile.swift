@@ -28,7 +28,7 @@ final class EngineFile: OriginalFile {
     private weak var item: AVPlayerItem?
     private var cues: [SubtitleCue] = []
     private var subtitle: Int?
-    private var menu: SubtitleMenu?
+    private var menu: OriginalSubtitleMenu?
 
     /// Opens the file and returns once it stands, paused, where playback is to start.
     static func open(_ request: OriginalFileRequest) async throws -> EngineFile {
@@ -95,11 +95,24 @@ final class EngineFile: OriginalFile {
     /// Starts the engine on the tracks asked for. The sound went along when the file was opened, and is only changed here when the number
     /// the server gave it named another track.
     private func takeTracks() {
-        menu = SubtitleMenu(engine)
+        menu = makeMenu()
         if let sound = request.chosenSound, let track = sound.find(in: sounds), track != engine.activeAudioTrackIndex {
             engine.selectAudioTrack(index: track)
         }
         _ = choose(subtitle: request.subtitle)
+    }
+
+    private func makeMenu() -> OriginalSubtitleMenu {
+        let pictures: Set = ["pgssub", "hdmv_pgs_subtitle", "dvbsub", "dvb_subtitle", "dvdsub", "dvd_subtitle", "xsub"]
+        let captions: Set = ["eia_608", "eia_708", "cc_dec"]
+        let lines = { (isMeant: (String) -> Bool) in
+            self.engine.subtitleTracks.filter { isMeant($0.codec) }.map { OriginalSubtitleMenu.Line(id: $0.id, language: $0.language, name: $0.name) }
+        }
+        return OriginalSubtitleMenu(
+            lines: engine.nativeSubtitleTracks.map { OriginalSubtitleMenu.Line(language: $0.language, name: $0.displayName) },
+            text: lines { !pictures.contains($0) && !captions.contains($0) },
+            pictures: lines(pictures.contains)
+        )
     }
 
     private var sounds: [FileTrack] { engine.audioTracks.map { FileTrack(id: $0.id, language: $0.language) } }
@@ -249,18 +262,9 @@ final class EngineFile: OriginalFile {
         case .richText(let runs):
             return DrawnSubtitle(id: cue.id, body: .text(runs.map(DrawnSubtitle.Run.init), corner: cue.corner, anchor: cue.placement?.position))
         case .image(let image):
-            return DrawnSubtitle(id: cue.id, body: .picture(image.cgImage, place: place(of: image)))
+            let film = CGSize(width: Double(engine.sourceVideoWidth), height: Double(engine.sourceVideoHeight))
+            return DrawnSubtitle(id: cue.id, body: .picture(image.cgImage, place: DiscCanvas.place(image.position, on: image.canvasSize, over: film)))
         }
-    }
-
-    /// Where a picture belongs, in parts of the film's picture. The disc drew it on a canvas as wide as the film and often taller, since a
-    /// film's black bars are usually cut away.
-    private func place(of image: SubtitleImage) -> CGRect {
-        let film = CGSize(width: Double(engine.sourceVideoWidth), height: Double(engine.sourceVideoHeight))
-        guard image.canvasSize.width > 0, image.canvasSize.height > 0, film.width > 0, film.height > 0 else { return image.position }
-        let height = image.canvasSize.height * film.width / image.canvasSize.width / film.height
-        return CGRect(x: image.position.minX, y: (1 - height) / 2 + image.position.minY * height,
-                      width: image.position.width, height: image.position.height * height)
     }
 
     func reopen(_ request: OriginalFileRequest) async throws {

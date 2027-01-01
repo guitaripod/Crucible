@@ -12,6 +12,8 @@ package final class DrawnSubtitleView: UIView {
     private let picture: (UIView) -> CGRect
     private var shown: [DrawnSubtitle] = []
     private var drawnIn = CGRect.null
+    /// The part of the film's picture that is on the screen, all of it unless it was made to fill the screen.
+    private var visible: CGRect { drawnIn.intersection(bounds) }
     private var look = CaptionLook.current
     nonisolated(unsafe) private var observers: [any NSObjectProtocol] = []
 
@@ -97,28 +99,32 @@ package final class DrawnSubtitleView: UIView {
         }
     }
 
+    /// Puts a picture where the disc had it, which may be in the black bar under the film. A phone has the deck there, or no bar at all, so
+    /// on one it stays within the film.
     private func put(_ image: CGImage, at place: CGRect) {
         let view = UIImageView(image: UIImage(cgImage: image))
         view.contentMode = .scaleToFill
-        view.frame = CGRect(x: drawnIn.minX + place.minX * drawnIn.width, y: drawnIn.minY + place.minY * drawnIn.height,
-                            width: place.width * drawnIn.width, height: place.height * drawnIn.height)
+        let frame = CGRect(x: drawnIn.minX + place.minX * drawnIn.width, y: drawnIn.minY + place.minY * drawnIn.height,
+                           width: place.width * drawnIn.width, height: place.height * drawnIn.height)
+        view.frame = DiscCanvas.kept(frame, in: traitCollection.userInterfaceIdiom == .phone ? visible : bounds)
         addSubview(view)
     }
 
     /// Puts one line or block of text in its corner, past the ones already there, and returns how much height it took.
     private func put(_ runs: [DrawnSubtitle.Run], in corner: Int, after taken: CGFloat) -> CGFloat {
         let block = CaptionBlock(text: look.text(runs, pictureHeight: drawnIn.height, alignment: Self.alignment(corner)), look: look)
-        let margin = CGSize(width: drawnIn.width * 0.05, height: drawnIn.height * 0.055)
-        let size = block.fitting(width: drawnIn.width - 2 * margin.width)
+        let room = visible
+        let margin = CGSize(width: room.width * 0.05, height: room.height * 0.055)
+        let size = block.fitting(width: room.width - 2 * margin.width)
         let x: CGFloat = switch Self.alignment(corner) {
-        case .left: drawnIn.minX + margin.width
-        case .right: drawnIn.maxX - margin.width - size.width
-        default: drawnIn.midX - size.width / 2
+        case .left: room.minX + margin.width
+        case .right: room.maxX - margin.width - size.width
+        default: room.midX - size.width / 2
         }
         let y: CGFloat = switch corner {
-        case 7...9: drawnIn.minY + margin.height + taken
-        case 4...6: drawnIn.midY - size.height / 2 + taken
-        default: drawnIn.maxY - margin.height - size.height - taken
+        case 7...9: room.minY + margin.height + taken
+        case 4...6: room.midY - size.height / 2 + taken
+        default: room.maxY - margin.height - size.height - taken
         }
         block.frame = CGRect(origin: CGPoint(x: x, y: y), size: size).integral
         addSubview(block)
@@ -140,7 +146,7 @@ package final class DrawnSubtitleView: UIView {
         case 4...6: point.y - size.height / 2
         default: point.y - size.height
         }
-        block.frame = CGRect(origin: CGPoint(x: x, y: y), size: size).integral
+        block.frame = DiscCanvas.kept(CGRect(origin: CGPoint(x: x, y: y), size: size), in: visible).integral
         addSubview(block)
     }
 

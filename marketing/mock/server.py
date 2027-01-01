@@ -19,6 +19,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 import library
 import fightnight
 import livetv
+import original
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, "assets")
@@ -46,6 +47,7 @@ def initial_flags():
         "early_credits": os.environ.get("MOCK_EARLY_CREDITS") == "1",
         "plex_timeline": os.environ.get("MOCK_PLEX_TIMELINE") == "1",
         "no_indexes": os.environ.get("MOCK_NO_INDEXES") == "1",
+        "original": os.environ.get("MOCK_ORIGINAL", ""),
     }
 
 
@@ -103,9 +105,9 @@ def apply_flags():
     library.CLIP_MARKERS = FLAGS["clip_markers"]
     library.NO_CREDITS = FLAGS["no_credits"]
     library.EARLY_CREDITS = FLAGS["early_credits"]
+    original.stand_in(LIB.items, FLAGS["original"])
 
 
-apply_flags()
 REQUEST_LOG = collections.deque(maxlen=3000)
 REAPED_SESSIONS = set()
 SESSION_TIMELINES = {}
@@ -115,6 +117,7 @@ HLS_TYPES = {".m3u8": "application/vnd.apple.mpegurl", ".m4s": "video/iso.segmen
 MOCK_TOKEN = "mock-token"
 PUBLIC_ADDRESS = "203.0.113.7"
 LIB = library.Library()
+apply_flags()
 LOCK = threading.Lock()
 threading.Thread(target=index_file, daemon=True).start()
 SCANS = {}
@@ -1187,6 +1190,8 @@ class Handler(BaseHTTPRequestHandler):
         if re.match(r"^/library/parts/\d+/\d+/file\.\w+$", p):
             if FLAGS["fail_parts"]:
                 return self.send_json(container(size=0, error="mock part failure"), 500)
+            if p.endswith("/original.mkv"):
+                return self.send_file(original.FILM, "video/x-matroska", ranged=True)
             return self.send_file(os.path.join(ASSETS, "clip.mp4"), "video/mp4", ranged=True)
 
         if re.match(r"^/library/parts/\d+/indexes/sd$", p):
@@ -1216,7 +1221,7 @@ class Handler(BaseHTTPRequestHandler):
 
         m = re.match(r"^/library/streams/(\d+)$", p)
         if m:
-            body = SRT.encode()
+            body = (original.subtitle() if original.holds(m.group(1)) else SRT).encode()
             self.send_response(200)
             self.send_header("Content-Type", "text/plain; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
@@ -1552,7 +1557,7 @@ class Handler(BaseHTTPRequestHandler):
                     value = q[name][0]
                     if name == "latency_ms":
                         FLAGS[name] = int(value)
-                    elif name == "fail_metadata_once":
+                    elif name in ("fail_metadata_once", "original"):
                         FLAGS[name] = "" if value == "0" else value
                     else:
                         FLAGS[name] = value == "1"

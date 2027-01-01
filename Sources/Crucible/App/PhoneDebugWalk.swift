@@ -56,6 +56,8 @@ import UIKit
 ///   `point=<place>` rests a pointer on it there.
 /// - `picturefirst=on|off` switches Picture First for the player on screen (or the next one), `glide=<points>:<seconds>` slides
 ///   across its picture that far (negative goes back) and lets go, and `tapat=<0 to 1>` taps that far across the picture.
+/// - `seek=<seconds>` goes to that moment of what plays, `subtitle=<n>` shows its nth subtitle (`off` for none), `sound=<n>` plays its
+///   nth sound track and `window` starts Picture in Picture.
 /// - `clicks=back|forward*<count>@<seconds apart>` skips that many times with Settings' distances, as Picture First's taps do, and logs
 ///   how long after the last one the picture ran where they lead. `CRUCIBLE_WALK_MUTE=1` keeps the player quiet meanwhile.
 /// - `afterword=open|close` opens and closes the rating and the comments beside the picture of the player on screen.
@@ -248,6 +250,14 @@ enum PhoneDebugWalk {
                 await surface.debugSlide(points: parts[0], over: parts[1])
                 PhoneFrameWatch.shared.report("the glide")
             }
+        case "seek":
+            guard let session = PlayerCoordinator.current?.session, let place = step.argument.flatMap(Double.init) else { return false }
+            session.seek(toAbsolute: place)
+        case "subtitle", "sound":
+            guard let session = PlayerCoordinator.current?.session else { return false }
+            return session.debugChoose(step.action, step.argument.flatMap(Int.init))
+        case "window":
+            PlayerCoordinator.current?.startPictureInPicture()
         case "clicks":
             guard let session = PlayerCoordinator.current?.session else { return false }
             return session.rehearseClicks(step.argument ?? "") { [weak session] in session?.skip($0) }

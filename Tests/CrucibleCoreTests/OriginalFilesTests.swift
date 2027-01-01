@@ -181,4 +181,44 @@ struct OriginalFilesTests {
         access.apply(.pro(.included))
         #expect(!speaksOfPro(.original))
     }
+
+    private func track(index: Int?, place: Int, language: String?) -> OriginalTrack {
+        OriginalTrack(id: 1, index: index, place: place, file: nil, format: nil, language: language, name: nil, isForced: false, isPicture: false)
+    }
+
+    @Test func aTrackIsFoundByItsNumberOrItsPlaceWhicheverSpeaksItsLanguage() {
+        let file = [FileTrack(id: 1, language: "eng"), FileTrack(id: 2, language: "fin"), FileTrack(id: 3, language: nil)]
+        #expect(track(index: 2, place: 1, language: "fi").find(in: file) == 2)
+        #expect(track(index: nil, place: 1, language: "fin").find(in: file) == 2)
+        #expect(track(index: 9, place: 2, language: nil).find(in: file) == 3, "a number the file does not have leaves the place")
+        #expect(track(index: 1, place: 1, language: "fi").find(in: file) == 2, "the one in the right language")
+        #expect(track(index: 1, place: 1, language: "sv").find(in: file) == 1, "neither speaks it, so the number")
+        #expect(track(index: nil, place: 7, language: "fi").find(in: file) == nil)
+        let beside = OriginalTrack(id: 1, index: 1, place: 0, file: URL(string: "http://server/31"), format: "srt", language: "fi", name: nil, isForced: false, isPicture: false)
+        #expect(beside.find(in: file) == nil, "a file beside the film is none of its own")
+    }
+
+    /// The engine lists text first, the language asked for at the top, and pictures last.
+    @Test func aLineOfTheSystemsSubtitleMenuIsTheTrackItNames() {
+        let text = [OriginalSubtitleMenu.Line(id: 5, language: "fi", name: "Finnish"), .init(id: 6, language: "es", name: "Spanish"), .init(id: 7, language: "es", name: "Spanish SDH")]
+        let menu = OriginalSubtitleMenu(
+            lines: [.init(language: "es", name: "Spanish SDH"), .init(language: "fi", name: "suomi"), .init(language: "es", name: "Spanish"), .init(language: "en", name: "Pictures")],
+            text: text, pictures: [.init(id: 4, language: "en", name: "English")]
+        )
+        #expect([0, 1, 2, 3, 4].map(menu.track(at:)) == [7, 5, 6, 4, nil])
+        #expect([7, 5, 6, 4, 9].map(menu.place(of:)) == [0, 1, 2, 3, nil])
+        #expect(OriginalSubtitleMenu(lines: [], text: text, pictures: []).place(of: 5) == nil)
+    }
+
+    @Test func aDiscsSubtitleStandsWhereItStoodOnTheDisc() {
+        let film = CGSize(width: 1920, height: 800), disc = CGSize(width: 1920, height: 1080)
+        let low = DiscCanvas.place(CGRect(x: 0.25, y: 960 / 1080, width: 0.5, height: 60 / 1080), on: disc, over: film)
+        #expect(abs(low.minY - 820 / 800) < 0.0001 && abs(low.height - 60 / 800) < 0.0001 && low.minX == 0.25 && low.width == 0.5)
+        let same = CGRect(x: 0.1, y: 0.8, width: 0.8, height: 0.1)
+        #expect(abs(DiscCanvas.place(same, on: CGSize(width: 960, height: 400), over: film).minY - 0.8) < 0.0001)
+        #expect(DiscCanvas.place(same, on: .zero, over: film) == same && DiscCanvas.place(same, on: disc, over: .zero) == same)
+        let room = CGRect(x: 0, y: 100, width: 400, height: 200)
+        #expect(DiscCanvas.kept(CGRect(x: 50, y: 290, width: 300, height: 40), in: room) == CGRect(x: 50, y: 260, width: 300, height: 40))
+        #expect(DiscCanvas.kept(CGRect(x: -20, y: 80, width: 300, height: 40), in: room) == CGRect(x: 0, y: 100, width: 300, height: 40))
+    }
 }
