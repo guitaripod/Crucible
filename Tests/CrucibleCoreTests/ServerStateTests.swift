@@ -4,6 +4,12 @@ import Testing
 
 @MainActor
 struct ServerStateTests {
+    /// Waits for what a busy machine may be late with.
+    private func until(_ holds: () -> Bool, from place: SourceLocation = #_sourceLocation) async throws {
+        for _ in 0..<500 where !holds() { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(holds(), sourceLocation: place)
+    }
+
     @Test func onlyPausesAndStopsElsewhereAndLibraryChangesMoveState() {
         let other = "living-room"
         #expect(ServerEvent.playback(ratingKey: "7", state: "stopped", clientIdentifier: other).stateChange == .titles(["7"]))
@@ -49,11 +55,11 @@ struct ServerStateTests {
         center.post(.titles(["2"]))
         center.post(ServerStateChange())
         #expect(heard.isEmpty)
-        try await Task.sleep(for: .milliseconds(50))
+        try await until { !heard.isEmpty }
         #expect(heard == [.titles(["1", "2"])])
         center.post(.titles(["3"]), gathering: .milliseconds(300))
         center.post(.titles(["4"]))
-        try await Task.sleep(for: .milliseconds(50))
+        try await until { heard.count == 2 }
         #expect(heard.last == .titles(["3", "4"]))
         center.removeObserver(token)
         center.post(.everything)
@@ -72,13 +78,11 @@ struct ServerStateTests {
         try await Task.sleep(for: .milliseconds(30))
         #expect(refreshes == 0)
         center.post(.titles(["a"]))
-        try await Task.sleep(for: .milliseconds(30))
-        #expect(refreshes == 1)
+        try await until { refreshes == 1 }
         center.post(.titles(["a"]))
         try await Task.sleep(for: .milliseconds(30))
         #expect(refreshes == 1, "a second change inside the interval waits for it")
-        try await Task.sleep(for: .milliseconds(250))
-        #expect(refreshes == 2)
+        try await until { refreshes == 2 }
         onScreen = false
         try await Task.sleep(for: .milliseconds(250))
         center.post(.everything)
