@@ -291,6 +291,7 @@ final class YouScreen: SettingsScaffold {
                                    symbol: "gearshape", accessory: .chevron)
             items.insert(settings, at: items.firstIndex { $0.id == RowID.signOut } ?? items.count)
         }
+        if !CompanionStore.isOffered { items.removeAll { $0.id == RowID.crucibleServer } }
         if DemoMode.shared.isActive { adaptForDemo(&items) }
         setRows(items)
     }

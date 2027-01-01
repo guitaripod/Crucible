@@ -31,6 +31,13 @@ struct SettingsPreferenceTests {
         #expect(PreferenceSetting.skipOutro.title == "Skip Credits")
     }
 
+    @Test(arguments: [SettingsPlatform.phone, .tv, .linux])
+    func whatWorksOnlyWithPlexIsNotOfferedBesideAnotherServer(platform: SettingsPlatform) {
+        let missing = Set(SettingsCatalog.entries(on: platform, beside: .plex).map(\.item)).subtracting(SettingsCatalog.entries(on: platform, beside: .jellyfin).map(\.item))
+        #expect(missing.contains(.preference(.allowRelayConnection)))
+        #expect(missing.isSubset(of: [.destination(.exactSkips), .destination(.crucibleServer), .preference(.allowRelayConnection)]))
+    }
+
     @Test func streamingQualityOffersEveryQualityInOrderWithOneSelected() {
         let choices = PreferenceSetting.streamingQuality.choices
         #expect(choices.map(\.title) == ["Original", "High · 20 Mbps", "Medium · 8 Mbps", "Low · 3 Mbps"])

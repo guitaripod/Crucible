@@ -45,8 +45,14 @@ package enum LiveTVCopy {
     package static let jumpToNow = String(localized: "Now", comment: "Button that scrolls the TV guide back to the current time")
 
     package static let emptyTitle = String(localized: "No Channels Yet", comment: "Title shown in Live TV when no source has any channels")
-    package static let emptyText = String(localized: "Add a channel playlist (M3U) from your TV provider, connect a tuner to your Plex server, or turn on Plex’s free channels in Settings.",
-                                          comment: "Message shown in Live TV when no source has any channels")
+    package static var emptyText: String {
+        guard LiveTVPreferences.offersPlexChannels else {
+            return String(localized: "Add a channel playlist (M3U) from your TV provider, or connect a tuner to your server.",
+                          comment: "Message shown in Live TV when no source has any channels, to someone without a Plex account")
+        }
+        return String(localized: "Add a channel playlist (M3U) from your TV provider, connect a tuner to your server, or turn on Plex’s free channels in Settings.",
+                      comment: "Message shown in Live TV when no source has any channels")
+    }
     package static let failedTitle = String(localized: "Live TV Didn’t Load", comment: "Title shown when every live TV source failed")
     package static let noFavoritesText = String(localized: "Mark channels as favorites to keep them here.", comment: "Shown under the Favorites filter when it is empty")
 
@@ -66,10 +72,15 @@ package enum LiveTVCopy {
     package static let betaIntro = String(localized: "Live TV is new in Crucible and still growing. Here’s what it does today.",
                                           comment: "First line of the note the Beta tag beside Live TV opens")
     /// What Live TV covers, each with the symbol it is drawn beside.
-    package static let betaPoints: [(symbol: String, text: String)] = [
+    package static var betaPoints: [(symbol: String, text: String)] {
+        everyBetaPoint.filter { LiveTVPreferences.offersPlexChannels || $0.symbol != plexChannelsSymbol }
+    }
+
+    private static let plexChannelsSymbol = "tv"
+    private static let everyBetaPoint: [(symbol: String, text: String)] = [
         ("books.vertical", String(localized: "Your own films and shows as channels that are always on, by show, decade and genre.", comment: "Live TV beta note: the channels made from the viewer's library")),
-        ("tv", String(localized: "Plex’s free channels and their guide, on every Plex account.", comment: "Live TV beta note: what Plex's free channels give")),
-        ("antenna.radiowaves.left.and.right", String(localized: "Channels from a tuner on your Plex server, with recordings (recording needs Plex Pass on the server).",
+        (plexChannelsSymbol, String(localized: "Plex’s free channels and their guide, on every Plex account.", comment: "Live TV beta note: what Plex's free channels give")),
+        ("antenna.radiowaves.left.and.right", String(localized: "Channels from a tuner on your server, with recordings (on Plex, recording needs Plex Pass).",
                                                      comment: "Live TV beta note: tuner channels and recording")),
         ("list.bullet", String(localized: "Channel playlists (M3U) with their XMLTV guide, from a TV provider you subscribe to.",
                                comment: "Live TV beta note: the viewer's own playlists")),
@@ -89,7 +100,11 @@ package enum LiveTVCopy {
 
     // MARK: Settings
 
-    package static let settingsSummary = String(localized: "Your library as channels, Plex’s free channels, a tuner on your server and your own channel playlists.", comment: "Settings: what the Live TV page holds")
+    package static var settingsSummary: String {
+        LiveTVPreferences.offersPlexChannels
+            ? String(localized: "Your library as channels, Plex’s free channels, a tuner on your server and your own channel playlists.", comment: "Settings: what the Live TV page holds")
+            : String(localized: "Your library as channels, a tuner on your server and your own channel playlists.", comment: "Settings: what the Live TV page holds, for someone without a Plex account")
+    }
     package static let showDestination = String(localized: "Show Live TV", comment: "Setting that shows or hides the Live TV tab")
     package static let showDestinationFooter = String(localized: "Live TV gets its own tab with the guide.", comment: "Footer under the setting that shows the Live TV tab")
 

@@ -50,8 +50,10 @@ final class LivePlaylistsScreen: SettingsScaffold {
         if LibraryChannelChoices.removedCount > 0 {
             items.append(RowItem(id: RowID.restore, title: LibraryChannelCopy.restore, symbol: "arrow.uturn.backward"))
         }
-        items.append(RowItem.onOff(id: RowID.plex, title: LiveTVCopy.showPlexChannels, subtitle: LiveTVCopy.showPlexChannelsFooter,
-                                   isOn: LiveTVPreferences.showsPlexChannels, symbol: "tv"))
+        if LiveTVPreferences.offersPlexChannels {
+            items.append(RowItem.onOff(id: RowID.plex, title: LiveTVCopy.showPlexChannels, subtitle: LiveTVCopy.showPlexChannelsFooter,
+                                       isOn: LiveTVPreferences.showsPlexChannels, symbol: "tv"))
+        }
         items.append(RowItem.onOff(id: RowID.merge, title: LiveTVCopy.mergeDuplicates, subtitle: LiveTVCopy.mergeDuplicatesFooter,
                                    isOn: LiveTVPreferences.mergesDuplicates, symbol: "rectangle.on.rectangle"))
         items.append(RowItem(id: RowID.refresh, title: LiveTVCopy.refreshPlaylists, symbol: "arrow.clockwise"))

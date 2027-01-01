@@ -172,7 +172,7 @@ final class SettingsScreen: ScreenView {
         let webVideo = RowItem(id: Self.webVideoID, title: WebSettingsCopy.title, subtitle: WebSettingsCopy.pitch, value: WebSettings.quality.title,
                                symbol: "play.rectangle", accessory: .chevron)
         items.insert(webVideo, at: min(after + 1, items.count))
-        if !DemoMode.shared.isActive {
+        if !DemoMode.shared.isActive, CompanionStore.isOffered {
             let server = RowItem(id: Self.crucibleServerID, title: CompanionCopy.title, subtitle: CompanionCopy.pitch, value: CrucibleServerCopy.rowValue,
                                  symbol: Symbol(SettingsCatalog.symbol(.crucibleServer)), accessory: .chevron)
             let connection = items.firstIndex { $0.id == SettingsCategory.connection.rawValue }.map { $0 + 1 } ?? items.count

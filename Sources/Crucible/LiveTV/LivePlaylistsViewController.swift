@@ -77,7 +77,8 @@ final class LivePlaylistsViewController: UICollectionViewController {
             snapshot.appendItems([.destination], toSection: 0)
         }
         snapshot.appendSections([1, 2, 3])
-        snapshot.appendItems([.libraryChannels] + (LibraryChannelChoices.removedCount > 0 ? [.restoreChannels] : []) + [.plexChannels, .mergeDuplicates], toSection: 1)
+        snapshot.appendItems([.libraryChannels] + (LibraryChannelChoices.removedCount > 0 ? [.restoreChannels] : [])
+            + (LiveTVPreferences.offersPlexChannels ? [.plexChannels] : []) + [.mergeDuplicates], toSection: 1)
         snapshot.appendItems(LivePlaylistStore.all().map { .playlist($0.id) } + [.add], toSection: 2)
         snapshot.appendItems([.refresh, .note], toSection: 3)
         snapshot.reconfigureItems(snapshot.itemIdentifiers)

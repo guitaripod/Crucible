@@ -392,6 +392,9 @@ package enum LiveTVPreferences {
         recentChannels = [channelID] + recentChannels.filter { $0 != channelID }
     }
 
+    /// Whether the viewer can have Plex's free channels at all: they come with a Plex account.
+    package static var offersPlexChannels: Bool { ServerKind.ofFirst == .plex || ServerBootstrap.plexTVToken != nil }
+
     /// Whether Plex's free channels are in the guide.
     package static var showsPlexChannels: Bool {
         get { UserDefaults.standard.object(forKey: plexChannelsKey) as? Bool ?? true }

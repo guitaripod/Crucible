@@ -38,6 +38,8 @@ struct ServerGreetingTests {
     @Test func jellyfinNamesItselfAndEmbyDoesNot() {
         let jellyfin = ServerGreeting(Data(#"{"ServerName":"Den","Version":"12.4.0","ProductName":"Jellyfin Server","Id":"a1"}"#.utf8), asked: .jellyfin)
         #expect(jellyfin == ServerGreeting(kind: .jellyfin, id: "a1", name: "Den", version: "12.4.0"))
+        let unnamed = ServerGreeting(Data(#"{"ServerName":"5fe7e2305641","ProductName":"Jellyfin Server","Id":"a1"}"#.utf8), asked: .jellyfin)
+        #expect(unnamed?.name == "Jellyfin", "a container's id is no name")
         let emby = ServerGreeting(Data(#"{"ServerName":"Den","Version":"4.9.1.0","Id":"b2"}"#.utf8), asked: .jellyfin)
         #expect(emby?.kind == .emby)
     }

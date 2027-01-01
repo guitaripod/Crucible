@@ -289,6 +289,7 @@ final class TVYouViewController: TVSettingsScaffold {
         if ServerOwnership.allows(.dashboard), let activity = rows.firstIndex(where: { $0.id == RowID.activity }) {
             rows.insert(TVRowItem(id: RowID.dashboard, title: ServerDashboardCopy.title, symbol: "gauge.with.dots.needle.33percent", accessory: .chevron), at: activity + 1)
         }
+        if !CompanionStore.isOffered { rows.removeAll { $0.id == RowID.crucibleServer } }
         rows.insert(contentsOf: midgarRows(), at: 0)
         if inDemo {
             rows.removeAll { $0.id == RowID.server || $0.id == RowID.crucibleServer }

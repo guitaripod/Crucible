@@ -80,6 +80,7 @@ final class TVScreenTitleView: UIView {
         super.init(frame: .zero)
         titleLabel.font = TVFont.screenTitle
         titleLabel.textColor = Theme.Color.label
+        titleLabel.numberOfLines = 2
         titleLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
         summaryLabel.font = TVFont.screenSummary
         summaryLabel.textColor = Theme.Color.labelSecondary

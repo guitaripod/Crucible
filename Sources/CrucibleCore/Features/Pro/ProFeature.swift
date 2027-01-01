@@ -11,10 +11,10 @@ package enum ProFeature: String, CaseIterable, Sendable {
     case traktCommunity
     case yearInReviewPoster
     case topShelf
+    case severalServers
     case manageRequests
     case sportsResearch
     case shortcuts
-    case severalServers
 
     package var title: String {
         switch self {

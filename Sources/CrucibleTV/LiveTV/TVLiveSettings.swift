@@ -123,8 +123,10 @@ final class TVLivePlaylistsViewController: TVSettingsScaffold {
         if LibraryChannelChoices.removedCount > 0 {
             rows.append(TVRowItem(id: "restore", title: LibraryChannelCopy.restore, symbol: "arrow.uturn.backward"))
         }
-        rows.append(TVRowItem(id: "plex", title: LiveTVCopy.showPlexChannels, subtitle: LiveTVCopy.showPlexChannelsFooter,
-                              value: LiveTVPreferences.showsPlexChannels ? String(localized: "On") : String(localized: "Off"), symbol: "tv"))
+        if LiveTVPreferences.offersPlexChannels {
+            rows.append(TVRowItem(id: "plex", title: LiveTVCopy.showPlexChannels, subtitle: LiveTVCopy.showPlexChannelsFooter,
+                                  value: LiveTVPreferences.showsPlexChannels ? String(localized: "On") : String(localized: "Off"), symbol: "tv"))
+        }
         rows.append(TVRowItem(id: "merge", title: LiveTVCopy.mergeDuplicates, subtitle: LiveTVCopy.mergeDuplicatesFooter,
                               value: LiveTVPreferences.mergesDuplicates ? String(localized: "On") : String(localized: "Off"), symbol: "square.on.square"))
         for playlist in LivePlaylistStore.all() {

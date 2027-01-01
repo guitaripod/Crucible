@@ -45,6 +45,9 @@ package enum CompanionStore {
         return try? JSONDecoder().decode(CompanionServer.self, from: Data(json.utf8))
     }
 
+    /// Whether a Crucible Server has anything to do here: it works beside a Plex server.
+    package static var isOffered: Bool { ServerKind.ofFirst == .plex }
+
     /// The pairing, when it belongs to the Plex server Crucible is connected to.
     package static func current(machineIdentifier: String? = ServerBootstrap.plexConnection?.machineIdentifier) -> CompanionServer? {
         guard let server = load() else { return nil }

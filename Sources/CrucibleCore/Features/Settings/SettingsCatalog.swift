@@ -315,9 +315,10 @@ package enum SettingsCatalog {
         ]
     }
 
-    private static func includes(_ spec: Spec, on platform: SettingsPlatform) -> Bool {
+    private static func includes(_ spec: Spec, on platform: SettingsPlatform, beside server: ServerKind) -> Bool {
         if spec.category == .translation, !TranslationLanguages.isAvailable { return false }
         if spec.item == .destination(.exactSkips), CompanionStore.current() != nil { return false }
+        if needsPlex.contains(spec.item), server != .plex { return false }
         if spec.item == .destination(.bugBoard), BugBoardDoor.current == nil { return false }
         return switch platform {
         case .phone: spec.platforms.contains(.phone)
@@ -326,8 +327,11 @@ package enum SettingsCatalog {
         }
     }
 
-    package static func entries(on platform: SettingsPlatform) -> [SettingsEntry] {
-        specs.filter { includes($0, on: platform) }.map { SettingsEntry(item: $0.item, category: $0.category, section: $0.section) }
+    /// What has no use beside a server of another kind: Crucible Server and its skips work with Plex, and the relay is Plex's own.
+    private static let needsPlex: Set<SettingsItem> = [.destination(.exactSkips), .destination(.crucibleServer), .preference(.allowRelayConnection)]
+
+    package static func entries(on platform: SettingsPlatform, beside server: ServerKind = .ofFirst) -> [SettingsEntry] {
+        specs.filter { includes($0, on: platform, beside: server) }.map { SettingsEntry(item: $0.item, category: $0.category, section: $0.section) }
     }
 
     package static func categories(on platform: SettingsPlatform) -> [SettingsCategory] {

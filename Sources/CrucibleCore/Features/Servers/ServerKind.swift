@@ -30,6 +30,13 @@ package struct ServerGreeting: Sendable, Hashable {
     package let name: String?
     package let version: String?
 
+    /// Whether `name` is only the id Docker gave the machine, which is what a server in a container is called until its owner names it.
+    private static func isContainerID(_ name: String) -> Bool {
+        name.count == containerIDLength && name.allSatisfy { $0.isASCII && ($0.isNumber || ("a"..."f").contains($0)) }
+    }
+
+    private static let containerIDLength = 12
+
     /// What `data` says, in answer to the question for a server of `asked` kind. Jellyfin and Emby answer the same question, and only
     /// Jellyfin names itself.
     init?(_ data: Data, asked: ServerKind) {
@@ -38,7 +45,8 @@ package struct ServerGreeting: Sendable, Hashable {
             self.init(kind: .plex, id: id, name: nil, version: identity.version)
         } else {
             guard let said = try? JellyfinServer.read(JellyfinSystem.self, from: data), let id = said.id, !id.isEmpty else { return nil }
-            self.init(kind: said.productName?.contains("Jellyfin") == true ? .jellyfin : .emby, id: id, name: said.serverName, version: said.version)
+            let kind = said.productName?.contains("Jellyfin") == true ? ServerKind.jellyfin : .emby
+            self.init(kind: kind, id: id, name: said.serverName.map { Self.isContainerID($0) ? kind.name : $0 }, version: said.version)
         }
     }
 
