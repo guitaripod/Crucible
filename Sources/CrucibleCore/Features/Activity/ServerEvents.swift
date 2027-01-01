@@ -16,6 +16,8 @@ package enum ServerEvent: Sendable, Equatable {
     case watchState(ratingKeys: [String])
     /// Another device tells this one's player what to do. Only Jellyfin does.
     case order(PlayerOrder)
+    /// Something about the group this device watches with. Only Jellyfin keeps groups.
+    case together(SyncPlayNews)
 
     /// Playback on another device: this one already knows what it plays itself.
     package var isPlaybackElsewhere: Bool {
@@ -57,7 +59,7 @@ package enum ServerEvent: Sendable, Equatable {
             return ServerStateChange(ratingKeys: Set([ratingKey].compactMap { $0 }), sectionIDs: Set([sectionID].compactMap { $0 }))
         case .watchState(let ratingKeys):
             return .titles(ratingKeys)
-        case .activity, .order:
+        case .activity, .order, .together:
             return nil
         }
     }
@@ -71,6 +73,7 @@ package enum ServerEvent: Sendable, Equatable {
             .library(sectionID: sectionID.map { Int($0).map(seat.marked(number:)).map(String.init) ?? $0 }, ratingKey: ratingKey.map(seat.marked(id:)))
         case .watchState(let ratingKeys): .watchState(ratingKeys: ratingKeys.map(seat.marked(id:)))
         case .order(.start(let ratingKey)): .order(.start(ratingKey: seat.marked(id: ratingKey)))
+        case .together(let news): .together(news.marked(for: seat))
         case .activity, .order: self
         }
     }
@@ -272,6 +275,8 @@ package final class ServerEventHub {
     private var connectedAPI: APIClient?
     private var refusals: (api: ObjectIdentifier, seats: Set<ServerSeat>)?
     private var isSuspended = false
+    /// Set by whoever must hear the server while the app is away, as a group does whose title plays on in a small window.
+    var isHeldOpen = false
     private var resyncHandlers: [UUID: @MainActor () -> Void] = [:]
 
     package init() {}
@@ -309,6 +314,7 @@ package final class ServerEventHub {
 
     /// The app left the foreground: the stream is closed and stays closed, listeners and all, until `resume`.
     package func suspend() {
+        guard !isHeldOpen else { return }
         isSuspended = true
         close()
     }
@@ -316,6 +322,7 @@ package final class ServerEventHub {
     /// The app is back: the stream opens again at once, without waiting out a backoff, and a server that refused it is asked
     /// again, since the refusal may have come from a token or a route the app no longer uses.
     package func resume() {
+        guard isSuspended || !isHeldOpen else { return }
         isSuspended = false
         refusals = nil
         guard let api = connectedAPI, !listeners.isEmpty else { return }

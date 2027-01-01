@@ -221,6 +221,17 @@ enum JellyfinTime {
         return daysSinceEpoch(year: parts[0], month: parts[1], day: parts[2]) * 86_400 + parts[3] * 3600 + parts[4] * 60 + parts[5]
     }
 
+    /// The Unix time of `2027-01-01T05:21:49.7549026Z`, with what there is of the second.
+    static func seconds(_ date: String?) -> Double? {
+        guard let date, let whole = epoch(date) else { return nil }
+        let fraction = date.dropFirst(19).prefix { $0 == "." || $0.isNumber }
+        return Double(whole) + (Double("0" + fraction) ?? 0)
+    }
+
+    static func date(_ seconds: Double) -> String {
+        Date(timeIntervalSince1970: seconds).formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true))
+    }
+
     private static func daysSinceEpoch(year: Int, month: Int, day: Int) -> Int {
         let shifted = month <= 2 ? year - 1 : year
         let era = shifted / 400

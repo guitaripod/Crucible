@@ -25,6 +25,7 @@ enum JellyfinEventDecoder {
             guard let progress = (data["Progress"] as? String).flatMap(Double.init) else { return [] }
             return [.activity(type: "library.refresh.items", event: progress >= 100 ? "ended" : "updated", progress: Int(progress))]
         case "ScheduledTaskEnded": return [.activity(type: data["Key"] as? String, event: "ended", progress: 100)]
+        case "SyncPlayCommand", "SyncPlayGroupUpdate": return SyncPlayNews.read(message, name: name).map { [.together($0)] } ?? []
         case "Playstate": return order(data).map { [.order($0)] } ?? []
         case "Play":
             let titles = (data["ItemIds"] as? [Any] ?? []).map { "\($0)" }

@@ -12,6 +12,7 @@ package enum ProFeature: String, CaseIterable, Sendable {
     case yearInReviewPoster
     case topShelf
     case severalServers
+    case watchTogether
     case manageRequests
     case sportsResearch
     case shortcuts
@@ -30,6 +31,7 @@ package enum ProFeature: String, CaseIterable, Sendable {
         case .sportsResearch: return SportsCopy.title
         case .shortcuts: return String(localized: "Sidebar Shortcuts", comment: "Pro feature: the sidebar's direct rows to each library and to the pages of You")
         case .severalServers: return String(localized: "Several Servers in One Home", comment: "Pro feature: Plex, Jellyfin and Emby servers shown as one library")
+        case .watchTogether: return TogetherCopy.title
         }
     }
 
@@ -46,6 +48,7 @@ package enum ProFeature: String, CaseIterable, Sendable {
         case .manageRequests: return String(localized: "Approve, decline and retry everyone's Seerr requests from the couch.", comment: "Pro feature summary for managing Seerr requests")
         case .shortcuts: return String(localized: "Swipe Home aside and go straight to any library, your watchlist, your history, your statistics or your playlists.", comment: "Pro feature summary for Sidebar Shortcuts")
         case .severalServers: return String(localized: "Plex, Jellyfin and Emby side by side: one Home, one search, and what you watched is the same on all of them.", comment: "Pro feature summary for Several Servers in One Home")
+        case .watchTogether: return String(localized: "Start a film for everyone, each at home on their own device, and a pause is a pause for all. Joining is free.", comment: "Pro feature summary for Watch Together")
         case .sportsResearch: return String(localized: "Your own model looks up the videos Plex has no agent for, sports, adult or anything else, and gives each a real title, date, people and poster.", comment: "Pro feature summary for Library Research")
         }
     }
@@ -64,6 +67,7 @@ package enum ProFeature: String, CaseIterable, Sendable {
         case .sportsResearch: return "sportscourt"
         case .shortcuts: return "sidebar.leading"
         case .severalServers: return "server.rack"
+        case .watchTogether: return TogetherCopy.symbol
         }
     }
 
@@ -71,8 +75,9 @@ package enum ProFeature: String, CaseIterable, Sendable {
     /// Managing requests shows only to someone who approves requests on a connected Seerr, or who reached for it.
     /// What to Watch and Previously On show where Crucible has its hosted AI, which a source build and the demo do not.
     /// Sports Research shows to someone paired with a Crucible Server, which it runs on. Trakt Community shows while Trakt is connected.
-    /// Sidebar Shortcuts show where Crucible has its own sidebar over Home, which the app that has one says.
-    package static func listed(isTV: Bool = AppPlatform.isTV, includingRequests: Bool = false, includingHosted: Bool = HostedBrain.isAvailable, includingServer: Bool = CompanionStore.load() != nil, includingTrakt: Bool = TraktAccount.isLinked, includingShortcuts: Bool = false) -> [ProFeature] {
+    /// Sidebar Shortcuts show where Crucible has its own sidebar over Home, which the app that has one says. Watch Together shows to someone
+    /// with a server that keeps groups.
+    package static func listed(isTV: Bool = AppPlatform.isTV, includingRequests: Bool = false, includingHosted: Bool = HostedBrain.isAvailable, includingServer: Bool = CompanionStore.load() != nil, includingTrakt: Bool = TraktAccount.isLinked, includingShortcuts: Bool = false, includingGroups: Bool = Together.isOffered) -> [ProFeature] {
         allCases.filter { feature in
             switch feature {
             case .whatToWatch, .previouslyOn: return includingHosted
@@ -83,6 +88,7 @@ package enum ProFeature: String, CaseIterable, Sendable {
             case .sportsResearch: return includingServer
             case .traktCommunity: return includingTrakt
             case .shortcuts: return includingShortcuts && !isTV
+            case .watchTogether: return includingGroups
             }
         }
     }

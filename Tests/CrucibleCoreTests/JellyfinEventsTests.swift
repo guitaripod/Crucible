@@ -98,3 +98,46 @@ struct JellyfinEventsTests {
         #expect(heard == ["second pause", "first stop", "start \(film)"])
     }
 }
+
+/// What Jellyfin says of a group, as a 12.4 server wrote it.
+struct SyncPlayNewsTests {
+    private func heard(_ type: String, _ data: [String: Any]) -> SyncPlayNews? {
+        guard case .together(let news)? = JellyfinEventDecoder.events(["MessageType": type, "Data": data], playing: []).first else { return nil }
+        return news
+    }
+
+    private func update(_ type: String, _ data: Any) -> SyncPlayNews? { heard("SyncPlayGroupUpdate", ["GroupId": "g", "Type": type, "Data": data]) }
+
+    @Test func aCommandSaysWhatEveryoneDoesAndWhen() {
+        let told = heard("SyncPlayCommand", [
+            "GroupId": "g", "PlaylistItemId": "entry", "When": "2027-01-01T05:21:49.7549026Z", "PositionTicks": 6_001_500_000, "Command": "Unpause",
+        ])
+        guard case .command(.run, let entry, let place, let when)? = told else { return #expect(Bool(false), "\(String(describing: told))") }
+        #expect(entry == "entry")
+        #expect(place == 600.15)
+        #expect(abs(when - 1_798_780_909.7549026) < 0.000_01)
+        #expect(heard("SyncPlayCommand", ["Command": "Dance", "When": "2027-01-01T05:21:49Z"]) == nil)
+    }
+
+    @Test func aGroupSaysWhoIsInItWhatItWatchesAndWhyItIsClosed() {
+        let group = TogetherGroup(id: "g", name: "Evening", people: ["Noor"])
+        #expect(update("GroupJoined", ["GroupId": "g", "GroupName": "Evening", "Participants": ["Noor"]]) == .joined(group))
+        #expect(update("UserJoined", "Marcus") == .person("Marcus", isHere: true))
+        #expect(update("UserLeft", "Marcus") == .person("Marcus", isHere: false))
+        #expect(update("GroupDoesNotExist", "") == .out(.gone))
+        #expect(update("LibraryAccessDenied", "") == .out(.denied))
+        #expect(update("NotInGroup", "") == .out(.left))
+        #expect(update("StateUpdate", ["State": "Waiting", "Reason": "Seek"]) == nil)
+        let queue: [String: Any] = [
+            "Playlist": [["ItemId": "AAAA-1", "PlaylistItemId": "one"], ["ItemId": "BBBB-2", "PlaylistItemId": "two"]], "PlayingItemIndex": 1, "StartPositionTicks": 50_000_000,
+        ]
+        #expect(update("PlayQueue", queue) == .title(ratingKey: "bbbb2", entry: "two", place: 5))
+        #expect(update("PlayQueue", ["Playlist": [[String: Any]](), "PlayingItemIndex": -1]) == nil)
+    }
+
+    @Test func theNamesAreThoseOfTheServersSeat() {
+        let seat = ServerSeat(rawValue: 2)
+        #expect(ServerEvent.together(.title(ratingKey: "ab", entry: "e", place: 1)).marked(for: seat) == .together(.title(ratingKey: "2~ab", entry: "e", place: 1)))
+        #expect(ServerEvent.together(.joined(TogetherGroup(id: "g", name: "", people: []))).marked(for: seat) == .together(.joined(TogetherGroup(id: "2~g", name: "", people: []))))
+    }
+}

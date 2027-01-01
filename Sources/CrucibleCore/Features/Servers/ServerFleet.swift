@@ -188,20 +188,22 @@ package final class ServerFleet: Sendable {
         try APIClient.validateStatus(answer.1.statusCode, data: answer.0)
     }
 
-    /// What the person's own server knows of `person`, in the words Plex's catalogue uses.
-    static func person(_ person: String) async throws -> Data {
+    /// What the server that `question` is about says to it, or the one in `seat`. It is for what no Plex server is asked.
+    @discardableResult
+    static func say(_ question: ServerQuestion, to seat: ServerSeat? = nil) async throws -> Data {
         guard let fleet = current else { throw APIError.noServerConfigured }
-        let question = ServerQuestion(path: "/library/people/\(person)")
-        let answer = if question.seat == .first, let first = fleet.first { try await first.ask(question) } else { try await fleet.ask(question.seat, question) }
+        let seat = seat ?? question.seat
+        let answer = if seat == .first, let first = fleet.first { try await first.ask(question) } else { try await fleet.ask(seat, question) }
         try APIClient.validateStatus(answer.1.statusCode, data: answer.0)
         return answer.0
     }
 
+    /// What the person's own server knows of `person`, in the words Plex's catalogue uses.
+    static func person(_ person: String) async throws -> Data { try await say(ServerQuestion(path: "/library/people/\(person)")) }
+
     /// Approves `code` on the first server, for an app the viewer lets in under their own name.
     static func approve(code: String) async throws {
-        guard let first = current?.first else { throw APIError.noServerConfigured }
-        let answer = try await first.ask(ServerQuestion(method: "POST", path: "/quickConnect", query: [URLQueryItem(name: "code", value: code)]))
-        try APIClient.validateStatus(answer.1.statusCode, data: answer.0)
+        try await say(ServerQuestion(method: "POST", path: "/quickConnect", query: [URLQueryItem(name: "code", value: code)]), to: .first)
     }
 
     private static let watchlistSize = 500
