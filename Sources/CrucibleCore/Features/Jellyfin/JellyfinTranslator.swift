@@ -183,6 +183,11 @@ package actor JellyfinTranslator {
         return try await listing(asked, question, sort: sort, section: section, fields: isCatalogue ? short : JellyfinWords.listing)
     }
 
+    private typealias Extras = @Sendable (JellyfinItem) -> Fields
+
+    /// What a short listing says beside what every listing does.
+    private static let extras: [String: Extras] = [JellyfinWords.catalogue: JellyfinWriting.details, JellyfinWords.belongings: JellyfinWriting.file]
+
     /// A page of titles in the order and the piece asked for.
     private func listing(
         _ asked: [String: String], _ question: JellyfinQuestion, sort: [String: String], section: Section? = nil, fields: String = JellyfinWords.listing
@@ -195,11 +200,11 @@ package actor JellyfinTranslator {
         query["limit"] = question.int("X-Plex-Container-Size").map(String.init)
         query["imageTypeLimit"] = "1"
         let page = try await server.ask(JellyfinPage.self, "/Items", query)
-        return container(page.items, in: section, offset: start, total: page.totalRecordCount, details: fields == JellyfinWords.catalogue)
+        return container(page.items, in: section, offset: start, total: page.totalRecordCount, adding: Self.extras[fields])
     }
 
-    private func container(_ items: [JellyfinItem], in section: Section? = nil, offset: Int = 0, total: Int? = nil, details: Bool = false) -> JellyfinAnswer {
-        container(written(items, in: section, details: details), in: section, offset: offset, total: total)
+    private func container(_ items: [JellyfinItem], in section: Section? = nil, offset: Int = 0, total: Int? = nil, adding extras: Extras? = nil) -> JellyfinAnswer {
+        container(written(items, in: section, adding: extras), in: section, offset: offset, total: total)
     }
 
     private func container(_ items: [Fields], in section: Section? = nil, offset: Int = 0, total: Int? = nil) -> JellyfinAnswer {
@@ -213,11 +218,11 @@ package actor JellyfinTranslator {
         return .container(fields)
     }
 
-    private func written(_ items: [JellyfinItem], in section: Section? = nil, details: Bool = false) -> [Fields] {
+    private func written(_ items: [JellyfinItem], in section: Section? = nil, adding extras: Extras? = nil) -> [Fields] {
         items.map { item in
             remember(item, in: section)
             let fields = write(item, in: section ?? sectionOfTitle[item.id] ?? item.seriesId.flatMap { sectionOfTitle[$0] })
-            return details ? fields.merging(JellyfinWriting.details(item)) { $1 } : fields
+            return extras.map { fields.merging($0(item)) { $1 } } ?? fields
         }
     }
 

@@ -7,12 +7,15 @@ struct MovePlanTests {
     private static func title(
         _ id: String, _ name: String, kind: String = "movie", year: Int? = 2020, section: String = "1", sites: [String] = [], original: String? = nil,
         show: String? = nil, season: Int? = nil, number: Int? = nil, last: Int? = nil, aired: String? = nil, guid: String? = nil,
-        views: Int? = nil, at: Int? = nil, place: Int? = nil, stars: Double? = nil
+        views: Int? = nil, at: Int? = nil, place: Int? = nil, stars: Double? = nil, files: [String] = [], length: Int? = nil
     ) throws -> HouseTitle {
-        var row: [String: Any] = ["ratingKey": id, "type": kind, "title": name, "Guid": sites.map { ["id": $0] }]
+        var row: [String: Any] = [
+            "ratingKey": id, "type": kind, "title": name, "Guid": sites.map { ["id": $0] },
+            "Media": files.map { ["Part": [["id": 1, "key": "", "file": $0]]] },
+        ]
         let rest: [String: Any?] = [
             "year": year, "originalTitle": original, "grandparentRatingKey": show, "parentIndex": season, "index": number, "lastIndex": last, "originallyAvailableAt": aired,
-            "guid": guid, "viewCount": views, "lastViewedAt": at, "viewOffset": place, "userRating": stars,
+            "guid": guid, "viewCount": views, "lastViewedAt": at, "viewOffset": place, "userRating": stars, "duration": length,
         ]
         for (name, value) in rest { if let value { row[name] = value } }
         let data = try JSONSerialization.data(withJSONObject: row)
@@ -54,6 +57,46 @@ struct MovePlanTests {
         )
         #expect(plan.changes.isEmpty)
         #expect(plan.missing.count == 1)
+    }
+
+    @Test func aTitleNoSiteKnowsIsFoundByItsFile() throws {
+        let old = Self.home([
+            try Self.title("1", "The Harbour at Night", year: nil, views: 1, files: ["D:\\Ours\\Summer\\The.Harbour_at.night-2009.avi"]),
+            try Self.title("2", "Twice", year: nil, views: 1, files: ["/a/Birthday party.mkv"]), try Self.title("3", "Again", year: nil, views: 1, files: ["/b/Birthday party.mkv"]),
+            try Self.title("4", "Disc", year: nil, views: 1, files: ["/a/title_t00.mkv"], length: 3_600_000),
+            try Self.title("8", "Wedding", year: nil, views: 1, files: ["E:\\Wedding 2011\\part 1.mkv"]), try Self.title("9", "Crossing", year: nil, views: 1, files: ["E:\\Crossing 2012\\part 1.mkv"]),
+            try Self.title("5", "Other Disc", year: nil, views: 1, files: ["/a/title_t01.mkv"], length: 3_600_000),
+            try Self.title("6", "Solaris", year: 1972, sites: ["tmdb://593"], views: 1, files: ["/a/Solaris directors cut.mkv"]),
+            try Self.title("7", "Stalker", year: 1979, sites: ["tmdb://1398"], views: 1, files: ["/a/Stalker.mkv"], length: 9_720_000),
+        ])
+        let new = Self.home([
+            try Self.title("a", "the.harbour_at.night-2009", year: nil, files: ["/media/video/the.harbour_at.night-2009.avi"]),
+            try Self.title("b", "Birthday party", year: nil, files: ["/media/video/Birthday party.mkv"]),
+            try Self.title("d", "title_t00", year: nil, files: ["/media/title_t00.mkv"], length: 3_600_900),
+            try Self.title("h", "part 1", year: nil, files: ["/media/Crossing 2012/part 1.mkv"]), try Self.title("i", "part 1", year: nil, files: ["/media/Wedding 2011/part 1.mkv"]),
+            try Self.title("e", "title_t01", year: nil, files: ["/media/title_t01.mkv"], length: 5_400_000),
+            try Self.title("f", "Solaris", year: 2002, sites: ["tmdb://2103"], files: ["/media/Solaris directors cut.mkv"]),
+            try Self.title("g", "Stalkers", year: 2013, sites: ["tmdb://219990"], files: ["/media/Stalker.mkv"], length: 9_720_400),
+        ])
+        let plan = MovePlan(from: old, to: new)
+        #expect(plan.changes.map(\.id) == ["a", "d", "i", "h", "g"])
+        #expect(plan.guesses.isEmpty)
+        #expect(plan.missing.map(\.name) == ["Again", "Other Disc", "Solaris", "Twice"])
+    }
+
+    @Test func anEpisodeNumberedOtherwiseIsFoundByItsFile() throws {
+        let plan = MovePlan(
+            from: Self.home([
+                try Self.title("s", "Mushishi", kind: "show"),
+                try Self.title("1", "Green Gathering", kind: "episode", show: "s", season: 2, number: 1, views: 1, files: ["/a/Mushishi - 27 - Green Gathering.mkv"]),
+            ]),
+            to: Self.home([
+                try Self.title("t", "Mushishi", kind: "show"),
+                try Self.title("a", "Green Gathering", kind: "episode", show: "t", season: 1, number: 27, files: ["/b/Mushishi - 27 - Green Gathering.mkv"]),
+            ])
+        )
+        #expect(plan.changes.map(\.id) == ["a"])
+        #expect(plan.missing.isEmpty)
     }
 
     @Test func anEpisodeIsFoundByItsPlaceInItsShow() throws {

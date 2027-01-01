@@ -22,6 +22,11 @@ struct HouseTitle: Sendable, Equatable, Identifiable {
     let last: Int?
     /// The day an episode first aired, as in `2014-04-15`.
     let aired: String?
+    /// What its files are called, by themselves and with the folder they are in. A server that was given the disks of another has the
+    /// same ones.
+    let files: Set<String>
+    /// In milliseconds.
+    let length: Int?
     var views = 0
     var viewedAt: Int?
     /// Where the viewer stopped, in milliseconds; 0 at the beginning.
@@ -45,6 +50,8 @@ struct HouseTitle: Sendable, Equatable, Identifiable {
         number = kind == .episode ? row.index : nil
         last = kind == .episode ? row.lastIndex.flatMap { $0 > row.index ?? .max ? $0 : nil } : nil
         aired = row.originallyAvailableAt
+        files = Set((row.Media ?? []).flatMap { $0.Part ?? [] }.compactMap(\.file).flatMap(Self.names(ofFile:)))
+        length = row.duration
         views = kind == .show ? 0 : row.viewCount ?? 0
         viewedAt = kind == .show ? nil : row.lastViewedAt
         place = kind == .show ? 0 : row.viewOffset ?? 0
@@ -64,6 +71,13 @@ struct HouseTitle: Sendable, Equatable, Identifiable {
         case "episode": .episode
         default: nil
         }
+    }
+
+    /// The names of the file at `path`, which another system may write with other slashes, without its ending.
+    private static func names(ofFile path: String) -> [String] {
+        let parts = path.split { $0 == "/" || $0 == "\\" }.suffix(2).map { $0.lowercased() }
+        guard let name = parts.last.map({ ($0 as NSString).deletingPathExtension }) else { return [] }
+        return parts.count == 2 ? [name, "\(parts[0])/\(name)"] : [name]
     }
 
     private static func sites(_ row: PlexMetadata) -> Set<String> {

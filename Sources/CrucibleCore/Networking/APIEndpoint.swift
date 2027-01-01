@@ -147,8 +147,8 @@ package enum PlexEndpoint: Sendable {
         + "grandparentSlug,grandparentTheme,grandparentThumb,parentGuid,parentKey,parentThumb,parentTitle,addedAt,updatedAt,originallyAvailableAt"
 
     /// What says nothing of whether two titles are the same one or what its viewer did with it.
-    private static let belongingElements = "Media,Image,UltraBlurColors,Writer,Country,Rating,Field,Label,Role,Director,Genre,Collection"
-    private static let belongingFields = "summary,tagline,art,thumb,slug,theme,key,chapterSource,primaryExtraKey,grandparentArt,grandparentKey,"
+    private static let belongingElements = "Image,UltraBlurColors,Writer,Country,Rating,Field,Label,Role,Director,Genre,Collection"
+    private static let belongingFields = "summary,tagline,art,thumb,slug,theme,chapterSource,primaryExtraKey,grandparentArt,grandparentKey,"
         + "grandparentSlug,grandparentTheme,grandparentThumb,parentKey,parentThumb,parentTitle,addedAt,updatedAt"
 
     /// The most children Plex's catalogue lists in one page; it takes the page only as headers and pages of 20 otherwise.

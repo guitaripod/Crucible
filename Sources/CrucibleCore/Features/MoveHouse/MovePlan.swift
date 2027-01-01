@@ -196,7 +196,7 @@ private struct Search {
     }
 
     init(from old: Household, to new: Household) {
-        matcher = HouseMatcher(new.titles)
+        matcher = HouseMatcher(new.titles, for: old.titles)
         there = Dictionary(new.titles.map { ($0.id, $0) }) { first, _ in first }
         titles = Dictionary(old.titles.map { ($0.id, $0) }) { first, _ in first }
     }

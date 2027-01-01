@@ -2,23 +2,30 @@ import Foundation
 
 /// Finds on one server the titles of another.
 ///
-/// The sites' names for a title are asked first, since they are the same everywhere. Without them a film or a show is found by its name
-/// and year, and an episode by its place in its show or the day it aired. A title kept more than once is found as often, since the
-/// viewer has watched every copy of it.
+/// The sites' names for a title are asked first, since they are the same everywhere. Without them a film or a show is found by what
+/// its file is called and then by its name and year, and an episode by its place in its show or the day it aired. A title kept more
+/// than once is found as often, since the viewer has watched every copy of it.
 struct HouseMatcher: Sendable {
-    /// How a title was found: by the sites' names for it, or by nothing but its own.
-    enum Basis: Sendable { case sites, name }
+    /// How a title was found: by the sites' names for it, by its file, or by nothing but its own name.
+    enum Basis: Sendable { case sites, file, name }
 
     struct Found: Sendable, Equatable {
         let ids: [String]
         let basis: Basis
     }
 
+    private static let tellingName = 12
+    private static let sameLength = 2000
+
     private var bySite: [String: [String]] = [:]
     private var byName: [String: [HouseTitle]] = [:]
     private var byPlace: [String: [String]] = [:]
+    private var byFile: [String: HouseTitle] = [:]
 
-    init(_ titles: [HouseTitle]) {
+    /// - Parameter others: The titles that will be looked for. A file's name that two of them have tells neither.
+    init(_ titles: [HouseTitle], for others: [HouseTitle]) {
+        let telling = Self.byFile(others)
+        byFile = Self.byFile(titles).filter { telling[$0.key] != nil }
         for title in titles {
             for site in title.sites { bySite["\(title.kind.rawValue) \(site)", default: []].append(title.id) }
             switch title.kind {
@@ -35,14 +42,35 @@ struct HouseMatcher: Sendable {
     func find(_ title: HouseTitle, show: Found? = nil) -> Found? {
         let sites = ids(title.sites.sorted().flatMap { bySite["\(title.kind.rawValue) \($0)"] ?? [] })
         if !sites.isEmpty, title.last == nil { return Found(ids: sites, basis: .sites) }
+        if title.kind == .film, let filed = filed(title) { return filed }
         switch title.kind {
         case .film, .show:
             let named = named(title)
             return named.isEmpty ? nil : Found(ids: named, basis: .name)
         case .episode:
             let here = ids(sites + (show?.ids ?? []).flatMap { home in Self.places(title, in: home).flatMap { byPlace[$0] ?? [] } })
-            return here.isEmpty ? nil : Found(ids: here, basis: sites.isEmpty ? show?.basis ?? .name : .sites)
+            return here.isEmpty ? filed(title) : Found(ids: here, basis: sites.isEmpty ? show?.basis ?? .name : .sites)
         }
+    }
+
+    /// The titles by what only their own files are called.
+    private static func byFile(_ titles: [HouseTitle]) -> [String: HouseTitle] {
+        var found: [String: [HouseTitle]] = [:]
+        for title in titles {
+            for file in title.files { found[file, default: []].append(title) }
+        }
+        return found.compactMapValues { $0.count == 1 ? $0[0] : nil }
+    }
+
+    /// The title with the same file. One as long as here is the same file even if a server took it for something else; without that
+    /// its name has to say more than what a disc calls its files (`title_t00`), and the sites must not know the two as two.
+    private func filed(_ title: HouseTitle) -> Found? {
+        let same = title.files.sorted().lazy.compactMap { file -> HouseTitle? in
+            guard let here = byFile[file], here.kind == title.kind else { return nil }
+            if let one = title.length, let other = here.length, abs(one - other) <= Self.sameLength { return here }
+            return file.count >= Self.tellingName && !title.isOther(than: here) ? here : nil
+        }
+        return same.first.map { Found(ids: [$0.id], basis: .file) }
     }
 
     /// The titles of the same name from the same year, or from a year beside it, as a film is often dated by one site at its first

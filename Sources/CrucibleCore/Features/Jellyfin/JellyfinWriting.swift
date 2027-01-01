@@ -179,6 +179,12 @@ enum JellyfinWriting {
         return out
     }
 
+    /// Where a title's file is, in a listing that says no more of it.
+    static func file(_ item: JellyfinItem) -> Fields {
+        guard let path = item.path else { return [:] }
+        return ["Media": [["id": 0, "Part": [["id": 0, "key": "", "file": path]]]]]
+    }
+
     /// What a title's own page adds: who made it and its chapters.
     static func details(_ item: JellyfinItem) -> Fields {
         var out: Fields = [:]

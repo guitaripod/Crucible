@@ -13,6 +13,9 @@ import FoundationNetworking
 ///     swift test --filter MoveHouseLive
 ///
 /// What was done on the Plex server before is forgotten there.
+///
+/// A whole library of one's own goes from `CRUCIBLE_GATE_OLD` (a Plex server, its token in `CRUCIBLE_GATE_OLD_TOKEN`) to the fresh
+/// servers `CRUCIBLE_MOVE_JELLYFIN` and then `CRUCIBLE_MOVE_PLEX` that hold the same files. Only counts and times are told.
 @Suite("Move house live", .enabled(if: ProcessInfo.processInfo.environment["CRUCIBLE_MOVE_PLEX"] != nil), .serialized)
 @MainActor
 struct MoveHouseLiveTests {
@@ -145,6 +148,38 @@ struct MoveHouseLiveTests {
         #expect(deeds(try await household(homes[3]), withDates: false) == deeds(old, withDates: false))
 
         for home in homes { try await forget(home) }
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["CRUCIBLE_GATE_OLD"] != nil))
+    func aWholeLibraryGoesToAFreshServerAndOnToAnother() async throws {
+        let environment = ProcessInfo.processInfo.environment
+        let (old, plex) = (try #require(environment["CRUCIBLE_GATE_OLD"].flatMap(URL.init(string:))), try #require(environment["CRUCIBLE_MOVE_PLEX"].flatMap(URL.init(string:))))
+        let between = try await Self.account(environment["CRUCIBLE_GATE_USER"] ?? "Gate", on: "JELLYFIN", in: 3)
+        let members = [
+            ServerMember(seat: .init(rawValue: 2), kind: .plex, id: try #require(await ServerGreeting.from(old)).id, name: "old", addresses: [old]),
+            between.member,
+            ServerMember(seat: .init(rawValue: 4), kind: .plex, id: try #require(await ServerGreeting.from(plex)).id, name: "last", addresses: [plex]),
+        ]
+        ServerFleet.install(ServerFleet(zip(members, [try #require(environment["CRUCIBLE_GATE_OLD_TOKEN"]), between.token, "none"]).map(post), books: [:]))
+        UserDefaults.standard.set(Dictionary(uniqueKeysWithValues: members.map { ($0.id, true) }), forKey: "serverOwnership.v1")
+        defer { ServerFleet.install(nil) }
+        let homes = members.map(Home.init)
+        for (from, to) in zip(homes, homes.dropFirst()) {
+            let move = HouseMove(old: from, new: to, api: api)
+            let clock = ContinuousClock()
+            let began = Int(Date().timeIntervalSince1970)
+            var plan: MovePlan?
+            let reading = try await clock.measure { plan = try await move.survey { _ in } }
+            let told = try #require(plan)
+            var refused = 0
+            let telling = try await clock.measure { refused = try await move.carry(out: told) { _ in } }
+            print("GATE \(from.name) to \(to.name): read in \(reading), told in \(telling), \(told.changes.count) titles and \(told.lists.count) lists, \(refused) refused, \(told.guesses.count) by name")
+            print("GATE missing \(Dictionary(grouping: told.missing) { "\($0.reason)" }.mapValues(\.count))")
+            let again = try await move.survey { _ in }
+            print("GATE again \(again.changes.count) titles and \(again.lists.count) lists")
+            #expect(refused == 0)
+            #expect(again.lists.isEmpty && again.changes.allSatisfy { ($0.at ?? 0) > began }, "only what somebody is watching meanwhile is new")
+        }
     }
 
     /// Twelve titles somebody watched, began, or gave stars, two playlists and a collection.
