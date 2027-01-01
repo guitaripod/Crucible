@@ -45,11 +45,19 @@ package struct MontageSubject: Hashable, Sendable {
 
 /// One moment of a montage: the title it is from and where in it.
 package struct MontageScene: Hashable, Sendable {
+    /// Where the server keeps a scene's still.
+    package enum Still: Hashable, Sendable {
+        /// These bytes of the part's preview index.
+        case bytes(Range<Int>)
+        /// This place on one of the part's sheets.
+        case place(StillSheets.Place, on: StillSheets)
+    }
+
     package let item: String
     package let part: Int
     package let seconds: Double
-    /// The bytes of its still in the part's preview index, when the server has made one.
-    package let still: Range<Int>?
+    /// Nil where the server has made no stills.
+    package let still: Still?
 }
 
 /// Which moments of a title its montage shows. They are spread over the stretch the viewer may see of it: all of what they
@@ -69,6 +77,8 @@ package enum MontagePlan {
     /// Where a watched title without a credits marker is taken to have ended.
     private static let closingShare = 0.94
     private static let shortestTitle = 20.0
+    /// The most sheets one title's stills are cut from. A sheet of a film is a megabyte and a hundred stills.
+    static let mostSheets = 2
 
     package static func isCovered(_ item: PlexMetadata) -> Bool {
         item.mediaType == "episode" && CoverBook.shared.covers(.episodePictures, of: CoverSubject(item))
@@ -109,8 +119,13 @@ package enum MontagePlan {
     /// stills of the very same size are the same picture come round again, which is shown once.
     static func scenes(of item: PlexMetadata, index: BIFIndex?, count: Int) -> [MontageScene] {
         guard count > 0, let part = item.Media?.first?.Part?.first, let reach = reach(into: item) else { return [] }
-        let length = (reach.upperBound - reach.lowerBound) / Double(count)
         let intros = (item.Marker ?? []).filter(\.isIntro).map { $0.startSecs...max($0.startSecs, $0.endSecs) }
+        if let sheets = part.Stills, sheets.isUsable {
+            return stills(of: sheets, in: reach, outside: intros, count: count).map { still in
+                MontageScene(item: item.id, part: part.id, seconds: Double(still) * sheets.seconds, still: .place(sheets.place(of: still), on: sheets))
+            }
+        }
+        let length = (reach.upperBound - reach.lowerBound) / Double(count)
         var shown = Set<Int>()
         return (0..<count).compactMap { number in
             let start = reach.lowerBound + length * Double(number)
@@ -125,8 +140,20 @@ package enum MontagePlan {
             let fresh = fitting.filter { !shown.contains($0.bytes.count) }
             let best = (fresh.isEmpty ? fitting : fresh).max { $0.bytes.count < $1.bytes.count }
             if let best { shown.insert(best.bytes.count) }
-            return best.map { MontageScene(item: item.id, part: part.id, seconds: $0.seconds, still: $0.bytes) }
+            return best.map { MontageScene(item: item.id, part: part.id, seconds: $0.seconds, still: .bytes($0.bytes)) }
         }
+    }
+
+    /// `count` stills of `reach`, evenly apart on no more than `mostSheets` sheets, which lie evenly in it themselves.
+    private static func stills(of sheets: StillSheets, in reach: ClosedRange<Double>, outside intros: [ClosedRange<Double>], count: Int) -> [Int] {
+        let first = sheets.still(at: reach.lowerBound) + 1, last = sheets.still(at: reach.upperBound)
+        guard first <= last else { return [] }
+        let fitting = (first...last).filter { still in !intros.contains { $0.contains(Double(still) * sheets.seconds) } }
+        let touched = Set(fitting.map { sheets.place(of: $0).sheet }).sorted()
+        let fetched = Set((0..<min(mostSheets, touched.count)).map { touched[(2 * $0 + 1) * touched.count / (2 * min(mostSheets, touched.count))] })
+        let offered = fitting.filter { fetched.contains(sheets.place(of: $0).sheet) }
+        let given = min(count, offered.count)
+        return (0..<given).map { offered[(2 * $0 + 1) * offered.count / (2 * given)] }
     }
 
     /// How many scenes each of `count` titles gives, as even as they divide, the first ones giving the odd ones.

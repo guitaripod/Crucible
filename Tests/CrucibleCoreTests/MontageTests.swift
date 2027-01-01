@@ -73,7 +73,7 @@ struct MontagePlanTests {
         let sizes = (0..<600).map { 100 + $0 % 15 }
         let index = try #require(BIFIndex(previewIndex(sizes)))
         let scenes = MontagePlan.scenes(of: title("1"), index: index, count: 8)
-        #expect(Set(scenes.compactMap { $0.still?.count }).count == 8)
+        #expect(Set(scenes.compactMap { if case .bytes(let range)? = $0.still { range.count } else { nil } }).count == 8)
     }
 
     @Test func anIntroGivesNoScene() throws {
@@ -152,11 +152,41 @@ struct MontageFeedTests {
         server.reply(path: "/library/parts/9/indexes/sd", file: previewIndex((0..<600).map { 100 + $0 % 7 }))
         let montage = try #require(await MontageFeed(api: server.client).montage(of: MontageSubject(id: "1", kind: .single)))
         #expect(montage.scenes.count == 8)
-        #expect(montage.stills.count == 8)
-        for (scene, still) in zip(montage.scenes, montage.stills) {
-            #expect(still.count == scene.still?.count)
+        #expect(montage.pictures.count == 8)
+        for (scene, picture) in zip(montage.scenes, montage.pictures) {
+            guard case .still(let still) = picture, case .bytes(let range)? = scene.still else { Issue.record("not a still of its own"); return }
+            #expect(still.count == range.count)
             #expect(still.first == UInt8(Int(scene.seconds / 10) % 251))
         }
+    }
+
+    @Test func aFilmsStillsOnSheetsComeFromTwoOfThemAskedForOnce() async throws {
+        let server = DetailStubServer()
+        server.reply(path: "/library/metadata/1", body: ["MediaContainer": ["Metadata": [F.raw("1", fields: titleFields("1", fields: ["viewCount": 1]).merging(onSheets) { $1 })]]])
+        for sheet in 0..<6 { server.reply(path: "/library/stills/1/1/320/\(sheet)", file: Data([UInt8(sheet)])) }
+        let montage = try #require(await MontageFeed(api: server.client).montage(of: MontageSubject(id: "1", kind: .single)))
+        #expect(montage.scenes.count == 8 && montage.pictures.count == 2)
+        #expect(server.requests.filter { $0.hasPrefix("/library/stills") }.count == 2)
+        let places = montage.pictures.flatMap { picture -> [StillSheets.Place] in
+            guard case .sheet(let data, _, let places) = picture else { return [] }
+            #expect(places.allSatisfy { Int(data[0]) == $0.sheet })
+            return places
+        }
+        #expect(places == montage.scenes.compactMap { if case .place(let place, _)? = $0.still { place } else { nil } })
+        #expect(places.map(\.sheet) == [1, 1, 1, 1, 4, 4, 4, 4])
+    }
+
+    /// A hundred minutes of stills, one every ten seconds and a hundred to a sheet.
+    private var onSheets: [String: Any] {
+        ["Media": [["id": 1, "Part": [["id": 9, "key": "/library/parts/1/1/file.mkv", "Stills": [
+            "key": "/library/stills/1/1/320", "width": 320, "height": 180, "columns": 10, "rows": 10, "count": 600, "interval": 10_000,
+        ] as [String: Any]] as [String: Any]]]]]
+    }
+
+    @Test func anUnseenFilmShowsTheSheetsOfItsOpeningAlone() {
+        let scenes = MontagePlan.scenes(of: title("1", fields: onSheets), index: nil, count: 8)
+        #expect(scenes.count == 8 && scenes.allSatisfy { $0.seconds > 120 && $0.seconds <= 1800 })
+        #expect(Set(scenes.map(\.seconds)).count == 8 && scenes.map(\.seconds) == scenes.map(\.seconds).sorted())
     }
 
     @Test func aFilmWithoutAnIndexHasScenesForTheServerToCut() async throws {
@@ -164,7 +194,7 @@ struct MontageFeedTests {
         server.reply(path: "/library/metadata/1", body: ["MediaContainer": ["Metadata": [F.raw("1", fields: titleFields("1"))]]])
         let montage = try #require(await MontageFeed(api: server.client).montage(of: MontageSubject(id: "1", kind: .single)))
         #expect(montage.scenes.count == 8)
-        #expect(montage.stills.isEmpty)
+        #expect(montage.pictures.isEmpty)
     }
 
     @Test func aTitleThatIsGoneHasNoMontage() async {

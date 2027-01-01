@@ -1,7 +1,6 @@
 #if canImport(UIKit)
 import CrucibleCore
 import Foundation
-import ImageIO
 import MidgarCore
 import UIKit
 
@@ -144,37 +143,19 @@ private actor SheetShelf {
         while order.count > Self.capacity { files[order.removeFirst()] = nil }
     }
 
-    /// The stills asked for that are on sheets held, each in memory of its own so that none keeps its whole sheet.
+    /// The stills asked for that are on sheets held.
     func cut(_ stills: [Int]) -> [(still: Int, image: UIImage)] {
         stills.compactMap { still in
             let place = sheets.place(of: still)
-            guard let sheet = opened(place.sheet) else { return nil }
-            let size = CGSize(width: CGFloat(sheet.width) / CGFloat(sheets.columns), height: CGFloat(sheet.height) / CGFloat(rows(on: sheet)))
-            let frame = CGRect(x: CGFloat(place.column) * size.width, y: CGFloat(place.row) * size.height, width: size.width, height: size.height)
-            guard let cut = sheet.cropping(to: frame), let own = copy(cut) else { return nil }
-            return (still, UIImage(cgImage: own))
+            return opened(place.sheet).flatMap { sheets.cut(place, from: $0) }.map { (still, UIImage(cgImage: $0)) }
         }
-    }
-
-    /// The last sheet of a title may be cut off below its last row.
-    private func rows(on sheet: CGImage) -> Int {
-        let height = CGFloat(sheet.width) / CGFloat(sheets.columns) * CGFloat(sheets.height) / CGFloat(sheets.width)
-        return max(Int((CGFloat(sheet.height) / height).rounded()), 1)
     }
 
     private func opened(_ sheet: Int) -> CGImage? {
         if let open, open.sheet == sheet { return open.image }
-        guard let data = files[sheet], let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let image = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary) else { return nil }
+        guard let image = files[sheet].flatMap(StillSheets.decoded) else { return nil }
         open = (sheet, image)
         return image
-    }
-
-    private func copy(_ image: CGImage) -> CGImage? {
-        let context = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
-                                bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
-        context?.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-        return context?.makeImage()
     }
 }
 #endif

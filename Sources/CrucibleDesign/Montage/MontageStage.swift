@@ -61,7 +61,7 @@ package final class MontageStage {
         director.rest(on: subject, api: api, settling: settling, savesPower: ProcessInfo.processInfo.isLowPowerModeEnabled) { [weak self] arrival in
             guard let self else { return }
             switch arrival {
-            case .stills(let files): self.show(files)
+            case .stills(let pictures): self.show(pictures)
             case .moving(let film): self.stage()?.play(film)
             }
         }
@@ -90,9 +90,9 @@ package final class MontageStage {
     /// Whether the system lets pictures move by themselves.
     private static var isWelcome: Bool { !UIAccessibility.isReduceMotionEnabled && UIAccessibility.isVideoAutoplayEnabled }
 
-    private func show(_ files: [Data]) {
+    private func show(_ pictures: [MontagePicture]) {
         preparing = Task { [weak self] in
-            let (stills, zoom) = await Self.decoded(files)
+            let (stills, zoom) = await Self.decoded(pictures)
             guard !Task.isCancelled else { return }
             self?.stage()?.show(stills, zoom: zoom)
         }
@@ -108,11 +108,20 @@ package final class MontageStage {
         return made
     }
 
-    private nonisolated static func decoded(_ files: [Data]) async -> ([UIImage], CGFloat) {
+    private nonisolated static func decoded(_ pictures: [MontagePicture]) async -> ([UIImage], CGFloat) {
         await Task.detached(priority: .userInitiated) {
-            let images = files.compactMap { UIImage(data: $0)?.preparingForDisplay() }
+            let images = pictures.flatMap(stills)
             return (images, CGFloat(MontageBars.zoom(for: images.compactMap(brightness))))
         }.value
+    }
+
+    private nonisolated static func stills(in picture: MontagePicture) -> [UIImage] {
+        switch picture {
+        case .still(let file): return UIImage(data: file)?.preparingForDisplay().map { [$0] } ?? []
+        case .sheet(let file, let sheets, let places):
+            guard let sheet = StillSheets.decoded(file) else { return [] }
+            return places.compactMap { sheets.cut($0, from: sheet).map { UIImage(cgImage: $0) } }
+        }
     }
 
     private nonisolated static func brightness(of image: UIImage) -> MontageBars.Still? {

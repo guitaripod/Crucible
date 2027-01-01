@@ -34,19 +34,7 @@ actor SheetCutter {
     /// The pixels of one still, or nil when its sheet cannot be had.
     func cut(_ still: Int) async -> DecodedImage? {
         let place = sheets.place(of: still)
-        guard let sheet = await opened(place.sheet) else { return nil }
-        let width = sheet.width / sheets.columns
-        let height = width * sheets.height / sheets.width
-        let left = place.column * width
-        let top = place.row * height
-        guard width > 0, height > 0, top + height <= sheet.height else { return nil }
-        var pixels: [UInt8] = []
-        pixels.reserveCapacity(width * height * 4)
-        for row in top..<top + height {
-            let start = (row * sheet.width + left) * 4
-            pixels.append(contentsOf: sheet.pixels[start..<start + width * 4])
-        }
-        return DecodedImage(width: width, height: height, pixels: pixels)
+        return await opened(place.sheet).flatMap { sheets.cut(place, from: $0) }
     }
 
     private func opened(_ sheet: Int) async -> DecodedImage? {
@@ -77,5 +65,22 @@ actor SheetCutter {
     private func keep(_ data: Data, as sheet: Int) {
         if files.updateValue(data, forKey: sheet) == nil { order.append(sheet) }
         while order.count > Self.capacity { files[order.removeFirst()] = nil }
+    }
+}
+
+extension StillSheets {
+    /// The pixels at `place` of a decoded sheet, which may end below its last row; nil when it ends before that place.
+    nonisolated func cut(_ place: Place, from sheet: DecodedImage) -> DecodedImage? {
+        let width = sheet.width / columns
+        let height = width * self.height / self.width
+        let left = place.column * width, top = place.row * height
+        guard width > 0, height > 0, top + height <= sheet.height else { return nil }
+        var pixels: [UInt8] = []
+        pixels.reserveCapacity(width * height * 4)
+        for row in top..<top + height {
+            let start = (row * sheet.width + left) * 4
+            pixels.append(contentsOf: sheet.pixels[start..<start + width * 4])
+        }
+        return DecodedImage(width: width, height: height, pixels: pixels)
     }
 }

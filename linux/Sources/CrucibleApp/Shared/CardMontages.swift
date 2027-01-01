@@ -27,7 +27,7 @@ final class CardMontages: MontageSource {
         director.rest(on: subject, api: api) { [weak self, weak slot, weak window] arrival in
             guard let self, let slot, let window else { return }
             switch arrival {
-            case .stills(let files): self.prepare(files, of: montage, for: slot, in: window)
+            case .stills(let pictures): self.prepare(pictures, of: montage, for: slot, in: window)
             case .moving(let file): self.play(file, of: montage, for: slot, in: window)
             }
         }
@@ -56,21 +56,30 @@ final class CardMontages: MontageSource {
         reel = nil
     }
 
-    private func prepare(_ files: [Data], of montage: CardMontage, for slot: MontageSlot, in window: Window) {
+    private func prepare(_ pictures: [MontagePicture], of montage: CardMontage, for slot: MontageSlot, in window: Window) {
         preparing?.cancel()
         preparing = Task { [weak slot, weak window] in
-            let (images, zoom) = await Self.decoded(files)
+            let (images, zoom) = await Self.decoded(pictures)
             guard !Task.isCancelled, let slot, let window else { return }
             let stills = images.compactMap { Self.texture($0, on: window.gpu) }
             slot.show(stills, zoom: zoom, of: montage)
         }
     }
 
-    private nonisolated static func decoded(_ files: [Data]) async -> ([DecodedImage], Float) {
+    private nonisolated static func decoded(_ pictures: [MontagePicture]) async -> ([DecodedImage], Float) {
         await Task.detached(priority: .userInitiated) {
-            let images = files.compactMap { try? ImageDecoder.decode($0) }
+            let images = pictures.flatMap(stills)
             return (images, Float(MontageBars.zoom(for: images.map(brightness))))
         }.value
+    }
+
+    private nonisolated static func stills(in picture: MontagePicture) -> [DecodedImage] {
+        switch picture {
+        case .still(let file): return (try? ImageDecoder.decode(file)).map { [$0] } ?? []
+        case .sheet(let file, let sheets, let places):
+            guard let sheet = try? ImageDecoder.decode(file) else { return [] }
+            return places.compactMap { sheets.cut($0, from: sheet) }
+        }
     }
 
     /// The brightness of an RGBA picture, its green alone, which is most of it.

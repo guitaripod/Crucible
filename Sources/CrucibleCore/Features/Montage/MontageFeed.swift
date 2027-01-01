@@ -4,10 +4,24 @@ import FoundationNetworking
 #endif
 import MidgarCore
 
-/// A montage ready to show: its scenes, and the still of each as the server sent it, or none where the server has made none.
+/// What the server sent for a montage's stills: one still, or a sheet with the places on it the stills are cut from.
+package enum MontagePicture: Sendable {
+    case still(Data)
+    case sheet(Data, StillSheets, [StillSheets.Place])
+
+    var count: Int {
+        switch self {
+        case .still: 1
+        case .sheet(_, _, let places): places.count
+        }
+    }
+}
+
+/// A montage ready to show: its scenes, and the pictures that hold the still of each in their order, or none where the server has
+/// made none.
 package struct Montage: Sendable {
     package let scenes: [MontageScene]
-    package let stills: [Data]
+    package let pictures: [MontagePicture]
 }
 
 /// Works out a title's montage and fetches its stills: the title, its episodes when it is a show, the table of each file's
@@ -29,9 +43,9 @@ package struct MontageFeed: Sendable {
             MontagePlan.scenes(of: item, index: await index(of: item), count: count)
         }.flatMap { $0 }
         guard !scenes.isEmpty, !Task.isCancelled else { return nil }
-        let stills = await inOrder(scenes) { scene in await still(scene) }.compactMap { $0 }
+        let pictures = await inOrder(Self.wanted(for: scenes)) { await picture($0) }.compactMap { $0 }
         guard !Task.isCancelled else { return nil }
-        return Montage(scenes: scenes, stills: stills.count >= Self.fewestStills ? stills : [])
+        return Montage(scenes: scenes, pictures: pictures.reduce(0) { $0 + $1.count } >= Self.fewestStills ? pictures : [])
     }
 
     /// The films or episodes the scenes come from, each with its file and markers.
@@ -59,9 +73,39 @@ package struct MontageFeed: Sendable {
         return BIFIndex(table: head + rest)
     }
 
-    private func still(_ scene: MontageScene) async -> Data? {
-        guard let range = scene.still else { return nil }
-        return await bytes(of: scene.part, range)
+    /// One thing to ask the server for: a still's bytes, or a sheet and where on it the stills lie.
+    private enum Wanted: Sendable {
+        case bytes(part: Int, Range<Int>)
+        case sheet(StillSheets, number: Int, [StillSheets.Place])
+    }
+
+    /// What the scenes' stills lie in, each thing once: scenes that follow each other on a sheet share it. Sheets are ten times what
+    /// single stills are, so none is fetched over mobile data.
+    private static func wanted(for scenes: [MontageScene]) -> [Wanted] {
+        scenes.reduce(into: []) { wanted, scene in
+            switch scene.still {
+            case .bytes(let range): wanted.append(.bytes(part: scene.part, range))
+            case .place(let place, let sheets) where !NetworkConditions.isCellular:
+                if case .sheet(sheets, place.sheet, let places)? = wanted.last {
+                    wanted[wanted.count - 1] = .sheet(sheets, number: place.sheet, places + [place])
+                } else {
+                    wanted.append(.sheet(sheets, number: place.sheet, [place]))
+                }
+            case .place, nil: break
+            }
+        }
+    }
+
+    private func picture(_ wanted: Wanted) async -> MontagePicture? {
+        switch wanted {
+        case .bytes(let part, let range):
+            return await bytes(of: part, range).map(MontagePicture.still)
+        case .sheet(let sheets, let number, let places):
+            guard var request = await api.addresses.request(sheets.path(of: number)) else { return nil }
+            request.timeoutInterval = 10
+            guard let (data, response) = try? await HTTPSession.current.data(for: request), (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+            return .sheet(data, sheets, places)
+        }
     }
 
     /// `range` of a part's preview index, or its start when the file is shorter. A server that sends the whole file to a
@@ -182,7 +226,7 @@ package actor MontageReels {
 @MainActor
 package final class MontageDirector {
     package enum Arrival: Sendable {
-        case stills([Data])
+        case stills([MontagePicture])
         case moving(URL)
     }
 
@@ -214,7 +258,7 @@ package final class MontageDirector {
         task = Task { [weak self] in
             try? await Task.sleep(for: settling)
             guard !Task.isCancelled, let montage = await self?.montage(of: subject, api: api), !Task.isCancelled else { return }
-            if !montage.stills.isEmpty { deliver(.stills(montage.stills)) }
+            if !montage.pictures.isEmpty { deliver(.stills(montage.pictures)) }
             guard !savesPower, !NetworkConditions.isCellular else { return }
             try? await Task.sleep(for: Self.beforeAsking)
             guard !Task.isCancelled, let film = await MontageReels.shared.reel(of: montage.scenes, plexToken: api.token), !Task.isCancelled else { return }
