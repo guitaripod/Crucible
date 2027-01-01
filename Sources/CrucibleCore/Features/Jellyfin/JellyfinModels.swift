@@ -50,6 +50,8 @@ struct JellyfinItem: Decodable, Sendable {
     let extraType: String?
     let playlistItemId: String?
     let isFolder: Bool?
+    let path: String?
+    let parentId: String?
 
     /// Whether the viewer stopped somewhere in it.
     var isBegun: Bool { userData?.playbackPositionTicks ?? 0 > 0 }

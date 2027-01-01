@@ -25,7 +25,7 @@ package enum ServerOwnership {
     package static func tools(on name: String = "") -> Set<OwnerTool> {
         let seat = ServerSeat.of(name)
         guard seat != .first else { return isOwner() ? OwnerTool.offered(by: .ofFirst) : [] }
-        guard let member = ServerFleet.current?.members.first(where: { $0.seat == seat }), isOwner(machineIdentifier: member.id) else { return [] }
+        guard let member = ServerFleet.member(at: seat), isOwner(machineIdentifier: member.id) else { return [] }
         return OwnerTool.offered(by: member.kind).subtracting([.crucibleServer, .dashboard])
     }
 

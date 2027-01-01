@@ -60,10 +60,12 @@ enum ManageMenus {
             })
         }
         var removals: [UIMenuElement] = []
-        if (item.Media?.count ?? 0) > 1 {
+        if LibraryCleanup.canSplit(item) {
             actions.append(UIAction(title: CleanupCopy.split, image: UIImage(systemName: "square.split.2x1")) { _ in
                 run(host: host, reloadAfter: .seconds(1), reload: reload) { try await LibraryManagement.split(ratingKey: key, api: api) }
             })
+        }
+        if LibraryCleanup.canKeepOne(item) {
             removals.append(UIAction(title: CleanupCopy.keepBest, image: UIImage(systemName: "square.stack.3d.down.right"), attributes: .destructive) { _ in
                 confirm(title: CleanupCopy.keepBest, message: CleanupCopy.keepBestMessage(item),
                         action: String(localized: "Delete", comment: "Button that confirms deleting a title from the server"), host: host) {

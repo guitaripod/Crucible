@@ -56,10 +56,12 @@ enum TVManageMenus {
             actions.append(contentsOf: researchActions(ratingKey: key, host: host, reload: reload))
         }
         var removals: [UIMenuElement] = []
-        if (item.Media?.count ?? 0) > 1 {
+        if LibraryCleanup.canSplit(item) {
             actions.append(UIAction(title: CleanupCopy.split, image: UIImage(systemName: "square.split.2x1")) { _ in
                 run(host: host, reloadAfter: .seconds(1), reload: reload) { try await LibraryManagement.split(ratingKey: key, api: api) }
             })
+        }
+        if LibraryCleanup.canKeepOne(item) {
             removals.append(UIAction(title: CleanupCopy.keepBest, image: UIImage(systemName: "square.stack.3d.down.right"), attributes: .destructive) { _ in
                 host.presentConfirmation(
                     title: CleanupCopy.keepBest,

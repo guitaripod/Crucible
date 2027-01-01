@@ -195,7 +195,7 @@ struct JellyfinTranslatorTests {
 
     /// The owner's tools change the server, so each must be the one request meant and never pass for the title's own page.
     @Test(arguments: [
-        (PlexEndpoint.deleteItem(ratingKey: "1a"), ["DELETE /base/Items/1a"]),
+        (PlexEndpoint.deleteItem(ratingKey: "1a"), ["GET /base/Items/1a", "DELETE /base/Items/1a"]),
         (.refreshItem(ratingKey: "1a"), ["POST /base/Items/1a/Refresh"]),
         (.mergeItems(ratingKey: "1a", others: ["2b"]), ["POST /base/Videos/MergeVersions"]),
         (.splitItem(ratingKey: "1a"), ["DELETE /base/Videos/1a/AlternateSources"]),

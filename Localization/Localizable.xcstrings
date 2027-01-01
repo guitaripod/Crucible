@@ -130354,6 +130354,101 @@
         }
       }
     },
+    "The server keeps these files in one folder and can only delete them together. Nothing was deleted." : {
+      "comment" : "Error when deleting one version of a film on a Jellyfin or Emby server would delete the other versions too",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serveren har disse filer i én mappe og kan kun slette dem sammen. Intet blev slettet."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Server hat diese Dateien in einem Ordner und kann sie nur zusammen löschen. Es wurde nichts gelöscht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El servidor guarda estos archivos en una sola carpeta y solo puede eliminarlos juntos. No se ha eliminado nada."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Palvelin pitää nämä tiedostot samassa kansiossa ja voi poistaa ne vain yhdessä. Mitään ei poistettu."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le serveur garde ces fichiers dans un même dossier et ne peut les supprimer qu’ensemble. Rien n’a été supprimé."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Þjónninn geymir þessar skrár í einni möppu og getur aðeins eytt þeim saman. Engu var eytt."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il server tiene questi file in un’unica cartella e può eliminarli solo insieme. Non è stato eliminato nulla."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サーバーではこれらのファイルが1つのフォルダにあるため、まとめてしか削除できません。何も削除されていません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "서버가 이 파일들을 한 폴더에 보관하고 있어 함께만 삭제할 수 있습니다. 아무것도 삭제되지 않았습니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serveren har disse filene i én mappe og kan bare slette dem sammen. Ingenting ble slettet."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serwer trzyma te pliki w jednym folderze i może je usunąć tylko razem. Nic nie zostało usunięte."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O servidor guarda esses arquivos em uma só pasta e só pode apagá-los juntos. Nada foi apagado."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Servern har de här filerna i en och samma mapp och kan bara radera dem tillsammans. Inget raderades."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "服务器将这些文件保存在同一个文件夹中，只能一起删除。未删除任何内容。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "伺服器將這些檔案放在同一個資料夾中，只能一起刪除。未刪除任何內容。"
+          }
+        }
+      }
+    },
     "There is nothing left in your library for this channel." : {
       "comment" : "Error when a channel made from the viewer's library has no playable titles any more",
       "localizations" : {

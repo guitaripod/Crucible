@@ -283,7 +283,10 @@ struct JellyfinLiveTests {
         let online: [String: Any] = ["type": "Movie", "imageFetchers": ["TheMovieDb"]]
         let inBody: [String: Any] = ["name": "Scratch", "collectionType": "movies", "paths": [folders[1]], "refreshLibrary": false, "libraryOptions": ["enableInternetProviders": true, "typeOptions": [online]]]
         try await server.send("POST", "/Library/VirtualFolders", member.kind == .emby ? [:] : library, body: member.kind == .emby ? inBody : nil)
-        do { try await own(here) } catch { Issue.record(error) }
+        do {
+            try await own(here)
+            try await part(film, here)
+        } catch { Issue.record(error) }
         if member.kind == .emby {
             let made = try await server.ask(JellyfinPage.self, "/UserViews", ["userId": server.userID]).items.first { $0.name == "Scratch" }
             try await server.send("POST", "/Library/VirtualFolders/Delete", body: ["id": made?.id ?? ""])
@@ -353,6 +356,32 @@ struct JellyfinLiveTests {
         let file = folder.appending(path: name + ".mp4")
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try FileManager.default.copyItem(at: film, to: file)
+    }
+
+    /// One version goes alone or not at all: two in a film's own folder would both go, two films in a shared folder are two files.
+    private func part(_ film: URL, _ folder: URL) async throws {
+        for name in ["Faust (1926)/Faust (1926) - 1080p", "Faust (1926)/Faust (1926) - 4K", "Michael (1924)", "Destiny (1921)"] { try put(film, name, in: folder) }
+        let library = try #require(try await api.requestContainer(.sections).Directory?.first { $0.title == "Scratch" }?.key)
+        func titles() async throws -> [PlexMetadata] { try await api.requestContainer(.sectionItems(sectionId: library, sort: "titleSort", size: 50)).Metadata ?? [] }
+        func files() -> Set<String> { Set((FileManager.default.enumerator(atPath: folder.path)?.allObjects as? [String] ?? []).filter { $0.hasSuffix(".mp4") }) }
+        func isIn(_ file: String) -> (PlexMetadata) -> Bool { { title in (title.Media ?? []).contains { $0.Part?.first?.file?.contains(file) == true } } }
+        try await LibraryManagement.scan(sectionId: library, force: false, api: api)
+        try await until("the three films are in") { try await titles().count == 3 }
+
+        let faust = try #require(try await titles().first(where: isIn("Faust")))
+        #expect(faust.Media?.count == 2 && !LibraryCleanup.canKeepOne(faust) && !LibraryCleanup.canSplit(faust))
+        await #expect(throws: DeletingError.sharedFolder) { try await LibraryCleanup.keepBestVersion(of: faust, api: api) }
+        #expect(files().count == 4, "nothing was deleted")
+        let michael = try #require(try await titles().first(where: isIn("Michael")))
+        try await LibraryManagement.delete(ratingKey: michael.id, api: api)
+        try await until("only Michael is gone") { files() == ["Faust (1926)/Faust (1926) - 1080p.mp4", "Faust (1926)/Faust (1926) - 4K.mp4", "Destiny (1921).mp4"] }
+
+        let destiny = try #require(try await titles().first(where: isIn("Destiny")))
+        try await LibraryManagement.merge([destiny.id], into: faust.id, api: api)
+        try await until("the two are one") { try await titles().count == 1 }
+        let all = try #require(try await titles().first)
+        try await LibraryManagement.delete(ratingKey: all.id, api: api)
+        try await until("the title is gone with all its files") { try await titles().isEmpty && files().isEmpty }
     }
 
     private func until(_ what: String, _ isSo: () async throws -> Bool) async throws {

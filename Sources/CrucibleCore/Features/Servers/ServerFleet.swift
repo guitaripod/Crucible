@@ -62,6 +62,11 @@ package final class ServerFleet: Sendable {
         }
     }
 
+    package nonisolated static func member(at seat: ServerSeat) -> ServerMember? { current?.members.first { $0.seat == seat } }
+
+    /// The software of the server that has `name`, a title, a library or a stream.
+    package nonisolated static func kind(of name: String) -> ServerKind { member(at: ServerSeat.of(name))?.kind ?? .ofFirst }
+
     nonisolated static func install(_ fleet: ServerFleet?) {
         shared.withLock { $0 = .mustered(fleet) }
     }

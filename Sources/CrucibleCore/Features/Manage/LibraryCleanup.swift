@@ -174,7 +174,7 @@ package enum LibraryCleanup {
         var report = LibraryCleanupReport()
         report.total = items.count
         report.duplicates = biggestFirst(duplicateGroups(items))
-        report.versions = items.filter { ($0.Media?.count ?? 0) > 1 }
+        report.versions = items.filter(canKeepOne)
         report.short = items.filter { isVideo($0) && (1..<(shortSeconds * 1000)).contains($0.duration ?? 0) }
         if matchesTitles {
             report.unmatched = items.filter { ["movie", "show"].contains($0.mediaType) && !LibraryDuplicates.isMatched($0) }
@@ -238,6 +238,26 @@ package enum LibraryCleanup {
             let (a, b) = (LibraryDuplicates.quality(of: lhs.element), LibraryDuplicates.quality(of: rhs.element))
             return a != b ? a > b : lhs.offset < rhs.offset
         }.map(\.element)
+    }
+
+    /// Whether one version of a title can go and leave the others. Plex deletes a file. Jellyfin and Emby fold the files of a film's own
+    /// folder whose names begin with the folder's, and delete such a film only with the folder.
+    package static func canKeepOne(_ item: PlexMetadata) -> Bool {
+        guard (item.Media?.count ?? 0) > 1 else { return false }
+        return ServerFleet.kind(of: item.id) == .plex || !folders(of: item).contains { folder, names in
+            names.count > 1 && names.allSatisfy { $0.hasPrefix(FilePlace.name(of: folder)) }
+        }
+    }
+
+    /// Whether the versions of a title can be made titles of their own. Jellyfin and Emby fold those in one folder again at every scan.
+    package static func canSplit(_ item: PlexMetadata) -> Bool {
+        guard (item.Media?.count ?? 0) > 1 else { return false }
+        return ServerFleet.kind(of: item.id) == .plex || folders(of: item).values.allSatisfy { $0.count == 1 }
+    }
+
+    /// The names of a title's files by the folder they are in, one for each version.
+    private static func folders(of item: PlexMetadata) -> [String: [String]] {
+        Dictionary(grouping: (item.Media ?? []).compactMap { $0.Part?.first?.file }, by: FilePlace.folder).mapValues { $0.map(FilePlace.name) }
     }
 
     /// The versions of a title other than its best.

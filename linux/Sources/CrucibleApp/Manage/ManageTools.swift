@@ -44,8 +44,10 @@ enum ManageTools {
             items.append(MenuView.Item(id: "research", title: LibraryBatchAction.researchAgain.title, symbol: Symbol(LibraryBatchAction.researchAgain.symbol)))
             items.append(MenuView.Item(id: "takeBack", title: LibraryBatchAction.takeBack.title, symbol: Symbol(LibraryBatchAction.takeBack.symbol)))
         }
-        if (item.Media?.count ?? 0) > 1 {
+        if LibraryCleanup.canSplit(item) {
             items.append(MenuView.Item(id: "split", title: CleanupCopy.split, symbol: "square.split.2x1"))
+        }
+        if LibraryCleanup.canKeepOne(item) {
             items.append(MenuView.Item(id: "keepBest", title: CleanupCopy.keepBest, symbol: "square.stack.3d.down.right", isDestructive: true))
         }
         items.append(MenuView.Item(id: "delete", title: ManageCopy.delete, symbol: "trash", isDestructive: true))

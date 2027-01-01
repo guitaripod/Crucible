@@ -46,10 +46,6 @@ extension JellyfinTranslator {
         return .done
     }
 
-    func delete(_ id: String) async throws {
-        try await server.send("DELETE", "/Items/\(id)")
-    }
-
     /// Looks a title or a library up again. A whole library is only looked through for new files unless it is to be `thoroughly`; either
     /// way nothing the owner wrote is replaced.
     func refresh(_ id: String, thoroughly: Bool) async throws {

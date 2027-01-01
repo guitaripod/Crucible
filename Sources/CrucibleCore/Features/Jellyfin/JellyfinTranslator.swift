@@ -22,7 +22,7 @@ package actor JellyfinTranslator {
     private var playing: [String: String] = [:]
     /// By the number of the title, which is its file's too unless the title has several.
     private var chosenTracks: [Int: (audio: Int?, subtitle: Int?)] = [:]
-    private var fileOfPart: [Int: (item: String, source: String)] = [:]
+    private var fileOfPart: [Int: (item: String, file: String)] = [:]
     /// The matches last offered for a title, by what they are called.
     var offered: [String: JellyfinMatch] = [:]
     /// The channels whose guide is about to be asked for, by day, and who asks.
@@ -100,7 +100,7 @@ package actor JellyfinTranslator {
             return .done
         case ("metadata", 4) where parts[2] == "media" && question.method == "DELETE":
             guard let file = Int(parts[3]).flatMap({ fileOfPart[$0] }) else { return .unavailable }
-            try await delete(file.source)
+            try await delete(version: file.file)
             return .done
         case ("metadata", 2): return try await titles(parts[1].split(separator: ",").map(String.init), question)
         case ("metadata", 3...) where parts[2] == "children": return try await children(of: parts[1], question)

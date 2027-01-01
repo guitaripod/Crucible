@@ -104,7 +104,7 @@ package enum PlaylistService {
     private static func resolveMachineIdentifier(_ given: String?, holding ratingKeys: [String], api: APIClient) async throws -> String {
         if let given { return given }
         let seat = ServerSeat.of(ratingKeys.joined(separator: ","))
-        if let other = ServerFleet.current?.members.first(where: { $0.seat == seat }) { return other.id }
+        if let other = ServerFleet.member(at: seat) { return other.id }
         if let saved = ServerBootstrap.savedMachineIdentifier, !saved.isEmpty { return saved }
         let identity: PlexIdentity = try await api.request(.identity)
         guard let id = identity.MediaContainer.machineIdentifier else { throw APIError.noServerConfigured }
