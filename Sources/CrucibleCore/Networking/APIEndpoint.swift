@@ -16,6 +16,8 @@ package enum PlexEndpoint: Sendable {
     /// The titles of a library with what the For You order reads of them and little else. `filters` narrows them as it narrows
     /// `sectionItems`.
     case sectionCatalogue(sectionId: String, filters: [URLQueryItem] = [], start: Int = 0, size: Int = 2000)
+    /// The titles of a library with what the viewer did with them and what the sites that know them call them, and little else.
+    case belongings(sectionId: String, type: Int?, start: Int = 0, size: Int = 1000)
     /// These titles of a library as `sectionItems` lists them, in no order of theirs.
     case sectionTitles(sectionId: String, ratingKeys: [String])
     /// Every episode of a show with no more than a channel needs to lay its programme out: names, numbers and lengths.
@@ -28,6 +30,8 @@ package enum PlexEndpoint: Sendable {
     case sectionFolder(sectionId: String)
     case sectionCollections(sectionId: String, start: Int = 0, size: Int = 200)
     case collectionItems(ratingKey: String, start: Int = 0, size: Int = 200)
+    case createCollection(title: String, sectionId: String, type: Int, uri: String)
+    case addToCollection(ratingKey: String, uri: String)
     case folderPath(String)
     case metadata(ratingKey: String)
     /// Several items at once, without the extras, markers and related hubs `metadata` asks for.
@@ -65,6 +69,8 @@ package enum PlexEndpoint: Sendable {
     case scrobble(ratingKey: String)
     case unscrobble(ratingKey: String)
     case rate(ratingKey: String, rating: Int)
+    /// What the viewer did with a title elsewhere, told at once with the day it happened, which a Plex server has no question for.
+    case settle(ratingKey: String, views: Int?, viewedAt: Int?, place: Int?, rating: Int?)
     case timeline(ratingKey: String, state: String, timeMs: Int, durationMs: Int)
     case progress(ratingKey: String, timeMs: Int)
     case history(start: Int = 0, size: Int = 50, sort: String? = "viewedAt:desc")
@@ -140,6 +146,11 @@ package enum PlexEndpoint: Sendable {
     private static let reelFields = "summary,tagline,art,thumb,guid,slug,theme,key,chapterSource,primaryExtraKey,grandparentArt,grandparentGuid,grandparentKey,"
         + "grandparentSlug,grandparentTheme,grandparentThumb,parentGuid,parentKey,parentThumb,parentTitle,addedAt,updatedAt,originallyAvailableAt"
 
+    /// What says nothing of whether two titles are the same one or what its viewer did with it.
+    private static let belongingElements = "Media,Image,UltraBlurColors,Writer,Country,Rating,Field,Label,Role,Director,Genre,Collection"
+    private static let belongingFields = "summary,tagline,art,thumb,slug,theme,key,chapterSource,primaryExtraKey,grandparentArt,grandparentKey,"
+        + "grandparentSlug,grandparentTheme,grandparentThumb,parentKey,parentThumb,parentTitle,addedAt,updatedAt"
+
     /// The most children Plex's catalogue lists in one page; it takes the page only as headers and pages of 20 otherwise.
     static let catalogPageSize = 300
 
@@ -165,10 +176,10 @@ package enum PlexEndpoint: Sendable {
 
     package var timeout: TimeInterval {
         switch self {
-        case .scrobble, .unscrobble, .rate, .timeline, .progress, .selectStreams, .stopTranscode, .pingTranscode, .addToPlaylist, .removeFromPlaylist, .movePlaylistItem, .deletePlaylist,
+        case .scrobble, .unscrobble, .rate, .timeline, .progress, .selectStreams, .stopTranscode, .pingTranscode, .addToPlaylist, .removeFromPlaylist, .movePlaylistItem, .deletePlaylist, .settle,
              .removeFromContinueWatching:
             return 10
-        case .searchSubtitles, .downloadSubtitle, .matches, .tuneChannel:
+        case .searchSubtitles, .downloadSubtitle, .matches, .tuneChannel, .belongings:
             return 60
         case .dvrGrid, .liveTVGrid, .liveTVChannels, .dvrChannels:
             return 30
@@ -190,9 +201,9 @@ package enum PlexEndpoint: Sendable {
             return "POST"
         case .stopTranscode, .removeFromPlaylist, .deletePlaylist:
             return "DELETE"
-        case .rate, .addToPlaylist, .movePlaylistItem, .downloadSubtitle, .addToWatchlist, .removeFromWatchlist, .removeFromContinueWatching:
+        case .rate, .addToPlaylist, .movePlaylistItem, .downloadSubtitle, .addToWatchlist, .removeFromWatchlist, .removeFromContinueWatching, .addToCollection, .settle:
             return "PUT"
-        case .createPlaylist, .tuneChannel, .createRecording:
+        case .createPlaylist, .createCollection, .tuneChannel, .createRecording:
             return "POST"
         default:
             return "GET"
@@ -219,7 +230,7 @@ package enum PlexEndpoint: Sendable {
             return path
         case .sectionItems(let sectionId, _, _, _, _, _, _, _, _):
             return "/library/sections/\(sectionId)/all"
-        case .sectionCatalogue(let sectionId, _, _, _), .sectionTitles(let sectionId, _), .showReels(let sectionId, _), .airingTitles(let sectionId, _, _):
+        case .sectionCatalogue(let sectionId, _, _, _), .belongings(let sectionId, _, _, _), .sectionTitles(let sectionId, _), .showReels(let sectionId, _), .airingTitles(let sectionId, _, _):
             return "/library/sections/\(sectionId)/all"
         case .sectionFirstCharacter(let sectionId):
             return "/library/sections/\(sectionId)/firstCharacter"
@@ -269,6 +280,10 @@ package enum PlexEndpoint: Sendable {
             return "/library/sections/\(sectionId)/collections"
         case .collectionItems(let ratingKey, _, _):
             return "/library/collections/\(ratingKey)/children"
+        case .createCollection:
+            return "/library/collections"
+        case .addToCollection(let ratingKey, _):
+            return "/library/collections/\(ratingKey)/items"
         case .playlists, .createPlaylist:
             return "/playlists"
         case .playlistItems(let ratingKey, _, _), .addToPlaylist(let ratingKey, _):
@@ -285,6 +300,8 @@ package enum PlexEndpoint: Sendable {
             return "/:/unscrobble"
         case .rate:
             return "/:/rate"
+        case .settle:
+            return "/:/settle"
         case .timeline:
             return "/:/timeline"
         case .progress:
@@ -425,6 +442,14 @@ package enum PlexEndpoint: Sendable {
                 URLQueryItem(name: "X-Plex-Container-Start", value: "\(start)"),
                 URLQueryItem(name: "X-Plex-Container-Size", value: "\(size)"),
             ]
+        case .belongings(_, let type, let start, let size):
+            return (type.map { [URLQueryItem(name: "type", value: "\($0)")] } ?? []) + [
+                URLQueryItem(name: "includeGuids", value: "1"),
+                URLQueryItem(name: "excludeElements", value: Self.belongingElements),
+                URLQueryItem(name: "excludeFields", value: Self.belongingFields),
+                URLQueryItem(name: "X-Plex-Container-Start", value: "\(start)"),
+                URLQueryItem(name: "X-Plex-Container-Size", value: "\(size)"),
+            ]
         case .sectionTitles(_, let ratingKeys):
             return [
                 URLQueryItem(name: "id", value: ratingKeys.joined(separator: ",")),
@@ -480,7 +505,15 @@ package enum PlexEndpoint: Sendable {
                 URLQueryItem(name: "smart", value: "0"),
                 URLQueryItem(name: "uri", value: uri),
             ]
-        case .addToPlaylist(_, let uri):
+        case .createCollection(let title, let sectionId, let type, let uri):
+            return [
+                URLQueryItem(name: "type", value: "\(type)"),
+                URLQueryItem(name: "title", value: title),
+                URLQueryItem(name: "smart", value: "0"),
+                URLQueryItem(name: "sectionId", value: sectionId),
+                URLQueryItem(name: "uri", value: uri),
+            ]
+        case .addToPlaylist(_, let uri), .addToCollection(_, let uri):
             return [URLQueryItem(name: "uri", value: uri)]
         case .movePlaylistItem(_, _, let after):
             return after.map { [URLQueryItem(name: "after", value: "\($0)")] }
@@ -514,6 +547,9 @@ package enum PlexEndpoint: Sendable {
                 URLQueryItem(name: "key", value: ratingKey),
                 URLQueryItem(name: "rating", value: "\(rating)"),
             ]
+        case .settle(let ratingKey, let views, let viewedAt, let place, let rating):
+            let told = [("views", views), ("viewedAt", viewedAt), ("time", place), ("rating", rating)]
+            return [URLQueryItem(name: "key", value: ratingKey)] + told.compactMap { name, value in value.map { URLQueryItem(name: name, value: "\($0)") } }
         case .timeline(let ratingKey, let state, let timeMs, let durationMs):
             return [
                 URLQueryItem(name: "ratingKey", value: ratingKey),
@@ -524,8 +560,9 @@ package enum PlexEndpoint: Sendable {
             ]
         case .progress(let ratingKey, let timeMs):
             return [
-                URLQueryItem(name: "key", value: "/library/metadata/\(ratingKey)"),
                 URLQueryItem(name: "identifier", value: "com.plexapp.plugins.library"),
+                URLQueryItem(name: "key", value: ratingKey),
+                URLQueryItem(name: "state", value: "stopped"),
                 URLQueryItem(name: "time", value: "\(timeMs)"),
             ]
         case .history(let start, let size, let sort):

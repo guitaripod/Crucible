@@ -71,6 +71,7 @@ enum JellyfinWriting {
         set("originallyAvailableAt", JellyfinTime.day(item.premiereDate))
         set("addedAt", JellyfinTime.epoch(item.dateCreated))
         set("index", item.indexNumber)
+        set("lastIndex", item.indexNumberEnd)
         set("parentIndex", item.parentIndexNumber)
         set("playlistItemID", item.playlistItemId.map(JellyfinNumber.of))
         set("Genre", item.genres.map { $0.map { ["id": JellyfinNumber.word($0), "tag": $0] } })

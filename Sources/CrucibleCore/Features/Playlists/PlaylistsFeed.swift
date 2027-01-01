@@ -101,7 +101,7 @@ package enum PlaylistService {
         return reordered[target - 1].playlistItemID
     }
 
-    private static func resolveMachineIdentifier(_ given: String?, holding ratingKeys: [String], api: APIClient) async throws -> String {
+    static func resolveMachineIdentifier(_ given: String?, holding ratingKeys: [String], api: APIClient) async throws -> String {
         if let given { return given }
         let seat = ServerSeat.of(ratingKeys.joined(separator: ","))
         if let other = ServerFleet.member(at: seat) { return other.id }

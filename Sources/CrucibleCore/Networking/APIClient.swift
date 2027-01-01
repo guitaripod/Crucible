@@ -187,6 +187,14 @@ package actor APIClient {
         return answer.0
     }
 
+    /// The answer of the one server in `seat`, also to what every server is asked otherwise.
+    package func requestContainer(_ endpoint: PlexEndpoint, of seat: ServerSeat) async throws -> PlexMediaContainer {
+        guard member == nil, let fleet = ServerFleet.current else { return try await requestContainer(endpoint) }
+        let (data, response) = try await fleet.answer(endpoint, of: seat) { try await self.ownAnswer($0) }
+        try Self.validateStatus(response.statusCode, data: data)
+        return try decode(PlexResponse.self, from: data).MediaContainer
+    }
+
     package func requestContainer(_ endpoint: PlexEndpoint) async throws -> PlexMediaContainer {
         let key = Self.cacheKey(for: endpoint)
         if let key, let cached = cachedContainer(forKey: key) {

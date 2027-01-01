@@ -37,12 +37,16 @@ struct CommonTitle: Hashable, Sendable {
     }
 
     /// A name without what servers write differently: case, accents, punctuation and a year in brackets after it.
-    private static func plain(_ name: String?) -> String {
+    static func plain(_ name: String?) -> String {
         guard var name else { return "" }
-        if let bracket = name.range(of: #"\s*\((19|20)\d\d\)\s*$"#, options: .regularExpression) { name.removeSubrange(bracket) }
+        if let bracket = bracket(in: name) { name.removeSubrange(bracket) }
         return name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
             .replacingOccurrences(of: "&", with: " and ")
             .split { !($0.isLetter || $0.isNumber) }
             .joined(separator: " ")
     }
+    /// The year in brackets after a name, which is all a server says of it when nobody told it more than a file's name.
+    static func year(in name: String) -> Int? { bracket(in: name).flatMap { Int(name[$0].filter(\.isNumber)) } }
+
+    private static func bracket(in name: String) -> Range<String.Index>? { name.range(of: #"\s*\((19|20)\d\d\)\s*$"#, options: .regularExpression) }
 }

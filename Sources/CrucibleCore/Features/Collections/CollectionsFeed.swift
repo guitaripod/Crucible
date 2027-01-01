@@ -42,6 +42,20 @@ package enum CollectionsFeed {
     }
 }
 
+/// Makes and fills a library's collections, which only its owner may.
+enum CollectionService {
+    /// Makes a collection called `title` of `ratingKeys`, titles of one library and of one kind, and returns its key.
+    static func create(title: String, adding ratingKeys: [String], sectionId: String, type: Int, api: APIClient) async throws -> String? {
+        let uri = PlexItemURI.make(machineIdentifier: try await PlaylistService.resolveMachineIdentifier(nil, holding: ratingKeys, api: api), ratingKeys: ratingKeys)
+        return try await api.requestContainer(.createCollection(title: title, sectionId: sectionId, type: type, uri: uri)).Metadata?.first?.ratingKey
+    }
+
+    static func add(_ ratingKeys: [String], to collection: String, api: APIClient) async throws {
+        let uri = PlexItemURI.make(machineIdentifier: try await PlaylistService.resolveMachineIdentifier(nil, holding: ratingKeys, api: api), ratingKeys: ratingKeys)
+        try await api.requestConfirmed(.addToCollection(ratingKey: collection, uri: uri))
+    }
+}
+
 /// What a collection says about itself on its card.
 package enum CollectionFormat {
     /// "12 titles" for a collection with a known size, nil when the server did not say.

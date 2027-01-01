@@ -111,6 +111,10 @@ package actor JellyfinTranslator {
         case ("metadata", 3): return try await manage(parts[1], parts[2], question)
         case ("metadata", 4...):
             return JellyfinFiles.picture(question.path, width: nil, height: nil).map(JellyfinAnswer.file) ?? .unavailable
+        case ("collections", 1) where question.method == "POST": return try await collection(question)
+        case ("collections", 3) where question.method == "PUT":
+            try await server.send("POST", "/Collections/\(parts[1])/Items", ["ids": JellyfinWords.titles(inAddress: question.query["uri"]).joined(separator: ",")])
+            return .done
         case ("collections", 3...): return try await listing(["parentId": parts[1]], question, sort: [:])
         case ("people", 2): return try await person(parts[1])
         case ("onDeck", 1): return container(try await onDeck(size: question.int("X-Plex-Container-Size") ?? Self.hubSize))
@@ -122,6 +126,15 @@ package actor JellyfinTranslator {
         case ("parts", 4), ("streams", 4): return JellyfinFiles.file(question.path).map(JellyfinAnswer.file) ?? .unavailable
         default: return .unavailable
         }
+    }
+
+    private func collection(_ question: JellyfinQuestion) async throws -> JellyfinAnswer {
+        struct Made: Decodable { let id: String }
+        let name = question.query["title"] ?? ""
+        let made = try JSONDecoder().decode(Made.self, from: try await server.send("POST", "/Collections", [
+            "name": name, "ids": JellyfinWords.titles(inAddress: question.query["uri"]).joined(separator: ","),
+        ]))
+        return container([["ratingKey": made.id, "type": "collection", "title": name]])
     }
 
     private func section(_ section: Section, _ what: String?, _ question: JellyfinQuestion) async throws -> JellyfinAnswer {
@@ -166,7 +179,8 @@ package actor JellyfinTranslator {
         }
         let sort = asked["searchTerm"] == nil && asked["ids"] == nil ? JellyfinWords.sort(question.query["sort"]) : [:]
         let isCatalogue = question.query["excludeElements"]?.contains("Media") == true
-        return try await listing(asked, question, sort: sort, section: section, fields: isCatalogue ? JellyfinWords.catalogue : JellyfinWords.listing)
+        let short = question.flag("includeGuids") ? JellyfinWords.belongings : JellyfinWords.catalogue
+        return try await listing(asked, question, sort: sort, section: section, fields: isCatalogue ? short : JellyfinWords.listing)
     }
 
     /// A page of titles in the order and the piece asked for.
@@ -548,10 +562,23 @@ package actor JellyfinTranslator {
             let given = max(0, question.int("rating") ?? 0)
             if let stars { stars[key] = given } else { try await server.keep(["rating": Double(given)], of: key) }
         case "progress": try await server.keep(["playbackPositionTicks": JellyfinTime.ticks(milliseconds: question.int("time") ?? 0)], of: key)
+        case "settle": try await settle(key, question)
         case "timeline": try await report(key, question)
         default: return .unavailable
         }
         return .done
+    }
+
+    /// Writes what the viewer did with a title on another server as if it had happened here, in one go.
+    private func settle(_ id: String, _ question: JellyfinQuestion) async throws {
+        var kept: [String: Any] = [:]
+        if let views = question.int("views") { kept.merge(["played": true, "playCount": views]) { $1 } }
+        if let time = question.int("time") { kept["playbackPositionTicks"] = JellyfinTime.ticks(milliseconds: time) }
+        if let at = question.int("viewedAt") { kept["lastPlayedDate"] = Date(timeIntervalSince1970: TimeInterval(at)).ISO8601Format() }
+        if let given = question.int("rating") {
+            if let stars { stars[id] = given } else { kept["rating"] = Double(given) }
+        }
+        if !kept.isEmpty { try await server.keep(kept, of: id) }
     }
 
     /// What this device plays now.

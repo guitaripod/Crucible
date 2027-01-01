@@ -139,6 +139,8 @@ package struct PlexMetadata: Decodable, Sendable {
     package let parentThumb: String?
     package let parentIndex: Int?
     package let index: Int?
+    /// The last of the episodes a file holds more than one of, where the server says so.
+    package internal(set) var lastIndex: Int?
     package let year: Int?
     package let summary: String?
     package let tagline: String?
@@ -336,7 +338,7 @@ package struct PlexMetadata: Decodable, Sendable {
         case ratingKey, key, type, title, titleSort, originalTitle
         case grandparentTitle, grandparentRatingKey, grandparentThumb, grandparentArt
         case parentTitle, parentRatingKey, parentThumb
-        case parentIndex, index, year, summary, tagline, contentRating, studio, rating, audienceRating, userRating
+        case parentIndex, index, lastIndex, year, summary, tagline, contentRating, studio, rating, audienceRating, userRating
         case playlistItemID, composite, smart
         case duration, viewOffset, viewCount, lastViewedAt, viewedAt, accountID, deviceID, addedAt
         case originallyAvailableAt, thumb, art
@@ -440,6 +442,7 @@ package struct PlexMetadata: Decodable, Sendable {
             audienceRatingImage: string(.audienceRatingImage)
         )
         artKit = TitleArtKit(from: container, pictures: .Image, colours: .UltraBlurColors)
+        lastIndex = number(.lastIndex, Int.self)
     }
 }
 

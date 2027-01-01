@@ -111,6 +111,28 @@ struct EmbyDialectTests {
         #expect(server.query(of: "/base/Users/u/Items/7/HideFromResume") == ["hide": "true"])
     }
 
+    @Test func whatHappenedElsewhereIsWrittenInOneGoAndTheStarsStayHere() async throws {
+        let server = RecordedJellyfin(["/base/Users/u/Items/7": film("7", #""UserData":{"PlayCount":1,"IsFavorite":true}"#)], kind: .emby)
+        let told = ["key": "7", "views": "4", "viewedAt": "1500000000", "time": "61000", "rating": "9"]
+        _ = try await server.translator.answer(JellyfinQuestion(method: "PUT", path: "/:/settle", query: told))
+        let kept = server.body(of: "/base/Users/u/Items/7/UserData")
+        #expect(kept["played"] as? Bool == true && kept["playCount"] as? Int == 4 && kept["lastPlayedDate"] as? String == "2017-07-14T02:40:00Z")
+        #expect(kept["playbackPositionTicks"] as? Int == 610_000_000 && kept["isFavorite"] as? Bool == true && kept["rating"] == nil)
+        #expect(KeptStars(server: server.server)["7"] == 9)
+        KeptStars(server: server.server)["7"] = nil
+    }
+
+    @Test func aCollectionIsMadeWithItsTitlesAndFilledLater() async throws {
+        let server = RecordedJellyfin(["/base/Collections": #"{"Id":"88"}"#, "/base/Collections/88/Items": ""], kind: .emby)
+        let uri = PlexItemURI.make(machineIdentifier: "m", ratingKeys: ["3", "4"])
+        let made = try await server.translator.answer(JellyfinQuestion(method: "POST", path: "/library/collections", query: ["title": "Coast", "uri": uri, "type": "1", "sectionId": ""]))
+        guard case .json(let data) = made else { return #expect(Bool(false), "no collection") }
+        #expect(try JSONDecoder().decode(PlexResponse.self, from: data).MediaContainer.Metadata?.first?.ratingKey == "88")
+        #expect(server.query(of: "/base/Collections") == ["name": "Coast", "ids": "3,4"])
+        _ = try await server.translator.answer(JellyfinQuestion(method: "PUT", path: "/library/collections/88/items", query: ["uri": uri]))
+        #expect(server.query(of: "/base/Collections/88/Items") == ["ids": "3,4"])
+    }
+
     @Test func filtersAreListedFromWhereEmbyKeepsThem() async throws {
         let server = RecordedJellyfin([
             "/base/Users/u/Views": Self.views, "/base/Genres": #"{"Items":[{"Name":"Drama","Id":"1"}]}"#, "/base/Years": #"{"Items":[{"Name":"1994"},{"Name":"1999"},{"Name":"x"}]}"#,

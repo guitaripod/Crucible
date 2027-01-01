@@ -207,6 +207,13 @@ package final class ServerFleet: Sendable {
         return question.seat == .first ? try await first(endpoint) : try await ask(question.seat, question)
     }
 
+    /// The answer of the server in `seat` and no other.
+    func answer(
+        _ endpoint: PlexEndpoint, of seat: ServerSeat, first: @escaping @Sendable (PlexEndpoint) async throws -> (Data, HTTPURLResponse)
+    ) async throws -> (Data, HTTPURLResponse) {
+        seat == .first ? try await first(endpoint) : try await ask(seat, ServerQuestion(endpoint))
+    }
+
     private func ask(_ seat: ServerSeat, _ question: ServerQuestion) async throws -> (Data, HTTPURLResponse) {
         guard let post = posts.first(where: { $0.member.seat == seat }) else { throw APIError.noServerConfigured }
         let (data, response) = try await post.server.ask(question.bare)

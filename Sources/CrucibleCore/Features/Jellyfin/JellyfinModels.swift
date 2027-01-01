@@ -25,6 +25,7 @@ struct JellyfinItem: Decodable, Sendable {
     let dateCreated: String?
     let runTimeTicks: Int64?
     let indexNumber: Int?
+    let indexNumberEnd: Int?
     let parentIndexNumber: Int?
     let seriesId: String?
     let seriesName: String?

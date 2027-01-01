@@ -6,6 +6,8 @@ enum JellyfinWords {
     static let listing = "SortName,OriginalTitle,Overview,Genres,Studios,Taglines,DateCreated,ChildCount,RecursiveItemCount,MediaSources,ProviderIds"
     /// A listing read whole for what it can be filtered and ordered by, where a file's tracks would be most of the answer.
     static let catalogue = "SortName,Genres,Studios,DateCreated,ChildCount,RecursiveItemCount,People"
+    /// What tells whether two titles are the same one.
+    static let belongings = "ProviderIds,OriginalTitle"
     static let page = listing + ",People,Chapters,RemoteTrailers"
 
     static func type(ofPlex number: Int?, in kind: JellyfinWriting.Section.Kind) -> String {
