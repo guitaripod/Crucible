@@ -108,6 +108,7 @@ targets:
           - processing
         BGTaskSchedulerPermittedIdentifiers:
           - com.guitaripod.crucible.download.continued
+          - com.guitaripod.crucible.move.continued
           - com.guitaripod.crucible.refresh
         NSSupportsLiveActivities: true
         NSUserActivityTypes:

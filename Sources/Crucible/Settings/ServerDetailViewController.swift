@@ -13,6 +13,7 @@ final class ServerDetailViewController: UIViewController {
         case server
         case joined(String)
         case addServer
+        case moveHouse
         case route(URL)
         case preferLocal
         case allowRelay
@@ -55,6 +56,7 @@ final class ServerDetailViewController: UIViewController {
 
     override func viewIsAppearing(_ animated: Bool) {
         super.viewIsAppearing(animated)
+        applySnapshot()
         model.startIfNeeded()
         servers.start()
     }
@@ -141,6 +143,10 @@ final class ServerDetailViewController: UIViewController {
             case .addServer:
                 content = IconRowContentConfiguration(symbol: "plus", title: ServerListCopy.add)
                 content.iconTint = .systemBlue
+            case .moveHouse:
+                content = IconRowContentConfiguration(symbol: "house", title: MoveHouseCopy.title, subtitle: MoveHouseCopy.rowDetail)
+                content.iconTint = .systemOrange
+                cell.accessibilityIdentifier = "server.moveHouse"
             case .tailnetAccess:
                 content = IconRowContentConfiguration(symbol: "network", title: String(localized: "Tailscale Search"), value: Self.tailnetAccessValue)
                 content.iconTint = .systemBlue
@@ -166,7 +172,7 @@ final class ServerDetailViewController: UIViewController {
                 return collectionView.dequeueConfiguredReusableCell(using: toggleCell, for: indexPath, item: item)
             case .test:
                 return collectionView.dequeueConfiguredReusableCell(using: testCell, for: indexPath, item: item)
-            case .addServer, .tailnetAccess, .switchServer:
+            case .addServer, .moveHouse, .tailnetAccess, .switchServer:
                 return collectionView.dequeueConfiguredReusableCell(using: actionCell, for: indexPath, item: item)
             }
         }
@@ -193,7 +199,7 @@ final class ServerDetailViewController: UIViewController {
         }
     }
 
-    /// A server with the state it is in, and a menu that takes it out unless it is the one the app opens with.
+    /// A server with the state it is in, and a menu that takes it out unless it is the one the app opens with, or keeps a guest.
     private func configure(_ cell: UICollectionViewListCell, forServer id: String) {
         guard let row = servers.rows.first(where: { $0.id == id }) else { return }
         var content = IconRowContentConfiguration(symbol: "server.rack", title: row.name, subtitle: row.detail)
@@ -209,10 +215,17 @@ final class ServerDetailViewController: UIViewController {
         button.configuration?.baseForegroundColor = Theme.Color.labelSecondary
         button.accessibilityLabel = String(localized: "More")
         button.showsMenuAsPrimaryAction = true
-        button.menu = UIMenu(children: [UIAction(title: ServerListCopy.remove, image: UIImage(systemName: "minus.circle"), attributes: .destructive) { [weak self] _ in
-            self?.askToRemove(row)
-        }])
+        let keep = UIAction(title: ServerListCopy.keep, image: UIImage(systemName: "house")) { [weak self] _ in self?.keep(row) }
+        let remove = UIAction(title: ServerListCopy.remove, image: UIImage(systemName: "minus.circle"), attributes: .destructive) { [weak self] _ in self?.askToRemove(row) }
+        button.menu = UIMenu(children: row.isGuest ? [keep, remove] : [remove])
         cell.accessories = [.customView(configuration: .init(customView: button, placement: .trailing()))]
+    }
+
+    /// A server that only took part in a move joins the others, which is part of Crucible Pro like adding one is.
+    private func keep(_ row: ServerListModel.Row) {
+        ProAccess.shared.requestUnlock(.severalServers) { [weak self] isUnlocked in
+            if isUnlocked { self?.servers.keep(row.id) }
+        }
     }
 
     private func askToRemove(_ row: ServerListModel.Row) {
@@ -247,7 +260,7 @@ final class ServerDetailViewController: UIViewController {
         snapshot.appendSections(Section.allCases)
         snapshot.appendItems([.server], toSection: .server)
         let rows = servers.rows
-        snapshot.appendItems((rows.count > 1 ? rows.map { .joined($0.id) } : []) + [.addServer], toSection: .servers)
+        snapshot.appendItems((rows.count > 1 ? rows.map { .joined($0.id) } : []) + [.addServer, .moveHouse], toSection: .servers)
         snapshot.appendItems(model.routes.map { .route($0) }, toSection: .connections)
         snapshot.appendItems([.preferLocal] + (ServerKind.anyHasRelay ? [.allowRelay] : []), toSection: .preferences)
         snapshot.appendItems([.test], toSection: .test)
@@ -339,7 +352,7 @@ final class ServerDetailViewController: UIViewController {
 extension ServerDetailViewController: UICollectionViewDelegate {
     func collectionView(_ collectionView: UICollectionView, shouldSelectItemAt indexPath: IndexPath) -> Bool {
         switch dataSource.itemIdentifier(for: indexPath) {
-        case .addServer, .tailnetAccess, .switchServer: return true
+        case .addServer, .moveHouse, .tailnetAccess, .switchServer: return true
         case .route: return true
         default: return false
         }
@@ -349,6 +362,7 @@ extension ServerDetailViewController: UICollectionViewDelegate {
         collectionView.deselectItem(at: indexPath, animated: true)
         switch dataSource.itemIdentifier(for: indexPath) {
         case .addServer: presentAddServer()
+        case .moveHouse: navigationController?.pushViewController(MoveHouseViewController(api: api), animated: true)
         case .tailnetAccess: presentTailnetAccess()
         case .switchServer: presentSetup(.first)
         case .route(let url): use(url)

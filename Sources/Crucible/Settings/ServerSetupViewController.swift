@@ -109,14 +109,14 @@ final class ServerSetupViewController: UIViewController {
             glyph.heightAnchor.constraint(equalToConstant: 132),
         ])
 
-        titleLabel.text = purpose == .beside ? ServerListCopy.add : "Crucible"
+        titleLabel.text = purpose.title
         titleLabel.font = Theme.Font.scaled(.largeTitle, 40, .heavy, maximum: 54)
         titleLabel.adjustsFontForContentSizeCategory = true
         titleLabel.textColor = Theme.Color.label
         titleLabel.textAlignment = .center
         titleLabel.accessibilityTraits = .header
 
-        subtitleLabel.text = purpose == .beside ? ServerListCopy.addBody : ServerSignInCopy.tagline
+        subtitleLabel.text = purpose.invitation
         subtitleLabel.font = Theme.Font.body
         subtitleLabel.adjustsFontForContentSizeCategory = true
         subtitleLabel.textColor = Theme.Color.labelSecondary

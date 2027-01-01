@@ -29,18 +29,18 @@ struct StoredMarker: Codable, Sendable {
 }
 
 struct DownloadItem: Codable, Sendable {
-    let ratingKey: String
+    var ratingKey: String
     let mediaType: String
     let title: String
     let showTitle: String?
-    let grandparentRatingKey: String?
-    let parentRatingKey: String?
+    var grandparentRatingKey: String?
+    var parentRatingKey: String?
     let seasonNumber: Int?
     let episodeNumber: Int?
     let year: Int?
     var durationMs: Int
     var summary: String?
-    let plexThumbPath: String?
+    var plexThumbPath: String?
 
     let quality: DownloadQuality
     var isTranscoded: Bool

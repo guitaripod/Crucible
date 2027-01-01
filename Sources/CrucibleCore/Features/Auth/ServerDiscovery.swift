@@ -70,6 +70,23 @@ package enum ServerPurpose: Sendable {
     /// The server takes part in a move and in nothing else.
     case moving
 
+    /// What the screen with the ways to sign in is called.
+    package var title: String {
+        switch self {
+        case .first: "Crucible"
+        case .beside: ServerListCopy.add
+        case .moving: MoveHouseCopy.title
+        }
+    }
+
+    package var invitation: String {
+        switch self {
+        case .first: ServerSignInCopy.tagline
+        case .beside: ServerListCopy.addBody
+        case .moving: MoveHouseCopy.signInBody
+        }
+    }
+
     /// Finds the servers of a Plex account for this purpose.
     package func discovery(token: String) -> ServerDiscovery {
         var environment = ServerDiscoveryEnvironment.live

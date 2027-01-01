@@ -172,6 +172,12 @@ package final class MoveHouseModel {
         finish(moved: isMoving)
     }
 
+    /// How far the move is, from 0 to 1, while it is under way.
+    package var step: Double? {
+        if case .moving(let step) = stage { return step }
+        return nil
+    }
+
     package var isMoving: Bool {
         if case .moving = stage { return true }
         return false
