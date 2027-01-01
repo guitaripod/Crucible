@@ -72,6 +72,25 @@ struct JellyfinLiveTests {
         try await api.requestVoid(.stopTranscode(session: resolved.sessionId))
     }
 
+    /// Of a title kept in more than one file, each can be had converted, and not only the first.
+    @Test func everyVersionOfATitleIsConvertedFromItsOwnFile() async throws {
+        defer { ServerFleet.install(nil) }
+        let sections = try #require(try await api.requestContainer(.sections).Directory)
+        let section = try #require(sections.first { $0.type == "movie" }?.key)
+        let titles = try #require(try await api.requestContainer(.sectionItems(sectionId: section, sort: "titleSort", size: 100)).Metadata)
+        guard let film = titles.first(where: { ($0.Media?.count ?? 0) > 1 }), let versions = film.Media else { return }
+        let book = await api.addresses
+        for version in versions {
+            let session = second.marked(id: UUID().uuidString)
+            let key = try #require(version.Part?.first?.key)
+            let url = StreamResolver.transcodeURL(from: book, ratingKey: film.ratingKey ?? "", file: key, session: session, startSecs: nil, subtitlesMode: "none")
+            let (data, response) = try await APIClient.send(URLRequest(url: try #require(url)))
+            let size = "\(try #require(version.width))x\(try #require(version.height))"
+            #expect(response.statusCode == 200 && String(decoding: data, as: UTF8.self).contains("RESOLUTION=\(size)"))
+            try await api.requestVoid(.stopTranscode(session: session))
+        }
+    }
+
     private actor Heard {
         private(set) var events: [ServerEvent] = []
         private(set) var isConnected = false

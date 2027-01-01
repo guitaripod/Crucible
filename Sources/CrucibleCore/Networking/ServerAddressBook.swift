@@ -144,7 +144,9 @@ package struct StreamOrder: Sendable, Hashable {
 
     /// The title or the live channel's session to play.
     package var path: String
+    /// Which of the title's versions to play: its place among them, and the key of its file for a server that knows versions by name.
     package var mediaIndex = 0
+    package var file: String?
     /// Names the stream, so it can be kept going and ended.
     package var session: String
     /// Whether the server shows `session` as who is playing, which a stream read without the app's own headers needs.

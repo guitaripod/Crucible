@@ -71,7 +71,7 @@ enum DownloadResolver {
         }
 
         let sessionID = UUID().uuidString
-        guard let url = hlsURL(from: await api.addresses, ratingKey: ratingKey, mediaIndex: mediaIndex, sessionID: sessionID, maxVideoBitrate: bitrate) else {
+        guard let url = hlsURL(from: await api.addresses, ratingKey: ratingKey, mediaIndex: mediaIndex, file: part.key, sessionID: sessionID, maxVideoBitrate: bitrate) else {
             throw DownloadResolverError.noURL
         }
 
@@ -117,9 +117,10 @@ enum DownloadResolver {
 
     /// Builds the universal-transcoder HLS master-playlist URL. Mirrors the proven streaming format,
     /// minus the playback offset. `maxVideoBitrate == nil` (Original) direct-streams at source quality.
-    private static func hlsURL(from book: ServerAddressBook, ratingKey: String, mediaIndex: Int, sessionID: String, maxVideoBitrate: Int?) -> URL? {
+    private static func hlsURL(from book: ServerAddressBook, ratingKey: String, mediaIndex: Int, file: String, sessionID: String, maxVideoBitrate: Int?) -> URL? {
         var order = StreamOrder(title: ratingKey, session: sessionID, device: ServerAddressBook.Device(identifier: PlexHeaders.clientIdentifier, platform: "iOS"))
         order.mediaIndex = mediaIndex
+        order.file = file
         order.namesPlayer = true
         order.subtitles = "none"
         order.subtitleSize = 100

@@ -138,13 +138,19 @@ package enum JellyfinFiles {
         }
     }
 
+    /// The version of its title that the file at `key` is.
+    private static func version(of key: String) -> String? {
+        let parts = key.split(separator: "/").map(String.init)
+        return parts.count == 5 && parts[1] == "parts" ? parts[3] : nil
+    }
+
     /// The converted stream of a title. Its playlist runs the title's whole length whatever the start.
     static func stream(_ order: StreamOrder) -> String {
         let parts = order.path.split(separator: "/").map(String.init)
         let isLive = parts.count == 5 && parts[0] == "livetv"
         let id = (isLive ? parts[2] : parts.last) ?? ""
         var fields = [
-            "mediaSourceId": isLive ? parts[3] : id, "deviceId": order.device.identifier, "playSessionId": order.session, "videoCodec": "h264,hevc", "audioCodec": "aac,ac3,eac3",
+            "mediaSourceId": isLive ? parts[3] : order.file.flatMap(version) ?? id, "deviceId": order.device.identifier, "playSessionId": order.session, "videoCodec": "h264,hevc", "audioCodec": "aac,ac3,eac3",
             "segmentContainer": "mp4", "minSegments": "1", "breakOnNonKeyFrames": "true", "transcodingMaxAudioChannels": "6",
         ]
         if isLive {

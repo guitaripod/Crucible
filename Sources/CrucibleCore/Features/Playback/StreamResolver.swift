@@ -250,6 +250,7 @@ package enum StreamResolver {
             from: book,
             ratingKey: ratingKey,
             mediaIndex: mediaIndex,
+            file: part.key,
             session: sessionId,
             startSecs: startSecs,
             subtitlesMode: delivery.transcodeParameter,
@@ -364,6 +365,7 @@ package enum StreamResolver {
             from: await api.addresses,
             ratingKey: ratingKey,
             mediaIndex: stream.mediaIndex,
+            file: stream.media?.Part?.first?.key,
             session: sessionId,
             startSecs: offsetSecs,
             subtitlesMode: stream.subtitleDelivery.transcodeParameter,
@@ -410,6 +412,7 @@ package enum StreamResolver {
         from book: ServerAddressBook,
         ratingKey: String,
         mediaIndex: Int = 0,
+        file: String? = nil,
         session: String,
         startSecs: Double?,
         subtitlesMode: String,
@@ -419,6 +422,7 @@ package enum StreamResolver {
     ) -> URL? {
         var order = StreamOrder(title: ratingKey, session: session)
         order.mediaIndex = mediaIndex
+        order.file = file
         order.start = startSecs
         order.subtitles = subtitlesMode
         order.audioStream = audioStream

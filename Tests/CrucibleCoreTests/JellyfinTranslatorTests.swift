@@ -187,8 +187,20 @@ struct JellyfinTranslatorTests {
         _ = try await translator.answer(JellyfinQuestion(method: "PUT", path: "/library/parts/\(part.id ?? 0)", query: ["subtitleStreamID": String(subtitle)]))
         let again = try await read(translator, "/library/metadata/\(id)").Metadata?.first?.Media?.first?.Part?.first?.Stream
         #expect(again?.last?.selected == true)
-        let stream = try await file(translator, "/video/:/transcode/universal/start.m3u8", ["path": "/library/metadata/\(id)", "session": "s", "subtitles": "burn"])
-        #expect(stream?.contains("subtitleStreamIndex=2") == true && stream?.contains("subtitleMethod=Encode") == true)
+        var order = StreamOrder(title: id, session: "s")
+        order.file = part.key
+        order.subtitleStream = subtitle
+        order.subtitles = "burn"
+        let stream = JellyfinFiles.stream(order)
+        #expect(stream.contains("subtitleStreamIndex=2") && stream.contains("subtitleMethod=Encode") && stream.contains("mediaSourceId=\(id)"))
+    }
+
+    /// Jellyfin plays the version its id names, and the title's own id names only the first.
+    @Test func aConvertedStreamIsMadeOfTheVersionThatWasChosen() {
+        var order = StreamOrder(title: "1a", session: "s")
+        #expect(JellyfinFiles.stream(order).contains("mediaSourceId=1a&"))
+        order.file = "/library/parts/1a/2b/file.mkv"
+        #expect(JellyfinFiles.stream(order).contains("mediaSourceId=2b&"))
     }
 
     /// What Home shows right after the start was read on another day, so a title can be played before this translator ever wrote it.

@@ -645,26 +645,7 @@ package actor JellyfinTranslator {
         case "stop":
             try await server.send("DELETE", "/Videos/ActiveEncodings", ["deviceId": server.deviceID, "playSessionId": question.query["session"] ?? ""])
             return .done
-        case "start.m3u8", "start":
-            let id = (question.query["path"] ?? "").split(separator: "/").last.map(String.init) ?? ""
-            return .file(stream(of: id, question))
         default: return .unavailable
         }
-    }
-
-    /// Jellyfin's converted stream of a title. Its playlist runs the title's whole length whatever the start.
-    private func stream(of id: String, _ question: JellyfinQuestion) -> String {
-        var fields = [
-            "mediaSourceId": id, "deviceId": server.deviceID, "playSessionId": question.query["session"] ?? "", "videoCodec": "h264,hevc",
-            "audioCodec": "aac,ac3,eac3", "segmentContainer": "mp4", "minSegments": "1", "breakOnNonKeyFrames": "true", "transcodingMaxAudioChannels": "6",
-        ]
-        if let kilobits = question.int("maxVideoBitrate") { fields["videoBitRate"] = String(kilobits * 1000) }
-        if let choice = chosenTracks[JellyfinNumber.of(id)] {
-            fields["audioStreamIndex"] = choice.audio.map(String.init)
-            fields["subtitleStreamIndex"] = choice.subtitle.map(String.init)
-            if choice.subtitle != nil { fields["subtitleMethod"] = question.query["subtitles"] == "burn" ? "Encode" : "Hls" }
-        }
-        let query = fields.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: "&")
-        return "/Videos/\(id)/master.m3u8?\(query)"
     }
 }
