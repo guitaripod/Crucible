@@ -48520,101 +48520,6 @@
         }
       }
     },
-    "Browsing, requests and your history are free. Playing your library is part of Crucible Pro." : {
-      "comment" : "Welcome message for a free viewer whose Pro week is over",
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gennemsyn, anmodninger og din historik er gratis. Afspilning af dit bibliotek er en del af Crucible Pro."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stöbern, Anfragen und dein Verlauf sind kostenlos. Die Wiedergabe deiner Mediathek gehört zu Crucible Pro."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Explorar, las solicitudes y tu historial son gratis. Reproducir tu biblioteca forma parte de Crucible Pro."
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Selaaminen, pyynnöt ja katseluhistoria ovat ilmaisia. Kirjastosi toisto kuuluu Crucible Pro -versioon."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La navigation, les demandes et votre historique sont gratuits. La lecture de votre bibliothèque fait partie de Crucible Pro."
-          }
-        },
-        "is" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vafur, beiðnir og áhorfsferillinn eru ókeypis. Spilun safnsins þíns er hluti af Crucible Pro."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sfogliare, le richieste e la cronologia sono gratuiti. Riprodurre la tua libreria fa parte di Crucible Pro."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "閲覧、リクエスト、視聴履歴は無料です。ライブラリの再生は Crucible Pro の機能です。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "둘러보기, 요청, 기록은 무료예요. 보관함 재생은 Crucible Pro에 포함돼요."
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Å bla, forespørsler og visningsloggen din er gratis. Avspilling av biblioteket ditt er en del av Crucible Pro."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Przeglądanie, prośby i historia są bezpłatne. Odtwarzanie biblioteki jest częścią Crucible Pro."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Navegar, as solicitações e seu histórico são gratuitos. Reproduzir sua biblioteca faz parte do Crucible Pro."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Att bläddra, begäranden och din historik är gratis. Uppspelning av ditt bibliotek ingår i Crucible Pro."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "浏览、请求和观看记录均免费。播放资料库属于 Crucible Pro 的功能。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "瀏覽、請求與觀看紀錄都免費。播放媒體庫屬於 Crucible Pro 的功能。"
-          }
-        }
-      }
-    },
     "Buffered" : {
       "comment" : "Stream Info label: how far ahead the player has the title",
       "localizations" : {
@@ -49943,100 +49848,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "完整影集"
-          }
-        }
-      }
-    },
-    "Connect your own server and everything is open for a week from your first play. After that, Crucible Pro keeps it playing on every device: by the month, by the year or once for good." : {
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tilslut din egen server, så er alt åbent i en uge fra din første afspilning. Derefter holder Crucible Pro afspilningen i gang på alle enheder: pr. måned, pr. år eller én gang for altid."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verbinde deinen eigenen Server, und ab deiner ersten Wiedergabe ist eine Woche lang alles offen. Danach spielt Crucible Pro auf jedem Gerät weiter: monatlich, jährlich oder einmalig für immer."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conecta tu propio servidor y todo estará abierto durante una semana desde tu primera reproducción. Después, Crucible Pro lo mantiene en marcha en todos tus dispositivos: por meses, por años o con un único pago para siempre."
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Yhdistä oma palvelimesi, niin kaikki on auki viikon ensimmäisestä toistosta alkaen. Sen jälkeen Crucible Pro jatkaa toistoa kaikilla laitteilla: kuukausittain, vuosittain tai kertaostolla pysyvästi."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Connectez votre propre serveur et tout est ouvert pendant une semaine à partir de votre première lecture. Ensuite, Crucible Pro continue de tout lire sur chaque appareil : au mois, à l’année ou en une seule fois, pour toujours."
-          }
-        },
-        "is" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tengdu þinn eigin þjón og allt er opið í viku frá fyrstu spilun. Eftir það heldur Crucible Pro spiluninni gangandi á hverju tæki: mánaðarlega, árlega eða í eitt skipti fyrir öll."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Collega il tuo server e tutto è aperto per una settimana dalla prima riproduzione. Dopo, Crucible Pro continua a riprodurre tutto su ogni dispositivo: al mese, all'anno o una volta per sempre."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ご自身のサーバーを接続すると、最初の再生から 1 週間、すべての機能をご利用いただけます。その後は Crucible Pro で、すべてのデバイスで再生を続けられます。月額、年額、または買い切りから選べます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "자신의 서버를 연결하면 첫 재생부터 일주일 동안 모든 기능이 열려요. 그 후에는 Crucible Pro로 모든 기기에서 계속 재생할 수 있어요. 월간, 연간, 평생 이용권 중에서 고르세요."
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Koble til din egen server, så er alt åpent i én uke fra første avspilling. Etter det spiller Crucible Pro videre på alle enheter: per måned, per år eller én gang for alltid."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Połącz własny serwer, a od pierwszego odtworzenia przez tydzień wszystko będzie otwarte. Potem Crucible Pro odtwarza dalej na każdym urządzeniu: miesięcznie, rocznie albo raz na zawsze."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conecte seu próprio servidor e tudo fica liberado por uma semana a partir da primeira reprodução. Depois disso, o Crucible Pro mantém tudo tocando em todos os dispositivos: por mês, por ano ou uma única vez, para sempre."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anslut din egen server så är allt öppet i en vecka från din första uppspelning. Därefter fortsätter Crucible Pro att spela på alla enheter: per månad, per år eller en gång för alltid."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "连接你自己的服务器，从首次播放起一周内全部功能开放。之后有 Crucible Pro 就能在所有设备上继续播放：按月、按年或一次买断。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "連接自己的伺服器，從第一次播放起一週內全部功能開放。之後有 Crucible Pro 就能在每台裝置上繼續播放：按月、按年或一次買斷。"
           }
         }
       }
@@ -94142,101 +93953,6 @@
         }
       }
     },
-    "Everything is open until %@, with nothing charged and nothing renewing. After that, playing your library is part of Crucible Pro." : {
-      "comment" : "Announcement of the free Pro week after the first play, with its end date",
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alt er åbent til %@, uden at noget bliver opkrævet eller fornyet. Derefter er afspilning af dit bibliotek en del af Crucible Pro."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bis %@ ist alles offen, ohne Kosten und ohne Verlängerung. Danach gehört die Wiedergabe deiner Mediathek zu Crucible Pro."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Todo está abierto hasta el %@, sin cobros ni renovaciones. Después, reproducir tu biblioteca forma parte de Crucible Pro."
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kaikki on auki %@ asti. Mitään ei veloiteta eikä mikään uusiudu. Sen jälkeen kirjastosi toisto kuuluu Crucible Pro -versioon."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tout est ouvert jusqu’au %@, sans frais ni renouvellement. Ensuite, la lecture de votre bibliothèque fait partie de Crucible Pro."
-          }
-        },
-        "is" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Allt er opið til %@, án gjalds og án endurnýjunar. Eftir það er spilun safnsins þíns hluti af Crucible Pro."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tutto è aperto fino a %@, senza addebiti e senza rinnovi. Dopo, riprodurre la tua libreria fa parte di Crucible Pro."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ まですべての機能をご利用いただけます。料金はかからず、自動更新もありません。その後、ライブラリの再生は Crucible Pro の機能になります。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@까지 요금 청구나 자동 갱신 없이 모든 기능을 사용할 수 있습니다. 그 후 보관함 재생은 Crucible Pro에 포함됩니다."
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alt er åpent til %@, uten belastning og uten fornyelse. Etter det er avspilling av biblioteket ditt en del av Crucible Pro."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Do %@ wszystko jest otwarte, bez żadnych opłat i bez odnawiania. Potem odtwarzanie biblioteki jest częścią Crucible Pro."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tudo está liberado até %@, sem cobrança e sem renovação. Depois disso, reproduzir sua biblioteca faz parte do Crucible Pro."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Allt är öppet till %@, utan att något debiteras eller förnyas. Därefter ingår uppspelning av ditt bibliotek i Crucible Pro."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 %@ 前全部功能开放，不收取任何费用，也不会自动续订。之后，播放资料库属于 Crucible Pro 的功能。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 %@ 前全部功能開放，不收取任何費用，也不會自動續訂。之後，播放媒體庫屬於 Crucible Pro 的功能。"
-          }
-        }
-      }
-    },
     "Everything is ready." : {
       "comment" : "Sports Research: every requirement is met",
       "localizations" : {
@@ -129782,101 +129498,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "海報"
-          }
-        }
-      }
-    },
-    "Press Play and everything is open for a week, with nothing charged and nothing renewing. After that, playing your library is part of Crucible Pro; browsing, requests and your history stay free." : {
-      "comment" : "Welcome message for a free viewer whose Pro week begins with their first play",
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tryk på afspil, så er alt åbent i en uge, uden at noget bliver opkrævet eller fornyet. Derefter er afspilning af dit bibliotek en del af Crucible Pro. Gennemsyn, anmodninger og din historik er stadig gratis."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Drücke auf Wiedergabe, und eine Woche lang ist alles offen, ohne Kosten und ohne Verlängerung. Danach gehört die Wiedergabe deiner Mediathek zu Crucible Pro. Stöbern, Anfragen und dein Verlauf bleiben kostenlos."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pulsa reproducir y todo estará abierto durante una semana, sin cobros ni renovaciones. Después, reproducir tu biblioteca forma parte de Crucible Pro; explorar, las solicitudes y tu historial siguen siendo gratis."
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Paina toistoa, niin kaikki on auki viikon. Mitään ei veloiteta eikä mikään uusiudu. Sen jälkeen kirjastosi toisto kuuluu Crucible Pro -versioon. Selaaminen, pyynnöt ja katseluhistoria pysyvät ilmaisina."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lancez une lecture et tout est ouvert pendant une semaine, sans frais ni renouvellement. Ensuite, la lecture de votre bibliothèque fait partie de Crucible Pro ; la navigation, les demandes et votre historique restent gratuits."
-          }
-        },
-        "is" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ýttu á spila og allt er opið í viku, án gjalds og án endurnýjunar. Eftir það er spilun safnsins þíns hluti af Crucible Pro; vafur, beiðnir og áhorfsferillinn eru áfram ókeypis."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Premi Riproduci e tutto è aperto per una settimana, senza addebiti e senza rinnovi. Dopo, riprodurre la tua libreria fa parte di Crucible Pro; sfogliare, le richieste e la cronologia restano gratuiti."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "再生すると 1 週間、すべての機能をご利用いただけます。料金はかからず、自動更新もありません。その後、ライブラリの再生は Crucible Pro の機能になります。閲覧、リクエスト、視聴履歴はずっと無料です。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "재생을 누르면 요금 청구나 자동 갱신 없이 일주일 동안 모든 기능이 열려요. 그 후 보관함 재생은 Crucible Pro에 포함되고, 둘러보기, 요청, 기록은 계속 무료예요."
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trykk på spill av, så er alt åpent i én uke, uten belastning og uten fornyelse. Etter det er avspilling av biblioteket ditt en del av Crucible Pro. Å bla, forespørsler og visningsloggen din er fortsatt gratis."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Naciśnij odtwarzanie, a przez tydzień wszystko będzie otwarte, bez żadnych opłat i bez odnawiania. Potem odtwarzanie biblioteki jest częścią Crucible Pro, a przeglądanie, prośby i historia pozostają bezpłatne."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Toque em reproduzir e tudo fica liberado por uma semana, sem cobrança e sem renovação. Depois disso, reproduzir sua biblioteca faz parte do Crucible Pro; navegar, as solicitações e seu histórico continuam gratuitos."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tryck på play så är allt öppet i en vecka, utan att något debiteras eller förnyas. Därefter ingår uppspelning av ditt bibliotek i Crucible Pro. Att bläddra, begäranden och din historik förblir gratis."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "按下播放，一周内全部功能开放，不收取任何费用，也不会自动续订。之后，播放资料库属于 Crucible Pro 的功能；浏览、请求和观看记录始终免费。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "按下播放，一週內全部功能開放，不收取任何費用，也不會自動續訂。之後，播放媒體庫屬於 Crucible Pro 的功能；瀏覽、請求與觀看紀錄始終免費。"
           }
         }
       }
@@ -272649,101 +272270,6 @@
         }
       }
     },
-    "Your first week is on the house" : {
-      "comment" : "Welcome heading for a viewer whose free week of everything begins with their first play",
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Din første uge er gratis"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deine erste Woche geht aufs Haus"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tu primera semana corre por mi cuenta"
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ensimmäinen viikko on ilmainen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Votre première semaine est offerte"
-          }
-        },
-        "is" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fyrsta vikan er í boði mínu"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La tua prima settimana è offerta"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最初の 1 週間は無料です"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "첫 일주일은 무료예요"
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Den første uken spanderer jeg"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pierwszy tydzień jest na mój koszt"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sua primeira semana é por minha conta"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Din första vecka bjuder jag på"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "第一周免费"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "第一週免費"
-          }
-        }
-      }
-    },
     "Your Library" : {
       "comment" : "Live TV source: channels made from the viewer's own films and shows",
       "localizations" : {
@@ -273120,101 +272646,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的歷程"
-          }
-        }
-      }
-    },
-    "Your Pro week has ended. Crucible Pro keeps your library playing." : {
-      "comment" : "First line of the Crucible Pro sheet when Play is pressed after the free week",
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Din Pro-uge er slut. Med Crucible Pro kan du blive ved med at afspille dit bibliotek."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deine Pro-Woche ist vorbei. Mit Crucible Pro läuft deine Mediathek weiter."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tu semana Pro ha terminado. Con Crucible Pro tu biblioteca sigue reproduciéndose."
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pro-viikkosi on päättynyt. Crucible Pro pitää kirjastosi toistossa."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Votre semaine Pro est terminée. Avec Crucible Pro, votre bibliothèque continue de jouer."
-          }
-        },
-        "is" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pro-vikan þín er lokið. Með Crucible Pro heldur safnið þitt áfram að spila."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La tua settimana Pro è finita. Con Crucible Pro la tua libreria continua a riprodurre."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pro ウィークが終了しました。Crucible Pro ならライブラリの再生を続けられます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pro 위크가 끝났습니다. Crucible Pro로 보관함을 계속 재생할 수 있습니다."
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Din Pro-uke er over. Med Crucible Pro fortsetter biblioteket ditt å spille."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Twój tydzień Pro dobiegł końca. Z Crucible Pro Twoja biblioteka gra dalej."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sua semana Pro terminou. Com o Crucible Pro sua biblioteca continua tocando."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Din Pro-vecka har tagit slut. Med Crucible Pro fortsätter ditt bibliotek att spela."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的 Pro 周已结束。有 Crucible Pro 就能继续播放你的资料库。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的 Pro 週已結束。有 Crucible Pro 就能繼續播放你的媒體庫。"
           }
         }
       }
@@ -351774,6 +351205,1335 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在「%@」中尋找…"
+          }
+        }
+      }
+    },
+    "Open Source" : {
+      "comment" : "Heading over the open source software the app is built with",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open source"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Source"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Código abierto"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avoin lähdekoodi"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open source"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opinn hugbúnaður"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open source"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オープンソース"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오픈 소스"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Åpen kildekode"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otwarte oprogramowanie"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Código aberto"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öppen källkod"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开源软件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開放原始碼"
+          }
+        }
+      }
+    },
+    "Original Files" : {
+      "comment" : "Pro feature and setting: files the system player cannot play are opened on this device instead of being converted by the server",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Originale filer"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Originaldateien"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archivos originales"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alkuperäiset tiedostot"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fichiers originaux"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upprunalegar skrár"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "File originali"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オリジナルファイル"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "원본 파일"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Originalfiler"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oryginalne pliki"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arquivos originais"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Originalfiler"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "原始文件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "原始檔案"
+          }
+        }
+      }
+    },
+    "Original File, Opened Here" : {
+      "comment" : "Stream Info: this device opens the file itself and the server converts nothing",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Original fil, åbnet her"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Originaldatei, hier geöffnet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archivo original, abierto aquí"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alkuperäinen tiedosto, avattu tässä laitteessa"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fichier original, ouvert ici"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upprunaleg skrá, opnuð hér"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "File originale, aperto qui"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オリジナルファイルをこのデバイスで再生"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "원본 파일, 이 기기에서 열림"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Originalfil, åpnet her"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oryginalny plik, otwarty tutaj"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arquivo original, aberto aqui"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Originalfil, öppnad här"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "原始文件，在此设备上打开"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "原始檔案，在此裝置上開啟"
+          }
+        }
+      }
+    },
+    "Plays this file as it is, with nothing converted." : {
+      "comment" : "Stream Info line beside Crucible Pro, on a title the server converts",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afspiller filen, som den er, uden at noget konverteres."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spielt diese Datei, wie sie ist, ohne etwas umzuwandeln."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reproduce este archivo tal como es, sin convertir nada."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toistaa tiedoston sellaisenaan, mitään muuntamatta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lit ce fichier tel quel, sans rien convertir."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spilar skrána eins og hún er, án þess að umbreyta neinu."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riproduce questo file così com'è, senza convertire nulla."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このファイルを変換せず、そのまま再生します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 파일을 변환하지 않고 그대로 재생해요."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spiller av filen som den er, uten å konvertere noe."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odtwarza ten plik taki, jaki jest, bez żadnej konwersji."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reproduz este arquivo como ele é, sem converter nada."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spelar filen som den är, utan att något konverteras."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按原样播放此文件，不做任何转换。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按原樣播放此檔案，不做任何轉換。"
+          }
+        }
+      }
+    },
+    "MKV, DTS, TrueHD and Blu-ray subtitles open right here with the picture untouched. Your server sends the file and converts nothing." : {
+      "comment" : "Pro feature summary for Original Files",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MKV, DTS, TrueHD og Blu-ray-undertekster åbnes direkte her, og billedet forbliver urørt. Din server sender filen og konverterer intet."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MKV, DTS, TrueHD und Blu-ray-Untertitel öffnen sich direkt hier, und das Bild bleibt unangetastet. Dein Server sendet die Datei und wandelt nichts um."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MKV, DTS, TrueHD y los subtítulos de Blu-ray se abren aquí mismo, con la imagen intacta. Tu servidor envía el archivo y no convierte nada."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MKV, DTS, TrueHD ja Blu-ray-tekstitykset avautuvat suoraan tässä laitteessa, ja kuva pysyy koskemattomana. Palvelimesi lähettää tiedoston eikä muunna mitään."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MKV, DTS, TrueHD et les sous-titres Blu-ray s’ouvrent directement ici, sans toucher à l’image. Votre serveur envoie le fichier et ne convertit rien."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MKV, DTS, TrueHD og Blu-ray-skjátextar opnast beint hér og myndin helst ósnert. Þjónninn þinn sendir skrána og umbreytir engu."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MKV, DTS, TrueHD e i sottotitoli Blu-ray si aprono direttamente qui, con l'immagine intatta. Il tuo server invia il file e non converte nulla."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MKV、DTS、TrueHD、Blu-ray の字幕を、映像に手を加えずにこのデバイスで直接開きます。サーバーはファイルを送るだけで、変換は一切行いません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MKV, DTS, TrueHD, 블루레이 자막을 화질 그대로 이 기기에서 바로 열어요. 서버는 파일만 보내고 아무것도 변환하지 않아요."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MKV, DTS, TrueHD og Blu-ray-undertekster åpnes rett her, og bildet forblir urørt. Serveren din sender filen og konverterer ingenting."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MKV, DTS, TrueHD i napisy Blu-ray otwierają się od razu tutaj, a obraz pozostaje nietknięty. Twój serwer wysyła plik i niczego nie konwertuje."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MKV, DTS, TrueHD e legendas de Blu-ray abrem aqui mesmo, com a imagem intacta. Seu servidor envia o arquivo e não converte nada."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MKV, DTS, TrueHD och Blu-ray-undertexter öppnas direkt här, och bilden lämnas orörd. Din server skickar filen och konverterar ingenting."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MKV、DTS、TrueHD 和蓝光字幕可直接在此设备上打开，画面原封不动。你的服务器只发送文件，不做任何转换。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MKV、DTS、TrueHD 和藍光字幕可直接在此裝置上開啟，畫面原封不動。您的伺服器只傳送檔案，不做任何轉換。"
+          }
+        }
+      }
+    },
+    "mkv, dts, truehd, pgs, convert, transcode, original, remux" : {
+      "comment" : "Search keywords for Original Files, comma separated",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mkv, dts, truehd, pgs, konverter, konvertering, omkod, transkod, original, remux"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mkv, dts, truehd, pgs, umwandeln, konvertieren, transkodieren, original, remux"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mkv, dts, truehd, pgs, convertir, conversión, transcodificar, original, remux"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mkv, dts, truehd, pgs, muunna, muunto, transkoodaus, alkuperäinen, remux"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mkv, dts, truehd, pgs, convertir, conversion, transcoder, transcodage, original, remux"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mkv, dts, truehd, pgs, umbreyta, umbreyting, umkóðun, upprunaleg, remux"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mkv, dts, truehd, pgs, convertire, conversione, transcodifica, originale, remux"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mkv, dts, truehd, pgs, 変換, トランスコード, オリジナル, 元のファイル, リマックス, remux"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mkv, dts, truehd, pgs, 변환, 트랜스코딩, 원본, 리먹스, remux"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mkv, dts, truehd, pgs, konverter, konvertering, omkoding, transkod, original, remux"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mkv, dts, truehd, pgs, konwersja, konwertuj, transkodowanie, oryginał, oryginalny, remux"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mkv, dts, truehd, pgs, converter, conversão, transcodificar, original, remux"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mkv, dts, truehd, pgs, konvertera, konvertering, omkodning, transkoda, original, remux"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mkv, dts, truehd, pgs, 转换, 转码, 原始, 原盘, 封装, remux"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mkv, dts, truehd, pgs, 轉換, 轉碼, 原始, 原盤, 封裝, remux"
+          }
+        }
+      }
+    },
+    "Free to watch, for good" : {
+      "comment" : "Welcome heading for a viewer without Crucible Pro",
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gratis at se, for altid"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für immer kostenlos zum Schauen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gratis para ver, para siempre"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Katselu on ilmaista, pysyvästi"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gratuit à regarder, pour de bon"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ókeypis áhorf, til frambúðar"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gratis da guardare, per sempre"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ずっと無料で視聴"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "계속 무료로 볼 수 있어요"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gratis å se, for alltid"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oglądaj za darmo, na zawsze"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assistir é grátis, para sempre"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gratis att titta på, för alltid"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "免费观看，永久有效"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "永久免費觀看"
+          }
+        }
+      }
+    },
+    "Playing your library, browsing and your history are free for good. Your first play also opens Crucible Pro for a week, with nothing charged and nothing renewing." : {
+      "comment" : "Welcome message for a free viewer whose Pro week begins with their first play",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afspilning af dit bibliotek, gennemsyn og din historik er gratis for altid. Din første afspilning åbner også Crucible Pro i en uge, uden at noget bliver opkrævet eller fornyet."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Wiedergabe deiner Mediathek, Stöbern und dein Verlauf sind für immer kostenlos. Deine erste Wiedergabe öffnet außerdem eine Woche lang Crucible Pro, ohne Kosten und ohne Verlängerung."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reproducir tu biblioteca, explorar y tu historial son gratis para siempre. Tu primera reproducción también abre Crucible Pro durante una semana, sin cobros ni renovaciones."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kirjastosi toisto, selaaminen ja katseluhistoria ovat pysyvästi ilmaisia. Ensimmäinen toistosi avaa myös Crucible Pron viikoksi. Mitään ei veloiteta eikä mikään uusiudu."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La lecture de votre bibliothèque, la navigation et votre historique sont gratuits pour de bon. Votre première lecture ouvre aussi Crucible Pro pendant une semaine, sans frais ni renouvellement."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spilun safnsins þíns, vafur og áhorfsferillinn eru ókeypis til frambúðar. Fyrsta spilunin opnar líka Crucible Pro í viku, án gjalds og án endurnýjunar."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riprodurre la tua libreria, sfogliare e la cronologia sono gratis per sempre. La tua prima riproduzione apre anche Crucible Pro per una settimana, senza addebiti e senza rinnovi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリの再生、閲覧、視聴履歴はずっと無料です。最初の再生から 1 週間は Crucible Pro もお使いいただけます。料金はかからず、自動更新もありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보관함 재생, 둘러보기, 기록은 계속 무료예요. 첫 재생부터 일주일 동안은 요금 청구나 자동 갱신 없이 Crucible Pro도 열려요."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avspilling av biblioteket ditt, å bla og visningsloggen din er gratis for alltid. Den første avspillingen åpner også Crucible Pro i én uke, uten belastning og uten fornyelse."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odtwarzanie biblioteki, przeglądanie i historia są bezpłatne na zawsze. Pierwsze odtworzenie otwiera też Crucible Pro na tydzień, bez żadnych opłat i bez odnawiania."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reproduzir sua biblioteca, navegar e seu histórico são grátis para sempre. Sua primeira reprodução também libera o Crucible Pro por uma semana, sem cobrança e sem renovação."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uppspelning av ditt bibliotek, att bläddra och din historik är gratis för alltid. Din första uppspelning öppnar också Crucible Pro i en vecka, utan att något debiteras eller förnyas."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "播放资料库、浏览和观看记录永久免费。首次播放还会开放一周的 Crucible Pro，不收取任何费用，也不会自动续订。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "播放媒體庫、瀏覽與觀看紀錄永久免費。第一次播放還會開放一週的 Crucible Pro，不收取任何費用，也不會自動續訂。"
+          }
+        }
+      }
+    },
+    "Playing your library, browsing and your history are free for good. Crucible Pro is there when you want more." : {
+      "comment" : "Welcome message for a free viewer whose Pro week is over",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afspilning af dit bibliotek, gennemsyn og din historik er gratis for altid. Crucible Pro er der, når du vil have mere."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Wiedergabe deiner Mediathek, Stöbern und dein Verlauf sind für immer kostenlos. Crucible Pro ist da, wenn du mehr möchtest."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reproducir tu biblioteca, explorar y tu historial son gratis para siempre. Crucible Pro está ahí cuando quieras más."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kirjastosi toisto, selaaminen ja katseluhistoria ovat pysyvästi ilmaisia. Crucible Pro on tarjolla, kun haluat enemmän."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La lecture de votre bibliothèque, la navigation et votre historique sont gratuits pour de bon. Crucible Pro est là quand vous en voulez plus."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spilun safnsins þíns, vafur og áhorfsferillinn eru ókeypis til frambúðar. Crucible Pro er til staðar þegar þú vilt meira."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riprodurre la tua libreria, sfogliare e la cronologia sono gratis per sempre. Crucible Pro è lì quando vuoi di più."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリの再生、閲覧、視聴履歴はずっと無料です。もっと使いたくなったら、Crucible Pro があります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보관함 재생, 둘러보기, 기록은 계속 무료예요. 더 많은 기능을 원할 때는 Crucible Pro가 있어요."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avspilling av biblioteket ditt, å bla og visningsloggen din er gratis for alltid. Crucible Pro er der når du vil ha mer."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odtwarzanie biblioteki, przeglądanie i historia są bezpłatne na zawsze. Crucible Pro czeka, gdy zechcesz więcej."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reproduzir sua biblioteca, navegar e seu histórico são grátis para sempre. O Crucible Pro está aqui quando você quiser mais."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uppspelning av ditt bibliotek, att bläddra och din historik är gratis för alltid. Crucible Pro finns där när du vill ha mer."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "播放资料库、浏览和观看记录永久免费。想要更多时，还有 Crucible Pro。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "播放媒體庫、瀏覽與觀看紀錄永久免費。想要更多時，還有 Crucible Pro。"
+          }
+        }
+      }
+    },
+    "Connect your own server and play for free, for good. Crucible Pro adds several servers in one Home, channels from your library and unlimited downloads on every device: by the month, by the year or once for good." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilslut din egen server, og afspil gratis for altid. Crucible Pro tilføjer flere servere på én Hjem-skærm, kanaler fra dit bibliotek og ubegrænsede downloads på alle enheder: pr. måned, pr. år eller én gang for altid."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbinde deinen eigenen Server und spiele für immer kostenlos ab. Crucible Pro bringt mehrere Server auf einer Startseite, Sender aus deiner Mediathek und unbegrenzte Downloads auf jedem Gerät: monatlich, jährlich oder einmalig für immer."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conecta tu propio servidor y reproduce gratis para siempre. Crucible Pro añade varios servidores en un solo Inicio, canales de tu biblioteca y descargas ilimitadas en todos tus dispositivos: por meses, por años o con un único pago para siempre."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yhdistä oma palvelimesi ja toista pysyvästi ilmaiseksi. Crucible Pro tuo useita palvelimia samaan Kotiin, kanavat omasta kirjastosta ja rajattomat lataukset kaikille laitteille: kuukausittain, vuosittain tai kertaostolla pysyvästi."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connectez votre propre serveur et regardez gratuitement, pour de bon. Crucible Pro ajoute plusieurs serveurs sur un même Accueil, des chaînes de votre bibliothèque et des téléchargements illimités sur chaque appareil : au mois, à l’année ou en une seule fois, pour toujours."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tengdu þinn eigin þjón og spilaðu ókeypis til frambúðar. Crucible Pro bætir við mörgum þjónum á einum heimaskjá, rásum úr safninu þínu og ótakmörkuðu niðurhali á hverju tæki: mánaðarlega, árlega eða í eitt skipti fyrir öll."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collega il tuo server e riproduci gratis, per sempre. Crucible Pro aggiunge più server in un'unica Home, canali dalla tua libreria e download illimitati su ogni dispositivo: al mese, all'anno o una volta per sempre."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ご自身のサーバーを接続すれば、ずっと無料で再生できます。Crucible Pro では、複数のサーバーを 1 つのホームにまとめ、ライブラリのチャンネルと無制限のダウンロードをすべてのデバイスで使えます。月額、年額、または買い切りから選べます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "자신의 서버를 연결하고 계속 무료로 재생하세요. Crucible Pro는 하나의 홈에서 보는 여러 서버, 내 보관함 채널, 무제한 다운로드를 모든 기기에 더해요. 월간, 연간, 평생 이용권 중에서 고르세요."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Koble til din egen server og spill av gratis for alltid. Crucible Pro gir deg flere servere på én Hjem-skjerm, kanaler fra biblioteket ditt og ubegrensede nedlastinger på alle enheter: per måned, per år eller én gang for alltid."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Połącz własny serwer i odtwarzaj za darmo, na zawsze. Crucible Pro dodaje kilka serwerów na jednym ekranie głównym, kanały z Twojej biblioteki i nieograniczone pobieranie na każdym urządzeniu: miesięcznie, rocznie albo raz na zawsze."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conecte seu próprio servidor e reproduza de graça, para sempre. O Crucible Pro acrescenta vários servidores em um só Início, canais da sua biblioteca e downloads ilimitados em todos os dispositivos: por mês, por ano ou uma única vez, para sempre."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anslut din egen server och spela gratis för alltid. Crucible Pro ger dig flera servrar på en och samma hemskärm, kanaler från ditt bibliotek och obegränsade nedladdningar på alla enheter: per månad, per år eller en gång för alltid."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接你自己的服务器，永久免费播放。Crucible Pro 还可在所有设备上把多台服务器合并到一个主页、提供来自你资料库的频道和无限下载：按月、按年或一次买断。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連接自己的伺服器，永久免費播放。Crucible Pro 還能在每台裝置上把多台伺服器合併到同一個首頁、提供來自您媒體庫的頻道和無限下載：按月、按年或一次買斷。"
+          }
+        }
+      }
+    },
+    "Several servers, channels from your library and unlimited downloads" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flere servere, kanaler fra dit bibliotek og ubegrænsede downloads"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehrere Server, Sender aus deiner Mediathek und unbegrenzte Downloads"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varios servidores, canales de tu biblioteca y descargas ilimitadas"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Useita palvelimia, kanavat omasta kirjastosta ja rajattomat lataukset"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plusieurs serveurs, des chaînes de votre bibliothèque et des téléchargements illimités"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Margir þjónar, rásir úr safninu þínu og ótakmarkað niðurhal"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Più server, canali dalla tua libreria e download illimitati"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "複数のサーバー、ライブラリのチャンネル、無制限のダウンロード"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "여러 서버, 내 보관함 채널, 무제한 다운로드"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flere servere, kanaler fra biblioteket ditt og ubegrensede nedlastinger"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kilka serwerów, kanały z Twojej biblioteki i nieograniczone pobieranie"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vários servidores, canais da sua biblioteca e downloads ilimitados"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flera servrar, kanaler från ditt bibliotek och obegränsade nedladdningar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "多台服务器、来自你资料库的频道和无限下载"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "多台伺服器、來自您媒體庫的頻道和無限下載"
+          }
+        }
+      }
+    },
+    "Several servers in one Home, channels from your library and more" : {
+      "comment" : "Under Crucible Pro in the Apple TV's You list",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flere servere på én Hjem-skærm, kanaler fra dit bibliotek og mere"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehrere Server auf einer Startseite, Sender aus deiner Mediathek und mehr"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varios servidores en un solo Inicio, canales de tu biblioteca y más"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Useita palvelimia samassa Kodissa, kanavat omasta kirjastosta ja muuta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plusieurs serveurs sur un même Accueil, des chaînes de votre bibliothèque et plus"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Margir þjónar á einum heimaskjá, rásir úr safninu þínu og fleira"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Più server in un'unica Home, canali dalla tua libreria e altro"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "複数のサーバーを 1 つのホームに、ライブラリのチャンネルなど"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "하나의 홈에서 보는 여러 서버, 내 보관함 채널 등"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flere servere på én Hjem-skjerm, kanaler fra biblioteket ditt og mer"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kilka serwerów na jednym ekranie głównym, kanały z Twojej biblioteki i więcej"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vários servidores em um só Início, canais da sua biblioteca e mais"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flera servrar på en och samma hemskärm, kanaler från ditt bibliotek med mera"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一个主页汇集多台服务器、来自你资料库的频道等"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同一個首頁匯集多台伺服器、來自您媒體庫的頻道等"
+          }
+        }
+      }
+    },
+    "Your shows, decades and genres in the TV guide, each always on. Switch on and something you own is playing." : {
+      "comment" : "Pro feature summary for Channels from Your Library",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dine serier, årtier og genrer i tv-guiden, altid i gang. Tænd, og noget, du ejer, kører allerede."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Serien, Jahrzehnte und Genres im TV-Programm, immer auf Sendung. Schalte ein, und schon läuft etwas aus deiner Sammlung."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus series, décadas y géneros en la guía de TV, siempre en emisión. Enciende y ya se está viendo algo tuyo."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sarjasi, vuosikymmenet ja lajityypit TV-oppaassa, aina käynnissä. Avaa kanava, ja jokin omistasi on jo menossa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos séries, décennies et genres dans le guide TV, toujours à l’antenne. Allumez, et un titre à vous est déjà en cours."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Þættirnir þínir, áratugir og tegundir í sjónvarpsdagskránni, alltaf í gangi. Kveiktu og eitthvað sem þú átt er í spilun."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le tue serie, i decenni e i generi nella guida TV, sempre in onda. Accendi e qualcosa di tuo è già in corso."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "番組、年代、ジャンルが番組表に並び、いつでも放送中。つければ、あなたの作品が流れています。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내 프로그램, 연대, 장르가 TV 편성표에서 언제나 방송 중이에요. 켜기만 하면 내가 가진 작품이 나오고 있어요."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seriene dine, tiårene og sjangrene i TV-guiden, alltid på lufta. Slå på, og noe du eier er allerede i gang."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Twoje seriale, dekady i gatunki w programie TV, zawsze na antenie. Włącz, a coś Twojego już leci."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suas séries, décadas e gêneros no guia de TV, sempre no ar. Ligue e algo seu já está passando."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dina serier, årtionden och genrer i tv-guiden, alltid igång. Slå på, så spelas redan något du äger."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的剧集、年代和类型都在电视指南里，随时在播。打开就有你自己的片子正在播放。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "您的影集、年代和類型都在電視節目表裡，隨時在播。打開就有您自己的影片正在播放。"
+          }
+        }
+      }
+    },
+    "Everything in Crucible Pro is open until %@, with nothing charged and nothing renewing. Playing your library stays free after that." : {
+      "comment" : "Announcement of the free Pro week after the first play, with its end date",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alt i Crucible Pro er åbent til %@, uden at noget bliver opkrævet eller fornyet. Afspilning af dit bibliotek er stadig gratis derefter."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bis %@ ist alles in Crucible Pro offen, ohne Kosten und ohne Verlängerung. Die Wiedergabe deiner Mediathek bleibt danach kostenlos."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todo Crucible Pro está abierto hasta el %@, sin cobros ni renovaciones. Después, reproducir tu biblioteca sigue siendo gratis."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaikki Crucible Prossa on auki %@ asti. Mitään ei veloiteta eikä mikään uusiudu. Kirjastosi toisto pysyy ilmaisena senkin jälkeen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout Crucible Pro est ouvert jusqu’au %@, sans frais ni renouvellement. La lecture de votre bibliothèque reste gratuite ensuite."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allt í Crucible Pro er opið til %@, án gjalds og án endurnýjunar. Spilun safnsins þíns er áfram ókeypis eftir það."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tutto Crucible Pro è aperto fino a %@, senza addebiti e senza rinnovi. Dopo, riprodurre la tua libreria resta gratis."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ まで Crucible Pro のすべての機能をご利用いただけます。料金はかからず、自動更新もありません。その後もライブラリの再生は無料です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@까지 요금 청구나 자동 갱신 없이 Crucible Pro의 모든 기능을 사용할 수 있습니다. 그 후에도 보관함 재생은 계속 무료입니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alt i Crucible Pro er åpent til %@, uten belastning og uten fornyelse. Avspilling av biblioteket ditt er fortsatt gratis etter det."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Do %@ wszystko w Crucible Pro jest otwarte, bez żadnych opłat i bez odnawiania. Odtwarzanie biblioteki pozostaje potem bezpłatne."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tudo no Crucible Pro está liberado até %@, sem cobrança e sem renovação. Depois disso, reproduzir sua biblioteca continua grátis."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allt i Crucible Pro är öppet till %@, utan att något debiteras eller förnyas. Uppspelning av ditt bibliotek är fortfarande gratis därefter."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 %@ 前，Crucible Pro 的全部功能开放，不收取任何费用，也不会自动续订。之后播放资料库仍然免费。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 %@ 前，Crucible Pro 的全部功能開放，不收取任何費用，也不會自動續訂。之後播放媒體庫仍然免費。"
           }
         }
       }
