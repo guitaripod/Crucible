@@ -79,6 +79,23 @@ struct AnotherDevice: Sendable {
         try await ask(Titles.self, "GET", "/Users/\(account.Id)/Items?recursive=true&isPlayed=true&includeItemTypes=Movie,Episode").Items.count
     }
 
+    /// Watches a film elsewhere, signed in as `account`.
+    func watches(_ film: String, as account: Title) async throws {
+        let name = film.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? film
+        let found = try await ask(Titles.self, "GET", "/Items?recursive=true&includeItemTypes=Movie&searchTerm=\(name)").Items.first { $0.Name == film }
+        _ = try await send("POST", "/Users/\(account.Id)/PlayedItems/\(XCTUnwrap(found, "the server has no \(film)").Id)")
+    }
+
+    /// Waits until `account` has watched this many films and episodes; returns whether it got there.
+    func waits(untilWatched count: Int, by account: Title, timeout: TimeInterval = 60) async throws -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if try await watched(by: account) >= count { return true }
+            try await Task.sleep(for: .seconds(1))
+        }
+        return false
+    }
+
     /// Takes the player's access away, as the server's owner can in its dashboard: its saved sign-in is refused from now on.
     func turnThePlayerOut() async throws {
         let player = try await ask([Session].self, "GET", "/Sessions").first { $0.Client == "Crucible" && $0.DeviceName == platform }

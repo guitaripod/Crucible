@@ -75,7 +75,7 @@ sync_tree() {
 
 generate() {
   sync_tree
-  remote 'cd ios && want=$( { pwd; cat project.yml scripts/generate.sh; find App Resources UITests ../Sources/Crucible ../Sources/CrucibleWidgets -type f | sort; } | shasum | cut -d" " -f1 )
+  remote 'cd ios && want=$( { pwd; cat project.yml scripts/generate.sh; find App Resources UITests ../Tests/UISupport ../Sources/Crucible ../Sources/CrucibleWidgets -type f | sort; } | shasum | cut -d" " -f1 )
     if [ -d CrucibleIOS.xcodeproj ] && [ -d Generated ] && [ "$(cat .gen-hash 2>/dev/null)" = "$want" ]; then
       echo "xcodegen: project up to date"
     else

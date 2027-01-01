@@ -82,7 +82,7 @@ sync_tree() {
 
 generate() {
   sync_tree
-  remote 'cd tv && want=$( { cat project.yml; find App TopShelf UITests Resources -type f | sort; } | shasum | cut -d" " -f1 )
+  remote 'cd tv && want=$( { cat project.yml; find App TopShelf UITests ../Tests/UISupport Resources -type f | sort; } | shasum | cut -d" " -f1 )
     if [ -d CrucibleTV.xcodeproj ] && [ "$(cat .gen-hash 2>/dev/null)" = "$want" ]; then
       echo "xcodegen: project up to date"
     else
