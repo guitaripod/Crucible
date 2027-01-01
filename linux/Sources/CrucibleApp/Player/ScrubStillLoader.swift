@@ -27,15 +27,17 @@ final class ScrubStillLoader {
     private var decoding: Int?
     private var wantedFrame: Int?
     /// Makes the stills here; nil for a file that cannot be (`local` stays nil then).
-    private let makeLocal: () -> LocalStillMaker?
+    private let makeLocal: () async -> LocalStillMaker?
     private var local: LocalStillMaker?
+    private var localTask: Task<Void, Never>?
+    private var wantsLocal = false
 
     /// How many stills stay in memory (about 230 KB each at 320 by 180).
     private static let capacity = 120
 
     /// `hasServerStills` is whether the server says it has made the file's stills; without them, and when it turns out to
     /// serve none, `makeLocal` gives what makes them here.
-    init(partID: Int, api: APIClient, window: Window?, hasServerStills: Bool, makeLocal: @escaping () -> LocalStillMaker?) {
+    init(partID: Int, api: APIClient, window: Window?, hasServerStills: Bool, makeLocal: @escaping () async -> LocalStillMaker?) {
         self.partID = partID
         self.api = api
         fetch = PlexArtworkPipeline.fetcher(token: api.token)
@@ -52,6 +54,7 @@ final class ScrubStillLoader {
     deinit {
         task?.cancel()
         indexTask?.cancel()
+        localTask?.cancel()
     }
 
     /// The still for `seconds` into the title, or the nearest one held while it loads; nil when there is none to show.
@@ -67,13 +70,14 @@ final class ScrubStillLoader {
         let second = ScrubStills.second(seconds)
         let held = stills[second]
         if let next = queue.want(second, held: held != nil) { load(next) }
-        if queue.isUnavailable, useLocal() { return local?.still(at: seconds) }
+        if queue.isUnavailable { useLocal() }
         if let held { return held }
         return ScrubStillQueue.standIn(for: second, among: stills.keys).flatMap { stills[$0] }
     }
 
     /// The viewer reached for the controls: stills made here are begun ahead of the scrubber asking.
     func prepare() {
+        wantsLocal = true
         local?.prepare()
     }
 
@@ -82,13 +86,17 @@ final class ScrubStillLoader {
         if isSeeking { local?.titleSeekBegan() } else { local?.titleSeekLanded() }
     }
 
-    /// Turns to stills made here from now on; false when this file's cannot be.
-    @discardableResult
-    private func useLocal() -> Bool {
-        guard local == nil, let maker = makeLocal() else { return local != nil }
-        maker.onChange = { [weak self] in self?.onChange?() }
-        local = maker
-        return true
+    /// Turns to stills made here from now on, once it is known where the file is read from.
+    private func useLocal() {
+        guard localTask == nil else { return }
+        let makeLocal = makeLocal
+        localTask = Task { [weak self] in
+            guard let maker = await makeLocal(), !Task.isCancelled, let self else { return }
+            maker.onChange = { [weak self] in self?.onChange?() }
+            local = maker
+            if wantsLocal { maker.prepare() }
+            onChange?()
+        }
     }
 
     /// How many frames of the index a stand-in still may be from the one wanted: `ScrubStills.standInReach` seconds.

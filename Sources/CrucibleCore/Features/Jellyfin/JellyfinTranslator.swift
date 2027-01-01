@@ -19,7 +19,8 @@ package actor JellyfinTranslator {
     private var sectionOfTitle: [String: Section] = [:]
     private var seriesOfSeason: [String: String] = [:]
     private var playing: [String: String] = [:]
-    private var chosenTracks: [String: (audio: Int?, subtitle: Int?)] = [:]
+    /// By the number of the title, which is its file's too unless the title has several.
+    private var chosenTracks: [Int: (audio: Int?, subtitle: Int?)] = [:]
     private var fileOfPart: [Int: (item: String, source: String)] = [:]
 
     package init(server: JellyfinServer) {
@@ -74,7 +75,7 @@ package actor JellyfinTranslator {
         case ("sections", 1):
             let list = try await allSections().map { section -> Fields in
                 ["key": String(section.number), "type": section.kind.rawValue, "title": section.title,
-                 "agent": section.kind == .movie ? "tv.plex.agents.movie" : "tv.plex.agents.series", "thumb": "/library/metadata/\(section.id)/thumb"]
+                 "agent": section.kind == .movie ? "tv.plex.agents.movie" : "tv.plex.agents.series"]
             }
             return .container(["size": list.count, "Directory": list])
         case ("sections", 3) where parts[1] == "watchlist": return try await favorites(question)
@@ -90,11 +91,10 @@ package actor JellyfinTranslator {
         case ("onDeck", 1): return container(try await onDeck(size: question.int("X-Plex-Container-Size") ?? Self.hubSize))
         case ("recentlyAdded", 1): return try await recentlyAdded(question)
         case ("parts", 2) where question.method == "PUT":
-            guard let number = Int(parts[1]), let file = fileOfPart[number] else { return .unavailable }
-            chosenTracks[file.item] = (question.int("audioStreamID").flatMap(JellyfinNumber.trackIndex), question.int("subtitleStreamID").flatMap(JellyfinNumber.trackIndex))
+            guard let number = Int(parts[1]) else { return .unavailable }
+            chosenTracks[fileOfPart[number].map { JellyfinNumber.of($0.item) } ?? number] = (question.int("audioStreamID").flatMap(JellyfinNumber.trackIndex), question.int("subtitleStreamID").flatMap(JellyfinNumber.trackIndex))
             return .done
-        case ("parts", 4): return .file("/Videos/\(parts[1])/stream.\(parts[3].split(separator: ".").last ?? "mkv")?static=true&mediaSourceId=\(parts[2])")
-        case ("streams", 4): return .file("/Videos/\(parts[1])/\(parts[2])/Subtitles/\(parts[3])/Stream.srt")
+        case ("parts", 4), ("streams", 4): return JellyfinFiles.file(question.path).map(JellyfinAnswer.file) ?? .unavailable
         default: return .unavailable
         }
     }
@@ -278,7 +278,7 @@ package actor JellyfinTranslator {
 
     /// The tracks picked for this title here; Jellyfin keeps no choice of its own for a file.
     private func applyChoice(of id: String, to fields: inout Fields) {
-        guard let choice = chosenTracks[id], var media = fields["Media"] as? [Fields] else { return }
+        guard let choice = chosenTracks[JellyfinNumber.of(id)], var media = fields["Media"] as? [Fields] else { return }
         for place in media.indices {
             guard var parts = media[place]["Part"] as? [Fields], var part = parts.first, var streams = part["Stream"] as? [Fields] else { continue }
             for index in streams.indices {
@@ -513,7 +513,7 @@ package actor JellyfinTranslator {
             "ItemId": id, "PlaySessionId": session, "PositionTicks": JellyfinTime.ticks(milliseconds: question.int("time") ?? 0),
             "IsPaused": state == "paused", "CanSeek": true, "PlayMethod": "DirectStream",
         ]
-        if let choice = chosenTracks[id] {
+        if let choice = chosenTracks[JellyfinNumber.of(id)] {
             body["AudioStreamIndex"] = choice.audio
             body["SubtitleStreamIndex"] = choice.subtitle
         }
@@ -611,7 +611,7 @@ package actor JellyfinTranslator {
             "audioCodec": "aac,ac3,eac3", "segmentContainer": "mp4", "minSegments": "1", "breakOnNonKeyFrames": "true", "transcodingMaxAudioChannels": "6",
         ]
         if let kilobits = question.int("maxVideoBitrate") { fields["videoBitRate"] = String(kilobits * 1000) }
-        if let choice = chosenTracks[id] {
+        if let choice = chosenTracks[JellyfinNumber.of(id)] {
             fields["audioStreamIndex"] = choice.audio.map(String.init)
             fields["subtitleStreamIndex"] = choice.subtitle.map(String.init)
             if choice.subtitle != nil { fields["subtitleMethod"] = question.query["subtitles"] == "burn" ? "Encode" : "Hls" }

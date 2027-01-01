@@ -202,7 +202,7 @@ package actor ImageLoader {
         guard let url = config.book.picture(path, width: width, height: height, keepsClear: keepsClear) else { return nil }
         var request = URLRequest(url: url)
         request.timeoutInterval = 12
-        for (key, value) in config.book.headers {
+        for (key, value) in ServerAddressBook.headers(for: url, token: config.book.token) {
             request.setValue(value, forHTTPHeaderField: key)
         }
         return request

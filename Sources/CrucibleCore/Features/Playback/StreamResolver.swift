@@ -336,7 +336,7 @@ package enum StreamResolver {
         guard let url = decisionURL(for: startURL) else { return nil }
         var request = URLRequest(url: url)
         request.timeoutInterval = 8
-        for (key, value) in PlexHeaders.allHeaders(token: token) {
+        for (key, value) in ServerAddressBook.headers(for: url, token: token) {
             request.setValue(value, forHTTPHeaderField: key)
         }
         request.setValue("application/json", forHTTPHeaderField: "Accept")

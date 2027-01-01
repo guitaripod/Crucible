@@ -203,18 +203,17 @@ extension PlayerScreen {
         live.pausedAt = nil
         transport.behindLive = 0
         let title = plan.title
-        let start = title.map { Self.streamStart(of: $0.stream, at: $0.join.at) } ?? 0
-        let isFile = title?.stream.isDirectPlay ?? true
+        let opening = title.map { $0.stream.opening(at: $0.join.at) } ?? StreamOpening()
         stream = title?.stream ?? ResolvedStream(url: plan.url, isDirectPlay: true, sessionId: "", subtitles: [], audioTracks: [], markers: [])
         segments = []
-        streamOffset = isFile ? 0 : start
+        streamOffset = opening.offset
         var headers = plan.headers
         if let agent = headers.removeValue(forKey: "User-Agent") { player.set("user-agent", agent) }
         player.set("speed", "1")
         if title == nil { player.set("sid", "no") } else { player.set("sub-scale", String(format: "%.2f", Double(Preferences.subtitleSize.rawValue) / 100)) }
         loadTweaks()
         applyDisplay()
-        player.load(plan.url, start: isFile ? start : 0, headers: headers, options: Self.liveOptions(for: plan))
+        player.load(plan.url, start: opening.opensAt, headers: headers, options: Self.liveOptions(for: plan))
         player.setPaused(false)
         ScreenAwake.hold(true, in: window)
         live.guide?.watched(channel.id)

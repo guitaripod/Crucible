@@ -88,8 +88,8 @@ extension PlayerScreen {
         stream = resolved
         segments = resolved.segments
         sharpenIntro(of: resolved, ratingKey: item.id, api: api)
-        let start = Self.streamStart(of: resolved, at: requested ?? resumePosition)
-        streamOffset = resolved.isDirectPlay ? 0 : start
+        let opening = resolved.opening(at: requested ?? resumePosition)
+        streamOffset = opening.offset
         upNext = UpNextResolver(ratingKey: item.id, isEpisode: item.mediaType == "episode", seasonRatingKey: item.parentRatingKey,
                                 showRatingKey: item.grandparentRatingKey, queue: run.queue, markers: resolved.markers)
         applyTitleRules()
@@ -101,16 +101,15 @@ extension PlayerScreen {
         loadTweaks()
         applyDisplay()
         reapplyLoop()
-        let headers = PlexHeaders.allHeaders(token: api.token)
-        let opensAt = resolved.isDirectPlay ? start : 0
-        if !adoptsWarmFile(resolved.url, start: opensAt) {
-            player?.load(resolved.url, start: opensAt, headers: headers, options: resolved.isDirectPlay ? FileTracks(resolved).loadOptions : [:])
+        if !adoptsWarmFile(resolved.url, start: opening.opensAt) {
+            player?.load(resolved.url, start: opening.opensAt, headers: ServerAddressBook.headers(for: resolved.url, token: api.token),
+                         options: resolved.isDirectPlay ? FileTracks(resolved).loadOptions : [:])
         }
         player?.setPaused(paused)
         engageMatchContent(resolved)
         matchedFullscreen = window?.isFullscreen ?? false
         ScreenAwake.hold(true, in: window)
-        MidgarLog.notice("Playing \(item.id) \(resolved.isDirectPlay ? "directly" : "converted") from \(Int(start)) s", category: .playback)
+        MidgarLog.notice("Playing \(item.id) \(resolved.isDirectPlay ? "directly" : "converted") from \(Int(opening.start)) s", category: .playback)
         DemoTour.shared.record(.play)
         startReporting()
         keepAlive(resolved)
@@ -229,13 +228,6 @@ extension PlayerScreen {
         }
     }
 
-    /// Where on the title's timeline `resolved` starts for a position of `at`: a file playing directly opens right there, since
-    /// mpv seeks it before the first frame; a converted stream starts where the server can begin it.
-    static func streamStart(of resolved: ResolvedStream, at position: Double) -> Double {
-        guard resolved.isDirectPlay else { return ResumeStrategy.streamStart(resumePosition: position, isDirectPlay: false) }
-        return position.isFinite && position > 0 ? position : 0
-    }
-
     /// Checks the tracks a file playing directly opened on against what it carries, since the server can list streams the file
     /// lacks: a missing audio track falls back to mpv's own pick and a missing subtitle to none. A chosen subtitle beside the
     /// file is fetched and added now that the file is open.
@@ -253,11 +245,11 @@ extension PlayerScreen {
 
     /// Fetches a subtitle that sits beside the file from the server and shows it.
     func addSidecar(_ subtitle: PlexStream, of stream: ResolvedStream) {
-        guard let key = subtitle.key, var components = URLComponents(url: stream.url, resolvingAgainstBaseURL: false) else { return }
-        components.path = key
-        components.query = nil
-        guard let url = components.url else { return }
-        player?.addSubtitle(url, title: subtitle.displayTitle)
+        guard let key = subtitle.key, case .plex(let api, _, _) = source else { return }
+        Task { [weak self] in
+            guard let url = await api.addresses.file(key), let self, self.stream?.url == stream.url, self.stream?.chosenSubtitleId == subtitle.id else { return }
+            self.player?.addSubtitle(url, title: subtitle.displayTitle)
+        }
     }
 
     // MARK: Chrome

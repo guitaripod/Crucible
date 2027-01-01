@@ -146,7 +146,7 @@ final class StreamWarmUp {
             MidgarLog.error("Instant Start: no player for ratingKey=\(entry.plan.ratingKey): \(error)", category: .playback)
             return
         }
-        let opensAt = PlayerScreen.streamStart(of: resolved, at: start)
+        let opensAt = resolved.opening(at: start).opensAt
         let began = ContinuousClock.now
         entry.readAhead = player.get("demuxer-max-bytes")
         player.set("demuxer-max-bytes", Self.readAhead)
@@ -165,7 +165,7 @@ final class StreamWarmUp {
                 break
             }
         }
-        player.load(resolved.url, start: opensAt, headers: PlexHeaders.allHeaders(token: entry.api.token), options: FileTracks(resolved).loadOptions)
+        player.load(resolved.url, start: opensAt, headers: ServerAddressBook.headers(for: resolved.url, token: entry.api.token), options: FileTracks(resolved).loadOptions)
         entry.player = player
         entry.file = (resolved.url, opensAt)
     }

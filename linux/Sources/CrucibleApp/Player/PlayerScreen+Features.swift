@@ -278,28 +278,16 @@ extension PlayerScreen {
             return
         }
         guard stills?.partID != part.id else { return }
-        let file = Self.fileAddress(of: part, for: resolved)
-        let headers = PlexHeaders.allHeaders(token: api.token)
         let length = part.duration.map { Double($0) / 1000 } ?? duration
         let hasServerStills = ScrubStills.part(of: media) != nil && ProcessInfo.processInfo.environment["CRUCIBLE_LOCAL_STILLS"] != "1"
         let loader = ScrubStillLoader(partID: part.id, api: api, window: window, hasServerStills: hasServerStills) { [weak self] in
-            guard let file, length > 0 else { return nil }
-            return LocalStillMaker(url: file, headers: headers, duration: length, width: media.width, height: media.height, window: self?.window)
+            guard length > 0, let file = resolved.isDirectPlay ? resolved.url : await api.addresses.file(part.key) else { return nil }
+            return LocalStillMaker(url: file, headers: ServerAddressBook.headers(for: file, token: api.token), duration: length,
+                                   width: media.width, height: media.height, window: self?.window)
         }
         loader.onChange = { [weak self] in self?.transport.setNeedsDisplay() }
         stills = loader
         transport.still = { [weak loader] time in loader?.still(at: time) }
-    }
-
-    /// Where the file itself is read from: the address a direct play already uses, else the part's own on the server the
-    /// converted stream comes from.
-    private static func fileAddress(of part: PlexPart, for resolved: ResolvedStream) -> URL? {
-        guard !resolved.isDirectPlay else { return resolved.url }
-        guard var address = URLComponents(url: resolved.url, resolvingAgainstBaseURL: false) else { return nil }
-        address.path = part.key
-        address.query = nil
-        address.fragment = nil
-        return address.url
     }
 
     /// Saves the poster where the desktop's media controls can read it, keeping only the one playing.

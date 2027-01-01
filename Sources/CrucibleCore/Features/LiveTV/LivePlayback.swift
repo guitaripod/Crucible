@@ -142,7 +142,7 @@ package enum LivePlayback {
         let stream = try await StreamResolver.resolve(api: api, ratingKey: join.title.ratingKey, startSecs: join.at > 0 ? join.at : nil, selectedSubtitleId: nil,
                                                       selectedAudioStreamId: nil, languages: languages, honorsServerSelection: languages == nil,
                                                       captionLanguage: captionLanguage)
-        return LivePlaybackPlan(url: stream.url, headers: PlexHeaders.allHeaders(token: api.token), format: .title,
+        return LivePlaybackPlan(url: stream.url, headers: ServerAddressBook.headers(for: stream.url, token: api.token), format: .title,
                                 transcodeSession: stream.isDirectPlay ? nil : stream.sessionId, title: LivePlaybackPlan.Title(join: join, stream: stream))
     }
 
@@ -207,7 +207,7 @@ package enum LivePlayback {
         let transcodeSession = UUID().uuidString
         guard let url = transcodeURL(from: await api.addresses, path: key, session: transcodeSession) else { throw APIError.invalidURL }
         MidgarLog.notice("Tuned channel \(channel) on DVR \(dvrKey)", category: .liveTV)
-        return LivePlaybackPlan(url: url, headers: PlexHeaders.allHeaders(token: api.token), format: .hls, transcodeSession: transcodeSession)
+        return LivePlaybackPlan(url: url, headers: ServerAddressBook.headers(for: url, token: api.token), format: .hls, transcodeSession: transcodeSession)
     }
 
     /// The server's universal transcoder on a live session, copying the picture and sound when the player takes them.

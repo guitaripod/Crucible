@@ -191,12 +191,23 @@ struct JellyfinTranslatorTests {
         #expect(stream?.contains("subtitleStreamIndex=2") == true && stream?.contains("subtitleMethod=Encode") == true)
     }
 
+    /// What Home shows right after the start was read on another day, so a title can be played before this translator ever wrote it.
+    @Test func tracksChosenBeforeTheTitleWasReadAreKeptToo() async throws {
+        let id = "708f997a05026d978a7c590dabc0d19a"
+        let translator = RecordedJellyfin(["/base/UserViews": Recorded.views, "/base/Items/\(id)": Recorded.episode]).translator
+        let question = JellyfinQuestion(method: "PUT", path: "/library/parts/\(JellyfinNumber.of(id))", query: ["subtitleStreamID": String(JellyfinNumber.track(2, of: id))])
+        guard case .done = try await translator.answer(question) else { return #expect(Bool(false), "the choice was refused") }
+        let streams = try await read(translator, "/library/metadata/\(id)").Metadata?.first?.Media?.first?.Part?.first?.Stream
+        #expect(streams?.last?.selected == true)
+    }
+
     @Test func picturesAndFilesAreNamedWhereTheyAre() async throws {
         let translator = RecordedJellyfin([:]).translator
         #expect(try await file(translator, "/photo/:/transcode", ["url": "/library/metadata/1a/thumb/f892", "width": "300", "height": "450"])
             == "/Items/1a/Images/Primary?tag=f892&fillWidth=300&fillHeight=450&quality=90")
         #expect(try await file(translator, "/photo/:/transcode", ["url": "/library/metadata/1a/clearLogo/9c", "width": "300"]) == "/Items/1a/Images/Logo?tag=9c&maxWidth=300&quality=90")
         #expect(try await file(translator, "/library/parts/1a/2b/file.mkv") == "/Videos/1a/stream.mkv?static=true&mediaSourceId=2b")
+        #expect(try await file(translator, "/library/streams/1a/2b/4")?.hasPrefix("/Videos/1a/2b/Subtitles/4/Stream.srt") == true)
     }
 
     @Test func numbersStayWholeInJSONAndTheSameEveryTime() {

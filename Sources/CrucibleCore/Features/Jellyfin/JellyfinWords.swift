@@ -124,11 +124,16 @@ package enum JellyfinFiles {
         return "/Items/\(id)/Images/\(kind)?" + query.joined(separator: "&")
     }
 
-    /// The file of a part (`/library/parts/<title>/<version>/<name>.<container>`) as it lies on the server.
-    static func part(_ key: String) -> String? {
+    /// The file of a part (`/library/parts/<title>/<version>/<name>.<container>`) or the subtitle beside it
+    /// (`/library/streams/<title>/<version>/<track>`) as it lies on the server.
+    static func file(_ key: String) -> String? {
         let parts = key.split(separator: "?").first.map { $0.split(separator: "/").map(String.init) } ?? []
-        guard parts.count == 5, parts[0] == "library", parts[1] == "parts" else { return nil }
-        return "/Videos/\(parts[2])/stream.\(parts[4].split(separator: ".").last ?? "mkv")?static=true&mediaSourceId=\(parts[3])"
+        guard parts.count == 5, parts[0] == "library" else { return nil }
+        switch parts[1] {
+        case "parts": return "/Videos/\(parts[2])/stream.\(parts[4].split(separator: ".").last ?? "mkv")?static=true&mediaSourceId=\(parts[3])"
+        case "streams": return "/Videos/\(parts[2])/\(parts[3])/Subtitles/\(parts[4])/Stream.srt?copyTimestamps=true"
+        default: return nil
+        }
     }
 
     /// The converted stream of a title. Its playlist runs the title's whole length whatever the start.

@@ -47,7 +47,7 @@ extension DownloadManager {
         Task { [store] in
             var request = URLRequest(url: url)
             request.timeoutInterval = 20
-            for (key, value) in PlexHeaders.allHeaders(token: token) {
+            for (key, value) in ServerAddressBook.headers(for: url, token: token) {
                 request.setValue(value, forHTTPHeaderField: key)
             }
             guard let (data, response) = try? await URLSession.shared.data(for: request),

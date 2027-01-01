@@ -7,8 +7,8 @@ import FoundationNetworking
 import Kiln
 import MidgarCore
 
-/// Artwork from the connected Plex server through its photo transcoder, sized for where it is drawn: posters up to 720
-/// pixels wide and backdrops up to the screen, as `TVImagePipeline` caps them.
+/// Artwork from the servers, sized by them for where it is drawn: posters up to 720 pixels wide and backdrops up to the screen,
+/// as `TVImagePipeline` caps them.
 @MainActor
 final class PlexArtworkPipeline: ArtworkPipeline {
     private let book: ServerAddressBook
@@ -37,7 +37,7 @@ final class PlexArtworkPipeline: ArtworkPipeline {
         return book.picture(path, width: width, height: height, keepsClear: kind == .logo)
     }
 
-    /// Fetches artwork, with the Plex headers for the server's own (the token travels as a header, never in the cached URL).
+    /// Fetches artwork, with the headers of the server it is on (the token travels as a header, never in the cached URL).
     /// A picture from the web (`WebArtwork`) is fetched apart, without them.
     static func fetcher(token: String) -> ImageStore.Fetch {
         { url in
@@ -45,7 +45,7 @@ final class PlexArtworkPipeline: ArtworkPipeline {
             var request = URLRequest(url: url)
             request.timeoutInterval = 12
             if isServerArtwork(url) {
-                for (key, value) in PlexHeaders.allHeaders(token: token) { request.setValue(value, forHTTPHeaderField: key) }
+                for (key, value) in ServerAddressBook.headers(for: url, token: token) { request.setValue(value, forHTTPHeaderField: key) }
             }
             let (data, response) = try await HTTPSession.current.data(for: request)
             guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { throw URLError(.badServerResponse) }
@@ -53,8 +53,8 @@ final class PlexArtworkPipeline: ArtworkPipeline {
         }
     }
 
-    /// Whether `url` is the Plex server's own artwork (its photo transcoder or a library image), the only images that carry
-    /// the account's token: Seerr's image proxy, TMDB, plex.tv and every other host never see it.
+    /// Whether `url` is a Plex server's own artwork (its photo transcoder or a library image), the only images that carry a
+    /// token: a Jellyfin server asks for none, and Seerr's image proxy, TMDB, plex.tv and every other host never see one.
     nonisolated static func isServerArtwork(_ url: URL) -> Bool {
         guard let host = url.host, !host.hasSuffix("plex.tv"), !host.hasSuffix("image.tmdb.org") else { return false }
         return url.path.hasPrefix("/photo/") || url.path.hasPrefix("/library/")

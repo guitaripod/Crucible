@@ -56,10 +56,10 @@ package struct ServerAddressBook: Sendable, Hashable {
         return components.url
     }
 
-    /// The file at `key` as it lies on the server, for `device` to play.
+    /// The file at `key` as it lies on the server, a title's own or a subtitle beside it, for `device` to play.
     package func file(_ key: String, for device: Device = .current) -> URL? {
         guard let (book, key) = entry(key) else { return nil }
-        guard book.kind == .plex else { return JellyfinFiles.part(key).flatMap { URL(string: book.root + $0 + "&ApiKey=\(book.token)") } }
+        guard book.kind == .plex else { return JellyfinFiles.file(key).flatMap { URL(string: book.root + $0 + "&ApiKey=\(book.token)") } }
         return URL(string: book.root + key + (key.contains("?") ? "&" : "?") + Self.query(book.identity(of: device)))
     }
 
@@ -79,6 +79,12 @@ package struct ServerAddressBook: Sendable, Hashable {
         var request = URLRequest(url: url)
         for (key, value) in book.headers { request.setValue(value, forHTTPHeaderField: key) }
         return request
+    }
+
+    /// What proves who asks for `url`, for a reader that sends headers: to a server that joined its own proof, to the first one
+    /// what goes with `token`. No server ever sees another's.
+    package static func headers(for url: URL, token: String) -> [String: String] {
+        (ServerFleet.current?.book(at: url) ?? ServerAddressBook(baseURL: url, token: token)).headers
     }
 
     /// What proves who asks, for a reader that sends headers.
