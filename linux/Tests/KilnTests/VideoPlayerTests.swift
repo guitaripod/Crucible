@@ -142,7 +142,7 @@ struct VideoPlayerTests {
             check.player.maximumVolume = 200
             check.player.setVolume(200)
             check.player.load(check.input)
-            try check.run { ended }
+            try check.run { ended && check.hasPlayed(frames: FloatWAV.rate * 4 / 5, channels: expected) }
             let played = try check.finish()
             #expect(played.channels == expected)
             let peak = played.peak(from: FloatWAV.rate / 5, to: FloatWAV.rate * 4 / 5)
@@ -239,6 +239,13 @@ private final class PCMCheck {
         return nil
     }
 
+    /// Whether that many frames have reached the file. The player says a title ended while a busy machine is still writing its sound.
+    func hasPlayed(frames: Int, channels: Int) -> Bool {
+        let path = folder.appendingPathComponent("played.wav").path
+        let size = (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? Int) ?? 0
+        return size >= frames * channels * MemoryLayout<Float>.size
+    }
+
     /// Shuts the player down, which completes the file, and reads what it played.
     func finish() throws -> FloatWAV {
         player.shutDown()
@@ -256,7 +263,7 @@ private struct FloatWAV {
 
     /// The loudest sample in any channel between two frames.
     func peak(from start: Int, to end: Int) -> Float {
-        samples[(start * channels)..<(min(end, frames) * channels)].map(abs).max() ?? 0
+        samples[(min(start, frames) * channels)..<(min(end, frames) * channels)].map(abs).max() ?? 0
     }
 
     /// A tone, a second at each amplitude in turn.
