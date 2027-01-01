@@ -13,6 +13,7 @@ final class ServerConnectionScreen: SettingsScaffold {
         static let preferLocal = "server.preferLocal"
         static let allowRelay = "server.allowRelay"
         static let addServer = "server.addServer"
+        static let moveHouse = "server.moveHouse"
         static let switchServer = "server.switchServer"
         static let joinedPrefix = "server.joined."
         static let routePrefix = "server.route."
@@ -53,13 +54,26 @@ final class ServerConnectionScreen: SettingsScaffold {
             flip(.allowRelayConnection)
         case RowID.addServer:
             rootView?.onAddServer?()
+        case RowID.moveHouse:
+            guard let api = rootView?.payload.api else { return }
+            navigation?.push(MoveHouseScreen(api: api))
         case RowID.switchServer:
             rootView?.onSwitchServer?()
         default:
-            if let joined = servers.rows.first(where: { RowID.joinedPrefix + $0.id == id }) { return askToRemove(joined) }
+            if let joined = servers.rows.first(where: { RowID.joinedPrefix + $0.id == id }) { return joined.isGuest ? askAboutGuest(joined) : askToRemove(joined) }
             guard id.hasPrefix(RowID.routePrefix), let url = URL(string: String(id.dropFirst(RowID.routePrefix.count))) else { return }
             use(url)
         }
+    }
+
+    /// A server that only took part in a move joins the others or leaves.
+    private func askAboutGuest(_ row: ServerListModel.Row) {
+        guard let window else { return }
+        AlertView(title: row.name, message: row.detail, actions: [
+            AlertView.Action(ServerListCopy.keep) { [weak self] in self?.servers.keep(row.id) },
+            AlertView.Action(ServerListCopy.remove, role: .destructive) { [weak self] in self?.servers.leave(row.id) },
+            AlertView.Action(String(localized: "Cancel"), role: .cancel),
+        ]).present(in: window)
     }
 
     private func askToRemove(_ row: ServerListModel.Row) {
@@ -116,6 +130,7 @@ final class ServerConnectionScreen: SettingsScaffold {
             items += joined.map { RowItem(id: RowID.joinedPrefix + $0.id, title: $0.name, subtitle: $0.detail, symbol: "server.rack", isStatic: !$0.canLeave) }
         }
         items.append(RowItem(id: RowID.addServer, title: ServerListCopy.add, symbol: "plus", accessory: .chevron))
+        items.append(RowItem(id: RowID.moveHouse, title: MoveHouseCopy.title, subtitle: MoveHouseCopy.rowDetail, symbol: "house", accessory: .chevron))
         items.append(RowItem(id: RowID.switchServer, title: String(localized: "Switch Server"), symbol: "arrow.left.arrow.right", accessory: .chevron))
         setRows(items)
     }

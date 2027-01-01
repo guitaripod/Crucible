@@ -7,8 +7,18 @@ import UIKit
 @MainActor
 final class TVOnboardingFlow {
     let mode: TVOnboardingMode
-    /// Whether the server becomes the first one or stands beside the others.
-    var purpose: ServerPurpose { mode == .addServer ? .beside : .first }
+    /// Whether the server becomes the first one, stands beside the others or only takes part in a move.
+    var purpose: ServerPurpose {
+        switch mode {
+        case .addServer: .beside
+        case .moveHouse: .moving
+        case .signIn, .switchServer, .reauthenticate: .first
+        }
+    }
+
+    /// Whether the app is signed in already and hears of one more server, whose kind is asked first.
+    private var isAnother: Bool { mode == .addServer || mode == .moveHouse }
+
     private let onConnected: @MainActor (PlexConnection) -> Void
 
     init(mode: TVOnboardingMode, onConnected: @escaping @MainActor (PlexConnection) -> Void) {
@@ -21,7 +31,7 @@ final class TVOnboardingFlow {
     /// starts at the link code, or at the server itself when it has accounts of its own. Adding a server starts at the choice of its kind.
     func makeRoot() -> UIViewController {
         switch mode {
-        case .signIn, .addServer:
+        case .signIn, .addServer, .moveHouse:
             return TVWelcomeViewController(flow: self)
         case .reauthenticate:
             return ServerKind.ofFirst == .plex ? TVLinkViewController(flow: self) : findServer(known: ServerPurpose.knownAddresses)
@@ -46,7 +56,7 @@ final class TVOnboardingFlow {
 
     /// Plex: the code, or straight to the servers of an account that is signed in already.
     func beginSignIn(from screen: UIViewController) {
-        if mode == .addServer, screen is TVWelcomeViewController, let token = ServerBootstrap.accountToken {
+        if isAnother, screen is TVWelcomeViewController, let token = ServerBootstrap.accountToken {
             screen.navigationController?.pushViewController(TVChooseServerViewController(flow: self, token: token), animated: true)
             return
         }
@@ -59,7 +69,7 @@ final class TVOnboardingFlow {
         guard let navigation = screen.navigationController else { return }
         let servers = TVChooseServerViewController(flow: self, token: token)
         let remaining = navigation.viewControllers.filter { $0 !== screen }
-        let keepsRoot = (mode == .signIn || mode == .addServer) && remaining.first is TVWelcomeViewController
+        let keepsRoot = (mode == .signIn || isAnother) && remaining.first is TVWelcomeViewController
         navigation.setViewControllers((keepsRoot ? remaining : []) + [servers], animated: true)
     }
 

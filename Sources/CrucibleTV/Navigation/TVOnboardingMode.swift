@@ -10,6 +10,9 @@ enum TVOnboardingMode: Sendable {
     /// One more server beside the ones here: presented like Switch Server, on the choice between Plex and Jellyfin or Emby.
     case addServer
 
+    /// The server to move house to: like Add a Server, but it takes part in the move only.
+    case moveHouse
+
     /// The saved account's token is no longer accepted: presented full screen straight on the
     /// link code, then the server list for the new token. Back dismisses it without changes.
     case reauthenticate

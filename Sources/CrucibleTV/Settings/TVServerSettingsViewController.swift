@@ -10,6 +10,7 @@ final class TVServerSettingsViewController: TVSettingsScaffold {
         static let preferLocal = "server.preferLocal"
         static let allowRelay = "server.allowRelay"
         static let addServer = "server.addServer"
+        static let moveHouse = "server.moveHouse"
         static let switchServer = "server.switchServer"
         static let joinedPrefix = "server.joined."
         static let routePrefix = "server.route."
@@ -63,10 +64,12 @@ final class TVServerSettingsViewController: TVSettingsScaffold {
             flip(.allowRelayConnection)
         case RowID.addServer:
             addServer()
+        case RowID.moveHouse:
+            TVNavigation.push(TVMoveHouseViewController(env: env), from: self)
         case RowID.switchServer:
             env.session.switchServer()
         default:
-            if let joined = servers.rows.first(where: { RowID.joinedPrefix + $0.id == id }) { return askToRemove(joined) }
+            if let joined = servers.rows.first(where: { RowID.joinedPrefix + $0.id == id }) { return joined.isGuest ? askAboutGuest(joined) : askToRemove(joined) }
             guard id.hasPrefix(RowID.routePrefix), let url = URL(string: String(id.dropFirst(RowID.routePrefix.count))) else { return }
             use(url)
         }
@@ -77,6 +80,19 @@ final class TVServerSettingsViewController: TVSettingsScaffold {
         ProAccess.shared.requestUnlock(.severalServers) { [env] isUnlocked in
             if isUnlocked { env.session.addServer() }
         }
+    }
+
+    /// A server that only took part in a move joins the others, which is part of Crucible Pro like adding one is, or leaves.
+    private func askAboutGuest(_ row: ServerListModel.Row) {
+        let alert = UIAlertController(title: row.name, message: row.detail, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: ServerListCopy.keep, style: .default) { [weak self] _ in
+            ProAccess.shared.requestUnlock(.severalServers) { isUnlocked in
+                if isUnlocked { self?.servers.keep(row.id) }
+            }
+        })
+        alert.addAction(UIAlertAction(title: ServerListCopy.remove, style: .destructive) { [weak self] _ in self?.servers.leave(row.id) })
+        alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
+        present(alert, animated: true)
     }
 
     private func askToRemove(_ row: ServerListModel.Row) {
@@ -125,6 +141,7 @@ final class TVServerSettingsViewController: TVSettingsScaffold {
             rows += joined.map { TVRowItem(id: RowID.joinedPrefix + $0.id, title: $0.name, subtitle: $0.detail, symbol: "server.rack", isStatic: !$0.canLeave) }
         }
         rows.append(TVRowItem(id: RowID.addServer, title: ServerListCopy.add, symbol: "plus", accessory: .chevron))
+        rows.append(TVRowItem(id: RowID.moveHouse, title: MoveHouseCopy.title, subtitle: MoveHouseCopy.rowDetail, symbol: "house", accessory: .chevron))
         rows.append(TVRowItem(id: RowID.switchServer, title: String(localized: "Switch Server"), symbol: "arrow.left.arrow.right", accessory: .chevron))
         setRows(rows)
     }

@@ -17,11 +17,10 @@ final class MoveHouseViewController: UICollectionViewController {
     }
 
     private let model: MoveHouseModel
-    private let keeper = MoveHouseKeeper()
     private var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
 
     init(api: APIClient) {
-        model = MoveHouseModel(api: api)
+        model = MoveHouseModel.underWay ?? MoveHouseModel(api: api)
         super.init(collectionViewLayout: UICollectionViewLayout())
         title = MoveHouseCopy.title
     }
@@ -39,23 +38,27 @@ final class MoveHouseViewController: UICollectionViewController {
         collectionView.collectionViewLayout = makeLayout()
         configureDataSource()
         model.onChange = { [weak self] in self?.render() }
-        model.onMoving = { [weak self] in self?.moving($0) }
-        model.start()
+        model.onStep = { [weak self, weak model] in
+            model?.step.map(MoveHouseKeeper.shared.reached)
+            self?.showStep()
+        }
+        model.onMoving = { [weak model] in Self.moving($0, model) }
+        if !model.isMoving { model.start() }
         render()
     }
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
-        if isMovingFromParent { model.stop() }
+        if isMovingFromParent, !model.isMoving { model.stop() }
     }
 
-    private func moving(_ isMoving: Bool) {
-        guard isMoving else {
-            if case .done = model.stage { Haptics.success() }
-            keeper.end(isDone: model.stage == .done(refused: 0))
-            return
+    /// The move goes on after the viewer left this screen, so nothing here may need it.
+    private static func moving(_ isMoving: Bool, _ model: MoveHouseModel?) {
+        guard let model, isMoving else {
+            if case .done = model?.stage { Haptics.success() }
+            return MoveHouseKeeper.shared.end(isDone: model?.stage == .done(refused: 0))
         }
-        keeper.begin(title: MoveHouseCopy.status(of: model).title) { [weak self] in self?.model.stop() }
+        MoveHouseKeeper.shared.begin(title: MoveHouseCopy.status(of: model).title) { [weak model] in model?.stop() }
     }
 
     // MARK: - List
@@ -65,12 +68,11 @@ final class MoveHouseViewController: UICollectionViewController {
         var content: [(Section, [Item])] = [(.hero, [.hero]), (.actions, model.actions.map(Item.action))]
         if model.new != nil { content.append((.ends, [.from, .to] + (isIdle ? [.turnAround] : []))) }
         content.append((.belongings, model.belongings.map { .belonging($0.what) }))
-        if let plan = model.plan { content.append((.notes, (plan.missing.isEmpty ? [] : [.behind]) + (plan.guesses.isEmpty ? [] : [.guesses]))) }
+        if let plan = model.plan { content.append((.notes, (model.behind.isEmpty ? [] : [.behind]) + (plan.guesses.isEmpty ? [] : [.guesses]))) }
         return content.filter { !$0.1.isEmpty }
     }
 
     private func render() {
-        if let step = model.step { keeper.reached(step) }
         var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
         for (section, items) in content {
             snapshot.appendSections([section])
@@ -82,23 +84,24 @@ final class MoveHouseViewController: UICollectionViewController {
         dataSource.apply(snapshot, animatingDifferences: !isSame && view.window != nil)
     }
 
+    private func showStep() {
+        var snapshot = dataSource.snapshot()
+        guard snapshot.itemIdentifiers.contains(.hero) else { return }
+        snapshot.reconfigureItems([.hero])
+        dataSource.apply(snapshot, animatingDifferences: false)
+    }
+
     private func makeLayout() -> UICollectionViewLayout {
         UICollectionViewCompositionalLayout { [weak self] index, environment in
             let section = self?.dataSource?.sectionIdentifier(for: index)
             var config = UICollectionLayoutListConfiguration.wellRows()
             config.headerMode = section == .belongings ? .supplementary : .none
-            config.footerMode = section.flatMap { self?.footer(of: $0) } == nil ? .none : .supplementary
             config.showsSeparators = section != .hero && section != .actions
             let layout = NSCollectionLayoutSection.list(using: config, layoutEnvironment: environment)
             if section == .actions { layout.interGroupSpacing = Theme.Space.s }
             Theme.centerReadable(layout, environment)
             return layout
         }
-    }
-
-    private func footer(of section: Section) -> String? {
-        guard let plan = model.plan, let new = model.new, section == .belongings else { return nil }
-        return MoveHouseCopy.ownerNote(plan, to: new)
     }
 
     private func configureDataSource() {
@@ -117,16 +120,7 @@ final class MoveHouseViewController: UICollectionViewController {
             cell.contentConfiguration = content
             cell.accessibilityTraits = .header
         }
-        let footer = UICollectionView.SupplementaryRegistration<UICollectionViewListCell>(elementKind: UICollectionView.elementKindSectionFooter) { [weak self] cell, _, indexPath in
-            var content = UIListContentConfiguration.groupedFooter().textSized()
-            content.text = self?.dataSource.sectionIdentifier(for: indexPath.section).flatMap { self?.footer(of: $0) }
-            content.textProperties.font = Theme.Font.caption1Regular
-            content.textProperties.color = Theme.Color.labelSecondary
-            cell.contentConfiguration = content
-        }
-        dataSource.supplementaryViewProvider = { collectionView, kind, indexPath in
-            collectionView.dequeueConfiguredReusableSupplementary(using: kind == UICollectionView.elementKindSectionHeader ? header : footer, for: indexPath)
-        }
+        dataSource.supplementaryViewProvider = { collectionView, _, indexPath in collectionView.dequeueConfiguredReusableSupplementary(using: header, for: indexPath) }
     }
 
     private func configure(_ cell: UICollectionViewListCell, for item: Item) {
@@ -154,7 +148,7 @@ final class MoveHouseViewController: UICollectionViewController {
             content.toggle = .init(isOn: belonging.isTaken, isEnabled: model.stage == .ready) { [weak self] in self?.model.setTaken($0, what) }
             cell.contentConfiguration = content
             cell.accessibilityIdentifier = "moveHouse.\(what.rawValue)"
-        case .behind: configure(cell, title: MoveHouseCopy.staysBehind, count: model.plan?.missing.count ?? 0, symbol: "shippingbox")
+        case .behind: configure(cell, title: MoveHouseCopy.staysBehind, count: model.behind.count, symbol: "shippingbox")
         case .guesses: configure(cell, title: MoveHouseCopy.foundByName, count: model.plan?.guesses.count ?? 0, symbol: "character.magnify")
         }
     }
@@ -197,9 +191,7 @@ final class MoveHouseViewController: UICollectionViewController {
         case .turnAround:
             Haptics.selection()
             model.turnAround()
-        case .behind:
-            guard let plan = model.plan, let new = model.new else { return }
-            show(MoveHouseCopy.staysBehind, lines: MoveHouseCopy.behind(plan, to: new))
+        case .behind: show(MoveHouseCopy.staysBehind, lines: model.behind)
         case .guesses:
             guard let plan = model.plan else { return }
             show(MoveHouseCopy.foundByName, lines: MoveHouseCopy.guesses(plan), footer: MoveHouseCopy.foundByNameBody)
@@ -217,10 +209,8 @@ final class MoveHouseViewController: UICollectionViewController {
         switch action {
         case .signIn: signIn()
         case .move: model.move()
-        case .stop:
-            model.stop()
-            model.start()
-        case .again: model.start()
+        case .stop: model.stop()
+        case .again: model.again()
         case .open: open()
         }
     }

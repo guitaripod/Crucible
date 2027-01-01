@@ -4,7 +4,7 @@ import MidgarCore
 /// The screen that takes what a viewer did on one server to another, as every platform shows it.
 ///
 /// ```swift
-/// let move = MoveHouseModel(api: api)
+/// let move = MoveHouseModel.underWay ?? MoveHouseModel(api: api)
 /// move.onChange = { [weak self] in self?.render() }
 /// move.start()
 /// ```
@@ -19,6 +19,8 @@ package final class MoveHouseModel {
         case moving(Double)
         /// The new server has everything but `refused` things it did not take.
         case done(refused: Int)
+        /// The viewer, or the system in the background, stopped the move on its way.
+        case halted
         case failed(MoveHouseError)
     }
 
@@ -43,7 +45,12 @@ package final class MoveHouseModel {
         package init() {}
     }
 
+    /// The move that is under way. It goes on whatever screen the viewer is on, and Move House shows it again when opened.
+    package private(set) static var underWay: MoveHouseModel?
+
     package var onChange: (() -> Void)?
+    /// Only how far it is has changed.
+    package var onStep: (() -> Void)?
     /// The app stays awake, or asks to go on in the background, while this is true.
     package var onMoving: ((Bool) -> Void)?
 
@@ -54,6 +61,8 @@ package final class MoveHouseModel {
     /// Everything there is to take along, whatever is chosen of it.
     package private(set) var plan: MovePlan?
     private var left: Set<Belonging> = []
+    /// The move begins as soon as both servers are read.
+    private var goesOn = false
 
     private let api: APIClient
     private let environment: Environment
@@ -90,9 +99,12 @@ package final class MoveHouseModel {
         case .ready: plan?.isEmpty == false ? [.move] : opening
         case .moving: [.stop]
         case .done(let refused): opening + (refused > 0 ? [.again] : [])
-        case .failed: [.again]
+        case .halted, .failed: [.again]
         }
     }
+
+    /// The action that keeps its place on the screen: Move while both servers are still being read.
+    package var mainAction: Action { actions.first ?? .move }
 
     /// Crucible opens with the first of the homes already.
     private var opening: [Action] { new == homes.first ? [] : [.open] }
@@ -138,8 +150,16 @@ package final class MoveHouseModel {
         start()
     }
 
+    /// Reads both servers again and goes on from where a move ended.
+    package func again() {
+        let hadBegun = stage != .failed(.silent)
+        start()
+        goesOn = hadBegun
+    }
+
     /// Reads both servers. Nothing is written before `move`.
     package func start() {
+        goesOn = false
         guard let old, let new else {
             stage = .choosing
             onChange?()
@@ -153,10 +173,11 @@ package final class MoveHouseModel {
         }
     }
 
-    /// Takes what is chosen along. One that failed on the way goes on after `start` from where it was.
+    /// Takes what is chosen along.
     package func move() {
         guard isReady, let old, let new, let chosen else { return }
         let move = HouseMove(old: old, new: new, api: api)
+        Self.underWay = self
         onMoving?(true)
         ServerEventHub.shared.suspend()
         run(.moving(0), told: Stage.moving) { [environment] told in
@@ -169,7 +190,10 @@ package final class MoveHouseModel {
     package func stop() {
         guard let work else { return }
         work.cancel()
-        finish(moved: isMoving)
+        let moved = isMoving
+        if moved { stage = .halted }
+        finish(moved: moved)
+        onChange?()
     }
 
     /// How far the move is, from 0 to 1, while it is under way.
@@ -198,7 +222,7 @@ package final class MoveHouseModel {
                 for await step in steps where step > shown && !Task.isCancelled {
                     shown = step
                     self?.stage = told(Double(step) / 100)
-                    self?.onChange?()
+                    self?.onStep?()
                 }
             }
             let outcome: @MainActor (MoveHouseModel) -> Void
@@ -215,6 +239,9 @@ package final class MoveHouseModel {
             outcome(self)
             finish(moved: moved)
             onChange?()
+            guard goesOn else { return }
+            goesOn = false
+            move()
         }
     }
 
@@ -222,6 +249,7 @@ package final class MoveHouseModel {
     private func finish(moved: Bool) {
         work = nil
         guard moved else { return }
+        Self.underWay = nil
         ServerEventHub.shared.resume()
         ServerStateSync.shared.post(.everything)
         onMoving?(false)

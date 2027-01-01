@@ -95,14 +95,14 @@ final class TVWelcomeViewController: TVOnboardingViewController {
         glyph.translatesAutoresizingMaskIntoConstraints = false
 
         let title = UILabel()
-        title.text = flow.mode == .addServer ? ServerListCopy.add : "Crucible"
+        title.text = flow.purpose.title
         title.font = Theme.Font.largeTitle
         title.textColor = Theme.Color.label
         title.textAlignment = .center
         title.accessibilityTraits = .header
 
         let tagline = UILabel()
-        tagline.text = flow.mode == .addServer ? ServerListCopy.addBody : ServerSignInCopy.tagline
+        tagline.text = flow.purpose.invitation
         tagline.font = Theme.Font.callout
         tagline.textColor = Theme.Color.labelSecondary
         tagline.textAlignment = .center

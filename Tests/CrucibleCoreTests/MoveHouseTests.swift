@@ -198,7 +198,10 @@ struct MoveHouseModelTests {
         }
         #expect(model.old == Self.homes[0] && model.new == Self.homes[1] && model.stage == .choosing)
         model.start()
+        #expect(model.rows.map(\.id) == ["moveHouse.action", "moveHouse.from", "moveHouse.to", "moveHouse.turnAround"])
+        #expect(model.row("moveHouse.action") == model.rows.first && model.rows[0].kind == .action(.move) && !model.rows[0].isEnabled)
         try await settle(model) { $0 == .ready }
+        #expect(model.rows.map(\.id).suffix(2) == ["moveHouse.watched", "moveHouse.stars"] && model.rows[0].isEnabled && model.rows[4].isOn == true)
         #expect(model.belongings.map(\.what) == [.watched, .stars] && model.belongings.map(\.count) == [2, 2])
         model.setTaken(false, .watched)
         #expect(model.belongings.map(\.isTaken) == [false, true] && model.isReady)
@@ -208,8 +211,9 @@ struct MoveHouseModelTests {
         var moving: [Bool] = []
         model.onMoving = { moving.append($0) }
         model.move()
-        #expect(model.isMoving)
+        #expect(model.isMoving && model.rows.map(\.kind).prefix(3) == [.action(.stop), .from, .to] && model.rows[0].id == "moveHouse.action" && !model.rows[1].opens)
         try await settle(model) { $0 == .done(refused: 1) }
+        #expect(model.rows.map(\.id).prefix(2) == ["moveHouse.action", "moveHouse.action.again"])
         #expect(moving == [true, false])
         #expect(await taken.plans.map { $0.count(of: .stars) } == [2])
         #expect(await taken.plans.map { $0.count(of: .watched) } == [0])
@@ -251,7 +255,7 @@ struct MoveHouseModelTests {
         func house(_ rows: String, _ lists: [HouseList] = []) throws -> Household {
             Household(titles: try JSONDecoder().decode([PlexMetadata].self, from: Data(rows.utf8)).compactMap { HouseTitle($0, in: "1") }, lists: lists)
         }
-        let plan = MovePlan(
+        var plan = MovePlan(
             from: try house(#"[{"ratingKey":"1","type":"movie","title":"Ebb","year":2020,"viewCount":1},{"ratingKey":"2","type":"movie","title":"Dune (1984)","year":1984,"viewCount":1}]"#, [
                 HouseList(id: "9", kind: .playlist, name: "Rainy", titles: ["1", "2", "7"]), HouseList(id: "8", kind: .playlist, name: "New", titles: [], isSmart: true),
             ]),
@@ -261,7 +265,8 @@ struct MoveHouseModelTests {
             "Ebb (2020): Not on Jellyfin", "Rainy: 2 titles in it are not on Jellyfin", "New: It fills itself by a rule",
         ])
         #expect(MoveHouseCopy.guesses(plan).map { "\($0.title): \($0.detail)" } == ["Dune (1984): Dune (1985)"])
-        #expect(MoveHouseCopy.ownerNote(plan, to: Self.homes[1]) == nil)
+        plan.leavesCollections = true
+        #expect(MoveHouseCopy.behind(plan, to: Self.homes[1]).first.map { "\($0.title): \($0.detail)" } == "Collections: Only the owner of Jellyfin can make collections there.")
     }
 
     @Test func theTwoEndsAreNeverTheSameServer() async throws {
@@ -281,7 +286,38 @@ struct MoveHouseModelTests {
         try await settle(model) { $0 == .ready }
         model.move()
         try await settle(model) { $0 == .failed(.stopped) }
+        #expect(model.actions == [.again] && MoveHouseModel.underWay !== model)
         model.start()
         try await settle(model) { $0 == .ready }
+    }
+
+    @Test func aMoveGoesOnWithoutItsScreenAndFromWhereItWasStopped() async throws {
+        let taken = Taken()
+        let gate = AsyncStream.makeStream(of: Void.self)
+        weak var left: MoveHouseModel?
+        do {
+            let model = model { plan in
+                await taken.note(plan)
+                if await taken.plans.count == 1 { try await Task.sleep(for: .seconds(60)) }
+                for await _ in gate.stream { break }
+                return 0
+            }
+            model.start()
+            try await settle(model) { $0 == .ready }
+            model.setTaken(false, .stars)
+            model.move()
+            #expect(MoveHouseModel.underWay === model)
+            left = model
+        }
+        let model = try #require(left, "nobody but the move holds it")
+        for _ in 0..<2000 where await taken.plans.isEmpty { try await Task.sleep(for: .milliseconds(1)) }
+        model.stop()
+        #expect(model.stage == .halted && model.actions == [.again] && MoveHouseModel.underWay == nil)
+        #expect(MoveHouseCopy.title(of: .again, in: model) == "Go On")
+        model.again()
+        try await settle(model) { if case .moving = $0 { true } else { false } }
+        gate.continuation.yield()
+        try await settle(model) { $0 == .done(refused: 0) }
+        #expect(await taken.plans.map { $0.count(of: .stars) } == [0, 0], "what was chosen stays chosen")
     }
 }

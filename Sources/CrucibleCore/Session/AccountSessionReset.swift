@@ -38,6 +38,7 @@ package enum AccountSessionReset {
 
     /// Forgets the account, the server and everything bound to either.
     package static func signOut(_ collaborators: AccountSessionCollaborators, defaults: UserDefaults = .standard) {
+        MoveHouseModel.underWay?.stop()
         collaborators.resetDownloads()
         Task { await Integrations.signedOut() }
         resetServerBoundState(collaborators)

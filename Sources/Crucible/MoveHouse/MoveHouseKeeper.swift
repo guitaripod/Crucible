@@ -7,16 +7,17 @@ import UIKit
 /// every app gets, in which most moves end. A move that is cut short goes on from where it was, so nothing is lost either way.
 @MainActor
 final class MoveHouseKeeper {
+    static let shared = MoveHouseKeeper()
+
     private static let identifier = "com.guitaripod.crucible.move.continued"
     private static let steps: Int64 = 100
-    private static weak var current: MoveHouseKeeper?
-    private static var isRegistered = false
 
     private var task: AnyObject?
     private var grace = UIBackgroundTaskIdentifier.invalid
     private var title = ""
     private var step: Int64 = 0
     private var onExpired: (() -> Void)?
+    private var isRegistered = false
 
     func begin(title: String, onExpired: @escaping () -> Void) {
         self.title = title
@@ -50,11 +51,10 @@ final class MoveHouseKeeper {
 
     @available(iOS 26.0, *)
     private func submit() {
-        Self.current = self
-        if !Self.isRegistered {
-            Self.isRegistered = BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.identifier, using: .main) { task in
+        if !isRegistered {
+            isRegistered = BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.identifier, using: .main) { task in
                 guard let task = task as? BGContinuedProcessingTask else { return task.setTaskCompleted(success: false) }
-                Task { @MainActor in Self.adopt(task) }
+                Task { @MainActor in Self.shared.adopt(task) }
             }
         }
         let request = BGContinuedProcessingTaskRequest(identifier: Self.identifier, title: MoveHouseCopy.title, subtitle: title)
@@ -67,16 +67,16 @@ final class MoveHouseKeeper {
     }
 
     @available(iOS 26.0, *)
-    private static func adopt(_ task: BGContinuedProcessingTask) {
-        guard let keeper = current, keeper.onExpired != nil else { return task.setTaskCompleted(success: true) }
-        keeper.task = task
-        task.progress.totalUnitCount = steps
-        task.progress.completedUnitCount = keeper.step
-        task.expirationHandler = {
-            Task { @MainActor in
-                keeper.onExpired?()
-                keeper.end(isDone: false)
-            }
-        }
+    private func adopt(_ task: BGContinuedProcessingTask) {
+        guard onExpired != nil else { return task.setTaskCompleted(success: true) }
+        self.task = task
+        task.progress.totalUnitCount = Self.steps
+        task.progress.completedUnitCount = step
+        task.expirationHandler = { Task { @MainActor in Self.shared.expire() } }
+    }
+
+    private func expire() {
+        onExpired?()
+        end(isDone: false)
     }
 }

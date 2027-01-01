@@ -58,7 +58,7 @@ package enum MoveHouseCopy {
         case .signIn: chooseServer
         case .move: String(localized: "Move", comment: "Button: starts taking everything to the new server")
         case .stop: String(localized: "Stop", comment: "Button: stops a move that is under way")
-        case .again: model.stage == .failed(.stopped) ? String(localized: "Go On", comment: "Button: a move that stopped goes on") : String(localized: "Try Again")
+        case .again: [.halted, .failed(.stopped)].contains(model.stage) ? String(localized: "Go On", comment: "Button: a move that stopped goes on") : String(localized: "Try Again")
         case .open: String(localized: "Open Crucible with \(name(of: model.new))", comment: "Button after a move; the placeholder is the new server's name")
         }
     }
@@ -78,12 +78,16 @@ package enum MoveHouseCopy {
             return Status(title: String(localized: "Moving to \(name)", comment: "Move House: under way; the placeholder is a server"), detail: String(localized: "Leave Crucible open until everything is there.", comment: "Move House: under way"), progress: share, tone: .neutral)
         case .done(let refused):
             return Status(title: String(localized: "Everything Is on \(name)", comment: "Move House is done; the placeholder is a server"), detail: refused == 0 ? nil : notTaken(refused, name), progress: nil, tone: refused == 0 ? .ok : .failure)
+        case .halted:
+            return Status(title: String(localized: "The Move Stopped", comment: "Move House was stopped half way by the viewer"), detail: goesOn, progress: nil, tone: .neutral)
         case .failed(.silent):
             return Status(title: String(localized: "A Server Didn’t Answer", comment: "Move House could not read a server"), detail: String(localized: "Nothing was changed.", comment: "Move House could not read a server"), progress: nil, tone: .failure)
         case .failed(.stopped):
-            return Status(title: String(localized: "\(name) Stopped Answering", comment: "Move House stopped half way; the placeholder is a server"), detail: String(localized: "What is there stays there. The rest goes on from where it stopped.", comment: "Move House stopped half way"), progress: nil, tone: .failure)
+            return Status(title: String(localized: "\(name) Stopped Answering", comment: "Move House stopped half way; the placeholder is a server"), detail: goesOn, progress: nil, tone: .failure)
         }
     }
+
+    private static let goesOn = String(localized: "What is there stays there. The rest goes on from where it stopped.", comment: "Move House stopped half way")
 
     private static func notTaken(_ count: Int, _ name: String) -> String {
         String(localized: "\(name) did not take \(count) of them.", comment: "Move House is done; the first placeholder is a server and the second how many titles it refused")
@@ -98,14 +102,12 @@ package enum MoveHouseCopy {
         }
     }
 
-    /// What stays behind, a line for each title and list.
+    /// What stays behind, a line for each title and list, and one for all collections when they were not even looked at.
     package static func behind(_ plan: MovePlan, to home: Home) -> [Line] {
-        plan.missing.map { Line(id: $0.id, title: titled($0.name, $0.year), detail: detail($0.reason, home.name)) }
-    }
-
-    /// Under the list of what stays behind, when the collections were not even looked at.
-    package static func ownerNote(_ plan: MovePlan, to home: Home) -> String? {
-        plan.leavesCollections ? String(localized: "Only the owner of \(home.name) can make collections there.", comment: "Move House; the placeholder is a server") : nil
+        let collections = Line(
+            id: "collections", title: name(of: .collections), detail: String(localized: "Only the owner of \(home.name) can make collections there.", comment: "Move House; the placeholder is a server")
+        )
+        return (plan.leavesCollections ? [collections] : []) + plan.missing.map { Line(id: $0.id, title: titled($0.name, $0.year), detail: detail($0.reason, home.name)) }
     }
 
     package static func guesses(_ plan: MovePlan) -> [Line] {

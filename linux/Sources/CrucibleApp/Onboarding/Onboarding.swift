@@ -9,7 +9,7 @@ import MidgarCore
 /// in from another device), then the account's servers, each probed for its fastest route.
 @MainActor
 final class OnboardingView: View {
-    enum Mode { case signIn, switchServer, addServer, reauthenticate }
+    enum Mode { case signIn, switchServer, addServer, moveHouse, reauthenticate }
 
     let mode: Mode
     var onConnected: ((PlexConnection) -> Void)?
@@ -18,16 +18,21 @@ final class OnboardingView: View {
     var onCancel: (() -> Void)?
 
     private let navigation: NavigationView
-    /// Whether the server becomes the first one or stands beside the others.
-    private var purpose: ServerPurpose { mode == .addServer ? .beside : .first }
+    private let purpose: ServerPurpose
+    private var returnFocus: View?
 
     init(mode: Mode) {
         self.mode = mode
+        purpose = switch mode {
+        case .addServer: .beside
+        case .moveHouse: .moving
+        case .signIn, .switchServer, .reauthenticate: .first
+        }
         switch mode {
         case .signIn:
             navigation = NavigationView(root: WelcomeScreen())
-        case .addServer:
-            navigation = NavigationView(root: WelcomeScreen(isAdding: true))
+        case .addServer, .moveHouse:
+            navigation = NavigationView(root: WelcomeScreen(purpose: purpose))
         case .reauthenticate where ServerKind.ofFirst != .plex:
             navigation = NavigationView(root: FindServerScreen(known: ServerPurpose.knownAddresses))
         case .reauthenticate:
@@ -87,7 +92,7 @@ final class OnboardingView: View {
 
     /// The code, or straight to the servers of an account that is signed in already.
     private func showPlex() {
-        guard mode == .addServer, let token = ServerBootstrap.accountToken else { return showLink() }
+        guard purpose != .first, let token = ServerBootstrap.accountToken else { return showLink() }
         let servers = ServersScreen(discovery: purpose.discovery(token: token), token: token)
         configure(servers)
         navigation.push(servers)
@@ -124,6 +129,39 @@ final class OnboardingView: View {
     override func layoutSubviews() {
         navigation.frame = bounds
     }
+
+    // MARK: Over the main app
+
+    /// Covers the app in `window`, which goes on behind it, until `dismiss`; Escape walks back through the steps and out.
+    func present(in window: Window) {
+        returnFocus = window.focusedView
+        window.contentView.addSubview(self)
+        frame = window.contentView.bounds
+        window.focus.focus(self, animated: false)
+    }
+
+    func dismiss() {
+        guard superview != nil else { return }
+        if let focus = returnFocus, focus.window != nil { window?.focus.focus(focus, animated: false) }
+        removeFromSuperview()
+    }
+
+    override var isFocusScope: Bool { mode == .moveHouse }
+    override var isPointerInteractive: Bool { isFocusScope }
+
+    override func keyPressed(_ event: KeyEvent) -> Bool {
+        guard isFocusScope, event.key == .escape || event.key == .back || (event.key == .left && event.modifiers == .alt) else { return false }
+        return handleBack()
+    }
+
+    override func pointerPressed(_ button: MouseButton, at point: Point) -> Bool {
+        if isFocusScope, button == .back { _ = handleBack() }
+        return isFocusScope
+    }
+
+    override func draw(_ context: inout DrawContext) {
+        if isFocusScope { context.fill(bounds, color: Theme.current.palette.canvas) }
+    }
 }
 
 /// The first screen, and the one that asks which kind of server to add beside the others: the breathing crystal, the wordmark, a line about the app, Sign in with Plex, Use Jellyfin or Emby and, when
@@ -133,15 +171,15 @@ final class WelcomeScreen: ScreenView {
     var onSignIn: (() -> Void)?
     var onOwnServer: (() -> Void)?
     var onDemo: ((PlexConnection) -> Void)?
-    private let isAdding: Bool
+    private let purpose: ServerPurpose
     private let signIn = ButtonView(style: .primary, title: ServerSignInCopy.plexButton)
     private let ownServer = ButtonView(style: .glass, title: ServerSignInCopy.button)
     private let demo = ButtonView(style: .glass, title: DemoCopy.welcomeButton)
     private let glyph = CrystalGlyphView()
     private var isEnteringDemo = false
 
-    init(isAdding: Bool = false) {
-        self.isAdding = isAdding
+    init(purpose: ServerPurpose = .first) {
+        self.purpose = purpose
         super.init()
         signIn.onPress = { [weak self] in self?.onSignIn?() }
         ownServer.onPress = { [weak self] in self?.onOwnServer?() }
@@ -153,7 +191,7 @@ final class WelcomeScreen: ScreenView {
 
     override var preferredFocusView: View? { signIn }
 
-    private var offersDemo: Bool { DemoMode.shared.isAvailable && !isAdding }
+    private var offersDemo: Bool { DemoMode.shared.isAvailable && purpose == .first }
 
     /// Starts the demo library and signs in to it, the button saying so meanwhile; a second press while it starts does
     /// nothing. When the library cannot start nothing has changed, and an alert says so.
@@ -209,10 +247,10 @@ final class WelcomeScreen: ScreenView {
         context.fill(bounds, color: theme.palette.canvas)
         context.glow(in: bounds, radius: 0, center: Point(x: bounds.midX, y: bounds.height * 0.4), glowRadius: bounds.width * 0.55,
                      color: theme.palette.welcomeGlow)
-        let wordmark = TextLayout(isAdding ? ServerListCopy.add : "Crucible", font: Font(size: theme.type.largeTitle.size * 1.3, weight: .heavy), scale: scale)
+        let wordmark = TextLayout(purpose.title, font: Font(size: theme.type.largeTitle.size * 1.3, weight: .heavy), scale: scale)
         context.text(wordmark, at: Point(x: ((bounds.width - wordmark.size.width) / 2).rounded(), y: (bounds.height * 0.42 - wordmark.size.height / 2).rounded()),
                      color: theme.palette.label)
-        let tagline = TextLayout(isAdding ? ServerListCopy.addBody : ServerSignInCopy.tagline, font: theme.type.title3, maxWidth: bounds.width * 0.8,
+        let tagline = TextLayout(purpose.invitation, font: theme.type.title3, maxWidth: bounds.width * 0.8,
                                  alignment: .center, scale: scale)
         context.text(tagline, at: Point(x: ((bounds.width - tagline.size.width) / 2).rounded(), y: (bounds.height * 0.42 + wordmark.size.height / 2 + theme.metrics.tv(24)).rounded()),
                      color: theme.palette.labelSecondary)
