@@ -22,8 +22,14 @@ enum JellyfinWriting {
         case "Episode": "episode"
         case "BoxSet": "collection"
         case "Playlist": "playlist"
+        case "Video", "MusicVideo": item.extraType == nil ? "movie" : "clip"
         default: "clip"
         }
+    }
+
+    /// The name a title goes by. One of a library of home videos says so, since its picture is a frame of its file (`hasFrameArtwork`).
+    private static func guid(_ item: JellyfinItem, kind: String, of server: ServerKind) -> String {
+        "\(server.rawValue)://\(kind == "movie" && item.type != "Movie" ? "video" : kind)/\(item.id)"
     }
 
     static func key(_ id: String) -> String { "/library/metadata/\(id)" }
@@ -54,7 +60,7 @@ enum JellyfinWriting {
     static func item(_ item: JellyfinItem, in section: Section? = nil, of server: ServerKind = .jellyfin) -> Fields {
         let kind = kind(of: item)
         var out: Fields = [
-            "ratingKey": item.id, "type": kind, "title": item.name ?? "", "guid": "\(server.rawValue)://\(kind)/\(item.id)",
+            "ratingKey": item.id, "type": kind, "title": item.name ?? "", "guid": guid(item, kind: kind, of: server),
             "key": address(item.id, kind: kind),
         ]
         func set(_ name: String, _ value: Any?) {

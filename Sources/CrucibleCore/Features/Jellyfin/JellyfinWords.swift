@@ -12,7 +12,7 @@ enum JellyfinWords {
 
     static func type(ofPlex number: Int?, in kind: JellyfinWriting.Section.Kind) -> String {
         switch number {
-        case 1: "Movie"
+        case 1: films
         case 2: "Series"
         case 3: "Season"
         case 4: "Episode"

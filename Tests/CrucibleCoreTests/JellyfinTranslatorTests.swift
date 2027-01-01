@@ -185,6 +185,14 @@ struct JellyfinTranslatorTests {
         #expect(streams?.last?.selected == true)
     }
 
+    /// A Plex server calls what is in such a library films too, so they can be rated and gone on with, and lays them out as frames.
+    @Test func aHomeVideoIsAFilmWithAFrameForAPoster() async throws {
+        let jellyfin = RecordedJellyfin(["/base/UserViews": Recorded.views, "/base/Items": #"{"items":[{"id":"1a","name":"Ebb","type":"Video","path":"/v/Ebb.mkv"},{"id":"2b","name":"Dune","type":"Movie"}]}"#])
+        let titles = try #require(try await read(jellyfin.translator, "/library/sections/\(Recorded.movies)/all").Metadata)
+        #expect(titles.map(\.mediaType) == ["movie", "movie"])
+        #expect(titles.map(\.hasFrameArtwork) == [true, false])
+    }
+
     @Test func aFolderLeadsIntoTheFoldersInIt() async throws {
         let jellyfin = RecordedJellyfin(["/base/UserViews": Recorded.views, "/base/Items": #"{"items":[{"id":"f1","name":"Trips","type":"Folder","isFolder":true},{"id":"1a","name":"Ebb","type":"Video"}]}"#])
         let translator = jellyfin.translator

@@ -312,7 +312,7 @@ package actor JellyfinTranslator {
         let extras = (await trailersRead ?? []) + (await extrasRead ?? [])
         if !extras.isEmpty {
             fields["Extras"] = ["size": extras.count, "Metadata": extras.map { extra in
-                write(extra).merging(["subtype": Self.subtype(extra.extraType)]) { $1 }
+                write(extra).merging(["type": "clip", "subtype": Self.subtype(extra.extraType)]) { $1 }
             }]
         }
         applyChoice(of: id, to: &fields)

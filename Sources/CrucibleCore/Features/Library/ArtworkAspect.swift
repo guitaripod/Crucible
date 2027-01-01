@@ -110,11 +110,12 @@ package enum ArtworkAspect {
 }
 
 extension PlexMetadata {
-    /// Whether Plex most likely drew the item's artwork from a frame of its file: items of a library without a metadata agent
-    /// (Plex's Personal Media agent, new or legacy) and items an agent never matched (`local://`), unless a poster sits beside
-    /// the file, which the measured image then shows.
+    /// Whether the server most likely drew the item's artwork from a frame of its file: items of a library without a metadata agent
+    /// (Plex's Personal Media agent, new or legacy), items an agent never matched (`local://`) and Jellyfin's and Emby's home videos,
+    /// unless a poster sits beside the file, which the measured image then shows.
     package var hasFrameArtwork: Bool {
         guard let guid else { return false }
         return guid.hasPrefix("tv.plex.agents.none://") || guid.hasPrefix("com.plexapp.agents.none://") || guid.hasPrefix("local://")
+            || guid.hasPrefix("jellyfin://video/") || guid.hasPrefix("emby://video/")
     }
 }
