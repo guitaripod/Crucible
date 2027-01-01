@@ -243,6 +243,7 @@ extension JellyfinWriting {
         part["file"] = source.path
         part["size"] = source.size
         part["duration"] = duration
+        part["Stills"] = stills(item.trickplay?[id], of: "\(item.id)/\(id)")
         var out: Fields = ["id": JellyfinNumber.of(id), "container": container, "Part": [part]]
         out["duration"] = duration
         out["bitrate"] = source.bitrate.map { $0 / 1000 }
@@ -255,6 +256,17 @@ extension JellyfinWriting {
         out["videoProfile"] = video?.profile?.lowercased()
         return out
     }
+
+    /// The smallest stills that fill a preview, or the largest there are.
+    private static func stills(_ made: [String: JellyfinStills]?, of version: String) -> Fields? {
+        guard let made = made?.values.sorted(by: { $0.width < $1.width }), let stills = made.first(where: { $0.width >= previewWidth }) ?? made.last else { return nil }
+        return [
+            "key": "/library/stills/\(version)/\(stills.width)", "width": stills.width, "height": stills.height, "columns": stills.tileWidth,
+            "rows": stills.tileHeight, "count": stills.thumbnailCount, "interval": stills.interval,
+        ]
+    }
+
+    private static let previewWidth = 320
 
     /// Jellyfin names an MP4 by every name its reader knows it by.
     static func containerName(_ source: JellyfinMediaSource) -> String {

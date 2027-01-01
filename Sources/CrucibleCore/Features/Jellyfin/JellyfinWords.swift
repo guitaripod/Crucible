@@ -126,11 +126,13 @@ package enum JellyfinFiles {
 
     /// The file of a part (`/library/parts/<title>/<version>/<name>.<container>`) or the subtitle beside it
     /// (`/library/streams/<title>/<version>/<track>`) as it lies on the server, or a broadcast as it comes in
-    /// (`/livetv/files/<channel>/<source>/<stream>`).
+    /// (`/livetv/files/<channel>/<source>/<stream>`), or a sheet of a version's stills (`/library/stills/<title>/<version>/<width>/<sheet>`).
     static func file(_ key: String) -> String? {
         let parts = key.split(separator: "?").first.map { $0.split(separator: "/").map(String.init) } ?? []
-        guard parts.count == 5, parts[0] == "library" || parts[0] == "livetv" else { return nil }
+        guard parts.count >= 5, parts[0] == "library" || parts[0] == "livetv" else { return nil }
         switch parts[1] {
+        case "stills" where parts.count == 6: return "/Videos/\(parts[2])/Trickplay/\(parts[4])/\(parts[5]).jpg?mediaSourceId=\(parts[3])"
+        case _ where parts.count != 5: return nil
         case "files": return "/Videos/\(parts[2])/stream.ts?static=true&mediaSourceId=\(parts[3])&liveStreamId=\(parts[4])"
         case "parts": return "/Videos/\(parts[2])/stream.\(parts[4].split(separator: ".").last ?? "mkv")?static=true&mediaSourceId=\(parts[3])"
         case "streams": return "/Videos/\(parts[2])/\(parts[3])/Subtitles/\(parts[4])/Stream.srt?copyTimestamps=true"

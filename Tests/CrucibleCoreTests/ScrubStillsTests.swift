@@ -200,3 +200,40 @@ struct ScrubStillsTests {
         #expect(LocalStillPlan(duration: 120).standInReach == 15)
     }
 }
+
+@Suite("Stills on sheets") struct StillSheetsTests {
+    private static let film = #"{"key":"/library/stills/1a/2b/320","width":320,"height":180,"columns":10,"rows":10,"count":694,"interval":10000}"#
+    private let sheets: StillSheets
+
+    init() throws { sheets = try JSONDecoder().decode(StillSheets.self, from: Data(Self.film.utf8)) }
+
+    @Test func aMomentFindsItsStillAndItsPlace() {
+        #expect(sheets.still(at: 3338) == 333)
+        #expect(sheets.place(of: 333) == .init(sheet: 3, column: 3, row: 3))
+        #expect(sheets.still(at: -5) == 0 && sheets.still(at: 99_999) == 693 && sheets.still(at: .nan) == 0)
+        #expect(sheets.sheetCount == 7 && sheets.standInReach == 3)
+    }
+
+    @Test func sheetsAreFetchedOutwardFromTheOneOnScreen() {
+        #expect(sheets.outward(from: 2) == [2, 3, 1, 4, 0, 5, 6])
+    }
+
+    @Test func everyStillHasAPlaceOfItsOwn() {
+        #expect(Set((0..<sheets.count).map(sheets.place)).count == sheets.count)
+    }
+
+    @Test func aPartWithSheetsHasStills() throws {
+        func part(_ stills: String) throws -> PlexPart? {
+            ScrubStills.part(of: try JSONDecoder().decode(PlexMedia.self, from: Data(#"{"id":1,"Part":[{"id":42,"key":"/k","Stills":\#(stills)}]}"#.utf8)))
+        }
+        #expect(try part(Self.film)?.id == 42)
+        #expect(try part(Self.film.replacingOccurrences(of: "694", with: "0")) == nil)
+    }
+
+    @Test func aSheetIsReadFromTheServerThatMadeIt() {
+        let book = ServerAddressBook(kind: .jellyfin, baseURL: URL(string: "http://jf:8096")!, token: "secret")
+        let request = book.request(sheets.path(of: 3))
+        #expect(request?.url?.absoluteString == "http://jf:8096/Videos/1a/Trickplay/320/3.jpg?mediaSourceId=2b")
+        #expect(request?.value(forHTTPHeaderField: "Authorization")?.contains("secret") == true)
+    }
+}

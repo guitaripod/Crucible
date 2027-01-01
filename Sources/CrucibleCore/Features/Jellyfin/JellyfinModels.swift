@@ -42,6 +42,8 @@ struct JellyfinItem: Decodable, Sendable {
     let userData: JellyfinUserData?
     let mediaSources: [JellyfinMediaSource]?
     let chapters: [JellyfinChapter]?
+    /// The stills of each version, by the width they were made at.
+    let trickplay: [String: [String: JellyfinStills]]?
     let extraType: String?
     let playlistItemId: String?
     let isFolder: Bool?
@@ -110,9 +112,19 @@ struct JellyfinStream: Decodable, Sendable {
     let isDefault: Bool?
     let isForced: Bool?
     let isExternal: Bool?
+    let isHearingImpaired: Bool?
     let isTextSubtitleStream: Bool?
     var isInterlaced: Bool?
-    let isHearingImpaired: Bool?
+}
+
+/// Stills on sheets. `tileWidth` and `tileHeight` count the stills across and down one.
+struct JellyfinStills: Decodable, Sendable {
+    let width: Int
+    let height: Int
+    let tileWidth: Int
+    let tileHeight: Int
+    let thumbnailCount: Int
+    let interval: Int
 }
 
 struct JellyfinChapter: Decodable, Sendable {

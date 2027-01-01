@@ -65,6 +65,11 @@ struct JellyfinLiveTests {
         let file = try await status(book.file(part.key), range: "bytes=0-999")
         #expect(file.0 == 206 && file.2 == 1000)
 
+        if let stills = part.Stills {
+            let (sheet, answer) = try await APIClient.send(try #require(book.request(stills.path(of: stills.sheetCount - 1))))
+            #expect(answer.statusCode == 200 && sheet.starts(with: [0xFF, 0xD8]))
+        }
+
         let resolved = try await StreamResolver.resolve(api: api, ratingKey: film.ratingKey ?? "", startSecs: nil, selectedSubtitleId: nil, selectedAudioStreamId: nil, forceTranscode: true)
         #expect(ServerSeat.of(resolved.sessionId) == second)
         let playlist = try await status(resolved.url)

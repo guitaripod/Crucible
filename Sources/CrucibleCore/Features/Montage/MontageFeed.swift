@@ -52,7 +52,7 @@ package struct MontageFeed: Sendable {
 
     /// The table of the preview index of the item's file; nil when the server has made none.
     private func index(of item: PlexMetadata) async -> BIFIndex? {
-        guard let part = ScrubStills.part(of: item.Media?.first), let head = await bytes(of: part.id, 0..<Self.headLength),
+        guard let part = ScrubStills.part(of: item.Media?.first), part.Stills == nil, let head = await bytes(of: part.id, 0..<Self.headLength),
               let length = BIFIndex.tableLength(header: head) else { return nil }
         if head.count >= length { return BIFIndex(table: head) }
         guard let rest = await bytes(of: part.id, head.count..<length) else { return nil }

@@ -5,7 +5,7 @@ import Foundation
 package enum ScrubStills {
     /// The part whose stills a scrubber shows, when the server has made them for it.
     package static func part(of media: PlexMedia?) -> PlexPart? {
-        guard let part = media?.Part?.first, part.indexes == "sd" else { return nil }
+        guard let part = media?.Part?.first, part.indexes == "sd" || part.Stills?.isUsable == true else { return nil }
         return part
     }
 

@@ -5,7 +5,8 @@ import MidgarCore
 
 /// The playing file's preview stills for the scrubber (`ScrubStills`). The whole index (`BIFIndex`) is fetched once as the
 /// player opens, so any point of the bar has its still at once; each is decoded and uploaded off the main thread the first
-/// time it is shown, and the nearest one already held stands in for the moment that takes. A server without the whole
+/// time it is shown, and the nearest one already held stands in for the moment that takes. A server that keeps its stills on
+/// sheets has them cut from there (`SheetCutter`). A server without the whole
 /// index is asked for one still at a time instead, and a file the server has made no stills for, or serves none of, has
 /// them made here (`LocalStillMaker`). Nothing is written to the artwork cache: stills are throwaway.
 @MainActor
@@ -23,6 +24,7 @@ final class ScrubStillLoader {
     private var task: Task<Void, Never>?
     private var indexTask: Task<Void, Never>?
     private var index: (data: Data, frames: BIFIndex)?
+    private let sheets: (layout: StillSheets, cutter: SheetCutter)?
     private var indexFailed = false
     private var decoding: Int?
     private var wantedFrame: Int?
@@ -35,15 +37,18 @@ final class ScrubStillLoader {
     /// How many stills stay in memory (about 230 KB each at 320 by 180).
     private static let capacity = 120
 
-    /// `hasServerStills` is whether the server says it has made the file's stills; without them, and when it turns out to
-    /// serve none, `makeLocal` gives what makes them here.
-    init(partID: Int, api: APIClient, window: Window?, hasServerStills: Bool, makeLocal: @escaping () async -> LocalStillMaker?) {
+    /// `served` is the file whose stills the server says it has made; without them, and when it turns out to serve none,
+    /// `makeLocal` gives what makes them here.
+    init(partID: Int, api: APIClient, window: Window?, served: PlexPart?, makeLocal: @escaping () async -> LocalStillMaker?) {
         self.partID = partID
         self.api = api
         fetch = PlexArtworkPipeline.fetcher(token: api.token)
         self.window = window
         self.makeLocal = makeLocal
-        if hasServerStills {
+        sheets = served?.Stills.map { ($0, SheetCutter(api: api, sheets: $0)) }
+        if sheets != nil {
+            indexTask = Task { [cutter = sheets?.cutter] in await cutter?.fetchAhead(from: 0) }
+        } else if served != nil {
             loadIndex()
         } else {
             indexFailed = true
@@ -60,11 +65,10 @@ final class ScrubStillLoader {
     /// The still for `seconds` into the title, or the nearest one held while it loads; nil when there is none to show.
     func still(at seconds: Double) -> Texture? {
         if let local { return local.still(at: seconds) }
+        if let sheets { return still(sheets.layout.still(at: seconds), reach: sheets.layout.standInReach) }
         if let index {
             guard let frame = index.frames.frame(at: seconds) else { return nil }
-            if let held = stills[frame] { return held }
-            want(frame)
-            return ScrubStillQueue.standIn(for: frame, among: stills.keys, reach: standInFrames).flatMap { stills[$0] }
+            return still(frame, reach: standInFrames)
         }
         guard indexFailed else { return nil }
         let second = ScrubStills.second(seconds)
@@ -73,6 +77,13 @@ final class ScrubStillLoader {
         if queue.isUnavailable { useLocal() }
         if let held { return held }
         return ScrubStillQueue.standIn(for: second, among: stills.keys).flatMap { stills[$0] }
+    }
+
+    /// The still numbered `frame`, asked for unless it is held, with the nearest held within `reach` standing in meanwhile.
+    private func still(_ frame: Int, reach: Int) -> Texture? {
+        if let held = stills[frame] { return held }
+        want(frame)
+        return ScrubStillQueue.standIn(for: frame, among: stills.keys, reach: reach).flatMap { stills[$0] }
     }
 
     /// The viewer reached for the controls: stills made here are begun ahead of the scrubber asking.
@@ -138,14 +149,13 @@ final class ScrubStillLoader {
     }
 
     private func decode(_ frame: Int) {
-        guard let index, let window, frame < index.frames.frames.count else { return }
+        guard let window, let pixels = pixels(of: frame) else { return }
         decoding = frame
         wantedFrame = nil
-        let bytes = index.data[index.frames.frames[frame].bytes]
         let uploader = window.gpu.uploader
         task = Task { [weak self] in
             let detached: DetachedTexture? = await Task.detached(priority: .userInitiated) {
-                guard let decoded = try? ImageDecoder.decode(Data(bytes)), let uploader else { return nil }
+                guard let decoded = await pixels(), let uploader else { return nil }
                 return decoded.pixels.withUnsafeBytes {
                     uploader.rgba8(width: decoded.width, height: decoded.height, pixels: $0.baseAddress!, rowBytes: decoded.width * 4)
                 }
@@ -161,6 +171,14 @@ final class ScrubStillLoader {
             }
             if let next = self.wantedFrame, self.stills[next] == nil { self.decode(next) }
         }
+    }
+
+    /// Where the pixels of `frame` come from: out of the whole index, or cut from a sheet.
+    private func pixels(of frame: Int) -> (@Sendable () async -> DecodedImage?)? {
+        if let cutter = sheets?.cutter { return { await cutter.cut(frame) } }
+        guard let index, frame < index.frames.frames.count else { return nil }
+        let bytes = index.data[index.frames.frames[frame].bytes]
+        return { try? ImageDecoder.decode(Data(bytes)) }
     }
 
     private func load(_ second: Int) {

@@ -158,10 +158,10 @@ final class TVPictureFirst: NSObject, UIGestureRecognizerDelegate {
             stage.stills = nil
             return
         }
-        if (stills as? ServerScrubStills)?.partID == part.id { return }
+        if (stills as? any ServerStills)?.partID == part.id { return }
         stills?.onChange = nil
         guard let api = coordinator?.api else { return }
-        let server = ServerScrubStills(api: api, partID: part.id)
+        let server = ServerStillSource.stills(of: part, api: api)
         server.isStreamStarved = { [weak session] in
             session?.player?.timeControlStatus == .waitingToPlayAtSpecifiedRate
         }

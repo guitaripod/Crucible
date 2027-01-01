@@ -37,10 +37,10 @@ extension TVPlayerCoordinator {
 
     /// The stills of the file on screen, made on the first jump: the index is small and read at once, and nothing more of it is
     /// fetched until a still is wanted.
-    private func stillsOfTitle() -> ServerScrubStills? {
+    private func stillsOfTitle() -> (any ServerStills)? {
         guard request.offline == nil, let part = ScrubStills.part(of: session?.stream?.media) else { return nil }
         if let jumpStills, jumpStills.partID == part.id { return jumpStills }
-        let stills = ServerScrubStills(api: api, partID: part.id)
+        let stills = ServerStillSource.stills(of: part, api: api)
         jumpStills = stills
         return stills
     }

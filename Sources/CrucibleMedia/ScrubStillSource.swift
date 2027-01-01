@@ -21,6 +21,23 @@ package protocol ScrubStillSource: AnyObject {
     func playheadMoved(to seconds: Double)
 }
 
+/// The stills a server made of the file being played.
+@MainActor
+package protocol ServerStills: ScrubStillSource {
+    /// The file they are of.
+    var partID: Int { get }
+    /// Whether the stream being played is waiting for data, which whatever is fetched ahead stands aside for.
+    var isStreamStarved: (@MainActor () -> Bool)? { get set }
+}
+
+/// Finds the stills of `part` the way its server keeps them.
+@MainActor
+package enum ServerStillSource {
+    package static func stills(of part: PlexPart, api: APIClient) -> any ServerStills {
+        part.Stills.map { SheetScrubStills(api: api, partID: part.id, sheets: $0) } ?? ServerScrubStills(api: api, partID: part.id)
+    }
+}
+
 /// A still as a scrubber shows it: the picture, and whether it is the one for the moment asked or a neighbour standing in.
 package struct ScrubStill {
     package let image: UIImage
@@ -65,9 +82,8 @@ struct HeldStills {
 ///
 /// A server that answers a ranged request with the whole file is asked for one still at a time instead.
 @MainActor
-package final class ServerScrubStills: ScrubStillSource {
+package final class ServerScrubStills: ServerStills {
     package var onChange: (() -> Void)?
-    /// Whether the stream being played is waiting for data, which the background fill stands aside for.
     package var isStreamStarved: (@MainActor () -> Bool)?
 
     package let partID: Int

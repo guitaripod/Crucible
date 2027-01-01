@@ -82,7 +82,7 @@ package struct ServerAddressBook: Sendable, Hashable {
 
     /// What lies at `path` on the server, asked with everything that proves who asks.
     package func request(_ path: String) -> URLRequest? {
-        guard let (book, path) = entry(path), let url = URL(string: book.root + path) else { return nil }
+        guard let (book, path) = entry(path), let url = URL(string: book.root + (book.kind == .plex ? path : JellyfinFiles.file(path) ?? path)) else { return nil }
         var request = URLRequest(url: url)
         for (key, value) in book.headers { request.setValue(value, forHTTPHeaderField: key) }
         return request

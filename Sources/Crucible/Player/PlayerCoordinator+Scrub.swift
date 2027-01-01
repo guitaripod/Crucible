@@ -40,8 +40,8 @@ extension PlayerCoordinator {
         if let offline = request.offline {
             stills = FileScrubStills(fileURL: offline.fileURL)
         } else if let part = ScrubStills.part(of: session.stream?.media) {
-            if (held as? ServerScrubStills)?.partID == part.id { return }
-            let server = ServerScrubStills(api: api, partID: part.id)
+            if (held as? any ServerStills)?.partID == part.id { return }
+            let server = ServerStillSource.stills(of: part, api: api)
             server.isStreamStarved = { [weak self] in
                 self?.session.player?.timeControlStatus == .waitingToPlayAtSpecifiedRate
             }

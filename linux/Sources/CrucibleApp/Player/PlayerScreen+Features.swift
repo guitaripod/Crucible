@@ -279,8 +279,8 @@ extension PlayerScreen {
         }
         guard stills?.partID != part.id else { return }
         let length = part.duration.map { Double($0) / 1000 } ?? duration
-        let hasServerStills = ScrubStills.part(of: media) != nil && ProcessInfo.processInfo.environment["CRUCIBLE_LOCAL_STILLS"] != "1"
-        let loader = ScrubStillLoader(partID: part.id, api: api, window: window, hasServerStills: hasServerStills) { [weak self] in
+        let served = ProcessInfo.processInfo.environment["CRUCIBLE_LOCAL_STILLS"] == "1" ? nil : ScrubStills.part(of: media)
+        let loader = ScrubStillLoader(partID: part.id, api: api, window: window, served: served) { [weak self] in
             guard length > 0, let file = resolved.isDirectPlay ? resolved.url : await api.addresses.file(part.key) else { return nil }
             return LocalStillMaker(url: file, headers: ServerAddressBook.headers(for: file, token: api.token), duration: length,
                                    width: media.width, height: media.height, window: self?.window)
