@@ -257,7 +257,8 @@ enum PhoneDebugWalk {
             guard let session = PlayerCoordinator.current?.session else { return false }
             return session.debugChoose(step.action, step.argument.flatMap(Int.init))
         case "window":
-            PlayerCoordinator.current?.startPictureInPicture()
+            guard let player = PlayerCoordinator.current else { return false }
+            if step.argument == "off" { player.floatingPicture?.close() } else { player.startPictureInPicture() }
         case "clicks":
             guard let session = PlayerCoordinator.current?.session else { return false }
             return session.rehearseClicks(step.argument ?? "") { [weak session] in session?.skip($0) }
