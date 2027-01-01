@@ -22,7 +22,6 @@ struct ListSortTests {
     private func defaults() -> UserDefaults {
         let name = "ListSortTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: name)!
-        defaults.removePersistentDomain(forName: name)
         return defaults
     }
 

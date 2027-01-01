@@ -65,7 +65,6 @@ struct NotificationLedgerTests {
     private func defaults() -> UserDefaults {
         let name = "notification-ledger-\(UUID().uuidString)"
         let suite = UserDefaults(suiteName: name)!
-        suite.removePersistentDomain(forName: name)
         return suite
     }
 

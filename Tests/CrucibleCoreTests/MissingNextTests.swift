@@ -78,7 +78,6 @@ struct MissingNextTests {
     @Test func aShowIsLookedAtAgainTheDayItsNextEpisodeAirsAndShowsWatchedOnOtherClientsCount() async {
         let name = "up-next-gaps-air-\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: name)!
-        defaults.removePersistentDomain(forName: name)
         let store = UpNextGaps(defaults: defaults)
         let lateEvening = F.calendar.date(bySettingHour: 23, minute: 50, second: 0, of: F.now)!
         let afterMidnight = lateEvening.addingTimeInterval(20 * 60)
@@ -130,7 +129,6 @@ struct MissingNextTests {
     @Test func eachShowIsLookedAtOnItsOwnClockAndLeavesOnceTheServerListsItsNextEpisode() async {
         let name = "up-next-gaps-\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: name)!
-        defaults.removePersistentDomain(forName: name)
         let store = UpNextGaps(defaults: defaults)
         let catalogue: [String: [PlexMetadata]] = [
             "cat": [F.catalogueSeason(1)],

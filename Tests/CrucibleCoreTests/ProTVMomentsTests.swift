@@ -18,7 +18,6 @@ struct ProTVMomentsTests {
     private func isolatedLedger() -> ProMomentLedger {
         let name = "ProTVMomentsTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: name)!
-        defaults.removePersistentDomain(forName: name)
         return ProMomentLedger(defaults: defaults)
     }
 

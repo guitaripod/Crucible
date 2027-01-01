@@ -71,7 +71,7 @@ struct ServerStateTests {
         let center = ServerStateSync(hub: ServerEventHub())
         var onScreen = true
         var refreshes = 0
-        let follower = ServerStateFollower(center: center, every: .milliseconds(200), matching: { $0.touches(["a"]) }, isOnScreen: { onScreen }, refresh: {
+        let follower = ServerStateFollower(center: center, every: .seconds(1), matching: { $0.touches(["a"]) }, isOnScreen: { onScreen }, refresh: {
             refreshes += 1
         })
         center.post(.titles(["b"]))
@@ -84,7 +84,7 @@ struct ServerStateTests {
         #expect(refreshes == 1, "a second change inside the interval waits for it")
         try await until { refreshes == 2 }
         onScreen = false
-        try await Task.sleep(for: .milliseconds(250))
+        try await Task.sleep(for: .milliseconds(1050))
         center.post(.everything)
         try await Task.sleep(for: .milliseconds(30))
         #expect(refreshes == 2)
@@ -261,7 +261,6 @@ struct ServerStateTests {
     private func resumeDefaults() -> UserDefaults {
         let suite = "server-state-entry-\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
         return defaults
     }
 

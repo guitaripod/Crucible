@@ -9,7 +9,6 @@ struct RateWatchedTests {
     private func defaults() -> UserDefaults {
         let name = "rate-watched-\(UUID().uuidString)"
         let suite = UserDefaults(suiteName: name)!
-        suite.removePersistentDomain(forName: name)
         return suite
     }
 
@@ -231,7 +230,6 @@ struct HomeLayoutTests {
     private func defaults() -> UserDefaults {
         let name = "home-layout-\(UUID().uuidString)"
         let suite = UserDefaults(suiteName: name)!
-        suite.removePersistentDomain(forName: name)
         return suite
     }
 
