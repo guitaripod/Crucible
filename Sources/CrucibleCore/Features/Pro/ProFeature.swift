@@ -45,7 +45,7 @@ package enum ProFeature: String, CaseIterable, Sendable {
         case .topShelf: return String(localized: "Continue Watching and Up Next on the Apple TV Home screen.")
         case .manageRequests: return String(localized: "Approve, decline and retry everyone's Seerr requests from the couch.", comment: "Pro feature summary for managing Seerr requests")
         case .shortcuts: return String(localized: "Swipe Home aside and go straight to any library, your watchlist, your history, your statistics or your playlists.", comment: "Pro feature summary for Sidebar Shortcuts")
-        case .severalServers: return String(localized: "Plex, Jellyfin and Emby side by side: one Home, one search, one Continue Watching.", comment: "Pro feature summary for Several Servers in One Home")
+        case .severalServers: return String(localized: "Plex, Jellyfin and Emby side by side: one Home, one search, and what you watched is the same on all of them.", comment: "Pro feature summary for Several Servers in One Home")
         case .sportsResearch: return String(localized: "Your own model looks up the videos Plex has no agent for, sports, adult or anything else, and gives each a real title, date, people and poster.", comment: "Pro feature summary for Library Research")
         }
     }
