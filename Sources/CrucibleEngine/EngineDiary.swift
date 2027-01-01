@@ -13,6 +13,12 @@ final class EngineDiary: Sendable {
     private let lines = OSAllocatedUnfairLock(initialState: [String]())
 
     func start() {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["CRUCIBLE_ENGINE"] == "talk" {
+            EngineLog.handler = { MidgarLog.notice("Engine: \($0)", category: .playback) }
+            return
+        }
+        #endif
         EngineLog.handler = { [lines] line in
             lines.withLock { lines in
                 if lines.count >= Self.length { lines.removeFirst(lines.count - Self.length + 1) }
