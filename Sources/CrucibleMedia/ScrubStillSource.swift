@@ -34,7 +34,7 @@ package protocol ServerStills: ScrubStillSource {
 @MainActor
 package enum ServerStillSource {
     package static func stills(of part: PlexPart, api: APIClient) -> any ServerStills {
-        part.Stills.map { SheetScrubStills(api: api, partID: part.id, sheets: $0) } ?? ServerScrubStills(api: api, partID: part.id)
+        part.Stills.map { SheetScrubStills(api: api, partID: part.id, sheets: $0) } ?? ServerScrubStills(api: api, part: part)
     }
 }
 
@@ -87,6 +87,8 @@ package final class ServerScrubStills: ServerStills {
     package var isStreamStarved: (@MainActor () -> Bool)?
 
     package let partID: Int
+    /// Where the server keeps the index.
+    private let indexPath: String
 
     private enum Mode {
         case reading
@@ -128,9 +130,10 @@ package final class ServerScrubStills: ServerStills {
     private var queue = ScrubStillQueue()
     private let startedAt = ContinuousClock.now
 
-    package init(api: APIClient, partID: Int) {
+    package init(api: APIClient, part: PlexPart) {
         self.api = api
-        self.partID = partID
+        partID = part.id
+        indexPath = part.stillsPath
         session = HTTPSession.current
         prepareTask = Task { [weak self] in await self?.readIndex() }
     }
@@ -180,7 +183,7 @@ package final class ServerScrubStills: ServerStills {
     /// Reads the header and table off the start of the index. The answer's status is looked at before its body, so a
     /// server that ignores the range and sends a whole index of tens of megabytes is hung up on.
     private func readIndex() async {
-        let path = ScrubStills.indexPath(partID: partID)
+        let path = indexPath
         guard let request = await request(path, range: 0..<Self.headLength), let (bytes, response) = try? await session.bytes(for: request),
               let http = response as? HTTPURLResponse, !Task.isCancelled else {
             return giveUp()
@@ -271,7 +274,7 @@ package final class ServerScrubStills: ServerStills {
               let first = index.span(spans.lowerBound, size: Self.spanSize),
               let last = index.span(spans.upperBound - 1, size: Self.spanSize) else { return Task { false } }
         let bytes = first.bytes.lowerBound..<last.bytes.upperBound
-        let path = ScrubStills.indexPath(partID: partID)
+        let path = indexPath
         let task = Task { [weak self] in
             guard let data = await self?.data(path, range: bytes, unasked: unasked), data.count == bytes.count,
                   await file.write(data, at: bytes.lowerBound) else {
@@ -333,7 +336,7 @@ package final class ServerScrubStills: ServerStills {
     // MARK: - One still at a time
 
     private func loadSingle(_ second: Int) {
-        let path = ScrubStills.path(partID: partID, second: second)
+        let path = ScrubStills.path(in: indexPath, second: second)
         Task { [weak self] in
             let data = await self?.data(path, range: nil, unasked: false)
             let image = await Task.detached(priority: .userInitiated) { data.flatMap(StillFile.decode) }.value

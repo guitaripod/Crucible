@@ -15,6 +15,8 @@ final class ScrubStillLoader {
     var onChange: (() -> Void)?
 
     let partID: Int
+    /// Where the server keeps the whole index.
+    private let indexPath: String
     private let api: APIClient
     private let fetch: ImageStore.Fetch
     private weak var window: Window?
@@ -41,6 +43,7 @@ final class ScrubStillLoader {
     /// `makeLocal` gives what makes them here.
     init(partID: Int, api: APIClient, window: Window?, served: PlexPart?, makeLocal: @escaping () async -> LocalStillMaker?) {
         self.partID = partID
+        indexPath = served?.stillsPath ?? ""
         self.api = api
         fetch = PlexArtworkPipeline.fetcher(token: api.token)
         self.window = window
@@ -121,12 +124,11 @@ final class ScrubStillLoader {
     /// for stills one at a time.
     private func loadIndex() {
         let api = api
-        let path = String(ScrubStills.indexPath(partID: partID).dropFirst())
         let fetch = fetch
-        indexTask = Task { [weak self] in
-            let url = await api.baseURL.appendingPathComponent(path)
+        indexTask = Task { [weak self, path = indexPath] in
+            let url = await api.addresses.request(path)?.url
             let loaded: (Data, BIFIndex)? = await Task.detached(priority: .utility) {
-                guard let data = try? await fetch(url), let frames = BIFIndex(data) else { return nil }
+                guard let url, let data = try? await fetch(url), let frames = BIFIndex(data) else { return nil }
                 return (data, frames)
             }.value
             guard !Task.isCancelled, let self else { return }
@@ -183,10 +185,11 @@ final class ScrubStillLoader {
 
     private func load(_ second: Int) {
         let api = api
-        let path = String(ScrubStills.path(partID: partID, second: second).dropFirst())
+        let path = ScrubStills.path(in: indexPath, second: second)
         let fetch = fetch
         task = Task { [weak self] in
-            let data = try? await fetch(api.baseURL.appendingPathComponent(path))
+            var data: Data?
+            if let url = await api.addresses.request(path)?.url { data = try? await fetch(url) }
             guard !Task.isCancelled, let self else { return }
             let texture = data.flatMap { try? self.window?.images?.texture(from: $0) }
             if let texture { self.keep(texture, at: second) }

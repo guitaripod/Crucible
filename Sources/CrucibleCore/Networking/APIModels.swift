@@ -871,14 +871,19 @@ package struct PlexPart: Decodable, Sendable {
     package let duration: Int?
     /// "sd" once the server has made the file's preview stills (video preview thumbnails), which `ScrubStills` shows.
     package let indexes: String?
+    /// Where those are, on a server that does not keep them by the number of the part.
+    let indexKey: String?
     /// The preview stills of a server that keeps them on sheets, which `ScrubStills` shows too.
     package let Stills: StillSheets?
     package let Stream: [PlexStream]?
 
     enum CodingKeys: String, CodingKey {
-        case id, key, file, size, duration, indexes
+        case id, key, file, size, duration, indexes, indexKey
         case Stills, Stream
     }
+
+    /// The part's whole preview index in one file (`BIFIndex`).
+    package var stillsPath: String { indexKey ?? ScrubStills.indexPath(partID: id) }
 }
 
 /// One external id of an item, such as `tvdb://295068`.

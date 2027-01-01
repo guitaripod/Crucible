@@ -66,16 +66,16 @@ package struct MontageFeed: Sendable {
 
     /// The table of the preview index of the item's file; nil when the server has made none.
     private func index(of item: PlexMetadata) async -> BIFIndex? {
-        guard let part = ScrubStills.part(of: item.Media?.first), part.Stills == nil, let head = await bytes(of: part.id, 0..<Self.headLength),
+        guard let part = ScrubStills.part(of: item.Media?.first), part.Stills == nil, let head = await bytes(of: part.stillsPath, 0..<Self.headLength),
               let length = BIFIndex.tableLength(header: head) else { return nil }
         if head.count >= length { return BIFIndex(table: head) }
-        guard let rest = await bytes(of: part.id, head.count..<length) else { return nil }
+        guard let rest = await bytes(of: part.stillsPath, head.count..<length) else { return nil }
         return BIFIndex(table: head + rest)
     }
 
     /// One thing to ask the server for: a still's bytes, or a sheet and where on it the stills lie.
     private enum Wanted: Sendable {
-        case bytes(part: Int, Range<Int>)
+        case bytes(index: String, Range<Int>)
         case sheet(StillSheets, number: Int, [StillSheets.Place])
     }
 
@@ -84,7 +84,7 @@ package struct MontageFeed: Sendable {
     private static func wanted(for scenes: [MontageScene]) -> [Wanted] {
         scenes.reduce(into: []) { wanted, scene in
             switch scene.still {
-            case .bytes(let range): wanted.append(.bytes(part: scene.part, range))
+            case .bytes(let range, let index): wanted.append(.bytes(index: index, range))
             case .place(let place, let sheets) where !NetworkConditions.isCellular:
                 if case .sheet(sheets, place.sheet, let places)? = wanted.last {
                     wanted[wanted.count - 1] = .sheet(sheets, number: place.sheet, places + [place])
@@ -98,8 +98,8 @@ package struct MontageFeed: Sendable {
 
     private func picture(_ wanted: Wanted) async -> MontagePicture? {
         switch wanted {
-        case .bytes(let part, let range):
-            return await bytes(of: part, range).map(MontagePicture.still)
+        case .bytes(let index, let range):
+            return await bytes(of: index, range).map(MontagePicture.still)
         case .sheet(let sheets, let number, let places):
             guard var request = await api.addresses.request(sheets.path(of: number)) else { return nil }
             request.timeoutInterval = 10
@@ -108,10 +108,10 @@ package struct MontageFeed: Sendable {
         }
     }
 
-    /// `range` of a part's preview index, or its start when the file is shorter. A server that sends the whole file to a
+    /// `range` of the preview index at `path`, or its start when the file is shorter. A server that sends the whole file to a
     /// request for a part of it is cut to the part.
-    private func bytes(of part: Int, _ range: Range<Int>) async -> Data? {
-        guard var request = await api.addresses.request(ScrubStills.indexPath(partID: part)) else { return nil }
+    private func bytes(of path: String, _ range: Range<Int>) async -> Data? {
+        guard var request = await api.addresses.request(path) else { return nil }
         request.timeoutInterval = 10
         request.setValue("bytes=\(range.lowerBound)-\(range.upperBound - 1)", forHTTPHeaderField: "Range")
         guard let (data, response) = try? await HTTPSession.current.data(for: request), !Task.isCancelled else { return nil }

@@ -73,7 +73,7 @@ struct MontagePlanTests {
         let sizes = (0..<600).map { 100 + $0 % 15 }
         let index = try #require(BIFIndex(previewIndex(sizes)))
         let scenes = MontagePlan.scenes(of: title("1"), index: index, count: 8)
-        #expect(Set(scenes.compactMap { if case .bytes(let range)? = $0.still { range.count } else { nil } }).count == 8)
+        #expect(Set(scenes.compactMap { if case .bytes(let range, _)? = $0.still { range.count } else { nil } }).count == 8)
     }
 
     @Test func anIntroGivesNoScene() throws {
@@ -154,7 +154,7 @@ struct MontageFeedTests {
         #expect(montage.scenes.count == 8)
         #expect(montage.pictures.count == 8)
         for (scene, picture) in zip(montage.scenes, montage.pictures) {
-            guard case .still(let still) = picture, case .bytes(let range)? = scene.still else { Issue.record("not a still of its own"); return }
+            guard case .still(let still) = picture, case .bytes(let range, _)? = scene.still else { Issue.record("not a still of its own"); return }
             #expect(still.count == range.count)
             #expect(still.first == UInt8(Int(scene.seconds / 10) % 251))
         }

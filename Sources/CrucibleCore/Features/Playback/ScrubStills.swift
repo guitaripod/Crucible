@@ -14,11 +14,10 @@ package enum ScrubStills {
         seconds.isFinite ? Int(max(seconds, 0).rounded()) : 0
     }
 
-    package static func path(partID: Int, second: Int) -> String {
-        "/library/parts/\(partID)/indexes/sd/\(second * 1000)"
-    }
+    /// The one still nearest `second`, asked for under the index at `path`.
+    package static func path(in path: String, second: Int) -> String { "\(path)/\(second * 1000)" }
 
-    /// The part's whole preview index in one file (`BIFIndex`).
+    /// A Plex part's whole preview index in one file (`BIFIndex`).
     package static func indexPath(partID: Int) -> String {
         "/library/parts/\(partID)/indexes/sd"
     }

@@ -7,7 +7,7 @@ enum SeatMarking {
     /// What the app asks the server about again by its `id` or `key`, whatever that looks like.
     private static let named: Set<String> = ["Session", "MediaGrabOperation", "MediaSubscription"]
     private static let paths: Set<String> = [
-        "key", "parentKey", "grandparentKey", "historyKey", "hubKey", "librarySectionKey", "primaryExtraKey", "url", "composite", "banner",
+        "key", "indexKey", "parentKey", "grandparentKey", "historyKey", "hubKey", "librarySectionKey", "primaryExtraKey", "url", "composite", "banner",
         "thumb", "parentThumb", "grandparentThumb", "art", "parentArt", "grandparentArt", "theme", "parentTheme", "grandparentTheme",
     ]
 

@@ -47,8 +47,8 @@ package struct MontageSubject: Hashable, Sendable {
 package struct MontageScene: Hashable, Sendable {
     /// Where the server keeps a scene's still.
     package enum Still: Hashable, Sendable {
-        /// These bytes of the part's preview index.
-        case bytes(Range<Int>)
+        /// These bytes of the preview index at this path.
+        case bytes(Range<Int>, of: String)
         /// This place on one of the part's sheets.
         case place(StillSheets.Place, on: StillSheets)
     }
@@ -140,7 +140,7 @@ package enum MontagePlan {
             let fresh = fitting.filter { !shown.contains($0.bytes.count) }
             let best = (fresh.isEmpty ? fitting : fresh).max { $0.bytes.count < $1.bytes.count }
             if let best { shown.insert(best.bytes.count) }
-            return best.map { MontageScene(item: item.id, part: part.id, seconds: $0.seconds, still: .bytes($0.bytes)) }
+            return best.map { MontageScene(item: item.id, part: part.id, seconds: $0.seconds, still: .bytes($0.bytes, of: part.stillsPath)) }
         }
     }
 

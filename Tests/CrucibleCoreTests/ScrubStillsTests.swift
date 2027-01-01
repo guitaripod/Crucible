@@ -20,7 +20,7 @@ struct ScrubStillsTests {
         #expect(ScrubStills.second(61.6) == 62)
         #expect(ScrubStills.second(-3) == 0)
         #expect(ScrubStills.second(.nan) == 0)
-        #expect(ScrubStills.path(partID: 42, second: 62) == "/library/parts/42/indexes/sd/62000")
+        #expect(ScrubStills.path(in: ScrubStills.indexPath(partID: 42), second: 62) == "/library/parts/42/indexes/sd/62000")
     }
 
     @Test func onlyOneRequestRunsAndTheNewestTargetFollowsIt() {
