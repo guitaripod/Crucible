@@ -17,6 +17,8 @@ Usage: server/scripts/release.sh <command>
   macos      Tests, then release binaries for arm64 and x86_64 macOS, ad-hoc signed, as tarballs
   linux      Static musl tarballs for x86_64 and aarch64, built on the Linux host (CRUCIBLE_SERVER_LINUX_HOST, default arch)
   packages   The Homebrew formula and the AUR PKGBUILD filled in with this release's checksums
+  image      ghcr.io/guitaripod/crucible-server:<version> and :latest for x86_64 and arm64, from the published release's own
+             binaries, built and pushed on the Linux host with podman; run it after publish
   publish    The GitHub release server-v<version> with every tarball, the formula in guitaripod/homebrew-tap, and
              crucible-server-bin on the AUR (pushed from the Linux host)
   all        macos, linux, packages
@@ -159,10 +161,20 @@ publish() {
     echo "published $TAG"
 }
 
+image() {
+    if [[ $(uname) == Linux ]]; then
+        "$SERVER_DIR/packaging/build-image.sh" "$VERSION" "$SERVER_DIR/packaging/Dockerfile"
+    else
+        scp -q "$SERVER_DIR/packaging/Dockerfile" "$SERVER_DIR/packaging/build-image.sh" "$LINUX_HOST:.cache/"
+        ssh "$LINUX_HOST" "bash .cache/build-image.sh $VERSION .cache/Dockerfile"
+    fi
+}
+
 case "${1:-}" in
     macos) macos ;;
     linux) linux ;;
     packages) packages ;;
+    image) image ;;
     publish) publish ;;
     all) macos && linux && packages ;;
     *) usage ;;
