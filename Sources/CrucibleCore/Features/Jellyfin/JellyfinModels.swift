@@ -112,6 +112,7 @@ struct JellyfinStream: Decodable, Sendable {
     let isExternal: Bool?
     let isTextSubtitleStream: Bool?
     var isInterlaced: Bool?
+    let isHearingImpaired: Bool?
 }
 
 struct JellyfinChapter: Decodable, Sendable {

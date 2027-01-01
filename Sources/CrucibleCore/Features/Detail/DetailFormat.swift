@@ -138,11 +138,16 @@ package enum DetailFormat {
     }
 
     package static func languageName(_ stream: PlexStream) -> String {
-        stream.language ?? stream.displayTitle ?? stream.title ?? stream.id.map { String(localized: "Track \($0)") } ?? String(localized: "Unknown", comment: "Track language is not known")
+        stream.language ?? stream.displayTitle ?? stream.title ?? stream.id.map { String(localized: "Track \($0)") } ?? unknownLanguage
     }
 
-    /// Short "English · Atmos" summary for the Audio menu button.
+    static var unknownLanguage: String { String(localized: "Unknown", comment: "Track language is not known") }
+    static var forced: String { String(localized: "Forced", comment: "Subtitle track flagged as forced") }
+
+    /// Short "English · Atmos" summary for the Audio menu button. A track whose language is not known goes by its whole name,
+    /// which has the rest in it.
     package static func audioValue(_ stream: PlexStream) -> String {
+        if stream.language == nil, let name = stream.displayTitle { return name }
         let qualifier = isAtmos(stream) ? "Atmos" : (channelLabel(stream.channels) ?? audioCodecLabel(stream.codec))
         return [languageName(stream), qualifier].compactMap { $0 }.joined(separator: " · ")
     }
@@ -157,7 +162,7 @@ package enum DetailFormat {
 
     package static func subtitleValue(_ stream: PlexStream) -> String {
         var parts = [languageName(stream)]
-        if stream.forced == true { parts.append(String(localized: "Forced", comment: "Subtitle track flagged as forced")) }
+        if stream.forced == true { parts.append(forced) }
         return parts.joined(separator: " · ")
     }
 
@@ -165,7 +170,7 @@ package enum DetailFormat {
         if stream.isBitmap { return String(localized: "Image-based") }
         var parts: [String] = []
         if let codec = stream.codec { parts.append(codec.uppercased()) }
-        if stream.forced == true { parts.append(String(localized: "Forced", comment: "Subtitle track flagged as forced")) }
+        if stream.forced == true { parts.append(forced) }
         if stream.isDefault == true { parts.append(String(localized: "Default", comment: "Audio or subtitle track that is selected by default")) }
         return parts.joined(separator: " · ")
     }

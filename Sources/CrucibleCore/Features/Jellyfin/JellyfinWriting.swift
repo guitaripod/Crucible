@@ -295,14 +295,12 @@ extension JellyfinWriting {
     private static func track(_ stream: JellyfinStream, source: JellyfinMediaSource, sourceID: String, itemID: String) -> Fields? {
         let number = JellyfinNumber.track(stream.index, of: sourceID)
         var out: Fields = ["id": number, "index": stream.index, "default": stream.isDefault ?? false, "forced": stream.isForced ?? false]
-        out["displayTitle"] = stream.displayTitle
+        out["displayTitle"] = JellyfinTrackName.of(stream)
         out["title"] = stream.title
         out["bitrate"] = stream.bitRate.map { $0 / 1000 }
-        if let code = stream.language, code != "und" {
-            out["languageCode"] = code
-            out["language"] = Locale(identifier: "en").localizedString(forLanguageCode: code) ?? code
-            out["languageTag"] = code
-        }
+        out["languageCode"] = JellyfinTrackName.code(stream)
+        out["language"] = JellyfinTrackName.language(stream)
+        out["languageTag"] = JellyfinTrackName.tag(stream)
         switch stream.type {
         case "Video":
             out["streamType"] = 1
