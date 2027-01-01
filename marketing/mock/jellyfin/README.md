@@ -15,3 +15,10 @@ the app asks a Plex server; here it runs behind the Plex mock, which goes on ans
    (`CRUCIBLE_PHONE_MOCK`, or `MOCK_PORT` on Apple TV).
 
 Pictures, subtitles and video go from Jellyfin to the device by a redirect, so they are read as the app would read them.
+
+Emby goes the same way: start it with the same `/media` and give `setup.py` its address. Both scripts see from the server's greeting
+which of the two it is.
+
+The live tests talk to the same servers, without the mock:
+
+    CRUCIBLE_JELLYFIN=http://127.0.0.1:18096 CRUCIBLE_JELLYFIN_TOKEN=token swift test --filter JellyfinLiveTests

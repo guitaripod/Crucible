@@ -5,7 +5,7 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// Answers what the Plex mock hands it (`MOCK_JELLYFIN`) from a real Jellyfin server, through the translator the app would use.
+/// Answers what the Plex mock hands it (`MOCK_JELLYFIN`) from a real Jellyfin or Emby server, through the translator the app would use.
 ///
 ///     JellyfinRelay http://SERVER:8096 http://SERVER-AS-THE-DEVICES-SEE-IT:8096 TOKEN-FILE LOG
 ///
@@ -13,7 +13,7 @@ import FoundationNetworking
 struct Relay {
     let translator: JellyfinTranslator
     let files: String
-    let token: String
+    let proof: String
     let log: FileHandle
 
     func answer(_ request: DemoRequest) async -> DemoResponse {
@@ -25,7 +25,7 @@ struct Relay {
                 note("ok", request, began)
                 return DemoResponse(contentType: "application/json", body: data)
             case .file(let path):
-                return DemoResponse(status: 302, headers: ["Location": files + path + (path.contains("?") ? "&" : "?") + "ApiKey=\(token)"])
+                return DemoResponse(status: 302, headers: ["Location": files + path + (path.contains("?") ? "&" : "?") + proof])
             case .done:
                 note("done", request, began)
                 return .empty()
@@ -52,18 +52,18 @@ guard arguments.count == 5, let server = URL(string: arguments[1]),
     print("usage: JellyfinRelay SERVER SERVER-FOR-DEVICES TOKEN-FILE LOG")
     exit(64)
 }
-struct Me: Decodable { let id: String }
 let transport: JellyfinServer.Transport = { request in
     let (data, response) = try await URLSession.shared.data(for: request)
     return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
 }
-let asker = JellyfinServer(address: server, token: token, userID: "", deviceID: "crucible-relay", transport: transport)
-let me = try await asker.ask(Me.self, "/Users/Me")
+guard let greeting = await ServerGreeting.from(server, as: [.jellyfin]) else { exit(69) }
+let asker = JellyfinServer(kind: greeting.kind, address: server, token: token, userID: "", deviceID: "crucible-relay", transport: transport)
+guard let me = try await asker.ask([JellyfinAccount].self, "/Users").first(where: \.isOwner) else { exit(77) }
 _ = FileManager.default.createFile(atPath: arguments[4], contents: nil)
 guard let log = FileHandle(forWritingAtPath: arguments[4]) else { exit(73) }
 let relay = Relay(
-    translator: JellyfinTranslator(server: JellyfinServer(address: server, token: token, userID: me.id, deviceID: "crucible-relay", transport: transport)),
-    files: arguments[2], token: token, log: log)
+    translator: JellyfinTranslator(server: JellyfinServer(kind: greeting.kind, address: server, token: token, userID: me.id, deviceID: "crucible-relay", transport: transport)),
+    files: arguments[2], proof: (greeting.kind == .emby ? "api_key=" : "ApiKey=") + token, log: log)
 let listener = DemoHTTPServer { await relay.answer($0) }
 let port = try await listener.start()
 try FileHandle.standardOutput.write(contentsOf: Data("http://127.0.0.1:\(port)\n".utf8))

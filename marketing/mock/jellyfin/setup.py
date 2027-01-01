@@ -1,4 +1,4 @@
-"""Takes a new Jellyfin server through its first start and gives it the fictional library: the owner Marcus, a second viewer,
+"""Takes a new Jellyfin or Emby server through its first start and gives it the fictional library: the owner Marcus, a second viewer,
 the libraries, its collections and playlists, and what has been watched, as the Plex mock has it.
 
     python3 marketing/mock/jellyfin/setup.py http://127.0.0.1:18096 [/media [KEYS.json]]
@@ -9,6 +9,7 @@ import json
 import pathlib
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -21,7 +22,30 @@ PASSWORD = "fixture"
 CLIENT = 'MediaBrowser Client="Crucible", Device="Mock", DeviceId="crucible-mock", Version="3.0"'
 
 
+def says_emby():
+    with urllib.request.urlopen(BASE + "/System/Info/Public", timeout=60) as response:
+        return "Jellyfin" not in json.loads(response.read()).get("ProductName", "")
+
+
+EMBY = says_emby()
+
+
+def embys(path, query):
+    """`path` as Emby has it, which keeps what is a viewer's own under that viewer."""
+    user = query.pop("userId", None) if not path.startswith(("/Playlists", "/Shows")) else None
+    if not user:
+        return path
+    head, _, rest = path[1:].partition("/")
+    return {
+        "UserViews": f"/Users/{user}/Views",
+        "UserItems": f"/Users/{user}/Items/{rest}",
+        "Items": f"/Users/{user}{path}",
+    }[head]
+
+
 def call(method, path, body=None, token=None, **query):
+    if EMBY:
+        path = embys(path, query)
     url = BASE + path + ("?" + urllib.parse.urlencode(query, doseq=True) if query else "")
     request = urllib.request.Request(url, method=method, data=None if body is None else json.dumps(body).encode())
     request.add_header("Content-Type", "application/json")
@@ -30,6 +54,15 @@ def call(method, path, body=None, token=None, **query):
     with urllib.request.urlopen(request, timeout=60) as response:
         data = response.read()
     return json.loads(data) if data.strip()[:1] in (b"{", b"[") else None
+
+
+def is_new():
+    """Only a server at its first start answers how it is set up without asking who wants to know."""
+    try:
+        call("GET", "/Startup/Configuration")
+        return True
+    except urllib.error.HTTPError:
+        return False
 
 
 def first_start():
@@ -41,26 +74,33 @@ def first_start():
 
 
 def keep_every_place(token):
-    """Plex keeps a place from the first minute; Jellyfin forgets one in a title's first twentieth unless told not to."""
+    """Plex keeps a place from the first minute; Jellyfin forgets one in a title's first twentieth unless told not to,
+    and Emby is told when a library is made."""
+    if EMBY:
+        return
     settings = call("GET", "/System/Configuration", None, token)
     call("POST", "/System/Configuration", {**settings, "MinResumePct": 0, "MinResumeDurationSeconds": 0}, token)
 
 
 def add_libraries(token):
-    local = {"Enabled": True, "EnableRealtimeMonitor": False, "EnableInternetProviders": False, "SaveLocalMetadata": False,
+    local = {"MinResumePct": 0, "MinResumeDurationSeconds": 0, "MaxResumePct": 95, "EnableMarkerDetection": False, "ThumbnailImagesIntervalSeconds": -1,
+             "Enabled": True, "EnableRealtimeMonitor": False, "EnableInternetProviders": False, "SaveLocalMetadata": False,
              "ExtractTrickplayImagesDuringLibraryScan": False, "EnableTrickplayImageExtraction": False, "EnableChapterImageExtraction": False}
     for name, kind in (("Movies", "movies"), ("TV Shows", "tvshows"), ("Documentaries", "movies")):
         types = [{"Type": t, "MetadataFetchers": [], "ImageFetchers": [], "MetadataFetcherOrder": [], "ImageFetcherOrder": []}
                  for t in ("Movie", "Series", "Season", "Episode")]
-        call("POST", "/Library/VirtualFolders", {"LibraryOptions": {**local, "PathInfos": [{"Path": f"{MEDIA}/{name}"}], "TypeOptions": types}},
-             token, name=name, collectionType=kind, refreshLibrary="false")
+        folder = {"LibraryOptions": {**local, "PathInfos": [{"Path": f"{MEDIA}/{name}"}], "TypeOptions": types}}
+        if EMBY:
+            call("POST", "/Library/VirtualFolders", {**folder, "Name": name, "CollectionType": kind, "RefreshLibrary": False, "Paths": [f"{MEDIA}/{name}"]}, token)
+        else:
+            call("POST", "/Library/VirtualFolders", folder, token, name=name, collectionType=kind, refreshLibrary="false")
     call("POST", "/Library/Refresh", None, token)
 
 
 def wait_for_scan(token, titles):
     for _ in range(300):
         counts = call("GET", "/Items/Counts", None, token)
-        running = [t for t in call("GET", "/ScheduledTasks", None, token) if t["Key"] == "RefreshLibrary" and t["State"] != "Idle"]
+        running = [t for t in call("GET", "/ScheduledTasks", None, token) if t.get("Key") == "RefreshLibrary" and t["State"] != "Idle"]
         if not running and counts["MovieCount"] + counts["EpisodeCount"] >= titles:
             return counts
         time.sleep(1)
@@ -98,7 +138,10 @@ def group(token, user):
     for playlist in mock.playlists:
         if playlist["title"] not in there:
             ids = [titles[e["ratingKey"]] for e in playlist["entries"] if e["ratingKey"] in titles]
-            call("POST", "/Playlists", {"Name": playlist["title"], "Ids": ids, "UserId": user, "MediaType": "Video"}, token)
+            if EMBY:
+                call("POST", "/Playlists", None, token, Name=playlist["title"], Ids=",".join(ids), MediaType="Video")
+            else:
+                call("POST", "/Playlists", {"Name": playlist["title"], "Ids": ids, "UserId": user, "MediaType": "Video"}, token)
 
 
 def watch(token, user):
@@ -118,7 +161,7 @@ def watch(token, user):
 
 
 def main():
-    if not call("GET", "/System/Info/Public").get("StartupWizardCompleted"):
+    if is_new():
         first_start()
     signed = call("POST", "/Users/AuthenticateByName", {"Username": "Marcus", "Pw": PASSWORD})
     token, user = signed["AccessToken"], signed["User"]["Id"]
