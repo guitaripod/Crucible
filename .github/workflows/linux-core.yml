@@ -16,4 +16,4 @@ jobs:
       - name: Test user
         run: useradd --create-home tester && chown -R tester "$GITHUB_WORKSPACE"
       - name: Core and Stats tests
-        run: su tester --command "cd '$GITHUB_WORKSPACE' && CRUCIBLE_CORE_ONLY=1 swift test"
+        run: su tester --command "cd '$GITHUB_WORKSPACE' && CRUCIBLE_CORE_ONLY=1 swift test --no-parallel"
