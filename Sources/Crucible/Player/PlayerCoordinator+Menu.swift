@@ -33,7 +33,7 @@ extension PlayerCoordinator {
         if let speed = menu(for: .speed) { children.append(speed) }
         if let quality = menu(for: .quality) { children.append(quality) }
         if let rules = titleRulesMenu() { children.append(rules) }
-        if pictureInPictureLayer() != nil, !isInPiP {
+        if canFloatPicture {
             children.append(UIAction(title: PlayerDeckControl.pictureInPicture.title, image: UIImage(systemName: "pip.enter")) { [weak self] _ in
                 self?.startPictureInPicture()
             })

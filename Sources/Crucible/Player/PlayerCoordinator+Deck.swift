@@ -28,7 +28,7 @@ extension PlayerCoordinator {
         deck.onMore = { [weak self] in self?.playerMenu() ?? UIMenu() }
         deck.onMenu = { [weak self] control in self?.menu(for: control) }
 
-        deck.show(pictureInPictureAvailable: pictureInPictureLayer() != nil)
+        deck.show(pictureInPictureAvailable: AVPictureInPictureController.isPictureInPictureSupported())
         deck.show(minimize: canMinimize)
         deck.isHidden = true
         playerVC.showsPlaybackControls = true

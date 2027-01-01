@@ -83,19 +83,14 @@ extension TVPlayerCoordinator {
         return controller
     }
 
-    /// A controller made this moment says it cannot start until the system has looked at its layer, so its start waits for
-    /// that; one that never becomes able leaves the player as it was.
+    /// Waits for a controller made this moment; one that never becomes able leaves the player as it was.
     private func startWhenPossible(_ controller: AVPictureInPictureController) {
         pictureTask?.cancel()
-        pictureTask = Task { [weak self, weak controller] in
-            for _ in 0..<20 {
-                try? await Task.sleep(for: .milliseconds(50))
-                guard !Task.isCancelled, let self, let controller, !isFinishing, !isInCorner else { return }
-                guard controller.isPictureInPicturePossible else { continue }
-                controller.startPictureInPicture()
-                return
-            }
-            self?.shrinkingFailed(nil)
+        pictureTask = Task { [weak self] in
+            let isPossible = await controller.becomesPossible()
+            guard !Task.isCancelled, let self, !isFinishing, !isInCorner else { return }
+            guard isPossible else { return shrinkingFailed(nil) }
+            controller.startPictureInPicture()
         }
     }
 

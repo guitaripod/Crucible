@@ -66,7 +66,8 @@ final class PlayerCoordinator: NSObject {
     var surface: PictureFirstSurface?
     var screen: PlayerScreenViewController?
     var deckLink: CADisplayLink?
-    var pipController: AVPictureInPictureController?
+    /// The window the app's own button opened, for as long as it is open.
+    var floatingPicture: FloatingPicture?
     var scrubPreview: ScrubPreview?
     var shownSkip: (title: String, target: Double, kind: SkipKind)?
     var shownUpNext: UpNextOffer?
@@ -802,6 +803,8 @@ final class PlayerCoordinator: NSObject {
         loadTitleDetail()
         if isDocked {
             dock?.follow(self, to: player)
+        } else if let floatingPicture {
+            floatingPicture.follow(player)
         } else {
             playerVC?.player = player
         }
@@ -914,7 +917,7 @@ final class PlayerCoordinator: NSObject {
         removePostPlay(dismissing: false)
         dropAfterword(dismissing: false)
         stopDeck()
-        pipController = nil
+        dropFloatingPicture()
         moreButton?.remove()
         moreButton = nil
         floatingSkip?.dismiss(animated: false)

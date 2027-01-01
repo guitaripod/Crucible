@@ -18,16 +18,21 @@ extension PlayerCoordinator: @preconcurrency AVPlayerViewControllerDelegate {
         _ playerViewController: AVPlayerViewController,
         restoreUserInterfaceForPictureInPictureStopWithCompletionHandler completionHandler: @escaping (Bool) -> Void
     ) {
+        completionHandler(comesBackFromPicture())
+    }
+
+    /// Whether the player is there for the picture to go back into, opened again from the bar when it is there.
+    private func comesBackFromPicture() -> Bool {
         let shown = isDocked || screen?.presentingViewController != nil || playerVC?.presentingViewController != nil
         guard shown else {
             MidgarLog.notice("Picture in Picture stays up: nothing is on screen to restore into", category: .playback)
-            return completionHandler(false)
+            return false
         }
         pipRestoreInProgress = true
         if isDocked {
             expand()
         }
-        completionHandler(true)
+        return true
     }
 
     func playerViewControllerDidStopPictureInPicture(_ playerViewController: AVPlayerViewController) {
@@ -43,37 +48,39 @@ extension PlayerCoordinator: @preconcurrency AVPlayerViewControllerDelegate {
     }
 }
 
-/// The deck's own Picture in Picture button: the system player's button is part of the controls the deck replaces, so the
-/// deck starts Picture in Picture on the layer the picture is drawn in.
+/// The app's own Picture in Picture button, in the deck and in Picture First: the system player's is part of the controls they
+/// replace.
 extension PlayerCoordinator {
-    /// The layer the player draws its picture in, which is what a Picture in Picture controller takes. Nil where the
-    /// system does not support it, as the simulator does not.
-    func pictureInPictureLayer() -> AVPlayerLayer? {
-        guard AVPictureInPictureController.isPictureInPictureSupported(), let playerVC, let player = session.player else { return nil }
-        return Self.playerLayer(in: playerVC.view.layer, playing: player)
+    /// Whether the picture can go into a window, which it never can in the simulator.
+    var canFloatPicture: Bool {
+        !isInPiP && session.player != nil && AVPictureInPictureController.isPictureInPictureSupported()
     }
 
-    /// Starts Picture in Picture from the deck's button, and leaves the player on screen underneath it, as the system's
-    /// own button does.
+    /// Opens the window and leaves the player on screen underneath it, as the system's own button does.
     func startPictureInPicture() {
-        guard !isInPiP, let layer = pictureInPictureLayer() else { return }
-        guard let controller = AVPictureInPictureController(playerLayer: layer) else { return }
-        controller.delegate = self
-        pipController = controller
-        controller.startPictureInPicture()
+        guard canFloatPicture, floatingPicture == nil, let player = session.player, let playerVC,
+              let picture = FloatingPicture(of: player, over: playerVC, delegate: self) else { return }
+        MidgarLog.notice("Picture in Picture asked for ratingKey=\(request.ratingKey)", category: .playback)
+        floatingPicture = picture
+        Task { [weak self] in
+            guard await !picture.open(), let self, floatingPicture === picture else { return }
+            MidgarLog.error("Picture in Picture never became possible ratingKey=\(request.ratingKey)", category: .playback)
+            dropFloatingPicture()
+        }
     }
 
-    private static func playerLayer(in layer: CALayer, playing player: AVPlayer) -> AVPlayerLayer? {
-        if let playerLayer = layer as? AVPlayerLayer, playerLayer.player === player, !playerLayer.isHidden {
-            return playerLayer
-        }
-        let children = (layer.sublayers ?? []).compactMap { playerLayer(in: $0, playing: player) }
-        return children.max { $0.bounds.width * $0.bounds.height < $1.bounds.width * $1.bounds.height }
+    /// Gives the film back to the system player, unless the bar has it or it is over.
+    func dropFloatingPicture() {
+        guard let picture = floatingPicture else { return }
+        floatingPicture = nil
+        if !isDocked, !isFinishing { playerVC?.player = session.player }
+        picture.remove()
     }
 }
 
 extension PlayerCoordinator: @preconcurrency AVPictureInPictureControllerDelegate {
     func pictureInPictureControllerWillStartPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
+        MidgarLog.notice("Picture in Picture opens ratingKey=\(request.ratingKey)", category: .playback)
         isInPiP = true
         refreshDeck()
     }
@@ -84,12 +91,20 @@ extension PlayerCoordinator: @preconcurrency AVPictureInPictureControllerDelegat
     ) {
         MidgarLog.error("Picture in Picture failed: \(error.localizedDescription)", category: .playback)
         isInPiP = false
-        pipController = nil
+        dropFloatingPicture()
         refreshDeck()
     }
 
+    func pictureInPictureController(
+        _ pictureInPictureController: AVPictureInPictureController,
+        restoreUserInterfaceForPictureInPictureStopWithCompletionHandler completionHandler: @escaping (Bool) -> Void
+    ) {
+        completionHandler(comesBackFromPicture())
+    }
+
     func pictureInPictureControllerDidStopPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
-        pipController = nil
+        MidgarLog.notice("Picture in Picture closed ratingKey=\(request.ratingKey) restoring=\(pipRestoreInProgress)", category: .playback)
+        dropFloatingPicture()
         guard !pipRestoreInProgress else {
             pipRestoreInProgress = false
             isInPiP = false
