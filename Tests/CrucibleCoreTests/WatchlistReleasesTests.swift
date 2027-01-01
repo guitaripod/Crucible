@@ -215,7 +215,6 @@ struct WatchlistReleasesStoreTests {
     private func defaults() -> UserDefaults {
         let name = "watchlist-releases-\(UUID().uuidString)"
         let suite = UserDefaults(suiteName: name)!
-        suite.removePersistentDomain(forName: name)
         return suite
     }
 

@@ -6,7 +6,6 @@ struct PlaybackResumeTests {
     private func defaults() -> UserDefaults {
         let suite = "resume-tests-\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
         return defaults
     }
 

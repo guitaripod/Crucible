@@ -163,7 +163,6 @@ struct TonightBudgetTests {
     private func isolatedDefaults() -> UserDefaults {
         let name = "TonightBudgetTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: name)!
-        defaults.removePersistentDomain(forName: name)
         return defaults
     }
 
