@@ -318,7 +318,7 @@ Each seam is a protocol, a cross-platform API or a Linux stand-in with Apple's s
 
 Measured: all 1,709 Core tests pass on Linux (Swift 6.4.2) and all 1,710 on the Mac host (the extra one is the Apple-only hand-off), and the iPhone and Apple TV package schemes build.
 
-A Linux job in CI (`.github/workflows/linux-core.yml`) runs `CRUCIBLE_CORE_ONLY=1 swift test` on every push, so an Apple-side change cannot break Linux unnoticed; MidgarKit should get the same job for `MidgarCore`, which has no CI today.
+A Linux job in CI (`.github/workflows/linux-core.yml`) runs `CRUCIBLE_CORE_ONLY=1 swift test --no-parallel` on every push, so an Apple-side change cannot break Linux unnoticed; MidgarKit should get the same job for `MidgarCore`, which has no CI today.
 
 ## 9. System integration (`CrucibleSystem`)
 

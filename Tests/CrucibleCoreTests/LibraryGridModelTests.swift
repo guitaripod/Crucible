@@ -337,12 +337,11 @@ final class LibraryGridModelTests {
         }
         model.appear()
         try await until { self.model.contentState == .content && self.model.offersAlphabetJump }
-        let before = LibraryStubProtocol.requests(to: all).count
         let scrolled = ScrollLog()
         model.jump(to: "Z") { scrolled.indexes.append($0) }
         try await until { !scrolled.indexes.isEmpty }
         #expect(scrolled.indexes == [300])
-        #expect(LibraryStubProtocol.requests(to: all).count - before == 1)
+        #expect(LibraryStubProtocol.requests(to: all).filter { $0.query("X-Plex-Container-Start") != "0" }.count == 1, "the row of what was watched last asks the same address")
         #expect(model.gridIds.count >= 301)
     }
 
