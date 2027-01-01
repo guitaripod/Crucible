@@ -244,6 +244,8 @@ enum JellyfinNumber {
     }
 
     private static let tracksPerFile = 1000
+    /// What a server is told when the viewer turned the subtitles off; told nothing, it goes on with the ones it knows.
+    static let noTrack = -1
 
     /// A track's number: its file's, shortened to leave room, with its place in the file.
     static func track(_ index: Int, of source: String) -> Int {

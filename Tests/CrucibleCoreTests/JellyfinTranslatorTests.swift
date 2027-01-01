@@ -147,6 +147,18 @@ struct JellyfinTranslatorTests {
         #expect(stream.contains("subtitleStreamIndex=2") && stream.contains("subtitleMethod=Encode") && stream.contains("mediaSourceId=\(id)"))
     }
 
+    /// A server told nothing of the subtitles goes on with those it knows, so turning them off is told as well.
+    @Test func subtitlesTurnedOffAreToldToTheServer() async throws {
+        let jellyfin = RecordedJellyfin([:])
+        let translator = jellyfin.translator
+        let timeline = JellyfinQuestion(path: "/:/timeline", query: ["ratingKey": "1a", "key": "/library/metadata/1a", "state": "playing", "time": "0"])
+        _ = try await translator.answer(timeline)
+        #expect(jellyfin.body(of: "/base/Sessions/Playing")["SubtitleStreamIndex"] == nil)
+        _ = try await translator.answer(JellyfinQuestion(method: "PUT", path: "/library/parts/\(JellyfinNumber.of("1a"))", query: ["subtitleStreamID": "0"]))
+        _ = try await translator.answer(timeline)
+        #expect(jellyfin.body(of: "/base/Sessions/Playing/Progress")["SubtitleStreamIndex"] as? Int == -1)
+    }
+
     /// Jellyfin plays the version its id names, and the title's own id names only the first.
     @Test func aConvertedStreamIsMadeOfTheVersionThatWasChosen() {
         var order = StreamOrder(title: "1a", session: "s")

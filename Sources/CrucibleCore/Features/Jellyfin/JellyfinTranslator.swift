@@ -574,7 +574,7 @@ package actor JellyfinTranslator {
         ]
         if let choice = chosenTracks[JellyfinNumber.of(id)] {
             body["AudioStreamIndex"] = choice.audio
-            body["SubtitleStreamIndex"] = choice.subtitle
+            body["SubtitleStreamIndex"] = choice.subtitle ?? JellyfinNumber.noTrack
         }
         switch (state, playing[id]) {
         case ("stopped", _):
