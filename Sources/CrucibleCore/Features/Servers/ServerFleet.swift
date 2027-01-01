@@ -44,17 +44,22 @@ package final class ServerFleet: Sendable {
     /// How long a server that did not answer is left out without being waited for.
     private static let rest: TimeInterval = 60
 
-    private enum Standing {
+    enum Standing {
         case unasked
         case mustered(ServerFleet?)
     }
 
     private nonisolated static let shared = OSAllocatedUnfairLock<Standing>(initialState: .unasked)
 
+    /// The servers a test has to itself, beside others that sign in and out.
+    @TaskLocal nonisolated static var own: OSAllocatedUnfairLock<Standing>?
+
+    private nonisolated static var standing: OSAllocatedUnfairLock<Standing> { own ?? shared }
+
     /// Nil with one Plex server, which then is asked exactly as if there could be no other. The servers come together when one is
     /// first needed, so whatever starts the app finds them: a tap, a background refresh or a notification.
     package nonisolated static var current: ServerFleet? {
-        shared.withLock { standing in
+        standing.withLock { standing in
             if case .mustered(let fleet) = standing { return fleet }
             let fleet = muster()
             standing = .mustered(fleet)
@@ -68,18 +73,18 @@ package final class ServerFleet: Sendable {
     package nonisolated static func kind(of name: String) -> ServerKind { member(at: ServerSeat.of(name))?.kind ?? .ofFirst }
 
     nonisolated static func install(_ fleet: ServerFleet?) {
-        shared.withLock { $0 = .mustered(fleet) }
+        standing.withLock { $0 = .mustered(fleet) }
     }
 
     /// A server joined or left, or another is first: they come together anew when next needed.
     package nonisolated static func disband() {
-        shared.withLock { $0 = .unasked }
+        standing.withLock { $0 = .unasked }
         Task { @MainActor in ServerEventHub.shared.serversChanged() }
     }
 
     /// The first server answers at another address now. A Plex server's own client follows by itself.
     nonisolated static func firstMoved(to address: URL) {
-        guard case .mustered(let fleet?) = shared.withLock({ $0 }), let first = fleet.first else { return }
+        guard case .mustered(let fleet?) = standing.withLock({ $0 }), let first = fleet.first else { return }
         Task { await first.use(address) }
     }
 

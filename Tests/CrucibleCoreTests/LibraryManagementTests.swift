@@ -285,7 +285,7 @@ struct ServerOwnershipTests {
     }
 
     /// Owning the first server gives no say over another, and no server is asked for what it has not.
-    @Test func aToolIsOfferedByTheServerTheTitleIsOn() {
+    @Test(.hasItsOwnServers) func aToolIsOfferedByTheServerTheTitleIsOn() {
         struct Mute: FleetServer {
             func ask(_ question: ServerQuestion) async throws -> (Data, HTTPURLResponse) { throw APIError.noServerConfigured }
         }

@@ -90,7 +90,7 @@ private actor SmallServer: FleetServer {
     }
 }
 
-@Suite("In step", .serialized)
+@Suite("In step", .serialized, .hasItsOwnServers)
 @MainActor
 struct InStepTests {
     private static let day = 86_400

@@ -25,7 +25,7 @@ private actor HomeServer: FleetServer {
     }
 }
 
-@Suite("Move house", .serialized)
+@Suite("Move house", .serialized, .hasItsOwnServers)
 struct MoveHouseTests {
     private static let second = ServerSeat(rawValue: 2)
     private let api = APIClient(baseURL: URL(string: "http://127.0.0.1:9")!, token: "none")
