@@ -37,16 +37,22 @@ struct AuthLinkTests {
     @Test func aSessionShowsBothCodesAndFinishesWhenTheQRPinIsApproved() async throws {
         let strongPending = AuthFixtures.pin(id: 2, code: "strongcode", token: nil)
         let strongApproved = AuthFixtures.pin(id: 2, code: "strongcode", token: "approved")
+        let codesAreShown = AuthLocked(false)
         let script = AuthScriptedPins(
             create: { strong in .success(strong ? AuthFixtures.pin(id: 2, code: "strongcode") : AuthFixtures.pin(id: 1, code: "ABCD")) },
-            check: { id, attempt in
-                if id == 2 && attempt >= 2 { return .success(strongApproved) }
+            check: { id, _ in
+                if id == 2 && codesAreShown.value { return .success(strongApproved) }
+                Thread.sleep(forTimeInterval: 0.001)
                 return .success(id == 2 ? strongPending : AuthFixtures.pin(id: 1, code: "ABCD", token: nil))
             }
         )
         let clock = AuthStubClock()
         let session = PlexLinkSession(transport: script.transport, clock: clock.clock, clientIdentifier: { "client" })
-        let states = await authCollect(session.states())
+        var states: [PlexLinkState] = []
+        for await state in session.states() {
+            states.append(state)
+            if case .waiting = state { codesAreShown.update { $0 = true } }
+        }
 
         #expect(states.first == .requesting)
         #expect(states.last == .claimed(token: "approved"))
