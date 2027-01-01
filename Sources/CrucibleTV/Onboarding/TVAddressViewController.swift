@@ -40,7 +40,7 @@ final class TVAddressViewController: TVOnboardingViewController {
     private func connect(_ text: String) {
         guard connectTask == nil else { return }
         guard let address = ServerAddress.parse(text) else {
-            form.showError(AddServerLookup.invalidAddressMessage)
+            form.showError(ServerAddress.invalidMessage)
             return
         }
         RememberedServerAddress.remember(address)
@@ -48,7 +48,7 @@ final class TVAddressViewController: TVOnboardingViewController {
         refocus()
         connectTask = Task { [weak self] in
             guard let self else { return }
-            let outcome = await ServerDiscovery(token: token).connect(toAddress: address, known: known) { [weak self] progress in
+            let outcome = await flow.purpose.discovery(token: token).connect(toAddress: address, known: known) { [weak self] progress in
                 self?.form.updateStatus(progress.message)
             }
             guard !Task.isCancelled else { return }

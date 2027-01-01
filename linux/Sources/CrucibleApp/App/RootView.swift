@@ -18,6 +18,7 @@ final class RootView: View, WindowRestoration.Restorable {
     /// Leaves the demo (You's Leave the Demo, the tour).
     var onLeaveDemo: (() -> Void)?
     var onSwitchServer: (() -> Void)?
+    var onAddServer: (() -> Void)?
     /// Connects again from the saved server (after Add Server by Address).
     var onReconnect: (() -> Void)?
     /// Quit Crucible from the app's menu.

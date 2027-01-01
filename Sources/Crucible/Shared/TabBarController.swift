@@ -882,8 +882,7 @@ final class TabBarController: UITabBarController {
     }
 
     private func presentServerSwitcher() {
-        let setup = ServerSetupViewController()
-        setup.allowsCancel = true
+        let setup = ServerSetupViewController(allowsCancel: true)
         setup.onConnected = { [weak self] _ in
             (self?.view.window?.windowScene?.delegate as? SceneDelegate)?.reconfigureRoot()
         }

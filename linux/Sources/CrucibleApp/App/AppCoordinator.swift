@@ -174,6 +174,7 @@ final class AppCoordinator: WindowDelegate {
         main.onSignOut = { [weak self] in self?.signOut() }
         main.onLeaveDemo = { [weak self] in self?.leaveDemo() }
         main.onSwitchServer = { [weak self] in self?.showOnboarding(.switchServer) }
+        main.onAddServer = { [weak self] in self?.showOnboarding(.addServer) }
         main.onReconnect = { [weak self] in self?.reconnect() }
         main.onQuit = { [weak self] in self?.onQuit?() }
         main.onNewWindow = { [weak self] link in self?.openWindow(link: link) }

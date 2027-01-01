@@ -11,7 +11,7 @@ final class TVAddressForm: UIStackView {
         case leading
     }
 
-    static let placeholder = String(localized: "192.168.1.20 or https://host:32400")
+    private static let plexPlaceholder = String(localized: "192.168.1.20 or https://host:32400")
 
     var onSubmit: (@MainActor (String) -> Void)?
 
@@ -24,12 +24,12 @@ final class TVAddressForm: UIStackView {
 
     var text: String { textField.text ?? "" }
 
-    init(identifierPrefix: String, layout: Layout, initialText: String?) {
+    init(identifierPrefix: String, layout: Layout, initialText: String?, placeholder: String = TVAddressForm.plexPlaceholder) {
         super.init(frame: .zero)
         axis = .vertical
         self.alignment = layout == .centered ? .center : .leading
         spacing = Theme.Space.m
-        configureField(identifierPrefix: identifierPrefix, layout: layout, initialText: initialText)
+        configureField(identifierPrefix: identifierPrefix, layout: layout, initialText: initialText, placeholder: placeholder)
         configureLabels(identifierPrefix: identifierPrefix, layout: layout)
         connectButton.accessibilityIdentifier = "\(identifierPrefix).connect"
         [textField, errorLabel, statusRow, connectButton].forEach(addArrangedSubview)
@@ -52,6 +52,7 @@ final class TVAddressForm: UIStackView {
         connectButton.configuration = configuration
         textField.isEnabled = !busy
         statusRow.show(busy ? status : nil)
+        if busy { errorLabel.isHidden = true }
     }
 
     func showError(_ message: String) {
@@ -68,10 +69,10 @@ final class TVAddressForm: UIStackView {
         onSubmit?(text)
     }
 
-    private func configureField(identifierPrefix: String, layout: Layout, initialText: String?) {
+    private func configureField(identifierPrefix: String, layout: Layout, initialText: String?, placeholder: String) {
         textField.text = initialText
         textField.font = Theme.Font.callout
-        textField.attributedPlaceholder = NSAttributedString(string: Self.placeholder, attributes: [.font: Theme.Font.callout])
+        textField.attributedPlaceholder = NSAttributedString(string: placeholder, attributes: [.font: Theme.Font.callout])
         textField.textAlignment = layout == .centered ? .center : .natural
         textField.keyboardType = .URL
         textField.autocapitalizationType = .none

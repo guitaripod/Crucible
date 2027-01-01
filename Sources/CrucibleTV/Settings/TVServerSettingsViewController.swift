@@ -3,7 +3,7 @@ import CrucibleDesign
 import UIKit
 
 /// Server & Connection: the server card on the left, every known route with its measured latency,
-/// the connection preferences and the ways to add or change server on the right.
+/// the connection preferences, the servers of the library and the ways to add or change one on the right.
 final class TVServerSettingsViewController: TVSettingsScaffold {
     private enum RowID {
         static let test = "server.test"
@@ -11,11 +11,13 @@ final class TVServerSettingsViewController: TVSettingsScaffold {
         static let allowRelay = "server.allowRelay"
         static let addServer = "server.addServer"
         static let switchServer = "server.switchServer"
+        static let joinedPrefix = "server.joined."
         static let routePrefix = "server.route."
     }
 
     private let env: TVAppEnvironment
     private let model = ServerConnectionModel()
+    private let servers = ServerListModel()
     private let card = TVServerCardView()
 
     init(env: TVAppEnvironment) {
@@ -31,6 +33,8 @@ final class TVServerSettingsViewController: TVSettingsScaffold {
         super.viewDidLoad()
         installContext(card)
         model.onChange = { [weak self] in self?.render() }
+        servers.onChange = { [weak self] in self?.render() }
+        servers.onRoster = { [env] in env.session.reconnect() }
         render()
     }
 
@@ -38,12 +42,14 @@ final class TVServerSettingsViewController: TVSettingsScaffold {
         super.viewIsAppearing(animated)
         render()
         model.startIfNeeded()
+        servers.start()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         if isMovingFromParent {
             model.stop()
+            servers.stop()
         }
     }
 
@@ -56,13 +62,28 @@ final class TVServerSettingsViewController: TVSettingsScaffold {
         case RowID.allowRelay:
             flip(.allowRelayConnection)
         case RowID.addServer:
-            TVNavigation.push(TVAddServerViewController(env: env), from: self)
+            addServer()
         case RowID.switchServer:
             env.session.switchServer()
         default:
+            if let joined = servers.rows.first(where: { RowID.joinedPrefix + $0.id == id }) { return askToRemove(joined) }
             guard id.hasPrefix(RowID.routePrefix), let url = URL(string: String(id.dropFirst(RowID.routePrefix.count))) else { return }
             use(url)
         }
+    }
+
+    /// Several servers in one Home is part of Crucible Pro.
+    private func addServer() {
+        ProAccess.shared.requestUnlock(.severalServers) { [env] isUnlocked in
+            if isUnlocked { env.session.addServer() }
+        }
+    }
+
+    private func askToRemove(_ row: ServerListModel.Row) {
+        let alert = UIAlertController(title: ServerListCopy.removeTitle(row.name), message: ServerListCopy.removeBody, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: ServerListCopy.remove, style: .destructive) { [weak self] _ in self?.servers.leave(row.id) })
+        alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
+        present(alert, animated: true)
     }
 
     /// Uses the route picked until the network changes; a route that does not answer as the server is refused with a word why.
@@ -99,7 +120,11 @@ final class TVServerSettingsViewController: TVSettingsScaffold {
         ))
         rows.append(toggleRow(RowID.preferLocal, .preferLocalConnection, symbol: "wifi"))
         rows.append(toggleRow(RowID.allowRelay, .allowRelayConnection, symbol: "arrow.triangle.swap"))
-        rows.append(TVRowItem(id: RowID.addServer, title: String(localized: "Add Server by Address"), symbol: "plus", accessory: .chevron))
+        let joined = servers.rows
+        if joined.count > 1 {
+            rows += joined.map { TVRowItem(id: RowID.joinedPrefix + $0.id, title: $0.name, subtitle: $0.detail, symbol: "server.rack", isStatic: !$0.canLeave) }
+        }
+        rows.append(TVRowItem(id: RowID.addServer, title: ServerListCopy.add, symbol: "plus", accessory: .chevron))
         rows.append(TVRowItem(id: RowID.switchServer, title: String(localized: "Switch Server"), symbol: "arrow.left.arrow.right", accessory: .chevron))
         setRows(rows)
     }

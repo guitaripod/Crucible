@@ -3,15 +3,19 @@ import CrucibleDesign
 import MidgarCore
 import UIKit
 
-/// The first screen of a new install: the crystal, the name, one line and the way in. Sign in with Plex is the main button; when
-/// the build carries the demo, "Try the demo" sits below it with a line saying what it is.
+/// The first screen of a new install: the crystal, the name, one line and the ways in, Plex and Jellyfin or Emby. The same screen
+/// asks which kind of server to add beside the others. When the build carries the demo, "Try the demo" sits below it with a line saying what it is.
 final class TVWelcomeViewController: TVOnboardingViewController {
     private static let glyphSide: CGFloat = 280
 
     private let glyph = CrystalGlyphView()
-    private lazy var signInButton = TVButton.make(.primary, title: String(localized: "Sign in with Plex")) { [weak self] in
+    private lazy var signInButton = TVButton.make(.primary, title: ServerSignInCopy.plexButton) { [weak self] in
         guard let self else { return }
         flow.beginSignIn(from: self)
+    }
+    private lazy var ownServerButton = TVButton.make(.glass, title: ServerSignInCopy.button) { [weak self] in
+        guard let self else { return }
+        flow.beginOwnServer(from: self)
     }
     private lazy var demoButton = makeDemoButton()
     private var isEnteringDemo = false
@@ -91,22 +95,23 @@ final class TVWelcomeViewController: TVOnboardingViewController {
         glyph.translatesAutoresizingMaskIntoConstraints = false
 
         let title = UILabel()
-        title.text = "Crucible"
+        title.text = flow.mode == .addServer ? ServerListCopy.add : "Crucible"
         title.font = Theme.Font.largeTitle
         title.textColor = Theme.Color.label
         title.textAlignment = .center
         title.accessibilityTraits = .header
 
         let tagline = UILabel()
-        tagline.text = String(localized: "Your Plex library, beautifully on Apple TV.")
+        tagline.text = flow.mode == .addServer ? ServerListCopy.addBody : ServerSignInCopy.tagline
         tagline.font = Theme.Font.callout
         tagline.textColor = Theme.Color.labelSecondary
         tagline.textAlignment = .center
         tagline.numberOfLines = 2
 
         signInButton.accessibilityIdentifier = "onboarding.signIn"
+        ownServerButton.accessibilityIdentifier = "onboarding.ownServer"
 
-        var views: [UIView] = [glyph, title, tagline, signInButton]
+        var views: [UIView] = [glyph, title, tagline, signInButton, ownServerButton]
         if offersDemo { views += [demoButton, makeDemoCaption()] }
         let stack = UIStackView(arrangedSubviews: views)
         stack.axis = .vertical

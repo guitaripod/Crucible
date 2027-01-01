@@ -9,7 +9,7 @@ import MidgarCore
 /// in from another device), then the account's servers, each probed for its fastest route.
 @MainActor
 final class OnboardingView: View {
-    enum Mode { case signIn, switchServer, reauthenticate }
+    enum Mode { case signIn, switchServer, addServer, reauthenticate }
 
     let mode: Mode
     var onConnected: ((PlexConnection) -> Void)?
@@ -18,16 +18,22 @@ final class OnboardingView: View {
     var onCancel: (() -> Void)?
 
     private let navigation: NavigationView
+    /// Whether the server becomes the first one or stands beside the others.
+    private var purpose: ServerPurpose { mode == .addServer ? .beside : .first }
 
     init(mode: Mode) {
         self.mode = mode
         switch mode {
         case .signIn:
             navigation = NavigationView(root: WelcomeScreen())
+        case .addServer:
+            navigation = NavigationView(root: WelcomeScreen(isAdding: true))
+        case .reauthenticate where ServerKind.ofFirst != .plex:
+            navigation = NavigationView(root: FindServerScreen(known: ServerPurpose.knownAddresses))
         case .reauthenticate:
             navigation = NavigationView(root: LinkScreen())
         case .switchServer:
-            navigation = NavigationView(root: ServersScreen(token: ServerBootstrap.accountToken ?? ""))
+            navigation = NavigationView(root: ServerBootstrap.accountToken.map { ServersScreen(discovery: ServerPurpose.first.discovery(token: $0), token: $0, offersOwnServer: true) } ?? WelcomeScreen())
         }
         super.init()
         addSubview(navigation)
@@ -38,7 +44,8 @@ final class OnboardingView: View {
 
     private func configure(_ screen: ScreenView) {
         if let welcome = screen as? WelcomeScreen {
-            welcome.onSignIn = { [weak self] in self?.showLink() }
+            welcome.onSignIn = { [weak self] in self?.showPlex() }
+            welcome.onOwnServer = { [weak self] in self?.showOwnServer() }
             welcome.onDemo = { [weak self] connection in self?.onDemo?(connection) }
         } else if let link = screen as? LinkScreen {
             link.onToken = { [weak self] token in self?.signedIn(token: token) }
@@ -49,13 +56,26 @@ final class OnboardingView: View {
                 self.addByAddress(token: servers.accountToken, known: known, message: message)
             }
             servers.onSignInAgain = { [weak self] in self?.showLink() }
+            servers.onOwnServer = { [weak self] in self?.showOwnServer() }
+        } else if let server = screen as? FindServerScreen {
+            server.onSignedIn = { [weak self] pass in
+                guard let self, let connection = self.purpose.admit(pass) else { return }
+                self.onConnected?(connection)
+            }
         } else if let address = screen as? AddressScreen {
             address.onConnected = { [weak self] connection in self?.onConnected?(connection) }
         }
     }
 
+    /// Jellyfin and Emby: the server is found and signed in to without plex.tv.
+    private func showOwnServer() {
+        let server = FindServerScreen()
+        configure(server)
+        navigation.push(server)
+    }
+
     private func addByAddress(token: String, known: ServerChoice?, message: String?) {
-        let address = AddressScreen(token: token, known: known, message: message)
+        let address = AddressScreen(discovery: purpose.discovery(token: token), known: known, message: message)
         configure(address)
         navigation.push(address)
     }
@@ -63,6 +83,14 @@ final class OnboardingView: View {
     /// The window came back: a server list that could not reach its server looks again if Tailscale changed meanwhile.
     func windowBecameActive() {
         (navigation.top as? ServersScreen)?.windowBecameActive()
+    }
+
+    /// The code, or straight to the servers of an account that is signed in already.
+    private func showPlex() {
+        guard mode == .addServer, let token = ServerBootstrap.accountToken else { return showLink() }
+        let servers = ServersScreen(discovery: purpose.discovery(token: token), token: token)
+        configure(servers)
+        navigation.push(servers)
     }
 
     private func showLink() {
@@ -75,7 +103,7 @@ final class OnboardingView: View {
     /// sign-in started and never to a dead code.
     private func signedIn(token: String) {
         PlexSignIn.complete(token: token)
-        let servers = ServersScreen(token: token)
+        let servers = ServersScreen(discovery: purpose.discovery(token: token), token: token)
         configure(servers)
         navigation.replaceTop(with: servers)
     }
@@ -98,30 +126,34 @@ final class OnboardingView: View {
     }
 }
 
-/// The first screen: the breathing crystal, the wordmark, a line about the app, Sign in with Plex and, when the build
-/// carries the demo library, Try the demo with a line about it.
+/// The first screen, and the one that asks which kind of server to add beside the others: the breathing crystal, the wordmark, a line about the app, Sign in with Plex, Use Jellyfin or Emby and, when
+/// the build carries the demo library, Try the demo with a line about it.
 @MainActor
 final class WelcomeScreen: ScreenView {
     var onSignIn: (() -> Void)?
+    var onOwnServer: (() -> Void)?
     var onDemo: ((PlexConnection) -> Void)?
-    private let signIn = ButtonView(style: .primary, title: String(localized: "Sign in with Plex"))
+    private let isAdding: Bool
+    private let signIn = ButtonView(style: .primary, title: ServerSignInCopy.plexButton)
+    private let ownServer = ButtonView(style: .glass, title: ServerSignInCopy.button)
     private let demo = ButtonView(style: .glass, title: DemoCopy.welcomeButton)
     private let glyph = CrystalGlyphView()
     private var isEnteringDemo = false
 
-    override init(frame: Rect = .zero) {
-        super.init(frame: frame)
+    init(isAdding: Bool = false) {
+        self.isAdding = isAdding
+        super.init()
         signIn.onPress = { [weak self] in self?.onSignIn?() }
+        ownServer.onPress = { [weak self] in self?.onOwnServer?() }
         demo.onPress = { [weak self] in self?.startDemo() }
-        addSubview(glyph)
-        addSubview(signIn)
+        [glyph, signIn, ownServer].forEach(addSubview)
         if offersDemo { addSubview(demo) }
         glyph.startBreathing()
     }
 
     override var preferredFocusView: View? { signIn }
 
-    private var offersDemo: Bool { DemoMode.shared.isAvailable }
+    private var offersDemo: Bool { DemoMode.shared.isAvailable && !isAdding }
 
     /// Starts the demo library and signs in to it, the button saying so meanwhile; a second press while it starts does
     /// nothing. When the library cannot start nothing has changed, and an alert says so.
@@ -159,15 +191,14 @@ final class WelcomeScreen: ScreenView {
 
     override func layoutSubviews() {
         let metrics = Theme.current.metrics
-        var width = signIn.sizeThatFits(Size(width: 600, height: 200)).width
-        if offersDemo {
-            let widest = ButtonView(style: .glass, title: String(localized: "Starting the demo…")).sizeThatFits(Size(width: 600, height: 200)).width
-            width = max(width, demo.sizeThatFits(Size(width: 600, height: 200)).width, widest)
+        let buttons = [signIn, ownServer] + (offersDemo ? [demo] : [])
+        let titles = [String(localized: "Starting the demo…")].map { ButtonView(style: .glass, title: $0) }
+        let width = (buttons + (offersDemo ? titles : [])).map { $0.sizeThatFits(Size(width: 600, height: 200)).width }.max() ?? 0
+        let top = (frame.height * (offersDemo ? 0.56 : 0.62)).rounded()
+        for (place, button) in buttons.enumerated() {
+            button.frame = Rect(x: ((frame.width - width) / 2).rounded(), y: top + Float(place) * (metrics.primaryControlHeight + demoGap),
+                                width: width, height: metrics.primaryControlHeight)
         }
-        let x = ((frame.width - width) / 2).rounded()
-        let top = (frame.height * (offersDemo ? 0.6 : 0.66)).rounded()
-        signIn.frame = Rect(x: x, y: top, width: width, height: metrics.primaryControlHeight)
-        demo.frame = Rect(x: x, y: top + metrics.primaryControlHeight + demoGap, width: width, height: metrics.primaryControlHeight)
         let side = metrics.tv(220)
         glyph.frame = Rect(x: ((frame.width - side) / 2).rounded(), y: (frame.height * (offersDemo ? 0.12 : 0.16)).rounded(), width: side, height: side)
     }
@@ -178,10 +209,10 @@ final class WelcomeScreen: ScreenView {
         context.fill(bounds, color: theme.palette.canvas)
         context.glow(in: bounds, radius: 0, center: Point(x: bounds.midX, y: bounds.height * 0.4), glowRadius: bounds.width * 0.55,
                      color: theme.palette.welcomeGlow)
-        let wordmark = TextLayout("Crucible", font: Font(size: theme.type.largeTitle.size * 1.3, weight: .heavy), scale: scale)
+        let wordmark = TextLayout(isAdding ? ServerListCopy.add : "Crucible", font: Font(size: theme.type.largeTitle.size * 1.3, weight: .heavy), scale: scale)
         context.text(wordmark, at: Point(x: ((bounds.width - wordmark.size.width) / 2).rounded(), y: (bounds.height * 0.42 - wordmark.size.height / 2).rounded()),
                      color: theme.palette.label)
-        let tagline = TextLayout(String(localized: "Your Plex library, beautifully on Linux."), font: theme.type.title3, maxWidth: bounds.width * 0.8,
+        let tagline = TextLayout(isAdding ? ServerListCopy.addBody : ServerSignInCopy.tagline, font: theme.type.title3, maxWidth: bounds.width * 0.8,
                                  alignment: .center, scale: scale)
         context.text(tagline, at: Point(x: ((bounds.width - tagline.size.width) / 2).rounded(), y: (bounds.height * 0.42 + wordmark.size.height / 2 + theme.metrics.tv(24)).rounded()),
                      color: theme.palette.labelSecondary)
@@ -311,7 +342,7 @@ final class LinkScreen: ScreenView {
         y += title.size.height + metrics.tv(36)
         y = drawSteps(at: Point(x: left, y: y), width: column, context: &context) + metrics.tv(36)
         if let code = codes?.shortCode {
-            context.faded(isSpent ? 0.3 : 1) { faded in drawCode(code, at: Point(x: left, y: y), context: &faded) }
+            context.faded(isSpent ? 0.3 : 1) { faded in CodeTiles.draw(code, at: Point(x: left, y: y), scale: scale, context: &faded) }
         }
         if qr.text != nil {
             let caption = TextLayout(String(localized: "Or scan with your phone's camera"), font: theme.type.callout, maxWidth: qr.frame.width * 1.8,
@@ -349,15 +380,20 @@ final class LinkScreen: ScreenView {
         }
         return y
     }
+}
 
-    /// The code as a row of tiles, one letter each, as the Apple TV shows it.
-    private func drawCode(_ code: String, at origin: Point, context: inout DrawContext) {
+/// A code as a row of tiles, one letter each, as the Apple TV shows it.
+@MainActor
+enum CodeTiles {
+    private static var side: Float { Theme.current.metrics.tv(96) }
+    private static var gap: Float { Theme.current.metrics.tv(16) }
+
+    static func size(of code: String) -> Size { Size(width: Float(code.count) * (side + gap) - gap, height: side * 1.2) }
+
+    static func draw(_ code: String, at origin: Point, scale: Float, context: inout DrawContext) {
         let theme = Theme.current
-        guard let scale = window?.scale else { return }
-        let tile = theme.metrics.tv(96)
-        let gap = theme.metrics.tv(16)
         for (index, character) in code.enumerated() {
-            let rect = Rect(x: origin.x + Float(index) * (tile + gap), y: origin.y, width: tile, height: tile * 1.2)
+            let rect = Rect(x: origin.x + Float(index) * (side + gap), y: origin.y, width: side, height: side * 1.2)
             context.fill(rect, radius: theme.metrics.radiusM, color: theme.palette.surfaceRaised)
             let letter = TextLayout(String(character), font: Font(size: theme.type.title1.size, weight: .bold), scale: scale)
             context.text(letter, at: Point(x: rect.midX - letter.size.width / 2, y: rect.midY - letter.size.height / 2), color: theme.palette.label)

@@ -132,6 +132,11 @@ final class TVAppCoordinator: TVSessionActions {
         presentOnboarding(.switchServer, over: presenter)
     }
 
+    func addServer() {
+        guard let presenter = topViewController else { return }
+        presentOnboarding(.addServer, over: presenter)
+    }
+
     /// Signing in again keeps the saved server and replaces only the account token.
     private func signInAgain() {
         guard let presenter = topViewController else { return }

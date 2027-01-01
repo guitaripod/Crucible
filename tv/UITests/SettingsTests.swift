@@ -226,69 +226,6 @@ final class SettingsTests: TVTestCase {
         TVTest.capture("05-switch-server-focused", in: self)
     }
 
-    func testAddServerByAddressReportsErrors() {
-        let app = TVTest.launch()
-        openAddServer(app)
-        TVTest.capture("01-add-server", in: self)
-
-        TVTest.remote.press(.down)
-        XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "addServer.connect"))
-        TVTest.remote.press(.select)
-        XCTAssertTrue(app.staticTexts["addServer.error"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["addServer.error"].label.hasPrefix("Enter an address like"))
-        TVTest.settle()
-        TVTest.capture("02-empty-address-error", in: self)
-
-        enterAddress("127.0.0.1:1", in: app)
-        let notFound = app.staticTexts["addServer.error"]
-        XCTAssertTrue(notFound.waitForExistence(timeout: 30))
-        XCTAssertTrue(notFound.label.hasPrefix("Couldn't find a Plex server at 127.0.0.1:1"))
-        TVTest.settle()
-        TVTest.capture("03-server-not-found", in: self)
-    }
-
-    func testAddServerByAddressPinsTheServerAndReconnects() throws {
-        let mock = try XCTUnwrap(ProcessInfo.processInfo.environment["CRUCIBLE_MOCK"].flatMap(URL.init(string:)))
-        let address = "\(mock.host ?? "127.0.0.1"):\(mock.port ?? 32400)"
-        let app = TVTest.launch(extraEnvironment: ["CRUCIBLE_PLEXTV": mock.absoluteString])
-        openAddServer(app)
-        enterAddress(address, in: app)
-        TVTest.settle(5)
-        TVTest.capture("00-after-connect", in: self)
-        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 60), "a found server should relaunch the main UI")
-        TVTest.settle(2)
-        TVTest.capture("01-reconnected", in: self)
-
-        YouNavigation.openYouTab(app)
-        YouNavigation.openRow(app, "you.server")
-        XCTAssertTrue(YouNavigation.row(app, "server.test").waitForExistence(timeout: 20))
-        let connected = NSPredicate(format: "label CONTAINS 'Connected'")
-        let card = YouNavigation.row(app, "server.card")
-        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: connected, object: card)], timeout: 40), .completed)
-        TVTest.settle()
-        TVTest.capture("02-routes-after-add", in: self)
-    }
-
-    private func openAddServer(_ app: XCUIApplication) {
-        YouNavigation.openYouTab(app)
-        YouNavigation.openRow(app, "you.server")
-        YouNavigation.openRow(app, "server.addServer")
-        XCTAssertTrue(app.textFields["addServer.address"].waitForExistence(timeout: 15))
-        TVTest.settle()
-    }
-
-    private func enterAddress(_ address: String, in app: XCUIApplication) {
-        if !YouNavigation.row(app, "addServer.address").hasFocus {
-            TVTest.remote.press(.up)
-        }
-        XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "addServer.address"))
-        TVTest.remote.press(.select)
-        TVTest.settle(2)
-        app.typeText(address)
-        app.typeText("\n")
-        TVTest.settle(1)
-    }
-
     func testServerCardAndContextPanelsAreReachableByFocusWhileVoiceOverRuns() {
         let app = TVTest.launch(extraEnvironment: ["CRUCIBLE_VOICEOVER": "1"])
         YouNavigation.openYouTab(app)

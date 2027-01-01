@@ -21,17 +21,27 @@ package struct ServerMember: Codable, Hashable, Identifiable, Sendable {
         self.userID = userID
     }
 
-    /// The likeliest other address where this very server answers, for when the one in use went silent. Whoever else answers there is
-    /// never shown what this server takes as proof.
-    func otherAddress(than used: URL) async -> URL? {
-        let others = addresses.filter { $0 != used }
+    /// The likeliest other address where this very server answers, for when the one in use went silent.
+    func otherAddress(than used: URL) async -> URL? { await answering(at: addresses.filter { $0 != used }) }
+
+    /// Where this very server answers now, the likeliest first. Whoever else answers there is never shown what it takes as proof.
+    package func answering() async -> URL? { await answering(at: addresses) }
+
+    private func answering(at addresses: [URL]) async -> URL? {
         let (id, kind) = (id, kind)
         return await withTaskGroup(of: (Int, Bool).self) { group in
-            for (place, address) in others.enumerated() {
+            for (place, address) in addresses.enumerated() {
                 group.addTask { (place, await ServerGreeting.from(address, as: [kind], timeout: 5)?.id == id) }
             }
-            return await group.reduce(into: [Int]()) { if $1.1 { $0.append($1.0) } }.min().map { others[$0] }
+            return await group.reduce(into: [Int]()) { if $1.1 { $0.append($1.0) } }.min().map { addresses[$0] }
         }
+    }
+}
+
+extension PlexConnection {
+    /// The first server as one among the others.
+    var asMember: ServerMember {
+        ServerMember(seat: .first, kind: kind, id: machineIdentifier, name: serverName, addresses: candidateURIs.isEmpty ? [serverURI] : candidateURIs, userID: userID)
     }
 }
 

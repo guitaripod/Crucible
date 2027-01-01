@@ -5,17 +5,20 @@ import os
 import WebKit
 import MidgarCore
 
+/// The ways in: sign in with Plex, use Jellyfin or Emby, or try the demo. The first screen of a new install, and, with a way to
+/// cancel, where another server becomes the first one or joins the ones already here.
 final class ServerSetupViewController: UIViewController {
     var onConnected: ((PlexConnection) -> Void)?
-    var allowsCancel = false
+    private let allowsCancel: Bool
+    private let purpose: ServerPurpose
 
     private let glow = EmberGlowView()
     private let glyph = CrystalGlyphView()
     private let titleLabel = UILabel()
     private let subtitleLabel = UILabel()
     private let statusLabel = UILabel()
-    private let footerLabel = UILabel()
-    private let signInButton = ThemeButton.primary(title: String(localized: "Sign in with Plex"))
+    private let signInButton = ThemeButton.primary(title: ServerSignInCopy.plexButton)
+    private let ownServerButton = UIButton(configuration: ThemeButton.glassConfiguration(title: ServerSignInCopy.button, symbol: "server.rack"))
     private let addressButton = UIButton(configuration: .plain())
     private let demoButton = UIButton(configuration: ThemeButton.glassConfiguration(title: DemoCopy.welcomeButton, symbol: "play.circle"))
     private let demoCaptionLabel = UILabel()
@@ -26,6 +29,16 @@ final class ServerSetupViewController: UIViewController {
     private var signedInToken: String?
     private var pendingManualAddress: ServerAddress?
     private let log = Logger(subsystem: "com.guitaripod.crucible", category: "auth")
+
+    init(purpose: ServerPurpose = .first, allowsCancel: Bool = false) {
+        self.purpose = purpose
+        self.allowsCancel = allowsCancel
+        signedInToken = allowsCancel ? ServerBootstrap.accountToken : nil
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -86,14 +99,14 @@ final class ServerSetupViewController: UIViewController {
             glyph.heightAnchor.constraint(equalToConstant: 132),
         ])
 
-        titleLabel.text = "Crucible"
+        titleLabel.text = purpose == .beside ? ServerListCopy.add : "Crucible"
         titleLabel.font = Theme.Font.scaled(.largeTitle, 40, .heavy, maximum: 54)
         titleLabel.adjustsFontForContentSizeCategory = true
         titleLabel.textColor = Theme.Color.label
         titleLabel.textAlignment = .center
         titleLabel.accessibilityTraits = .header
 
-        subtitleLabel.text = String(localized: "Your personal Plex client")
+        subtitleLabel.text = purpose == .beside ? ServerListCopy.addBody : ServerSignInCopy.tagline
         subtitleLabel.font = Theme.Font.body
         subtitleLabel.adjustsFontForContentSizeCategory = true
         subtitleLabel.textColor = Theme.Color.labelSecondary
@@ -106,15 +119,12 @@ final class ServerSetupViewController: UIViewController {
         statusLabel.numberOfLines = 0
         statusLabel.isHidden = true
 
-        footerLabel.text = String(localized: "Works with any Plex Media Server")
-        footerLabel.font = Theme.Font.caption1Regular
-        footerLabel.adjustsFontForContentSizeCategory = true
-        footerLabel.textColor = Theme.Color.labelTertiary
-        footerLabel.textAlignment = .center
-        footerLabel.numberOfLines = 0
-
         signInButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 56).isActive = true
-        signInButton.addAction(UIAction { [weak self] _ in self?.startAuth() }, for: .touchUpInside)
+        signInButton.addAction(UIAction { [weak self] _ in self?.startPlex() }, for: .touchUpInside)
+        ownServerButton.heightAnchor.constraint(greaterThanOrEqualToConstant: Theme.Size.primaryButtonHeight).isActive = true
+        ownServerButton.accessibilityIdentifier = "onboarding.ownServer"
+        ownServerButton.isPointerInteractionEnabled = true
+        ownServerButton.addAction(UIAction { [weak self] _ in self?.presentOwnServer() }, for: .primaryActionTriggered)
 
         var addressConfig = UIButton.Configuration.plain()
         addressConfig.title = String(localized: "Connect with a server address")
@@ -136,14 +146,13 @@ final class ServerSetupViewController: UIViewController {
         identity.spacing = 6
         identity.setCustomSpacing(26, after: glyph)
 
-        let actions = UIStackView(arrangedSubviews: [statusLabel, signInButton, addressButton, demoButton, demoCaptionLabel, footerLabel])
+        let actions = UIStackView(arrangedSubviews: [statusLabel, signInButton, ownServerButton, demoButton, demoCaptionLabel, addressButton])
         actions.axis = .vertical
         actions.alignment = .fill
         actions.spacing = 10
-        actions.setCustomSpacing(18, after: addressButton)
         actions.setCustomSpacing(6, after: demoButton)
-        actions.setCustomSpacing(18, after: demoCaptionLabel)
         configureDemoOffer()
+        setBusy(false)
 
         scrollView.alwaysBounceVertical = false
         scrollView.showsVerticalScrollIndicator = false
@@ -187,7 +196,7 @@ final class ServerSetupViewController: UIViewController {
             actions.leadingAnchor.constraint(greaterThanOrEqualTo: content.leadingAnchor, constant: 24),
             actions.widthAnchor.constraint(lessThanOrEqualToConstant: Self.actionsMaxWidth),
             fillsWidth,
-            actions.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -56),
+            actions.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -44),
         ])
     }
 
@@ -195,10 +204,11 @@ final class ServerSetupViewController: UIViewController {
     private static let actionsMaxWidth: CGFloat = 440
 
     private func setBusy(_ busy: Bool) {
-        var config = ThemeButton.primaryConfiguration(title: String(localized: "Sign in with Plex"))
+        var config = ThemeButton.primaryConfiguration(title: signedInToken == nil ? ServerSignInCopy.plexButton : ServerSignInCopy.plexAgainButton)
         config.showsActivityIndicator = busy
         signInButton.configuration = config
         signInButton.isEnabled = !busy
+        ownServerButton.isEnabled = !busy
         addressButton.isEnabled = !busy
         demoButton.isEnabled = !busy
     }
@@ -228,6 +238,7 @@ final class ServerSetupViewController: UIViewController {
         config.showsActivityIndicator = busy
         demoButton.configuration = config
         signInButton.isEnabled = !busy
+        ownServerButton.isEnabled = !busy
         addressButton.isEnabled = !busy
         demoButton.isEnabled = !busy
     }
@@ -262,6 +273,22 @@ final class ServerSetupViewController: UIViewController {
         alert.addAction(UIAlertAction(title: String(localized: "Try Again"), style: .default) { [weak self] _ in self?.startDemo() })
         alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
         present(alert, animated: true)
+    }
+
+    /// A Plex account that is signed in goes straight to its servers.
+    private func startPlex() {
+        if signedInToken == nil { startAuth() } else { retryDiscovery() }
+    }
+
+    private func presentOwnServer() {
+        statusLabel.isHidden = true
+        present(ServerSignInController { [weak self] pass in self?.admit(pass) }, animated: true)
+    }
+
+    private func admit(_ pass: ServerPass) {
+        guard let connection = purpose.admit(pass) else { return showError(String(localized: "Failed to save connection")) }
+        Haptics.success()
+        dismiss(animated: true) { [onConnected] in onConnected?(connection) }
     }
 
     private func startAuth() {
@@ -344,7 +371,7 @@ final class ServerSetupViewController: UIViewController {
     }
 
     private func discoverServers(token: String) async throws {
-        let discovery = ServerDiscovery(token: token)
+        let discovery = purpose.discovery(token: token)
         switch try await discovery.listing(progress: { [weak self] in self?.show($0) }) {
         case .none:
             showError(offersDemo
@@ -428,6 +455,9 @@ final class ServerSetupViewController: UIViewController {
                 try await discoverServers(token: token)
             } catch is CancellationError {
                 return
+            } catch APIError.unauthorized {
+                signedInToken = nil
+                startAuth()
             } catch {
                 guard !Task.isCancelled else { return }
                 showError(error.localizedDescription)
@@ -455,7 +485,7 @@ final class ServerSetupViewController: UIViewController {
     }
 
     private func connectManually(_ address: ServerAddress, token: String, known: ServerChoice?) async -> String? {
-        let outcome = await ServerDiscovery(token: token).connect(toAddress: address, known: known, progress: { [weak self] in self?.show($0) })
+        let outcome = await purpose.discovery(token: token).connect(toAddress: address, known: known, progress: { [weak self] in self?.show($0) })
         return await deliver(outcome)
     }
 
@@ -507,7 +537,7 @@ final class ServerSetupViewController: UIViewController {
 
     private func connectFromChooser(_ choice: ServerChoice, route: ServerRoute) async -> String? {
         guard let token = signedInToken else { return String(localized: "Invalid server address") }
-        let outcome = await ServerDiscovery(token: token).connect(to: choice, route: route, progress: { [weak self] in self?.show($0) })
+        let outcome = await purpose.discovery(token: token).connect(to: choice, route: route, progress: { [weak self] in self?.show($0) })
         return await deliver(outcome)
     }
 

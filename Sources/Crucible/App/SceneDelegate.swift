@@ -457,8 +457,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     private func presentServerSwitcher() {
         guard let gate = window?.rootViewController else { return }
-        let setup = ServerSetupViewController()
-        setup.allowsCancel = true
+        let setup = ServerSetupViewController(allowsCancel: true)
         setup.onConnected = { [weak self] _ in
             gate.dismiss(animated: true) { self?.reconfigureRoot() }
         }

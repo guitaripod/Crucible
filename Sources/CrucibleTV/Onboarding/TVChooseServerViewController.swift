@@ -12,12 +12,14 @@ final class TVChooseServerViewController: TVOnboardingViewController, UICollecti
         case addAddress
         case retry
         case signInAgain
+        case ownServer
         case recovery(ConnectRecovery.Step)
     }
 
     private static let addAddressID = "action.addAddress"
     private static let retryID = "action.retry"
     private static let signInAgainID = "action.signInAgain"
+    private static let ownServerID = "action.ownServer"
     private static let recoveryPrefix = "recovery."
 
     private let token: String
@@ -45,7 +47,7 @@ final class TVChooseServerViewController: TVOnboardingViewController, UICollecti
 
     init(flow: TVOnboardingFlow, token: String) {
         self.token = token
-        self.discovery = ServerDiscovery(token: token)
+        self.discovery = flow.purpose.discovery(token: token)
         super.init(flow: flow)
     }
 
@@ -260,7 +262,7 @@ final class TVChooseServerViewController: TVOnboardingViewController, UICollecti
 
     private func show(title: String, subtitle: String, rows newRows: [String]) {
         isConnecting = false
-        rows = newRows
+        rows = newRows + (flow.mode == .switchServer ? [Self.ownServerID] : [])
         errorLabel.isHidden = true
         titleView.configure(TVScreenTitleContent(title: title, detail: subtitle))
         stateView.isHidden = true
@@ -352,6 +354,7 @@ final class TVChooseServerViewController: TVOnboardingViewController, UICollecti
         case Self.addAddressID: return .addAddress
         case Self.retryID: return .retry
         case Self.signInAgainID: return .signInAgain
+        case Self.ownServerID: return .ownServer
         default:
             if id.hasPrefix(Self.recoveryPrefix) {
                 guard let recovery, let index = Int(id.dropFirst(Self.recoveryPrefix.count)), recovery.steps.indices.contains(index) else { return nil }
@@ -381,6 +384,8 @@ final class TVChooseServerViewController: TVOnboardingViewController, UICollecti
             return TVRowItem(id: id, title: String(localized: "Try Again"), symbol: "arrow.clockwise")
         case .signInAgain:
             return TVRowItem(id: id, title: String(localized: "Sign In Again"), symbol: "person.crop.circle.badge.checkmark", accessory: .chevron)
+        case .ownServer:
+            return TVRowItem(id: id, title: ServerSignInCopy.button, symbol: "server.rack", accessory: .chevron)
         case .recovery(let step):
             guard let recovery else { return TVRowItem(id: id, title: "") }
             return TVRowItem(id: id, title: recovery.title(of: step), subtitle: recovery.detail(of: step), symbol: recovery.symbol(of: step), isStatic: true)
@@ -426,7 +431,7 @@ final class TVChooseServerViewController: TVOnboardingViewController, UICollecti
         switch kind {
         case .server(let serverID): return picker?.isSelectable(serverID) ?? false
         case .recovery: return false
-        case .addAddress, .retry, .signInAgain: return true
+        case .addAddress, .retry, .signInAgain, .ownServer: return true
         }
     }
 
@@ -452,6 +457,8 @@ final class TVChooseServerViewController: TVOnboardingViewController, UICollecti
             load()
         case .signInAgain:
             flow.beginSignIn(from: self)
+        case .ownServer:
+            flow.beginOwnServer(from: self)
         case .recovery:
             break
         }

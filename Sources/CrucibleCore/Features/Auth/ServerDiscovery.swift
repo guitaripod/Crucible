@@ -61,6 +61,42 @@ package struct ServerDiscoveryEnvironment: Sendable {
     )
 }
 
+/// What signing in to a server is for.
+package enum ServerPurpose: Sendable {
+    /// The server becomes the one the app opens with.
+    case first
+    /// The server stands beside the ones already here.
+    case beside
+
+    /// Finds the servers of a Plex account for this purpose.
+    package func discovery(token: String) -> ServerDiscovery {
+        var environment = ServerDiscoveryEnvironment.live
+        guard self == .beside else { return ServerDiscovery(token: token, environment: environment) }
+        let here = Set([ServerBootstrap.savedMachineIdentifier].compactMap(\.self) + ServerRoster().members.map(\.id))
+        environment.resources = { [resources = environment.resources] in try await resources($0).filter { !here.contains($0.clientIdentifier) } }
+        environment.localServers = { [localServers = environment.localServers] in await localServers().filter { !here.contains($0.id) } }
+        environment.save = { uri, name, id, candidates, sharedToken in
+            let addresses = ServerBootstrap.orderedRoutes(primary: uri, others: candidates)
+            ServerRoster().join(kind: .plex, id: id, name: name, addresses: addresses, userID: nil, token: sharedToken ?? token)
+            ServerFleet.disband()
+            return ServerBootstrap.connection()
+        }
+        return ServerDiscovery(token: token, environment: environment)
+    }
+
+    /// Where the first server answers when it has accounts of its own, for a viewer whose sign-in there ran out.
+    package static var knownAddresses: [URL] {
+        guard ServerKind.ofFirst != .plex, let home = ServerBootstrap.connection() else { return [] }
+        return home.candidateURIs
+    }
+
+    /// Lets in the server the viewer signed in to.
+    package func admit(_ pass: ServerPass) -> PlexConnection? {
+        guard self == .beside else { return pass.becomeFirst() }
+        return pass.join() ? ServerBootstrap.connection() : nil
+    }
+}
+
 /// What the signed-in account offers.
 package enum ServerListing: Sendable {
     case none

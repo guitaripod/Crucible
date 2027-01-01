@@ -7,6 +7,9 @@ enum TVOnboardingMode: Sendable {
     /// current UI, dismissed by Back without changes, relaunches the app once a server is chosen.
     case switchServer
 
+    /// One more server beside the ones here: presented like Switch Server, on the choice between Plex and Jellyfin or Emby.
+    case addServer
+
     /// The saved account's token is no longer accepted: presented full screen straight on the
     /// link code, then the server list for the new token. Back dismisses it without changes.
     case reauthenticate

@@ -159,8 +159,10 @@ package enum ServerBootstrap {
         UserDefaults.standard.removeObject(forKey: userKey)
     }
 
+    /// A server that stood beside the first one leaves its seat when it becomes the first itself.
     private static func saveAddress(_ uri: URL, _ name: String, _ machineIdentifier: String, _ candidates: [URL]) {
         defer { ServerFleet.disband() }
+        ServerRoster().members.filter { $0.id == machineIdentifier }.forEach { ServerRoster().leave($0.seat) }
         UserDefaults.standard.set(uri.absoluteString, forKey: serverURIKey)
         UserDefaults.standard.set(name, forKey: serverNameKey)
         UserDefaults.standard.set(machineIdentifier, forKey: machineIdKey)

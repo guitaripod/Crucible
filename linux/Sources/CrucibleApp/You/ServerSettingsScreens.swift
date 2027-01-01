@@ -5,7 +5,7 @@ import Kiln
 import MidgarCore
 
 /// Server & Connection (`TVServerSettingsViewController`): the server card on the left; every known route with its
-/// measured latency, Test Connection, the connection preferences and the ways to add or change server on the right.
+/// measured latency, Test Connection, the connection preferences, the servers of the library and the ways to add or change one on the right.
 @MainActor
 final class ServerConnectionScreen: SettingsScaffold {
     private enum RowID {
@@ -14,26 +14,32 @@ final class ServerConnectionScreen: SettingsScaffold {
         static let allowRelay = "server.allowRelay"
         static let addServer = "server.addServer"
         static let switchServer = "server.switchServer"
+        static let joinedPrefix = "server.joined."
         static let routePrefix = "server.route."
     }
 
     private let model = ServerConnectionModel()
+    private let servers = ServerListModel()
     private let card = ContextPanel(content: .init(symbol: "server.rack", title: ""))
 
     init() {
         super.init(title: String(localized: "Server & Connection"))
         installContext(card)
         model.onChange = { [weak self] in self?.render() }
+        servers.onChange = { [weak self] in self?.render() }
+        servers.onRoster = { [weak self] in self?.rootView?.onReconnect?() }
         render()
     }
 
     override func screenDidAppear() {
         render()
         model.startIfNeeded()
+        servers.start()
     }
 
     override func screenWillDisappear() {
         model.stop()
+        servers.stop()
     }
 
     override func rowSelected(_ id: String) {
@@ -46,13 +52,22 @@ final class ServerConnectionScreen: SettingsScaffold {
         case RowID.allowRelay:
             flip(.allowRelayConnection)
         case RowID.addServer:
-            navigation?.push(AddServerScreen())
+            rootView?.onAddServer?()
         case RowID.switchServer:
             rootView?.onSwitchServer?()
         default:
+            if let joined = servers.rows.first(where: { RowID.joinedPrefix + $0.id == id }) { return askToRemove(joined) }
             guard id.hasPrefix(RowID.routePrefix), let url = URL(string: String(id.dropFirst(RowID.routePrefix.count))) else { return }
             use(url)
         }
+    }
+
+    private func askToRemove(_ row: ServerListModel.Row) {
+        guard let window else { return }
+        AlertView(title: ServerListCopy.removeTitle(row.name), message: ServerListCopy.removeBody, actions: [
+            AlertView.Action(ServerListCopy.remove, role: .destructive) { [weak self] in self?.servers.leave(row.id) },
+            AlertView.Action(String(localized: "Cancel"), role: .cancel),
+        ]).present(in: window)
     }
 
     /// Uses the route picked until the network changes; a route that does not answer as the server is refused with a word why.
@@ -96,73 +111,17 @@ final class ServerConnectionScreen: SettingsScaffold {
                              symbol: "bolt.horizontal"))
         items.append(toggle(RowID.preferLocal, .preferLocalConnection, symbol: "wifi"))
         items.append(toggle(RowID.allowRelay, .allowRelayConnection, symbol: "arrow.triangle.swap"))
-        items.append(RowItem(id: RowID.addServer, title: String(localized: "Add Server by Address"), symbol: "plus", accessory: .chevron))
+        let joined = servers.rows
+        if joined.count > 1 {
+            items += joined.map { RowItem(id: RowID.joinedPrefix + $0.id, title: $0.name, subtitle: $0.detail, symbol: "server.rack", isStatic: !$0.canLeave) }
+        }
+        items.append(RowItem(id: RowID.addServer, title: ServerListCopy.add, symbol: "plus", accessory: .chevron))
         items.append(RowItem(id: RowID.switchServer, title: String(localized: "Switch Server"), symbol: "arrow.left.arrow.right", accessory: .chevron))
         setRows(items)
     }
 
     private func toggle(_ id: String, _ setting: PreferenceSetting, symbol: Symbol) -> RowItem {
         RowItem(id: id, title: setting.title, value: setting.valueLabel, symbol: symbol)
-    }
-}
-
-/// Add Server by Address in Settings (`TVAddServerViewController`): the address expands into candidate URLs, the first one
-/// that answers as a Plex server is saved, and the app reconnects to it.
-@MainActor
-final class AddServerScreen: ScreenView {
-    private let heading = ScreenTitleView(title: String(localized: "Add Server by Address"),
-                                          detail: String(localized: "Enter an IP address, hostname or full URL. The default port is 32400."))
-    private let form = AddressForm(initialText: nil)
-    private var connectTask: Task<Void, Never>?
-
-    override init(frame: Rect = .zero) {
-        super.init(frame: frame)
-        heading.columnWidth = Theme.current.metrics.formColumn
-        [heading, form].forEach(addSubview)
-        form.onSubmit = { [weak self] text in self?.connect(text) }
-    }
-
-    override var preferredFocusView: View? { form }
-
-    override func screenWillDisappear() {
-        connectTask?.cancel()
-        connectTask = nil
-    }
-
-    private func connect(_ input: String) {
-        guard connectTask == nil else { return }
-        guard let candidates = AddServerLookup.candidates(from: input) else {
-            form.showError(AddServerLookup.invalidAddressMessage)
-            return
-        }
-        guard let token = ServerBootstrap.connection()?.plexTVToken else { return }
-        form.setBusy(true, status: String(localized: "Connecting…"))
-        connectTask = Task { [weak self] in
-            let found = await AddServerLookup.find(among: candidates, token: token)
-            guard let self, !Task.isCancelled else { return }
-            self.connectTask = nil
-            self.form.setBusy(false)
-            guard let found else {
-                MidgarLog.error("Add server: nothing answered at \(input)", category: .networking)
-                self.form.showError(AddServerLookup.notFoundMessage(for: input))
-                return
-            }
-            AddServerLookup.save(found)
-            self.rootView?.onReconnect?()
-        }
-    }
-
-    override func layoutSubviews() {
-        let metrics = Theme.current.metrics
-        let width = min(metrics.formColumn, frame.width - metrics.sideMargin * 2)
-        let titleHeight = heading.sizeThatFits(bounds.size).height
-        heading.frame = Rect(x: 0, y: metrics.tabBarClearance, width: frame.width, height: titleHeight)
-        let formHeight = form.sizeThatFits(Size(width: width, height: 0)).height
-        form.frame = Rect(x: ((frame.width - width) / 2).rounded(), y: heading.frame.maxY + metrics.tv(40), width: width, height: formHeight)
-    }
-
-    override func draw(_ context: inout DrawContext) {
-        context.fill(bounds, color: Theme.current.palette.canvas)
     }
 }
 

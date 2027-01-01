@@ -313,30 +313,4 @@ final class OnboardingTests: TVTestCase {
         TVTest.settle(14)
         XCTAssertFalse(app.tabBars.firstMatch.exists, "the connection that was abandoned must not finish the sign-in")
     }
-
-    func testMenuPopsTheAddServerScreenWhileItConnects() {
-        let app = TVTest.launch()
-        waitForMainApp(app)
-        TVTest.settle(1)
-        AppNavigation.selectTab("You", in: app)
-        XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "you.history"))
-        YouNavigation.openRow(app, "you.server")
-        YouNavigation.openRow(app, "server.addServer")
-        XCTAssertTrue(app.textFields["addServer.address"].waitForExistence(timeout: 15))
-        TVTest.settle()
-        if !YouNavigation.row(app, "addServer.address").hasFocus { TVTest.remote.press(.up) }
-        XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "addServer.address"))
-        TVTest.remote.press(.select)
-        TVTest.settle(2)
-        let host = URL(string: mockURL).map { "\($0.host ?? "127.0.0.1"):\($0.port ?? 32400)" } ?? "127.0.0.1:32400"
-        app.typeText(host)
-        AppNavigation.setMockFlags("latency_ms=8000")
-        app.typeText("\n")
-        TVTest.settle(1.5)
-        TVTest.capture("27-add-server-connecting", in: self)
-
-        TVTest.remote.press(.menu)
-        XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "server.addServer", timeout: 10), "Menu while connecting must pop to the Server screen")
-        TVTest.capture("28-popped-to-server", in: self)
-    }
 }

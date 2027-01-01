@@ -209,3 +209,58 @@ struct ServerSignInModelTests {
         #expect(model.message == message)
     }
 }
+
+@Suite("Server list", .serialized)
+@MainActor
+struct ServerListTests {
+    private let roster: ServerRoster
+
+    init() {
+        let suite = "list-\(UUID().uuidString)"
+        roster = ServerRoster { UserDefaults(suiteName: suite)! }
+    }
+
+    private nonisolated static let home = PlexConnection(
+        serverURI: URL(string: "http://a:32400")!, serverName: "Den", machineIdentifier: "den", authToken: "t", plexTVToken: "t",
+        clientIdentifier: "c", candidateURIs: []
+    )
+
+    private func model(answering: Set<String>) -> ServerListModel {
+        var environment = ServerListModel.Environment()
+        environment.first = { Self.home }
+        environment.roster = roster
+        environment.find = { answering.contains($0.id) ? $0.addresses.first : nil }
+        return ServerListModel(environment: environment)
+    }
+
+    @Test func everyServerIsListedWithTheStateItIsInAndOnlyAJoinedOneMayLeave() async {
+        roster.join(kind: .jellyfin, id: "attic", name: "Attic", addresses: [URL(string: "http://b:8096")!], userID: "u", token: "t")
+        let list = model(answering: ["den"])
+        #expect(list.rows.map(\.name) == ["Den", "Attic"])
+        #expect(list.rows.map(\.tone) == [.neutral, .neutral])
+        await withCheckedContinuation { done in
+            var heard = 0
+            list.onChange = {
+                heard += 1
+                if heard == 2 { done.resume() }
+            }
+            list.start()
+        }
+        #expect(list.rows.map(\.tone) == [.ok, .failure])
+        #expect(list.rows.map(\.canLeave) == [false, true])
+        #expect(list.rows[1].detail.hasPrefix("Jellyfin"))
+    }
+
+    @Test func aServerThatLeavesIsGoneWithItsProof() throws {
+        let member = try #require(roster.join(kind: .plex, id: "attic", name: "Attic", addresses: [URL(string: "http://b:32400")!], userID: nil, token: "t"))
+        let list = model(answering: [])
+        var left = 0
+        list.onRoster = { left += 1 }
+        list.leave("den")
+        #expect(left == 0, "the first server never leaves from under the others")
+        list.leave("attic")
+        #expect(left == 1)
+        #expect(list.rows.map(\.name) == ["Den"])
+        #expect(roster.token(of: member) == nil)
+    }
+}

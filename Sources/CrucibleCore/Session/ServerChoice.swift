@@ -181,6 +181,7 @@ package enum ServerRouteProbe {
 /// A user-typed server address, validated and expanded into the URLs worth probing.
 package struct ServerAddress: Hashable, Sendable {
     package static let defaultPort = 32400
+    package static let invalidMessage = String(localized: "Enter an address like 192.168.1.20 or https://plex.example.com:32400.")
 
     package let host: String
     package let port: Int

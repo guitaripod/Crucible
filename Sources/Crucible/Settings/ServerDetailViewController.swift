@@ -6,16 +6,17 @@ import UIKit
 /// connection preferences.
 final class ServerDetailViewController: UIViewController {
     private enum Section: Int, CaseIterable {
-        case server, connections, preferences, test, actions
+        case server, servers, connections, preferences, test, actions
     }
 
     private enum Item: Hashable {
         case server
+        case joined(String)
+        case addServer
         case route(URL)
         case preferLocal
         case allowRelay
         case test
-        case addServer
         case tailnetAccess
         case switchServer
     }
@@ -24,6 +25,7 @@ final class ServerDetailViewController: UIViewController {
     private var collectionView: UICollectionView!
     private var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
     private var model: ServerConnectionModel!
+    private let servers = ServerListModel()
 
     init(api: APIClient) {
         self.api = api
@@ -43,6 +45,9 @@ final class ServerDetailViewController: UIViewController {
         model.onChange = { [weak self] in self?.modelChanged() }
         model.onFinish = { [weak self] in self?.finishProbing() }
 
+        servers.onChange = { [weak self] in self?.reconfigureLive() }
+        servers.onRoster = { [weak self] in self?.reconfigureRoot() }
+
         configureCollectionView()
         configureDataSource()
         applySnapshot()
@@ -51,12 +56,14 @@ final class ServerDetailViewController: UIViewController {
     override func viewIsAppearing(_ animated: Bool) {
         super.viewIsAppearing(animated)
         model.startIfNeeded()
+        servers.start()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         if isMovingFromParent || isBeingDismissed {
             model.stop()
+            servers.stop()
         }
     }
 
@@ -64,8 +71,8 @@ final class ServerDetailViewController: UIViewController {
         let layout = UICollectionViewCompositionalLayout { sectionIndex, environment in
             var config = Theme.groupedListConfiguration()
             let section = Section(rawValue: sectionIndex)
-            config.headerMode = section == .connections ? .supplementary : .none
-            config.footerMode = section == .connections ? .supplementary : .none
+            config.headerMode = section == .connections || section == .servers ? .supplementary : .none
+            config.footerMode = section == .connections || section == .servers ? .supplementary : .none
             config.showsSeparators = section != .server && section != .test
             let layoutSection = NSCollectionLayoutSection.list(using: config, layoutEnvironment: environment)
             if section == .test {
@@ -101,6 +108,10 @@ final class ServerDetailViewController: UIViewController {
             cell.backgroundConfiguration = Theme.groupedCellBackground(cornerRadius: Theme.Radius.s)
         }
 
+        let joinedCell = UICollectionView.CellRegistration<UICollectionViewListCell, String> { [weak self] cell, _, id in
+            self?.configure(cell, forServer: id)
+        }
+
         let routeCell = UICollectionView.CellRegistration<UICollectionViewListCell, URL> { [weak self] cell, _, url in
             guard let self else { return }
             cell.contentConfiguration = routeConfiguration(for: url)
@@ -128,7 +139,7 @@ final class ServerDetailViewController: UIViewController {
             var content: IconRowContentConfiguration
             switch item {
             case .addServer:
-                content = IconRowContentConfiguration(symbol: "plus", title: String(localized: "Add Server by Address…"))
+                content = IconRowContentConfiguration(symbol: "plus", title: ServerListCopy.add)
                 content.iconTint = .systemBlue
             case .tailnetAccess:
                 content = IconRowContentConfiguration(symbol: "network", title: String(localized: "Tailscale Search"), value: Self.tailnetAccessValue)
@@ -139,7 +150,7 @@ final class ServerDetailViewController: UIViewController {
             }
             content.isActionable = true
             cell.contentConfiguration = content
-            cell.accessories = item == .addServer ? [] : [.disclosureIndicator()]
+            cell.accessories = [.disclosureIndicator()]
             cell.applyThemedBackground(cornerRadius: Theme.Radius.s)
         }
 
@@ -147,6 +158,8 @@ final class ServerDetailViewController: UIViewController {
             switch item {
             case .server:
                 return collectionView.dequeueConfiguredReusableCell(using: serverCell, for: indexPath, item: item)
+            case .joined(let id):
+                return collectionView.dequeueConfiguredReusableCell(using: joinedCell, for: indexPath, item: id)
             case .route(let url):
                 return collectionView.dequeueConfiguredReusableCell(using: routeCell, for: indexPath, item: url)
             case .preferLocal, .allowRelay:
@@ -158,18 +171,18 @@ final class ServerDetailViewController: UIViewController {
             }
         }
 
-        let header = UICollectionView.SupplementaryRegistration<UICollectionViewListCell>(elementKind: UICollectionView.elementKindSectionHeader) { header, _, _ in
+        let header = UICollectionView.SupplementaryRegistration<UICollectionViewListCell>(elementKind: UICollectionView.elementKindSectionHeader) { header, _, indexPath in
             var content = UIListContentConfiguration.groupedHeader().textSized()
-            content.text = String(localized: "Connections")
+            content.text = Section(rawValue: indexPath.section) == .servers ? ServerListCopy.title : String(localized: "Connections")
             content.textProperties.font = Theme.Font.footnoteSemibold
             content.textProperties.color = Theme.Color.labelSecondary
             content.textProperties.transform = .uppercase
             header.contentConfiguration = content
             header.accessibilityTraits = .header
         }
-        let footer = UICollectionView.SupplementaryRegistration<UICollectionViewListCell>(elementKind: UICollectionView.elementKindSectionFooter) { footer, _, _ in
+        let footer = UICollectionView.SupplementaryRegistration<UICollectionViewListCell>(elementKind: UICollectionView.elementKindSectionFooter) { footer, _, indexPath in
             var content = UIListContentConfiguration.groupedFooter().textSized()
-            content.text = ServerConnectionModel.routesFooter
+            content.text = Section(rawValue: indexPath.section) == .servers ? ServerListCopy.footer : ServerConnectionModel.routesFooter
             content.textProperties.color = Theme.Color.labelSecondary
             footer.contentConfiguration = content
         }
@@ -178,6 +191,35 @@ final class ServerDetailViewController: UIViewController {
                 ? collectionView.dequeueConfiguredReusableSupplementary(using: footer, for: indexPath)
                 : collectionView.dequeueConfiguredReusableSupplementary(using: header, for: indexPath)
         }
+    }
+
+    /// A server with the state it is in, and a menu that takes it out unless it is the one the app opens with.
+    private func configure(_ cell: UICollectionViewListCell, forServer id: String) {
+        guard let row = servers.rows.first(where: { $0.id == id }) else { return }
+        var content = IconRowContentConfiguration(symbol: "server.rack", title: row.name, subtitle: row.detail)
+        content.iconTint = row.tone.color
+        cell.contentConfiguration = content
+        cell.applyThemedBackground(cornerRadius: Theme.Radius.s)
+        guard row.canLeave else {
+            cell.accessories = []
+            return
+        }
+        let button = UIButton(configuration: .plain())
+        button.configuration?.image = UIImage(systemName: "ellipsis")
+        button.configuration?.baseForegroundColor = Theme.Color.labelSecondary
+        button.accessibilityLabel = String(localized: "More")
+        button.showsMenuAsPrimaryAction = true
+        button.menu = UIMenu(children: [UIAction(title: ServerListCopy.remove, image: UIImage(systemName: "minus.circle"), attributes: .destructive) { [weak self] _ in
+            self?.askToRemove(row)
+        }])
+        cell.accessories = [.customView(configuration: .init(customView: button, placement: .trailing()))]
+    }
+
+    private func askToRemove(_ row: ServerListModel.Row) {
+        let alert = UIAlertController(title: ServerListCopy.removeTitle(row.name), message: ServerListCopy.removeBody, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: ServerListCopy.remove, style: .destructive) { [weak self] _ in self?.servers.leave(row.id) })
+        alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
+        present(alert, animated: true)
     }
 
     /// Uses the route picked until the network changes; a route that does not answer as the server is refused with a word why.
@@ -204,10 +246,12 @@ final class ServerDetailViewController: UIViewController {
         var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
         snapshot.appendSections(Section.allCases)
         snapshot.appendItems([.server], toSection: .server)
+        let rows = servers.rows
+        snapshot.appendItems((rows.count > 1 ? rows.map { .joined($0.id) } : []) + [.addServer], toSection: .servers)
         snapshot.appendItems(model.routes.map { .route($0) }, toSection: .connections)
         snapshot.appendItems([.preferLocal, .allowRelay], toSection: .preferences)
         snapshot.appendItems([.test], toSection: .test)
-        snapshot.appendItems([.addServer, .tailnetAccess, .switchServer], toSection: .actions)
+        snapshot.appendItems([.tailnetAccess, .switchServer], toSection: .actions)
         dataSource.apply(snapshot, animatingDifferences: false)
     }
 
@@ -222,7 +266,7 @@ final class ServerDetailViewController: UIViewController {
 
     private func reconfigureLive() {
         var snapshot = dataSource.snapshot()
-        let live: [Item] = [.server, .test] + model.routes.map { .route($0) }
+        let live: [Item] = [.server, .test] + model.routes.map { .route($0) } + servers.rows.map { .joined($0.id) }
         snapshot.reconfigureItems(live.filter { snapshot.indexOfItem($0) != nil })
         dataSource.apply(snapshot, animatingDifferences: false)
     }
@@ -252,16 +296,11 @@ final class ServerDetailViewController: UIViewController {
         }
     }
 
+    /// Several servers in one Home is part of Crucible Pro.
     private func presentAddServer() {
-        guard let token = model.plexTVToken else { return }
-        let sheet = AddServerSheetViewController(token: token)
-        sheet.modalPresentationStyle = .formSheet
-        sheet.onSaved = { [weak self] in self?.reconfigureRoot() }
-        if let presentation = sheet.sheetPresentationController {
-            presentation.detents = [.medium()]
-            presentation.prefersGrabberVisible = true
+        ProAccess.shared.requestUnlock(.severalServers) { [weak self] isUnlocked in
+            if isUnlocked { self?.presentSetup(.beside) }
         }
-        present(sheet, animated: true)
     }
 
     private static var tailnetAccessValue: String {
@@ -283,9 +322,8 @@ final class ServerDetailViewController: UIViewController {
         present(sheet, animated: true)
     }
 
-    private func presentServerSwitcher() {
-        let setup = ServerSetupViewController()
-        setup.allowsCancel = true
+    private func presentSetup(_ purpose: ServerPurpose) {
+        let setup = ServerSetupViewController(purpose: purpose, allowsCancel: true)
         setup.onConnected = { [weak self] _ in self?.reconfigureRoot() }
         let nav = UINavigationController(rootViewController: setup)
         nav.modalPresentationStyle = .fullScreen
@@ -312,7 +350,7 @@ extension ServerDetailViewController: UICollectionViewDelegate {
         switch dataSource.itemIdentifier(for: indexPath) {
         case .addServer: presentAddServer()
         case .tailnetAccess: presentTailnetAccess()
-        case .switchServer: presentServerSwitcher()
+        case .switchServer: presentSetup(.first)
         case .route(let url): use(url)
         default: break
         }

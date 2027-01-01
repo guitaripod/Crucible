@@ -65,8 +65,7 @@ extension HomeViewController {
 
     private func presentServerSwitcher() {
         Haptics.selection()
-        let setup = ServerSetupViewController()
-        setup.allowsCancel = true
+        let setup = ServerSetupViewController(allowsCancel: true)
         setup.onConnected = { [weak self] _ in
             if let scene = self?.view.window?.windowScene?.delegate as? SceneDelegate {
                 scene.reconfigureRoot()

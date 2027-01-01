@@ -3,68 +3,78 @@ import CrucibleUI
 import Foundation
 import Kiln
 
-/// The address field, its error line, the step under way and Connect (`TVAddressForm`), shared by onboarding and Settings.
-/// Return in the field and Connect both submit; the screen around it parses the text and reports back through `setBusy`
-/// and `showError`.
+/// Fields one under another, an error line, the step under way and the button that sends them (`TVAddressForm`). Return goes on
+/// to the next field and, in the last one, submits as the button does; the screen around it reads the fields and reports back
+/// through `setBusy` and `showError`.
 @MainActor
-final class AddressForm: View {
-    static let placeholder = String(localized: "192.168.1.20 or https://host:32400")
+class FieldForm: View {
+    var onSubmit: (() -> Void)?
 
-    var onSubmit: ((String) -> Void)?
-
-    private let field = TextFieldView(placeholder: AddressForm.placeholder, symbol: nil)
-    private let connect = ButtonView(style: .primary, title: String(localized: "Connect", comment: "Button that connects to the entered server address"))
+    let fields: [TextFieldView]
+    private let title: String
+    private let button: ButtonView
     private let errorLine = StatusLineView()
     private let statusLine = StatusLineView()
-    private var isBusy = false
+    private(set) var isBusy = false
 
-    init(initialText: String?) {
+    init(fields: [TextFieldView], button title: String) {
+        self.fields = fields
+        self.title = title
+        button = ButtonView(style: .primary, title: title)
         super.init()
-        field.setText(initialText ?? "", notify: false)
-        field.onChange = { [weak self] _ in
-            guard let self, !self.errorLine.text.isEmpty else { return }
-            self.errorLine.show(nil)
-            self.superview?.setNeedsLayout()
-            self.setNeedsLayout()
+        for (place, field) in fields.enumerated() {
+            field.onChange = { [weak self] _ in self?.clearError() }
+            field.onSubmit = { [weak self] _ in self?.entered(place) }
         }
-        field.onSubmit = { [weak self] _ in self?.submit() }
-        connect.onPress = { [weak self] in self?.submit() }
+        button.onPress = { [weak self] in self?.submit() }
         for line in [errorLine, statusLine] { line.isCentered = true }
-        [field, errorLine, statusLine, connect].forEach(addSubview)
+        (fields + [errorLine, statusLine, button]).forEach(addSubview)
     }
 
-    override var preferredFocusView: View? { isBusy ? connect : field }
+    override var preferredFocusView: View? { isBusy ? button : fields.first { $0.text.isEmpty } ?? fields.last }
     override var remembersFocus: Bool { true }
 
-    /// Busy disables the field and shows the step under way with a spinner; Connect stays focusable so Escape still has
-    /// somewhere to start.
+    private func clearError() {
+        guard !errorLine.text.isEmpty else { return }
+        errorLine.show(nil)
+        linesChanged()
+    }
+
+    private func linesChanged() {
+        superview?.setNeedsLayout()
+        setNeedsLayout()
+    }
+
+    private func entered(_ place: Int) {
+        guard place + 1 < fields.count else { return submit() }
+        window?.focus.focus(fields[place + 1], animated: true)
+    }
+
+    /// Busy shows the step under way with a spinner; the button stays focusable so Escape still has somewhere to start.
     func setBusy(_ busy: Bool, status: String? = nil) {
         isBusy = busy
         statusLine.show(busy ? status : nil, busy: busy)
-        connect.title = busy ? String(localized: "Connecting…") : String(localized: "Connect", comment: "Button that connects to the entered server address")
-        if busy, field.isFocused { window?.focus.focus(connect, animated: false) }
-        superview?.setNeedsLayout()
-        setNeedsLayout()
+        button.title = busy ? String(localized: "Connecting…") : title
+        if busy, fields.contains(where: \.isFocused) { window?.focus.focus(button, animated: false) }
+        linesChanged()
     }
 
     func showError(_ message: String) {
         errorLine.show(message, tone: .error)
-        superview?.setNeedsLayout()
-        setNeedsLayout()
+        linesChanged()
     }
 
     func updateStatus(_ text: String) {
         statusLine.show(text, busy: isBusy)
-        superview?.setNeedsLayout()
-        setNeedsLayout()
+        linesChanged()
     }
 
     private func submit() {
         guard !isBusy else { return }
-        onSubmit?(field.text)
+        onSubmit?()
     }
 
-    /// The lines under the field with the room after each, or nothing for a line that is empty.
+    /// The lines under the fields with the room after each, or nothing for a line that is empty.
     private func linesHeight(width: Float) -> Float {
         let gap = Theme.current.metrics.tv(16)
         return [errorLine, statusLine].reduce(0) { total, line in
@@ -73,24 +83,45 @@ final class AddressForm: View {
         }
     }
 
+    private var fieldsHeight: Float {
+        let metrics = Theme.current.metrics
+        return Float(fields.count) * metrics.primaryControlHeight + Float(fields.count - 1) * metrics.tv(20)
+    }
+
     override func sizeThatFits(_ size: Size) -> Size {
         let metrics = Theme.current.metrics
-        return Size(width: size.width, height: metrics.primaryControlHeight + metrics.tv(24) + linesHeight(width: size.width) + metrics.primaryControlHeight)
+        return Size(width: size.width, height: fieldsHeight + metrics.tv(24) + linesHeight(width: size.width) + metrics.primaryControlHeight)
     }
 
     override func layoutSubviews() {
         let metrics = Theme.current.metrics
-        field.frame = Rect(x: 0, y: 0, width: frame.width, height: metrics.primaryControlHeight)
-        var y = field.frame.maxY + metrics.tv(16)
+        for (place, field) in fields.enumerated() {
+            field.frame = Rect(x: 0, y: Float(place) * (metrics.primaryControlHeight + metrics.tv(20)), width: frame.width, height: metrics.primaryControlHeight)
+        }
+        var y = fieldsHeight + metrics.tv(16)
         for line in [errorLine, statusLine] {
             let height = line.sizeThatFits(Size(width: frame.width, height: 0)).height
             line.frame = Rect(x: 0, y: y, width: frame.width, height: height)
             if height > 0 { y += height + metrics.tv(16) }
         }
-        let size = connect.sizeThatFits(Size(width: frame.width, height: metrics.primaryControlHeight))
-        let top = field.frame.maxY + metrics.tv(24) + linesHeight(width: frame.width)
-        connect.frame = Rect(x: ((frame.width - size.width) / 2).rounded(), y: top, width: size.width, height: size.height)
+        let size = button.sizeThatFits(Size(width: frame.width, height: metrics.primaryControlHeight))
+        let top = fieldsHeight + metrics.tv(24) + linesHeight(width: frame.width)
+        button.frame = Rect(x: ((frame.width - size.width) / 2).rounded(), y: top, width: size.width, height: size.height)
     }
+}
+
+/// The address of a Plex server and Connect.
+@MainActor
+final class AddressForm: FieldForm {
+    static let placeholder = String(localized: "192.168.1.20 or https://host:32400")
+
+    init(initialText: String?) {
+        let field = TextFieldView(placeholder: Self.placeholder, symbol: nil)
+        field.setText(initialText ?? "", notify: false)
+        super.init(fields: [field], button: String(localized: "Connect", comment: "Button that connects to the entered server address"))
+    }
+
+    var text: String { fields[0].text }
 }
 
 /// Add by Address during onboarding (`TVAddressViewController`): an IP address, a hostname or a full URL; Crucible tries
@@ -99,20 +130,23 @@ final class AddressForm: View {
 final class AddressScreen: ScreenView {
     var onConnected: ((PlexConnection) -> Void)?
 
-    private let token: String
+    private let discovery: ServerDiscovery
     private let known: ServerChoice?
     private let heading: ScreenTitleView
     private let form = AddressForm(initialText: RememberedServerAddress.text)
     private var connectTask: Task<Void, Never>?
 
-    init(token: String, known: ServerChoice?, message: String?) {
-        self.token = token
+    init(discovery: ServerDiscovery, known: ServerChoice?, message: String?) {
+        self.discovery = discovery
         self.known = known
         heading = ScreenTitleView(title: String(localized: "Add by Address"), detail: Self.detail(for: known))
         super.init()
         heading.columnWidth = Theme.current.metrics.formColumn
         [heading, form].forEach(addSubview)
-        form.onSubmit = { [weak self] text in self?.connect(text) }
+        form.onSubmit = { [weak self] in
+            guard let self else { return }
+            self.connect(self.form.text)
+        }
         if let message { form.showError(message) }
     }
 
@@ -132,15 +166,14 @@ final class AddressScreen: ScreenView {
     private func connect(_ text: String) {
         guard connectTask == nil else { return }
         guard let address = ServerAddress.parse(text) else {
-            form.showError(AddServerLookup.invalidAddressMessage)
+            form.showError(ServerAddress.invalidMessage)
             return
         }
         RememberedServerAddress.remember(address)
         form.setBusy(true, status: String(localized: "Connecting to \(address.host)…"))
-        let token = token
-        let known = known
+        let (discovery, known) = (discovery, known)
         connectTask = Task { [weak self] in
-            let outcome = await ServerDiscovery(token: token).connect(toAddress: address, known: known) { [weak self] progress in
+            let outcome = await discovery.connect(toAddress: address, known: known) { [weak self] progress in
                 self?.form.updateStatus(progress.message)
             }
             guard let self, !Task.isCancelled else { return }

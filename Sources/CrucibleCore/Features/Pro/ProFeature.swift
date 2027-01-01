@@ -14,6 +14,7 @@ package enum ProFeature: String, CaseIterable, Sendable {
     case manageRequests
     case sportsResearch
     case shortcuts
+    case severalServers
 
     package var title: String {
         switch self {
@@ -28,6 +29,7 @@ package enum ProFeature: String, CaseIterable, Sendable {
         case .manageRequests: return String(localized: "Manage Requests", comment: "Pro feature: approve and decline Seerr requests")
         case .sportsResearch: return SportsCopy.title
         case .shortcuts: return String(localized: "Sidebar Shortcuts", comment: "Pro feature: the sidebar's direct rows to each library and to the pages of You")
+        case .severalServers: return String(localized: "Several Servers in One Home", comment: "Pro feature: Plex, Jellyfin and Emby servers shown as one library")
         }
     }
 
@@ -43,6 +45,7 @@ package enum ProFeature: String, CaseIterable, Sendable {
         case .topShelf: return String(localized: "Continue Watching and Up Next on the Apple TV Home screen.")
         case .manageRequests: return String(localized: "Approve, decline and retry everyone's Seerr requests from the couch.", comment: "Pro feature summary for managing Seerr requests")
         case .shortcuts: return String(localized: "Swipe Home aside and go straight to any library, your watchlist, your history, your statistics or your playlists.", comment: "Pro feature summary for Sidebar Shortcuts")
+        case .severalServers: return String(localized: "Plex, Jellyfin and Emby side by side: one Home, one search, one Continue Watching.", comment: "Pro feature summary for Several Servers in One Home")
         case .sportsResearch: return String(localized: "Your own model looks up the videos Plex has no agent for, sports, adult or anything else, and gives each a real title, date, people and poster.", comment: "Pro feature summary for Library Research")
         }
     }
@@ -60,6 +63,7 @@ package enum ProFeature: String, CaseIterable, Sendable {
         case .manageRequests: return "tray.full"
         case .sportsResearch: return "sportscourt"
         case .shortcuts: return "sidebar.leading"
+        case .severalServers: return "server.rack"
         }
     }
 
@@ -74,7 +78,7 @@ package enum ProFeature: String, CaseIterable, Sendable {
             case .whatToWatch, .previouslyOn: return includingHosted
             case .unlimitedDownloads: return !isTV
             case .topShelf: return isTV
-            case .playback, .fullStatistics, .yearInReviewPoster: return true
+            case .playback, .fullStatistics, .yearInReviewPoster, .severalServers: return true
             case .manageRequests: return includingRequests
             case .sportsResearch: return includingServer
             case .traktCommunity: return includingTrakt

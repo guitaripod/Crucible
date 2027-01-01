@@ -5,6 +5,9 @@ protocol TVSessionActions: AnyObject {
     /// Presents server selection over the current UI and relaunches against the chosen server.
     func switchServer()
 
+    /// Presents the ways to sign in to one more server and relaunches with it beside the others.
+    func addServer()
+
     /// Forgets the account and server, clears every per-account cache and returns to sign-in.
     /// Screens confirm with the user before calling this.
     func signOut()

@@ -12,17 +12,20 @@ final class ServersScreen: ScreenView {
     var onConnected: ((PlexConnection) -> Void)?
     var onAddAddress: ((ServerChoice?, String?) -> Void)?
     var onSignInAgain: (() -> Void)?
+    var onOwnServer: (() -> Void)?
 
     private enum RowID {
         static let addAddress = "action.addAddress"
         static let retry = "action.retry"
         static let signInAgain = "action.signInAgain"
+        static let ownServer = "action.ownServer"
         static let recoveryPrefix = "recovery."
         static let serverPrefix = "server."
     }
 
     private let discovery: ServerDiscovery
     private let token: String
+    private let offersOwnServer: Bool
 
     /// The Plex account token the list was read with, for Add by Address.
     var accountToken: String { token }
@@ -39,9 +42,10 @@ final class ServersScreen: ScreenView {
     private var isConnecting = false
     private var allowsAutoContinue = false
 
-    init(token: String) {
+    init(discovery: ServerDiscovery, token: String, offersOwnServer: Bool = false) {
         self.token = token
-        discovery = ServerDiscovery(token: token)
+        self.discovery = discovery
+        self.offersOwnServer = offersOwnServer
         super.init()
         heading.columnWidth = Theme.current.metrics.wideColumn
         errorLine.columnWidth = Theme.current.metrics.wideColumn
@@ -162,7 +166,7 @@ final class ServersScreen: ScreenView {
 
     private func show(title: String, subtitle: String, rows newRows: [String]) {
         isConnecting = false
-        rowIDs = newRows
+        rowIDs = newRows + (offersOwnServer ? [RowID.ownServer] : [])
         heading.title = title
         heading.detail = subtitle
         errorLine.message = nil
@@ -206,6 +210,8 @@ final class ServersScreen: ScreenView {
             return RowItem(id: id, title: String(localized: "Try Again"), symbol: "arrow.clockwise")
         case RowID.signInAgain:
             return RowItem(id: id, title: String(localized: "Sign In Again"), symbol: "person.crop.circle.badge.checkmark", accessory: .chevron)
+        case RowID.ownServer:
+            return RowItem(id: id, title: ServerSignInCopy.button, symbol: "server.rack", accessory: .chevron)
         default:
             if id.hasPrefix(RowID.recoveryPrefix) {
                 guard let recovery, let index = Int(id.dropFirst(RowID.recoveryPrefix.count)), recovery.steps.indices.contains(index) else {
@@ -242,6 +248,8 @@ final class ServersScreen: ScreenView {
             load()
         case RowID.signInAgain:
             onSignInAgain?()
+        case RowID.ownServer:
+            onOwnServer?()
         default:
             guard id.hasPrefix(RowID.serverPrefix) else { return }
             choose(String(id.dropFirst(RowID.serverPrefix.count)))
