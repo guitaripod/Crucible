@@ -31,7 +31,7 @@ package enum StatsPlaceholder: Equatable, Sendable {
     package var message: String {
         switch self {
         case .unavailable: return String(localized: "The local statistics store could not be opened.")
-        case .loading: return String(localized: "Mirroring your Plex watch history…")
+        case .loading: return String(localized: "Mirroring your watch history…")
         case .empty(let filtered): return filtered ? String(localized: "Switch on more libraries with the filter button.") : String(localized: "Play something and your stats will appear here.")
         }
     }

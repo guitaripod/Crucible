@@ -180,7 +180,7 @@ package struct PlexServerCard: Equatable, Sendable {
 /// The words of the Plex Media Server's card.
 package enum PlexServerCopy {
     package static let title = String(localized: "Plex Media Server", comment: "Server dashboard row showing the server version")
-    package static let section = String(localized: "Plex Server")
+    package static let section = String(localized: "Media Server")
     package static let online = ServerOverviewCopy.online
     package static let installing = String(localized: "Installing update", comment: "Plex server card status while the server installs a new version")
     package static let cameBack = String(localized: "Back online", comment: "Plex server card status for a while after the server answers again")

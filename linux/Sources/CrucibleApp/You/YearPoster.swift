@@ -50,9 +50,9 @@ struct YearPosterContent {
     /// The poster's foot: only the Plex server, or with Everything chosen, the plays Trakt holds from everywhere else too.
     static func footer(for source: StatsSource) -> String {
         switch source {
-        case .plex: return String(localized: "Watched on my own Plex server")
+        case .plex: return String(localized: "Watched on my own server")
         case .everything:
-            return String(localized: "Watched on Plex and everywhere else, via Trakt",
+            return String(localized: "Watched on my own server and everywhere else, via Trakt",
                           comment: "Foot of the shared statistics poster when it counts the plays Trakt recorded outside Plex too")
         }
     }

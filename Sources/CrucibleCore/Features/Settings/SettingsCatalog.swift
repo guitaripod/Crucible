@@ -153,7 +153,7 @@ package enum SettingsCategory: String, CaseIterable, Sendable {
             case .tv: return String(localized: "Light or dark, and how big the tiles are.", comment: "Apple TV Settings: what the appearance category holds")
             case .linux: return String(localized: "Light or dark, layout and poster size.", comment: "Linux Settings: what the appearance category holds")
             }
-        case .connection: return String(localized: "How Crucible reaches your Plex server.")
+        case .connection: return String(localized: "How Crucible reaches your server.")
         case .privacy: return String(localized: "What is kept on this device, and how to clear it.")
         case .help: return String(localized: "Diagnostics, the source code and the version you are running.")
         }
@@ -533,7 +533,7 @@ package enum SettingsCatalog {
         TraktAccount.isLinked ? TraktCopy.privacyStatementConnected : privacyStatementLocal
     }
 
-    static let privacyStatementLocal = String(localized: "Crucible has no ads, no tracking and no third-party analytics. It talks to your Plex server and to plex.tv, and keeps your history, statistics and settings on this device.", comment: "Privacy statement in Settings")
+    static let privacyStatementLocal = String(localized: "Crucible has no ads, no tracking and no third-party analytics. It talks to your own servers and, if you sign in with Plex, to plex.tv, and keeps your history, statistics and settings on this device.", comment: "Privacy statement in Settings")
 
     /// Words that find a setting besides its title, comma separated so translators can add their own synonyms.
     static func keywords(for item: SettingsItem) -> String {

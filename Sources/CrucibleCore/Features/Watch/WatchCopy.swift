@@ -64,9 +64,9 @@ package enum WatchCopy {
     package static func failure(_ failure: WatchFailure) -> String {
         switch failure {
         case .emptyLibrary:
-            return String(localized: "There is nothing to choose from yet. Add films or series to your Plex library, then ask again.")
+            return String(localized: "There is nothing to choose from yet. Add films or series to your server, then ask again.")
         case .libraryUnreachable:
-            return String(localized: "Couldn't read your library because your Plex server isn't answering. Check that it is on, then try again.")
+            return String(localized: "Couldn't read your library because your server isn't answering. Check that it is on, then try again.")
         case .nothingFits(let note):
             return note.isEmpty ? String(localized: "Nothing in your library fits that. Try saying it another way.") : note
         case .brain(let error):

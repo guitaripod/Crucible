@@ -132,7 +132,7 @@ final class LibraryViewController: UIViewController, LibraryGridHosting {
         var config = UIContentUnavailableConfiguration.empty()
         config.image = UIImage(systemName: "rectangle.stack")
         config.text = String(localized: "No Libraries")
-        config.secondaryText = String(localized: "Add a movie or TV show library to your Plex server to browse it here.")
+        config.secondaryText = String(localized: "Add a movie or TV show library to your server to browse it here.")
         contentUnavailableConfiguration = config
     }
 

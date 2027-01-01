@@ -24,7 +24,7 @@ package struct StatsLibraryFilter: Equatable, Sendable {
             return Entry(
                 id: library.id,
                 title: library.title,
-                subtitle: library.hiddenOnPlex ? String(localized: "Hidden from Home in Plex") : nil,
+                subtitle: library.hiddenOnPlex ? String(localized: "Hidden from Home on the server") : nil,
                 symbol: library.symbol,
                 isIncluded: isOn,
                 isLocked: isOn && includedCount <= 1

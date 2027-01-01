@@ -62,7 +62,7 @@ final class TVLaunchViewController: UIViewController {
     /// sign out, not to retry.
     func showSignInExpired() {
         show(.error(
-            title: String(localized: "Your Plex sign-in expired"),
+            title: String(localized: "Your sign-in expired"),
             message: String(localized: "Sign in again to keep using Crucible, or sign out to remove this account from this Apple TV."),
             retryTitle: String(localized: "Sign In Again"),
             retry: { [weak self] in self?.onSignInAgain?() },

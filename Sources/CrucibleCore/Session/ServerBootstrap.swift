@@ -76,7 +76,7 @@ package enum ServerBootstrap {
               let uri = URL(string: uriString),
               let machineId = UserDefaults.standard.string(forKey: machineIdKey)
         else { return nil }
-        let name = UserDefaults.standard.string(forKey: serverNameKey) ?? String(localized: "Plex Server")
+        let name = UserDefaults.standard.string(forKey: serverNameKey) ?? String(localized: "Media Server")
         let candidates = UserDefaults.standard.stringArray(forKey: candidateURIsKey)?
             .compactMap(URL.init(string:)) ?? []
         let ordered = orderedRoutes(primary: uri, others: candidates)
@@ -201,7 +201,7 @@ package enum ServerBootstrap {
     /// Rewrites the pinned URI after a successful failover, keeping the full candidate list.
     static func repin(uri: URL) {
         guard var candidates = UserDefaults.standard.stringArray(forKey: candidateURIsKey)?.compactMap(URL.init(string:)) else {
-            saveServer(uri: uri, name: UserDefaults.standard.string(forKey: serverNameKey) ?? "Plex Server", machineIdentifier: UserDefaults.standard.string(forKey: machineIdKey) ?? "", sharedToken: KeychainHelper.load(key: sharedTokenKey))
+            saveServer(uri: uri, name: UserDefaults.standard.string(forKey: serverNameKey) ?? "Media Server", machineIdentifier: UserDefaults.standard.string(forKey: machineIdKey) ?? "", sharedToken: KeychainHelper.load(key: sharedTokenKey))
             return
         }
         UserDefaults.standard.set(uri.absoluteString, forKey: serverURIKey)

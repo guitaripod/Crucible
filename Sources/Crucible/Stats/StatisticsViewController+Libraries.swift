@@ -43,7 +43,7 @@ extension StatisticsViewController {
         }
         var children: [UIMenuElement] = [UIMenu(title: String(localized: "Include in Statistics"), options: .displayInline, children: toggles)]
         if filter.hasOverrides {
-            children.append(UIAction(title: String(localized: "Reset to Plex Defaults"), image: UIImage(systemName: "arrow.counterclockwise")) { _ in
+            children.append(UIAction(title: String(localized: "Reset to Server Defaults"), image: UIImage(systemName: "arrow.counterclockwise")) { _ in
                 filter.resetToPlexDefaults()
             })
         }

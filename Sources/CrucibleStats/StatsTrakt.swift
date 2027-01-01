@@ -18,7 +18,7 @@ package enum StatsSource: String, CaseIterable, Sendable {
 
     package var accessibilityLabel: String {
         switch self {
-        case .plex: return String(localized: "Plex history only", comment: "VoiceOver label of the Plex statistics source")
+        case .plex: return String(localized: "Your server's history only", comment: "VoiceOver label of the Plex statistics source")
         case .everything: return String(localized: "Everything you watched, from Trakt", comment: "VoiceOver label of the Everything statistics source")
         }
     }

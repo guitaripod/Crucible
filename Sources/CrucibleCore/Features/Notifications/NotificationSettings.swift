@@ -38,7 +38,7 @@ package enum NotificationKind: String, CaseIterable, Sendable {
         case .newEpisodes:
             return String(localized: "When a new episode of a show you are watching arrives on your server.")
         case .watchlistArrivals:
-            return String(localized: "When something on your Plex watchlist arrives on your server.")
+            return String(localized: "When something on your watchlist arrives on your server.")
         case .weeklyRecap:
             return String(localized: "Sunday evening: how much you watched this week, quietly, without a sound.")
         case .yearInReview:

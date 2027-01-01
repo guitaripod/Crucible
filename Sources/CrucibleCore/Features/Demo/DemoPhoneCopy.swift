@@ -4,7 +4,7 @@ import Foundation
 package enum DemoPhoneCopy {
     package static let startingStatus = String(localized: "Starting the demo…")
     package static let failureTitle = String(localized: "Couldn't start the demo")
-    package static let failureMessage = String(localized: "The demo library didn't start. Try again, or sign in with Plex to use your own library.")
+    package static let failureMessage = String(localized: "The demo library didn't start. Try again, or sign in to your server to use your own library.")
     package static let introReal = String(localized: "The app is the real thing: playback, downloads, search and Statistics work just as they do with your own server.")
     package static let thingsToTry = String(localized: "Things to try")
     package static let showMe = String(localized: "Show me")

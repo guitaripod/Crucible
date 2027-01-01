@@ -13,7 +13,7 @@ struct SettingsLibrariesTests {
         let rows = LibrariesSettings.rows(for: [movies, music], isIncluded: { $0 == 1 })
         #expect(rows.map(\.title) == ["Movies", "Music"])
         #expect(rows.map(\.symbol) == ["film", "music.note"])
-        #expect(rows.map(\.subtitle) == [nil, "Hidden from Home in Plex"])
+        #expect(rows.map(\.subtitle) == [nil, "Hidden from Home on the server"])
         #expect(rows.map(\.isIncluded) == [true, false])
     }
 
@@ -35,7 +35,7 @@ struct SettingsLibrariesTests {
     }
 
     @Test func copyMatchesTheIPhoneScreen() {
-        #expect(LibrariesSettings.resetTitle == "Reset to Plex Defaults")
+        #expect(LibrariesSettings.resetTitle == "Reset to Server Defaults")
         #expect(LibrariesSettings.loadingTitle == "Loading Libraries")
         #expect(LibrariesSettings.footerText.hasSuffix("At least one library stays on."))
     }

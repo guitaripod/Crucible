@@ -47,7 +47,7 @@ extension HomeViewController {
 
     func updateServerMenu() {
         let connection = ServerBootstrap.connection()
-        let name = connection?.serverName ?? String(localized: "Plex Server")
+        let name = connection?.serverName ?? String(localized: "Media Server")
         let route = connection.map { HomeServerRoute.classify($0.serverURI) }
         let status = UIAction(
             title: String(localized: "Connected to \(name)"),

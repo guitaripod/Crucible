@@ -96,9 +96,9 @@ package struct PictureTrouble: Sendable, Equatable {
 
     /// The whole explanation, the codec named when it is one known to fail: three short paragraphs, the last the fix.
     package var explanation: String {
-        [String(localized: "Crucible is playing a stream your Plex server converted, and the conversion has no picture in it: every frame arrives as one flat colour, usually green.", comment: "Playback alert body when the converted stream is a flat colour"),
+        [String(localized: "Crucible is playing a stream your server converted, and the conversion has no picture in it: every frame arrives as one flat colour, usually green.", comment: "Playback alert body when the converted stream is a flat colour"),
          codecNote,
-         String(localized: "In Plex, open Settings, Transcoder and turn off “Use hardware acceleration when available”, then play it again. Converting the file to H.264 also fixes it for good.", comment: "Playback alert body: the two fixes for a server whose hardware decoding paints a flat colour")]
+         String(localized: "Turn off hardware acceleration in your server's transcoding settings, then play it again. Converting the file to H.264 also fixes it for good.", comment: "Playback alert body: the two fixes for a server whose hardware decoding paints a flat colour")]
             .compactMap { $0 }
             .joined(separator: "\n\n")
     }

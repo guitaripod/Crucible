@@ -34,7 +34,7 @@ package enum DemoTourStep: String, CaseIterable, Sendable {
         case .search: return String(localized: "Results group by type, with a top result.")
         case .fightCard: return String(localized: "Fight night with every bout and its tale of the tape, from the free Crucible Server.", comment: "Demo tour step detail for the fight night's fight card")
         case .whatToWatch: return ProFeature.whatToWatch.summary
-        case .statistics: return String(localized: "Your viewing, drawn from your Plex history.")
+        case .statistics: return String(localized: "Your viewing, drawn from your watch history.")
         case .poster: return String(localized: "A poster of your year, ready to share.")
         case .download: return String(localized: "Save it to watch offline, with progress on the Lock Screen.")
         }
@@ -78,8 +78,8 @@ package enum DemoCopy {
     package static let introBody = String(localized: "Everything here is fictional: the titles, the artwork and the viewing history. All of Crucible is unlocked so you can try it.")
     package static let introStart = String(localized: "Start exploring")
     package static let bannerTitle = String(localized: "Demo library")
-    package static let connectTitle = String(localized: "Connect your Plex server")
-    package static let connectBody = String(localized: "Leave the demo and sign in with Plex to use Crucible with your own library.")
+    package static let connectTitle = String(localized: "Connect your own server")
+    package static let connectBody = String(localized: "Leave the demo and sign in to your server to use Crucible with your own library.")
     package static let tourTitle = String(localized: "Demo tour")
     package static let finaleTitle = String(localized: "Enjoying the demo?")
     package static let finaleBody = String(localized: "Connect your own server and everything is open for a week from your first play. After that, Crucible Pro keeps it playing on every device: by the month, by the year or once for good.")

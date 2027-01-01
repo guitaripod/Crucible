@@ -41,11 +41,11 @@ struct PlexAccountNameStoredTests {
     }
 
     @Test func fallsBackBeforeTheNameIsKnown() {
-        withStored(nil) { #expect(PlexAccountName.stored == "Plex User") }
+        withStored(nil) { #expect(PlexAccountName.stored == "My Account") }
     }
 
     @Test func blankNamesFallBack() {
-        withStored("  \n ") { #expect(PlexAccountName.stored == "Plex User") }
+        withStored("  \n ") { #expect(PlexAccountName.stored == "My Account") }
     }
 
     @Test func storedNameIsTrimmed() {

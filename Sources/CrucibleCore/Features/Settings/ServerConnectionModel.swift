@@ -177,7 +177,7 @@ package final class ServerConnectionModel {
             status = String(localized: "Checking connection…")
             tone = .neutral
         }
-        return Card(name: environment.connection()?.serverName ?? String(localized: "Plex Server"), subtitle: subtitle, status: status, tone: tone)
+        return Card(name: environment.connection()?.serverName ?? String(localized: "Media Server"), subtitle: subtitle, status: status, tone: tone)
     }
 
     package var routeRows: [RouteRow] {

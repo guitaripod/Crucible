@@ -2,7 +2,7 @@ import Foundation
 
 /// The rows and copy of the Libraries screen over `LibraryVisibility`. Switching a library goes
 /// through `LibraryVisibility.setIncluded` (it returns false for the last included library) and
-/// "Reset to Plex Defaults" through `LibraryVisibility.resetToPlexDefaults`; observe changes with
+/// "Reset to Server Defaults" through `LibraryVisibility.resetToPlexDefaults`; observe changes with
 /// `LibraryVisibility.addObserver`.
 package enum LibrariesSettings {
     package struct Row: Hashable, Sendable {
@@ -14,9 +14,9 @@ package enum LibrariesSettings {
         package let isLocked: Bool
     }
 
-    package static let footerText = String(localized: "Libraries Plex hides from Home start switched off. At least one library stays on.")
+    package static let footerText = String(localized: "Libraries your server hides from Home start switched off. At least one library stays on.")
     package static let homeFooterText = String(localized: "Choose which libraries Crucible brings up: on Home, in search, suggestions, rating reminders and notifications, and in your statistics. Every library keeps its tab.")
-    package static let resetTitle = String(localized: "Reset to Plex Defaults")
+    package static let resetTitle = String(localized: "Reset to Server Defaults")
     package static let loadingTitle = String(localized: "Loading Libraries")
 
     package static var libraryIDs: [Int] {
@@ -59,7 +59,7 @@ package enum LibrariesSettings {
                 id: library.id,
                 symbol: library.symbol,
                 title: library.title,
-                subtitle: library.hiddenOnPlex ? String(localized: "Hidden from Home in Plex") : nil,
+                subtitle: library.hiddenOnPlex ? String(localized: "Hidden from Home on the server") : nil,
                 isIncluded: included,
                 isLocked: included && includedCount <= 1
             )

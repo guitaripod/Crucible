@@ -40,7 +40,7 @@ final class SessionLifecycleTests: TVTestCase {
         XCTAssertTrue(app.buttons["Sign In Again"].waitForExistence(timeout: 90))
         XCTAssertTrue(app.buttons["Sign Out"].firstMatch.exists)
         XCTAssertFalse(app.buttons["Try Again"].exists, "an expired sign-in must not offer a retry loop")
-        XCTAssertTrue(app.staticTexts["Your Plex sign-in expired"].exists)
+        XCTAssertTrue(app.staticTexts["Your sign-in expired"].exists)
         TVTest.settle()
         TVTest.capture("01-sign-in-expired", in: self)
         XCTAssertTrue(TVTest.waitForFocus(app.buttons["Sign In Again"]))

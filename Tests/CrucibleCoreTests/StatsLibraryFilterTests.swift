@@ -12,7 +12,7 @@ struct StatsLibraryFilterTests {
         #expect(filter.entries.map(\.title) == ["Movies", "Shows", "Music"])
         #expect(filter.entries.map(\.isIncluded) == [true, true, false])
         #expect(filter.entries.map(\.symbol) == ["film", "tv", "music.note"])
-        #expect(filter.entries.map(\.subtitle) == [nil, nil, "Hidden from Home in Plex"])
+        #expect(filter.entries.map(\.subtitle) == [nil, nil, "Hidden from Home on the server"])
         #expect(filter.entries.map(\.isLocked) == [false, false, false])
     }
 

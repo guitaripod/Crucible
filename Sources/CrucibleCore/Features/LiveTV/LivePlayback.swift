@@ -84,8 +84,8 @@ package enum LivePlayback {
 
         package var errorDescription: String? {
             switch self {
-            case .noServer: return String(localized: "This channel plays through your Plex server, which isn’t connected.", comment: "Error when a tuner channel is chosen without a server")
-            case .tunerRefused: return String(localized: "Your Plex server couldn’t tune this channel.", comment: "Error when the Plex server failed to tune a live TV channel")
+            case .noServer: return String(localized: "This channel plays through your server, which isn’t connected.", comment: "Error when a tuner channel is chosen without a server")
+            case .tunerRefused: return String(localized: "Your server couldn’t tune this channel.", comment: "Error when the Plex server failed to tune a live TV channel")
             case .nothingOn: return String(localized: "There is nothing left in your library for this channel.", comment: "Error when a channel made from the viewer's library has no playable titles any more")
             case .tunerBusy: return String(localized: "Every tuner is busy recording or playing. Stop something else and try again.", comment: "Error when no tuner is free")
             }

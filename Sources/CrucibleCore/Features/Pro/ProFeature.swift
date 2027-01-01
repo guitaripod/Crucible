@@ -39,7 +39,7 @@ package enum ProFeature: String, CaseIterable, Sendable {
         case .whatToWatch: return String(localized: "Say what you feel like and get picks from your own library, with a reason for each.", comment: "Pro feature summary for What to Watch")
         case .previouslyOn: return String(localized: "A recap of your last episodes, written before you press play.", comment: "Pro feature summary for Previously On")
         case .unlimitedDownloads: return String(localized: "Download whole seasons, queue as many titles as you like and keep the next episodes ready.")
-        case .fullStatistics: return String(localized: "Every range, the library filter, patterns, binges and taste, built from your own Plex history and, with Trakt connected, everything you watch elsewhere.", comment: "Pro feature summary for Full Statistics")
+        case .fullStatistics: return String(localized: "Every range, the library filter, patterns, binges and taste, built from your own watch history and, with Trakt connected, everything you watch elsewhere.", comment: "Pro feature summary for Full Statistics")
         case .traktCommunity: return String(localized: "Every review and comment on a title with its replies, what people loved and didn't, who's watching right now, and the members behind them to follow.", comment: "Pro feature summary for Trakt Community")
         case .yearInReviewPoster: return String(localized: "Preview and share your year as a Story or Square poster.")
         case .topShelf: return String(localized: "Continue Watching and Up Next on the Apple TV Home screen.")

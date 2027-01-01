@@ -174,7 +174,7 @@ final class TVAppCoordinator: TVSessionActions {
         guard let presenter = topViewController else { return }
         let alert = UIAlertController(
             title: String(localized: "Sign Out?"),
-            message: String(localized: "This removes your Plex account from this Apple TV."),
+            message: String(localized: "This removes your account and your servers from this Apple TV."),
             preferredStyle: .alert
         )
         alert.addAction(UIAlertAction(title: String(localized: "Sign Out"), style: .destructive) { [weak self] _ in self?.signOut() })

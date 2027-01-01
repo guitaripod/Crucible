@@ -41,7 +41,7 @@ final class TailnetAccessSheetViewController: UIViewController {
         let title = label(String(localized: "Search Your Tailnet"), font: Theme.Font.title2, color: Theme.Color.label)
         title.accessibilityTraits = .header
         let intro = label(
-            String(localized: "Crucible can ask each online computer on your Tailscale network whether it's your Plex server. It needs read access to your device list."),
+            String(localized: "Crucible can ask each online computer on your Tailscale network whether it's your server. It needs read access to your device list."),
             font: Theme.Font.subheadline,
             color: Theme.Color.labelSecondary
         )

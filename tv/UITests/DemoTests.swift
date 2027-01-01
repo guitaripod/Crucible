@@ -524,7 +524,7 @@ final class DemoTests: TVTestCase {
         openTour(app)
         focusTourRow(app, "demo.connect")
         TVTest.remote.press(.select)
-        let alert = app.alerts["Connect your Plex server"]
+        let alert = app.alerts["Connect your own server"]
         XCTAssertTrue(alert.waitForExistence(timeout: 10))
         TVTest.settle()
         TVTest.capture("17-connect-confirmation", in: self)

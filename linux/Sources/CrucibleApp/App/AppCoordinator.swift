@@ -350,7 +350,7 @@ final class AppCoordinator: WindowDelegate {
 
     /// The expired-sign-in gate's Sign Out, which removes the account, asks first.
     private func confirmSignOut() {
-        AlertView.confirm(title: String(localized: "Sign Out?"), message: String(localized: "This removes your Plex account from this computer."),
+        AlertView.confirm(title: String(localized: "Sign Out?"), message: String(localized: "This removes your account and your servers from this computer."),
                           confirm: String(localized: "Sign Out"), in: window) { [weak self] in self?.signOut() }
     }
 

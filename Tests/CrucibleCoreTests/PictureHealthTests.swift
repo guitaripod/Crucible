@@ -80,10 +80,10 @@ struct PictureHealthTests {
         let trouble = PictureTrouble(videoCodec: "vc1", container: "asf")
         #expect(trouble.explanation.contains("This file is"))
         #expect(DetailFormat.videoCodecLabel("vc1") == "VC-1")
-        #expect(trouble.explanation.contains("In Plex, open Settings, Transcoder and turn off “Use hardware acceleration when available”, then play it again. Converting the file to H.264 also fixes it for good."))
+        #expect(trouble.explanation.contains("Turn off hardware acceleration in your server's transcoding settings, then play it again. Converting the file to H.264 also fixes it for good."))
         #expect(!trouble.title.isEmpty)
         #expect(trouble.logLine == "picture dead codec=vc1 container=asf")
         #expect(!PictureTrouble(videoCodec: "h264", container: "mp4").explanation.contains("This file is"))
-        #expect(PictureTrouble(videoCodec: nil, container: nil).explanation.contains("Crucible is playing a stream your Plex server converted, and the conversion has no picture in it: every frame arrives as one flat colour, usually green."))
+        #expect(PictureTrouble(videoCodec: nil, container: nil).explanation.contains("Crucible is playing a stream your server converted, and the conversion has no picture in it: every frame arrives as one flat colour, usually green."))
     }
 }

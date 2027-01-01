@@ -11,7 +11,7 @@ enum LibraryScreens {
         let grid = TitleGridScreen(api: api, title: String(localized: "Collections"), empty: .init(
             symbol: "rectangle.stack",
             title: String(localized: "No Collections"),
-            message: String(localized: "Collections you make in Plex appear here.")
+            message: String(localized: "Collections you make on your server appear here.")
         )) { try await CollectionsFeed.collections(inSection: sectionId, api: api) }
         grid.card = { collection in
             CardItem(id: collection.entryID, artwork: collection.posterPath.map { .path($0, .poster) }, title: collection.title,

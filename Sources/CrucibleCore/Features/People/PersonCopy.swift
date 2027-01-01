@@ -23,10 +23,10 @@ package enum PersonCopy {
         String(localized: "None of this person\u{2019}s titles are on your server.", comment: "Message of the empty list of a person's titles")
     }
     package static var noProfile: String {
-        String(localized: "Plex has no profile for this person yet.", comment: "Person page: shown when Plex knows nothing about the person")
+        String(localized: "There\u{2019}s no profile of this person yet.", comment: "Person page: shown when nothing is known about the person")
     }
     package static var profileUnavailable: String {
-        String(localized: "Plex\u{2019}s profile couldn\u{2019}t be loaded, so this page shows your server\u{2019}s titles.", comment: "Person page: shown when the Plex profile could not be read")
+        String(localized: "The profile couldn\u{2019}t be loaded, so this page shows your server\u{2019}s titles.", comment: "Person page: shown when the person's profile could not be read")
     }
     package static var signInForProfile: String {
         String(localized: "Sign in with Plex to see this person\u{2019}s biography and filmography.", comment: "Person page: shown when no Plex account can be asked for the profile")

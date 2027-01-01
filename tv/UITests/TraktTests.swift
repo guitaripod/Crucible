@@ -113,7 +113,7 @@ final class TraktTests: TVTestCase {
         )
         XCTAssertEqual(tile(app, "Shows"), everythingShows - 1, "a show partly watched elsewhere is one show in Everything")
         XCTAssertEqual(tile(app, "Movies"), everythingMovies - 2, "Everything adds the two films watched elsewhere")
-        XCTAssertEqual(source.value as? String, "Plex history only")
+        XCTAssertEqual(source.value as? String, "Your server's history only")
         TVTest.settle(1)
         TVTest.capture("07-statistics-plex", in: self)
     }
@@ -121,7 +121,7 @@ final class TraktTests: TVTestCase {
     /// Picks `option` from the source menu: Plex is its first item and Everything its second.
     private func choose(_ option: String, on source: XCUIElement, in app: XCUIApplication) {
         let shown = source.value as? String
-        guard shown != (option == "Plex" ? "Plex history only" : "Everything you watched, from Trakt") else { return }
+        guard shown != (option == "Plex" ? "Your server's history only" : "Everything you watched, from Trakt") else { return }
         TVTest.remote.press(.select)
         TVTest.settle(1)
         TVTest.capture("06-statistics-source-menu", in: self)

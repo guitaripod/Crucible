@@ -77,7 +77,7 @@ final class TVWelcomeViewController: TVOnboardingViewController {
                 self?.setEnteringDemo(false)
                 self?.presentAlert(
                     title: String(localized: "Couldn\u{2019}t Start the Demo"),
-                    message: String(localized: "The demo library could not start on this Apple TV. Try again, or sign in with Plex.")
+                    message: String(localized: "The demo library could not start on this Apple TV. Try again, or sign in to your own server.")
                 )
             }
         }

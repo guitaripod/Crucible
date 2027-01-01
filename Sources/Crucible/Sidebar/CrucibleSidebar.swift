@@ -177,7 +177,7 @@ extension CrucibleSidebar: MidgarSidebarDelegate {
         outline = SidebarOutline(state)
         askTheServer()
         let connection = ServerBootstrap.connection()
-        let server = [connection?.serverName ?? String(localized: "Plex Server"), connection.map { HomeServerRoute.classify($0.serverURI).title }]
+        let server = [connection?.serverName ?? String(localized: "Media Server"), connection.map { HomeServerRoute.classify($0.serverURI).title }]
             .compactMap { $0 }.joined(separator: " · ")
         return MidgarSidebarContent(
             header: MidgarSidebarHeader(

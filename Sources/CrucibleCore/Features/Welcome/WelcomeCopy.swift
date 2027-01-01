@@ -101,7 +101,7 @@ package enum WelcomeCopy {
         highlights.append(Highlight(
             symbol: "star.leadinghalf.filled",
             title: String(localized: "Rate and remember", comment: "Welcome highlight title: ratings and history"),
-            detail: String(localized: "Half-star ratings saved to Plex, your watch history and this week's statistics.", comment: "Welcome highlight detail: ratings and history")
+            detail: String(localized: "Half-star ratings saved to your server, your watch history and this week's statistics.", comment: "Welcome highlight detail: ratings and history")
         ))
         return highlights
     }

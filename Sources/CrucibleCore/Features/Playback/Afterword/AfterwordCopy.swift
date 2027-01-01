@@ -21,7 +21,7 @@ package enum AfterwordCopy {
     package static let atCredits = String(localized: "At the Credits", comment: "Menu in the player's rating and comments: whether a button offers them, they open by themselves or nothing happens when the credits start")
     package static let spoilers = String(localized: "Show Spoilers at the Credits", comment: "Switch in the player's rating and comments: uncovers spoilers about the title playing once its credits start")
     package static let unknownTitle = String(localized: "Trakt Doesn\u{2019}t Know This Title", comment: "Shown in the player in place of the comments when Trakt has no match for what is playing")
-    package static let unknownMessage = String(localized: "Your rating is still saved on your Plex server.", comment: "Under Trakt Doesn't Know This Title in the player")
+    package static let unknownMessage = String(localized: "Your rating is still saved on your server.", comment: "Under Trakt Doesn't Know This Title in the player")
 
     package static func name(of scope: Afterword.Scope) -> String {
         switch scope {

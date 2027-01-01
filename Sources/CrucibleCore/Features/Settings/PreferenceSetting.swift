@@ -143,7 +143,7 @@ package enum PreferenceSetting: CaseIterable, Sendable {
     package var explanation: String? {
         switch self {
         case .streamingQuality: return String(localized: "Original plays the file as it is whenever the device can. A lower quality asks the server to convert it to that bitrate.")
-        case .remoteQuality: return String(localized: "Used when the server is reached over the internet or Plex Relay, where upload speed is often the limit.")
+        case .remoteQuality: return String(localized: "Used when the server is reached over the internet, where upload speed is often the limit.")
         case .cellularQuality: return String(localized: "Used on mobile data, to keep a movie from using up your plan.")
         case .autoplayNextEpisode: return String(localized: "The next episode starts on its own when the credits roll.")
         case .upNextCountdown: return String(localized: "How long the Up Next card waits before the next episode starts.")
@@ -190,7 +190,7 @@ package enum PreferenceSetting: CaseIterable, Sendable {
         case .allowRelayConnection: return String(localized: "Plex Relay reaches a server no other way can, at a lower speed.")
         case .translateAutomatically: return TranslationCopy.automaticExplanation
         case .translationLanguage: return TranslationCopy.languageExplanation
-        case .usageCounts: return String(localized: "Anonymous counts of which parts of Crucible are used, and a short report when it crashes or freezes. Nothing about your library, what you watch or your Plex account, and nothing that identifies you.", comment: "Explanation of the Usage Counts switch in Settings")
+        case .usageCounts: return String(localized: "Anonymous counts of which parts of Crucible are used, and a short report when it crashes or freezes. Nothing about your library, what you watch or your accounts, and nothing that identifies you.", comment: "Explanation of the Usage Counts switch in Settings")
         }
     }
 

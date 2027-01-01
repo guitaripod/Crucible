@@ -267,7 +267,7 @@ final class StatisticsScreen: ScreenView {
             MenuView.Item(id: "library.\(entry.id)", title: entry.title, detail: entry.subtitle, symbol: Symbol(entry.symbol), isChecked: entry.isIncluded)
         }
         if filter.hasOverrides {
-            items.append(MenuView.Item(id: "reset", title: String(localized: "Reset to Plex Defaults"), symbol: "arrow.counterclockwise"))
+            items.append(MenuView.Item(id: "reset", title: String(localized: "Reset to Server Defaults"), symbol: "arrow.counterclockwise"))
         }
         let menu = MenuView(title: String(localized: "Include in Statistics"), items: items, anchor: controls.frameInWindow(of: Control.libraries) ?? controls.frameInWindow)
         menu.onSelect = { item in

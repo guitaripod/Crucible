@@ -374,7 +374,7 @@ final class LibraryScreen: ScreenView {
                              symbol: "line.3.horizontal.decrease.circle",
                              action: StateView.Action(title: String(localized: "Clear Filters")) { [weak self] in self?.model.clearFilters() }))
         case .empty:
-            showState(.empty(title: kind.emptyTitle, message: String(localized: "Add media to this library on your Plex server to see it here."),
+            showState(.empty(title: kind.emptyTitle, message: String(localized: "Add media to this library on your server to see it here."),
                              symbol: Symbol(kind.placeholderIcon),
                              action: StateView.Action(title: String(localized: "Check Again")) { [weak self] in self?.model.refreshAll() }))
         }

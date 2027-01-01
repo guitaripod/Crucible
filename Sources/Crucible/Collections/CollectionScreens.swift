@@ -11,7 +11,7 @@ enum CollectionScreens {
             empty: .init(
                 symbol: "rectangle.stack",
                 title: String(localized: "No Collections"),
-                text: String(localized: "Collections you make in Plex appear here.")
+                text: String(localized: "Collections you make on your server appear here.")
             )
         ) {
             try await CollectionsFeed.collections(inSection: sectionId, api: api)

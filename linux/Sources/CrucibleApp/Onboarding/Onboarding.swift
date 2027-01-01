@@ -171,7 +171,7 @@ final class WelcomeScreen: ScreenView {
                 self.setEnteringDemo(false)
                 guard let window = self.window else { return }
                 AlertView.notice(title: String(localized: "Couldn’t Start the Demo"),
-                                 message: String(localized: "The demo library didn't start. Try again, or sign in with Plex to use your own library."),
+                                 message: String(localized: "The demo library didn't start. Try again, or sign in to your server to use your own library."),
                                  in: window)
             }
         }

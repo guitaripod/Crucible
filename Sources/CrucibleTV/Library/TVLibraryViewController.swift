@@ -448,7 +448,7 @@ final class TVLibraryViewController: TVScreenViewController {
             case .empty:
                 show(state: .empty(
                     title: section.kind.emptyTitle,
-                    message: String(localized: "Add media to this library on your Plex server to see it here."),
+                    message: String(localized: "Add media to this library on your server to see it here."),
                     symbol: section.kind.placeholderIcon,
                     action: .init(title: String(localized: "Check Again")) { [weak self] in self?.model.refreshAll() }
                 ))

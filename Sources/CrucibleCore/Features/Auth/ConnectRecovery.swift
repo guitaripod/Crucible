@@ -91,7 +91,7 @@ package struct ConnectRecovery: Equatable, Sendable {
         case .replaceTailnetToken:
             return String(localized: "It expired or was revoked. Add a new one and Crucible searches your tailnet again.")
         case .notOnTailnet:
-            return String(localized: "Crucible asked the online computers on your tailnet and none of them answered as \(server). Check that Plex is running.")
+            return String(localized: "Crucible asked the online computers on your tailnet and none of them answered as \(server). Check that the server is running.")
         case .enterTailnetName:
             return String(localized: "\(server) isn't named like any machine on your tailnet. Add it by address.")
         }

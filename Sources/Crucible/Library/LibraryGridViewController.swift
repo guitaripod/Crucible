@@ -545,7 +545,7 @@ class LibraryGridViewController: UIViewController {
             var config = UIContentUnavailableConfiguration.empty()
             config.image = UIImage(systemName: kind.placeholderIcon)
             config.text = kind.emptyTitle
-            config.secondaryText = String(localized: "Add media to this library on your Plex server to see it here.")
+            config.secondaryText = String(localized: "Add media to this library on your server to see it here.")
             contentUnavailableConfiguration = config
         }
     }

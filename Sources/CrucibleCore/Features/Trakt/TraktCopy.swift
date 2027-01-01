@@ -17,7 +17,7 @@ package enum TraktCopy {
     /// Why connect Trakt: one history of everything watched, kept without lifting a finger.
     package static let pitch = IntegrationPitch(
         headline: String(localized: "Every show and film you watch, remembered", comment: "Headline of the Trakt pitch in Settings"),
-        story: String(localized: "Trakt keeps one history of everything you watch, on Plex and everywhere else. Crucible fills it in as you watch, so you always know where you are in a show, what you've seen and what's worth watching next.", comment: "Story under the Trakt pitch headline"),
+        story: String(localized: "Trakt keeps one history of everything you watch, on your server and everywhere else. Crucible fills it in as you watch, so you always know where you are in a show, what you've seen and what's worth watching next.", comment: "Story under the Trakt pitch headline"),
         benefits: [
             .init(
                 symbol: "checkmark.seal",
@@ -27,7 +27,7 @@ package enum TraktCopy {
             .init(
                 symbol: "square.stack.3d.up",
                 title: String(localized: "One history for everything", comment: "Trakt benefit title: one history"),
-                detail: String(localized: "What you watch on Plex sits beside what you log from other apps, streaming services and the cinema.", comment: "Trakt benefit detail: one history")
+                detail: String(localized: "What you watch on your server sits beside what you log from other apps, streaming services and the cinema.", comment: "Trakt benefit detail: one history")
             ),
             .init(
                 symbol: "star.leadinghalf.filled",
@@ -37,7 +37,7 @@ package enum TraktCopy {
             .init(
                 symbol: "chart.bar.xaxis",
                 title: String(localized: "Your stats, complete", comment: "Trakt benefit title: Everything in Statistics"),
-                detail: String(localized: "With Crucible Pro, Statistics counts everything Trakt knows you watched, not only Plex.", comment: "Trakt benefit detail: Everything in Statistics"),
+                detail: String(localized: "With Crucible Pro, Statistics counts everything Trakt knows you watched, not only what your server played.", comment: "Trakt benefit detail: Everything in Statistics"),
                 needsPro: true
             ),
         ]
@@ -149,5 +149,5 @@ package enum TraktCopy {
         String(localized: "\(count) waiting", comment: "Number of Trakt changes waiting to be sent")
     }
 
-    package static let privacyStatementConnected = String(localized: "Crucible has no ads, no tracking and no third-party analytics. It talks to your Plex server, to plex.tv, and to Trakt because you connected it. Your statistics and settings stay on this device.", comment: "Privacy statement in Settings while Trakt is connected")
+    package static let privacyStatementConnected = String(localized: "Crucible has no ads, no tracking and no third-party analytics. It talks to your own servers, to plex.tv if you sign in with Plex, and to Trakt because you connected it. Your statistics and settings stay on this device.", comment: "Privacy statement in Settings while Trakt is connected")
 }

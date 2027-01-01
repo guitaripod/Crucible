@@ -8,7 +8,7 @@ extension TVScreens {
             empty: .init(
                 symbol: "rectangle.stack",
                 title: String(localized: "No Collections"),
-                message: String(localized: "Collections you make in Plex appear here.")
+                message: String(localized: "Collections you make on your server appear here.")
             ),
             card: { collection in
                 TVCardItem(

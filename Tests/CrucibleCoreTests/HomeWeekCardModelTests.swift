@@ -75,7 +75,7 @@ struct HomeStateCopyTests {
     @Test func emptyCopyDependsOnLibraryFiltering() {
         let plain = HomeStateCopy.empty(librariesAreFiltered: false)
         #expect(plain.title == "Nothing Here Yet")
-        #expect(plain.message == "Add media to your Plex libraries to see it here.")
+        #expect(plain.message == "Add media to your server's libraries to see it here.")
         let filtered = HomeStateCopy.empty(librariesAreFiltered: true)
         #expect(filtered.title == "Nothing From These Libraries")
         #expect(filtered.message == "Home is limited to the libraries you chose in Settings.")

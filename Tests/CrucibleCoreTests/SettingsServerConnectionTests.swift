@@ -55,7 +55,7 @@ struct SettingsServerConnectionTests {
     @Test func withoutAConnectionTheRouteListIsTheLocalhostFallback() {
         let model = ServerConnectionModel(environment: Self.environment(connection: nil, probes: [:]))
         #expect(model.routes == [URL(string: "http://localhost:32400")!])
-        #expect(model.card.name == "Plex Server")
+        #expect(model.card.name == "Media Server")
         #expect(model.authToken == nil)
     }
 

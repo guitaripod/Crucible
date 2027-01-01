@@ -8,9 +8,9 @@ package enum ConnectionTone: Equatable, Sendable {
 }
 
 extension PlexAccountName {
-    package static let fallbackName = String(localized: "Plex User")
+    package static let fallbackName = String(localized: "My Account")
 
-    /// The Home profile watching now, else the display name `refresh(token:)` stored, or "Plex User" before it has run or when it
+    /// The Home profile watching now, else the display name `refresh(token:)` stored, or "My Account" before it has run or when it
     /// came back blank.
     package static var stored: String {
         if let profile = HomeProfiles.active { return profile.title }
@@ -38,7 +38,7 @@ package struct YouProfile: Equatable, Sendable {
     package let tone: ConnectionTone
 
     package static var currentServerName: String {
-        ServerBootstrap.connection()?.serverName ?? String(localized: "Plex Server")
+        ServerBootstrap.connection()?.serverName ?? String(localized: "Media Server")
     }
 
     package static func make(accountName: String, serverName: String = currentServerName, state: YouConnectionState) -> YouProfile {

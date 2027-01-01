@@ -19,7 +19,7 @@ package struct HomeStateCopy: Equatable, Sendable {
                 message: String(localized: "Home is limited to the libraries you chose in Settings.")
             )
         }
-        return HomeStateCopy(title: String(localized: "Nothing Here Yet"), message: String(localized: "Add media to your Plex libraries to see it here."))
+        return HomeStateCopy(title: String(localized: "Nothing Here Yet"), message: String(localized: "Add media to your server's libraries to see it here."))
     }
 
     package static func loadFailed(_ error: Error) -> HomeStateCopy {
