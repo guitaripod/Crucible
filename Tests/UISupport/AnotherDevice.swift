@@ -19,6 +19,9 @@ struct AnotherDevice: Sendable {
         let DeviceName: String?
         let SupportsRemoteControl: Bool
         let NowPlayingItem: Title?
+        let PlayState: State?
+
+        struct State: Decodable { let IsPaused: Bool? }
     }
 
     private let address: URL
@@ -110,6 +113,16 @@ struct AnotherDevice: Sendable {
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
             if let session = try await session(), matches(session.NowPlayingItem?.Name) { return true }
+            try await Task.sleep(for: .milliseconds(500))
+        }
+        return false
+    }
+
+    /// Waits until the player under test says that it is paused, or that it runs; returns whether it did.
+    func waits(untilPaused isPaused: Bool, timeout: TimeInterval = 20) async throws -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if let session = try await session(), session.NowPlayingItem != nil, session.PlayState?.IsPaused == isPaused { return true }
             try await Task.sleep(for: .milliseconds(500))
         }
         return false
