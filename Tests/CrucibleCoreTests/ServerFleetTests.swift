@@ -56,6 +56,18 @@ struct ServerFleetTests {
         return #"{"MediaContainer":{"size":\#(list.count),"Metadata":[\#(rows)]}}"#
     }
 
+    @Test func aGuestAnswersWhatItIsAskedAndIsNotAskedAboutEverything() async throws {
+        let server = StubServer(["/library/metadata/42": Self.titles([("42", 1)], date: "addedAt"), "/library/recentlyAdded": Self.titles([("42", 1)], date: "addedAt")])
+        let guest = ServerMember(seat: Self.second, kind: .plex, id: "m2", name: "Server 2", addresses: [URL(string: "http://s2:32400")!], isGuest: true)
+        let fleet = ServerFleet([.init(member: guest, server: server)], books: [:])
+        #expect(fleet.members.isEmpty && fleet.everyone.count == 1)
+        let (all, _) = try await fleet.answer(.recentlyAdded(), first: Self.first(Self.titles([("1", 2)], date: "addedAt")))
+        #expect(try Self.container(all).Metadata?.map(\.ratingKey) == ["1"])
+        #expect(await server.asked.isEmpty)
+        let (one, _) = try await fleet.answer(.metadata(ratingKey: "2~42"), first: Self.unasked)
+        #expect(try Self.container(one).Metadata?.map(\.ratingKey) == ["2~42"])
+    }
+
     @Test func aTitleOfAnotherServerIsAskedThereInItsOwnNamesAndComesBackWithItsSeat() async throws {
         let server = StubServer(["/library/metadata/42/children": """
         {"MediaContainer":{"size":1,"librarySectionID":3,"Metadata":[{"ratingKey":"43","key":"/library/metadata/43","parentRatingKey":"42","type":"episode","title":"Ebb",
@@ -259,6 +271,16 @@ struct ServerFleetTests {
         #expect(PlexHistoryEntry.ratingKey(fromKey: "/library/metadata/3052") == "3052")
         #expect(PlexHistoryEntry.ratingKey(fromKey: "/2~/library/metadata/3052/children") == "2~3052")
         #expect(PlexHistoryEntry.ratingKey(fromKey: "/library/sections/2") == nil)
+    }
+}
+
+@Suite("Seat change")
+struct SeatChangeTests {
+    @Test func theNamesOfTwoServersChangePlaces() {
+        let change = SeatChange(risen: ServerSeat(rawValue: 2), fallen: ServerSeat(rawValue: 4))
+        #expect(["42", "2~7", "3~9"].map(change.id) == ["4~42", "7", "3~9"])
+        #expect(["/library/metadata/42/thumb/1", "/2~/library/metadata/7/thumb/1", "/3~/a"].map(change.path)
+            == ["/4~/library/metadata/42/thumb/1", "/library/metadata/7/thumb/1", "/3~/a"])
     }
 }
 

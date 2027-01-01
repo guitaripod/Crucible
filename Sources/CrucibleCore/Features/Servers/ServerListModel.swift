@@ -18,6 +18,8 @@ package final class ServerListModel {
         package let tone: ConnectionTone
         /// The server the app opens with is changed with Switch Server, never taken away from under the others.
         package let canLeave: Bool
+        /// It is here only for a move (`ServerMember.isGuest`), and can be kept.
+        package let isGuest: Bool
     }
 
     package struct Environment: Sendable {
@@ -64,7 +66,7 @@ package final class ServerListModel {
         case .answering: .ok
         case .silent: .failure
         }
-        return Row(id: member.id, name: member.name, detail: "\(member.kind.name) · \(status)", tone: tone, canLeave: canLeave)
+        return Row(id: member.id, name: member.name, detail: [member.kind.name, member.isGuest ? ServerListCopy.guest : status].joined(separator: " · "), tone: tone, canLeave: canLeave, isGuest: member.isGuest)
     }
 
     /// Asks every server whether it is there.
@@ -89,6 +91,15 @@ package final class ServerListModel {
         asking?.cancel()
     }
 
+    /// A server that is here only for a move stands in Home with the others from now on.
+    package func keep(_ id: String) {
+        guard let member = environment.roster.members.first(where: { $0.id == id }) else { return }
+        environment.roster.keep(member.seat)
+        ServerFleet.disband()
+        onChange?()
+        onRoster?()
+    }
+
     /// Takes a server and everything of it out of the app. Nothing on the server changes.
     package func leave(_ id: String) {
         guard let member = environment.roster.members.first(where: { $0.id == id }) else { return }
@@ -106,6 +117,8 @@ package enum ServerListCopy {
     package static let addBody = String(localized: "Sign in to one more server. It stands beside the ones you have.", comment: "Under Add a Server")
     package static let remove = String(localized: "Remove Server", comment: "Takes a server out of the app")
     package static let removeBody = String(localized: "Its films and shows leave Crucible on this device. Nothing on the server changes, and you can add it again.", comment: "Question before a server is taken out of the app")
+    package static let keep = String(localized: "Show in Home", comment: "Button: a server that is here only to move house to or from joins the others")
+    static let guest = String(localized: "Only for Move House", comment: "State of a server that takes part in a move and is not shown in Home")
     static let asking = String(localized: "Checking connection…")
     static let answering = String(localized: "Connected")
     static let silent = String(localized: "Not answering", comment: "State of a server that does not answer now")

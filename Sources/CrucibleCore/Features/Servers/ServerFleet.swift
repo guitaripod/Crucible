@@ -62,7 +62,7 @@ package final class ServerFleet: Sendable {
         }
     }
 
-    package nonisolated static func member(at seat: ServerSeat) -> ServerMember? { current?.members.first { $0.seat == seat } }
+    package nonisolated static func member(at seat: ServerSeat) -> ServerMember? { current?.everyone.first { $0.seat == seat } }
 
     /// The software of the server that has `name`, a title, a library or a stream.
     package nonisolated static func kind(of name: String) -> ServerKind { member(at: ServerSeat.of(name))?.kind ?? .ofFirst }
@@ -96,7 +96,13 @@ package final class ServerFleet: Sendable {
         state = OSAllocatedUnfairLock(initialState: State(books: books))
     }
 
-    package var members: [ServerMember] { posts.map(\.member) }
+    /// The servers whose titles stand in the app with those of the first one.
+    package var members: [ServerMember] { residents.map(\.member) }
+
+    /// Those and the guests, which only a move asks anything.
+    var everyone: [ServerMember] { posts.map(\.member) }
+
+    private var residents: [Post] { posts.filter { !$0.member.isGuest } }
 
     /// The servers in `roster` beside `home`. A server whose proof is gone stays out until the viewer signs in to it again.
     static func muster(_ roster: ServerRoster = ServerRoster(), home: PlexConnection? = ServerBootstrap.connection()) -> ServerFleet? {
@@ -156,7 +162,7 @@ package final class ServerFleet: Sendable {
     /// What stands on the watchlists that the servers keep themselves: all but a Plex server, whose viewers have theirs at plex.tv.
     /// A server that does not answer has nothing on it.
     func watchlists() async -> [PlexMetadata] {
-        let keepers = (first.map { [(ServerSeat.first, $0)] } ?? []) + posts.filter { $0.member.kind != .plex }.map { ($0.member.seat, $0.server) }
+        let keepers = (first.map { [(ServerSeat.first, $0)] } ?? []) + residents.filter { $0.member.kind != .plex }.map { ($0.member.seat, $0.server) }
         return await withTaskGroup(of: (ServerSeat, [PlexMetadata]).self) { group in
             for (seat, server) in keepers {
                 group.addTask {
@@ -257,7 +263,7 @@ package final class ServerFleet: Sendable {
         _ gathering: ServerGathering, _ endpoint: PlexEndpoint, _ first: @escaping @Sendable (PlexEndpoint) async throws -> (Data, HTTPURLResponse)
     ) async throws -> (Data, HTTPURLResponse) {
         let asked = gathering.asked(endpoint)
-        let awake = posts.filter { !isResting($0.member.seat) }
+        let awake = residents.filter { !isResting($0.member.seat) }
         return try await withThrowingTaskGroup(of: Word.self) { group in
             group.addTask {
                 do { return .first(.success(try await first(asked))) } catch { return .first(.failure(error)) }

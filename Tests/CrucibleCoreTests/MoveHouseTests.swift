@@ -1,5 +1,8 @@
 @testable import CrucibleCore
 import Foundation
+#if canImport(os)
+import os
+#endif
 import Testing
 #if canImport(FoundationNetworking)
 import FoundationNetworking
@@ -167,9 +170,10 @@ struct MoveHouseModelTests {
         return MovePlan(from: try films(#","viewCount":1,"userRating":8"#), to: try films(""))
     }
 
-    private func model(carry: @escaping @Sendable (MovePlan) async throws -> Int = { _ in 0 }) -> MoveHouseModel {
+    private func model(carry: @escaping @Sendable (MovePlan) async throws -> Int = { _ in 0 }, homes: @escaping @Sendable () -> [Home] = { Self.homes }) -> MoveHouseModel {
         var environment = MoveHouseModel.Environment()
-        environment.homes = { Self.homes }
+        environment.homes = homes
+        environment.lead = { $0 == Self.homes[1] ? SeatChange(risen: $0.seat, fallen: .init(rawValue: 5)) : nil }
         environment.survey = { _, told in
             told(0.5)
             return try Self.plan()
@@ -192,7 +196,7 @@ struct MoveHouseModelTests {
             await taken.note(plan)
             return 1
         }
-        #expect(model.canMove && model.old == Self.homes[0] && model.new == Self.homes[1])
+        #expect(model.old == Self.homes[0] && model.new == Self.homes[1] && model.stage == .choosing)
         model.start()
         try await settle(model) { $0 == .ready }
         #expect(model.belongings.map(\.what) == [.watched, .stars] && model.belongings.map(\.count) == [2, 2])
@@ -214,6 +218,50 @@ struct MoveHouseModelTests {
     private actor Taken {
         private(set) var plans: [MovePlan] = []
         func note(_ plan: MovePlan) { plans.append(plan) }
+    }
+
+    @Test func aViewerWithOneServerSignsInToTheOtherOneFirst() async throws {
+        let known = OSAllocatedUnfairLock(initialState: Array(Self.homes.prefix(1)))
+        let model = model(homes: { known.withLock { $0 } })
+        model.start()
+        #expect(model.stage == .choosing && model.actions == [.signIn])
+        known.withLock { $0 = Array(Self.homes.prefix(2)) }
+        model.welcome()
+        #expect(model.old == Self.homes[0] && model.new == Self.homes[1] && model.actions.isEmpty)
+        try await settle(model) { $0 == .ready }
+        #expect(model.actions == [.move])
+        model.move()
+        #expect(model.actions == [.stop])
+        try await settle(model) { $0 == .done(refused: 0) }
+        #expect(model.actions == [.open] && model.open() != nil)
+        #expect(MoveHouseCopy.status(of: model).title == "Everything Is on Jellyfin")
+        #expect(MoveHouseCopy.title(of: .open, in: model) == "Open Crucible with Jellyfin")
+        known.withLock { $0 = Self.homes }
+        model.welcome()
+        #expect(model.new == Self.homes[2], "the server just signed in to is where the move goes")
+        model.turnAround()
+        #expect(model.old == Self.homes[2] && model.new == Self.homes[0])
+        try await settle(model) { $0 == .ready }
+        model.move()
+        try await settle(model) { $0 == .done(refused: 0) }
+        #expect(model.actions.isEmpty, "the app opens with that server already")
+    }
+
+    @Test func whatStaysBehindIsNamed() throws {
+        func house(_ rows: String, _ lists: [HouseList] = []) throws -> Household {
+            Household(titles: try JSONDecoder().decode([PlexMetadata].self, from: Data(rows.utf8)).compactMap { HouseTitle($0, in: "1") }, lists: lists)
+        }
+        let plan = MovePlan(
+            from: try house(#"[{"ratingKey":"1","type":"movie","title":"Ebb","year":2020,"viewCount":1},{"ratingKey":"2","type":"movie","title":"Dune (1984)","year":1984,"viewCount":1}]"#, [
+                HouseList(id: "9", kind: .playlist, name: "Rainy", titles: ["1", "2", "7"]), HouseList(id: "8", kind: .playlist, name: "New", titles: [], isSmart: true),
+            ]),
+            to: try house(#"[{"ratingKey":"a","type":"movie","title":"Dune","year":1985}]"#)
+        )
+        #expect(MoveHouseCopy.behind(plan, to: Self.homes[1]).map { "\($0.title): \($0.detail)" } == [
+            "Ebb (2020): Not on Jellyfin", "Rainy: 2 titles in it are not on Jellyfin", "New: It fills itself by a rule",
+        ])
+        #expect(MoveHouseCopy.guesses(plan).map { "\($0.title): \($0.detail)" } == ["Dune (1984): Dune (1985)"])
+        #expect(MoveHouseCopy.ownerNote(plan, to: Self.homes[1]) == nil)
     }
 
     @Test func theTwoEndsAreNeverTheSameServer() async throws {

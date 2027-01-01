@@ -25,7 +25,7 @@ package enum ServerKind: String, Codable, Sendable, CaseIterable {
     package static var ofFirst: ServerKind { ServerBootstrap.kind }
 
     /// Whether any of the viewer's servers can be reached through a relay, which only Plex runs.
-    package static var anyHasRelay: Bool { ofFirst == .plex || ServerRoster().members.contains { $0.kind == .plex } }
+    package static var anyHasRelay: Bool { ofFirst == .plex || ServerRoster().members.contains { $0.kind == .plex && !$0.isGuest } }
 
     /// Where a server says who it is to anyone who asks.
     var greetingPath: String { self == .plex ? "identity" : "System/Info/Public" }

@@ -253,6 +253,20 @@ struct ServerListTests {
         #expect(list.rows[1].detail.hasPrefix("Jellyfin"))
     }
 
+    @Test func aGuestIsListedAsOneUntilItIsKept() {
+        roster.join(kind: .emby, id: "shed", name: "Shed", addresses: [URL(string: "http://c:8096")!], userID: "u", token: "t", asGuest: true)
+        let list = model(answering: [])
+        #expect(list.rows.map(\.isGuest) == [false, true] && list.rows[1].detail == "Emby · Only for Move House")
+        roster.join(kind: .emby, id: "shed", name: "Shed", addresses: [URL(string: "http://c:8096")!], userID: "u", token: "t2", asGuest: true)
+        var changed = 0
+        list.onRoster = { changed += 1 }
+        list.keep("shed")
+        #expect(list.rows.map(\.isGuest) == [false, false] && changed == 1)
+        roster.join(kind: .emby, id: "shed", name: "Shed", addresses: [URL(string: "http://c:8096")!], userID: "u", token: "t3", asGuest: true)
+        #expect(roster.members.map(\.isGuest) == [false], "a server that stays is never made a guest again")
+        roster.clear()
+    }
+
     @Test func aServerThatLeavesIsGoneWithItsProof() throws {
         let member = try #require(roster.join(kind: .plex, id: "attic", name: "Attic", addresses: [URL(string: "http://b:32400")!], userID: nil, token: "t"))
         let list = model(answering: [])

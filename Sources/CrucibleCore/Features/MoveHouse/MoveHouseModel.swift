@@ -11,6 +11,8 @@ import MidgarCore
 @MainActor
 package final class MoveHouseModel {
     package enum Stage: Equatable {
+        /// The server to move to is not known yet.
+        case choosing
         /// Both servers are being read, this far.
         case reading(Double)
         case ready
@@ -20,8 +22,21 @@ package final class MoveHouseModel {
         case failed(MoveHouseError)
     }
 
+    /// What the viewer can do now, the likeliest first.
+    package enum Action: String, Identifiable, Sendable {
+        /// Signs in to the server to move to (`ServerPurpose.moving`), after which the screen calls `welcome`.
+        case signIn
+        case move, stop, again
+        /// The app opens with the new server from now on. The screen connects anew afterwards.
+        case open
+
+        package var id: String { rawValue }
+    }
+
     package struct Environment: Sendable {
         package var homes: @Sendable () -> [Home] = { Home.all }
+        /// Makes a server the one the app opens with.
+        package var lead: @Sendable (Home) -> SeatChange? = { ServerRoster().lead($0.seat) }
         var survey: @Sendable (_ move: HouseMove, _ told: @escaping @Sendable (Double) -> Void) async throws -> MovePlan = { try await $0.survey(told: $1) }
         var carry: @Sendable (_ move: HouseMove, _ plan: MovePlan, _ told: @escaping @Sendable (Double) -> Void) async throws -> Int = { try await $0.carry(out: $1, told: $2) }
 
@@ -32,10 +47,10 @@ package final class MoveHouseModel {
     /// The app stays awake, or asks to go on in the background, while this is true.
     package var onMoving: ((Bool) -> Void)?
 
-    package let homes: [Home]
+    package private(set) var homes: [Home]
     package private(set) var old: Home?
     package private(set) var new: Home?
-    package private(set) var stage = Stage.reading(0)
+    package private(set) var stage = Stage.choosing
     /// Everything there is to take along, whatever is chosen of it.
     package private(set) var plan: MovePlan?
     private var left: Set<Belonging> = []
@@ -56,9 +71,6 @@ package final class MoveHouseModel {
         work?.cancel()
     }
 
-    /// Whether there are two servers to move between.
-    package var canMove: Bool { old != nil && new != nil }
-
     /// What the plan has something of, in the order it is shown.
     package var belongings: [(what: Belonging, count: Int, isTaken: Bool)] {
         guard let plan else { return [] }
@@ -71,12 +83,45 @@ package final class MoveHouseModel {
     /// Whether pressing Move would do anything.
     package var isReady: Bool { stage == .ready && chosen?.isEmpty == false }
 
+    package var actions: [Action] {
+        switch stage {
+        case .choosing: [.signIn]
+        case .reading: []
+        case .ready: plan?.isEmpty == false ? [.move] : opening
+        case .moving: [.stop]
+        case .done(let refused): opening + (refused > 0 ? [.again] : [])
+        case .failed: [.again]
+        }
+    }
+
+    /// Crucible opens with the first of the homes already.
+    private var opening: [Action] { new == homes.first ? [] : [.open] }
+
     private var chosen: MovePlan? { plan?.taking(Set(Belonging.allCases).subtracting(left)) }
 
     package func setTaken(_ isTaken: Bool, _ what: Belonging) {
         if isTaken { left.remove(what) } else { left.insert(what) }
         onChange?()
     }
+
+    /// The viewer signed in to a server, which is where the move goes.
+    package func welcome() {
+        let known = Set(homes.map(\.id))
+        homes = environment.homes()
+        new = homes.first { !known.contains($0.id) } ?? new ?? homes.first { $0 != old }
+        start()
+    }
+
+    /// The move goes the other way.
+    package func turnAround() {
+        guard new != nil, !isMoving else { return }
+        swap(&old, &new)
+        start()
+    }
+
+    /// Crucible opens with the new server from now on, and the one it opened with takes its place among the others. What the device
+    /// keeps by the names of titles is renamed by the answer.
+    package func open() -> SeatChange? { new.flatMap(environment.lead) }
 
     /// Chooses an end of the move. The server at the other end changes places with it when it is the same one.
     package func choose(old home: Home) {
@@ -95,7 +140,11 @@ package final class MoveHouseModel {
 
     /// Reads both servers. Nothing is written before `move`.
     package func start() {
-        guard let old, let new else { return }
+        guard let old, let new else {
+            stage = .choosing
+            onChange?()
+            return
+        }
         plan = nil
         let move = HouseMove(old: old, new: new, api: api)
         run(.reading(0), told: Stage.reading) { [environment] told in

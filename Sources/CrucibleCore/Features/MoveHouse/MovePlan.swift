@@ -79,6 +79,8 @@ package struct MovePlan: Sendable {
     package private(set) var guesses: [Guess] = []
     /// How many titles the viewer did something with that are on both servers.
     package private(set) var shared = 0
+    /// Whether collections were not looked at, since only the new server's owner can make some there.
+    package internal(set) var leavesCollections = false
 
     package var isEmpty: Bool { size == 0 }
     /// How many steps there are, for a bar that fills.

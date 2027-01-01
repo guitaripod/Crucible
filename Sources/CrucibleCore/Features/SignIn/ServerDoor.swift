@@ -154,9 +154,9 @@ package struct ServerPass: Sendable, Equatable {
 
     /// Seats the server beside the ones already here. The server the app opens with only takes the new proof.
     @discardableResult
-    package func join(_ roster: ServerRoster = ServerRoster()) -> Bool {
+    package func join(_ roster: ServerRoster = ServerRoster(), asGuest: Bool = false) -> Bool {
         defer { ServerFleet.disband() }
         if let first = ServerBootstrap.connection(), first.kind != .plex, first.machineIdentifier == server.id { return becomeFirst() != nil }
-        return roster.join(kind: server.kind, id: server.id, name: name, addresses: [address], userID: account.id, token: token) != nil
+        return roster.join(kind: server.kind, id: server.id, name: name, addresses: [address], userID: account.id, userName: account.name, token: token, asGuest: asGuest) != nil
     }
 }

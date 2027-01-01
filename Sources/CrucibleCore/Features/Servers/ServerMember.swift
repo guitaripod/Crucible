@@ -11,14 +11,27 @@ package struct ServerMember: Codable, Hashable, Identifiable, Sendable {
     package var addresses: [URL]
     /// The viewer's account on the server, where the server has accounts of its own.
     package var userID: String?
+    package var userName: String?
+    private var visiting: Bool?
 
-    package init(seat: ServerSeat, kind: ServerKind, id: String, name: String, addresses: [URL], userID: String? = nil) {
+    /// Whether the server is here only for a move: it answers what it alone is asked, and nothing of it stands in Home, in the
+    /// libraries or in a search.
+    package var isGuest: Bool {
+        get { visiting == true }
+        set { visiting = newValue ? true : nil }
+    }
+
+    package init(
+        seat: ServerSeat, kind: ServerKind, id: String, name: String, addresses: [URL], userID: String? = nil, userName: String? = nil, isGuest: Bool = false
+    ) {
         self.seat = seat
         self.kind = kind
         self.id = id
         self.name = name
         self.addresses = addresses
         self.userID = userID
+        self.userName = userName
+        self.isGuest = isGuest
     }
 
     /// The likeliest other address where this very server answers, for when the one in use went silent.
@@ -64,14 +77,18 @@ package struct ServerRoster: Sendable {
     package func token(of member: ServerMember) -> String? { KeychainHelper.load(key: Self.tokenKey(member.seat)) }
 
     /// Seats a server. One already here keeps its seat and takes the new name, ways and proof; a new one gets a seat nobody had, so
-    /// nothing kept of a server that left is ever taken for its own. Nil when every seat was given.
+    /// nothing kept of a server that left is ever taken for its own. Nil when every seat was given. A guest that joins for good is none
+    /// any more, and a server that is here for good never becomes one.
     @discardableResult
-    package func join(kind: ServerKind, id: String, name: String, addresses: [URL], userID: String?, token: String) -> ServerMember? {
+    package func join(
+        kind: ServerKind, id: String, name: String, addresses: [URL], userID: String?, userName: String? = nil, token: String, asGuest: Bool = false
+    ) -> ServerMember? {
         var saved = saved
         let known = saved.members.firstIndex { $0.kind == kind && $0.id == id }
         let seat = known.map { saved.members[$0].seat } ?? ServerSeat(rawValue: saved.lastSeat.rawValue + 1)
         guard seat <= .last, !addresses.isEmpty else { return nil }
-        let member = ServerMember(seat: seat, kind: kind, id: id, name: name, addresses: addresses, userID: userID)
+        let isGuest = asGuest && known.map { saved.members[$0].isGuest } ?? true
+        let member = ServerMember(seat: seat, kind: kind, id: id, name: name, addresses: addresses, userID: userID, userName: userName, isGuest: isGuest)
         if let known { saved.members[known] = member } else { saved.members.append(member) }
         saved.lastSeat = max(saved.lastSeat, seat)
         KeychainHelper.save(key: Self.tokenKey(seat), value: token)
@@ -84,6 +101,14 @@ package struct ServerRoster: Sendable {
         var saved = saved
         guard let place = saved.members.firstIndex(where: { $0.seat == seat }), saved.members[place].addresses.first != address else { return }
         saved.members[place].addresses = ServerBootstrap.orderedRoutes(primary: address, others: saved.members[place].addresses)
+        save(saved)
+    }
+
+    /// A guest stays for good.
+    package func keep(_ seat: ServerSeat) {
+        var saved = saved
+        guard let place = saved.members.firstIndex(where: { $0.seat == seat }) else { return }
+        saved.members[place].isGuest = false
         save(saved)
     }
 

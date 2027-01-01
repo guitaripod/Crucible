@@ -33,7 +33,7 @@ struct HouseMove: Sendable {
 
     /// Reads both servers at the same time. `told` hears how far it is, from 0 to 1, once that is known.
     func survey(told: @escaping @Sendable (Double) -> Void) async throws -> MovePlan {
-        let withCollections = await ServerOwnership.isOwner(machineIdentifier: new.id)
+        let withCollections = await ServerOwnership.learn(new.id, api: api)
         let counts = OSAllocatedUnfairLock(initialState: [ServerSeat: (read: Int, all: Int)]())
         @Sendable func read(_ home: Home) async throws -> Household {
             try await HouseReader(api: api, seat: home.seat).household(withCollections: withCollections) { read, all in
@@ -46,7 +46,9 @@ struct HouseMove: Sendable {
         }
         async let there = read(old)
         async let here = read(new)
-        return MovePlan(from: try await there, to: try await here, isPlex: new.kind == .plex)
+        var plan = MovePlan(from: try await there, to: try await here, isPlex: new.kind == .plex)
+        plan.leavesCollections = !withCollections
+        return plan
     }
 
     /// Writes what `plan` says. `told` hears how far it is, from 0 to 1. Returns how many steps the new server refused.

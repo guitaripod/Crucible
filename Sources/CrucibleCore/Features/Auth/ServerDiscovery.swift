@@ -67,17 +67,19 @@ package enum ServerPurpose: Sendable {
     case first
     /// The server stands beside the ones already here.
     case beside
+    /// The server takes part in a move and in nothing else.
+    case moving
 
     /// Finds the servers of a Plex account for this purpose.
     package func discovery(token: String) -> ServerDiscovery {
         var environment = ServerDiscoveryEnvironment.live
-        guard self == .beside else { return ServerDiscovery(token: token, environment: environment) }
+        guard self != .first else { return ServerDiscovery(token: token, environment: environment) }
         let here = Set([ServerBootstrap.savedMachineIdentifier].compactMap(\.self) + ServerRoster().members.map(\.id))
         environment.resources = { [resources = environment.resources] in try await resources($0).filter { !here.contains($0.clientIdentifier) } }
         environment.localServers = { [localServers = environment.localServers] in await localServers().filter { !here.contains($0.id) } }
         environment.save = { uri, name, id, candidates, sharedToken in
             let addresses = ServerBootstrap.orderedRoutes(primary: uri, others: candidates)
-            ServerRoster().join(kind: .plex, id: id, name: name, addresses: addresses, userID: nil, token: sharedToken ?? token)
+            ServerRoster().join(kind: .plex, id: id, name: name, addresses: addresses, userID: nil, token: sharedToken ?? token, asGuest: self == .moving)
             ServerFleet.disband()
             return ServerBootstrap.connection()
         }
@@ -92,8 +94,8 @@ package enum ServerPurpose: Sendable {
 
     /// Lets in the server the viewer signed in to.
     package func admit(_ pass: ServerPass) -> PlexConnection? {
-        guard self == .beside else { return pass.becomeFirst() }
-        return pass.join() ? ServerBootstrap.connection() : nil
+        guard self != .first else { return pass.becomeFirst() }
+        return pass.join(asGuest: self == .moving) ? ServerBootstrap.connection() : nil
     }
 }
 

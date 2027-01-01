@@ -117,6 +117,32 @@ extension SavedSessionSuites {
             #expect(Preferences.recentSearches.isEmpty)
         }
 
+        @Test func aServerBesideTheFirstBecomesItAndTheFirstTakesItsPlace() throws {
+            defer { cleanUp() }
+            let (den, attic) = (URL(string: "http://10.0.0.2:32400")!, URL(string: "http://10.0.0.3:8096")!)
+            ServerBootstrap.saveToken("account-token")
+            ServerBootstrap.saveServer(uri: den, name: "Den", machineIdentifier: "den")
+            let roster = ServerRoster()
+            let guest = try #require(roster.join(kind: .jellyfin, id: "attic", name: "Attic", addresses: [attic], userID: "u1", userName: "Noor", token: "attic-token", asGuest: true))
+
+            let change = try #require(roster.lead(guest.seat))
+            let first = try #require(ServerBootstrap.connection())
+            #expect(first.kind == .jellyfin && first.machineIdentifier == "attic" && first.authToken == "attic-token" && first.userID == "u1")
+            #expect(PlexAccountName.stored == "Noor")
+            let old = try #require(roster.members.first)
+            #expect(roster.members.count == 1 && old.id == "den" && old.kind == .plex && old.isGuest)
+            #expect(roster.token(of: old) == "account-token")
+            #expect(change.id(guest.seat.marked(id: "7")) == "7")
+            #expect(change.id("42") == old.seat.marked(id: "42"))
+
+            #expect(roster.lead(old.seat) != nil)
+            let again = try #require(ServerBootstrap.connection())
+            #expect(again.kind == .plex && again.authToken == "account-token" && again.plexTVToken == "account-token" && again.serverURI == den)
+            #expect(roster.members.map(\.id) == ["attic"] && roster.members.first?.userName == "Noor")
+            #expect(roster.lead(ServerSeat(rawValue: 90)) == nil)
+            ServerBootstrap.clear()
+        }
+
         @Test func aSharedServersTokenGoesToTheServerAndNeverToPlexTv() {
             defer { cleanUp() }
             let shared = URL(string: "http://10.0.0.4:32400")!
