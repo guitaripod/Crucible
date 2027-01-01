@@ -24,6 +24,10 @@ final class MultiSelectController {
         self.host = host
         collectionView.allowsMultipleSelectionDuringEditing = true
         configureBarButton(editing: false)
+        host.registerForTraitChanges([UITraitHorizontalSizeClass.self]) { [weak self] (_: UIViewController, _: UITraitCollection) in
+            guard let self else { return }
+            self.configureBarButton(editing: self.isEditing)
+        }
     }
 
     var selectedCount: Int { collectionView?.indexPathsForSelectedItems?.count ?? 0 }
@@ -57,8 +61,11 @@ final class MultiSelectController {
         updateToolbar()
     }
 
+    /// Select is a symbol in a wide window, whose tabs share the bar and leave too little room for the word beside other buttons.
     private func configureBarButton(editing: Bool) {
-        barButton.primaryAction = UIAction(title: editing ? String(localized: "Done") : String(localized: "Select")) { [weak self] _ in
+        let isWide = host?.traitCollection.horizontalSizeClass == .regular
+        let image = isWide && !editing ? UIImage(systemName: "checkmark.circle") : nil
+        barButton.primaryAction = UIAction(title: editing ? String(localized: "Done") : String(localized: "Select"), image: image) { [weak self] _ in
             self?.setEditing(!editing)
         }
     }

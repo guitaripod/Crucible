@@ -14,6 +14,11 @@ final class LiveTVViewController: UIViewController, UICollectionViewDelegate {
     private lazy var collectionView = UICollectionView(frame: .zero, collectionViewLayout: layout)
     private var dataSource: UICollectionViewDiffableDataSource<String, String>!
     private let info = LiveProgramStrip()
+    private let filterButton = UIButton()
+    private let head = UIStackView()
+    private lazy var actionsItem = UIBarButtonItem(title: LiveTVCopy.title, image: UIImage(systemName: "ellipsis.circle"), menu: actionsMenu())
+    private lazy var filterItem = UIBarButtonItem(
+        title: LiveTVCopy.filter, image: UIImage(systemName: "line.3.horizontal.decrease.circle"), menu: filterMenu())
     private let state = LiveStateView()
     private var programByItem: [String: LiveProgram] = [:]
     private var channelByItem: [String: LiveChannel] = [:]
@@ -46,12 +51,9 @@ final class LiveTVViewController: UIViewController, UICollectionViewDelegate {
         view.backgroundColor = Theme.Color.canvas
         navigationItem.largeTitleDisplayMode = .never
         navigationItem.titleView = titleView()
-        navigationItem.rightBarButtonItems = [
-            UIBarButtonItem(title: LiveTVCopy.title, image: UIImage(systemName: "ellipsis.circle"), menu: actionsMenu()),
-            UIBarButtonItem(title: LiveTVCopy.filter, image: UIImage(systemName: "line.3.horizontal.decrease.circle"), menu: filterMenu()),
-        ]
-        navigationItem.rightBarButtonItems?.first?.accessibilityIdentifier = "livetv.actions"
-        navigationItem.rightBarButtonItems?.last?.accessibilityIdentifier = "livetv.filter"
+        actionsItem.accessibilityIdentifier = "livetv.actions"
+        filterItem.accessibilityIdentifier = "livetv.filter"
+        configureFilterButton()
         installSearch()
 
         collectionView.backgroundColor = Theme.Color.canvas
@@ -59,7 +61,12 @@ final class LiveTVViewController: UIViewController, UICollectionViewDelegate {
         collectionView.isDirectionalLockEnabled = true
         collectionView.showsHorizontalScrollIndicator = false
         collectionView.accessibilityIdentifier = "livetv.guide"
-        let stack = UIStackView(arrangedSubviews: [info, collectionView])
+        head.addArrangedSubview(info)
+        head.addArrangedSubview(filterButton)
+        head.alignment = .center
+        head.isLayoutMarginsRelativeArrangement = true
+        head.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 0, leading: 0, bottom: 0, trailing: Theme.Space.m)
+        let stack = UIStackView(arrangedSubviews: [head, collectionView])
         stack.axis = .vertical
         stack.spacing = Theme.Space.xs
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -84,10 +91,10 @@ final class LiveTVViewController: UIViewController, UICollectionViewDelegate {
         observers.append(NotificationCenter.default.addObserver(forName: .liveRecordingsChanged, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.loadScheduled() }
         })
-        registerForTraitChanges([UITraitVerticalSizeClass.self]) { (controller: LiveTVViewController, _: UITraitCollection) in
-            controller.info.isHidden = controller.traitCollection.verticalSizeClass == .compact
+        registerForTraitChanges([UITraitVerticalSizeClass.self, UITraitHorizontalSizeClass.self]) { (controller: LiveTVViewController, _: UITraitCollection) in
+            controller.arrangeHead()
         }
-        info.isHidden = traitCollection.verticalSizeClass == .compact
+        arrangeHead()
         guide.load()
     }
 
@@ -107,6 +114,44 @@ final class LiveTVViewController: UIViewController, UICollectionViewDelegate {
         super.viewDidDisappear(animated)
         clock?.cancel()
         clock = nil
+    }
+
+    /// The selected airing over the guide where there is height for it. A wide window has the filter beside it, by name: its tabs share
+    /// the navigation bar, and a third button there ends up in the system's overflow menu.
+    private func arrangeHead() {
+        let isShort = traitCollection.verticalSizeClass == .compact
+        let isWide = traitCollection.horizontalSizeClass == .regular && !isShort
+        head.isHidden = isShort
+        filterButton.isHidden = !isWide
+        navigationItem.rightBarButtonItems = isWide ? [actionsItem] : [actionsItem, filterItem]
+    }
+
+    private func configureFilterButton() {
+        var configuration = UIButton.Configuration.bordered()
+        configuration.cornerStyle = .capsule
+        configuration.buttonSize = .medium
+        configuration.baseForegroundColor = Theme.Color.label
+        configuration.baseBackgroundColor = Theme.Color.surface
+        configuration.image = UIImage(systemName: "line.3.horizontal.decrease")
+        configuration.imagePadding = Theme.Space.xs
+        configuration.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(textStyle: .subheadline)
+        configuration.titleLineBreakMode = .byTruncatingTail
+        filterButton.configuration = configuration
+        filterButton.menu = filterMenu()
+        filterButton.showsMenuAsPrimaryAction = true
+        filterButton.isPointerInteractionEnabled = true
+        filterButton.accessibilityIdentifier = "livetv.filter"
+        filterButton.setContentHuggingPriority(.required, for: .horizontal)
+        filterButton.setContentCompressionResistancePriority(.required, for: .horizontal)
+        nameFilter()
+    }
+
+    private func nameFilter() {
+        let name = guide.title(of: guide.filter)
+        guard filterButton.configuration?.title != name else { return }
+        filterButton.configuration?.title = name
+        filterButton.accessibilityLabel = LiveTVCopy.filter
+        filterButton.accessibilityValue = name
     }
 
     // MARK: Search
@@ -271,6 +316,7 @@ final class LiveTVViewController: UIViewController, UICollectionViewDelegate {
     }
 
     private func render() {
+        nameFilter()
         switch guide.state {
         case .loading:
             state.show(.loading)

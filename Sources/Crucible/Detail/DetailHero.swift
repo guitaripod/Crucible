@@ -375,11 +375,19 @@ final class DetailNavigationChrome {
         }
         titleLabel.alpha = titleDocked ? 1 : 0
         playButton.alpha = isPlayAvailable ? clamped : 0
+        giveBackRoom(unless: playButton.alpha > 0)
         let interactive = clamped > 0.6 && isPlayAvailable
         playButton.isUserInteractionEnabled = interactive
         playButton.accessibilityElementsHidden = !interactive
         titleLabel.accessibilityElementsHidden = clamped < 0.6
         applyAppearance(collapsed: clamped > 0.6)
+    }
+
+    /// Takes the play button out of an iPad's bar until it shows: the tabs share that bar, and room kept for a button nobody sees
+    /// sends the ones beside it to the system's overflow menu.
+    private func giveBackRoom(unless isShowing: Bool) {
+        guard playButton.traitCollection.userInterfaceIdiom == .pad, playItem.isHidden == isShowing else { return }
+        playItem.isHidden = !isShowing
     }
 
     /// Before iOS 26 the bar draws its own material; keep it transparent over the artwork and only

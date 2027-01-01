@@ -133,7 +133,7 @@ final class LiveTVTests: XCTestCase {
         XCTAssertTrue(labelled(app, "Lighthouse One").waitForExistence(timeout: 30), "the playlist's channels join the guide")
         IOSTest.settle(3)
         IOSTest.capture("08-guide-with-playlist", in: self)
-        let lighthouse = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH '101'")).firstMatch
+        let lighthouse = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH '101' AND identifier != 'livetv.info'")).firstMatch
         XCTAssertTrue(lighthouse.waitForExistence(timeout: 10))
         let row = lighthouse.frame
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: row.maxX + 60, dy: row.midY)).tap()
