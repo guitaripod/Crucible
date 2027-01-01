@@ -105,6 +105,34 @@ package struct OriginalTrack: Sendable, Equatable {
     package let isPicture: Bool
 }
 
+/// A sound track or a subtitle as the engine lists it once the file is open.
+package struct FileTrack: Sendable, Equatable {
+    package let id: Int
+    package let language: String?
+
+    package init(id: Int, language: String?) {
+        self.id = id
+        self.language = language
+    }
+}
+
+extension OriginalTrack {
+    /// Which of `tracks`, the file's own of this kind in the file's order, this is. The number the server gives and the place among its
+    /// kind name the same track on a tidy server; where they do not, the one in the right language wins, and the number before the place.
+    package func find(in tracks: [FileTrack]) -> Int? {
+        guard file == nil else { return nil }
+        let numbered = tracks.first { $0.id == index }
+        let placed = tracks.indices.contains(place) ? tracks[place] : nil
+        guard let numbered, let placed, numbered != placed else { return (numbered ?? placed)?.id }
+        return speaks(placed) && !speaks(numbered) ? placed.id : numbered.id
+    }
+
+    private func speaks(_ track: FileTrack) -> Bool {
+        guard let language, let other = track.language else { return language == nil && track.language == nil }
+        return StreamResolver.alpha3(language) == StreamResolver.alpha3(other)
+    }
+}
+
 /// What the engine is asked to open: the file, where to start and the tracks to start with.
 package struct OriginalFileRequest: Sendable, Equatable {
     package let url: URL
@@ -113,6 +141,10 @@ package struct OriginalFileRequest: Sendable, Equatable {
     package let subtitles: [OriginalTrack]
     package let audio: Int?
     package let subtitle: Int?
+
+    package var chosenSound: OriginalTrack? { audioTracks.first { $0.id == audio } }
+
+    package var chosenSubtitle: OriginalTrack? { subtitles.first { $0.id == subtitle } }
 
     /// `book` knows where the files of the subtitles beside the film are. A track the server names by no id cannot be chosen, and is
     /// left out after its place was counted.

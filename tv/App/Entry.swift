@@ -1,5 +1,6 @@
 import CrucibleCore
 import CrucibleDemo
+import CrucibleEngine
 import CrucibleStore
 import CrucibleTV
 import UIKit
@@ -9,6 +10,7 @@ enum Entry {
     static func main() {
         installStore()
         installDemo()
+        MainActor.assumeIsolated { OriginalFileEngine.install() }
         _ = UIApplicationMain(
             CommandLine.argc,
             CommandLine.unsafeArgv,

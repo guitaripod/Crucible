@@ -195,6 +195,10 @@ extension PlaybackSession {
         guard let player else { return }
         forgetSeeks()
         tracker.moved(to: position)
+        if let original {
+            seekOriginalAfterReturn(original, to: position, resumesPlayback: resumesPlayback)
+            return
+        }
         let tolerance = request.offline == nil ? CMTime.zero : CMTime(seconds: ResumeStrategy.offlineToleranceBefore, preferredTimescale: 600)
         player.seek(
             to: CMTime(seconds: position, preferredTimescale: 600),
@@ -205,6 +209,16 @@ extension PlaybackSession {
                 if resumesPlayback, self?.isStopped == false { self?.player?.play() }
                 self?.finishRecovery()
             }
+        }
+    }
+
+    /// The engine gave its item up while the app was away and brings it back first, which its own seek waits for.
+    private func seekOriginalAfterReturn(_ original: any OriginalFile, to position: Double, resumesPlayback: Bool) {
+        Task { [weak self] in
+            await original.seek(to: position)
+            guard let self, !isStopped, self.original === original else { return }
+            if resumesPlayback { original.play() }
+            finishRecovery()
         }
     }
 

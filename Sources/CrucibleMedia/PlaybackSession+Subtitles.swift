@@ -11,10 +11,12 @@ extension PlaybackSession {
 
     /// Shows the delivered subtitle on `item` when the viewer wants it and hides it otherwise, then follows the viewer's own
     /// changes through the system controls and Siri for as long as `item` plays. The selection is made once the item is ready to
-    /// play: the system player sets its own default subtitle at that moment, silently, over anything chosen before.
+    /// play: the system player sets its own default subtitle at that moment, silently, over anything chosen before. A file the engine
+    /// has open is left alone: its subtitles are the app's to draw.
     func syncSubtitles(on item: AVPlayerItem) {
         subtitleSyncTask?.cancel()
         stopFollowingSubtitles()
+        guard original == nil else { return }
         if subtitleItem != ObjectIdentifier(item) {
             subtitleGroup = nil
             subtitleItem = ObjectIdentifier(item)
@@ -78,7 +80,7 @@ extension PlaybackSession {
     }
 
     /// Sends the audio and subtitle playing now to the server, after any update still on its way, so they arrive in order.
-    private func rememberSelectionOnServer() {
+    func rememberSelectionOnServer() {
         guard let stream, let partId = stream.media?.Part?.first?.id else { return }
         let previous = selectionUpdateTask
         let audio = PlaybackTrackMenu.playingAudioId(stream.audioTracks, selectedId: selectedAudioStreamId)

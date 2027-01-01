@@ -3,7 +3,7 @@ options:
   bundleIdPrefix: com.guitaripod
   createIntermediateGroups: true
   deploymentTarget:
-    iOS: "17.0"
+    iOS: "17.4"
   generateEmptyDirectories: false
 settings:
   base:
@@ -28,7 +28,7 @@ targets:
   CrucibleApp:
     type: application
     platform: iOS
-    deploymentTarget: "17.0"
+    deploymentTarget: "17.4"
     sources:
       - path: ../Sources/Crucible
         excludes:
@@ -63,6 +63,8 @@ targets:
         product: CrucibleActivity
       - package: Crucible
         product: CrucibleStore
+      - package: Crucible
+        product: CrucibleEngine
       - package: Crucible
         product: CrucibleDemo
       - package: GRDB
@@ -171,7 +173,7 @@ targets:
   CrucibleWidgetsExt:
     type: app-extension
     platform: iOS
-    deploymentTarget: "17.0"
+    deploymentTarget: "17.4"
     sources:
       - path: ../Sources/CrucibleWidgets
       - path: ../Localization/Localizable.xcstrings
@@ -197,7 +199,7 @@ targets:
   CrucibleIOSUITests:
     type: bundle.ui-testing
     platform: iOS
-    deploymentTarget: "17.0"
+    deploymentTarget: "17.4"
     sources:
       - path: UITests
       - path: ../Tests/UISupport
@@ -211,7 +213,7 @@ targets:
   CrucibleStoreTests:
     type: bundle.unit-test
     platform: iOS
-    deploymentTarget: "17.0"
+    deploymentTarget: "17.4"
     sources:
       - path: ../Tests/CrucibleStoreTests
     dependencies:

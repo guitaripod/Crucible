@@ -191,6 +191,18 @@ package final class PlaybackSession {
     var rebuildTask: Task<Void, Never>?
     var hasCheckedRouteAfterFailure = false
     var routeObservation: UUID?
+    /// The file the engine has open for this session, whose player is the session's (`OriginalFile`).
+    var original: (any OriginalFile)?
+    /// The engine opening it, which a second `prepare()` joins.
+    var opening: Task<ResolvedStream, any Error>?
+    /// Whether the engine may still be asked for this title. It is not once it failed on it.
+    var takesOriginalFiles = true
+    /// Waits for an item the engine put in the player to read where the viewer is (`settleOriginal`).
+    var settleTask: Task<Void, Never>?
+    /// Says what the surface draws of a subtitle this device reads out of the file itself.
+    let subtitleFeed = SubtitleFeed()
+    /// Whether the picture is in Picture in Picture.
+    var isPictureInWindow = false
     /// The resolve in flight, which a second `prepare()` joins instead of asking the server again.
     private var resolving: Task<ResolvedStream, any Error>?
     /// A paused player loading the prepared stream ahead of `begin()`, which then plays it (`preload()`).
@@ -323,11 +335,18 @@ package final class PlaybackSession {
         CreditsWatch.hasReached(absolute: bestKnownPosition, duration: request.durationSecs, creditsStart: creditsStartSecs)
     }
 
+    /// Makes the title ready to play: its stream is resolved, and a file the system player cannot open is opened by the engine.
+    package func prepare() async throws -> ResolvedStream {
+        let found = try await resolve()
+        guard found.isOriginal, original == nil else { return found }
+        return try await open(found)
+    }
+
     /// Resolves the stream to play. A cancelled caller gets `CancellationError` and any transcode the
     /// server already started is stopped. A downloaded item is ready without a network round trip. A session
     /// resolves once: a call made while another is still resolving waits for the same answer, which is how a Play
     /// pressed while the title was being made ready picks up where that got to.
-    package func prepare() async throws -> ResolvedStream {
+    func resolve() async throws -> ResolvedStream {
         if isStopped { throw CancellationError() }
         if let stream { return stream }
         if resolving == nil, let started = startWithGroup { request = started }
@@ -349,7 +368,8 @@ package final class PlaybackSession {
             selectedAudioStreamId: selectedAudioStreamId,
             languages: languages,
             honorsServerSelection: languages == nil,
-            captionLanguage: SystemCaptions.alwaysOnLanguage
+            captionLanguage: SystemCaptions.alwaysOnLanguage,
+            capabilities: capabilities
         )
         await Self.waitForStops()
         guard !Task.isCancelled, !isStopped else {
@@ -411,7 +431,9 @@ package final class PlaybackSession {
         guard player == nil, !isStopped else { return }
         isStopped = true
         resolving?.cancel()
+        opening?.cancel()
         dropPreload()
+        closeOriginal(keepsLastFrame: false)
         if let stream { discardTranscode(of: stream) }
         stream = nil
         continuation.finish()
@@ -431,7 +453,7 @@ package final class PlaybackSession {
         if !stream.isDirectPlay { lastPlayhead = start - streamOffset }
         PlaybackAudio.shared.claim(for: self)
         let ready = takePreload()
-        let player = ready ?? AVPlayer(playerItem: Self.item(of: stream))
+        let player = original?.player ?? ready ?? AVPlayer(playerItem: Self.item(of: stream))
         player.allowsExternalPlayback = true
         player.appliesMediaSelectionCriteriaAutomatically = false
         self.player = player
@@ -485,7 +507,10 @@ package final class PlaybackSession {
         startHeartbeat()
         watchCurrentItem()
         let autoplay = autoplay && !isTogether
-        if ready == nil {
+        if let original {
+            follow(original)
+            if autoplay { original.play() }
+        } else if ready == nil {
             startPlayback(player: player, stream: stream, resumePosition: request.resumePosition, autoplay: autoplay)
         } else {
             startPreloaded(player, autoplay: autoplay)
@@ -551,11 +576,12 @@ package final class PlaybackSession {
 
         if keepsLastFrame {
             player?.pause()
-        } else {
+        } else if original == nil {
             player?.replaceCurrentItem(with: nil)
         }
         PlaybackAudio.shared.resign(self)
         player = nil
+        closeOriginal(keepsLastFrame: keepsLastFrame)
         stream = nil
         continuation.finish()
         return finalPosition

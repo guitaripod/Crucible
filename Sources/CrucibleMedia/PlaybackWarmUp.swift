@@ -76,7 +76,7 @@ package final class PlaybackWarmUp {
         MidgarLog.notice("Instant Start: resolving ratingKey=\(request.ratingKey) intent=\(intent)", category: .playback)
         work = Task { [weak self] in
             do {
-                _ = try await session.prepare()
+                _ = try await session.resolve()
             } catch {
                 self?.drop(session, because: error)
                 return

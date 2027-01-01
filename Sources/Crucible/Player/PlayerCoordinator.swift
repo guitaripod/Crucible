@@ -72,7 +72,11 @@ final class PlayerCoordinator: NSObject {
     var shownUpNext: UpNextOffer?
     private var skipToast: SkipToastView?
     private var advanceIndicator: AdvanceIndicator?
-    var isInPiP = false
+    var isInPiP = false {
+        didSet { session.pictureLeft(isInPiP) }
+    }
+    /// Draws the subtitles of a file this device opens itself.
+    private var subtitles: DrawnSubtitleView?
     /// The end of playback under way once the player has closed, which a title about to start waits for.
     private var ending: Task<Void, Never>?
     var pipRestoreInProgress = false
@@ -266,6 +270,8 @@ final class PlayerCoordinator: NSObject {
 
         let playerVC = makePlayerController(for: player)
         self.playerVC = playerVC
+        subtitles = DrawnSubtitleView.install(in: playerVC)
+        session.drawSubtitles = { [weak self] in self?.subtitles?.draw($0) }
         installControls(on: playerVC)
         followTogether(on: playerVC)
 
@@ -798,6 +804,8 @@ final class PlayerCoordinator: NSObject {
     /// and everything that describes the item follows it.
     private func attach(_ next: PlaybackSession, player: AVPlayer, request: PlaybackRequest) {
         next.continueSleepTimer(from: session)
+        next.pictureLeft(isInPiP)
+        next.drawSubtitles = { [weak self] in self?.subtitles?.draw($0) }
         self.request = request
         self.session = next
         titleDetail = nil

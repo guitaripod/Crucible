@@ -5,7 +5,7 @@ import PackageDescription
 
 let iosStamp: [LinkerSetting] = [
     .unsafeFlags(
-        ["-Xlinker", "-platform_version", "-Xlinker", "ios", "-Xlinker", "17.0", "-Xlinker", "26.2"],
+        ["-Xlinker", "-platform_version", "-Xlinker", "ios", "-Xlinker", "17.4", "-Xlinker", "26.2"],
         .when(platforms: [.iOS])
     )
 ]
@@ -175,8 +175,11 @@ if coreOnly {
         .library(name: "CrucibleTV", targets: ["CrucibleTV"]),
         .library(name: "CrucibleTopShelf", targets: ["CrucibleTopShelf"]),
         .library(name: "CrucibleStore", targets: ["CrucibleStore"]),
+        .library(name: "CrucibleEngine", targets: ["CrucibleEngine"]),
     ]
+    dependencies.append(.package(url: "https://github.com/superuser404notfound/AetherEngine.git", exact: "8.0.0"))
     targets += [
+        .target(name: "CrucibleEngine", dependencies: ["CrucibleCore", "CrucibleMedia", midgarCore, .product(name: "AetherEngine", package: "AetherEngine")]),
         .target(
             name: "CrucibleStore",
             dependencies: ["CrucibleCore", midgarCore, midgarCommerce, midgarCommerceUI, midgarBoardUI]
@@ -194,9 +197,9 @@ if coreOnly {
 let package = Package(
     name: "Crucible",
     platforms: [
-        .iOS(.v17),
-        .tvOS(.v17),
-        .macOS(.v14),
+        .iOS("17.4"),
+        .tvOS("17.4"),
+        .macOS("14.4"),
     ],
     products: products,
     dependencies: dependencies,

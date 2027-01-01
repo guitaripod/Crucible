@@ -29,6 +29,7 @@ extension PlaybackSession {
         guard !isStopped, player != nil, let stream else { return }
         if subtitleId != selectedSubtitleId { subtitlesTurnedOff = subtitleId == nil }
         let choice = merged(StreamChoice(subtitleId: subtitleId, audioStreamId: audioStreamId))
+        if !isChangingStreams, chooseInOriginal(choice) { return }
         if !isChangingStreams, canShowWithoutResolving(choice, on: stream) {
             showDeliveredSubtitle(subtitleId)
             return
@@ -66,6 +67,7 @@ extension PlaybackSession {
             resolvingStreamChoice = next
             let mustResolve = pendingRebuild
             pendingRebuild = false
+            if !mustResolve, chooseInOriginal(next) { continue }
             if !mustResolve, let stream, canShowWithoutResolving(next, on: stream) {
                 showDeliveredSubtitle(next.subtitleId)
                 continue
@@ -99,9 +101,9 @@ extension PlaybackSession {
     /// it can direct play. The item is replaced in the same player. The picture holds still while the server answers, so the new
     /// track starts exactly where the old one stopped instead of replaying the moments the answer took; a failed resolve
     /// throws and plays on as before.
-    private func resolveStreams(_ choice: StreamChoice) async throws {
+    private func resolveStreams(_ choice: StreamChoice, resuming: Bool = false) async throws {
         guard !isStopped, let player else { return }
-        let wasPlaying = player.rate > 0
+        let wasPlaying = resuming || player.rate > 0
         if wasPlaying { player.pause() }
         let position = absolutePosition ?? request.resumePosition
         await selectionUpdateTask?.value
@@ -112,7 +114,8 @@ extension PlaybackSession {
                 ratingKey: request.ratingKey,
                 startSecs: position > 0 ? position : nil,
                 selectedSubtitleId: choice.subtitleId,
-                selectedAudioStreamId: choice.audioStreamId
+                selectedAudioStreamId: choice.audioStreamId,
+                capabilities: capabilities
             )
         } catch {
             if wasPlaying, !isStopped { player.play() }
@@ -144,6 +147,12 @@ extension PlaybackSession {
             liveness = TranscodeLiveness(confirmedAt: now())
             startPing(session: resolved.sessionId)
         }
+        if resolved.isOriginal {
+            guard await reopenOriginal(resolved, at: position, autoplay: wasPlaying) else { return try await resolveStreams(choice, resuming: wasPlaying) }
+            emit(.tracksChanged)
+            return
+        }
+        leaveOriginal()
         let item = Self.item(of: resolved)
         SubtitleStyle.apply(to: item)
         configureItem?(item)

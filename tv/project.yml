@@ -3,7 +3,7 @@ options:
   bundleIdPrefix: com.guitaripod
   createIntermediateGroups: true
   deploymentTarget:
-    tvOS: "17.0"
+    tvOS: "17.4"
   generateEmptyDirectories: false
 settings:
   base:
@@ -20,7 +20,7 @@ targets:
   CrucibleTVApp:
     type: application
     platform: tvOS
-    deploymentTarget: "17.0"
+    deploymentTarget: "17.4"
     sources:
       - path: App
       - path: Resources/Assets.xcassets
@@ -38,6 +38,8 @@ targets:
         product: CrucibleCore
       - package: Crucible
         product: CrucibleStore
+      - package: Crucible
+        product: CrucibleEngine
       - package: Crucible
         product: CrucibleDemo
       - target: CrucibleTVTopShelf
@@ -117,7 +119,7 @@ targets:
   CrucibleTVTopShelf:
     type: tv-app-extension
     platform: tvOS
-    deploymentTarget: "17.0"
+    deploymentTarget: "17.4"
     sources:
       - path: TopShelf
       - path: ../Localization/Localizable.xcstrings
@@ -150,7 +152,7 @@ targets:
   CrucibleTVUITests:
     type: bundle.ui-testing
     platform: tvOS
-    deploymentTarget: "17.0"
+    deploymentTarget: "17.4"
     sources:
       - path: UITests
       - path: ../Tests/UISupport

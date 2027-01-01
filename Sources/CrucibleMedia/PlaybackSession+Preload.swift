@@ -11,6 +11,7 @@ extension PlaybackSession {
     /// downloaded title, which loads from disk in no time anyway, or when there is no prepared stream.
     package func preload() {
         guard let stream, player == nil, preloaded == nil, !isStopped, request.offline == nil else { return }
+        guard !stream.isOriginal else { return openAhead(stream) }
         let item = Self.item(of: stream)
         item.preferredForwardBufferDuration = WarmStartRule.forwardBuffer
         liftSound(of: item)
@@ -60,7 +61,7 @@ extension PlaybackSession {
 
     /// Whether a preloaded player has its stream loaded far enough to show a picture at once.
     package var isLoaded: Bool {
-        preloaded?.currentItem?.status == .readyToPlay && !preloadSeekPending
+        (original?.player ?? preloaded)?.currentItem?.status == .readyToPlay && !preloadSeekPending
     }
 
     /// Whether the stream loaded ahead failed to load, so the preloaded player can never show it.
@@ -70,7 +71,7 @@ extension PlaybackSession {
 
     /// How far the session has been made ready so far.
     package var warmth: WarmDepth {
-        if preloaded != nil { return .loaded }
+        if preloaded != nil || original != nil { return .loaded }
         return stream == nil ? .none : .resolved
     }
 
@@ -159,7 +160,7 @@ extension PlaybackSession {
         guard let asked = askedAt else { return }
         askedAt = nil
         let milliseconds = Int((asked.duration(to: instant).seconds * 1000).rounded())
-        let kind = stream.map { $0.isDirectPlay ? "file" : "converted" } ?? "none"
+        let kind = stream.map { $0.isOriginal ? "opened here" : $0.isDirectPlay ? "file" : "converted" } ?? "none"
         let ready = readyAfter.map { " ready=\($0) ms" } ?? ""
         MidgarLog.notice("Playing ratingKey=\(request.ratingKey) \(milliseconds) ms after Play\(ready) start=\(startedFrom.logName)\(startedPrimed ? "+primed" : "") stream=\(kind)", category: .playback)
         logPicture()

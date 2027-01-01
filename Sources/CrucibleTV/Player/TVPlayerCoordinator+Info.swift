@@ -24,8 +24,10 @@ extension TVPlayerCoordinator {
     }
 
     /// Runs for every item the session creates, so a restarted transcode or a re-resolved stream
-    /// keeps its info panel and its Up Next proposal.
+    /// keeps its info panel and its Up Next proposal. The engine asks the television for the film's own picture mode itself,
+    /// before it gives the item, and the system player must not ask again after it.
     func configure(item: AVPlayerItem) {
+        playerVC.appliesPreferredDisplayCriteriaAutomatically = session?.playsOriginalFile != true
         item.externalMetadata = infoItems
         item.nextContentProposal = makeProposal()
         applyChapters(to: item)

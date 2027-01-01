@@ -258,6 +258,7 @@ extension PlaybackSession {
         guard let player else { return }
         defer { beginTogether() }
         guard !isTogether else { return }
+        if let original { return original.play() }
         switch ResumeStrategy.make(
             resumePosition: request.resumePosition,
             needsSeek: stream?.needsSeek ?? true,

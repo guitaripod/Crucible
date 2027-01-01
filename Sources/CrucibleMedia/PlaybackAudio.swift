@@ -47,6 +47,19 @@ package final class PlaybackAudio {
         #endif
     }
 
+    /// The engine sets the sound up for films the first time it opens a file, which may be one the viewer has not played yet: with no
+    /// player about, it goes back to how it was.
+    func settle() {
+        #if os(iOS)
+        guard owners.allObjects.isEmpty, release == nil else { return }
+        queue.async {
+            let session = AVAudioSession.sharedInstance()
+            guard session.category == .playback else { return }
+            try? session.setCategory(.soloAmbient, mode: .default)
+        }
+        #endif
+    }
+
     #if os(iOS)
     private nonisolated static func takeSound() {
         let session = AVAudioSession.sharedInstance()

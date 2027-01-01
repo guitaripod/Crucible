@@ -1,5 +1,6 @@
 import CrucibleCore
 import CrucibleDemo
+import CrucibleEngine
 import CrucibleStore
 import MidgarUI
 import UIKit
@@ -16,6 +17,7 @@ enum Entry {
         }
         DemoMode.shared.install(demoProvider())
         HostedBrain.installDemo(DemoBrain())
+        OriginalFileEngine.install()
         _ = UIApplicationMain(
             CommandLine.argc,
             CommandLine.unsafeArgv,

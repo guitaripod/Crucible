@@ -77,7 +77,11 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
     /// The screen the viewer pressed Play on, which gets to move on before the player leaves it (`TVPlaybackOrigin`).
     weak var origin: UIViewController?
     /// Whether the picture is over the whole screen or in the system's window in a corner (Picture in Picture).
-    var window = TVPictureWindow.fullScreen
+    var window = TVPictureWindow.fullScreen {
+        didSet { session?.pictureLeft(isInCorner) }
+    }
+    /// Draws the subtitles of a file this Apple TV opens itself.
+    private var subtitles: DrawnSubtitleView?
     var rateChange = TVRateChange()
     /// Until when a pause is the system's, on the way out of the app with the picture in the corner.
     var playsThroughUntil: ContinuousClock.Instant?
@@ -178,6 +182,7 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
         playerVC.appliesPreferredDisplayCriteriaAutomatically = true
         playerVC.allowsPictureInPicturePlayback = true
         playerVC.view.accessibilityIdentifier = "player.view"
+        subtitles = DrawnSubtitleView.install(in: playerVC)
         hideSystemSubtitleMenu()
         configureSkipping()
         installHoldGestures()
@@ -207,6 +212,8 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
         #if DEBUG
         presetSleepTimerForUITests(on: session)
         #endif
+        session.drawSubtitles = { [weak self] in self?.subtitles?.draw($0) }
+        session.pictureLeft(isInCorner)
         self.session = session
         let picturesAtOnce = session.isLoaded && playerVC.presentingViewController == nil
         if preroll?.presentingViewController == nil, !picturesAtOnce { showPreroll() }

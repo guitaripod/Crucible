@@ -33,13 +33,14 @@ extension PlaybackSession {
         soundLift.attach(to: item, track: track, key: titleRulesKey ?? "extra:\(request.ratingKey)")
     }
 
+    /// What the item in the player says. The end and the failure of a file the engine has open are the engine's to tell.
     private func handle(_ event: PlayerItemWatcher.Event) {
         guard !noticeAbsence(trigger: "item event") else { return }
         switch event {
         case .ended:
-            handleEnd()
+            if original == nil { handleEnd() }
         case .failed(let message):
-            handleFailure(message)
+            if original == nil { handleFailure(message) }
         case .jumped:
             handleJump()
         case .segmentLoaded:
@@ -142,6 +143,9 @@ extension PlaybackSession {
         go(to: home + streamOffset, plays: false, in: player)
     }
 
+    /// The file the engine has open has played to its end.
+    func originalEnded() { handleEnd() }
+
     /// The end of the item. A transcode that ends short of the credits and of the end of the timeline is a
     /// stream the server cut, not the end of the episode: it is rebuilt at the playhead once, and a second
     /// early end at the same place is shown as a failure, never as the next episode.
@@ -173,7 +177,7 @@ extension PlaybackSession {
     /// failure asks for the routes to be tried before it is reported: when the route in use turns out to be
     /// gone, the move rebuilds the stream on the new route and the failure is dropped. Failures that arrive
     /// while that look runs wait for it.
-    private func handleFailure(_ message: String) {
+    func handleFailure(_ message: String) {
         guard !isStopped, routeCheckTask == nil else { return }
         let wasDirectPlay = stream?.isDirectPlay ?? false
         MidgarLog.error("Playback failed ratingKey=\(request.ratingKey) directPlay=\(wasDirectPlay): \(message)", category: .playback)
@@ -249,6 +253,7 @@ extension PlaybackSession {
                 discardTranscode(of: resolved)
                 return
             }
+            leaveOriginal()
             stream = resolved
             forgetSeeks()
             tracker.beginStream(start: start, isTranscode: true, clock: resolved.clock)
