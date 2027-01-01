@@ -6,6 +6,13 @@ import CrucibleDesign
 /// It opens from the player's menu over the playing title, which keeps playing underneath.
 @MainActor
 final class TitleInfoViewController: UIViewController {
+    /// A line in its place, because two lines may say the same.
+    private struct Row: Hashable {
+        let section: Int
+        let place: Int
+        let line: StreamInfoLine
+    }
+
     private let sections: [TitleInfoSection]
     private lazy var collectionView: UICollectionView = {
         let view = UICollectionView(frame: .zero, collectionViewLayout: Self.makeLayout())
@@ -16,10 +23,10 @@ final class TitleInfoViewController: UIViewController {
                       withReuseIdentifier: String(describing: HeaderView.self))
         return view
     }()
-    private lazy var dataSource = UICollectionViewDiffableDataSource<Int, StreamInfoLine>(collectionView: collectionView) {
-        collectionView, indexPath, line in
+    private lazy var dataSource = UICollectionViewDiffableDataSource<Int, Row>(collectionView: collectionView) {
+        collectionView, indexPath, row in
         let cell = collectionView.dequeueReusableCell(withReuseIdentifier: "line", for: indexPath)
-        cell.contentConfiguration = LineConfiguration(line)
+        cell.contentConfiguration = LineConfiguration(line: row.line)
         return cell
     }
 
@@ -44,6 +51,7 @@ final class TitleInfoViewController: UIViewController {
         heading.text = TitleInfo.title
         heading.font = Theme.Font.title3
         heading.textColor = Theme.Color.label
+        heading.accessibilityTraits = .header
         heading.translatesAutoresizingMaskIntoConstraints = false
 
         var done = UIButton.Configuration.plain()
@@ -70,10 +78,17 @@ final class TitleInfoViewController: UIViewController {
             collectionView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
 
-        var snapshot = NSDiffableDataSourceSnapshot<Int, StreamInfoLine>()
+        dataSource.supplementaryViewProvider = { [sections] collectionView, kind, indexPath in
+            let header = collectionView.dequeueReusableSupplementaryView(
+                ofKind: kind, withReuseIdentifier: String(describing: HeaderView.self), for: indexPath) as? HeaderView
+            header?.label.text = sections[indexPath.section].name
+            return header
+        }
+
+        var snapshot = NSDiffableDataSourceSnapshot<Int, Row>()
         snapshot.appendSections(Array(sections.indices))
         for (index, section) in sections.enumerated() {
-            snapshot.appendItems(section.lines, toSection: index)
+            snapshot.appendItems(section.lines.enumerated().map { Row(section: index, place: $0.offset, line: $0.element) }, toSection: index)
         }
         dataSource.apply(snapshot)
     }
@@ -110,6 +125,7 @@ private final class LineContentView: UIView, UIContentView {
         stack.translatesAutoresizingMaskIntoConstraints = false
         label.font = Theme.Font.callout
         label.textColor = Theme.Color.labelSecondary
+        label.numberOfLines = 0
         label.widthAnchor.constraint(equalToConstant: 120).isActive = true
         label.setContentHuggingPriority(.required, for: .horizontal)
         value.font = Theme.Font.callout
@@ -138,24 +154,14 @@ private final class LineContentView: UIView, UIContentView {
     }
 }
 
-private final class LineConfiguration: UIContentConfiguration {
+private struct LineConfiguration: UIContentConfiguration {
     let line: StreamInfoLine
-
-    init(_ line: StreamInfoLine) {
-        self.line = line
-    }
 
     func makeContentView() -> any UIView & UIContentView {
         LineContentView(configuration: self)
     }
 
-    func updated(for state: UIConfigurationState) -> Self {
-        self
-    }
-
-    func copy() -> Any {
-        LineConfiguration(line)
-    }
+    func updated(for state: UIConfigurationState) -> Self { self }
 }
 
 private final class HeaderView: UICollectionReusableView {
@@ -165,6 +171,7 @@ private final class HeaderView: UICollectionReusableView {
         super.init(frame: frame)
         label.font = Theme.Font.caption1
         label.textColor = Theme.Color.labelSecondary
+        label.accessibilityTraits = .header
         label.translatesAutoresizingMaskIntoConstraints = false
         addSubview(label)
         NSLayoutConstraint.activate([

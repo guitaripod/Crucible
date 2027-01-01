@@ -31,7 +31,8 @@ final class TVStreamInfoViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        let scroll = UIScrollView()
+        let scroll = RemoteScrollView()
+        scroll.panGestureRecognizer.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.indirect.rawValue)]
         scroll.translatesAutoresizingMaskIntoConstraints = false
         scroll.alwaysBounceVertical = true
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -46,7 +47,7 @@ final class TVStreamInfoViewController: UIViewController {
             stack.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor, constant: 60),
             stack.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor, constant: -60),
             stack.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -40),
-            stack.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
+            stack.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -120),
         ])
         view.accessibilityIdentifier = "player.titleInfo"
     }
@@ -56,7 +57,7 @@ final class TVStreamInfoViewController: UIViewController {
         label.font = Theme.Font.caption1
         label.textColor = Theme.Color.labelSecondary
         label.text = name
-        label.widthAnchor.constraint(equalToConstant: 260).isActive = true
+        label.accessibilityTraits = .header
         return label
     }
 
@@ -79,4 +80,9 @@ final class TVStreamInfoViewController: UIViewController {
         row.accessibilityLabel = "\(line.label), \(line.value)"
         return row
     }
+}
+
+/// Takes the focus while there is more than fits, so a swipe on the remote moves the text.
+private final class RemoteScrollView: UIScrollView {
+    override var canBecomeFocused: Bool { contentSize.height > bounds.height }
 }

@@ -798,7 +798,8 @@ final class PlayerCoordinator: NSObject {
         next.continueSleepTimer(from: session)
         self.request = request
         self.session = next
-        titleDetail = nil; loadTitleDetail()
+        titleDetail = nil
+        loadTitleDetail()
         if isDocked {
             dock?.follow(self, to: player)
         } else {
@@ -927,6 +928,7 @@ final class PlayerCoordinator: NSObject {
         advanceIndicator?.hide()
         advanceIndicator = nil
         pendingUpNext = nil
+        titleDetailTask?.cancel()
         eventsTask?.cancel()
         eventsTask = nil
         if let foregroundObserver {

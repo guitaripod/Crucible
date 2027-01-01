@@ -68,8 +68,10 @@ package enum TitleInfo {
                                     : String(localized: "Director", comment: "Player info label for a film's or episode's director"),
                 directors.joined(separator: ", "))
         }
-        let cast = detail?.cast.prefix(5).compactMap { role -> String? in
-            role.role.map { "\(role.tag ?? "") (\($0))" } ?? role.tag
+        let cast = detail?.cast.prefix(5).compactMap { person -> String? in
+            guard let name = person.tag, !name.isEmpty else { return nil }
+            guard let role = person.role, !role.isEmpty else { return name }
+            return "\(name) (\(role))"
         }
         add(String(localized: "Cast", comment: "Player info label for the people in the title"), cast?.joined(separator: ", "))
         add(String(localized: "Studio", comment: "Player info label for the studio or maker of the title"), detail?.studio)
