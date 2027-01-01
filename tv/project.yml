@@ -46,6 +46,7 @@ targets:
     entitlements:
       path: Generated/CrucibleTV.entitlements
       properties:
+        com.apple.developer.group-session: true
         com.apple.security.application-groups:
           - group.com.guitaripod.crucible
         keychain-access-groups:

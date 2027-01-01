@@ -83,6 +83,7 @@ targets:
     entitlements:
       path: Generated/CrucibleApp.entitlements
       properties:
+        com.apple.developer.group-session: true
         keychain-access-groups:
           - $(AppIdentifierPrefix)cc.midgarcorp.shared
     info:
