@@ -197,6 +197,7 @@ enum JellyfinWriting {
         if !cast.isEmpty { out["Role"] = cast }
         out["Director"] = crew("Director", "director")
         out["Writer"] = crew("Writer", "writer")
+        out["Label"] = item.tags?.map { ["tag": $0] }
         if let chapters = item.chapters, !chapters.isEmpty {
             let starts = chapters.map { JellyfinTime.milliseconds($0.startPositionTicks) ?? 0 }
             let end = JellyfinTime.milliseconds(item.runTimeTicks) ?? starts.last ?? 0

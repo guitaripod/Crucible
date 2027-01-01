@@ -88,17 +88,23 @@ extension JellyfinTranslator {
 
     // MARK: Editing
 
-    /// Writes the fields of `question` into the title and locks those the server can lock. The server takes a title only whole, so it is
-    /// read as it stands first.
+    /// Writes the fields and the labels of `question` into the title and locks those the server can lock. The server takes a title
+    /// only whole, so it is read as it stands first. What it says about the files goes back to no server, and a title with stills
+    /// for seeking is refused whole when they are in it.
     func edit(_ question: JellyfinQuestion) async throws -> JellyfinAnswer {
         guard let id = question.query["id"],
               var title = try JSONSerialization.jsonObject(with: try await server.send("GET", "/Items/\(id)", ["userId": server.userID])) as? [String: Any]
         else { return .unavailable }
+        for name in ["trickplay", "mediaSources", "mediaStreams", "chapters"] { title[name] = nil }
         var locked = title["lockedFields"] as? [String] ?? []
         for (field, name, lock) in Self.editable {
             guard let value = question.query["\(field).value"] else { continue }
             title[name] = field == "year" ? Int(value).map { $0 as Any } ?? NSNull() : value
             if let lock, !locked.contains(lock) { locked.append(lock) }
+        }
+        if let labels = question.labels {
+            title["tags"] = labels
+            if !locked.contains("Tags") { locked.append("Tags") }
         }
         title["lockedFields"] = locked
         try await server.send("POST", "/Items/\(id)", body: title)

@@ -265,6 +265,30 @@ struct JellyfinTranslatorTests {
         #expect(sent["tags"] as? [String] == ["kept"] && sent["lockedFields"] as? [String] == ["Genres", "Name"])
     }
 
+    @Test func labelsAreTheTitlesTagsAndWhatItSaysOfItsFilesStaysHome() async throws {
+        let jellyfin = RecordedJellyfin([
+            "/base/UserViews": Recorded.views,
+            "/base/Items/1a": #"{"id":"1a","name":"Old","type":"Movie","tags":["Holiday"],"lockedFields":[],"trickplay":{"1a":{}},"mediaSources":[],"chapters":[]}"#,
+        ])
+        let translator = jellyfin.translator
+        let title = try #require(try await read(translator, "/library/metadata/1a").Metadata?.first)
+        #expect(title.Label?.map(\.tag) == ["Holiday"])
+        let section = String(Recorded.movies)
+        for labels in [["Holiday", IncompatibleTitles.label], []] {
+            let endpoint = PlexEndpoint.setLabels(sectionId: section, ratingKey: "1a", type: 1, labels: labels)
+            guard case .done = try await translator.answer(Self.question(endpoint)) else { Issue.record("not labelled"); return }
+            let sent = jellyfin.body(of: "/base/Items/1a")
+            #expect(sent["tags"] as? [String] == labels && sent["lockedFields"] as? [String] == ["Tags"] && sent["name"] as? String == "Old")
+            #expect(sent["trickplay"] == nil && sent["mediaSources"] == nil && sent["chapters"] == nil)
+        }
+    }
+
+    @Test func aLabelIsLookedForOnEpisodesToo() {
+        #expect(JellyfinWords.types(ofPlex: ["1", "2", "3", "4"], in: .show) == "Series,Season,Episode")
+        #expect(JellyfinWords.types(ofPlex: ["1", "2", "3", "4"], in: .movie) == "Movie,Video,MusicVideo")
+        #expect(JellyfinWords.types(ofPlex: ["4"], in: .show) == "Episode" && JellyfinWords.types(ofPlex: [], in: .show) == "Series")
+    }
+
     @Test func aMatchIsTakenAsTheCatalogueSaidItAndOnlyOnceItWasOffered() async throws {
         let jellyfin = RecordedJellyfin([
             "/base/Items/1a": #"{"id":"1a","name":"Dune","type":"Movie","providerIds":{"Tmdb":"841"}}"#,

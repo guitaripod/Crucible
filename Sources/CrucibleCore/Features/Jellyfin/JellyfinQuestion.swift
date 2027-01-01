@@ -24,6 +24,12 @@ package struct JellyfinQuestion: Sendable {
     func flag(_ name: String) -> Bool { query[name] == "1" }
 
     func list(_ name: String) -> [String] { (query[name] ?? "").split(separator: ",").map(String.init) }
+
+    /// Every label a title is to carry from now on, in order, or nil when its labels are left as they are.
+    var labels: [String]? {
+        guard query["label.locked"] != nil else { return nil }
+        return (0..<query.count).lazy.map { query["label[\($0)].tag.tag"] }.prefix { $0 != nil }.compactMap { $0 }
+    }
 }
 
 /// What came of a question: an answer in Plex's words, a file to read straight from the Jellyfin server, or nothing Jellyfin has.

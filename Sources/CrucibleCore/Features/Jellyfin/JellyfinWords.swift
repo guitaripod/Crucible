@@ -14,9 +14,17 @@ enum JellyfinWords {
         case 2: "Series"
         case 3: "Season"
         case 4: "Episode"
-        default: kind == .movie ? "Movie,Video,MusicVideo" : "Series"
+        default: kind == .movie ? films : "Series"
         }
     }
+
+    /// The kinds of title behind several of Plex's numbers ("2,3,4"), those a library of its kind can hold.
+    static func types(ofPlex numbers: [String], in kind: JellyfinWriting.Section.Kind) -> String {
+        guard numbers.count > 1 else { return type(ofPlex: numbers.first.flatMap { Int($0) }, in: kind) }
+        return kind == .movie ? films : numbers.compactMap { Int($0) }.filter { $0 > 1 }.map { type(ofPlex: $0, in: kind) }.joined(separator: ",")
+    }
+
+    private static let films = "Movie,Video,MusicVideo"
 
     static func sort(_ plex: String?) -> [String: String] {
         guard let plex, !plex.isEmpty else { return ["sortBy": "SortName", "sortOrder": "Ascending"] }

@@ -151,6 +151,26 @@ struct JellyfinLiveTests {
         #expect(ended != .refused)
     }
 
+    /// The label of a title that will not play goes to an episode and comes back from it, as it would for another device. The episode
+    /// has stills for seeking where the server made any, which it does not take back in an edit.
+    @Test func aMarkIsKeptOnTheServerAndLiftedFromIt() async throws {
+        defer { ServerFleet.install(nil) }
+        let shows = try #require(try await api.requestContainer(.sections).Directory?.first { $0.type == "show" }?.key)
+        let found = try await api.requestContainer(.sectionItems(sectionId: shows, size: 1, filters: ["type": "4"])).Metadata
+        let episode = try #require(found?.first)
+        #expect(episode.mediaType == "episode" && ServerSeat.of(episode.id) == second)
+        await IncompatibleTitles.mark(episode, reason: .failedPlayback, api: api)
+        #expect(IncompatibleTitles.isShared(episode.id))
+        await api.invalidateCache()
+        let labelled = try #require(await IncompatibleTitles.labelled(in: [shows], api: api))
+        #expect(labelled.silent.isEmpty && labelled.marks.map(\.ratingKey) == [episode.id])
+        let mark = try #require(IncompatibleTitles.marks.first { $0.ratingKey == episode.id })
+        try await IncompatibleTitles.unmark(mark, api: api)
+        await api.invalidateCache()
+        #expect(await IncompatibleTitles.labelled(in: [shows], api: api)?.marks.isEmpty == true)
+        #expect(!IncompatibleTitles.isHidden(episode.id))
+    }
+
     @Test func aServerThatTookTheProofBackRefusesTheLine() async throws {
         defer { ServerFleet.install(nil) }
         let post = JellyfinPost(member: ServerMember(seat: second, kind: .jellyfin, id: member.id, name: "Live", addresses: [try #require(member.addresses.last)], userID: member.userID), token: "gone") { _ in }

@@ -44,6 +44,7 @@ struct JellyfinItem: Decodable, Sendable {
     let chapters: [JellyfinChapter]?
     /// The stills of each version, by the width they were made at.
     let trickplay: [String: [String: JellyfinStills]]?
+    let tags: [String]?
     let extraType: String?
     let playlistItemId: String?
     let isFolder: Bool?

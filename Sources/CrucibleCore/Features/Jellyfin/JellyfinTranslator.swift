@@ -157,7 +157,7 @@ package actor JellyfinTranslator {
         if asked["ids"] == nil {
             asked["parentId"] = section.id
             asked["recursive"] = "true"
-            asked["includeItemTypes"] = JellyfinWords.type(ofPlex: question.int("type"), in: section.kind)
+            asked["includeItemTypes"] = JellyfinWords.types(ofPlex: question.list("type"), in: section.kind)
         }
         let sort = asked["searchTerm"] == nil && asked["ids"] == nil ? JellyfinWords.sort(question.query["sort"]) : [:]
         let isCatalogue = question.query["excludeElements"]?.contains("Media") == true
@@ -222,7 +222,7 @@ package actor JellyfinTranslator {
     }
 
     private func facet(_ name: String, of section: Section) async throws -> JellyfinAnswer {
-        let type = JellyfinWords.type(ofPlex: nil, in: section.kind)
+        let type = JellyfinWords.types(ofPlex: name == "label" ? ["1", "2", "3", "4"] : [], in: section.kind)
         let facets = try await server.ask(JellyfinFacets.self, "/Items/Filters", ["userId": server.userID, "parentId": section.id, "includeItemTypes": type])
         let entries: [(key: String, title: String)]
         switch name {
