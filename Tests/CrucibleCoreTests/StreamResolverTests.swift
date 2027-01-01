@@ -24,6 +24,29 @@ struct StreamResolverTests {
         return url?.absoluteString ?? ""
     }
 
+    private func version(_ kbps: Int?) throws -> PlexMedia {
+        try JSONDecoder().decode(PlexMedia.self, from: Data(#"{"container":"mp4","videoCodec":"hevc","bitrate":\#(kbps.map(String.init) ?? "null")}"#.utf8))
+    }
+
+    /// A file that takes less than the quality chosen allows has nothing to gain from the server.
+    @Test func aFileIsWithinAQualityItTakesNoMoreThan() throws {
+        #expect(try version(7900).isWithin(8000) && version(8000).isWithin(8000) && !version(8001).isWithin(8000))
+        #expect(try version(90_000).isWithin(nil) && version(nil).isWithin(nil))
+        #expect(try !version(nil).isWithin(3000) && !version(0).isWithin(3000))
+    }
+
+    /// Another server converts a film it is given a limit for and cuts it in even pieces, and is given none for one that is within it.
+    @Test func onlyAFileAboveTheLimitIsGivenOneByAnotherServer() {
+        func url(_ kind: ServerKind, isWithin: Bool) -> String {
+            withQuality(.medium) {
+                StreamResolver.transcodeURL(from: ServerAddressBook(kind: kind, baseURL: base, token: "tok"), ratingKey: "42", session: "s", startSecs: nil, subtitlesMode: "none",
+                                            isWithinLimit: isWithin)?.absoluteString ?? ""
+            }
+        }
+        #expect(url(.jellyfin, isWithin: false).contains("videoBitRate=8000000") && !url(.jellyfin, isWithin: true).contains("videoBitRate"))
+        #expect(url(.plex, isWithin: true).contains("maxVideoBitrate=8000"))
+    }
+
     @Test func nativeContainersAndCodecsDirectPlay() {
         #expect(StreamResolver.isDirectPlayable(container: "mp4", videoCodec: "h264", audioCodec: "aac"))
         #expect(StreamResolver.isDirectPlayable(container: "mov", videoCodec: "hevc", audioCodec: "eac3"))

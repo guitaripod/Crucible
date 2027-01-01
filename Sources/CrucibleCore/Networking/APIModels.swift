@@ -860,6 +860,12 @@ package struct PlexMedia: Decodable, Sendable {
         return String(ext).lowercased()
     }
 
+    /// Whether the file takes no more than `ceiling` kbps as it lies on the server; nil is no limit.
+    package func isWithin(_ ceiling: Int?) -> Bool {
+        guard let ceiling else { return true }
+        return bitrate.map { $0 > 0 && $0 <= ceiling } ?? false
+    }
+
     /// The bytes of every part of the version.
     package var size: Int64 {
         (Part ?? []).reduce(0) { $0 + ($1.size ?? 0) }

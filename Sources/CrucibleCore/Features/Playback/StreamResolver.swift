@@ -175,7 +175,8 @@ package enum StreamResolver {
     /// always-on captions. The server is told the choice, so a converted stream carries exactly that subtitle, or none. A text
     /// subtitle travels as a WebVTT track; an image subtitle, or a text one on a server that answers it will burn it in, is burned.
     /// A player that takes every file (`PlaybackCapabilities.playsEveryFile`) plays it as it is at full quality, whatever it
-    /// carries and whichever streams are chosen.
+    /// carries and whichever streams are chosen. A file that already is within the quality chosen counts as full quality: the server
+    /// has nothing to gain on it.
     package static func resolve(
         api: APIClient,
         ratingKey: String,
@@ -239,8 +240,9 @@ package enum StreamResolver {
                 && isDirectPlayable(container: media.containerName, videoCodec: media.videoCodec, audioCodec: media.audioCodec,
                                     capabilities: capabilities)
         )
+        let isWithinLimit = media.isWithin(QualityPolicy.current(for: book.baseURL).ceiling)
         if !forceTranscode,
-           QualityPolicy.current(for: book.baseURL) == .original,
+           isWithinLimit,
            playsAsItIs,
            let directURL = book.file(part.key) {
             MidgarLog.notice("Direct play ratingKey=\(ratingKey) source=\(source.name)", category: .playback)
@@ -272,6 +274,7 @@ package enum StreamResolver {
             subtitlesMode: delivery.transcodeParameter,
             audioStream: selectedAudioStreamId ?? defaultAudioId,
             subtitleStream: selectedSubtitleId,
+            isWithinLimit: isWithinLimit,
             capabilities: capabilities
         ) else {
             throw StreamResolverError.noConnectionURL
@@ -434,6 +437,7 @@ package enum StreamResolver {
         subtitlesMode: String,
         audioStream: Int? = nil,
         subtitleStream: Int? = nil,
+        isWithinLimit: Bool = false,
         capabilities: PlaybackCapabilities = .current
     ) -> URL? {
         var order = StreamOrder(title: ratingKey, session: session)
@@ -446,7 +450,7 @@ package enum StreamResolver {
         order.subtitleSize = Preferences.subtitleSize.rawValue
         order.profile = StreamProfile.extra(for: capabilities)
         order.wantsTimedPieces = capabilities.playsEveryFile
-        order.maxBitrate = QualityPolicy.current(for: book.baseURL).ceiling
+        order.maxBitrate = isWithinLimit && !book.isPlex(ratingKey) ? nil : QualityPolicy.current(for: book.baseURL).ceiling
         return book.stream(order)
     }
 }
