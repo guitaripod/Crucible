@@ -122,12 +122,14 @@ package enum LibraryVisibility {
     }
 
     /// A title marked as unable to play here changes what Home, search and the libraries may bring up as much as a
-    /// library left out does, so every observer of the libraries hears about it too (`IncompatibleTitles`).
+    /// library left out does, so every observer of the libraries hears about it too (`IncompatibleTitles`). Marks change on the main
+    /// actor alone, so they are heard where they are made: on Linux a notification sent over to the main queue is waited for, which
+    /// never ends when the sender is the main actor and not the main thread.
     @MainActor
     private static func installMarkBridge() {
         guard !bridgesMarked else { return }
         bridgesMarked = true
-        _ = NotificationCenter.default.addObserver(forName: IncompatibleTitles.changed, object: nil, queue: .main) { _ in
+        _ = NotificationCenter.default.addObserver(forName: IncompatibleTitles.changed, object: nil, queue: nil) { _ in
             MainActor.assumeIsolated { notify() }
         }
     }
