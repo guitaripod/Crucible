@@ -791,6 +791,9 @@ public final class Window {
 
     public var focusedView: View? { focus.focusedView }
 
+    /// A menu or an alert is presented over the window's pages.
+    public var isUnderModal: Bool { contentView.subviews.contains { $0.isFocusScope && !$0.isHidden } }
+
     /// Whether the keyboard (or a gamepad) has been used since the last click, so focus is drawn.
     public var isFocusVisible: Bool { focus.isVisible }
 
