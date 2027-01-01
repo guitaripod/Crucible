@@ -32,6 +32,8 @@ final class TVHomeViewController: TVScreenViewController {
     lazy var surpriseSlot = makeTaskSlot()
     var currentHero: TVHeroInfo?
     var weekSummary: HomeWeekSummary?
+    var invitations: [TogetherGroup] = []
+    var invitationsTask: Task<Void, Never>?
     private var visibilityObserver: UUID?
     private var layoutObserver: UUID?
     private var budgetObserver: UUID?
@@ -220,7 +222,7 @@ final class TVHomeViewController: TVScreenViewController {
 
     override func initialFocusIndexPath() -> IndexPath? {
         let snapshot = dataSource.snapshot()
-        for section in [TVHomeSection.nothingFits, .continueWatching, .upNext, .recentlyAdded, .watchlistReleases, .rateWatched, .topTen] {
+        for section in [TVHomeSection.invitations, .nothingFits, .continueWatching, .upNext, .recentlyAdded, .watchlistReleases, .rateWatched, .topTen] {
             guard let sectionIndex = snapshot.indexOfSection(section),
                   !snapshot.itemIdentifiers(inSection: section).isEmpty else { continue }
             return IndexPath(item: 0, section: sectionIndex)
@@ -255,6 +257,9 @@ final class TVHomeViewController: TVScreenViewController {
         let topTenCell = TVTopTenCell.registration()
         let weekTile = TVHostCell.registration { [weak self] (_: TVHomeItem) -> UIView in
             self?.makeWeekTile() ?? UIView()
+        }
+        let invitationTile = TVHostCell.registration { [weak self] (item: TVHomeItem) -> UIView in
+            self?.makeInvitationTile(for: item) ?? UIView()
         }
         let surpriseTile = TVHostCell.registration { [weak self] (_: TVHomeItem) -> UIView in
             self?.makeSurpriseTile() ?? UIView()
@@ -305,6 +310,8 @@ final class TVHomeViewController: TVScreenViewController {
                     ?? TVTopTenCard(rank: 0, card: TVCardItem(id: id, title: ""), spokenLabel: "")
                 cell = collectionView.dequeueConfiguredReusableCell(using: topTenCell, for: indexPath, item: data)
                 cell.accessibilityIdentifier = "home.top10.\(entry?.rank ?? 0)"
+            case .invitation:
+                cell = collectionView.dequeueConfiguredReusableCell(using: invitationTile, for: indexPath, item: item)
             case .week:
                 cell = collectionView.dequeueConfiguredReusableCell(using: weekTile, for: indexPath, item: item)
             case .clips:
@@ -337,6 +344,10 @@ final class TVHomeViewController: TVScreenViewController {
         if arrangement.hero != nil || arrangement.nothingFits {
             snapshot.appendSections([.hero])
             snapshot.appendItems([.hero], toSection: .hero)
+        }
+        if arrangement.hasContent, !invitations.isEmpty {
+            snapshot.appendSections([.invitations])
+            snapshot.appendItems(invitations.map { .invitation($0.id) }, toSection: .invitations)
         }
         if arrangement.nothingFits {
             snapshot.appendSections([.nothingFits])
@@ -414,6 +425,12 @@ final class TVHomeViewController: TVScreenViewController {
         super.viewDidAppear(animated)
         MidgarSignals.noteScreen("home")
         warmLead()
+        watchInvitations()
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        invitationsTask?.cancel()
     }
 
     /// Instant Start for the first Continue Watching card, when the app has just been opened and a click on it plays.

@@ -17,6 +17,7 @@ extension TVPlayerCoordinator {
             return
         }
         var menus: [UIMenuElement] = [afterwordMenuItem()].compactMap { $0 }
+        if let together = TogetherMenu.player(for: request, api: api, alerting: { [weak self] in self?.playerVC }) { menus.append(together) }
         menus.append(audioMenu(session, stream: stream))
         let offers = SubtitleMaking.shared.canOffer
         if !stream.subtitles.isEmpty || offers {

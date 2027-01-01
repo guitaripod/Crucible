@@ -224,6 +224,7 @@ final class TVShowDetailViewController: TVDetailViewController {
                 self?.play(TVPlaybackRequest(item: episode, resumeSeconds: 0))
             })
         }
+        if let together = TogetherMenu.title(episode, api: env.api, alerting: { [weak self] in self }) { children.append(together) }
         children.append(UIMenu(title: String(localized: "Watched", comment: "Watch state of an item or season"), image: UIImage(systemName: "eye"), children: [
             UIAction(
                 title: String(localized: "Mark Watched"),

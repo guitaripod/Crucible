@@ -3,6 +3,7 @@ import UIKit
 
 enum TVHomeSection: Hashable {
     case hero
+    case invitations
     case nothingFits
     case continueWatching
     case upNext
@@ -17,7 +18,7 @@ enum TVHomeSection: Hashable {
         case .continueWatching: .continueWatching
         case .upNext: .upNext
         case .recentlyAdded: .recentlyAdded
-        case .hero, .nothingFits, .week, .watchlistReleases, .rateWatched, .topTen: nil
+        case .hero, .invitations, .nothingFits, .week, .watchlistReleases, .rateWatched, .topTen: nil
         }
     }
 
@@ -31,7 +32,7 @@ enum TVHomeSection: Hashable {
         case .watchlistReleases: .watchlistReleases
         case .rateWatched: .rateWatched
         case .topTen: .topTen
-        case .hero, .nothingFits: nil
+        case .hero, .invitations, .nothingFits: nil
         }
     }
 }
@@ -43,6 +44,7 @@ enum TVHomeItem: Hashable {
     case release(String)
     case top(String)
     case missingNext(String)
+    case invitation(String)
     case week
     case clips
     case whatToWatch
@@ -54,6 +56,7 @@ enum TVHomeItem: Hashable {
 enum TVHomeMetrics {
     static let backdropDimmingDistance: CGFloat = 520
     static let weekTileSize = CGSize(width: 960, height: 260)
+    static let invitationSize = CGSize(width: 960, height: 200)
 }
 
 /// Maps the shared Home models onto the tvOS design-system data.

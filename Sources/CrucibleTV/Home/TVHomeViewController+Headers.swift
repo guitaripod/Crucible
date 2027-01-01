@@ -54,7 +54,7 @@ extension TVHomeViewController {
 
     /// The first shelf with a header carries Tonight I have, so the choice sits right under the hero whatever rows are on.
     private var firstHeaderSectionIndex: Int? {
-        dataSource.snapshot().sectionIdentifiers.firstIndex { ![.hero, .week].contains($0) }
+        dataSource.snapshot().sectionIdentifiers.firstIndex { ![.hero, .invitations, .week].contains($0) }
     }
 
     /// One entry per time, the current one checked; choosing one keeps it for the night and redraws Home.

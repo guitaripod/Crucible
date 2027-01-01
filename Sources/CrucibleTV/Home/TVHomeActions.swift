@@ -79,6 +79,7 @@ final class TVHomeActions {
                     play(media, restarting: true, from: screen)
                 })
             }
+            if let together = TogetherMenu.title(media, api: env.api, alerting: { [weak screen] in screen }) { actions.append(together) }
         }
         actions.append(UIAction(title: String(localized: "View Details"), image: UIImage(systemName: "info.circle")) { [weak self, weak screen] _ in
             guard let self, let screen else { return }

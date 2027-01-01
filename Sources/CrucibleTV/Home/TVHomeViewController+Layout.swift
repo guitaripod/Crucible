@@ -17,6 +17,8 @@ extension TVHomeViewController {
                 return TVShelf.landscape()
             case .week:
                 return Self.weekSection()
+            case .invitations:
+                return TVShelf.tile(TVHomeMetrics.invitationSize)
             case .nothingFits:
                 return TVShelf.tile(TVHomeMetrics.weekTileSize)
             case .recentlyAdded, .watchlistReleases, .rateWatched:

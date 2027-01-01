@@ -1,4 +1,5 @@
 import CrucibleCore
+import CrucibleDesign
 import CrucibleMedia
 import MidgarCore
 import UIKit
@@ -486,6 +487,12 @@ final class TVMediaDetailViewController: TVDetailViewController, TVPlaybackOrigi
                 symbol: "arrow.counterclockwise",
                 handler: { [weak self] in self?.play(startingAt: 0) }
             ))
+        }
+        if Together.canStart(item) {
+            actions.append(TVDetailAction(kind: .together, title: TogetherCopy.title, symbol: TogetherCopy.symbol, handler: { [weak self] in
+                guard let self else { return }
+                Together.shared.begin(item, at: model.resumePosition(offlineResumeSecs: nil), api: env.api) { [weak self] in TogetherMenu.alert($0, over: self) }
+            }))
         }
         TVDetailAction.uncover(coverSubject).map { actions.append($0) }
         actions.append(TVDetailAction(

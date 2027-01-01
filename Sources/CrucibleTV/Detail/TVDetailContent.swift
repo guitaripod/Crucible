@@ -8,6 +8,7 @@ struct TVDetailAction {
     enum Kind: String, Hashable, Sendable {
         case primary
         case startOver
+        case together
         case uncover
         case watched
         case rate

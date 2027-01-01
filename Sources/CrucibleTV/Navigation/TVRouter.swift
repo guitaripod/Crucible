@@ -116,6 +116,7 @@ final class TVRouter {
                 router.open(ratingKey: item.id, mediaType: item.mediaType)
             }
         case .play(let ratingKey):
+            if TVPlayerCoordinator.active?.goesOn(to: ratingKey) == true { return }
             resolve(ratingKey: ratingKey) { router, item in
                 guard DeepLink.isPlayableType(item.mediaType) else {
                     MidgarLog.error("Deep link item \(item.id) is a \(item.mediaType), which cannot be played", category: .lifecycle)

@@ -104,6 +104,7 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
     var stopTask: Task<Void, Never>?
     var lifecycleObservers: [any NSObjectProtocol] = []
     private var eyeComfortWatch: EyeComfortWatch?
+    private var togetherWatch: TogetherWatch?
     var infoItems: [AVMetadataItem] = []
     /// The server's full record of the title, read when playback starts: the info panel's section on what the title is.
     var titleDetail: PlexMetadata?
@@ -185,7 +186,6 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
         playerVC.modalPresentationStyle = .fullScreen
         playerVC.modalTransitionStyle = .crossDissolve
         playerVC.appliesPreferredDisplayCriteriaAutomatically = true
-        playerVC.speeds = AVPlaybackSpeed.systemDefaultSpeeds
         playerVC.allowsPictureInPicturePlayback = true
         playerVC.view.accessibilityIdentifier = "player.view"
         hideSystemSubtitleMenu()
@@ -530,7 +530,10 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
     func restartSession() {
         let old = session
         carriedSleepTimer = old?.sleepTimer
-        if old?.request.ratingKey != request.ratingKey { chapterArtwork = [:] }
+        if old?.request.ratingKey != request.ratingKey {
+            chapterArtwork = [:]
+            Together.shared.turns(to: request.ratingKey, at: request.resumePosition)
+        }
         freezePicture()
         resetPresentationState()
         if preroll?.presentingViewController == nil { showPreroll() }
@@ -541,6 +544,13 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
             guard let self, !isFinishing, !Task.isCancelled else { return }
             startSession()
         }
+    }
+
+    /// Goes on to `ratingKey` when that is the episode this player has next, and says whether it does.
+    func goesOn(to ratingKey: String) -> Bool {
+        guard let offer = upNextOffer, offer.episode.id == ratingKey, !isAdvancing, !isFinishing else { return false }
+        advance(to: offer, byViewer: true)
+        return true
     }
 
     /// Starts the next episode. One the viewer chose starts a new run; one that started on its own adds to
@@ -696,6 +706,7 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
     /// heartbeat's to notice.
     private func observeLifecycle() {
         eyeComfortWatch = EyeComfortWatch { [weak self] in self?.refreshTrackMenus() }
+        followTogether()
         lifecycleObservers = [
             observe(UIApplication.willResignActiveNotification) { coordinator in
                 coordinator.session?.noteLifecycle("resignActive")
@@ -825,10 +836,26 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
     }
     #endif
 
+    /// Shows what the group says over the picture, and keeps the transport bar on who is in it.
+    private func followTogether() {
+        togetherWatch = TogetherWatch { [weak self] change in
+            guard change != .waiting else { return }
+            self?.refreshTrackMenus()
+            self?.offerSpeeds()
+        }
+        offerSpeeds()
+        playerVC.loadViewIfNeeded()
+        playerVC.contentOverlayView.map { _ = TogetherCard.install(in: $0) }
+    }
+
+    /// The system player's own speed menu, which a group does without.
+    private func offerSpeeds() { playerVC.speeds = session?.isTogether == true ? [] : AVPlaybackSpeed.systemDefaultSpeeds }
+
     private func stopObservingLifecycle() {
         lifecycleObservers.forEach { NotificationCenter.default.removeObserver($0) }
         lifecycleObservers.removeAll()
         eyeComfortWatch = nil
+        togetherWatch = nil
         subtitleWatch = nil
     }
 
