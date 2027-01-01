@@ -552,12 +552,18 @@ def search_rank(item, q):
 
 
 def search_hubs(query):
+    """Titles with the words in them, and, as Plex answers a longer query, the title of several words that stands in it."""
     q = query.lower().strip()
     if not q:
         return []
-    movies = sorted((m for m in LIB.movies if q in m["title"].lower()), key=lambda i: search_rank(i, q))
-    shows = sorted((s for s in LIB.shows if q in s["title"].lower()), key=lambda i: search_rank(i, q))
-    eps = sorted((e for e in LIB.items.values() if e["type"] == "episode" and q in e["title"].lower()),
+
+    def has(item):
+        title = item["title"].lower()
+        return q in title or " " in title and title in q
+
+    movies = sorted((m for m in LIB.movies if has(m)), key=lambda i: search_rank(i, q))
+    shows = sorted((s for s in LIB.shows if has(s)), key=lambda i: search_rank(i, q))
+    eps = sorted((e for e in LIB.items.values() if e["type"] == "episode" and has(e)),
                  key=lambda i: search_rank(i, q))
     hubs = []
     for ident, title, kind, items in (("movie", "Movies", "movie", movies), ("show", "Shows", "show", shows),
