@@ -145,7 +145,7 @@ struct MoveHouseTests {
         }
         install(server, kind: .plex)
         defer { ServerFleet.install(nil) }
-        let house = try await HouseReader(api: api, seat: Self.second).household(withCollections: false) { #expect($0 <= $1) }
+        let house = try await HouseReader(api: api, seat: Self.second).household(lists: [.playlist]) { #expect($0 <= $1) }
         #expect(house.titles.map(\.id) == (0..<2300).map { "2~\($0)" })
         #expect(house.titles.allSatisfy { ServerSeat.bare($0.section) == "4" && ServerSeat.of($0.section) == Self.second })
         #expect(house.lists == [

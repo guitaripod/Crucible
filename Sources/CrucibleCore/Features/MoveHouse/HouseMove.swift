@@ -1,7 +1,4 @@
 import Foundation
-#if canImport(os)
-import os
-#endif
 
 /// One of the viewer's servers as an end of a move.
 package struct Home: Sendable, Hashable, Identifiable {
@@ -34,19 +31,8 @@ struct HouseMove: Sendable {
     /// Reads both servers at the same time. `told` hears how far it is, from 0 to 1, once that is known.
     func survey(told: @escaping @Sendable (Double) -> Void) async throws -> MovePlan {
         let withCollections = await ServerOwnership.learn(new.id, api: api)
-        let counts = OSAllocatedUnfairLock(initialState: [ServerSeat: (read: Int, all: Int)]())
-        @Sendable func read(_ home: Home) async throws -> Household {
-            try await HouseReader(api: api, seat: home.seat).household(withCollections: withCollections) { read, all in
-                let known = counts.withLock { counts in
-                    counts[home.seat] = (read, all)
-                    return counts.count == 2 ? counts.values.reduce((0, 0)) { ($0.0 + $1.read, $0.1 + $1.all) } : (0, 0)
-                }
-                if known.1 > 0 { told(Double(known.0) / Double(known.1)) }
-            }
-        }
-        async let there = read(old)
-        async let here = read(new)
-        var plan = MovePlan(from: try await there, to: try await here, isPlex: new.kind == .plex)
+        let (there, here) = try await HouseReader.both(old, new, lists: withCollections ? [.playlist, .collection] : [.playlist], api: api, told: told)
+        var plan = MovePlan(from: there, to: here, isPlex: new.kind == .plex)
         plan.leavesCollections = !withCollections
         return plan
     }

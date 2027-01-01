@@ -22,6 +22,7 @@ package enum WatchedService {
             await MainActor.run {
                 RecentPlayback.shared.forget(ratingKey)
                 Integrations.watchedChanged(ratingKey, watched: watched, api: api)
+                if !watched { InStep.shared.did(.unwatched, to: [ratingKey]) }
                 ServerStateSync.shared.post(.titles([ratingKey]))
             }
         } catch {

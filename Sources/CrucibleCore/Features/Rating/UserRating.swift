@@ -93,6 +93,7 @@ package enum RatingService {
             await MainActor.run {
                 FinishedTitlesLedger.shared.noteRated(ratingKey, isRated: rating != nil)
                 Integrations.ratingChanged(ratingKey, rating: rating, api: api)
+                InStep.shared.did(.rated(rating?.plexValue), to: [ratingKey])
             }
         } catch {
             reportFailure(error, ratingKey: ratingKey)

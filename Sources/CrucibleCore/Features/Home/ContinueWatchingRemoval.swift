@@ -27,6 +27,7 @@ package enum ContinueWatchingRemoval {
         do {
             try await api.requestConfirmed(.removeFromContinueWatching(ratingKey: ratingKey))
             await ServerStateSync.shared.post(.titles([ratingKey]))
+            await InStep.shared.did(.leftContinueWatching, to: [ratingKey])
         } catch {
             MidgarLog.error("Remove from Continue Watching ratingKey=\(ratingKey) failed: \(error.localizedDescription)", category: .networking)
             throw error

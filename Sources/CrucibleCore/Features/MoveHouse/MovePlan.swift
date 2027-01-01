@@ -77,6 +77,8 @@ package struct MovePlan: Sendable {
     private(set) var shows: [String: String] = [:]
     package private(set) var missing: [Note] = []
     package private(set) var guesses: [Guess] = []
+    /// The titles by themselves that the new server does not have.
+    private(set) var absent: [String] = []
     /// How many titles the viewer did something with that are on both servers.
     package private(set) var shared = 0
     /// Whether collections were not looked at, since only the new server's owner can make some there.
@@ -101,10 +103,14 @@ package struct MovePlan: Sendable {
 
     /// The plan that makes `new` know what `old` knows. What the new server knows better is left alone: nothing watched there is
     /// unwatched, its own stars stay, and of two places the one from the later day counts. A Plex server, which `new` is when `isPlex`,
-    /// keeps no place in the first minute, and its collections are each of one library and one kind of title.
-    init(from old: Household, to new: Household, isPlex: Bool = false) {
+    /// keeps no place in the first minute, and its collections are each of one library and one kind of title. `isLater` tells of a title
+    /// on the old server and the same on the new whether the viewer was at the first one last.
+    init(
+        from old: Household, to new: Household, isPlex: Bool = false,
+        isLater: (_ title: HouseTitle, _ twin: HouseTitle) -> Bool = { ($0.viewedAt ?? 0) > ($1.viewedAt ?? 0) }
+    ) {
         var search = Search(from: old, to: new)
-        gatherChanges(old, &search, leastPlace: isPlex ? Self.leastPlexPlace : 1)
+        gatherChanges(old, &search, leastPlace: isPlex ? Self.leastPlexPlace : 1, isLater)
         gatherLists(old, new, &search, collectionsPerLibrary: isPlex)
         missing = (missing + search.missed).sorted { ($0.rank, CommonTitle.plain($0.name)) < ($1.rank, CommonTitle.plain($1.name)) }
         guesses = search.guesses.values.sorted { CommonTitle.plain($0.name) < CommonTitle.plain($1.name) }
@@ -124,18 +130,36 @@ package struct MovePlan: Sendable {
         return plan
     }
 
-    private mutating func gatherChanges(_ old: Household, _ search: inout Search, leastPlace: Int) {
+    /// The plan for a server that hears of everything as it happens: a title finished again counts once more, and one the viewer is in
+    /// the middle of again only has a new place.
+    var asItHappens: MovePlan {
+        var plan = self
+        plan.lists = []
+        plan.changes = changes.compactMap { change in
+            var change = change
+            change.stars = nil
+            if let views = change.views { change.views = (change.place ?? 0) > 0 && views.all > views.more ? nil : (views.all, 1) }
+            return change.isEmpty ? nil : change
+        }
+        return plan
+    }
+
+    /// What the new server calls everything the plan changes there.
+    var titles: Set<String> { Set(changes.map(\.id)) }
+
+    private mutating func gatherChanges(_ old: Household, _ search: inout Search, leastPlace: Int, _ isLater: (HouseTitle, HouseTitle) -> Bool) {
         var gathered: [String: HouseChange] = [:]
         var order: [String] = []
         for var title in old.titles where title.isTouched {
             if title.place < leastPlace { title.place = 0 }
             guard let here = search.find(title) else {
                 search.miss(title)
+                absent.append(title.id)
                 continue
             }
             shared += 1
             for known in here {
-                let change = HouseChange(from: title, to: known).merged(with: gathered[known.id])
+                let change = HouseChange(from: title, to: known, isLater: isLater(title, known)).merged(with: gathered[known.id])
                 guard !change.isEmpty else { continue }
                 if let show = known.show { shows[show] = title.show }
                 if gathered.updateValue(change, forKey: known.id) == nil { order.append(known.id) }
@@ -237,9 +261,8 @@ private extension HouseList {
 }
 
 private extension HouseChange {
-    init(from old: HouseTitle, to new: HouseTitle) {
+    init(from old: HouseTitle, to new: HouseTitle, isLater: Bool) {
         self.init(id: new.id, show: new.show)
-        let isLater = (old.viewedAt ?? 0) > (new.viewedAt ?? 0)
         let isNew = new.views == 0 && new.place == 0
         if old.views > new.views, new.views == 0 || isLater { views = (old.views, old.views - new.views) }
         if isLater || isNew, old.place != new.place, old.place > 0 || old.views > 0 { place = old.place }

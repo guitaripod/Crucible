@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(os)
+import os
+#endif
 
 /// A film, a show or an episode as one server has it, with what its viewer did with it there.
 struct HouseTitle: Sendable, Equatable, Identifiable {
@@ -136,7 +139,7 @@ struct HouseReader: Sendable {
     }
 
     /// `told` hears how many titles have been read so far, and of how many known to be there.
-    func household(withCollections: Bool, told: @escaping @Sendable (_ read: Int, _ all: Int) -> Void) async throws -> Household {
+    func household(lists kinds: Set<HouseList.Kind>, told: @escaping @Sendable (_ read: Int, _ all: Int) -> Void) async throws -> Household {
         let sections = try await sections()
         guard !sections.isEmpty else { throw MoveHouseError.silent }
         let firsts = sections.flatMap { section in
@@ -155,16 +158,22 @@ struct HouseReader: Sendable {
             count += answer.titles.count
             told(count, max(count, all))
         }
-        let lists = try await playlists() + (withCollections ? collections(in: sections.map(\.key)) : [])
+        let lists = try await (kinds.contains(.playlist) ? playlists() : []) + (kinds.contains(.collection) ? collections(in: sections.map(\.key)) : [])
         return Household(titles: (beginnings + others).flatMap(\.titles), lists: lists)
     }
 
+    /// A library of films or shows.
+    struct Section: Sendable {
+        let key: String
+        let isFilms: Bool
+    }
+
     /// The libraries of films and shows, whoever asks for them.
-    private func sections() async throws -> [(key: String, isFilms: Bool)] {
+    func sections() async throws -> [Section] {
         let all = try await api.requestContainer(.sections, of: seat).Directory ?? []
         return all.compactMap { section in
             guard let key = section.key, section.type == "movie" || section.type == "show" else { return nil }
-            return (key, section.type == "movie")
+            return Section(key: key, isFilms: section.type == "movie")
         }
     }
 
@@ -172,6 +181,23 @@ struct HouseReader: Sendable {
         let answer = try await api.requestContainer(.belongings(sectionId: page.section, type: page.type, start: page.start, size: Self.pageSize), of: seat)
         let rows = answer.Metadata ?? []
         return Answer(titles: rows.compactMap { HouseTitle($0, in: page.section) }, total: answer.totalSize ?? rows.count)
+    }
+
+    /// Two servers read at the same time. `told` hears how far it is, from 0 to 1, once that is known.
+    static func both(_ one: Home, _ other: Home, lists: Set<HouseList.Kind>, api: APIClient, told: @escaping @Sendable (Double) -> Void) async throws -> (Household, Household) {
+        let counts = OSAllocatedUnfairLock(initialState: [ServerSeat: (read: Int, all: Int)]())
+        @Sendable func read(_ home: Home) async throws -> Household {
+            try await HouseReader(api: api, seat: home.seat).household(lists: lists) { read, all in
+                let known = counts.withLock { counts in
+                    counts[home.seat] = (read, all)
+                    return counts.count == 2 ? counts.values.reduce((0, 0)) { ($0.0 + $1.read, $0.1 + $1.all) } : (0, 0)
+                }
+                if known.1 > 0 { told(Double(known.0) / Double(known.1)) }
+            }
+        }
+        async let here = read(one)
+        async let there = read(other)
+        return (try await here, try await there)
     }
 
     private func playlists() async throws -> [HouseList] {

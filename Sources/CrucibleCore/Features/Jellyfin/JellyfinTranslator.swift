@@ -166,7 +166,7 @@ package actor JellyfinTranslator {
     }
 
     private func sectionListing(_ section: Section, _ question: JellyfinQuestion) async throws -> JellyfinAnswer {
-        if let show = question.query["show.id"] { return try await leaves(of: show) }
+        if let show = question.query["show.id"] { return try await leaves(of: show, fields: question.flag("includeGuids") ? JellyfinWords.belongings : JellyfinWords.listing) }
         var asked = JellyfinWords.filters(question) { [words] in Int($0).flatMap { words[$0] } ?? $0 }
         if question.query["genre"] != nil, asked["genres"] == question.query["genre"] {
             _ = try await facet("genre", of: section)
@@ -293,7 +293,7 @@ package actor JellyfinTranslator {
 
     private func titles(_ ids: [String], _ question: JellyfinQuestion) async throws -> JellyfinAnswer {
         guard ids.count == 1, let id = ids.first else {
-            return try await listing(["ids": ids.joined(separator: ",")], question, sort: [:])
+            return try await listing(["ids": ids.joined(separator: ",")], question, sort: [:], fields: question.flag("includeGuids") ? JellyfinWords.belongings : JellyfinWords.listing)
         }
         let server = server
         let user = ["userId": server.userID]
@@ -385,12 +385,12 @@ package actor JellyfinTranslator {
         return container(try await server.ask(JellyfinPage.self, "/Shows/\(series)/Episodes", asked.merging(["seasonId": id]) { $1 }).items)
     }
 
-    private func leaves(of show: String) async throws -> JellyfinAnswer {
-        let asked = ["userId": server.userID, "fields": JellyfinWords.listing]
+    private func leaves(of show: String, fields: String = JellyfinWords.listing) async throws -> JellyfinAnswer {
+        let asked = ["userId": server.userID, "fields": fields]
         if let series = seriesOfSeason[show] {
-            return container(try await server.ask(JellyfinPage.self, "/Shows/\(series)/Episodes", asked.merging(["seasonId": show]) { $1 }).items)
+            return container(try await server.ask(JellyfinPage.self, "/Shows/\(series)/Episodes", asked.merging(["seasonId": show]) { $1 }).items, adding: Self.extras[fields])
         }
-        return container(try await server.ask(JellyfinPage.self, "/Shows/\(show)/Episodes", asked).items)
+        return container(try await server.ask(JellyfinPage.self, "/Shows/\(show)/Episodes", asked).items, adding: Self.extras[fields])
     }
 
     // MARK: Home

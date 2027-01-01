@@ -17,7 +17,9 @@ package enum PlexEndpoint: Sendable {
     /// `sectionItems`.
     case sectionCatalogue(sectionId: String, filters: [URLQueryItem] = [], start: Int = 0, size: Int = 2000)
     /// The titles of a library with what the viewer did with them and what the sites that know them call them, and little else.
-    case belongings(sectionId: String, type: Int?, start: Int = 0, size: Int = 1000)
+    case belongings(sectionId: String, type: Int?, filters: [URLQueryItem] = [], start: Int = 0, size: Int = 1000)
+    /// The same of these titles, whichever library they are in.
+    case belongingsOf(ratingKeys: [String])
     /// These titles of a library as `sectionItems` lists them, in no order of theirs.
     case sectionTitles(sectionId: String, ratingKeys: [String])
     /// Every episode of a show with no more than a channel needs to lay its programme out: names, numbers and lengths.
@@ -150,6 +152,11 @@ package enum PlexEndpoint: Sendable {
     private static let belongingElements = "Image,UltraBlurColors,Writer,Country,Rating,Field,Label,Role,Director,Genre,Collection"
     private static let belongingFields = "summary,tagline,art,thumb,slug,theme,chapterSource,primaryExtraKey,grandparentArt,grandparentKey,"
         + "grandparentSlug,grandparentTheme,grandparentThumb,parentKey,parentThumb,parentTitle,addedAt,updatedAt"
+    private static let onlyBelongings = [
+        URLQueryItem(name: "includeGuids", value: "1"),
+        URLQueryItem(name: "excludeElements", value: belongingElements),
+        URLQueryItem(name: "excludeFields", value: belongingFields),
+    ]
 
     /// The most children Plex's catalogue lists in one page; it takes the page only as headers and pages of 20 otherwise.
     static let catalogPageSize = 300
@@ -230,7 +237,7 @@ package enum PlexEndpoint: Sendable {
             return path
         case .sectionItems(let sectionId, _, _, _, _, _, _, _, _):
             return "/library/sections/\(sectionId)/all"
-        case .sectionCatalogue(let sectionId, _, _, _), .belongings(let sectionId, _, _, _), .sectionTitles(let sectionId, _), .showReels(let sectionId, _), .airingTitles(let sectionId, _, _):
+        case .sectionCatalogue(let sectionId, _, _, _), .belongings(let sectionId, _, _, _, _), .sectionTitles(let sectionId, _), .showReels(let sectionId, _), .airingTitles(let sectionId, _, _):
             return "/library/sections/\(sectionId)/all"
         case .sectionFirstCharacter(let sectionId):
             return "/library/sections/\(sectionId)/firstCharacter"
@@ -240,7 +247,7 @@ package enum PlexEndpoint: Sendable {
             return "/library/sections/\(sectionId)/\(facet)"
         case .metadata(let ratingKey):
             return "/library/metadata/\(ratingKey)"
-        case .items(let ratingKeys):
+        case .items(let ratingKeys), .belongingsOf(let ratingKeys):
             return "/library/metadata/\(ratingKeys.joined(separator: ","))"
         case .children(let ratingKey):
             return "/library/metadata/\(ratingKey)/children"
@@ -442,14 +449,13 @@ package enum PlexEndpoint: Sendable {
                 URLQueryItem(name: "X-Plex-Container-Start", value: "\(start)"),
                 URLQueryItem(name: "X-Plex-Container-Size", value: "\(size)"),
             ]
-        case .belongings(_, let type, let start, let size):
-            return (type.map { [URLQueryItem(name: "type", value: "\($0)")] } ?? []) + [
-                URLQueryItem(name: "includeGuids", value: "1"),
-                URLQueryItem(name: "excludeElements", value: Self.belongingElements),
-                URLQueryItem(name: "excludeFields", value: Self.belongingFields),
+        case .belongings(_, let type, let filters, let start, let size):
+            return (type.map { [URLQueryItem(name: "type", value: "\($0)")] } ?? []) + filters + Self.onlyBelongings + [
                 URLQueryItem(name: "X-Plex-Container-Start", value: "\(start)"),
                 URLQueryItem(name: "X-Plex-Container-Size", value: "\(size)"),
             ]
+        case .belongingsOf:
+            return Self.onlyBelongings
         case .sectionTitles(_, let ratingKeys):
             return [
                 URLQueryItem(name: "id", value: ratingKeys.joined(separator: ",")),

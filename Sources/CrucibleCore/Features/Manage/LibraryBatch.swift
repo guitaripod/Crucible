@@ -154,6 +154,7 @@ package enum LibraryBatch {
             }
             await MainActor.run {
                 for key in keys { Integrations.watchedChanged(key, watched: watched, api: api) }
+                if !watched { InStep.shared.did(.unwatched, to: keys) }
             }
         case .refresh:
             outcome = await each(keys, progress: progress) { try await api.requestConfirmed(.refreshItem(ratingKey: $0)) }

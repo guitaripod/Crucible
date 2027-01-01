@@ -62,7 +62,7 @@ package struct ServerStateChange: Sendable, Equatable {
 /// land: a position this device never handed over is the one thing an entry cannot recover by reading.
 @MainActor
 package final class ServerStateSync {
-    package static let shared = ServerStateSync(serverWatch: .shared, choiceSync: .shared)
+    package static let shared = ServerStateSync(serverWatch: .shared, choiceSync: .shared, inStep: .shared)
 
     /// How long events from the server are gathered before screens hear of them: a scan or a remote session sends many at once.
     package static let eventGathering: Duration = .seconds(1)
@@ -89,17 +89,21 @@ package final class ServerStateSync {
     private let serverWatch: PlexServerWatch?
     /// The person's choices, kept the same as on their other devices while this session is in front.
     private let choiceSync: ChoiceSync?
+    /// The other servers, which hear what was watched here.
+    private let inStep: InStep?
 
     package init(
         hub: ServerEventHub = .shared,
         resumeStore: PlaybackResumeStore = .shared,
         serverWatch: PlexServerWatch? = nil,
-        choiceSync: ChoiceSync? = nil
+        choiceSync: ChoiceSync? = nil,
+        inStep: InStep? = nil
     ) {
         self.hub = hub
         self.resumeStore = resumeStore
         self.serverWatch = serverWatch
         self.choiceSync = choiceSync
+        self.inStep = inStep
     }
 
     package func addObserver(_ handler: @escaping @MainActor (ServerStateChange) -> Void) -> UUID {
@@ -113,9 +117,11 @@ package final class ServerStateSync {
     }
 
     /// Announces `change`. Every client of the attached session forgets what it keeps at once; the screens hear of it on the
-    /// next turn, together with anything else announced meanwhile, or after `gathering` for changes that come in bursts.
+    /// next turn, together with anything else announced meanwhile, or after `gathering` for changes that come in bursts. Only what
+    /// the viewer does in this app comes without `gathering`.
     package func post(_ change: ServerStateChange, gathering: Duration = .zero) {
         guard !change.isEmpty else { return }
+        if gathering == .zero, change.movesWatchState { inStep?.did(change.ratingKeys) }
         if let api { APIClient.invalidateCaches(token: api.token) }
         pending.merge(change)
         let immediate = gathering == .zero
@@ -156,6 +162,7 @@ package final class ServerStateSync {
             self?.serverWatch?.lookNow()
         }
         serverWatch?.attach(api: api)
+        inStep?.attach(api: api)
         if isInForeground { choiceSync?.start(plexToken: api.token) }
         if isInForeground, !resumeStore.pendingReports(server: server).isEmpty { keepOwing(api: api, server: server) }
     }
@@ -173,6 +180,7 @@ package final class ServerStateSync {
         api = nil
         server = nil
         serverWatch?.detach()
+        inStep?.detach()
         choiceSync?.stop()
     }
 
@@ -183,6 +191,7 @@ package final class ServerStateSync {
         owedTask?.cancel()
         owedTask = nil
         hub.suspend()
+        inStep?.enteredBackground()
         serverWatch?.enteredBackground()
         choiceSync?.stop()
     }
@@ -193,6 +202,7 @@ package final class ServerStateSync {
         hub.resume()
         isInForeground = true
         serverWatch?.enteredForeground()
+        inStep?.enteredForeground()
         guard let api, let server else { return }
         choiceSync?.start(plexToken: api.token)
         APIClient.invalidateCaches(token: api.token)
