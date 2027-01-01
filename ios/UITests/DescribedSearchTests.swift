@@ -66,4 +66,71 @@ final class DescribedSearchTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["That sounds like Inception (2010)"].waitForExistence(timeout: 20), "the missing title was never named")
         IOSTest.capture("missing", in: self)
     }
+
+    /// Without Crucible Server nothing is sent until the viewer presses for it. The press finds the scene, the first answer is a
+    /// taste for who has no Pro, and the next press opens the paywall.
+    func testWithoutCrucibleServerAPressFindsTheScene() throws {
+        guard let mock = ProcessInfo.processInfo.environment["CRUCIBLE_PHONE_MOCK"] else {
+            throw XCTSkip("Needs the mock server named in CRUCIBLE_PHONE_MOCK")
+        }
+        let app = IOSTest.launch(extraEnvironment: [
+            "CRUCIBLE_PHONE_MOCK": mock, "CRUCIBLE_PLEXTV": mock, "CRUCIBLE_PRO": "free", "CRUCIBLE_TASTE": "fresh",
+            "CRUCIBLE_BRAIN": "ok", "CRUCIBLE_BRAIN_DELAY_MS": "1500",
+        ])
+        let tab = IOSTest.tab(app, "Search")
+        XCTAssertTrue(tab.waitForExistence(timeout: 90), "the main UI never appeared")
+        tab.tap()
+        let field = app.searchFields.firstMatch
+        if !field.waitForExistence(timeout: 5) { openCompactField(app) }
+        XCTAssertTrue(field.waitForExistence(timeout: 20))
+        field.tap()
+        field.typeText("hair catches fire at chrismas party")
+        let press = app.buttons["Find the Scene"]
+        XCTAssertTrue(press.waitForExistence(timeout: 20), "nothing offers to find the scene")
+        IOSTest.settle(1)
+        IOSTest.capture("offer", in: self)
+        press.tap()
+        XCTAssertTrue(app.staticTexts["Working out what you mean…"].waitForExistence(timeout: 5), "nothing says the words are being worked out")
+        let top = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Top result, The Salt Road'")).firstMatch
+        XCTAssertTrue(top.waitForExistence(timeout: 20), "the scene never came")
+        XCTAssertTrue(top.label.contains("sets her hair on fire"), top.label)
+        IOSTest.settle(1)
+        IOSTest.capture("found-by-asking", in: self)
+
+        field.tap()
+        field.typeText(" again")
+        XCTAssertTrue(press.waitForExistence(timeout: 20), "the next description gets no offer")
+        IOSTest.settle(1)
+        IOSTest.capture("offer-after-the-taste", in: self)
+        press.tap()
+        XCTAssertTrue(IOSTest.element(app, "paywall.offer.annual").waitForExistence(timeout: 30), "a second search did not open the paywall")
+        IOSTest.settle(1)
+        IOSTest.capture("paywall", in: self)
+    }
+
+    /// Words some title shares keep their results, and the offer stands above them.
+    func testTheOfferStandsAboveResultsAndSaysWhyItFailed() throws {
+        guard let mock = ProcessInfo.processInfo.environment["CRUCIBLE_PHONE_MOCK"] else {
+            throw XCTSkip("Needs the mock server named in CRUCIBLE_PHONE_MOCK")
+        }
+        let app = IOSTest.launch(extraEnvironment: [
+            "CRUCIBLE_PHONE_MOCK": mock, "CRUCIBLE_PLEXTV": mock, "CRUCIBLE_PRO": "lifetime", "CRUCIBLE_BRAIN": "busy",
+        ])
+        let tab = IOSTest.tab(app, "Search")
+        XCTAssertTrue(tab.waitForExistence(timeout: 90), "the main UI never appeared")
+        tab.tap()
+        let field = app.searchFields.firstMatch
+        if !field.waitForExistence(timeout: 5) { openCompactField(app) }
+        XCTAssertTrue(field.waitForExistence(timeout: 20))
+        field.tap()
+        field.typeText("the salt road hair catches fire")
+        let press = app.buttons["Find the Scene"].firstMatch
+        XCTAssertTrue(press.waitForExistence(timeout: 20), "nothing offers to find the scene")
+        IOSTest.settle(1)
+        IOSTest.capture("offer-above-results", in: self)
+        press.tap()
+        XCTAssertTrue(app.buttons["Try Again"].waitForExistence(timeout: 20), "nothing says it failed")
+        IOSTest.settle(1)
+        IOSTest.capture("offer-failed", in: self)
+    }
 }

@@ -350258,6 +350258,1525 @@
           }
         }
       }
+    },
+    "Looking for a scene?" : {
+      "comment" : "Search: above the offer to have AI work out which film or episode the typed words describe",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leder du efter en scene?"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suchst du nach einer Szene?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Buscas una escena?"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Etsitkö kohtausta?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous cherchez une scène ?"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ertu að leita að atriði?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerchi una scena?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シーンをお探しですか？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "장면을 찾고 계십니까?"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leter du etter en scene?"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Szukasz sceny?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Está procurando uma cena?"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letar du efter en scen?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在找某个场景吗？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在找某個場景嗎？"
+          }
+        }
+      }
+    },
+    "Find the Scene" : {
+      "comment" : "Search: a button that has AI work out which film or episode the typed words describe",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Find scenen"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Szene finden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar escena"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Etsi kohtaus"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trouver la scène"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finna atriðið"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trova la scena"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シーンを探す"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "장면 찾기"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finn scenen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Znajdź scenę"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encontrar a cena"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hitta scenen"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查找场景"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尋找場景"
+          }
+        }
+      }
+    },
+    "The first one is free, then this is part of Crucible Pro." : {
+      "comment" : "Search: after what finding a described scene sends, for a viewer without Crucible Pro who has not used it",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den første er gratis, derefter hører det til Crucible Pro."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die erste ist kostenlos, danach gehört das zu Crucible Pro."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La primera es gratis; después, esto forma parte de Crucible Pro."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ensimmäinen on ilmainen, sen jälkeen tämä kuuluu Crucible Prohon."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La première est gratuite, ensuite cela fait partie de Crucible Pro."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sú fyrsta er ókeypis, eftir það fylgir þetta Crucible Pro."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La prima è gratuita, poi questa funzione fa parte di Crucible Pro."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最初の1回は無料です。その後は Crucible Pro の機能になります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "첫 번째는 무료이며, 이후에는 Crucible Pro에 포함됩니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den første er gratis, deretter er dette en del av Crucible Pro."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pierwsze jest bezpłatne, potem ta funkcja jest częścią Crucible Pro."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O primeiro é grátis, depois isso faz parte do Crucible Pro."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den första är gratis, sedan ingår detta i Crucible Pro."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第一次免费，之后需要 Crucible Pro。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第一次免費，之後需要 Crucible Pro。"
+          }
+        }
+      }
+    },
+    "Crucible's AI can work out which film or episode you mean. It is part of Crucible Pro." : {
+      "comment" : "Search: the offer to find a described scene, for a viewer without Crucible Pro",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucibles AI kan finde ud af, hvilken film eller episode du mener. Det hører til Crucible Pro."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucibles KI kann herausfinden, welchen Film oder welche Folge du meinst. Das gehört zu Crucible Pro."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La IA de Crucible puede averiguar a qué película o episodio te refieres. Forma parte de Crucible Pro."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible-tekoäly voi selvittää, mitä elokuvaa tai jaksoa tarkoitat. Se kuuluu Crucible Prohon."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’IA de Crucible peut trouver de quel film ou épisode vous parlez. Cela fait partie de Crucible Pro."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gervigreind Crucible getur fundið út hvaða kvikmynd eða þátt þú átt við. Það fylgir Crucible Pro."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’IA di Crucible può capire a quale film o episodio ti riferisci. Fa parte di Crucible Pro."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible の AI で、お探しの映画やエピソードを特定できます。Crucible Pro に含まれる機能です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible AI가 찾으시는 영화나 에피소드를 알아낼 수 있습니다. Crucible Pro에 포함된 기능입니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucibles KI kan finne ut hvilken film eller episode du mener. Det følger med i Crucible Pro."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI Crucible może ustalić, o który film lub odcinek ci chodzi. To część Crucible Pro."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A IA do Crucible consegue descobrir qual filme ou episódio você quer. Isso faz parte do Crucible Pro."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucibles AI kan lista ut vilken film eller vilket avsnitt du menar. Det ingår i Crucible Pro."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible 的 AI 可以判断你指的是哪部电影或哪一集。这项功能属于 Crucible Pro。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible 的 AI 可以判斷您指的是哪部電影或哪一集。這項功能屬於 Crucible Pro。"
+          }
+        }
+      }
+    },
+    "Your own model can work out which film or episode you mean. Only your words go to it and, for a show, the names and descriptions of its episodes." : {
+      "comment" : "Search on Linux: what finding a described scene sends to the model the person set up",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Din egen model kan finde ud af, hvilken film eller episode du mener. Kun dine ord sendes til den, og for en serie navnene og beskrivelserne af dens episoder."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein eigenes Modell kann herausfinden, welchen Film oder welche Folge du meinst. Nur deine Wörter gehen an das Modell und bei einer Serie die Namen und Beschreibungen ihrer Folgen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu propio modelo puede averiguar a qué película o episodio te refieres. Solo tus palabras se envían a él y, en una serie, los nombres y descripciones de sus episodios."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oma mallisi voi selvittää, mitä elokuvaa tai jaksoa tarkoitat. Siihen lähetetään vain kirjoittamasi sanat ja sarjan kohdalla jaksojen nimet ja kuvaukset."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre propre modèle peut trouver de quel film ou épisode vous parlez. Seuls vos mots lui sont envoyés et, pour une série, les noms et descriptions de ses épisodes."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Þitt eigið líkan getur fundið út hvaða kvikmynd eða þátt þú átt við. Aðeins orðin þín fara þangað og, fyrir þáttaröð, nöfn og lýsingar á þáttum hennar."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il tuo modello può capire a quale film o episodio ti riferisci. Vengono inviate solo le tue parole e, per una serie, i nomi e le descrizioni dei suoi episodi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お使いのモデルで、探している映画やエピソードを特定できます。送信されるのは入力した言葉だけで、シリーズの場合はエピソードの名前と説明も送られます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "직접 설정한 모델이 찾으시는 영화나 에피소드를 알아낼 수 있습니다. 입력하신 단어만 전송되며, 시리즈의 경우 에피소드의 이름과 설명도 전송됩니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Din egen modell kan finne ut hvilken film eller episode du mener. Bare ordene dine sendes til den, og for en serie navnene og beskrivelsene av episodene."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Twój własny model może ustalić, o który film lub odcinek ci chodzi. Wysyłane są tylko twoje słowa, a w przypadku serialu także nazwy i opisy jego odcinków."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seu próprio modelo pode descobrir qual filme ou episódio você quer. Só as suas palavras são enviadas a ele e, no caso de uma série, os nomes e as descrições dos episódios."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Din egen modell kan lista ut vilken film eller vilket avsnitt du menar. Bara dina ord skickas dit och, för en serie, namnen och beskrivningarna på avsnitten."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你自己设置的模型可以判断你指的是哪部电影或哪一集。只会发送你输入的文字；如果是剧集，还会发送各集的名称和描述。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "您自己設定的模型可以判斷您指的是哪部電影或哪一集。只會傳送您輸入的文字；如果是影集，還會傳送各集的名稱和描述。"
+          }
+        }
+      }
+    },
+    "Crucible's AI can work out which film or episode you mean. Only your words go to it and, for a show, the names and descriptions of its episodes." : {
+      "comment" : "Search: what finding a described scene sends to Crucible's AI",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucibles AI kan finde ud af, hvilken film eller episode du mener. Kun dine ord sendes til den, og for en serie navnene og beskrivelserne af dens episoder."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucibles KI kann herausfinden, welchen Film oder welche Folge du meinst. Nur deine Wörter gehen an sie und bei einer Serie die Namen und Beschreibungen ihrer Folgen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La IA de Crucible puede averiguar a qué película o episodio te refieres. Solo tus palabras se envían a ella y, en una serie, los nombres y descripciones de sus episodios."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible-tekoäly voi selvittää, mitä elokuvaa tai jaksoa tarkoitat. Siihen lähetetään vain kirjoittamasi sanat ja sarjan kohdalla jaksojen nimet ja kuvaukset."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’IA de Crucible peut trouver de quel film ou épisode vous parlez. Seuls vos mots lui sont envoyés et, pour une série, les noms et descriptions de ses épisodes."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gervigreind Crucible getur fundið út hvaða kvikmynd eða þátt þú átt við. Aðeins orðin þín fara til hennar og, fyrir þáttaröð, nöfn og lýsingar á þáttum hennar."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’IA di Crucible può capire a quale film o episodio ti riferisci. Vengono inviate solo le tue parole e, per una serie, i nomi e le descrizioni dei suoi episodi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible の AI で、探している映画やエピソードを特定できます。送信されるのは入力した言葉だけで、シリーズの場合はエピソードの名前と説明も送られます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible AI가 찾으시는 영화나 에피소드를 알아낼 수 있습니다. 입력하신 단어만 전송되며, 시리즈의 경우 에피소드의 이름과 설명도 전송됩니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucibles KI kan finne ut hvilken film eller episode du mener. Bare ordene dine sendes til den, og for en serie navnene og beskrivelsene av episodene."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI Crucible może ustalić, o który film lub odcinek ci chodzi. Wysyłane są tylko twoje słowa, a w przypadku serialu także nazwy i opisy jego odcinków."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A IA do Crucible pode descobrir qual filme ou episódio você quer. Só as suas palavras são enviadas a ela e, no caso de uma série, os nomes e as descrições dos episódios."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucibles AI kan lista ut vilken film eller vilket avsnitt du menar. Bara dina ord skickas dit och, för en serie, namnen och beskrivningarna på avsnitten."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible 的 AI 可以判断你指的是哪部电影或哪一集。只会发送你输入的文字；如果是剧集，还会发送各集的名称和描述。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible 的 AI 可以判斷您指的是哪部電影或哪一集。只會傳送您輸入的文字；如果是影集，還會傳送各集的名稱和描述。"
+          }
+        }
+      }
+    },
+    "This build of Crucible can't look for scenes." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Denne version af Crucible kan ikke søge efter scener."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Version von Crucible kann nicht nach Szenen suchen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta versión de Crucible no puede buscar escenas."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tämä Crucible-versio ei voi etsiä kohtauksia."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette version de Crucible ne peut pas chercher de scènes."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Þessi útgáfa af Crucible getur ekki leitað að atriðum."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questa versione di Crucible non può cercare scene."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このビルドの Crucible では、シーンを検索できません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 빌드의 Crucible에서는 장면을 찾을 수 없습니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Denne versjonen av Crucible kan ikke søke etter scener."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta wersja Crucible nie może wyszukiwać scen."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta versão do Crucible não consegue procurar cenas."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den här versionen av Crucible kan inte söka efter scener."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此版本的 Crucible 无法查找场景。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此版本的 Crucible 無法查找場景。"
+          }
+        }
+      }
+    },
+    "Couldn't look for it because the AI or your server couldn't be reached. Check your connection and try again." : {
+      "comment" : "Search: finding a described scene failed",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunne ikke søge efter den, fordi AI’en eller din server ikke kunne nås. Tjek din forbindelse, og prøv igen."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Suche war nicht möglich, weil die KI oder dein Server nicht erreichbar war. Prüfe deine Verbindung und versuche es erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo buscar porque no se pudo conectar con la IA o con tu servidor. Comprueba tu conexión y prueba de nuevo."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hakua ei voitu tehdä, koska tekoälyyn tai palvelimeesi ei saatu yhteyttä. Tarkista yhteys ja yritä uudelleen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de chercher, car l’IA ou votre serveur est injoignable. Vérifiez votre connexion et réessayez."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ekki tókst að leita því ekki náðist samband við gervigreindina eða netþjóninn þinn. Athugaðu tenginguna og reyndu aftur."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile cercare perché non è stato possibile contattare l’IA o il tuo server. Controlla la connessione e riprova."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI またはお使いのサーバーに接続できなかったため、検索できませんでした。接続を確認して、もう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 또는 서버에 연결할 수 없어 검색하지 못했습니다. 연결 상태를 확인하고 다시 시도하십시오."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunne ikke søke fordi KI-en eller serveren din ikke kunne nås. Sjekk tilkoblingen og prøv igjen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie udało się wyszukać, ponieważ nie można połączyć się z AI ani z twoim serwerem. Sprawdź połączenie i spróbuj ponownie."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível procurar porque não foi possível acessar a IA ou o seu servidor. Verifique sua conexão e tente novamente."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunde inte söka eftersom AI:n eller din server inte gick att nå. Kontrollera anslutningen och försök igen."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法查找，因为无法连接到 AI 或你的服务器。请检查网络连接后再试一次。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法查找，因為無法連線到 AI 或您的伺服器。請檢查網路連線後再試一次。"
+          }
+        }
+      }
+    },
+    "Couldn't look for it because that comes with Crucible Pro." : {
+      "comment" : "Search: finding a described scene failed",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunne ikke søge efter den, fordi det følger med i Crucible Pro."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Suche war nicht möglich, weil das zu Crucible Pro gehört."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo buscar porque eso forma parte de Crucible Pro."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hakua ei voitu tehdä, koska se kuuluu Crucible Prohon."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de chercher, car cela fait partie de Crucible Pro."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ekki tókst að leita því það fylgir Crucible Pro."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile cercare perché questa funzione è inclusa in Crucible Pro."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この機能は Crucible Pro に含まれるため、検索できませんでした。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 기능은 Crucible Pro에 포함되어 있어 검색하지 못했습니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunne ikke søke fordi det følger med i Crucible Pro."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie udało się wyszukać, ponieważ to część Crucible Pro."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível procurar porque isso faz parte do Crucible Pro."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunde inte söka eftersom det ingår i Crucible Pro."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法查找，因为该功能需要 Crucible Pro。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法查找，因為這項功能需要 Crucible Pro。"
+          }
+        }
+      }
+    },
+    "Couldn't look for it because today's AI allowance is used up. It comes back at %@." : {
+      "comment" : "Search: finding a described scene failed. The placeholder is a time of day, e.g. 2:00",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunne ikke søge efter den, fordi dagens AI-kvote er brugt op. Den nulstilles kl. %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Suche war nicht möglich, weil das heutige KI-Kontingent aufgebraucht ist. Es steht ab %@ wieder zur Verfügung."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo buscar porque se ha agotado el cupo de IA de hoy. Se restablecerá a las %@."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hakua ei voitu tehdä, koska tämän päivän tekoälykiintiö on käytetty loppuun. Se palautuu kello %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de chercher, car le quota d’IA du jour est épuisé. Il sera rétabli à %@."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ekki tókst að leita því gervigreindarkvóti dagsins er búinn. Hann endurnýjast klukkan %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile cercare perché il limite di utilizzo dell’IA per oggi è esaurito. Torna disponibile alle %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本日の AI 利用枠を使い切ったため、検索できませんでした。%@ に利用枠が戻ります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오늘의 AI 사용량을 모두 써서 검색하지 못했습니다. %@에 다시 사용할 수 있습니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunne ikke søke fordi dagens KI-kvote er brukt opp. Den fornyes kl. %@."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie udało się wyszukać, ponieważ dzienny limit AI został wyczerpany. Wróci o %@."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível procurar porque o limite de uso da IA de hoje foi atingido. Ele volta às %@."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunde inte söka eftersom dagens AI-kvot är slut. Den återställs kl. %@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法查找，因为今天的 AI 额度已用完。将于 %@ 恢复。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法查找，因為今天的 AI 額度已用完。將於 %@ 恢復。"
+          }
+        }
+      }
+    },
+    "Couldn't look for it because the AI is busy. Try again in a minute." : {
+      "comment" : "Search: finding a described scene failed",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunne ikke søge efter den, fordi AI’en er optaget. Prøv igen om et minut."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Suche war nicht möglich, weil die KI gerade ausgelastet ist. Versuche es in einer Minute erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo buscar porque la IA está ocupada. Prueba de nuevo dentro de un minuto."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hakua ei voitu tehdä, koska tekoäly on ruuhkautunut. Yritä uudelleen minuutin kuluttua."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de chercher, car l’IA est occupée. Réessayez dans une minute."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ekki tókst að leita því gervigreindin er upptekin. Reyndu aftur eftir eina mínútu."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile cercare perché l’IA è occupata. Riprova tra un minuto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI が混み合っているため、検索できませんでした。1分ほどしてから、もう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI가 사용 중이라 검색하지 못했습니다. 1분 후에 다시 시도하십시오."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunne ikke søke fordi KI-en er opptatt. Prøv igjen om et minutt."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie udało się wyszukać, ponieważ AI jest zajęte. Spróbuj ponownie za minutę."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível procurar porque a IA está ocupada. Tente novamente em um minuto."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunde inte söka eftersom AI:n är upptagen. Försök igen om en minut."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法查找，因为 AI 正忙。请一分钟后再试一次。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法查找，因為 AI 忙碌中。請稍等一分鐘後再試一次。"
+          }
+        }
+      }
+    },
+    "Couldn't look for that. Describe what happens in it another way." : {
+      "comment" : "Search: the AI would not work with the words typed",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunne ikke søge efter det. Beskriv på en anden måde, hvad der sker i scenen."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Suche war nicht möglich. Beschreibe auf andere Art, was in der Szene passiert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo buscar eso. Describe de otra manera lo que ocurre en la escena."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hakua ei voitu tehdä. Kuvaile kohtauksen tapahtumat toisin sanoin."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de chercher cela. Décrivez autrement ce qui se passe dans la scène."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ekki tókst að leita að þessu. Lýstu því sem gerist í atriðinu á annan hátt."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile cercare questo. Descrivi in un altro modo cosa succede nella scena."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "検索できませんでした。シーンの内容を別の言い方で説明してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "검색하지 못했습니다. 장면의 내용을 다른 방식으로 설명하십시오."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunne ikke søke etter det. Beskriv på en annen måte hva som skjer i scenen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie udało się wyszukać tego. Opisz innymi słowami, co dzieje się w scenie."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível procurar isso. Descreva de outra forma o que acontece na cena."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunde inte söka efter det. Beskriv på ett annat sätt vad som händer i scenen."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法查找该内容。请换一种方式描述场景中发生的事。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法查找該內容。請換一種方式描述場景中發生的事。"
+          }
+        }
+      }
+    },
+    "Couldn't look for it because the AI gave no answer. Try again in a few minutes." : {
+      "comment" : "Search: finding a described scene failed",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunne ikke søge efter den, fordi AI’en ikke gav noget svar. Prøv igen om nogle minutter."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Suche war nicht möglich, weil die KI keine Antwort gegeben hat. Versuche es in ein paar Minuten erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo buscar porque la IA no dio respuesta. Prueba de nuevo dentro de unos minutos."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hakua ei voitu tehdä, koska tekoäly ei antanut vastausta. Yritä uudelleen muutaman minuutin kuluttua."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de chercher, car l’IA n’a donné aucune réponse. Réessayez dans quelques minutes."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ekki tókst að leita því gervigreindin svaraði ekki. Reyndu aftur eftir nokkrar mínútur."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile cercare perché l’IA non ha risposto. Riprova tra qualche minuto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI から応答がなかったため、検索できませんでした。数分ほどしてから、もう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI가 응답하지 않아 검색하지 못했습니다. 몇 분 후에 다시 시도하십시오."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunne ikke søke fordi KI-en ikke ga noe svar. Prøv igjen om noen minutter."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie udało się wyszukać, ponieważ AI nie dało odpowiedzi. Spróbuj ponownie za kilka minut."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível procurar porque a IA não deu resposta. Tente novamente em alguns minutos."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunde inte söka eftersom AI:n inte gav något svar. Försök igen om några minuter."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法查找，因为 AI 没有给出回应。请几分钟后再试一次。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法查找，因為 AI 沒有給出回應。請幾分鐘後再試一次。"
+          }
+        }
+      }
+    },
+    "Search by Scene" : {
+      "comment" : "Pro feature: type what happens in a film or episode and search names it",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Søg efter scene"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suche nach Szene"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar por escena"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hae kohtauksen perusteella"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechercher par scène"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leita eftir atriði"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerca per scena"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シーンで検索"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "장면으로 검색"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Søk etter scene"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Szukaj po scenie"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pesquisar por cena"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sök efter scen"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按场景搜索"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "依場景搜尋"
+          }
+        }
+      }
+    },
+    "Type what you remember, a scene, a line or a face, and search finds the film or the episode." : {
+      "comment" : "Pro feature summary for Search by Scene",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skriv det, du husker: en scene, en replik eller et ansigt, så finder søgningen filmen eller episoden."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gib ein, woran du dich erinnerst, eine Szene, einen Satz oder ein Gesicht, und die Suche findet den Film oder die Folge."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe lo que recuerdes, una escena, una frase o una cara, y la búsqueda encontrará la película o el episodio."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kirjoita, mitä muistat, kohtaus, repliikki tai kasvot, niin haku löytää elokuvan tai jakson."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisissez ce dont vous vous souvenez, une scène, une réplique ou un visage, et la recherche trouvera le film ou l’épisode."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skrifaðu það sem þú manst, atriði, setningu eða andlit, og leitin finnur kvikmyndina eða þáttinn."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scrivi ciò che ricordi, una scena, una battuta o un volto, e la ricerca troverà il film o l’episodio."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "覚えていることを入力してください。シーン、セリフ、顔のいずれでも構いません。検索で映画やエピソードが見つかります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "기억나는 장면, 대사 또는 얼굴을 입력하면 검색으로 영화나 에피소드를 찾을 수 있습니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skriv det du husker, en scene, en replikk eller et ansikt, så finner søket filmen eller episoden."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wpisz, co pamiętasz: scenę, kwestię albo twarz, a wyszukiwarka znajdzie film lub odcinek."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Digite o que você lembra, uma cena, uma fala ou um rosto, e a busca encontra o filme ou o episódio."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skriv vad du minns, en scen, en replik eller ett ansikte, så hittar sökningen filmen eller avsnittet."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "输入你记得的内容，比如一个场景、一句台词或一张脸，搜索就能找到电影或剧集。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "輸入您記得的內容，例如一個場景、一句台詞或一張臉，搜尋就能找到電影或影集。"
+          }
+        }
+      }
+    },
+    "Looking through %@…" : {
+      "comment" : "Search: a scene is being looked for among the episodes of a show; the value is the show's name",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leder i %@…"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wird durchsucht…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscando en %@…"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Käydään läpi sarjaa %@…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recherche dans %@…"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leita í %@…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerco in %@…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」の中を探しています…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘%@’에서 찾는 중…"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leter i %@…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przeszukuję: %@…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Procurando em %@…"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letar i %@…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在“%@”中查找…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在「%@」中尋找…"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

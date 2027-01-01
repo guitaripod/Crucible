@@ -4,17 +4,19 @@ import MidgarCore
 import Security
 #endif
 
-/// The AI features a viewer without Crucible Pro gets one real answer from: the picks of What to Watch and a recap
-/// written from episode descriptions.
+/// The AI features a viewer without Crucible Pro gets one real answer from: the picks of What to Watch, a recap
+/// written from episode descriptions and the scene a search describes.
 package enum ProTasteFeature: String, CaseIterable, Sendable {
     case whatToWatch
     case writtenRecap
+    case sceneSearch
 
     /// The Pro feature the answer belongs to, which the paywall names when the sealed part is reached for.
     package var proFeature: ProFeature {
         switch self {
         case .whatToWatch: return .whatToWatch
         case .writtenRecap: return .previouslyOn
+        case .sceneSearch: return .sceneSearch
         }
     }
 }
@@ -32,7 +34,8 @@ package enum ProTasteAccess: Equatable, Sendable {
 
 /// A taste of Crucible's AI for a viewer who has not bought Pro: one real answer from each feature, once per device.
 /// The model answers in full from the viewer's own library; the screen shows the first pick or how the recap begins
-/// and seals the rest, and a purchase opens it at once without asking again. The paywall then follows something the
+/// and seals the rest, and a purchase opens it at once without asking again; a scene that was found is shown whole, since
+/// its name is all there is to it. The paywall then follows something the
 /// viewer has seen work on their own films and series, instead of standing in front of it. Afterwards the feature is
 /// locked as every Pro feature is.
 ///

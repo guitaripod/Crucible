@@ -14,9 +14,9 @@ Each row: `[x]` done, `[ ]` open; **partial** rows say what is missing. Size: S 
 | You, profiles, history, statistics and manage | 84 | 0 | 0 | 3 |
 | Settings and integrations | 70 | 0 | 0 | 2 |
 | Design system | 98 | 0 | 0 | 0 |
-| Linux-only requirements (docs/LINUX.md) | 105 | 1 | 0 | 0 |
+| Linux-only requirements (docs/LINUX.md) | 106 | 1 | 0 | 0 |
 | Live TV (Beta) | 10 | 0 | 0 | 0 |
-| **All** | 716 | 1 | 0 | 16 |
+| **All** | 717 | 1 | 0 | 16 |
 
 ## Sign in, launch, tabs and navigation
 
@@ -770,6 +770,7 @@ Each row: `[x]` done, `[ ]` open; **partial** rows say what is missing. Size: S 
 - [x] `ai-bundled-prompts` (S) The alias prompts from tools/ai are bundled into the Linux build _Apple TV: docs/LINUX.md §6 What to Watch_
 - [x] `ai-what-to-watch-screen` (L) What to Watch screen with AI picks, free on Linux _Apple TV: docs/LINUX.md §6 What to Watch, described recaps_
 - [x] `ai-described-recaps-previously-on` (M) Described recaps and Previously On, generated on the person's own model _Apple TV: docs/LINUX.md §6 What to Watch, described recaps_
+- [x] `ai-scene-search` (M) Search offers to find a described scene on the person's own model, by the button or Return, with nothing sent before _Apple TV: Sources/CrucibleTV/Search/TVSceneOfferView.swift_
 - [x] `d1-free-no-paywall` (S) Linux is free throughout: no paywall, no Pro surfaces, no store code _Apple TV: docs/LINUX.md §1 D1_
 - [x] `settings-screen-catalogue` (S) Settings screen lists the shared catalogue's Linux categories, with choices as menus and switches flipping in place _Apple TV: docs/LINUX.md §6 Settings_
 - [x] `linux-card-context-menu` (S) Right click and the Menu key open a title's context menu: Play or Resume, Play from the Beginning, Mark Watched or Unwatched, Go to Details _Apple TV: docs/LINUX.md §5.4 Pointer_

@@ -72,33 +72,49 @@ package struct SearchFound: Equatable, Sendable {
     }
 }
 
-/// Finds titles from a description. In the app that is the paired Crucible Server; without one searches stay as they are.
+/// Finds titles from a description: the paired Crucible Server by itself, or a model once the viewer asks for it.
 package struct SearchFinder: Sendable {
+    /// Whether the viewer asks for each answer, because their words leave the device for it or it counts against something.
+    package let waitsToBeAsked: Bool
     package let isAvailable: @Sendable () async -> Bool
-    package let find: @Sendable (_ query: String, _ hidden: Set<Int>) async throws -> CompanionFound
+    /// `progress` hears the name of the show whose episodes are being looked through.
+    package let find: @Sendable (_ query: String, _ library: SearchLoader, _ progress: @escaping @Sendable (String) -> Void) async throws -> SearchFound
 
-    package init(isAvailable: @escaping @Sendable () async -> Bool, find: @escaping @Sendable (_ query: String, _ hidden: Set<Int>) async throws -> CompanionFound) {
+    package init(
+        waitsToBeAsked: Bool = false,
+        isAvailable: @escaping @Sendable () async -> Bool,
+        find: @escaping @Sendable (_ query: String, _ library: SearchLoader, _ progress: @escaping @Sendable (String) -> Void) async throws -> SearchFound
+    ) {
+        self.waitsToBeAsked = waitsToBeAsked
         self.isAvailable = isAvailable
         self.find = find
     }
 
-    /// The paired server, or the scripted one of a debug session that asks for it.
-    static var current: SearchFinder {
+    /// The finders of the app, the best first, or the scripted one of a debug session that asks for it.
+    static var current: [SearchFinder] {
         #if DEBUG
-        if let scripted = scripted(environment: ProcessInfo.processInfo.environment) { return scripted }
+        if let scripted = scripted(environment: ProcessInfo.processInfo.environment) { return [scripted] }
         #endif
-        return companion
+        return [companion, model]
     }
 
+    /// The paired Crucible Server, which reads the whole library and what is said in it on the viewer's own computer.
     package static let companion = SearchFinder(
         isAvailable: {
             guard let client = CompanionClient.paired(), let hello = try? await client.hello() else { return false }
             return hello.find == true
         },
-        find: { query, hidden in
+        find: { query, library, _ in
             guard let client = CompanionClient.paired() else { throw CompanionError.notPaired }
-            return try await client.find(query, hidden: hidden)
+            return try await library.found { try await client.find(query, hidden: $0) }
         }
+    )
+
+    /// Crucible's AI, or the viewer's own model on Linux. The demo has no answers of this kind.
+    package static let model = SearchFinder(
+        waitsToBeAsked: true,
+        isAvailable: { HostedBrain.isAvailable && HostedBrain.takesAnyRequest },
+        find: { query, library, progress in try await SceneFinder().find(query, in: library, progress: progress) }
     )
 }
 
@@ -113,35 +129,39 @@ extension SearchFinder {
     static func scripted(environment: [String: String]) -> SearchFinder? {
         guard let behavior = environment["CRUCIBLE_FIND"], !behavior.isEmpty else { return nil }
         let delay = Duration.milliseconds(environment["CRUCIBLE_FIND_DELAY_MS"].flatMap(Int.init) ?? 1500)
-        return SearchFinder(isAvailable: { true }, find: { _, _ in
+        return SearchFinder(isAvailable: { true }, find: { _, library, _ in
             try await Task.sleep(for: delay)
-            switch behavior {
-            case "missing":
-                return CompanionFound(matches: [], similar: [], outside: [CompanionFound.Outside(title: "Inception", year: 2010, kind: "movie")])
-            case "fail":
-                throw CompanionError.notPaired
-            case "picture":
-                return CompanionFound(
-                    matches: [
-                        CompanionFound.Match(ratingKey: "4003", sure: "yes", reason: "The crew climbs the dark lighthouse and finds a map of every wreck hidden behind the lamp.", moment: CompanionFound.Moment(startMs: 1_142_000)),
-                        CompanionFound.Match(ratingKey: "1001", sure: "maybe", reason: "A salvage pilot finds the charts a lost crew left behind."),
-                        CompanionFound.Match(ratingKey: "4010", sure: "maybe", reason: "The keeper asks who has been up the tower at night."),
-                    ],
-                    similar: ["2001", "1003", "4012", "1004", "2002", "1005"].map(CompanionFound.Similar.init),
-                    outside: []
-                )
-            default:
-                return CompanionFound(
-                    matches: [
-                        CompanionFound.Match(ratingKey: "4003", sure: "yes", reason: "At the Christmas party a candle sets her hair on fire while everyone is watching the dance, and nobody in the room notices until she is out of the door.", moment: CompanionFound.Moment(startMs: 565_000)),
-                        CompanionFound.Match(ratingKey: "1002", sure: "maybe", reason: "A party at sea ends in a fire below deck."),
-                        CompanionFound.Match(ratingKey: "4010", sure: "maybe", reason: "The holiday dinner goes wrong from the first toast."),
-                    ],
-                    similar: ["2001", "1003", "4012", "1004", "2002", "1005"].map(CompanionFound.Similar.init),
-                    outside: []
-                )
-            }
+            return try await library.found { _ in try scriptedAnswer(behavior) }
         })
+    }
+
+    private static func scriptedAnswer(_ behavior: String) throws -> CompanionFound {
+        switch behavior {
+        case "missing":
+            return CompanionFound(matches: [], similar: [], outside: [CompanionFound.Outside(title: "Inception", year: 2010, kind: "movie")])
+        case "fail":
+            throw CompanionError.notPaired
+        case "picture":
+            return CompanionFound(
+                matches: [
+                    CompanionFound.Match(ratingKey: "4003", sure: "yes", reason: "The crew climbs the dark lighthouse and finds a map of every wreck hidden behind the lamp.", moment: CompanionFound.Moment(startMs: 1_142_000)),
+                    CompanionFound.Match(ratingKey: "1001", sure: "maybe", reason: "A salvage pilot finds the charts a lost crew left behind."),
+                    CompanionFound.Match(ratingKey: "4010", sure: "maybe", reason: "The keeper asks who has been up the tower at night."),
+                ],
+                similar: ["2001", "1003", "4012", "1004", "2002", "1005"].map(CompanionFound.Similar.init),
+                outside: []
+            )
+        default:
+            return CompanionFound(
+                matches: [
+                    CompanionFound.Match(ratingKey: "4003", sure: "yes", reason: "At the Christmas party a candle sets her hair on fire while everyone is watching the dance, and nobody in the room notices until she is out of the door.", moment: CompanionFound.Moment(startMs: 565_000)),
+                    CompanionFound.Match(ratingKey: "1002", sure: "maybe", reason: "A party at sea ends in a fire below deck."),
+                    CompanionFound.Match(ratingKey: "4010", sure: "maybe", reason: "The holiday dinner goes wrong from the first toast."),
+                ],
+                similar: ["2001", "1003", "4012", "1004", "2002", "1005"].map(CompanionFound.Similar.init),
+                outside: []
+            )
+        }
     }
 }
 #endif

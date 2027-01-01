@@ -8,7 +8,7 @@ import Kiln
 public final class StateView: View {
     public enum State {
         case loading(title: String?)
-        case empty(title: String, message: String?, symbol: Symbol, action: Action?)
+        case empty(title: String, message: String?, symbol: Symbol, action: Action?, secondary: Action? = nil)
         case error(title: String, message: String?, retryTitle: String, retry: () -> Void, secondary: Action? = nil)
     }
 
@@ -64,11 +64,12 @@ public final class StateView: View {
             spinner.isHidden = false
             spinner.startAnimating()
             title = text
-        case .empty(let text, let detail, let glyph, let action):
+        case .empty(let text, let detail, let glyph, let action, let other):
             symbol = glyph
             title = text
             message = detail
             if let action { configure(primary, action) }
+            if let other { configure(secondary, other) }
         case .error(let text, let detail, let retryTitle, let retry, let other):
             symbol = "exclamationmark.triangle"
             title = text

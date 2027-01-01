@@ -30,13 +30,14 @@ enum TVSearchItem: Hashable {
     case show(PlexMetadata)
     case episode(PlexMetadata)
     case elsewhere(SeerrSearchHit)
-    case looking
+    case looking(show: String?)
+    case offer(SceneOffer)
     case found(FoundTitle)
     case similar(PlexMetadata)
 
     var metadata: PlexMetadata? {
         switch self {
-        case .scope, .recent, .clearRecents, .genre, .elsewhere, .looking: return nil
+        case .scope, .recent, .clearRecents, .genre, .elsewhere, .looking, .offer: return nil
         case .found(let title): return title.item
         case .recentlyAdded(let item), .top(let item), .movie(let item), .show(let item), .episode(let item), .similar(let item): return item
         }
@@ -45,7 +46,7 @@ enum TVSearchItem: Hashable {
     var isSearchResult: Bool {
         switch self {
         case .top, .movie, .show, .episode, .elsewhere, .found, .similar: return true
-        case .scope, .recent, .clearRecents, .genre, .recentlyAdded, .looking: return false
+        case .scope, .recent, .clearRecents, .genre, .recentlyAdded, .looking, .offer: return false
         }
     }
 }

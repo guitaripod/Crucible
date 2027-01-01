@@ -1,4 +1,5 @@
 import Foundation
+import MidgarCore
 
 package enum SearchCopy {
     package static let placeholder = String(localized: "Movies, shows, episodes")
@@ -27,7 +28,56 @@ package enum SearchCopy {
         String(localized: "Couldn\u{2019}t Load \(genre)")
     }
 
-    package static let looking = String(localized: "Working out what you mean\u{2026}")
+    /// What is happening while the words are worked out: `show` is the one whose episodes are being looked through, once it is known.
+    package static func looking(through show: String?) -> String {
+        guard let show else { return String(localized: "Working out what you mean\u{2026}") }
+        return String(localized: "Looking through \(show)\u{2026}", comment: "Search: a scene is being looked for among the episodes of a show; the value is the show's name")
+    }
+
+
+    package static let offerTitle = String(localized: "Looking for a scene?", comment: "Search: above the offer to have AI work out which film or episode the typed words describe")
+    package static let offerAction = String(localized: "Find the Scene", comment: "Search: a button that has AI work out which film or episode the typed words describe")
+    package static let offerSymbol = "sparkle.magnifyingglass"
+
+    /// What the press sends and to whom, what it costs this viewer, or why the last press gave no answer.
+    package static func offerMessage(_ offer: SceneOffer) -> String {
+        if let trouble = offer.trouble { return refusal(trouble) }
+        switch offer.access {
+        case .whole: return offerSends
+        case .taste: return offerSends + " " + String(localized: "The first one is free, then this is part of Crucible Pro.", comment: "Search: after what finding a described scene sends, for a viewer without Crucible Pro who has not used it")
+        case .locked: return String(localized: "Crucible's AI can work out which film or episode you mean. It is part of Crucible Pro.", comment: "Search: the offer to find a described scene, for a viewer without Crucible Pro")
+        }
+    }
+
+    private static var offerSends: String {
+        #if os(Linux)
+        String(localized: "Your own model can work out which film or episode you mean. Only your words go to it and, for a show, the names and descriptions of its episodes.", comment: "Search on Linux: what finding a described scene sends to the model the person set up")
+        #else
+        String(localized: "Crucible's AI can work out which film or episode you mean. Only your words go to it and, for a show, the names and descriptions of its episodes.", comment: "Search: what finding a described scene sends to Crucible's AI")
+        #endif
+    }
+
+    private static func refusal(_ error: HostedBrainError) -> String {
+        switch error {
+        case .unavailable:
+            return String(localized: "This build of Crucible can't look for scenes.")
+        case .offline:
+            return String(localized: "Couldn't look for it because the AI or your server couldn't be reached. Check your connection and try again.", comment: "Search: finding a described scene failed")
+        case .needsPro:
+            return String(localized: "Couldn't look for it because that comes with Crucible Pro.", comment: "Search: finding a described scene failed")
+        case .allowanceUsed(let resetsAt):
+            let time = resetsAt.formatted(date: .omitted, time: .shortened)
+            return String(localized: "Couldn't look for it because today's AI allowance is used up. It comes back at \(time).", comment: "Search: finding a described scene failed. The placeholder is a time of day, e.g. 2:00")
+        case .busy:
+            return String(localized: "Couldn't look for it because the AI is busy. Try again in a minute.", comment: "Search: finding a described scene failed")
+        case .declined:
+            return String(localized: "Couldn't look for that. Describe what happens in it another way.", comment: "Search: the AI would not work with the words typed")
+        case .failed:
+            return String(localized: "Couldn't look for it because the AI gave no answer. Try again in a few minutes.", comment: "Search: finding a described scene failed")
+        case .unavailableInRegion:
+            return MidgarModelRegion.unavailableMessage
+        }
+    }
 
     /// The button that starts playback where the scene the viewer described begins; `start` is in seconds.
     package static func playScene(at start: Double) -> String {

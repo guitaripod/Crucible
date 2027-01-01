@@ -524,8 +524,101 @@ final class SearchEpisodeContentView: UIView, UIContentView {
     }
 }
 
-/// The line that stands above the results while Crucible Server works out what the words mean.
+/// The offer above the results to work out what the words describe: what is sent, and the press that sends it. The button
+/// stands beside the text where the row is wide, under it on a phone and at large text sizes.
+struct SceneOfferConfiguration: UIContentConfiguration {
+    let offer: SceneOffer
+    let onPress: @MainActor () -> Void
+
+    func makeContentView() -> UIView & UIContentView {
+        SceneOfferContentView(configuration: self)
+    }
+
+    func updated(for state: UIConfigurationState) -> SceneOfferConfiguration {
+        self
+    }
+}
+
+final class SceneOfferContentView: UIView, UIContentView {
+    private static let wideWidth: CGFloat = 600
+
+    var configuration: UIContentConfiguration {
+        didSet { apply() }
+    }
+
+    private let titleLabel = UILabel()
+    private let messageLabel = UILabel()
+    private let button = UIButton(configuration: .tinted())
+    private let row = UIStackView()
+
+    init(configuration: SceneOfferConfiguration) {
+        self.configuration = configuration
+        super.init(frame: .zero)
+        preferContentHeight()
+        titleLabel.font = Theme.Font.headline
+        titleLabel.textColor = Theme.Color.label
+        messageLabel.font = Theme.Font.footnote
+        messageLabel.textColor = Theme.Color.labelSecondary
+        for label in [titleLabel, messageLabel] {
+            label.adjustsFontForContentSizeCategory = true
+            label.numberOfLines = 0
+        }
+        button.accessibilityIdentifier = "search.offer"
+        button.setContentCompressionResistancePriority(.required, for: .horizontal)
+        button.setContentHuggingPriority(.required, for: .horizontal)
+        button.addAction(UIAction { [weak self] _ in (self?.configuration as? SceneOfferConfiguration)?.onPress() }, for: .primaryActionTriggered)
+        let text = UIStackView(arrangedSubviews: [titleLabel, messageLabel])
+        text.axis = .vertical
+        text.spacing = Theme.Space.xxs
+        row.addArrangedSubview(text)
+        row.addArrangedSubview(button)
+        row.spacing = Theme.Space.m
+        row.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(row)
+        NSLayoutConstraint.activate([
+            row.topAnchor.constraint(equalTo: topAnchor, constant: Theme.Space.xs),
+            row.leadingAnchor.constraint(equalTo: leadingAnchor),
+            row.trailingAnchor.constraint(equalTo: trailingAnchor),
+            row.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Theme.Space.xs),
+        ])
+        apply()
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func systemLayoutSizeFitting(
+        _ targetSize: CGSize, withHorizontalFittingPriority horizontal: UILayoutPriority, verticalFittingPriority vertical: UILayoutPriority
+    ) -> CGSize {
+        arrange(width: targetSize.width)
+        return super.systemLayoutSizeFitting(targetSize, withHorizontalFittingPriority: horizontal, verticalFittingPriority: vertical)
+    }
+
+    private func arrange(width: CGFloat) {
+        let isWide = width >= Self.wideWidth && !traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        row.axis = isWide ? .horizontal : .vertical
+        row.alignment = isWide ? .center : .leading
+        row.spacing = isWide ? Theme.Space.m : Theme.Space.s
+    }
+
+    private func apply() {
+        guard let configuration = configuration as? SceneOfferConfiguration else { return }
+        let hasFailed = configuration.offer.trouble != nil
+        titleLabel.text = SearchCopy.offerTitle
+        messageLabel.text = SearchCopy.offerMessage(configuration.offer)
+        button.configuration?.title = hasFailed ? SearchCopy.retry : SearchCopy.offerAction
+        button.configuration?.image = UIImage(systemName: hasFailed ? "arrow.clockwise" : SearchCopy.offerSymbol)
+        button.configuration?.imagePadding = Theme.Space.xs
+        button.configuration?.cornerStyle = .capsule
+        button.tintColor = Theme.Color.accentText
+        arrange(width: bounds.width)
+    }
+}
+
+/// The line that stands above the results while what the words mean is worked out.
 struct SearchLookingConfiguration: UIContentConfiguration, Hashable {
+    let text: String
+
     func makeContentView() -> UIView & UIContentView {
         SearchLookingContentView(configuration: self)
     }
@@ -537,24 +630,22 @@ struct SearchLookingConfiguration: UIContentConfiguration, Hashable {
 
 final class SearchLookingContentView: UIView, UIContentView {
     var configuration: UIContentConfiguration {
-        didSet { spinner.startAnimating() }
+        didSet { apply() }
     }
 
     private let spinner = UIActivityIndicatorView(style: .medium)
+    private let label = UILabel()
 
     init(configuration: SearchLookingConfiguration) {
         self.configuration = configuration
         super.init(frame: .zero)
         preferContentHeight()
-        let label = UILabel()
-        label.text = SearchCopy.looking
         label.font = Theme.Font.subheadline
         label.textColor = Theme.Color.labelSecondary
         label.adjustsFontForContentSizeCategory = true
         label.numberOfLines = 2
         spinner.color = Theme.Color.labelSecondary
         spinner.setContentHuggingPriority(.required, for: .horizontal)
-        spinner.startAnimating()
         let row = UIStackView(arrangedSubviews: [spinner, label])
         row.spacing = Theme.Space.s
         row.alignment = .center
@@ -567,8 +658,15 @@ final class SearchLookingContentView: UIView, UIContentView {
             row.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Theme.Space.xs),
         ])
         isAccessibilityElement = true
-        accessibilityLabel = SearchCopy.looking
         accessibilityTraits = [.staticText, .updatesFrequently]
+        apply()
+    }
+
+    private func apply() {
+        let text = (configuration as? SearchLookingConfiguration)?.text
+        label.text = text
+        accessibilityLabel = text
+        spinner.startAnimating()
     }
 
     @available(*, unavailable)

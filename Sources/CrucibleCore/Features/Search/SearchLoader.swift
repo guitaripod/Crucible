@@ -9,17 +9,17 @@ package struct SearchLoader: Sendable {
 
     private let fetch: Fetch
     private let excludedLibraries: @Sendable () -> Set<Int>
-    private let finder: SearchFinder?
+    private let finders: [SearchFinder]
 
     package init(api: APIClient) {
-        finder = .current
+        finders = SearchFinder.current
         fetch = { try await api.requestContainer($0) }
         excludedLibraries = { LibraryVisibility.excluded }
     }
 
     /// `excludedLibraries` are the libraries whose titles search leaves out, as `LibraryVisibility` keeps them in the app.
-    package init(fetch: @escaping Fetch, excludedLibraries: @escaping @Sendable () -> Set<Int> = { [] }, finder: SearchFinder? = nil) {
-        self.finder = finder
+    package init(fetch: @escaping Fetch, excludedLibraries: @escaping @Sendable () -> Set<Int> = { [] }, finders: [SearchFinder] = []) {
+        self.finders = finders
         self.fetch = fetch
         self.excludedLibraries = excludedLibraries
     }
@@ -29,16 +29,21 @@ package struct SearchLoader: Sendable {
         return SearchResults(hubs: container.Hub ?? [], excluding: excludedLibraries())
     }
 
-    /// Whether something can find titles from a description now.
-    package func canFind() async -> Bool {
-        await finder?.isAvailable() ?? false
+    /// What can find titles from a description now, the best of them first; nil when nothing can.
+    package func finder() async -> SearchFinder? {
+        for finder in finders where await finder.isAvailable() { return finder }
+        return nil
     }
 
-    /// What `query` describes, with the titles as Plex has them.
-    package func find(query: String) async throws -> SearchFound {
-        guard let finder else { return SearchFound() }
-        let answer = try await finder.find(query, excludedLibraries())
+    /// The titles Crucible Server's `answer` names, as the server has them.
+    package func found(_ answer: (_ hidden: Set<Int>) async throws -> CompanionFound) async throws -> SearchFound {
+        let answer = try await answer(excludedLibraries())
         return SearchFound(answer, items: try await items(ratingKeys: answer.matches.map(\.ratingKey) + answer.similar.map(\.ratingKey)))
+    }
+
+    /// Every episode of a show with what happens in it, in the order they are watched.
+    package func episodes(ofShow ratingKey: String) async throws -> [PlexMetadata] {
+        try await fetch(.folderPath("/library/metadata/\(ratingKey)/allLeaves")).Metadata ?? []
     }
 
     /// `found` with what Plex says of its titles now, or as it was when Plex does not answer.

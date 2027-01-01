@@ -13,6 +13,7 @@ package final class SearchSession {
 
     private let loader: SearchLoader
     private let recentsStore: SearchRecentsStore
+    private let pro: ProAccess
     private let debounce: Duration
     private let pause: Duration
     private var query = ""
@@ -25,19 +26,25 @@ package final class SearchSession {
     private var idleTask: Task<Void, Never>?
     private var findTask: Task<Void, Never>?
     private var readinessTask: Task<Void, Never>?
-    /// Whether Crucible Server can find titles from a description, as it last said.
-    private var canFind = false
+    /// What can find titles from a description, as it last said.
+    private var finder: SearchFinder?
     /// The query being worked out now.
     private var findingQuery: String?
+    /// The show whose episodes are being looked through for it.
+    private var findingShow: String?
+    /// Why the query on screen was not worked out when the viewer asked.
+    private var trouble: HostedBrainError?
 
     package init(
         loader: SearchLoader,
         recents: SearchRecentsStore = .preferences,
+        pro: ProAccess = .shared,
         debounce: Duration = SearchSession.defaultDebounce,
         pause: Duration = SearchSession.defaultPause
     ) {
         self.loader = loader
         self.recentsStore = recents
+        self.pro = pro
         self.debounce = debounce
         self.pause = pause
     }
@@ -103,6 +110,7 @@ package final class SearchSession {
             activeQuery = nil
             results = nil
             resultsQuery = nil
+            trouble = nil
             showIdle()
             return
         }
@@ -200,6 +208,7 @@ package final class SearchSession {
                 found.elsewhere = keptElsewhere ?? settled ?? []
                 if let keptFound { found.found = await loader.refreshed(keptFound) }
                 guard !Task.isCancelled else { return }
+                if resultsQuery != query { trouble = nil }
                 results = found
                 resultsQuery = query
                 renderResults()
@@ -236,21 +245,34 @@ package final class SearchSession {
         }
     }
 
-    /// Whether the results on screen still wait for what their query means.
-    private var awaitsFinding: Bool {
-        guard canFind, let results, let query = resultsQuery else { return false }
+    /// Whether the results on screen leave their query open to being worked out.
+    private var isOpen: Bool {
+        guard let results, let query = resultsQuery else { return false }
         return results.found == nil && results.leavesUnanswered(query)
     }
 
-    /// Asks again whether descriptions can be understood, as a server can be paired, updated or switched off while the
-    /// screen is away.
+    /// Whether the results on screen still wait for what their query means.
+    private var awaitsFinding: Bool {
+        guard let finder, isOpen else { return false }
+        return !finder.waitsToBeAsked || findingQuery == resultsQuery
+    }
+
+    /// What the viewer is offered when a query may be a scene and only asking has it worked out.
+    private var offer: SceneOffer? {
+        guard let finder, finder.waitsToBeAsked, isOpen, findingQuery != resultsQuery else { return nil }
+        return SceneOffer(access: pro.tasteAccess(to: .sceneSearch), trouble: trouble)
+    }
+
+    /// Asks again what can work descriptions out, as a server can be paired, updated or switched off while the screen is away.
     private func checkFinder() {
         readinessTask?.cancel()
         readinessTask = Task { [weak self, loader] in
-            let canFind = await loader.canFind()
-            guard !Task.isCancelled, let self, canFind != self.canFind else { return }
-            self.canFind = canFind
-            if !canFind { stopFinding() }
+            let finder = await loader.finder()
+            guard !Task.isCancelled, let self else { return }
+            let hasChanged = finder?.waitsToBeAsked != self.finder?.waitsToBeAsked
+            self.finder = finder
+            guard hasChanged else { return }
+            stopFinding()
             if isSearching { renderResults(onlyIfChanged: true) }
         }
     }
@@ -258,29 +280,66 @@ package final class SearchSession {
     private func stopFinding() {
         findTask?.cancel()
         findingQuery = nil
+        findingShow = nil
     }
 
     /// Has the query on screen understood once the field holds still, unless that is under way.
     private func findIfNeeded() {
-        guard awaitsFinding, let query = resultsQuery, query == self.query, findingQuery != query else { return }
-        findTask?.cancel()
+        guard let finder, !finder.waitsToBeAsked, awaitsFinding, let query = resultsQuery, query == self.query, findingQuery != query else { return }
+        find(query, with: finder, after: pause)
+    }
+
+    /// Has the query on screen worked out because the viewer pressed for it. It is part of Crucible Pro: a viewer without it gets
+    /// one answer as a taste, and after that the press opens the paywall.
+    package func workOutDescription() {
+        guard let finder, let query = resultsQuery, offer != nil else { return }
+        switch pro.tasteAccess(to: .sceneSearch) {
+        case .whole, .taste:
+            trouble = nil
+            find(query, with: finder, after: .zero)
+            renderResults()
+        case .locked:
+            pro.requestUnlock(.sceneSearch) { [weak self] unlocked in
+                guard unlocked, self?.resultsQuery == query else { return }
+                self?.workOutDescription()
+            }
+        }
+    }
+
+    private func find(_ query: String, with finder: SearchFinder, after pause: Duration) {
+        stopFinding()
         findingQuery = query
-        findTask = Task { [weak self, loader, pause] in
+        let progress: @Sendable (String) -> Void = { show in
+            Task { @MainActor [weak self] in
+                guard let self, findingQuery == query else { return }
+                findingShow = show
+                if resultsQuery == query { renderResults() }
+            }
+        }
+        findTask = Task { [weak self, loader] in
             try? await Task.sleep(for: pause)
             guard !Task.isCancelled else { return }
-            var found = SearchFound()
+            var found: SearchFound? = SearchFound()
+            var trouble: HostedBrainError?
             do {
-                found = try await loader.find(query: query)
+                found = try await finder.find(query, loader, progress)
             } catch {
                 guard !Task.isCancelled else { return }
                 MidgarLog.notice("Finding a described title failed: \(error)", category: .networking)
+                if finder.waitsToBeAsked {
+                    found = nil
+                    trouble = error as? HostedBrainError ?? .offline
+                }
             }
-            let requestable = await Self.requestable(found.missing)
+            let requestable = await Self.requestable(found?.missing ?? [])
             guard !Task.isCancelled, let self, resultsQuery == query else { return }
             findingQuery = nil
+            findingShow = nil
+            self.trouble = trouble
             results?.found = found
             let known = results?.elsewhere ?? []
             results?.elsewhere = Self.merged(requestable, known)
+            if finder.waitsToBeAsked, let found, !found.titles.isEmpty || !found.missing.isEmpty { pro.noteTasteGiven(.sceneSearch) }
             renderResults()
         }
     }
@@ -311,8 +370,11 @@ package final class SearchSession {
     private func rendering(of results: SearchResults, for query: String) -> SearchState {
         var parts = results.parts(for: scope)
         parts.isLooking = awaitsFinding
+        parts.lookingThrough = parts.isLooking ? findingShow : nil
+        parts.offer = offer
         guard parts.isEmpty else { return .results(query: query, parts: parts) }
-        if parts.isLooking { return .looking(query: query) }
+        if parts.isLooking { return .looking(query: query, show: findingShow) }
+        if scope == .all, let offer = parts.offer { return .offer(query: query, offer: offer) }
         if scope == .all, let title = results.found?.missing.first { return .missing(query: query, title: title) }
         return .empty(query: query, scope: scope)
     }

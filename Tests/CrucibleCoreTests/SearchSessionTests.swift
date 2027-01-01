@@ -40,6 +40,7 @@ struct SearchSessionTests {
                 case .results: return "results"
                 case .empty: return "empty"
                 case .looking: return "looking"
+                case .offer: return "offer"
                 case .missing: return "missing"
                 case .failed: return "failed"
                 }

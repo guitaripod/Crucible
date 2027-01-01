@@ -412,6 +412,42 @@ final class SearchTests: TVTestCase {
         TVTest.capture("01-missing", in: self)
     }
 
+    /// Without Crucible Server nothing is sent until the viewer presses for it, and the focus lands on what was found.
+    func testWithoutCrucibleServerAPressFindsTheScene() {
+        let app = launchSearch(extraEnvironment: ["CRUCIBLE_BRAIN": "ok", "CRUCIBLE_BRAIN_DELAY_MS": "1500"])
+        type("hair catches fire at chrismas party", in: app)
+        let press = app.buttons["Find the Scene"]
+        XCTAssertTrue(press.waitForExistence(timeout: 20), "nothing offers to find the scene")
+        TVTest.remote.press(.down)
+        TVTest.settle(1)
+        XCTAssertTrue(waitForFocus(of: press), "Down from the keyboard lands on the offer")
+        TVTest.capture("01-offer", in: self)
+        TVTest.remote.press(.select)
+        XCTAssertTrue(app.staticTexts["Working out what you mean…"].waitForExistence(timeout: 5), "nothing says the words are being worked out")
+        let play = app.buttons["search.top.play"]
+        XCTAssertTrue(play.waitForExistence(timeout: 20), "the scene never came")
+        TVTest.settle(1)
+        TVTest.capture("02-found", in: self)
+        XCTAssertTrue(waitForFocus(of: play), "the focus goes to what was asked for")
+    }
+
+    func testTheOfferStandsAboveResultsAndSaysWhyItFailed() {
+        let app = launchSearch(extraEnvironment: ["CRUCIBLE_BRAIN": "busy"])
+        type("the salt road hair catches fire", in: app)
+        let press = app.buttons["search.offer"]
+        XCTAssertTrue(press.waitForExistence(timeout: 20), "nothing offers to find the scene")
+        TVTest.remote.press(.down)
+        TVTest.settle(0.5)
+        TVTest.remote.press(.down)
+        XCTAssertTrue(waitForFocus(of: press), "Down twice from the keyboard lands on the offer")
+        TVTest.settle(1)
+        TVTest.capture("01-offer-above-results", in: self)
+        TVTest.remote.press(.select)
+        XCTAssertTrue(app.buttons["Try Again"].waitForExistence(timeout: 20), "nothing says it failed")
+        TVTest.settle(1)
+        TVTest.capture("02-failed", in: self)
+    }
+
     private func launchSearch(
         mock: [String: String] = [:],
         extraEnvironment: [String: String] = [:],

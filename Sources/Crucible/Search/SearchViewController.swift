@@ -150,7 +150,7 @@ final class SearchViewController: CardCollectionViewController, UISearchResultsU
         case .recent: layoutSection = chipsSection(environment)
         case .browse: layoutSection = browseSection(environment)
         case .topResult: layoutSection = topResultSection(environment)
-        case .looking: layoutSection = topResultSection(environment, height: 40)
+        case .looking: layoutSection = topResultSection(environment, height: 64)
         case .episodes, .found: layoutSection = episodesSection(environment)
         case .similar: layoutSection = similarSection(environment)
         case .recentlyAdded: layoutSection = posterSection(environment: environment, forceGrid: false)
@@ -287,8 +287,11 @@ final class SearchViewController: CardCollectionViewController, UISearchResultsU
             SearchCellEffects.installPressEffect(on: cell)
         }
 
-        let lookingReg = UICollectionView.CellRegistration<UICollectionViewCell, SearchItem> { cell, _, _ in
-            cell.contentConfiguration = SearchLookingConfiguration()
+        let lookingReg = UICollectionView.CellRegistration<UICollectionViewCell, String> { cell, _, text in
+            cell.contentConfiguration = SearchLookingConfiguration(text: text)
+        }
+        let offerReg = UICollectionView.CellRegistration<UICollectionViewCell, SceneOffer> { [weak self] cell, _, offer in
+            cell.contentConfiguration = SceneOfferConfiguration(offer: offer) { self?.workOutDescription() }
         }
         let foundReg = UICollectionView.CellRegistration<UICollectionViewCell, FoundTitle> { cell, _, found in
             let card = HomeCardModel(item: found.item, bucket: .continueWatching, layout: .landscape)
@@ -322,8 +325,10 @@ final class SearchViewController: CardCollectionViewController, UISearchResultsU
                 return cv.dequeueConfiguredReusableCell(using: topReg, for: indexPath, item: metadata)
             case .episode(let metadata):
                 return cv.dequeueConfiguredReusableCell(using: episodeReg, for: indexPath, item: metadata)
-            case .looking:
-                return cv.dequeueConfiguredReusableCell(using: lookingReg, for: indexPath, item: item)
+            case .looking(let show):
+                return cv.dequeueConfiguredReusableCell(using: lookingReg, for: indexPath, item: SearchCopy.looking(through: show))
+            case .offer(let offer):
+                return cv.dequeueConfiguredReusableCell(using: offerReg, for: indexPath, item: offer)
             case .found(let found):
                 return cv.dequeueConfiguredReusableCell(using: foundReg, for: indexPath, item: found)
             case .similar(let metadata):
@@ -402,9 +407,12 @@ final class SearchViewController: CardCollectionViewController, UISearchResultsU
         case .loading:
             cancelTourSearch()
             showLoading()
-        case .looking:
+        case .looking(_, let show):
             cancelTourSearch()
-            showLoading(SearchCopy.looking)
+            showLoading(SearchCopy.looking(through: show))
+        case .offer(let query, let offer):
+            cancelTourSearch()
+            renderOffer(offer, query: query)
         case .missing(_, let title): renderMissing(title)
         case .results(_, let parts): renderResults(parts)
         case .empty(let query, let scope): renderEmpty(query: query, scope: scope)
@@ -497,7 +505,10 @@ final class SearchViewController: CardCollectionViewController, UISearchResultsU
         var snapshot = Snapshot()
         if parts.isLooking {
             snapshot.appendSections([.looking])
-            snapshot.appendItems([.looking], toSection: .looking)
+            snapshot.appendItems([.looking(show: parts.lookingThrough)], toSection: .looking)
+        } else if let offer = parts.offer {
+            snapshot.appendSections([.looking])
+            snapshot.appendItems([.offer(offer)], toSection: .looking)
         }
         if let top = parts.top {
             snapshot.appendSections([.topResult])
@@ -573,6 +584,30 @@ final class SearchViewController: CardCollectionViewController, UISearchResultsU
         contentUnavailableConfiguration = config
     }
 
+    /// Nothing has that name, and what the words describe can be worked out for the asking.
+    private func renderOffer(_ offer: SceneOffer, query: String) {
+        renderResults(.empty)
+        var config = UIContentUnavailableConfiguration.empty()
+        config.image = UIImage(systemName: SearchCopy.offerSymbol)
+        config.text = offer.trouble == nil ? SearchCopy.noResultsTitle(query: query) : SearchCopy.offerTitle
+        config.secondaryText = SearchCopy.offerMessage(offer)
+        var button = UIButton.Configuration.filled()
+        button.title = offer.trouble == nil ? SearchCopy.offerAction : SearchCopy.retry
+        button.cornerStyle = .capsule
+        button.baseBackgroundColor = Theme.Color.accent
+        button.baseForegroundColor = Theme.Color.onAccent
+        config.button = button
+        config.buttonProperties.primaryAction = UIAction { [weak self] _ in self?.workOutDescription() }
+        contentUnavailableConfiguration = config
+    }
+
+    /// The viewer's press that sends their words to be worked out. The keyboard goes, so the answer has the screen.
+    private func workOutDescription() {
+        Haptics.light()
+        searchController.searchBar.resignFirstResponder()
+        session.workOutDescription()
+    }
+
     private func renderEmpty(query: String, scope: SearchScope) {
         renderResults(.empty)
         var config = UIContentUnavailableConfiguration.search()
@@ -593,7 +628,7 @@ final class SearchViewController: CardCollectionViewController, UISearchResultsU
             navigationController?.pushViewController(GenreBrowseViewController(api: api, genre: genre), animated: true)
         case .recentlyAdded(let metadata):
             open(metadata)
-        case .looking:
+        case .looking, .offer:
             break
         case .found(let found):
             session.rememberCurrentQuery()

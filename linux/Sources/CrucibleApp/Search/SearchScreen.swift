@@ -30,8 +30,11 @@ final class SearchScreen: ScreenView {
     /// Offers the same search on YouTube under the server's results; nothing is sent there until it is chosen.
     private let webOffer = ChipRowView()
     private let top = TopResultView()
-    /// Stands above the results while Crucible Server works out what the words mean.
+    /// Stands above the results while what the words mean is worked out.
     private let looking = LookingRow()
+    private var awaitsScene = false
+    /// Stands there instead while that waits to be asked of the viewer's own model.
+    private let sceneOffer = SceneOfferRow()
     private let state = StateView()
     private var shelves: [String: ShelfView] = [:]
     private var grids: [String: (title: SectionTitleView, grid: CardGridView)] = [:]
@@ -78,6 +81,7 @@ final class SearchScreen: ScreenView {
                 return
             }
             self.session.rememberCurrentQuery()
+            if case .offer = self.lastState { return self.session.workOutDescription() }
             if Theme.current.density == .desk { _ = self.window?.focus.move(.down) }
         }
         recents.onContextMenu = { [weak self] chip, point in self?.presentRecentMenu(chip, at: point) }
@@ -103,6 +107,7 @@ final class SearchScreen: ScreenView {
             self?.session.rememberCurrentQuery()
             self?.open(item)
         }
+        sceneOffer.onPress = { [weak self] in self?.askForScene() }
         webOffer.onSelect = { [weak self] _ in self?.searchWeb() }
         session.onChange = { [weak self] state in self?.render(state) }
         page.onScroll = { [weak self] offset in self?.rootView?.contentScrolled(offset: offset) }
@@ -142,10 +147,36 @@ final class SearchScreen: ScreenView {
         return true
     }
 
+    /// Asks for the scene by the button, which then leaves the page: the focus waits where the words are typed.
+    private func askForScene() {
+        let waiting = preferredFocusView
+        window?.focus.focus(waiting, animated: false)
+        awaitsScene = true
+        session.workOutDescription()
+    }
+
+    /// Takes the focus that waited since `askForScene` to what came, the scene or the offer that says why none did, unless the
+    /// viewer has moved it since.
+    private func focusAnswer(_ searchState: SearchState) {
+        guard awaitsScene else { return }
+        let answer: View?
+        switch searchState {
+        case .looking: return
+        case .results(_, let parts) where parts.isLooking: return
+        case .results(_, let parts): answer = parts.topFound != nil ? top : parts.offer != nil ? sceneOffer : nil
+        case .offer: answer = state
+        default: answer = nil
+        }
+        awaitsScene = false
+        guard let answer, preferredFocusView?.containsFocus == true else { return }
+        window?.focus.focus(answer, animated: false)
+    }
+
     // MARK: Rendering
 
     private func render(_ searchState: SearchState) {
         lastState = searchState
+        defer { focusAnswer(searchState) }
         if case .results = searchState { scheduleTourSearch() } else { cancelTourSearch() }
         switch searchState {
         case .idle(let content):
@@ -154,10 +185,14 @@ final class SearchScreen: ScreenView {
             renderIdle(content)
         case .loading:
             showState(.loading(title: nil))
-        case .looking(let lookedFor):
+        case .looking(let lookedFor, let show):
             discardOverrides(for: lookedFor)
             query = lookedFor
-            showState(.loading(title: SearchCopy.looking))
+            showState(.loading(title: SearchCopy.looking(through: show)))
+        case .offer(let offeredQuery, let offer):
+            discardOverrides(for: offeredQuery)
+            query = offeredQuery
+            renderOffer(offer, query: offeredQuery)
         case .missing(let missingQuery, let title):
             discardOverrides(for: missingQuery)
             query = missingQuery
@@ -183,6 +218,18 @@ final class SearchScreen: ScreenView {
             showState(.error(title: SearchCopy.failureTitle, message: message, retryTitle: SearchCopy.retry,
                              retry: { [weak self] in self?.session.retry(failedQuery) }))
         }
+    }
+
+    /// Nothing has that name, and the viewer's own model can work out what the words describe: the button asks it, as Return in
+    /// the field does.
+    private func renderOffer(_ offer: SceneOffer, query: String) {
+        if SharedLink(text: query) != nil { return render(.empty(query: query, scope: .all)) }
+        let hasFailed = offer.trouble != nil
+        let web = offersWeb ? StateView.Action(title: Self.webOfferTitle(query)) { [weak self] in self?.searchWeb() } : nil
+        showState(.empty(title: hasFailed ? SearchCopy.offerTitle : SearchCopy.noResultsTitle(query: query), message: SearchCopy.offerMessage(offer),
+                         symbol: Symbol(SearchCopy.offerSymbol),
+                         action: StateView.Action(title: hasFailed ? SearchCopy.retry : SearchCopy.offerAction) { [weak self] in self?.askForScene() },
+                         secondary: web))
     }
 
     /// Ticks the demo tour's Search step once results have stayed on screen two seconds without another keystroke, or when
@@ -249,7 +296,13 @@ final class SearchScreen: ScreenView {
     private func renderResults(_ parts: SearchResults.Parts) {
         updateScopeChips()
         var sections: [View] = [scopes]
-        if parts.isLooking { sections.append(looking) }
+        if parts.isLooking {
+            looking.show(SearchCopy.looking(through: parts.lookingThrough))
+            sections.append(looking)
+        } else if let offer = parts.offer {
+            sceneOffer.show(offer)
+            sections.append(sceneOffer)
+        }
         if let best = parts.top {
             items[best.id] = best
             top.show(best, query: parts.topFound == nil ? query : nil, found: parts.topFound)
@@ -754,15 +807,81 @@ private final class TopResultView: View {
     }
 }
 
-/// The status line over the results while Crucible Server works out what the words mean, on the page's margin.
+/// The offer over the results to have the viewer's own model work out what the words describe: what is sent, and the button.
+@MainActor
+private final class SceneOfferRow: View {
+    var onPress: (() -> Void)? {
+        didSet { button.onPress = onPress }
+    }
+
+    private static let air: Float = 24
+    private static let lineGap: Float = 6
+    private static let buttonGap: Float = 56
+
+    private let button = ButtonView(style: .glass, title: nil)
+    private var message = ""
+
+    override init(frame: Rect = .zero) {
+        super.init(frame: frame)
+        addSubview(button)
+    }
+
+    override var preferredFocusView: View? { button }
+
+    func show(_ offer: SceneOffer) {
+        message = SearchCopy.offerMessage(offer)
+        button.title = offer.trouble == nil ? SearchCopy.offerAction : SearchCopy.retry
+        setNeedsLayout()
+        setNeedsDisplay()
+    }
+
+    private func text(width: Float) -> (title: TextLayout, message: TextLayout) {
+        let theme = Theme.current
+        let scale = window?.scale ?? 1
+        let room = max(1, width - theme.metrics.sideMargin * 2 - button.sizeThatFits(Size(width: width, height: .greatestFiniteMagnitude)).width - theme.metrics.tv(Self.buttonGap))
+        return (TextLayout(SearchCopy.offerTitle, font: theme.type.screenSummary, maxWidth: room, maxLines: 1, scale: scale),
+                TextLayout(message, font: theme.type.screenDetail, maxWidth: room, maxLines: 3, scale: scale))
+    }
+
+    override func sizeThatFits(_ size: Size) -> Size {
+        let text = text(width: size.width)
+        return Size(width: size.width, height: height(of: text) + Theme.current.metrics.tv(Self.air) * 2)
+    }
+
+    private func height(of text: (title: TextLayout, message: TextLayout)) -> Float {
+        text.title.size.height + Theme.current.metrics.tv(Self.lineGap) + text.message.size.height
+    }
+
+    /// The button follows the words rather than the far edge of a wide window.
+    override func layoutSubviews() {
+        let metrics = Theme.current.metrics
+        let text = text(width: bounds.width)
+        let size = button.sizeThatFits(bounds.size)
+        button.frame = Rect(x: metrics.sideMargin + max(text.title.size.width, text.message.size.width) + metrics.tv(Self.buttonGap),
+                            y: (bounds.height - size.height) / 2, width: size.width, height: size.height)
+    }
+
+    override func draw(_ context: inout DrawContext) {
+        let theme = Theme.current
+        let text = text(width: bounds.width)
+        let top = (bounds.height - height(of: text)) / 2
+        context.text(text.title, at: Point(x: theme.metrics.sideMargin, y: top), color: theme.palette.label)
+        context.text(text.message, at: Point(x: theme.metrics.sideMargin, y: top + text.title.size.height + theme.metrics.tv(Self.lineGap)), color: theme.palette.labelSecondary)
+    }
+}
+
+/// The status line over the results while what the words mean is worked out, on the page's margin.
 @MainActor
 private final class LookingRow: View {
     private let line = StatusLineView()
 
     override init(frame: Rect = .zero) {
         super.init(frame: frame)
-        line.show(SearchCopy.looking, busy: true)
         addSubview(line)
+    }
+
+    func show(_ text: String) {
+        line.show(text, busy: true)
     }
 
     override func sizeThatFits(_ size: Size) -> Size {

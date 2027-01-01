@@ -50,10 +50,12 @@ struct SearchFindingTests {
                 }
             },
             excludedLibraries: { excluded },
-            finder: SearchFinder(isAvailable: { available }, find: { query, hidden in
-                await asked.record(query, hidden)
-                return try await find(query)
-            })
+            finders: [SearchFinder(isAvailable: { available }, find: { query, library, _ in
+                try await library.found { hidden in
+                    await asked.record(query, hidden)
+                    return try await find(query)
+                }
+            })]
         )
         let session = SearchSession(loader: loader, recents: SearchMemoryRecents().store, debounce: .milliseconds(5), pause: .milliseconds(20))
         let states = States()

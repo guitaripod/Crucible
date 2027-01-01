@@ -28,8 +28,10 @@ package enum SearchItem: Hashable, Sendable {
     case movie(PlexMetadata)
     case show(PlexMetadata)
     case episode(PlexMetadata)
-    /// Shown while Crucible Server works out what a description means.
-    case looking
+    /// Shown while what a description means is being worked out.
+    case looking(show: String?)
+    /// The way to have it worked out, when it waits to be asked.
+    case offer(SceneOffer)
     /// Another title the description may mean, with why.
     case found(FoundTitle)
     /// A title like the one found.
@@ -39,7 +41,7 @@ package enum SearchItem: Hashable, Sendable {
 
     package var metadata: PlexMetadata? {
         switch self {
-        case .recent, .genre, .elsewhere, .looking: return nil
+        case .recent, .genre, .elsewhere, .looking, .offer: return nil
         case .found(let title): return title.item
         case .recentlyAdded(let m), .top(let m), .movie(let m), .show(let m), .episode(let m), .similar(let m): return m
         }
@@ -48,7 +50,7 @@ package enum SearchItem: Hashable, Sendable {
     package var isSearchResult: Bool {
         switch self {
         case .top, .movie, .show, .episode, .elsewhere, .found, .similar: return true
-        case .recent, .genre, .recentlyAdded, .looking: return false
+        case .recent, .genre, .recentlyAdded, .looking, .offer: return false
         }
     }
 }
@@ -57,7 +59,7 @@ package struct SearchResults: Sendable {
     package let ordered: [PlexMetadata]
     /// What Seerr found that the server does not have, when Seerr is connected.
     package var elsewhere: [SeerrSearchHit] = []
-    /// What Crucible Server made of the words, once it was asked and answered.
+    /// What Crucible Server or the model made of the words, once it was asked and answered.
     package var found: SearchFound?
 
     package init(hubs: [PlexHub], excluding excluded: Set<Int> = []) {
@@ -84,8 +86,12 @@ package struct SearchResults: Sendable {
         /// The other titles the description may mean, likeliest first.
         package var found: [FoundTitle] = []
         package var similar: [PlexMetadata] = []
-        /// Whether Crucible Server is still working out what the words mean.
+        /// Whether what the words mean is still being worked out.
         package var isLooking = false
+        /// The show whose episodes are being looked through, once that is known.
+        package var lookingThrough: String?
+        /// Offered when the words may describe a scene and nothing works them out unasked.
+        package var offer: SceneOffer?
 
         package var isEmpty: Bool { top == nil && elsewhere.isEmpty }
 
@@ -139,6 +145,18 @@ package struct SearchResults: Sendable {
     }
 }
 
+/// The offer to work out what a description means, for when the words leave the device to do it. It says what is sent, what
+/// it costs this viewer, and what went wrong when it was asked and gave no answer.
+package struct SceneOffer: Hashable, Sendable {
+    package let access: ProTasteAccess
+    package let trouble: HostedBrainError?
+
+    package init(access: ProTasteAccess, trouble: HostedBrainError? = nil) {
+        self.access = access
+        self.trouble = trouble
+    }
+}
+
 package struct SearchIdleContent: Equatable, Sendable {
     package let recents: [String]
     package let genres: [SearchGenre]
@@ -152,9 +170,11 @@ package enum SearchState: Equatable, Sendable {
     case loading
     case results(query: String, parts: SearchResults.Parts)
     case empty(query: String, scope: SearchScope)
-    /// Nothing was found by name and Crucible Server is working out what the words mean.
-    case looking(query: String)
-    /// Crucible Server knows what the words mean, and it is not on the server.
+    /// Nothing was found by name, and what the words mean can be worked out if the viewer asks.
+    case offer(query: String, offer: SceneOffer)
+    /// Nothing was found by name and what the words mean is being worked out.
+    case looking(query: String, show: String? = nil)
+    /// What the words mean is known, and it is not on the server.
     case missing(query: String, title: MissingTitle)
     case failed(query: String, message: String)
 }

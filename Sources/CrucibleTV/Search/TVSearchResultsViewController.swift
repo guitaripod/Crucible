@@ -21,6 +21,8 @@ final class TVSearchResultsViewController: TVScreenViewController, UISearchResul
     private var renderedKey: String?
     /// Why the top result is what the viewer described, while Crucible Server is what found it.
     private var topFound: FoundTitle?
+    /// Whether the line above the results is the offer to find a scene, which is taller than the one that says it is being looked for.
+    private var isOffering = false
     private var watchedOverrides: [String: Bool] = [:]
     private var pendingWatched = Set<String>()
     private var serverState: ServerStateFollower?
@@ -110,11 +112,21 @@ final class TVSearchResultsViewController: TVScreenViewController, UISearchResul
         case .loading:
             cancelTourSearch()
             showMessage(.loading(title: nil))
-        case .looking(let query):
+        case .looking(let query, let show):
             cancelTourSearch()
             discardOverrides(for: query)
             resultsQuery = query
-            showMessage(.loading(title: SearchCopy.looking))
+            showMessage(.loading(title: SearchCopy.looking(through: show)))
+        case .offer(let query, let offer):
+            cancelTourSearch()
+            discardOverrides(for: query)
+            resultsQuery = query
+            showMessage(.empty(
+                title: offer.trouble == nil ? SearchCopy.noResultsTitle(query: query) : SearchCopy.offerTitle,
+                message: SearchCopy.offerMessage(offer),
+                symbol: SearchCopy.offerSymbol,
+                action: TVStateView.Action(title: offer.trouble == nil ? SearchCopy.offerAction : SearchCopy.retry) { [weak self] in self?.session.workOutDescription() }
+            ))
         case .missing(let query, let title):
             cancelTourSearch()
             discardOverrides(for: query)
@@ -183,12 +195,16 @@ final class TVSearchResultsViewController: TVScreenViewController, UISearchResul
 
     private func renderResults(_ parts: SearchResults.Parts) {
         topFound = parts.topFound
+        isOffering = parts.offer != nil && !parts.isLooking
         var snapshot = Snapshot()
         snapshot.appendSections([.scopes])
         snapshot.appendItems(SearchScope.allCases.map { .scope($0) }, toSection: .scopes)
         if parts.isLooking {
             snapshot.appendSections([.looking])
-            snapshot.appendItems([.looking], toSection: .looking)
+            snapshot.appendItems([.looking(show: parts.lookingThrough)], toSection: .looking)
+        } else if let offer = parts.offer {
+            snapshot.appendSections([.looking])
+            snapshot.appendItems([.offer(offer)], toSection: .looking)
         }
         if let top = parts.top {
             snapshot.appendSections([.topResult])
@@ -291,7 +307,7 @@ final class TVSearchResultsViewController: TVScreenViewController, UISearchResul
         case .recentlyAdded:
             return TVShelf.poster()
         case .looking:
-            return Self.fullWidthSection(height: 60)
+            return Self.fullWidthSection(height: isOffering ? TVSceneOfferView.height : 60)
         case .topResult:
             return Self.fullWidthSection(height: TVSearchTopResultView.height(for: topFound))
         case .found, .similar:
@@ -336,10 +352,14 @@ final class TVSearchResultsViewController: TVScreenViewController, UISearchResul
             self?.topResultView(for: item) ?? UIView()
         }
 
-        let looking = TVHostCell.registration { (_: TVSearchItem) -> UIView in
+        let looking = TVHostCell.registration { (text: String) -> UIView in
             let row = TVStatusRow()
-            row.show(SearchCopy.looking, isBusy: true)
+            row.show(text, isBusy: true)
             return row
+        }
+
+        let offers = TVHostCell.registration { [weak self] (offer: SceneOffer) -> UIView in
+            TVSceneOfferView(offer: offer) { self?.session.workOutDescription() }
         }
 
         dataSource = DataSource(collectionView: collectionView) { [weak self] collectionView, indexPath, item in
@@ -353,8 +373,10 @@ final class TVSearchResultsViewController: TVScreenViewController, UISearchResul
                 return collectionView.dequeueConfiguredReusableCell(using: posters, for: indexPath, item: card)
             case .top(let metadata):
                 return collectionView.dequeueConfiguredReusableCell(using: top, for: indexPath, item: metadata)
-            case .looking:
-                return collectionView.dequeueConfiguredReusableCell(using: looking, for: indexPath, item: item)
+            case .looking(let show):
+                return collectionView.dequeueConfiguredReusableCell(using: looking, for: indexPath, item: SearchCopy.looking(through: show))
+            case .offer(let offer):
+                return collectionView.dequeueConfiguredReusableCell(using: offers, for: indexPath, item: offer)
             case .found(let found):
                 let card = TVSearchCards.landscape(found.item, reason: found.reason, watchedOverride: self?.watchedOverrides[found.item.id])
                 return collectionView.dequeueConfiguredReusableCell(using: landscapes, for: indexPath, item: card)
@@ -494,7 +516,7 @@ final class TVSearchResultsViewController: TVScreenViewController, UISearchResul
         case .elsewhere(let hit):
             session.rememberCurrentQuery()
             TVSeerrRequestViewController.open(hit.asMetadata, env: env, isOnServer: false, from: navigator)
-        case .scope, .recent, .clearRecents, .top, .looking:
+        case .scope, .recent, .clearRecents, .top, .looking, .offer:
             break
         }
     }

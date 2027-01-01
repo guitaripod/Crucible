@@ -6,6 +6,7 @@ package enum ProFeature: String, CaseIterable, Sendable {
     case playback
     case whatToWatch
     case previouslyOn
+    case sceneSearch
     case unlimitedDownloads
     case fullStatistics
     case traktCommunity
@@ -22,6 +23,7 @@ package enum ProFeature: String, CaseIterable, Sendable {
         case .playback: return String(localized: "Playback")
         case .whatToWatch: return WatchCopy.title
         case .previouslyOn: return CompanionCopy.previouslyOn
+        case .sceneSearch: return String(localized: "Search by Scene", comment: "Pro feature: type what happens in a film or episode and search names it")
         case .unlimitedDownloads: return String(localized: "Unlimited downloads")
         case .fullStatistics: return String(localized: "Full Statistics")
         case .traktCommunity: return String(localized: "Trakt Community", comment: "Pro feature: comments, reviews and reactions from Trakt on every title")
@@ -40,6 +42,7 @@ package enum ProFeature: String, CaseIterable, Sendable {
         case .playback: return String(localized: "Your films, shows and Live TV, on iPhone, iPad and Apple TV.", comment: "Pro feature summary for Playback")
         case .whatToWatch: return String(localized: "Say what you feel like and get picks from your own library, with a reason for each.", comment: "Pro feature summary for What to Watch")
         case .previouslyOn: return String(localized: "A recap of your last episodes, written before you press play.", comment: "Pro feature summary for Previously On")
+        case .sceneSearch: return String(localized: "Type what you remember, a scene, a line or a face, and search finds the film or the episode.", comment: "Pro feature summary for Search by Scene")
         case .unlimitedDownloads: return String(localized: "Download whole seasons, queue as many titles as you like and keep the next episodes ready.")
         case .fullStatistics: return String(localized: "Every range, the library filter, patterns, binges and taste, built from your own watch history and, with Trakt connected, everything you watch elsewhere.", comment: "Pro feature summary for Full Statistics")
         case .traktCommunity: return String(localized: "Every review and comment on a title with its replies, what people loved and didn't, who's watching right now, and the members behind them to follow.", comment: "Pro feature summary for Trakt Community")
@@ -58,6 +61,7 @@ package enum ProFeature: String, CaseIterable, Sendable {
         case .playback: return "play.circle"
         case .whatToWatch: return "wand.and.stars"
         case .previouslyOn: return "text.quote"
+        case .sceneSearch: return "sparkle.magnifyingglass"
         case .unlimitedDownloads: return "arrow.down.circle"
         case .fullStatistics: return "chart.bar.xaxis"
         case .traktCommunity: return "bubble.left.and.text.bubble.right"
@@ -73,14 +77,14 @@ package enum ProFeature: String, CaseIterable, Sendable {
 
     /// The features worth showing on the current platform: downloads exist only on the iPhone and Top Shelf only on Apple TV.
     /// Managing requests shows only to someone who approves requests on a connected Seerr, or who reached for it.
-    /// What to Watch and Previously On show where Crucible has its hosted AI, which a source build and the demo do not.
+    /// What to Watch, Previously On and Search by Scene show where Crucible has its hosted AI, which a source build and the demo do not.
     /// Sports Research shows to someone paired with a Crucible Server, which it runs on. Trakt Community shows while Trakt is connected.
     /// Sidebar Shortcuts show where Crucible has its own sidebar over Home, which the app that has one says. Watch Together shows to someone
     /// with a server that keeps groups.
     package static func listed(isTV: Bool = AppPlatform.isTV, includingRequests: Bool = false, includingHosted: Bool = HostedBrain.isAvailable, includingServer: Bool = CompanionStore.load() != nil, includingTrakt: Bool = TraktAccount.isLinked, includingShortcuts: Bool = false, includingGroups: Bool = Together.isOffered) -> [ProFeature] {
         allCases.filter { feature in
             switch feature {
-            case .whatToWatch, .previouslyOn: return includingHosted
+            case .whatToWatch, .previouslyOn, .sceneSearch: return includingHosted
             case .unlimitedDownloads: return !isTV
             case .topShelf: return isTV
             case .playback, .fullStatistics, .yearInReviewPoster, .severalServers: return true

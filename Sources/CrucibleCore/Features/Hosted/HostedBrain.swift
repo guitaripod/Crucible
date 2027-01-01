@@ -5,7 +5,7 @@ import os
 #endif
 
 /// Why Crucible's hosted model gave no answer, each with its own next step for the person.
-package enum HostedBrainError: Error, Equatable, Sendable {
+package enum HostedBrainError: Error, Hashable, Sendable {
     /// This build or session has no answer to give: a source build, or a request the demo holds no prepared answer for.
     case unavailable
     case offline
@@ -207,7 +207,8 @@ package struct ScriptedHostedBrain: HostedBrainProviding {
         }
     }
 
-    /// What the service would say: no limits for a plan, the first candidates for a pick, a fixed paragraph for a recap.
+    /// What the service would say: no limits for a plan, the first candidates for a pick, a series of the mock server and two of its
+    /// episodes for a scene, a fixed paragraph for a recap.
     static func answer(alias: String, input: String) -> String {
         switch alias {
         case WatchPicker.planAlias:
@@ -217,6 +218,10 @@ package struct ScriptedHostedBrain: HostedBrainProviding {
             let reasons = ["A sharp, fast-moving story that suits tonight.", "Warm and easy to settle into.", "Tense from the first scene and hard to stop.", "A quiet one with a lot of heart."]
             let picks = numbers.prefix(4).enumerated().map { place, number in #"{"id":\#(number),"why":"\#(reasons[place % reasons.count])"}"# }
             return #"{"picks":[\#(picks.joined(separator: ","))],"note":""}"#
+        case SceneSearch.nameAlias:
+            return #"{"guesses":[{"title":"The Salt Road","local":"","year":2019,"kind":"show","episode":"","sure":"likely","reason":""}],"words":["fire"]}"#
+        case SceneSearch.episodeAlias:
+            return #"{"matches":[{"number":3,"sure":"yes","reason":"A candle sets her hair on fire while everyone is watching the dance."},{"number":10,"sure":"maybe","reason":"The holiday dinner goes wrong from the first toast."}]}"#
         default:
             return #"{"recap":"The crew pulled off the first job and paid for it at once. An old rival surfaced with a claim on the money, the plan for the second job fell apart over who could be trusted, and by the end one of them had quietly made a deal of their own."}"#
         }
