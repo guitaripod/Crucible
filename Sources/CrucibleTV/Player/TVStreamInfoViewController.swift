@@ -11,7 +11,7 @@ final class TVStreamInfoViewController: UIViewController {
     init(sections: [TitleInfoSection]) {
         self.sections = sections
         super.init(nibName: nil, bundle: nil)
-        title = TitleInfo.title
+        title = TitleInfo.tab
         stack.axis = .vertical
         stack.spacing = 14
         var height = 0
