@@ -130,7 +130,9 @@ final class ServerConnectionScreen: SettingsScaffold {
             items += joined.map { RowItem(id: RowID.joinedPrefix + $0.id, title: $0.name, subtitle: $0.detail, symbol: "server.rack", isStatic: !$0.canLeave) }
         }
         items.append(RowItem(id: RowID.addServer, title: ServerListCopy.add, symbol: "plus", accessory: .chevron))
-        items.append(RowItem(id: RowID.moveHouse, title: MoveHouseCopy.title, subtitle: MoveHouseCopy.rowDetail, symbol: "house", accessory: .chevron))
+        if MoveHouseModel.isOffered {
+            items.append(RowItem(id: RowID.moveHouse, title: MoveHouseCopy.title, subtitle: MoveHouseCopy.rowDetail, symbol: Symbol(MoveHouseCopy.symbol), accessory: .chevron))
+        }
         items.append(RowItem(id: RowID.switchServer, title: String(localized: "Switch Server"), symbol: "arrow.left.arrow.right", accessory: .chevron))
         setRows(items)
     }

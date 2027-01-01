@@ -148,7 +148,7 @@ final class MoveHouseViewController: UICollectionViewController {
             content.toggle = .init(isOn: belonging.isTaken, isEnabled: model.stage == .ready) { [weak self] in self?.model.setTaken($0, what) }
             cell.contentConfiguration = content
             cell.accessibilityIdentifier = "moveHouse.\(what.rawValue)"
-        case .behind: configure(cell, title: MoveHouseCopy.staysBehind, count: model.behind.count, symbol: "shippingbox")
+        case .behind: configure(cell, title: MoveHouseCopy.staysBehind, count: model.behind.count, symbol: "minus.circle")
         case .guesses: configure(cell, title: MoveHouseCopy.foundByName, count: model.plan?.guesses.count ?? 0, symbol: "character.magnify")
         }
     }
@@ -174,7 +174,7 @@ final class MoveHouseViewController: UICollectionViewController {
         content.isActionable = true
         cell.contentConfiguration = content
         cell.accessories = [.disclosureIndicator()]
-        cell.accessibilityIdentifier = symbol == "shippingbox" ? "moveHouse.behind" : "moveHouse.guesses"
+        cell.accessibilityIdentifier = symbol == "minus.circle" ? "moveHouse.behind" : "moveHouse.guesses"
     }
 
     override func collectionView(_ collectionView: UICollectionView, shouldSelectItemAt indexPath: IndexPath) -> Bool {

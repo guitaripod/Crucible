@@ -199,9 +199,9 @@ struct MoveHouseModelTests {
         #expect(model.old == Self.homes[0] && model.new == Self.homes[1] && model.stage == .choosing)
         model.start()
         #expect(model.rows.map(\.id) == ["moveHouse.action", "moveHouse.from", "moveHouse.to", "moveHouse.turnAround"])
-        #expect(model.row("moveHouse.action") == model.rows.first && model.rows[0].kind == .action(.move) && !model.rows[0].isEnabled)
+        #expect(model.row("moveHouse.action") == model.rows.first && model.rows[0].kind == .action(.move) && model.rows[0].isEnabled)
         try await settle(model) { $0 == .ready }
-        #expect(model.rows.map(\.id).suffix(2) == ["moveHouse.watched", "moveHouse.stars"] && model.rows[0].isEnabled && model.rows[4].isOn == true)
+        #expect(model.rows.map(\.id).suffix(3) == ["moveHouse.watched", "moveHouse.stars", "moveHouse.guesses"] && model.rows[0].isEnabled && model.rows[4].isOn == true)
         #expect(model.belongings.map(\.what) == [.watched, .stars] && model.belongings.map(\.count) == [2, 2])
         model.setTaken(false, .watched)
         #expect(model.belongings.map(\.isTaken) == [false, true] && model.isReady)
@@ -231,15 +231,18 @@ struct MoveHouseModelTests {
         #expect(model.stage == .choosing && model.actions == [.signIn])
         known.withLock { $0 = Array(Self.homes.prefix(2)) }
         model.welcome()
-        #expect(model.old == Self.homes[0] && model.new == Self.homes[1] && model.actions.isEmpty)
+        #expect(model.old == Self.homes[0] && model.new == Self.homes[1] && model.actions == [.move])
         try await settle(model) { $0 == .ready }
-        #expect(model.actions == [.move])
+        #expect(model.actions == [.move] && MoveHouseCopy.status(of: model).path == 0)
         model.move()
         #expect(model.actions == [.stop])
         try await settle(model) { $0 == .done(refused: 0) }
         #expect(model.actions == [.open] && model.open() != nil)
-        #expect(MoveHouseCopy.status(of: model).title == "Everything Is on Jellyfin")
+        #expect(MoveHouseCopy.status(of: model).title == "Moved to Jellyfin" && MoveHouseCopy.status(of: model).path == 1)
         #expect(MoveHouseCopy.title(of: .open, in: model) == "Open Crucible with Jellyfin")
+        model.start()
+        model.move()
+        try await settle(model) { $0 == .done(refused: 0) }
         known.withLock { $0 = Self.homes }
         model.welcome()
         #expect(model.new == Self.homes[2], "the server just signed in to is where the move goes")

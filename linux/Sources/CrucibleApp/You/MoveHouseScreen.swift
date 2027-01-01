@@ -115,7 +115,7 @@ private final class MoveHousePanel: ReadOnlyPanelView {
     private var well: Float { Theme.current.metrics.tv(120) }
 
     func show(_ status: MoveHouseCopy.Status, isKnown: Bool) {
-        let target = Float(status.progress ?? (status.tone == .ok ? 1 : 0))
+        let target = Float(status.path)
         let isLonger = status.title != self.status?.title || status.detail != self.status?.detail
         self.status = status
         self.isKnown = isKnown

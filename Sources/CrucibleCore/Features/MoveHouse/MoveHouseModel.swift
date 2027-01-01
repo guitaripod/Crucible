@@ -45,6 +45,9 @@ package final class MoveHouseModel {
         package init() {}
     }
 
+    /// The demo's own library has nothing to take anywhere.
+    package nonisolated static var isOffered: Bool { !UserDefaults.standard.bool(forKey: DemoMode.activeKey) }
+
     /// The move that is under way. It goes on whatever screen the viewer is on, and Move House shows it again when opened.
     package private(set) static var underWay: MoveHouseModel?
 
@@ -89,22 +92,19 @@ package final class MoveHouseModel {
         }
     }
 
-    /// Whether pressing Move would do anything.
-    package var isReady: Bool { stage == .ready && chosen?.isEmpty == false }
+    /// Whether pressing Move does anything. While both servers are being read it begins as soon as they are.
+    package var isReady: Bool { isReading || stage == .ready && chosen?.isEmpty == false }
 
     package var actions: [Action] {
         switch stage {
         case .choosing: [.signIn]
-        case .reading: []
+        case .reading: [.move]
         case .ready: plan?.isEmpty == false ? [.move] : opening
         case .moving: [.stop]
         case .done(let refused): opening + (refused > 0 ? [.again] : [])
         case .halted, .failed: [.again]
         }
     }
-
-    /// The action that keeps its place on the screen: Move while both servers are still being read.
-    package var mainAction: Action { actions.first ?? .move }
 
     /// Crucible opens with the first of the homes already.
     private var opening: [Action] { new == homes.first ? [] : [.open] }
@@ -175,7 +175,8 @@ package final class MoveHouseModel {
 
     /// Takes what is chosen along.
     package func move() {
-        guard isReady, let old, let new, let chosen else { return }
+        guard isReady else { return }
+        guard let old, let new, let chosen else { return goesOn = true }
         let move = HouseMove(old: old, new: new, api: api)
         Self.underWay = self
         onMoving?(true)
@@ -200,6 +201,11 @@ package final class MoveHouseModel {
     package var step: Double? {
         if case .moving(let step) = stage { return step }
         return nil
+    }
+
+    private var isReading: Bool {
+        if case .reading = stage { return true }
+        return false
     }
 
     package var isMoving: Bool {

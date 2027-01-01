@@ -141,7 +141,9 @@ final class TVServerSettingsViewController: TVSettingsScaffold {
             rows += joined.map { TVRowItem(id: RowID.joinedPrefix + $0.id, title: $0.name, subtitle: $0.detail, symbol: "server.rack", isStatic: !$0.canLeave) }
         }
         rows.append(TVRowItem(id: RowID.addServer, title: ServerListCopy.add, symbol: "plus", accessory: .chevron))
-        rows.append(TVRowItem(id: RowID.moveHouse, title: MoveHouseCopy.title, subtitle: MoveHouseCopy.rowDetail, symbol: "house", accessory: .chevron))
+        if MoveHouseModel.isOffered {
+            rows.append(TVRowItem(id: RowID.moveHouse, title: MoveHouseCopy.title, subtitle: MoveHouseCopy.rowDetail, symbol: MoveHouseCopy.symbol, accessory: .chevron))
+        }
         rows.append(TVRowItem(id: RowID.switchServer, title: String(localized: "Switch Server"), symbol: "arrow.left.arrow.right", accessory: .chevron))
         setRows(rows)
     }

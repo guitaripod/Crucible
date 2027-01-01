@@ -14,6 +14,8 @@ package enum SettingsDestination: String, Hashable, Sendable {
     /// The titles the app left out because the server's copy cannot play here.
     case incompatibleTitles
     case serverConnection
+    /// Takes what the viewer did on one server to another.
+    case moveHouse
     case crucibleServer
     /// Crucible Server offered beside the skip settings, until one is paired.
     case exactSkips
@@ -298,6 +300,7 @@ package enum SettingsCatalog {
             Spec(item: .preference(.eyeComfortPress), category: .appearance, section: EyeComfortCopy.title, platforms: [.linux]),
             Spec(item: .preference(.eyeComfortSleepTimer), category: .appearance, section: EyeComfortCopy.title, platforms: [.linux]),
             Spec(item: .destination(.serverConnection), category: .connection, section: nil, platforms: all),
+            Spec(item: .destination(.moveHouse), category: .connection, section: nil, platforms: all),
             Spec(item: .destination(.crucibleServer), category: .connection, section: nil, platforms: both),
             Spec(item: .preference(.preferLocalConnection), category: .connection, section: nil, platforms: all),
             Spec(item: .preference(.allowRelayConnection), category: .connection, section: nil, platforms: all),
@@ -319,6 +322,7 @@ package enum SettingsCatalog {
         if spec.category == .translation, !TranslationLanguages.isAvailable { return false }
         if spec.item == .destination(.exactSkips), CompanionStore.current() != nil { return false }
         if needsPlex.contains(spec.item), server != .plex { return false }
+        if spec.item == .destination(.moveHouse), !MoveHouseModel.isOffered { return false }
         if spec.item == .destination(.bugBoard), BugBoardDoor.current == nil { return false }
         return switch platform {
         case .phone: spec.platforms.contains(.phone)
@@ -433,6 +437,7 @@ package enum SettingsCatalog {
         case .libraries: return String(localized: "Libraries")
         case .incompatibleTitles: return IncompatibleCopy.title
         case .serverConnection: return String(localized: "Server & Connection")
+        case .moveHouse: return MoveHouseCopy.title
         case .crucibleServer: return CompanionCopy.title
         case .exactSkips: return CompanionCopy.exactSkipsTitle
         case .titleRules: return TitleRulesCopy.listTitle
@@ -458,6 +463,7 @@ package enum SettingsCatalog {
         case .libraries: return "rectangle.stack"
         case .incompatibleTitles: return "exclamationmark.triangle"
         case .serverConnection: return "server.rack"
+        case .moveHouse: return MoveHouseCopy.symbol
         case .crucibleServer: return "sparkles.tv"
         case .exactSkips: return "sparkles.tv"
         case .titleRules: return "slider.horizontal.3"
@@ -482,6 +488,7 @@ package enum SettingsCatalog {
         case .homeRows: return String(localized: "Turn Home's rows on or off and put them in the order you like.")
         case .libraries: return LibrariesSettings.homeFooterText
         case .incompatibleTitles: return IncompatibleCopy.explanation
+        case .moveHouse: return MoveHouseCopy.intro
         case .serverConnection: return String(localized: "Which server Crucible uses, every route to it and how fast each one answers.")
         case .crucibleServer: return CompanionCopy.pitch
         case .exactSkips: return CompanionCopy.exactSkipsPitch
@@ -593,6 +600,7 @@ package enum SettingsCatalog {
             case .homeRows: return String(localized: "home, rows, order, hide, continue watching, recently added", comment: "Search keywords for Home Rows, comma separated")
             case .libraries: return String(localized: "libraries, movies, shows, hide, statistics", comment: "Search keywords for Libraries, comma separated")
             case .incompatibleTitles: return String(localized: "hide, hidden, won't play, cannot play, broken, codec, no picture, incompatible", comment: "Search keywords for Incompatible Titles, comma separated")
+            case .moveHouse: return MoveHouseCopy.keywords
             case .serverConnection: return String(localized: "server, switch, address, IP, Tailscale, relay", comment: "Search keywords for Server & Connection, comma separated")
             case .crucibleServer: return String(localized: "companion, previously on, recap, pair, model, AI", comment: "Search keywords for Crucible Server, comma separated")
             case .exactSkips: return String(localized: "skip intro, exact, early, late, title card, cold open, Crucible Server", comment: "Search keywords for the row offering Crucible Server's exact skips, comma separated")

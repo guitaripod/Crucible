@@ -41,6 +41,7 @@ enum SettingsIconStyle {
         case .homeRows, .libraries, .tileSize: return .systemGreen
         case .incompatibleTitles: return .systemOrange
         case .serverConnection: return .systemGray
+        case .moveHouse: return .systemOrange
         case .crucibleServer, .exactSkips: return .systemPurple
         case .titleRules, .covers: return .systemIndigo
         case .liveTV: return .systemRed

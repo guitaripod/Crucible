@@ -161,7 +161,7 @@ private final class TVMoveHousePanel: TVReadOnlyPanel {
     required init?(coder: NSCoder) { fatalError() }
 
     func configure(_ status: MoveHouseCopy.Status, isKnown: Bool) {
-        let share = Float(status.progress ?? (status.tone == .ok ? 1 : 0))
+        let share = Float(status.path)
         path.setProgress(share, animated: window != nil && share > path.progress)
         newWell.alpha = isKnown ? 1 : 0.4
         let isNews = titleLabel.text != nil && titleLabel.text != status.title

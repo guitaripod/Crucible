@@ -124,6 +124,8 @@ final class SettingsNavigator {
             host.navigationController?.pushViewController(LibrariesViewController(api: api), animated: true)
         case .incompatibleTitles:
             host.navigationController?.pushViewController(IncompatibleTitlesViewController(api: api), animated: true)
+        case .moveHouse:
+            host.navigationController?.pushViewController(MoveHouseViewController(api: api), animated: true)
         case .serverConnection:
             host.navigationController?.pushViewController(ServerDetailViewController(api: api), animated: true)
         case .crucibleServer, .exactSkips:

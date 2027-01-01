@@ -126,6 +126,7 @@ final class TVSettingsSearchViewController: TVSettingsScaffold {
         case .eyeComfort: screen = TVEyeComfortViewController()
         case .libraries: screen = TVScreens.settings(env, page: .libraries)
         case .incompatibleTitles: screen = TVIncompatibleTitlesViewController(api: env.api)
+        case .moveHouse: screen = TVMoveHouseViewController(env: env)
         case .serverConnection: screen = TVScreens.settings(env, page: .server)
         case .crucibleServer, .exactSkips: screen = TVCompanionViewController()
         case .titleRules: screen = TVTitleRulesListViewController(api: env.api)

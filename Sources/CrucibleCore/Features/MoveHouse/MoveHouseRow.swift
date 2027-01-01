@@ -39,7 +39,7 @@ package struct MoveHouseRow: Hashable, Sendable {
 extension MoveHouseModel {
     /// Everything there is to do and to choose, the next thing to do first.
     package var rows: [MoveHouseRow] {
-        var rows = [row(for: mainAction, isFirst: true)] + actions.dropFirst().map { row(for: $0, isFirst: false) }
+        var rows = actions.enumerated().map { row(for: $1, isFirst: $0 == 0) }
         if new != nil {
             rows.append(MoveHouseRow(kind: .from, title: MoveHouseCopy.from, value: old?.name, symbol: "house", isEnabled: !isMoving, opens: !isMoving))
             rows.append(MoveHouseRow(kind: .to, title: MoveHouseCopy.to, value: new?.name, symbol: "house.fill", isEnabled: !isMoving, opens: !isMoving))
@@ -50,7 +50,7 @@ extension MoveHouseModel {
         }
         guard let plan else { return rows }
         if !behind.isEmpty {
-            rows.append(MoveHouseRow(kind: .behind, title: MoveHouseCopy.staysBehind, value: behind.count.formatted(), symbol: "shippingbox", opens: true))
+            rows.append(MoveHouseRow(kind: .behind, title: MoveHouseCopy.staysBehind, value: behind.count.formatted(), symbol: "minus.circle", opens: true))
         }
         if !plan.guesses.isEmpty {
             rows.append(MoveHouseRow(kind: .guesses, title: MoveHouseCopy.foundByName, value: plan.guesses.count.formatted(), symbol: "character.magnify", opens: true))

@@ -627,6 +627,7 @@ final class SettingsCategoryScreen: ScreenView {
         case .liveTV: LivePlaylistsScreen(title: LiveTVCopy.title, showsDestinationToggle: true)
         case .covers: CoverSettingsScreen()
         case .serverConnection: ServerConnectionScreen()
+        case .moveHouse: MoveHouseScreen(api: api)
         case .about: AboutScreen()
         case .diagnostics: DiagnosticsScreen()
         case .exactSkips: CrucibleServerScreen()
@@ -637,7 +638,7 @@ final class SettingsCategoryScreen: ScreenView {
     /// Whether the Linux client has a screen for `destination`; the others show as plain text.
     private static func opens(_ destination: SettingsDestination) -> Bool {
         switch destination {
-        case .homeRows, .libraries, .incompatibleTitles, .trakt, .seerr, .liveTV, .covers, .serverConnection, .about, .diagnostics, .exactSkips: true
+        case .homeRows, .libraries, .incompatibleTitles, .trakt, .seerr, .liveTV, .covers, .serverConnection, .moveHouse, .about, .diagnostics, .exactSkips: true
         default: false
         }
     }

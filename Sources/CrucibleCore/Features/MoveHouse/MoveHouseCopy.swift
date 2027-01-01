@@ -16,9 +16,16 @@ package enum MoveHouseCopy {
         /// How far it is, from 0 to 1, while something is under way.
         package let progress: Double?
         package let tone: ConnectionTone
+        /// Whether the new server has all there is.
+        var isThere = false
+
+        /// How much of the path between the two servers is filled.
+        package var path: Double { progress ?? (isThere ? 1 : 0) }
     }
 
     package static let title = String(localized: "Move House", comment: "Feature: takes what a viewer did on one media server to another")
+    package static let symbol = "shippingbox"
+    static let keywords = String(localized: "Plex, Jellyfin, Emby, switch, migrate, transfer, import, export, history, new server", comment: "Search keywords for Move House, comma separated")
     package static let rowDetail = String(localized: "Take what you watched to another server", comment: "Under Move House in the settings")
     package static let intro = String(localized: "What you watched, where you stopped, your stars and your lists go to another server. The old server is only read.", comment: "What Move House does")
     package static let from = String(localized: "From", comment: "Move House: the server everything is taken from")
@@ -71,13 +78,13 @@ package enum MoveHouseCopy {
         case .reading(let share): return Status(title: String(localized: "Reading Both Servers", comment: "Move House: under way"), detail: intro, progress: share, tone: .neutral)
         case .ready:
             guard model.plan?.isEmpty == false else {
-                return Status(title: String(localized: "\(name) Knows It All", comment: "Move House has nothing to take along; the placeholder is a server"), detail: String(localized: "There is nothing left to take along.", comment: "Move House"), progress: nil, tone: .ok)
+                return Status(title: String(localized: "\(name) Knows It All", comment: "Move House has nothing to take along; the placeholder is a server"), detail: String(localized: "There is nothing left to take along.", comment: "Move House"), progress: nil, tone: .ok, isThere: true)
             }
             return Status(title: String(localized: "Ready to Move", comment: "Move House: both servers were read"), detail: note(on: model.new), progress: nil, tone: .ok)
         case .moving(let share):
             return Status(title: String(localized: "Moving to \(name)", comment: "Move House: under way; the placeholder is a server"), detail: String(localized: "Leave Crucible open until everything is there.", comment: "Move House: under way"), progress: share, tone: .neutral)
         case .done(let refused):
-            return Status(title: String(localized: "Everything Is on \(name)", comment: "Move House is done; the placeholder is a server"), detail: refused == 0 ? nil : notTaken(refused, name), progress: nil, tone: refused == 0 ? .ok : .failure)
+            return Status(title: String(localized: "Moved to \(name)", comment: "Move House is done; the placeholder is a server"), detail: refused == 0 ? nil : notTaken(refused, name), progress: nil, tone: refused == 0 ? .ok : .failure, isThere: true)
         case .halted:
             return Status(title: String(localized: "The Move Stopped", comment: "Move House was stopped half way by the viewer"), detail: goesOn, progress: nil, tone: .neutral)
         case .failed(.silent):

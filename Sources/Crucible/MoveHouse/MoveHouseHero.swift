@@ -59,7 +59,7 @@ private final class MoveHouseHeroView: UIView, UIContentView {
 
     private func apply() {
         guard let config = configuration as? MoveHouseHeroConfiguration else { return }
-        let share = Float(config.status.progress ?? (config.status.tone == .ok ? 1 : 0))
+        let share = Float(config.status.path)
         path.setProgress(share, animated: window != nil && share > path.progress)
         newWell.alpha = config.new == nil ? 0.4 : 1
         titleLabel.text = config.status.title

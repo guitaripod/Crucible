@@ -144,7 +144,7 @@ final class ServerDetailViewController: UIViewController {
                 content = IconRowContentConfiguration(symbol: "plus", title: ServerListCopy.add)
                 content.iconTint = .systemBlue
             case .moveHouse:
-                content = IconRowContentConfiguration(symbol: "house", title: MoveHouseCopy.title, subtitle: MoveHouseCopy.rowDetail)
+                content = IconRowContentConfiguration(symbol: MoveHouseCopy.symbol, title: MoveHouseCopy.title, subtitle: MoveHouseCopy.rowDetail)
                 content.iconTint = .systemOrange
                 cell.accessibilityIdentifier = "server.moveHouse"
             case .tailnetAccess:
@@ -260,7 +260,7 @@ final class ServerDetailViewController: UIViewController {
         snapshot.appendSections(Section.allCases)
         snapshot.appendItems([.server], toSection: .server)
         let rows = servers.rows
-        snapshot.appendItems((rows.count > 1 ? rows.map { .joined($0.id) } : []) + [.addServer, .moveHouse], toSection: .servers)
+        snapshot.appendItems((rows.count > 1 ? rows.map { .joined($0.id) } : []) + [.addServer] + (MoveHouseModel.isOffered ? [.moveHouse] : []), toSection: .servers)
         snapshot.appendItems(model.routes.map { .route($0) }, toSection: .connections)
         snapshot.appendItems([.preferLocal] + (ServerKind.anyHasRelay ? [.allowRelay] : []), toSection: .preferences)
         snapshot.appendItems([.test], toSection: .test)
