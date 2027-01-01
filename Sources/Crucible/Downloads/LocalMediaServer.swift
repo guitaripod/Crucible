@@ -109,10 +109,11 @@ final class LocalMediaServer: @unchecked Sendable {
         let fileURL = DownloadPaths.directory
             .appendingPathComponent(components[0])
             .appendingPathComponent(components[1])
-        guard let data = try? Data(contentsOf: fileURL, options: .mappedIfSafe) else {
+        guard let file = try? Data(contentsOf: fileURL, options: .mappedIfSafe) else {
             send(connection, status: 404)
             return
         }
+        let data = components[1].hasSuffix(".m3u8") ? HLSDownloader.repaired(file) : file
 
         let contentType: String
         if components[1].hasSuffix(".m3u8") { contentType = "application/vnd.apple.mpegurl" }
