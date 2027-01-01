@@ -136,4 +136,34 @@ final class IncompatibleTitlesTests {
         #expect(value("label[1].tag.tag") == IncompatibleTitles.label)
         #expect(value("label.locked") == "1")
     }
+
+    /// A server of one show library, whose label is on `labelled`, or which fails whoever asks for `broken`.
+    private func server(labelled: [PlexMetadata], broken: String? = nil) -> DetailStubServer {
+        let server = DetailStubServer()
+        server.reply(path: "/library/sections/1/label", body: ["MediaContainer": ["Directory": [["key": "77", "title": IncompatibleTitles.label]]]])
+        if let broken {
+            server.failTransport(path: broken)
+        } else {
+            server.reply(path: "/library/sections/1/all", query: "type=1,2,3,4", items: labelled.map(DetailFixtures.json))
+        }
+        return server
+    }
+
+    @Test func aMarkedEpisodeIsStillMarkedAfterTheServerWasAsked() async throws {
+        let server = server(labelled: [Self.item("8", type: "episode", series: "7"), Self.item("10", type: "episode", series: "7")])
+        let labelled = try #require(await IncompatibleTitles.labelled(in: ["1"], api: server.client))
+        let marks = IncompatibleTitles.agreed([Self.mark("8", type: "episode", reason: .failedPlayback), Self.mark("9", type: "episode")], with: labelled)
+        #expect(marks.map(\.ratingKey) == ["8", "10"], "nine lost its label on another device and ten got one there")
+        #expect(marks.first?.reason == .failedPlayback)
+    }
+
+    @Test(arguments: ["/library/sections/1/label", "/library/sections/1/all"])
+    func aLibraryThatDoesNotAnswerForgetsNoMark(path: String) async throws {
+        let labelled = try #require(await IncompatibleTitles.labelled(in: ["1"], api: server(labelled: [], broken: path).client))
+        #expect(IncompatibleTitles.agreed([Self.mark("8", type: "episode")], with: labelled).map(\.ratingKey) == ["8"])
+    }
+
+    @Test func aServerThatDoesNotSayWhatItHasIsNotAsked() async {
+        #expect(await IncompatibleTitles.labelled(in: [], api: server(labelled: []).client) == nil)
+    }
 }
