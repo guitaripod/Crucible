@@ -86,6 +86,7 @@ enum HomeMediaActions {
                     play(item, true)
                 })
             }
+            if let together = TogetherMenu.title(item, api: api, alerting: { navigationLookup()?.topViewController }) { plays.append(together) }
         }
 
         var saves = [UIMenuElement]()

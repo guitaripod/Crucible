@@ -12,9 +12,7 @@ final class PlayerCoordinator: NSObject {
     private static let spinnerDelay: TimeInterval = 0.3
     /// The player that started last. On iPad each window can hold a player; starting one pauses the other, so only one plays at a time.
     private static weak var playingCoordinator: PlayerCoordinator?
-    #if DEBUG
     static var current: PlayerCoordinator? { playingCoordinator }
-    #endif
 
     typealias Metadata = PlaybackMetadata
 
@@ -60,6 +58,8 @@ final class PlayerCoordinator: NSObject {
     private var lastOfflineWrite: Double = 0
     var moreButton: PlayerMoreButton?
     var eyeComfortWatch: EyeComfortWatch?
+    var togetherWatch: TogetherWatch?
+    weak var togetherCard: TogetherCard?
     var subtitleMaking = SubtitleMakingViews()
     var floatingSkip: SkipPillView?
     var deck: PlayerDeck?
@@ -273,6 +273,7 @@ final class PlayerCoordinator: NSObject {
         let playerVC = makePlayerController(for: player)
         self.playerVC = playerVC
         installControls(on: playerVC)
+        followTogether(on: playerVC)
 
         updateNowPlaying()
         windowScene = viewController.view.window?.windowScene
@@ -307,7 +308,6 @@ final class PlayerCoordinator: NSObject {
         playerVC.allowsPictureInPicturePlayback = true
         playerVC.canStartPictureInPictureAutomaticallyFromInline = true
         playerVC.modalPresentationStyle = .fullScreen
-        playerVC.speeds = AVPlaybackSpeed.systemDefaultSpeeds
         playerVC.delegate = self
         if playerVC.traitCollection.userInterfaceIdiom == .phone {
             playerVC.showsPlaybackControls = false
@@ -716,6 +716,13 @@ final class PlayerCoordinator: NSObject {
         presentUpNext(offer)
     }
 
+    /// Goes on to `ratingKey` when that is the episode this player has next, and says whether it does.
+    func goesOn(to ratingKey: String) -> Bool {
+        guard let offer = shownUpNext ?? pendingUpNext, offer.episode.id == ratingKey else { return false }
+        playNext(offer, byViewer: true)
+        return true
+    }
+
     /// Starts the next episode in this player. One the viewer chose (or asked for with a next-track command)
     /// starts a new run of unattended episodes; one that started on its own adds to the run, unless the
     /// viewer touched this episode. The player stays on screen and swaps its item, so there is no dismissal
@@ -745,6 +752,7 @@ final class PlayerCoordinator: NSObject {
     func advance(to next: PlaybackRequest, announcing title: String) {
         guard !isFinishing, !isAdvancing else { return }
         isAdvancing = true
+        Together.shared.turns(to: next.ratingKey, at: next.resumePosition)
         dropAfterword()
         removeSkipToast(animated: false)
         removeSkipButton()

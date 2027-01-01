@@ -35,6 +35,13 @@ extension HomeViewController {
                 let layoutSection = Self.fullWidthSection(estimatedHeight: 220)
                 layoutSection.contentInsets = DetailLayout.rowInsets(top: Theme.Space.l, bottom: Theme.Space.xs, environment: environment)
                 return layoutSection
+            case .invitations:
+                let layoutSection = Self.fullWidthSection(estimatedHeight: 96)
+                var insets = Theme.sideInsets(environment)
+                insets.bottom = Theme.Space.s
+                layoutSection.contentInsets = insets
+                layoutSection.interGroupSpacing = Theme.Space.s
+                return layoutSection
             case .week:
                 let layoutSection = Self.fullWidthSection(estimatedHeight: 96)
                 var insets = Theme.sideInsets(environment)

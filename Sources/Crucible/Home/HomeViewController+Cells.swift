@@ -54,6 +54,11 @@ extension HomeViewController {
             cell.accessibilityIdentifier = "home.week"
         }
 
+        let invitationReg = UICollectionView.CellRegistration<UICollectionViewCell, String> { [weak self] cell, _, id in
+            cell.contentConfiguration = self?.invitations.first { $0.id == id }.map(HomeInvitationConfiguration.init)
+            cell.accessibilityIdentifier = "home.invitation"
+        }
+
         let skeletonReg = UICollectionView.CellRegistration<UICollectionViewCell, Item> { [weak self] cell, _, _ in
             guard let self else { return }
             cell.contentConfiguration = HomeSkeletonConfiguration(isUpright: stageGeometry.isUpright, stageHeight: stageRoom)
@@ -99,6 +104,8 @@ extension HomeViewController {
                 return collectionView.dequeueConfiguredReusableCell(using: topTenReg, for: indexPath, item: id)
             case .missingNext(let id):
                 return collectionView.dequeueConfiguredReusableCell(using: missingNextReg, for: indexPath, item: id)
+            case .invitation(let id):
+                return collectionView.dequeueConfiguredReusableCell(using: invitationReg, for: indexPath, item: id)
             case .week:
                 return collectionView.dequeueConfiguredReusableCell(using: weekReg, for: indexPath, item: item)
             case .skeleton:
@@ -138,7 +145,7 @@ extension HomeViewController {
                 config.title = RatingAskCopy.rowTitle
                 config.actionTitle = String(localized: "See All")
                 config.onAction = { [weak self] in self?.showAllAsks() }
-            case .skeleton, .stage, .tonight, .nothingFits, .week, .serverInvite:
+            case .skeleton, .stage, .invitations, .tonight, .nothingFits, .week, .serverInvite:
                 break
             }
             config.onHold = { [weak self] in self?.arrangeRows() }

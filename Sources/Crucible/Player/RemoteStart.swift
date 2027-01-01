@@ -11,6 +11,7 @@ enum RemoteStart {
 
     static func play(_ link: DeepLink, in tabBar: TabBarController) {
         start?.cancel()
+        if PlayerCoordinator.current?.goesOn(to: link.ratingKey) == true { return }
         start = Task { [weak tabBar] in
             guard let api = tabBar?.api, let item = try? await api.requestContainer(.metadata(ratingKey: link.ratingKey)).Metadata?.first,
                   DeepLink.isPlayableType(item.mediaType), !Task.isCancelled else {

@@ -51,12 +51,12 @@ extension PlaybackSession {
     /// Hands this title's credits and autoplay rules to Up Next; a rule it does not keep follows Settings.
     func applyTitleRules() {
         let rules = titleRules
-        upNext.creditsMode = rules[.credits]?.creditsMode
+        upNext.creditsMode = isTogether ? Self.skipRule(for: .credits, in: rules).mode.creditsMode : rules[.credits]?.creditsMode
         upNext.autoplaysNext = rules.autoplay
     }
 
     static func skipRule(for kind: SkipKind, in rules: TitlePlaybackRules) -> MarkerTracker.Rule {
-        if let own = rules[kind] { return MarkerTracker.Rule(own, isTitlesOwn: true) }
-        return MarkerTracker.Rule(SkipSettings.mode(for: kind))
+        if let own = rules[kind] { return MarkerTracker.Rule(Together.skipping(own), isTitlesOwn: true) }
+        return MarkerTracker.Rule(Together.skipping(SkipSettings.mode(for: kind)))
     }
 }

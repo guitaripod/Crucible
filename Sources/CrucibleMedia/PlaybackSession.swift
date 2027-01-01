@@ -330,6 +330,7 @@ package final class PlaybackSession {
     package func prepare() async throws -> ResolvedStream {
         if isStopped { throw CancellationError() }
         if let stream { return stream }
+        if resolving == nil, let started = startWithGroup { request = started }
         let task = resolving ?? Task { try await self.resolveStream() }
         resolving = task
         return try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
@@ -423,6 +424,7 @@ package final class PlaybackSession {
     /// the picture is there.
     package func begin(autoplay: Bool = true) -> AVPlayer? {
         guard let stream, player == nil, !isStopped else { return nil }
+        let isShown = autoplay
         let start = ResumeStrategy.streamStart(resumePosition: request.resumePosition, isDirectPlay: stream.isDirectPlay)
         tracker.beginStream(start: start, isTranscode: !stream.isDirectPlay, clock: stream.clock)
         tracker.moved(to: request.resumePosition)
@@ -482,12 +484,14 @@ package final class PlaybackSession {
         expectPicture()
         startHeartbeat()
         watchCurrentItem()
+        let autoplay = autoplay && !isTogether
         if ready == nil {
             startPlayback(player: player, stream: stream, resumePosition: request.resumePosition, autoplay: autoplay)
         } else {
             startPreloaded(player, autoplay: autoplay)
         }
         followStart(of: player)
+        if isShown { beginTogether() }
         return player
     }
 
@@ -502,6 +506,7 @@ package final class PlaybackSession {
         guard !isStopped else { return nil }
         noteLeft()
         isStopped = true
+        Together.shared.ended(self)
         if let returnCheck {
             await returnCheck.value
             noteLeft(again: true)

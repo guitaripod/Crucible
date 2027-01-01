@@ -16,6 +16,24 @@ extension PlayerCoordinator {
         }
     }
 
+    /// Shows what the group says over the picture, and keeps the player's menu on who is in it.
+    func followTogether(on playerVC: AVPlayerViewController) {
+        offerSpeeds(on: playerVC)
+        togetherWatch = TogetherWatch { [weak self, weak playerVC] _ in
+            self?.moreButton?.refreshMenu()
+            self?.refreshDeck()
+            playerVC.map { self?.offerSpeeds(on: $0) }
+        }
+        playerVC.loadViewIfNeeded()
+        guard let host = playerVC.contentOverlayView else { return }
+        togetherCard = TogetherCard.install(in: host)
+    }
+
+    /// The system player's own speed menu, which a group does without.
+    private func offerSpeeds(on playerVC: AVPlayerViewController) {
+        playerVC.speeds = session.isTogether ? [] : AVPlaybackSpeed.systemDefaultSpeeds
+    }
+
     func installMoreButton(on playerVC: AVPlayerViewController) {
         playerVC.loadViewIfNeeded()
         guard let host = playerVC.contentOverlayView else { return }
@@ -28,6 +46,9 @@ extension PlayerCoordinator {
     /// Picture First has none of.
     func playerMenu(customizing: Bool = true) -> UIMenu {
         var children: [UIMenuElement] = [afterwordMenuItem()].compactMap { $0 }.map { UIMenu(options: .displayInline, children: [$0]) }
+        if let together = TogetherMenu.player(for: request, api: api, alerting: { [weak self] in self?.alertHost }) {
+            children.append(UIMenu(options: .displayInline, children: [together]))
+        }
         children.append(EyeComfortMenu.section { [weak self] in self?.viewerActed() })
         children += trackMenus()
         if let speed = menu(for: .speed) { children.append(speed) }

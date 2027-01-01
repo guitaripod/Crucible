@@ -20,6 +20,7 @@ extension ShowDetailViewController {
                     self?.playFromBeginning(episode)
                 })
             }
+            if let together = TogetherMenu.title(episode, api: api, alerting: { [weak self] in self }) { plays.append(together) }
             var saves = [UIMenuElement]()
             if let show = model?.show, let watchlist = WatchlistMenu.element(for: show, api: api, host: self) {
                 saves.append(watchlist)

@@ -7,7 +7,7 @@ import os
 
 final class HomeViewController: CardCollectionViewController {
     enum Section: Hashable {
-        case skeleton, stage, tonight, nothingFits, continueWatching, upNext, serverInvite, week, recentlyAdded, watchlistReleases, rateWatched, topTen
+        case skeleton, stage, invitations, tonight, nothingFits, continueWatching, upNext, serverInvite, week, recentlyAdded, watchlistReleases, rateWatched, topTen
     }
 
     enum Item: Hashable {
@@ -17,6 +17,7 @@ final class HomeViewController: CardCollectionViewController {
         case release(String)
         case top(String)
         case missingNext(String)
+        case invitation(String)
         case week
         case skeleton
         case tonight
@@ -29,6 +30,8 @@ final class HomeViewController: CardCollectionViewController {
     private var loadTask: Task<Void, Never>?
     var serverState: ServerStateFollower?
     private var weekTask: Task<Void, Never>?
+    var invitations: [TogetherGroup] = []
+    var invitationsTask: Task<Void, Never>?
     private lazy var companionWatch = CompanionWatch { [weak self] in
         guard let self, !isShowingSkeleton else { return }
         rebuildSnapshot(animated: true) { _ in false }
@@ -137,6 +140,7 @@ final class HomeViewController: CardCollectionViewController {
             Task { @MainActor in UpNextGaps.shared.removeObserver(missingNextObserver) }
         }
         asksTask?.cancel()
+        invitationsTask?.cancel()
         releasesTask?.cancel()
         missingNextTask?.cancel()
         topTenTask?.cancel()
@@ -230,12 +234,14 @@ final class HomeViewController: CardCollectionViewController {
         super.viewDidAppear(animated)
         MidgarSignals.noteScreen("home")
         warmLead()
+        watchInvitations()
         (tabBarController as? TabBarController)?.homeSidebar.peekWhenDue()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         loadTask?.cancel()
+        invitationsTask?.cancel()
         leadRest.moved(onto: nil)
     }
 
@@ -344,6 +350,10 @@ final class HomeViewController: CardCollectionViewController {
         if !feed.stage.pages.isEmpty {
             snapshot.appendSections([.stage])
             snapshot.appendItems([.stage], toSection: .stage)
+        }
+        if layout.hasContent, !invitations.isEmpty {
+            snapshot.appendSections([.invitations])
+            snapshot.appendItems(invitations.map { .invitation($0.id) }, toSection: .invitations)
         }
         if layout.hasContent {
             snapshot.appendSections([.tonight])
@@ -539,6 +549,7 @@ final class HomeViewController: CardCollectionViewController {
             navigationController?.pushViewController(ShowDetailViewController(api: api, showRatingKey: entry.showRatingKey, initialSeasonKey: entry.initialSeasonKey), animated: true)
         case .week:
             navigationController?.pushViewController(StatisticsViewController(api: api, entry: .homeWeek), animated: true)
+        case .invitation(let id): join(id)
         case .stage:
             stagedID.map(openDetail(id:))
         case .skeleton, .tonight, .nothingFits, .serverInvite:

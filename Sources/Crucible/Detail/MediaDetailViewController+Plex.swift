@@ -119,6 +119,7 @@ extension MediaDetailViewController {
                     saves.append(watchlist)
                 }
                 var watches = [UIMenuElement]()
+                if let together = TogetherMenu.title(item, api: api, alerting: { [weak self] in self }) { watches.append(together) }
                 if let checkIn = TraktPhoneActions.checkInAction(ratingKey: ratingKey, mediaType: mediaType, durationSecs: item.durationSecs, api: api, host: self) {
                     watches.append(checkIn)
                 }

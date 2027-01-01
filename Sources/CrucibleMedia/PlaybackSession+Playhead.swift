@@ -164,6 +164,7 @@ extension PlaybackSession {
             playAfterSeek(asked: place.plays, wasPlaying: wasPlaying)
             showPictureNow()
             playheadMoved(to: player.currentTime().seconds)
+            Together.shared.look()
         }
     }
 
@@ -255,6 +256,8 @@ extension PlaybackSession {
     /// still on its way plays when it lands instead of showing a moment of the item's start.
     package func startWhenResumed() {
         guard let player else { return }
+        defer { beginTogether() }
+        guard !isTogether else { return }
         switch ResumeStrategy.make(
             resumePosition: request.resumePosition,
             needsSeek: stream?.needsSeek ?? true,
@@ -352,6 +355,7 @@ extension PlaybackSession {
 
     private func timeControlChanged(to status: AVPlayer.TimeControlStatus, at instant: ContinuousClock.Instant) {
         guard !isStopped else { return }
+        defer { Together.shared.look() }
         carriedTimes?.noteRate(playing: status == .playing, at: now())
         tellWatchers(status)
         guard !noticeAbsence(trigger: "player state") else { return }
@@ -409,7 +413,7 @@ extension PlaybackSession {
     /// (`BreakRule`), so the viewer is back in the scene.
     private func resumeAfterPause(_ pause: Duration) {
         guard !isRecovering, !isRestarting, !isSuspended, let stream else { return }
-        let rewind = Preferences.rewindAfterBreak ? BreakRule.rewind(after: pause) : 0
+        let rewind = Preferences.rewindAfterBreak && !isTogether ? BreakRule.rewind(after: pause) : 0
         let gone = liveness?.mayBeGone(at: now()) ?? false
         guard rewind > 0 || gone else { return }
         let snapshot = bestKnownPosition

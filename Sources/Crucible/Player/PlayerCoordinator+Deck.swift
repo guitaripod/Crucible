@@ -229,7 +229,7 @@ extension PlayerCoordinator {
 
     private func speedMenu() -> UIMenu {
         let current = session.player?.defaultRate ?? 1
-        let actions = Self.speeds.map { speed in
+        let actions = session.isTogether ? [UIAction(title: TogetherCopy.oneSpeed, attributes: .disabled) { _ in }] : Self.speeds.map { speed in
             UIAction(title: Self.speedTitle(speed), state: abs(current - speed) < 0.01 ? .on : .off) { [weak self] _ in
                 self?.setSpeed(speed)
             }
