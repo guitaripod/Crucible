@@ -33,7 +33,7 @@ package struct ArtworkPlace: Hashable, Sendable, Identifiable {
     /// episode whose picture the viewer keeps covered leaves its own out, since every choice would give it away.
     @MainActor
     package static func places(of item: PlexMetadata, isOwner: Bool = ServerOwnership.isOwner()) -> [ArtworkPlace] {
-        guard isOwner, !item.id.isEmpty, item.id.allSatisfy(\.isNumber) else { return [] }
+        guard isOwner, ServerSeat.isTitle(item.id) else { return [] }
         switch item.mediaType {
         case "movie", "show":
             return [ArtworkPlace(ratingKey: item.id, role: .poster), ArtworkPlace(ratingKey: item.id, role: .background)]

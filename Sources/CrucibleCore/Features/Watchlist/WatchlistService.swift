@@ -1,13 +1,25 @@
 import Foundation
 import MidgarCore
 
-/// The viewer's Plex watchlist: titles saved to watch later, kept on the account rather than on any one server.
+/// The viewer's watchlist: titles saved to watch later. A Plex viewer's is kept on the account rather than on any one server; a server
+/// with accounts of its own keeps one of its titles, its favourites.
 package enum WatchlistService {
     private static let pageSize = 100
 
-    /// Everything on the watchlist, newest first as the account lists it.
+    /// Everything on the watchlist, newest first as the account lists it, then what the servers keep on theirs.
     package static func items(token: String) async throws -> [PlexMetadata] {
+        async let kept = ServerFleet.current?.watchlists() ?? []
         let token = accountToken(token)
+        guard !token.isEmpty else { return await kept }
+        return together(try await accountItems(token), await kept)
+    }
+
+    static func together(_ account: [PlexMetadata], _ kept: [PlexMetadata]) -> [PlexMetadata] {
+        let known = Set(account.compactMap { CommonTitle($0) })
+        return account + kept.filter { CommonTitle($0).map(known.contains) != true }
+    }
+
+    private static func accountItems(_ token: String) async throws -> [PlexMetadata] {
         var all: [PlexMetadata] = []
         var start = 0
         while true {
@@ -22,13 +34,13 @@ package enum WatchlistService {
     }
 
     package static func add(guid: String, token: String) async throws {
-        try await change(.addToWatchlist(guid: guid), token: token)
+        try await change(guid, listed: true, token: token)
         await WatchlistBook.shared.setListed(true, guid: guid)
         await announceChange(guid: guid, added: true)
     }
 
     package static func remove(guid: String, token: String) async throws {
-        try await change(.removeFromWatchlist(guid: guid), token: token)
+        try await change(guid, listed: false, token: token)
         await WatchlistBook.shared.setListed(false, guid: guid)
         await announceChange(guid: guid, added: false)
     }
@@ -49,9 +61,13 @@ package enum WatchlistService {
         ServerBootstrap.plexTVToken(or: token)
     }
 
-    private static func change(_ endpoint: PlexEndpoint, token: String) async throws {
+    private static func change(_ guid: String, listed: Bool, token: String) async throws {
         do {
-            try await APIClient.plexTVRequestVoid(endpoint, token: accountToken(token))
+            if let key = ownKey(fromGuid: guid) {
+                guard let fleet = ServerFleet.current else { throw APIError.noServerConfigured }
+                return try await fleet.setListed(listed, key)
+            }
+            try await APIClient.plexTVRequestVoid(listed ? .addToWatchlist(guid: guid) : .removeFromWatchlist(guid: guid), token: accountToken(token))
         } catch {
             MidgarLog.error("Watchlist change failed: \(error.localizedDescription)", category: .networking)
             throw error
@@ -64,6 +80,12 @@ package enum WatchlistService {
         let parts = guid.dropFirst("plex://".count).split(separator: "/")
         guard parts.count >= 2, let last = parts.last else { return nil }
         return String(last)
+    }
+
+    /// The name a title has on a server that keeps a watchlist itself: the last part of its `jellyfin://movie/<key>` guid.
+    package static func ownKey(fromGuid guid: String) -> String? {
+        guard guid.hasPrefix("jellyfin://") || guid.hasPrefix("emby://") else { return nil }
+        return guid.split(separator: "/").last.map(String.init)
     }
 
     package static func contains(guid: String?, in watchlist: [PlexMetadata]) -> Bool {
@@ -90,9 +112,9 @@ package enum WatchlistService {
 
     package static let title = String(localized: "Watchlist", comment: "Name of the list of titles saved to watch later")
     package static let emptyTitle = String(localized: "Your Watchlist Is Empty", comment: "Title of the watchlist when nothing is saved")
-    package static let emptyText = String(localized: "Titles you add to your Plex watchlist appear here.", comment: "Message of the watchlist when nothing is saved")
-    package static let add = String(localized: "Add to Watchlist", comment: "Menu item that saves a title to the Plex watchlist")
-    package static let remove = String(localized: "Remove from Watchlist", comment: "Menu item that takes a title off the Plex watchlist")
+    package static let emptyText = String(localized: "Titles you add to your watchlist appear here.", comment: "Message of the watchlist when nothing is saved")
+    package static let add = String(localized: "Add to Watchlist", comment: "Menu item that saves a title to the watchlist")
+    package static let remove = String(localized: "Remove from Watchlist", comment: "Menu item that takes a title off the watchlist")
     package static let notInLibraryTitle = String(localized: "Not in Your Library", comment: "Title of the message shown when a watchlist title is not on the viewer's server")
     package static let notInLibraryText = String(localized: "This title is on your watchlist, but your server does not have it.", comment: "Message shown when a watchlist title is not on the viewer's server")
 }
@@ -124,7 +146,8 @@ package actor WatchlistBook {
 
     /// Every title on the watchlist, asked once while screens ask together and kept for `lifetime`.
     package func all(token: String) async -> Set<String>? {
-        let owner = WatchlistService.accountToken(token)
+        let account = WatchlistService.accountToken(token)
+        let owner = account.isEmpty ? token : account
         adopt(owner)
         if let guids, Date().timeIntervalSince(loadedAt) < lifetime { return guids }
         let task: Task<Set<String>?, Never>

@@ -129,6 +129,61 @@ struct ServerFleetTests {
         #expect(merged[0].Metadata?.map(\.ratingKey) == ["1", "2~7", "2"])
     }
 
+    private static func film(_ id: String, _ title: String, year: Int? = 2020, seen: Int) -> String {
+        #"{"ratingKey":"\#(id)","type":"movie","title":"\#(title)","lastViewedAt":\#(seen)\#(year.map { #","year":\#($0)"# } ?? "")}"#
+    }
+
+    private static func episode(_ id: String, of show: String, _ season: Int, _ number: Int, seen: Int) -> String {
+        #"{"ratingKey":"\#(id)","type":"episode","title":"E","grandparentTitle":"\#(show)","parentIndex":\#(season),"index":\#(number),"originallyAvailableAt":"2020-01-0\#(number)","lastViewedAt":\#(seen)}"#
+    }
+
+    private static func row(_ name: String, _ titles: [String]) -> String {
+        #"{"MediaContainer":{"Hub":[{"hubIdentifier":"\#(name)","type":"mixed","title":"R","Metadata":[\#(titles.joined(separator: ","))]}]}}"#
+    }
+
+    @Test func aTitleTwoServersHaveIsShownOnceWhereItWasWatchedLast() async throws {
+        let server = StubServer(["/hubs": Self.row("home.continue", [
+            Self.film("7", "Amélie & Co. (2020)", seen: 95), Self.film("8", "Deep Field", year: 1999, seen: 50), Self.episode("9", of: "The Salt Road", 1, 2, seen: 40),
+        ])])
+        let own = Self.first(Self.row("home.continue", [
+            Self.film("1", "Amelie and Co", seen: 90), Self.film("2", "Deep Field", seen: 80), Self.episode("3", of: "The Salt Road", 1, 6, seen: 70),
+            Self.episode("4", of: "The Salt Road", 1, 1, seen: 60), Self.film("5", "No Year", year: nil, seen: 10),
+        ]))
+        let (data, _) = try await Self.fleet([server]).answer(.hubs(), first: own)
+        #expect(try Self.container(data).Hub?.first?.Metadata?.map(\.ratingKey) == ["2~7", "2", "3", "4", "2~8", "5"])
+    }
+
+    @Test func outsideOfWhatIsBeingWatchedOnlyTheVeryEpisodeIsTheSame() async throws {
+        let server = StubServer(["/hubs/search": Self.row("episode", [Self.episode("8", of: "Ebb", 1, 1, seen: 0), Self.episode("9", of: "Ebb", 1, 2, seen: 0)])])
+        let own = Self.first(Self.row("episode", [Self.episode("1", of: "Ebb", 1, 1, seen: 0)]))
+        let (data, _) = try await Self.fleet([server]).answer(.search(query: "ebb"), first: own)
+        #expect(try Self.container(data).Hub?.first?.Metadata?.map(\.ratingKey) == ["1", "2~9"])
+    }
+
+    @Test func aLibraryCalledLikeOneBeforeItSaysWhoseItIs() async throws {
+        let server = StubServer(["/library/sections": #"{"MediaContainer":{"Directory":[{"key":"1","type":"movie","title":"Movies"},{"key":"2","type":"show","title":"Shows"}]}}"#])
+        let own = #"{"MediaContainer":{"Directory":[{"key":"1","type":"movie","title":"Movies"}]}}"#
+        let (data, _) = try await Self.fleet([server]).answer(.sections, first: Self.first(own))
+        #expect(try Self.container(data).Directory?.map(\.title) == ["Movies", "Movies · Server 2", "Shows"])
+    }
+
+    @Test func aServerWithAccountsOfItsOwnKeepsItsTitlesOnItsWatchlist() async throws {
+        let server = StubServer([
+            "/library/sections/watchlist/all": #"{"MediaContainer":{"Metadata":[{"ratingKey":"ab","type":"movie","title":"Ebb","year":2020,"guid":"jellyfin://movie/ab"}]}}"#,
+            "/actions/addToWatchlist": "", "/actions/removeFromWatchlist": "",
+        ])
+        let plex = StubServer()
+        let fleet = ServerFleet([.init(member: Self.member(2, kind: .jellyfin), server: server), .init(member: Self.member(3), server: plex)], books: [:])
+        let listed = await fleet.watchlists()
+        #expect(listed.map(\.id) == ["2~ab"])
+        let key = try #require(listed.first?.guid.flatMap(WatchlistService.ownKey(fromGuid:)))
+        try await fleet.setListed(false, key)
+        #expect(await server.asked.last == "PUT /actions/removeFromWatchlist ratingKey=ab")
+        #expect(await plex.asked.isEmpty)
+        let account = try JSONDecoder().decode(PlexMetadata.self, from: Data(#"{"ratingKey":"5d77","type":"movie","title":"EBB!","year":2020,"guid":"plex://movie/5d77"}"#.utf8))
+        #expect(WatchlistService.together([account], listed).map(\.id) == ["5d77"])
+    }
+
     @Test func titlesOfSeveralServersAreFetchedFromEach() async throws {
         let server = StubServer(["/library/metadata/5,6": Self.titles([("5", 1), ("6", 1)], date: "addedAt")])
         let (data, _) = try await Self.fleet([server]).answer(.items(ratingKeys: ["1", "2~5", "2~6"]), first: Self.first(Self.titles([("1", 1)], date: "addedAt")))
@@ -164,6 +219,19 @@ struct ServerFleetTests {
 
     @Test func aServerThatLeftIsNotAskedForIn() async throws {
         await #expect(throws: APIError.self) { try await Self.fleet([]).answer(.metadata(ratingKey: "2~42"), first: Self.unasked) }
+    }
+
+    @Test func aServerIsKnownByEveryAddressItEverAnsweredAtAndNoOtherServerIsTakenForIt() throws {
+        let home = URL(string: "http://10.0.0.2:8096/jellyfin")!, away = URL(string: "https://films.example")!, now = URL(string: "http://10.0.0.9:8096")!
+        let member = ServerMember(seat: Self.second, kind: .jellyfin, id: "j", name: "J", addresses: [home, away])
+        let fleet = ServerFleet([.init(member: member, server: StubServer())],
+                                books: [Self.second: ServerAddressBook(kind: .jellyfin, baseURL: now, token: "its-own")])
+        for address in ["http://10.0.0.2:8096/jellyfin/Videos/1/stream.mkv", "https://FILMS.example/Videos/1/stream.mkv", "http://10.0.0.9:8096/Items/1/Images/Primary"] {
+            #expect(fleet.book(at: try #require(URL(string: address)))?.token == "its-own", "\(address)")
+        }
+        for address in ["http://10.0.0.2:8096/jellyfinity/1", "http://10.0.0.2:32400/library/parts/1", "http://films.example/Videos/1", "https://plex.example/photo/:/transcode"] {
+            #expect(fleet.book(at: try #require(URL(string: address))) == nil, "\(address)")
+        }
     }
 
     @Test func aRatingKeyReadFromAPathKeepsItsServer() {

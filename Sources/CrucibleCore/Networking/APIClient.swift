@@ -204,10 +204,12 @@ package actor APIClient {
     /// Asks once, at the route in use, and not again when that fails: for what a stream about to start does better without than
     /// wait for.
     package func requestOnce(_ endpoint: PlexEndpoint) async throws {
+        let fleet = member == nil ? ServerFleet.current : nil
         let once: @Sendable (PlexEndpoint) async throws -> (Data, HTTPURLResponse) = { [token] in
-            try await Self.send(try $0.urlRequest(baseURL: await self.baseURL, token: token))
+            if let first = fleet?.first { return try await first.ask(ServerQuestion($0)) }
+            return try await Self.send(try $0.urlRequest(baseURL: await self.baseURL, token: token))
         }
-        let (data, response) = if member == nil, let fleet = ServerFleet.current { try await fleet.answer(endpoint, first: once) } else { try await once(endpoint) }
+        let (data, response) = if let fleet { try await fleet.answer(endpoint, first: once) } else { try await once(endpoint) }
         try Self.validateStatus(response.statusCode, data: data)
     }
 
@@ -375,7 +377,7 @@ package actor APIClient {
         return seen.filter { $0 != pinned }
     }
 
-    private static func validateStatus(_ statusCode: Int, data: Data) throws {
+    static func validateStatus(_ statusCode: Int, data: Data) throws {
         if statusCode == 401 {
             throw APIError.unauthorized
         }

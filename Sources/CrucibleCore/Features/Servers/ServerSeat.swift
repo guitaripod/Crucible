@@ -66,6 +66,13 @@ package struct ServerSeat: RawRepresentable, Hashable, Comparable, Codable, Send
         return bare
     }
 
+    /// Whether `text` is how a server names a title of its own: a Plex or Emby number or a Jellyfin id, with its seat or without.
+    /// What plex.tv's catalogue knows a title by is none of them.
+    package static func isTitle(_ text: String) -> Bool {
+        let name = split(text[...]).rest
+        return !name.isEmpty && (name.allSatisfy { $0.isASCII && $0.isNumber } || name.count == 32 && name.allSatisfy { $0.isASCII && $0.isHexDigit })
+    }
+
     /// `ids` by the server each is on, in the order the servers come up.
     package static func sorted(_ ids: [String]) -> [(seat: ServerSeat, ids: [String])] {
         ids.reduce(into: []) { groups, id in

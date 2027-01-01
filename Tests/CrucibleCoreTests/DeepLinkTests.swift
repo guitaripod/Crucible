@@ -26,6 +26,12 @@ struct DeepLinkTests {
         #expect(parse("crucible://play/4009") == .play(ratingKey: "4009"))
     }
 
+    @Test(arguments: ["2~42", "98bf52a8c900deca4085473a81c97b4f", "2~98bf52a8c900deca4085473a81c97b4f"])
+    func aTitleOfAnyServerComesBackFromItsLink(key: String) {
+        #expect(DeepLink(url: DeepLink.play(ratingKey: key).url) == .play(ratingKey: key))
+        #expect(DeepLink(url: DeepLink.item(ratingKey: key, mediaType: "movie").url) == .item(ratingKey: key, mediaType: "movie"))
+    }
+
     @Test func schemeAndHostAreCaseInsensitive() {
         #expect(parse("CRUCIBLE://Play/4009") == .play(ratingKey: "4009"))
     }

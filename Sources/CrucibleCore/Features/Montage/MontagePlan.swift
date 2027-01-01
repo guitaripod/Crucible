@@ -19,13 +19,13 @@ package struct MontageSubject: Hashable, Sendable {
 
     /// Nil for what has no picture of its own, and for an episode whose picture the viewer keeps covered.
     package init?(_ item: PlexMetadata) {
-        guard let kind = Self.kind(of: item.mediaType), !item.id.isEmpty, item.id.allSatisfy(\.isNumber), !MontagePlan.isCovered(item) else { return nil }
+        guard let kind = Self.kind(of: item.mediaType), ServerSeat.isTitle(item.id), !MontagePlan.isCovered(item) else { return nil }
         self.init(id: item.id, kind: kind)
     }
 
     /// The title a Plex `type` and rating key name; nil for a type without a picture of its own.
     package init?(ratingKey: String?, type: String?) {
-        guard let ratingKey, !ratingKey.isEmpty, ratingKey.allSatisfy(\.isNumber), let type, let kind = Self.kind(of: type) else { return nil }
+        guard let ratingKey, ServerSeat.isTitle(ratingKey), let type, let kind = Self.kind(of: type) else { return nil }
         self.init(id: ratingKey, kind: kind)
     }
 

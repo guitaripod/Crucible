@@ -59,10 +59,9 @@ package enum DeepLink: Equatable, Sendable {
         return components.url ?? URL(string: "\(Self.scheme)://")!
     }
 
-    /// Plex rating keys are numeric; anything else would end up verbatim in a server path.
+    /// Anything but a title's name would end up verbatim in a server path.
     private static func ratingKey(from path: String) -> String? {
         let key = path.hasPrefix("/") ? String(path.dropFirst()) : path
-        guard !key.isEmpty, key.allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
-        return key
+        return ServerSeat.isTitle(key) ? key : nil
     }
 }

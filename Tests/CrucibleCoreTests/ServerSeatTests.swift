@@ -56,6 +56,11 @@ struct ServerSeatTests {
         #expect(sorted.map(\.ids) == [["5", "6"], ["2~1", "2~2"], ["3~9"]])
     }
 
+    @Test func aTitleIsNamedByANumberOrAJellyfinIdAndByNothingElse() {
+        for name in ["4009", "2~42", "98bf52a8c900deca4085473a81c97b4f", "3~98bf52a8c900deca4085473a81c97b4f"] { #expect(ServerSeat.isTitle(name), "\(name)") }
+        for name in ["", "2~", "5d776b59ad5437001f79c6f8", "../../etc", "42?x=1", "98bf52a8c900deca4085473a81c97b4g", "tmdb-603"] { #expect(!ServerSeat.isTitle(name), "\(name)") }
+    }
+
     @Test func wordsThatOnlyLookMarkedAreLeftAlone() {
         for text in ["~", "1~2", "100~5", "a~b", "/home/user/~backup/film.mkv"] {
             #expect(ServerSeat.of(text) == .first)

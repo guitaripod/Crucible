@@ -4,6 +4,8 @@ import Foundation
 enum ServerGathering: Equatable {
     /// One list after the other.
     case lists(String)
+    /// The libraries: one list after the other, and a name the first server has already says whose it is.
+    case libraries
     /// One list in the order of a date every row has, newest first, and of it the piece asked for.
     case dated(by: String, start: Int, size: Int)
     /// Rows of titles: those with the same name on both servers become one.
@@ -12,7 +14,7 @@ enum ServerGathering: Equatable {
     /// How `endpoint`'s answers come together; nil for a question only the first server is asked.
     init?(_ endpoint: PlexEndpoint) {
         switch endpoint {
-        case .sections: self = .lists("Directory")
+        case .sections: self = .libraries
         case .playlists: self = .lists("Metadata")
         case .onDeck: self = .dated(by: "lastViewedAt", start: 0, size: .max)
         case .recentlyAdded(let start, let size): self = .dated(by: "addedAt", start: start, size: size)
@@ -27,8 +29,8 @@ enum ServerGathering: Equatable {
         return endpoint
     }
 
-    /// `answers` in the servers' order, as one. An answer that cannot be read is left out.
-    func together(_ answers: [Data]) throws -> Data {
+    /// `answers` in the servers' order, as one. An answer that cannot be read is left out. `name` is what a server calls itself.
+    func together(_ answers: [Data], name: (ServerSeat) -> String? = { _ in nil }) throws -> Data {
         guard answers.count > 1 || isPage else { return answers.first ?? Data() }
         let containers = answers.compactMap { ((try? JSONSerialization.jsonObject(with: $0)) as? [String: Any])?["MediaContainer"] as? [String: Any] }
         guard var whole = containers.first else { return answers.first ?? Data() }
@@ -37,8 +39,12 @@ enum ServerGathering: Equatable {
             let rows = containers.flatMap { $0[name] as? [Any] ?? [] }
             whole[name] = rows
             whole["size"] = rows.count
+        case .libraries:
+            let libraries = Self.toldApart(containers.flatMap { $0["Directory"] as? [[String: Any]] ?? [] }, name: name)
+            whole["Directory"] = libraries
+            whole["size"] = libraries.count
         case .dated(let date, let start, let size):
-            let rows = Self.newestFirst(containers.flatMap { $0["Metadata"] as? [[String: Any]] ?? [] }, by: date)
+            let rows = Self.once(Self.newestFirst(containers.flatMap { $0["Metadata"] as? [[String: Any]] ?? [] }, by: date), byShow: date == Self.watched)
             let page = Array(rows.dropFirst(start).prefix(size))
             whole["Metadata"] = page
             whole["size"] = page.count
@@ -66,18 +72,47 @@ enum ServerGathering: Equatable {
                 continue
             }
             var rows = (hubs[place]["Metadata"] as? [[String: Any]] ?? []) + (hub["Metadata"] as? [[String: Any]] ?? [])
-            if let date = date(of: name) { rows = newestFirst(rows, by: date) }
+            let date = date(of: name)
+            if let date { rows = newestFirst(rows, by: date) }
+            rows = once(rows, byShow: date == watched)
             hubs[place]["Metadata"] = rows
             hubs[place]["size"] = rows.count
         }
         return hubs
     }
 
+    private static let watched = "lastViewedAt"
+
     /// The date a row of Home is in the order of.
     private static func date(of hub: String) -> String? {
         let name = hub.lowercased()
-        if name.contains("continue") || name.contains("ondeck") || name.contains("inprogress") { return "lastViewedAt" }
+        if name.contains("continue") || name.contains("ondeck") || name.contains("inprogress") { return watched }
         return name.contains("recent") ? "addedAt" : nil
+    }
+
+    /// `rows` without what another server has further up already. `byShow` takes a show for one title: it goes on where the viewer
+    /// watched it last. What a single server says twice is its own business.
+    private static func once(_ rows: [[String: Any]], byShow: Bool) -> [[String: Any]] {
+        var homes: [CommonTitle: ServerSeat] = [:]
+        return rows.filter { row in
+            guard let title = CommonTitle(row, asShow: byShow), let key = row["ratingKey"] as? String else { return true }
+            let seat = ServerSeat.of(key)
+            guard let home = homes[title] else {
+                homes[title] = seat
+                return true
+            }
+            return home == seat
+        }
+    }
+
+    /// The libraries with the server's name after one that is called like a library before it.
+    private static func toldApart(_ libraries: [[String: Any]], name: (ServerSeat) -> String?) -> [[String: Any]] {
+        var taken: Set<String> = []
+        return libraries.map { library in
+            guard let title = library["title"] as? String else { return library }
+            guard !taken.insert(title.lowercased()).inserted, let key = library["key"] as? String, let server = name(ServerSeat.of(key)) else { return library }
+            return library.merging(["title": "\(title) · \(server)"]) { $1 }
+        }
     }
 
     private static func newestFirst(_ rows: [[String: Any]], by date: String) -> [[String: Any]] {

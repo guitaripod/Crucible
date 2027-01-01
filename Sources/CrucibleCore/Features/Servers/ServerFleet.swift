@@ -104,8 +104,7 @@ package final class ServerFleet: Sendable {
     /// What asks the first server when it is not a Plex server.
     private static func first(_ home: PlexConnection) -> (any FleetServer)? {
         guard home.kind != .plex else { return nil }
-        let member = ServerMember(seat: .first, kind: home.kind, id: home.machineIdentifier, name: home.serverName, addresses: home.candidateURIs, userID: home.userID)
-        return JellyfinPost(member: member, token: home.authToken) { address in
+        return JellyfinPost(member: home.asMember, token: home.authToken) { address in
             ServerBootstrap.repin(uri: address)
             APIClient.move(to: address, replacing: Set(home.candidateURIs))
         }
@@ -127,9 +126,41 @@ package final class ServerFleet: Sendable {
         state.withLock { $0.books[seat] }
     }
 
+    /// The book of the server that `url` is on, by any address it is known at; nil for an address of none that joined.
+    func book(at url: URL) -> ServerAddressBook? {
+        posts.lazy.map(\.member).filter { $0.addresses.contains { url.isOn($0) } }.first.flatMap { book(of: $0.seat) }
+            ?? state.withLock { $0.books.values.first { url.isOn($0.baseURL) } }
+    }
+
     func moved(_ seat: ServerSeat, to book: ServerAddressBook) {
         state.withLock { $0.books[seat] = book }
     }
+
+    /// What stands on the watchlists that the servers keep themselves: all but a Plex server, whose viewers have theirs at plex.tv.
+    /// A server that does not answer has nothing on it.
+    func watchlists() async -> [PlexMetadata] {
+        let keepers = (first.map { [(ServerSeat.first, $0)] } ?? []) + posts.filter { $0.member.kind != .plex }.map { ($0.member.seat, $0.server) }
+        return await withTaskGroup(of: (ServerSeat, [PlexMetadata]).self) { group in
+            for (seat, server) in keepers {
+                group.addTask {
+                    guard let (data, response) = try? await server.ask(ServerQuestion(.watchlist(start: 0, size: Self.watchlistSize))), response.statusCode == 200,
+                          let marked = try? SeatMarking.marked(data, for: seat),
+                          let answer = try? JSONDecoder().decode(PlexResponse.self, from: marked) else { return (seat, []) }
+                    return (seat, answer.MediaContainer.Metadata ?? [])
+                }
+            }
+            return await group.reduce(into: []) { $0.append($1) }.sorted { $0.0 < $1.0 }.flatMap(\.1)
+        }
+    }
+
+    /// Puts the title `key` on the watchlist its own server keeps, or takes it off.
+    func setListed(_ listed: Bool, _ key: String) async throws {
+        let question = ServerQuestion(listed ? .addToWatchlist(guid: key) : .removeFromWatchlist(guid: key))
+        let answer = if question.seat == .first, let first { try await first.ask(question) } else { try await ask(question.seat, question) }
+        try APIClient.validateStatus(answer.1.statusCode, data: answer.0)
+    }
+
+    private static let watchlistSize = 500
 
     /// The answer to `endpoint` from whichever servers it is about. `first` asks the first server.
     func answer(
@@ -217,25 +248,27 @@ package final class ServerFleet: Sendable {
                 if heard != nil, waiting.isEmpty { break }
             }
             try Task.checkCancellation()
-            return try Self.whole(gathering, heard, answers)
+            return try whole(gathering, heard, answers)
         }
     }
 
-    private static func whole(
+    private func whole(
         _ gathering: ServerGathering, _ heard: Result<(Data, HTTPURLResponse), any Error>?, _ others: [ServerSeat: Data]
     ) throws -> (Data, HTTPURLResponse) {
         var answers = others.sorted { $0.key < $1.key }.map(\.value)
         switch heard {
         case .success(let (data, response)) where (200..<300).contains(response.statusCode):
             answers.insert(data, at: 0)
-            return (try gathering.together(answers), response)
+            return (try gathering.together(answers, name: name(of:)), response)
         case .success(let refusal) where answers.isEmpty: return refusal
         case .failure(let error) where answers.isEmpty: throw error
         default:
             guard !answers.isEmpty, let response = HTTPURLResponse(url: PlexTVHost.clients, statusCode: 200, httpVersion: nil, headerFields: nil) else { throw APIError.noServerConfigured }
-            return (try gathering.together(answers), response)
+            return (try gathering.together(answers, name: name(of:)), response)
         }
     }
+
+    private func name(of seat: ServerSeat) -> String? { posts.first { $0.member.seat == seat }?.member.name }
 
     /// What a server says to a question for everyone, or nil when it says nothing of use; one that cannot be reached rests.
     private func word(of seat: ServerSeat, on endpoint: PlexEndpoint) async -> Data? {
@@ -262,4 +295,13 @@ package final class ServerFleet: Sendable {
 
     /// Whether the server in `seat` was left out of the last answers.
     package func isAway(_ seat: ServerSeat) -> Bool { isResting(seat) }
+}
+
+private extension URL {
+    /// Whether this is an address on the server at `root`.
+    func isOn(_ root: URL) -> Bool {
+        guard scheme?.lowercased() == root.scheme?.lowercased(), host?.lowercased() == root.host?.lowercased(), port == root.port else { return false }
+        let base = root.path.hasSuffix("/") ? String(root.path.dropLast()) : root.path
+        return base.isEmpty || path == base || path.hasPrefix(base + "/")
+    }
 }
