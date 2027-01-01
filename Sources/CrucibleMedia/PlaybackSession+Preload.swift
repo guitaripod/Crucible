@@ -11,7 +11,7 @@ extension PlaybackSession {
     /// downloaded title, which loads from disk in no time anyway, or when there is no prepared stream.
     package func preload() {
         guard let stream, player == nil, preloaded == nil, !isStopped, request.offline == nil else { return }
-        let item = AVPlayerItem(url: stream.url)
+        let item = Self.item(of: stream)
         item.preferredForwardBufferDuration = WarmStartRule.forwardBuffer
         liftSound(of: item)
         let player = AVPlayer(playerItem: item)

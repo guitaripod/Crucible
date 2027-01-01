@@ -256,7 +256,7 @@ extension PlaybackSession {
             tracker.moved(to: start)
             liveness = TranscodeLiveness(confirmedAt: now())
             startPing(session: resolved.sessionId)
-            let item = AVPlayerItem(url: resolved.url)
+            let item = Self.item(of: resolved)
             SubtitleStyle.apply(to: item)
             configureItem?(item)
             player.replaceCurrentItem(with: item)
@@ -383,7 +383,7 @@ extension PlaybackSession {
         if pendingRestart == nil { finishRecovery() }
         if !restartResumesPlayback || pendingRestart != nil { player.pause() }
 
-        let item = AVPlayerItem(url: url)
+        let item = stream.map { Self.item(of: $0, at: url) } ?? AVPlayerItem(url: url)
 
         SubtitleStyle.apply(to: item)
         configureItem?(item)

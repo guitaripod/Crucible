@@ -289,6 +289,7 @@ struct JellyfinTranslatorTests {
         #expect(try await file(translator, "/photo/:/transcode", ["url": "/library/metadata/1a/clearLogo/9c", "width": "300"]) == "/Items/1a/Images/Logo?tag=9c&maxWidth=300&quality=90")
         #expect(try await file(translator, "/library/parts/1a/2b/file.mkv") == "/Videos/1a/stream.mkv?static=true&mediaSourceId=2b")
         #expect(try await file(translator, "/library/streams/1a/2b/4")?.hasPrefix("/Videos/1a/2b/Subtitles/4/Stream.srt") == true)
+        #expect(try await file(translator, "/library/streams/1a/2b/4.ass")?.hasPrefix("/Videos/1a/2b/Subtitles/4/Stream.ass") == true)
     }
 
     @Test func numbersStayWholeInJSONAndTheSameEveryTime() {

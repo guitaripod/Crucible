@@ -27,6 +27,11 @@ struct JellyfinLiveTests {
         let me = try #require(try await asker.ask([JellyfinAccount].self, "/Users").first(where: \.isOwner))
         member = ServerMember(seat: second, kind: greeting.kind, id: greeting.id, name: "Live", addresses: [URL(string: "http://127.0.0.1:9")!, address], userID: me.id)
         api = APIClient(baseURL: URL(string: "http://127.0.0.1:9")!, token: "none")
+        startAfresh()
+    }
+
+    /// Knows nothing of the server but its addresses, as the app on a device that was just opened.
+    private func startAfresh() {
         let (member, token) = (member, token)
         ServerFleet.install(ServerFleet(
             [.init(member: member, server: JellyfinPost(member: member, token: token) {
@@ -91,6 +96,80 @@ struct JellyfinLiveTests {
             let size = "\(try #require(version.width))x\(try #require(version.height))"
             #expect(response.statusCode == 200 && String(decoding: data, as: UTF8.self).contains("RESOLUTION=\(size)"))
             try await api.requestVoid(.stopTranscode(session: session))
+        }
+    }
+
+    private func read(_ url: URL) async throws -> SubtitledPlaylist.Answer {
+        let (data, response) = try await APIClient.send(URLRequest(url: url))
+        try #require(response.statusCode == 200, "\(url.path) answered \(response.statusCode)")
+        return SubtitledPlaylist.answer(data, from: url)
+    }
+
+    /// The film of `make_library.py --subtitles` with a text in two languages and a styled one: each that travels as text arrives in its
+    /// own language, counted from the start of the picture.
+    @Test func theSubtitleChosenIsTheOneThatArrivesAndInTime() async throws {
+        defer { ServerFleet.install(nil) }
+        let found = try await api.requestContainer(.search(query: "Zephyr Lane")).Hub?.first { $0.type == "movie" }?.Metadata?.first
+        guard let id = found?.ratingKey, let film = try await api.requestContainer(.metadata(ratingKey: id)).Metadata?.first else { return }
+        let subtitles = film.Media?.first?.Part?.first?.Stream?.filter { $0.streamType == 3 } ?? []
+        #expect(subtitles.map(\.bcp47Language) == ["en", "fi", "en"])
+        let phone = PlaybackCapabilities(decodesHEVC: true, decodesAV1: true, showsHDR: true)
+        for (subtitle, line) in zip(subtitles, ["The tide keeps its own hours. 1", "Äänet vaimenevat ja yö jää. 1", "A sign placed at the top"]) {
+            let stream = try await StreamResolver.resolve(api: api, ratingKey: id, startSecs: nil, selectedSubtitleId: subtitle.id, selectedAudioStreamId: nil, forceTranscode: true,
+                                                          capabilities: phone)
+            #expect(stream.needsSubtitlePutRight == !(subtitle.isStyled && member.kind == .emby))
+            if stream.needsSubtitlePutRight {
+                guard case .playlist(let master) = try await read(stream.url) else { Issue.record("no playlist"); continue }
+                let lines = master.components(separatedBy: "\n")
+                let listed = lines.filter { $0.contains("TYPE=SUBTITLES") }
+                #expect(listed.count == 1)
+                let picture = try #require(lines.first { $0.hasPrefix("http") }.flatMap(URL.init(string:)))
+                let pieces = try await APIClient.send(URLRequest(url: picture)).0
+                let first = try #require(String(decoding: pieces, as: UTF8.self).components(separatedBy: "\n").first { !$0.isEmpty && !$0.hasPrefix("#") })
+                _ = try await APIClient.send(URLRequest(url: try #require(URL(string: first, relativeTo: picture))))
+                let address = try #require(listed.first?.components(separatedBy: "URI=\"").last?.components(separatedBy: "\"").first.flatMap(URL.init(string:)))
+                guard case .playlist(let list) = try await read(try #require(SubtitledPlaylist.server(of: address))) else { Issue.record("no list"); continue }
+                let piece = try #require(list.components(separatedBy: "\n").first { $0.hasPrefix("crucible-") }.flatMap(URL.init(string:)).flatMap(SubtitledPlaylist.server))
+                guard case .text(let text) = try await read(piece) else { Issue.record("no text"); continue }
+                #expect(text.contains(line) && text.contains("00:01.") && text.contains("MPEGTS:0,"))
+            }
+            try await api.requestVoid(.stopTranscode(session: stream.sessionId))
+        }
+    }
+
+    /// A player that draws every text itself gets each as a file, in the look it was made with, and a stream without any.
+    @Test func aDesktopGetsTheFileOfTheSubtitleChosen() async throws {
+        defer { ServerFleet.install(nil) }
+        let found = try await api.requestContainer(.search(query: "Zephyr Lane")).Hub?.first { $0.type == "movie" }?.Metadata?.first
+        guard let id = found?.ratingKey, let film = try await api.requestContainer(.metadata(ratingKey: id)).Metadata?.first else { return }
+        let desktop = PlaybackCapabilities(decodesHEVC: true, decodesAV1: true, showsHDR: true, playsEveryFile: true)
+        let subtitles = film.Media?.first?.Part?.first?.Stream?.filter { $0.streamType == 3 } ?? []
+        for (subtitle, line) in zip(subtitles, ["00:00:01,000 --> 00:00:05,000\nThe tide", "00:00:01,000 --> 00:00:05,000\nÄänet", "{\\pos(640,120)}A sign"]) {
+            let stream = try await StreamResolver.resolve(api: api, ratingKey: id, startSecs: 600, selectedSubtitleId: subtitle.id, selectedAudioStreamId: nil, forceTranscode: true,
+                                                          capabilities: desktop)
+            #expect(stream.subtitleDelivery == .beside)
+            let file = try #require(await api.addresses.subtitle(subtitle, of: stream.media?.Part?.first?.key))
+            let text = String(decoding: try await APIClient.send(URLRequest(url: file)).0, as: UTF8.self).replacingOccurrences(of: "\r\n", with: "\n")
+            #expect(text.contains(line))
+            let list = String(decoding: try await APIClient.send(URLRequest(url: stream.url)).0, as: UTF8.self)
+            #expect(list.contains("RESOLUTION") && !list.contains("TYPE=SUBTITLES"))
+            try await api.requestVoid(.stopTranscode(session: stream.sessionId))
+        }
+    }
+
+    /// What the viewer chose on one device, off included, is what the next one opens with.
+    @Test func theSubtitleChosenIsKnownToTheNextDevice() async throws {
+        defer { ServerFleet.install(nil) }
+        let found = try await api.requestContainer(.search(query: "Zephyr Lane")).Hub?.first { $0.type == "movie" }?.Metadata?.first
+        guard let id = found?.ratingKey, let film = try await api.requestContainer(.metadata(ratingKey: id)).Metadata?.first else { return }
+        let part = try #require(film.Media?.first?.Part?.first)
+        let finnish = try #require(part.Stream?.first { $0.streamType == 3 && $0.bcp47Language == "fi" }?.id)
+        for choice in [finnish, nil] {
+            await StreamResolver.applyStreamSelection(api: api, ratingKey: id, partId: part.id ?? 0, audioStreamId: nil, subtitleStreamId: choice)
+            for state in ["playing", "playing", "stopped"] { try await api.requestConfirmed(.timeline(ratingKey: id, state: state, timeMs: 90_000, durationMs: film.duration ?? 0)) }
+            startAfresh()
+            let streams = try await api.requestContainer(.metadata(ratingKey: id)).Metadata?.first?.Media?.first?.Part?.first?.Stream
+            #expect(streams?.first { $0.streamType == 3 && $0.selected == true }?.id == choice)
         }
     }
 

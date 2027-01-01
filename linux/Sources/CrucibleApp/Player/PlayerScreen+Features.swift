@@ -61,7 +61,7 @@ extension PlayerScreen {
         }
     }
 
-    /// A file playing directly switches in place; a converted stream is asked for again from where it is, with the new
+    /// What mpv has or can fetch is switched in place; any other converted stream is asked for again from where it is, with the new
     /// choice. A failed switch says so, with Retry. The show remembers the languages for its other episodes.
     func choose(track id: Int?, audio: Bool) {
         if web != nil {
@@ -74,8 +74,8 @@ extension PlayerScreen {
             if let id { lastChosenSubtitle = id }
             borrowedSubtitle = nil
         }
-        if stream.isDirectPlay {
-            switchInPlace(track: id, audio: audio, stream: stream)
+        if audio ? stream.isDirectPlay : FileTracks.switchesInPlace(toSubtitle: id, of: stream) {
+            switchInPlace(track: id, audio: audio, stream: stream, item: item, api: api)
             rememberLanguagesForShow()
             return
         }
@@ -101,23 +101,30 @@ extension PlayerScreen {
         }
     }
 
-    private func switchInPlace(track id: Int?, audio: Bool, stream: ResolvedStream) {
+    private func switchInPlace(track id: Int?, audio: Bool, stream: ResolvedStream, item: PlexMetadata, api: APIClient) {
+        let switched = stream.playing(audio: audio ? id : stream.chosenAudioStreamId, subtitle: audio ? stream.chosenSubtitleId : id)
+        self.stream = switched
         if audio {
             if let track = FileTracks.audioTrack(id, among: stream.audioTracks) { player?.setAudioTrack(track) }
-        } else if let id, let subtitle = stream.subtitles.first(where: { $0.id == id }) {
-            if subtitle.key != nil {
-                addSidecar(subtitle, of: stream)
-            } else if let track = FileTracks.subtitleTrack(id, among: stream.subtitles) {
-                player?.setSubtitleTrack(track)
-            }
-        } else {
+        } else if let subtitle = FileTracks.subtitleToFetch(for: switched) {
             player?.setSubtitleTrack(nil)
+            fetchSubtitle(subtitle, for: switched)
+        } else {
+            player?.setSubtitleTrack(FileTracks.subtitleTrack(id, among: stream.subtitles))
         }
-        self.stream = ResolvedStream(url: stream.url, isDirectPlay: true, sessionId: stream.sessionId, subtitles: stream.subtitles,
-                                     audioTracks: stream.audioTracks, markers: stream.markers, media: stream.media, decision: stream.decision,
-                                     chapters: stream.chapters, chosenSubtitleId: audio ? stream.chosenSubtitleId : id,
-                                     chosenAudioStreamId: audio ? id : stream.chosenAudioStreamId, segments: stream.segments)
+        tellServer(of: switched, item: item, api: api)
         infoPanel?.update(infoContent)
+    }
+
+    /// Tells the server which tracks play now, so the title opens with them on the viewer's other devices too.
+    private func tellServer(of stream: ResolvedStream, item: PlexMetadata, api: APIClient) {
+        guard let part = stream.media?.Part?.first?.id else { return }
+        let audio = PlaybackTrackMenu.playingAudioId(stream.audioTracks, selectedId: stream.chosenAudioStreamId)
+        let previous = selectionUpdate
+        selectionUpdate = Task {
+            await previous?.value
+            await StreamResolver.applyStreamSelection(api: api, ratingKey: item.id, partId: part, audioStreamId: audio, subtitleStreamId: stream.chosenSubtitleId)
+        }
     }
 
     private func presentSpeeds(anchor: Rect) {

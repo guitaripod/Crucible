@@ -21,6 +21,28 @@ struct FileTracks {
         sidecar = chosen?.key == nil ? nil : chosen
     }
 
+    /// mpv options that open `stream` in the language chosen. A converted one brings the chosen subtitle as text of its own, or has it in
+    /// its picture already, or gets it as a file once it is open.
+    static func openingOptions(of stream: ResolvedStream) -> KeyValuePairs<String, String> {
+        if stream.isDirectPlay { return FileTracks(stream).loadOptions }
+        return stream.subtitleDelivery == .track ? ["sid": "auto", "subs-fallback": "yes"] : ["sid": "no"]
+    }
+
+    /// The subtitle to fetch as a file once `stream` is open.
+    static func subtitleToFetch(for stream: ResolvedStream) -> PlexStream? {
+        if stream.isDirectPlay { return FileTracks(stream).sidecar }
+        guard stream.subtitleDelivery == .beside else { return nil }
+        return stream.subtitles.first { $0.id != nil && $0.id == stream.chosenSubtitleId }
+    }
+
+    /// Whether mpv can go over to the subtitle `id`, or to none, without another stream: in a file it has every track of, and over a
+    /// converted picture with nothing drawn in from a server that gives the text as a file.
+    static func switchesInPlace(toSubtitle id: Int?, of stream: ResolvedStream) -> Bool {
+        if stream.isDirectPlay { return true }
+        guard !stream.opensWhereAsked, stream.subtitleDelivery == .none || stream.subtitleDelivery == .beside else { return false }
+        return id == nil || stream.subtitles.contains { $0.id == id && !$0.isBitmap }
+    }
+
     /// mpv options that open the file on these tracks, so it starts in the right language instead of switching once open.
     var loadOptions: KeyValuePairs<String, String> {
         ["aid": audioOption, "sid": subtitleOption]

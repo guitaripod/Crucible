@@ -349,8 +349,9 @@ extension JellyfinWriting {
             out["codec"] = subtitleCodec(stream.codec)
             out["selected"] = stream.index == source.defaultSubtitleStreamIndex
             if stream.isExternal == true, stream.isTextSubtitleStream == true {
-                out["format"] = "srt"
-                out["key"] = "/library/streams/\(itemID)/\(sourceID)/\(stream.index)"
+                let isStyled = ["ass", "ssa"].contains(stream.codec?.lowercased() ?? "")
+                out["format"] = isStyled ? "ass" : "srt"
+                out["key"] = JellyfinFiles.subtitle(stream.index, of: itemID, version: sourceID, isStyled: isStyled)
             }
         default: return nil
         }

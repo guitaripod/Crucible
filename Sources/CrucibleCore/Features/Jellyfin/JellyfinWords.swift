@@ -134,8 +134,8 @@ package enum JellyfinFiles {
         return "/Items/\(id)/Images/\(kind)?" + query.joined(separator: "&")
     }
 
-    /// The file of a part (`/library/parts/<title>/<version>/<name>.<container>`) or the subtitle beside it
-    /// (`/library/streams/<title>/<version>/<track>`) as it lies on the server, or a broadcast as it comes in
+    /// The file of a part (`/library/parts/<title>/<version>/<name>.<container>`) or one of its subtitles
+    /// (`/library/streams/<title>/<version>/<track>`, with `.ass` where it is styled) as it lies on the server, or a broadcast as it comes in
     /// (`/livetv/files/<channel>/<source>/<stream>`), or a sheet of a version's stills (`/library/stills/<title>/<version>/<width>/<sheet>`),
     /// or all of them in one file, as Emby has them (`/library/stills/<version>/index`).
     static func file(_ key: String) -> String? {
@@ -147,13 +147,27 @@ package enum JellyfinFiles {
         case _ where parts.count != 5: return nil
         case "files": return "/Videos/\(parts[2])/stream.ts?static=true&mediaSourceId=\(parts[3])&liveStreamId=\(parts[4])"
         case "parts": return "/Videos/\(parts[2])/stream.\(parts[4].split(separator: ".").last ?? "mkv")?static=true&mediaSourceId=\(parts[3])"
-        case "streams": return "/Videos/\(parts[2])/\(parts[3])/Subtitles/\(parts[4])/Stream.srt?copyTimestamps=true"
+        case "streams":
+            let track = parts[4].split(separator: ".")
+            return "/Videos/\(parts[2])/\(parts[3])/Subtitles/\(track[0])/Stream.\(track.count == 2 ? track[1] : "srt")?copyTimestamps=true"
         default: return nil
         }
     }
 
     /// Emby leaves the first piece, without which no other can be read, out of a playlist that begins on the way and is not of this kind.
     private static let oldStyle = ["segmentContainer": "ts", "videoCodec": "h264"]
+
+    /// The key of a subtitle, track `index` of a version of a title.
+    static func subtitle(_ index: Int, of title: String, version: String, isStyled: Bool) -> String {
+        "/library/streams/\(title)/\(version)/\(index)" + (isStyled ? ".ass" : "")
+    }
+
+    /// The key of `subtitle`, a track of the file at `part`.
+    static func key(of subtitle: PlexStream, in part: String) -> String? {
+        let parts = part.split(separator: "/").map(String.init)
+        guard parts.count == 5, parts[1] == "parts", let index = subtitle.id.flatMap(JellyfinNumber.trackIndex) else { return nil }
+        return self.subtitle(index, of: parts[2], version: parts[3], isStyled: subtitle.isStyled)
+    }
 
     /// The version of its title that the file at `key` is.
     private static func version(of key: String) -> String? {
@@ -176,14 +190,15 @@ package enum JellyfinFiles {
         }
         if let kilobits = order.maxBitrate { fields["videoBitRate"] = String(kilobits * 1000) }
         fields["audioStreamIndex"] = order.audioStream.flatMap(JellyfinNumber.trackIndex).map(String.init)
-        if let subtitle = order.subtitleStream.flatMap(JellyfinNumber.trackIndex) {
+        if order.subtitles != SubtitleDelivery.none.transcodeParameter, let subtitle = order.subtitleStream.flatMap(JellyfinNumber.trackIndex) {
             fields["subtitleStreamIndex"] = String(subtitle)
             fields["subtitleMethod"] = order.subtitles == "burn" ? "Encode" : "Hls"
+            if order.subtitles != "burn", server == .emby { fields.merge(["manifestSubtitles": "vtt", "subtitleStreamIndexes": String(subtitle)]) { $1 } }
         }
+        if order.wantsTimedPieces, server == .emby { fields["segmentContainer"] = "ts" }
         let begin = order.beginsAtStart ? order.start.map { Int(StreamPosition.transcodeStart($0)) } ?? 0 : 0
         if begin > 0 { fields["startTimeTicks"] = String(JellyfinTime.ticks(milliseconds: begin * 1000)) }
         if begin > 0, server == .emby { fields.merge(oldStyle) { $1 } }
         return "/Videos/\(id)/\(begin > 0 ? "live" : "master").m3u8?" + fields.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: "&")
     }
 }
-        if order.wantsTimedPieces, server == .emby { fields["segmentContainer"] = "ts" }

@@ -105,7 +105,7 @@ extension PlayerScreen {
         if !adoptsWarmFile(resolved.url, start: opening.opensAt) {
             arriving = ArrivingFile(place: opening.start)
             player?.load(resolved.url, start: opening.opensAt, headers: ServerAddressBook.headers(for: resolved.url, token: api.token),
-                         options: resolved.isDirectPlay ? FileTracks(resolved).loadOptions : [:])
+                         options: FileTracks.openingOptions(of: resolved))
         }
         player?.setPaused(paused)
         engageMatchContent(resolved)
@@ -240,18 +240,21 @@ extension PlayerScreen {
             settleWebTracks()
             return
         }
-        guard let stream, stream.isDirectPlay, let player else { return }
-        let tracks = FileTracks(stream)
-        if let audio = tracks.audio, audio > player.fileTrackCount("audio") { player.set("aid", "auto") }
-        if let subtitle = tracks.subtitle, subtitle > player.fileTrackCount("sub") { player.setSubtitleTrack(nil) }
-        if let sidecar = tracks.sidecar { addSidecar(sidecar, of: stream) }
+        guard let stream, let player else { return }
+        if stream.isDirectPlay {
+            let tracks = FileTracks(stream)
+            if let audio = tracks.audio, audio > player.fileTrackCount("audio") { player.set("aid", "auto") }
+            if let subtitle = tracks.subtitle, subtitle > player.fileTrackCount("sub") { player.setSubtitleTrack(nil) }
+        }
+        if let subtitle = FileTracks.subtitleToFetch(for: stream) { fetchSubtitle(subtitle, for: stream) }
     }
 
-    /// Fetches a subtitle that sits beside the file from the server and shows it.
-    func addSidecar(_ subtitle: PlexStream, of stream: ResolvedStream) {
-        guard let key = subtitle.key, case .plex(let api, _, _) = source else { return }
+    /// Fetches a subtitle that does not come with the picture from the server and shows it.
+    func fetchSubtitle(_ subtitle: PlexStream, for stream: ResolvedStream) {
+        guard case .plex(let api, _, _) = source else { return }
         Task { [weak self] in
-            guard let url = await api.addresses.file(key), let self, self.stream?.url == stream.url, self.stream?.chosenSubtitleId == subtitle.id else { return }
+            guard let url = await api.addresses.subtitle(subtitle, of: stream.media?.Part?.first?.key), let self, self.stream?.url == stream.url,
+                  self.stream?.chosenSubtitleId == subtitle.id else { return }
             self.player?.addSubtitle(url, title: subtitle.displayTitle)
         }
     }

@@ -33,6 +33,15 @@ package struct ServerAddressBook: Sendable, Hashable {
     /// Whether what `id` names is on a Plex server.
     package func isPlex(_ id: String) -> Bool { entry(id)?.book.kind == .plex }
 
+    /// How `subtitle` comes with the converted picture of `id`. A player that draws every subtitle itself takes the file of it where the
+    /// server gives one; Emby keeps a styled one styled by drawing it in.
+    func delivery(of subtitle: PlexStream, in id: String, to player: PlaybackCapabilities) -> SubtitleDelivery {
+        if subtitle.isBitmap { return .burned }
+        let kind = entry(id)?.book.kind
+        if player.playsEveryFile, kind != .plex { return .beside }
+        return subtitle.isStyled && kind == .emby ? .burned : .track
+    }
+
     /// The server's picture at `path`, drawn to fill `width` by `height`. `keepsClear` asks for one whose see-through parts
     /// stay so, at the size it fits. `carriesToken` is for a reader that cannot send `headers`; every other picture's URL
     /// says nothing secret, since it ends up in caches and logs.
@@ -68,6 +77,14 @@ package struct ServerAddressBook: Sendable, Hashable {
         guard let (book, key) = entry(key) else { return nil }
         guard book.kind == .plex else { return JellyfinFiles.file(key).flatMap { URL(string: book.root + $0 + book.proof) } }
         return URL(string: book.root + key + (key.contains("?") ? "&" : "?") + Self.query(book.identity(of: device)))
+    }
+
+    /// The file of `subtitle`: the one that lies beside the title's own file at `key`, or the track in it, which a Plex server keeps to
+    /// itself.
+    package func subtitle(_ subtitle: PlexStream, of key: String?) -> URL? {
+        if let beside = subtitle.key { return file(beside) }
+        guard let (book, part) = key.flatMap(entry), book.kind != .plex else { return nil }
+        return JellyfinFiles.key(of: subtitle, in: part).flatMap { book.file($0) }
     }
 
     /// The playlist of `order`, which the server packs or converts as it is played.
@@ -168,6 +185,9 @@ package struct StreamOrder: Sendable, Hashable {
     package var subtitleStream: Int?
     /// What the device takes as it is, in the words of `StreamProfile`.
     package var profile: String?
+    /// Whether every piece has to say its own time, for a player that goes by the first header it read: Emby counts the pieces of its
+    /// usual kind from zero each time it starts over, and only a new header says where they belong.
+    package var wantsTimedPieces = false
     /// The most the stream may take, in kbps; nil keeps the title's own quality.
     package var maxBitrate: Int?
     package var device: ServerAddressBook.Device
@@ -185,9 +205,6 @@ package struct StreamOrder: Sendable, Hashable {
 
     /// Picture and sound are copied where the device takes them, and the server keeps to the quality asked for.
     fileprivate var fields: [Field] {
-    /// Whether every piece has to say its own time, for a player that goes by the first header it read: Emby counts the pieces of its
-    /// usual kind from zero each time it starts over, and only a new header says where they belong.
-    package var wantsTimedPieces = false
         var fields: [Field] = [
             ("path", path), ("mediaIndex", "\(mediaIndex)"), ("partIndex", "0"), ("protocol", "hls"),
             ("fastSeek", "1"), ("directPlay", "0"), ("directStream", "1"), ("directStreamAudio", "1"), ("session", session),

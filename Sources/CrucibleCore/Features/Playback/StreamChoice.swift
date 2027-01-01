@@ -20,7 +20,7 @@ package struct StreamChoice: Equatable, Sendable {
             return subtitleId != nil && subtitleId == stream.chosenSubtitleId
         case .none:
             return subtitleId == nil
-        case .track:
+        case .track, .beside:
             return subtitleId == nil || subtitleId == stream.chosenSubtitleId
         }
     }

@@ -79,6 +79,12 @@ extension PlaybackSession {
         }
     }
 
+    /// What the player plays for `stream`, or for the same stream at the address it was restarted under.
+    static func item(of stream: ResolvedStream, at url: URL? = nil) -> AVPlayerItem {
+        let url = url ?? stream.url
+        return stream.needsSubtitlePutRight ? AVPlayerItem(asset: SubtitledStreamLoader.asset(url)) : AVPlayerItem(url: url)
+    }
+
     /// Resolves the stream again at the playhead for a setting that is not a track, such as the quality the server
     /// sends: the item is replaced in the same player and playback goes on where it was.
     package func reloadStream() async throws {
@@ -137,7 +143,7 @@ extension PlaybackSession {
             liveness = TranscodeLiveness(confirmedAt: now())
             startPing(session: resolved.sessionId)
         }
-        let item = AVPlayerItem(url: resolved.url)
+        let item = Self.item(of: resolved)
         SubtitleStyle.apply(to: item)
         configureItem?(item)
         player.replaceCurrentItem(with: item)

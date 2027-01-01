@@ -87,6 +87,9 @@ package struct PlexStream: Decodable, Sendable, Identifiable {
         return bitmapCodecs.contains(codec)
     }
 
+    /// Whether the text has a place and a look of its own on the picture.
+    var isStyled: Bool { codec == "ass" || codec == "ssa" }
+
     var channelDescription: String {
         Formatters.channelDescription(channels)
     }

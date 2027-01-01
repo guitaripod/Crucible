@@ -189,6 +189,8 @@ final class PlayerScreen: View {
     /// the change a moment after Space or a click asked for it, too late for the rest those start.
     var wasPaused = true
     var resolveTask: Task<Void, Never>?
+    /// Tells the server of a track switched in place; each waits for the one before, so they arrive in order.
+    var selectionUpdate: Task<Void, Never>?
     var reportTask: Task<Void, Never>?
     var heartbeatTask: Task<Void, Never>?
     var revealTask: Task<Void, Never>?

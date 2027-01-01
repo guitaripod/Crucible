@@ -13,11 +13,13 @@ package enum SubtitleDelivery: String, Sendable {
     case track
     /// Drawn into the picture by the transcoder; only image-based subtitles come this way.
     case burned
+    /// A file of its own that the player fetches and draws over a converted picture, in the look the subtitle was made with.
+    case beside
 
     /// The transcoder's `subtitles` parameter for this delivery.
     var transcodeParameter: String {
         switch self {
-        case .none: "none"
+        case .none, .beside: "none"
         case .track: "auto"
         case .burned: "burn"
         }
@@ -54,6 +56,8 @@ package struct ResolvedStream: Sendable {
     package var needsSeek: Bool { isDirectPlay || !opensWhereAsked }
     /// How the player's clock reads on this stream, when that is known before it plays.
     package var clock: TranscodeClock? { opensWhereAsked ? nil : .itemTimeline }
+    /// Whether the playlists and the text of the subtitle have to go through `SubtitledPlaylist`, as another server's do.
+    package var needsSubtitlePutRight: Bool { !isDirectPlay && !opensWhereAsked && subtitleDelivery == .track }
 
     /// Whether the server encodes the picture for this stream, rather than sending the file's own or only repackaging it. Counts as
     /// so when the server did not say.
@@ -100,6 +104,18 @@ package struct ResolvedStream: Sendable {
             media: media, decision: decision, chapters: chapters, chosenSubtitleId: chosenSubtitleId, chosenAudioStreamId: chosenAudioStreamId,
             segments: segments,
             subtitleDelivery: subtitleDelivery,
+            mediaIndex: mediaIndex,
+            opensWhereAsked: opensWhereAsked
+        )
+    }
+
+    /// The same stream with these of its tracks playing, switched by the player itself.
+    package func playing(audio: Int?, subtitle: Int?) -> ResolvedStream {
+        ResolvedStream(
+            url: url, isDirectPlay: isDirectPlay, sessionId: sessionId, subtitles: subtitles, audioTracks: audioTracks, markers: markers,
+            media: media, decision: decision, chapters: chapters, chosenSubtitleId: subtitle, chosenAudioStreamId: audio,
+            segments: segments,
+            subtitleDelivery: subtitle == nil ? .none : isDirectPlay ? .track : .beside,
             mediaIndex: mediaIndex,
             opensWhereAsked: opensWhereAsked
         )
@@ -169,10 +185,10 @@ package enum StreamResolver {
         languages: TrackLanguages? = nil,
         honorsServerSelection: Bool = false,
         captionLanguage: String? = nil,
-        forceTranscode: Bool = false
+        forceTranscode: Bool = false,
+        capabilities: PlaybackCapabilities = .current
     ) async throws -> ResolvedStream {
         let container = try await api.requestContainer(.metadata(ratingKey: ratingKey))
-        let capabilities = PlaybackCapabilities.current
         guard let metadata = container.Metadata?.first,
               let versions = metadata.Media,
               let mediaIndex = MediaVersions.preferredIndex(versions, capabilities: capabilities),
@@ -245,7 +261,7 @@ package enum StreamResolver {
             )
         }
 
-        var delivery: SubtitleDelivery = subtitle.map { $0.isBitmap ? .burned : .track } ?? .none
+        var delivery = subtitle.map { book.delivery(of: $0, in: ratingKey, to: capabilities) } ?? .none
         guard let url = transcodeURL(
             from: book,
             ratingKey: ratingKey,
@@ -429,8 +445,8 @@ package enum StreamResolver {
         order.subtitleStream = subtitleStream
         order.subtitleSize = Preferences.subtitleSize.rawValue
         order.profile = StreamProfile.extra(for: capabilities)
+        order.wantsTimedPieces = capabilities.playsEveryFile
         order.maxBitrate = QualityPolicy.current(for: book.baseURL).ceiling
         return book.stream(order)
     }
 }
-        order.wantsTimedPieces = capabilities.playsEveryFile

@@ -429,7 +429,7 @@ package final class PlaybackSession {
         if !stream.isDirectPlay { lastPlayhead = start - streamOffset }
         PlaybackAudio.shared.claim(for: self)
         let ready = takePreload()
-        let player = ready ?? AVPlayer(url: stream.url)
+        let player = ready ?? AVPlayer(playerItem: Self.item(of: stream))
         player.allowsExternalPlayback = true
         player.appliesMediaSelectionCriteriaAutomatically = false
         self.player = player
