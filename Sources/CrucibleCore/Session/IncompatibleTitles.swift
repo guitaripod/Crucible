@@ -214,25 +214,24 @@ package enum IncompatibleTitles {
     }
 
     /// Writes the label a mark made on another device, reads what the server carries now, and retries a mark the
-    /// server refused. Best effort: a library or label the server does not list simply holds nothing.
+    /// server refused. Only a library that answered can take a mark away: a server that is off forgets nothing.
     @MainActor
     package static func reconcile(api: APIClient) async {
+        let server = storageKey
         for mark in all where !mark.shared {
             await write(mark, api: api)
         }
-        let fresh = await labelledItems(api: api)
-        let found = Set(fresh.map(\.ratingKey))
-        let pending = Set(all.filter { !$0.shared }.map(\.ratingKey))
-        var marks = all.filter { mark in
-            mark.shared ? found.contains(mark.ratingKey) : pending.contains(mark.ratingKey)
-        }
-        var known = Set(marks.map(\.ratingKey))
-        for mark in fresh where !known.contains(mark.ratingKey) {
-            marks.append(mark)
-            known.insert(mark.ratingKey)
-        }
-        guard marks.sorted(by: { $0.ratingKey < $1.ratingKey }) != all.sorted(by: { $0.ratingKey < $1.ratingKey }) else { return }
+        guard let labelled = await labelled(in: sectionIds(api: api), api: api), storageKey == server else { return }
+        let marks = agreed(all, with: labelled)
+        guard Set(marks) != Set(all) else { return }
         store(marks)
+    }
+
+    /// This device's marks after hearing what the server holds: what lost its label on another device goes, what got one there
+    /// comes, and what is still known keeps the reason it was marked for.
+    static func agreed(_ marks: [Mark], with labelled: Labelled) -> [Mark] {
+        let found = Set(labelled.marks.map(\.ratingKey)), known = Set(marks.map(\.ratingKey))
+        return marks.filter { !$0.shared || found.contains($0.ratingKey) || labelled.mayStillHold($0) } + labelled.marks.filter { !known.contains($0.ratingKey) }
     }
 
     /// Forgets the marks of the server it was connected to: rating keys mean nothing against another one.
@@ -316,36 +315,49 @@ package enum IncompatibleTitles {
         }
     }
 
-    /// Every item the server carries the label on, asked one library at a time: the label's value in a library is an
-    /// id, so the library lists its labels and the items come back already filtered.
-    private static func labelledItems(api: APIClient) async -> [Mark] {
-        let sections = await sectionIds(api: api)
+    /// What the server carries the label on, and the libraries that could not say.
+    struct Labelled {
         var marks: [Mark] = []
-        for section in sections {
-            guard let container = try? await api.requestContainer(.sectionFacet(sectionId: section, facet: "label")),
-                  let value = container.Directory?.first(where: { $0.title == Self.label })?.key else { continue }
-            var start = 0
-            while start < 500 {
-                guard let page = try? await api.requestContainer(.sectionItems(sectionId: section, start: start, size: 200, filters: ["label": value])) else { break }
-                let items = page.Metadata ?? []
-                marks += items.compactMap { item in
-                    return Mark(
-                        ratingKey: item.id,
-                        title: item.title,
-                        type: item.mediaType,
-                        thumb: item.thumb ?? item.grandparentThumb,
-                        sectionId: section,
-                        reason: .manual,
-                        markedAt: Date(timeIntervalSince1970: TimeInterval(item.addedAt ?? 0)),
-                        shared: true
-                    )
-                }
-                guard items.count == 200 else { break }
-                start += 200
-            }
+        var silent: Set<String> = []
+
+        /// Whether `mark`, which no library named, may be in one that did not answer.
+        func mayStillHold(_ mark: Mark) -> Bool {
+            guard let section = mark.sectionId else { return !silent.isEmpty }
+            return silent.contains(section)
         }
-        return marks
     }
+
+    /// Every item `sections` carry the label on, or nil when the server did not say what libraries it has.
+    static func labelled(in sections: [String], api: APIClient) async -> Labelled? {
+        guard !sections.isEmpty else { return nil }
+        return await withTaskGroup(of: (String, [Mark]?).self) { group in
+            for section in sections { group.addTask { (section, try? await labelledItems(in: section, api: api)) } }
+            var labelled = Labelled()
+            for await (section, marks) in group {
+                if let marks { labelled.marks += marks } else { labelled.silent.insert(section) }
+            }
+            return labelled
+        }
+    }
+
+    /// The labelled items of one library. The label's value in a library is an id, so the library lists its labels and the items
+    /// come back already filtered. Films, shows, seasons and episodes are all asked for, since a library that is not told lists
+    /// its shows alone and a marked episode would seem to have lost its label.
+    private static func labelledItems(in section: String, api: APIClient) async throws -> [Mark] {
+        let labels = try await api.requestContainer(.sectionFacet(sectionId: section, facet: "label")).Directory ?? []
+        guard let value = labels.first(where: { $0.title == Self.label })?.key else { return [] }
+        var marks: [Mark] = []
+        while true {
+            let items = try await api.requestContainer(.sectionItems(sectionId: section, start: marks.count, size: page, filters: ["label": value, "type": "1,2,3,4"])).Metadata ?? []
+            marks += items.map { item in
+                Mark(ratingKey: item.id, title: item.title, type: item.mediaType, thumb: item.thumb ?? item.grandparentThumb, sectionId: section,
+                     reason: .manual, markedAt: Date(timeIntervalSince1970: TimeInterval(item.addedAt ?? 0)), shared: true)
+            }
+            if items.count < page { return marks }
+        }
+    }
+
+    private static let page = 200
 
     private static func sectionIds(api: APIClient) async -> [String] {
         if !LibraryVisibility.libraries.isEmpty {
