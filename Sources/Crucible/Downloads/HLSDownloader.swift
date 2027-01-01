@@ -136,8 +136,15 @@ enum HLSDownloader {
         return nil
     }
 
+    /// The version the server wrote is kept: AVPlayer refuses a list of MP4 pieces that calls itself older than 6.
+    private static func version(of playlist: String) -> Int {
+        let written = playlist.split(whereSeparator: \.isNewline).first { $0.hasPrefix("#EXT-X-VERSION:") }
+            .flatMap { Int($0.dropFirst("#EXT-X-VERSION:".count).trimmingCharacters(in: .whitespaces)) } ?? 3
+        return max(written, mapURI(in: playlist) == nil ? 3 : 6)
+    }
+
     private static func rewritePlaylist(_ playlist: String) -> String {
-        var out = ["#EXTM3U", "#EXT-X-VERSION:3", "#EXT-X-PLAYLIST-TYPE:VOD"]
+        var out = ["#EXTM3U", "#EXT-X-VERSION:\(version(of: playlist))", "#EXT-X-PLAYLIST-TYPE:VOD"]
         for raw in playlist.split(whereSeparator: \.isNewline) {
             let line = raw.trimmingCharacters(in: .whitespaces)
             if line.isEmpty { continue }
