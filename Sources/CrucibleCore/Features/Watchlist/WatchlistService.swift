@@ -46,7 +46,7 @@ package enum WatchlistService {
     /// watching, and it lives behind their plex.tv token, not the token a shared server or a Home profile's server takes, which
     /// screens hold.
     package static func accountToken(_ token: String) -> String {
-        ServerBootstrap.plexTVToken ?? token
+        ServerBootstrap.plexTVToken(or: token)
     }
 
     private static func change(_ endpoint: PlexEndpoint, token: String) async throws {

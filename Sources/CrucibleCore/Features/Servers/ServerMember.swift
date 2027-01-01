@@ -1,9 +1,5 @@
 import Foundation
 
-package enum ServerKind: String, Codable, Sendable, CaseIterable {
-    case plex, jellyfin, emby
-}
-
 /// A server beside the first one, which stays where `ServerBootstrap` keeps it.
 package struct ServerMember: Codable, Hashable, Identifiable, Sendable {
     package let seat: ServerSeat
@@ -23,6 +19,19 @@ package struct ServerMember: Codable, Hashable, Identifiable, Sendable {
         self.name = name
         self.addresses = addresses
         self.userID = userID
+    }
+
+    /// The likeliest other address where this very server answers, for when the one in use went silent. Whoever else answers there is
+    /// never shown what this server takes as proof.
+    func otherAddress(than used: URL) async -> URL? {
+        let others = addresses.filter { $0 != used }
+        let (id, kind) = (id, kind)
+        return await withTaskGroup(of: (Int, Bool).self) { group in
+            for (place, address) in others.enumerated() {
+                group.addTask { (place, await ServerGreeting.from(address, as: [kind], timeout: 5)?.id == id) }
+            }
+            return await group.reduce(into: [Int]()) { if $1.1 { $0.append($1.0) } }.min().map { others[$0] }
+        }
     }
 }
 

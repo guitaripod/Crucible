@@ -6,8 +6,6 @@ import MidgarCore
 
 /// A Jellyfin server as one of the viewer's: asked in Plex's words, answering in them, at whichever of its addresses answers.
 actor JellyfinPost: FleetServer {
-    private static let probeTimeout: TimeInterval = 5
-
     private let member: ServerMember
     private let onMove: @Sendable (URL) -> Void
     private var address: URL
@@ -36,6 +34,8 @@ actor JellyfinPost: FleetServer {
         }
     }
 
+    func use(_ address: URL) { self.address = address }
+
     private func said(_ status: Int) throws -> HTTPURLResponse {
         guard let response = HTTPURLResponse(url: address, statusCode: status, httpVersion: nil, headerFields: nil) else { throw APIError.invalidURL }
         return response
@@ -49,7 +49,7 @@ actor JellyfinPost: FleetServer {
         } catch {
             guard APIClient.isTransportFailure(error), member.addresses.count > 1 else { throw error }
             if address == used {
-                guard let other = await Self.firstAnswering(member.addresses.filter { $0 != used }) else { throw APIError.serverUnavailable }
+                guard let other = await member.otherAddress(than: used) else { throw APIError.serverUnavailable }
                 address = other
                 onMove(other)
                 MidgarLog.notice("\(member.name) moved to another of its addresses", category: .networking)
@@ -68,18 +68,4 @@ actor JellyfinPost: FleetServer {
     }
 
     private static func trimmed(_ url: URL) -> String { url.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")) }
-
-    /// The first of `addresses`, in their order, where a Jellyfin server says it is one.
-    static func firstAnswering(_ addresses: [URL]) async -> URL? {
-        await withTaskGroup(of: (Int, Bool).self) { group in
-            for (place, address) in addresses.enumerated() {
-                group.addTask {
-                    var request = URLRequest(url: address.appendingPathComponent("System/Info/Public"))
-                    request.timeoutInterval = probeTimeout
-                    return (place, (try? await APIClient.send(request))?.1.statusCode == 200)
-                }
-            }
-            return await group.reduce(into: [Int]()) { if $1.1 { $0.append($1.0) } }.min().map { addresses[$0] }
-        }
-    }
 }

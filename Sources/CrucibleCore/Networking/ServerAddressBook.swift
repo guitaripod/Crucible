@@ -16,7 +16,8 @@ package struct ServerAddressBook: Sendable, Hashable {
     package let baseURL: URL
     package let token: String
 
-    package init(kind: ServerKind = .plex, baseURL: URL, token: String) {
+    /// `kind` is the first server's unless told otherwise.
+    package init(kind: ServerKind = .ofFirst, baseURL: URL, token: String) {
         self.kind = kind
         self.baseURL = baseURL
         self.token = token

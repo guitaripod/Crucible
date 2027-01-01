@@ -1,0 +1,59 @@
+import Foundation
+
+/// The software a server runs.
+package enum ServerKind: String, Codable, Sendable, CaseIterable {
+    case plex, jellyfin, emby
+
+    /// What the software calls itself, the same in every language.
+    package var name: String {
+        switch self {
+        case .plex: "Plex"
+        case .jellyfin: "Jellyfin"
+        case .emby: "Emby"
+        }
+    }
+
+    /// Where a server listens unless its owner chose otherwise.
+    package var port: Int { self == .plex ? ConnectionRoute.defaultPort : 8096 }
+
+    /// The software of the server the app opens with.
+    package static var ofFirst: ServerKind { ServerBootstrap.kind }
+
+    /// Where a server says who it is to anyone who asks.
+    var greetingPath: String { self == .plex ? "identity" : "System/Info/Public" }
+}
+
+/// Who a server says it is, before any sign-in.
+package struct ServerGreeting: Sendable, Hashable {
+    package let kind: ServerKind
+    package let id: String
+    package let name: String?
+    package let version: String?
+
+    /// What `data` says, in answer to the question for a server of `asked` kind. Jellyfin and Emby answer the same question, and only
+    /// Jellyfin names itself.
+    init?(_ data: Data, asked: ServerKind) {
+        if asked == .plex {
+            guard let identity = (try? JSONDecoder().decode(PlexIdentity.self, from: data))?.MediaContainer, let id = identity.machineIdentifier else { return nil }
+            self.init(kind: .plex, id: id, name: nil, version: identity.version)
+        } else {
+            guard let said = try? JellyfinServer.read(JellyfinSystem.self, from: data), let id = said.id, !id.isEmpty else { return nil }
+            self.init(kind: said.productName?.contains("Jellyfin") == true ? .jellyfin : .emby, id: id, name: said.serverName, version: said.version)
+        }
+    }
+
+    init(kind: ServerKind, id: String, name: String?, version: String?) {
+        self.kind = kind
+        self.id = id
+        self.name = name
+        self.version = version
+    }
+
+    /// Asks whoever is at `address` who they are, as each of `kinds` is asked.
+    package static func from(_ address: URL, as kinds: [ServerKind] = [.plex, .jellyfin], timeout: TimeInterval = 4) async -> ServerGreeting? {
+        for kind in kinds {
+            if let greeting = await ConnectionProber.probe(baseURL: address, token: "", kind: kind, timeout: timeout)?.greeting { return greeting }
+        }
+        return nil
+    }
+}

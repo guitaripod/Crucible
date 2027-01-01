@@ -101,10 +101,11 @@ package final class ServerRouteMonitor {
         package static let live = Environment(
             connection: { ServerBootstrap.connection() },
             probe: { url, token, machineIdentifier, timeout in
-                await ConnectionProber.probe(baseURL: url, token: token, timeout: timeout)?.machineIdentifier == machineIdentifier
+                await ConnectionProber.probe(baseURL: url, token: token, kind: .ofFirst, timeout: timeout)?.machineIdentifier == machineIdentifier
             },
             advertised: { connection in
-                guard let resources: [PlexResource] = try? await APIClient.plexTVRequest(.resources, token: connection.plexTVToken),
+                guard connection.kind == .plex,
+                      let resources: [PlexResource] = try? await APIClient.plexTVRequest(.resources, token: connection.plexTVToken),
                       let server = resources.first(where: { $0.clientIdentifier == connection.machineIdentifier }) else { return nil }
                 let ranked = ServerChoice.ranked(server.connections)
                 return (

@@ -333,6 +333,14 @@ package enum ServerOwnership {
         return stored()[machineIdentifier] ?? false
     }
 
+    /// Asks who may say, and remembers whether the viewer runs the connected server: plex.tv for a Plex server, any other about the
+    /// account on it.
+    package static func refresh(_ connection: PlexConnection, api: APIClient) async {
+        guard connection.kind != .plex else { return _ = await refresh(token: connection.plexTVToken, machineIdentifier: connection.machineIdentifier) }
+        guard let user = connection.userID, let account = try? await JellyfinAccount.read(user, at: await api.addresses) else { return }
+        remember(account.isOwner, of: connection.machineIdentifier)
+    }
+
     /// Asks plex.tv which servers the account owns and remembers the answer for `machineIdentifier`.
     @discardableResult
     package static func refresh(token: String, machineIdentifier: String) async -> Bool {
@@ -340,10 +348,14 @@ package enum ServerOwnership {
               let server = resources.first(where: { $0.clientIdentifier == machineIdentifier }) else {
             return isOwner(machineIdentifier: machineIdentifier)
         }
-        var all = stored()
-        all[machineIdentifier] = server.owned ?? false
-        UserDefaults.standard.set(all, forKey: storageKey)
+        remember(server.owned ?? false, of: machineIdentifier)
         return server.owned ?? false
+    }
+
+    private static func remember(_ owned: Bool, of machineIdentifier: String) {
+        var all = stored()
+        all[machineIdentifier] = owned
+        UserDefaults.standard.set(all, forKey: storageKey)
     }
 
     #if DEBUG

@@ -173,7 +173,7 @@ struct ServerFleetTests {
     }
 }
 
-@Suite("Server roster")
+@Suite("Server roster", .serialized)
 struct ServerRosterTests {
     private let defaults: UserDefaults
     private let roster: ServerRoster

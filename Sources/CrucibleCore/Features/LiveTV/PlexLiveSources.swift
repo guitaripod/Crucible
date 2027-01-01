@@ -75,7 +75,7 @@ package struct PlexFreeChannelSource: LiveChannelSource {
     }
 
     /// The account the channels are asked for: the plex.tv token of whoever is watching, never the one a shared server takes.
-    private var plexTVToken: String { ServerBootstrap.plexTVToken ?? token }
+    private var plexTVToken: String { ServerBootstrap.plexTVToken(or: token) }
 
     package func channels() async throws -> [LiveChannel] {
         async let genres = genreTitles()
@@ -117,7 +117,7 @@ package struct PlexFreeChannelSource: LiveChannelSource {
         var components = URLComponents(url: PlexTVHost.liveTV, resolvingAgainstBaseURL: false)
         components?.path = partKey
         components?.queryItems = [
-            URLQueryItem(name: "X-Plex-Token", value: ServerBootstrap.plexTVToken ?? token),
+            URLQueryItem(name: "X-Plex-Token", value: ServerBootstrap.plexTVToken(or: token)),
             URLQueryItem(name: "X-Plex-Client-Identifier", value: PlexHeaders.clientIdentifier),
             URLQueryItem(name: "X-Plex-Product", value: "Crucible"),
             URLQueryItem(name: "X-Plex-Platform", value: AppPlatform.plexName),

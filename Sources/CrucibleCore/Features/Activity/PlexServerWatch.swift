@@ -39,7 +39,7 @@ package final class PlexServerWatch {
 
         package static let live = Environment(
             reach: { api in
-                guard await APIClient.probe(baseURL: await api.baseURL, token: api.token) else { return (false, nil) }
+                guard await api.identityCheck() else { return (false, nil) }
                 let identity: PlexIdentity? = try? await api.request(.identity)
                 return (true, identity?.MediaContainer.version)
             },

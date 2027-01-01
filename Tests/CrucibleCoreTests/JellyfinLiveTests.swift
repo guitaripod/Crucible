@@ -26,7 +26,8 @@ struct JellyfinLiveTests {
             return (data, response.statusCode)
         }
         let me = try await asker.ask(Me.self, "/Users/Me")
-        member = ServerMember(seat: second, kind: .jellyfin, id: "live", name: "Live", addresses: [URL(string: "http://127.0.0.1:9")!, address], userID: me.id)
+        let greeting = try #require(await ServerGreeting.from(address))
+        member = ServerMember(seat: second, kind: .jellyfin, id: greeting.id, name: "Live", addresses: [URL(string: "http://127.0.0.1:9")!, address], userID: me.id)
         api = APIClient(baseURL: URL(string: "http://127.0.0.1:9")!, token: "none")
         let (member, token) = (member, token)
         ServerFleet.install(ServerFleet(
@@ -80,5 +81,38 @@ struct JellyfinLiveTests {
             let (data, _) = try await ServerFleet.current!.answer(endpoint) { _ in throw URLError(.cannotConnectToHost) }
             print("\(endpoint.path): \(clock.now - began), \(data.count) bytes")
         }
+    }
+}
+
+/// Jellyfin as the only server: signed in to, opened with and found again after its address changed. Changes the saved server, so it
+/// runs alone in a throwaway profile.
+@Suite("Jellyfin first, live", .enabled(if: ProcessInfo.processInfo.environment["CRUCIBLE_JELLYFIN_PASSWORD"] != nil), .serialized)
+struct JellyfinFirstLiveTests {
+    @Test func theAppOpensWithJellyfinAlone() async throws {
+        let environment = ProcessInfo.processInfo.environment
+        let typed = try #require(environment["CRUCIBLE_JELLYFIN"])
+        guard case .open(let door) = await ServerDoor.find(typed.replacingOccurrences(of: "http://", with: "")) else { Issue.record("nobody at \(typed)"); return }
+        #expect(door.server.kind == .jellyfin)
+        let pass = try await door.enter(name: "Marcus", password: try #require(environment["CRUCIBLE_JELLYFIN_PASSWORD"]))
+        defer { ServerBootstrap.clear() }
+        let connection = try #require(pass.becomeFirst())
+        #expect(connection.kind == .jellyfin && connection.plexTVToken.isEmpty && ServerBootstrap.accountToken == nil)
+
+        let clock = ContinuousClock()
+        let began = clock.now
+        let payload = try await AppLaunchSession.run(connection: connection) { _ in }.get()
+        print("launch: \(clock.now - began)")
+        #expect(payload.sections.Directory?.isEmpty == false && payload.hubs.Hub?.isEmpty == false)
+        let title = try #require(payload.hubs.Hub?.compactMap(\.Metadata).joined().first { $0.thumb != nil })
+        #expect(ServerSeat.of(title.ratingKey ?? "") == .first)
+        let poster = try #require(await payload.api.addresses.picture(title.thumb ?? "", width: 200, height: 300))
+        #expect(try await APIClient.send(URLRequest(url: poster)).1.statusCode == 200)
+
+        ServerBootstrap.saveServer(.jellyfin, uri: URL(string: "http://127.0.0.1:9")!, name: connection.serverName, id: connection.machineIdentifier,
+                                   candidates: connection.candidateURIs, userID: connection.userID ?? "", token: connection.authToken)
+        let moved = try #require(ServerBootstrap.connection())
+        let again = try await AppLaunchSession.run(connection: moved) { _ in }.get()
+        #expect(again.connection.serverURI == connection.serverURI && again.connection.kind == .jellyfin)
+        #expect(ServerBootstrap.connection()?.serverURI == connection.serverURI)
     }
 }

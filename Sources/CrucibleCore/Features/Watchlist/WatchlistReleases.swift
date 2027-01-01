@@ -111,7 +111,7 @@ package struct WatchlistReleaseCheck: Sendable {
     package static func live(api: APIClient) -> WatchlistReleaseCheck {
         WatchlistReleaseCheck(
             fetchChildren: { key in
-                let token = ServerBootstrap.plexTVToken ?? api.token
+                let token = ServerBootstrap.plexTVToken(or: api.token)
                 var children = [PlexMetadata]()
                 for _ in 0..<Self.maxPages {
                     let response: PlexResponse = try await APIClient.plexTVRequest(.catalogChildren(key: key, start: children.count), token: token)

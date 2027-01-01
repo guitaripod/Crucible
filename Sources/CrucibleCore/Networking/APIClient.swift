@@ -72,7 +72,9 @@ package actor APIClient {
     }
 
     /// Where the server keeps what is fetched without this client, by the route in use now.
-    package var addresses: ServerAddressBook { ServerAddressBook(baseURL: baseURL, token: token) }
+    package var addresses: ServerAddressBook { book(at: baseURL) }
+
+    private nonisolated func book(at url: URL) -> ServerAddressBook { ServerAddressBook(kind: member?.kind ?? .ofFirst, baseURL: url, token: token) }
 
     package init(baseURL: URL, token: String) {
         self.init(baseURL: baseURL, token: token, member: nil)
@@ -96,6 +98,7 @@ package actor APIClient {
     /// Moves every client of the server reachable at `routes` to `url`, and the image loader and downloads with them.
     package nonisolated static func move(to url: URL, replacing routes: Set<URL>) {
         movedRoute.withLock { $0 = (routes.union([url]), url) }
+        ServerFleet.firstMoved(to: url)
         onBaseURLChanged.withLock { $0 }?(url)
     }
 
@@ -171,8 +174,8 @@ package actor APIClient {
     package func file(at address: String) async throws -> Data {
         let answer: (Data, HTTPURLResponse)
         if address.hasPrefix("/") {
-            answer = try await requestRaw { [token] base in
-                guard var request = ServerAddressBook(baseURL: base, token: token).request(address) else { throw APIError.invalidURL }
+            answer = try await requestRaw { base in
+                guard var request = self.book(at: base).request(address) else { throw APIError.invalidURL }
                 request.setValue("*/*", forHTTPHeaderField: "Accept")
                 return request
             }
@@ -247,26 +250,16 @@ package actor APIClient {
     }
 
     package nonisolated func identityCheck() async -> Bool {
-        await Self.probe(baseURL: baseURL, token: token)
+        await Self.probe(baseURL: baseURL, token: token, kind: member?.kind ?? .ofFirst)
     }
 
-    /// Lightweight reachability probe: `/identity` needs no auth and no TLS pinning.
-    package nonisolated static func probe(baseURL: URL, token: String) async -> Bool {
-        var request = URLRequest(url: baseURL.appendingPathComponent("/identity"))
-        request.timeoutInterval = 6
-        for (key, value) in PlexHeaders.allHeaders(token: token) {
-            request.setValue(value, forHTTPHeaderField: key)
-        }
-        do {
-            let (_, httpResponse) = try await send(request)
-            return httpResponse.statusCode == 200
-        } catch {
-            return false
-        }
+    /// Whether a server answers at `baseURL`, which needs no sign-in and no TLS pinning.
+    package nonisolated static func probe(baseURL: URL, token: String, kind: ServerKind = .plex) async -> Bool {
+        await ConnectionProber.probe(baseURL: baseURL, token: token, kind: kind, timeout: 6) != nil
     }
 
     package static func plexTVRequest<T: Decodable & Sendable>(_ endpoint: PlexEndpoint, token: String? = nil) async throws -> T {
-        let urlRequest = try endpoint.urlRequest(baseURL: PlexEndpoint.plexTVBaseURL, token: token)
+        let urlRequest = try plexTVURLRequest(endpoint, token)
         let (data, httpResponse) = try await performWithRetry { try await send(urlRequest) }
         try validateStatus(httpResponse.statusCode, data: data)
         do {
@@ -277,16 +270,22 @@ package actor APIClient {
         }
     }
 
+    /// Nothing is asked of plex.tv in the name of a viewer who has no account there.
+    private static func plexTVURLRequest(_ endpoint: PlexEndpoint, _ token: String?) throws -> URLRequest {
+        guard token?.isEmpty != true else { throw APIError.noServerConfigured }
+        return try endpoint.urlRequest(baseURL: PlexEndpoint.plexTVBaseURL, token: token)
+    }
+
     /// The raw body of a plex.tv answer, for one whose shape varies too much to decode as one type.
     package static func plexTVData(_ endpoint: PlexEndpoint, token: String?) async throws -> Data {
-        let urlRequest = try endpoint.urlRequest(baseURL: PlexEndpoint.plexTVBaseURL, token: token)
+        let urlRequest = try plexTVURLRequest(endpoint, token)
         let (data, httpResponse) = try await performWithRetry { try await send(urlRequest) }
         try validateStatus(httpResponse.statusCode, data: data)
         return data
     }
 
     static func plexTVRequestVoid(_ endpoint: PlexEndpoint, token: String? = nil) async throws {
-        let urlRequest = try endpoint.urlRequest(baseURL: PlexEndpoint.plexTVBaseURL, token: token)
+        let urlRequest = try plexTVURLRequest(endpoint, token)
         let (data, httpResponse) = try await performWithRetry { try await send(urlRequest) }
         try validateStatus(httpResponse.statusCode, data: data)
     }
@@ -329,7 +328,7 @@ package actor APIClient {
     ) async throws -> (Data, HTTPURLResponse) {
         MidgarLog.error("Transport failure on \(self.baseURLStorage.absoluteString); attempting failover", category: .networking)
         if let member { return try await failover(of: member, replay) }
-        let candidates = await Self.discoverCandidates(token: ServerBootstrap.plexTVToken ?? token, pinned: baseURL).filter { $0 != baseURL }
+        let candidates = await Self.discoverCandidates(token: ServerBootstrap.plexTVToken(or: token), pinned: baseURL).filter { $0 != baseURL }
         var reachable = await ServerConnectionResolver.firstReachable(candidates, token: token)
         if reachable == nil, let connection = ServerBootstrap.connection() {
             let tailnet = await ServerConnectionResolver.tailnetRoutes(for: connection).filter { $0 != baseURL }
@@ -351,12 +350,10 @@ package actor APIClient {
     private func failover(
         of member: ServerMember, _ replay: @Sendable (URL) async throws -> (Data, HTTPURLResponse)
     ) async throws -> (Data, HTTPURLResponse) {
-        guard let candidate = await ServerConnectionResolver.firstReachable(member.addresses.filter { $0 != baseURLStorage }, token: token) else {
-            throw APIError.serverUnavailable
-        }
+        guard let candidate = await member.otherAddress(than: baseURLStorage) else { throw APIError.serverUnavailable }
         baseURLStorage = candidate
         ServerRoster().prefer(candidate, for: member.seat)
-        ServerFleet.current?.moved(member.seat, to: ServerAddressBook(baseURL: candidate, token: token))
+        ServerFleet.current?.moved(member.seat, to: book(at: candidate))
         return try await Self.performWithRetry { try await replay(candidate) }
     }
 
@@ -457,8 +454,8 @@ package actor APIClient {
 
 extension APIClient: FleetServer {
     func ask(_ question: ServerQuestion) async throws -> (Data, HTTPURLResponse) {
-        try await requestRaw { [token] base in
-            guard let request = question.request(to: ServerAddressBook(baseURL: base, token: token)) else { throw APIError.invalidURL }
+        try await requestRaw { base in
+            guard let request = question.request(to: self.book(at: base)) else { throw APIError.invalidURL }
             return request
         }
     }

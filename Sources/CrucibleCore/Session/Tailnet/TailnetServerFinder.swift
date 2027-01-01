@@ -139,13 +139,7 @@ package struct TailnetServerFinder: Sendable {
     }
 
     private static func identity(of url: URL) async -> String? {
-        var request = URLRequest(url: url.appendingPathComponent("identity"))
-        request.timeoutInterval = 2.5
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        guard let (data, response) = try? await HTTPSession.current.data(for: request),
-              (response as? HTTPURLResponse)?.statusCode == 200
-        else { return nil }
-        return (try? JSONDecoder().decode(PlexIdentity.self, from: data))?.MediaContainer.machineIdentifier
+        await ServerGreeting.from(url, timeout: 2.5)?.id
     }
 }
 

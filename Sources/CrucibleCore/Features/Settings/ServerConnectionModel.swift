@@ -40,9 +40,9 @@ package final class ServerConnectionModel {
 
         package static let live = Environment(
             connection: { ServerBootstrap.connection() },
-            probe: { url, token in await ConnectionProber.probe(baseURL: url, token: token) },
+            probe: { url, token in await ConnectionProber.probe(baseURL: url, token: token, kind: .ofFirst) },
             serverResource: { token in
-                guard let machineIdentifier = ServerBootstrap.connection()?.machineIdentifier else { return nil }
+                guard ServerKind.ofFirst == .plex, let machineIdentifier = ServerBootstrap.connection()?.machineIdentifier else { return nil }
                 let resources: [PlexResource]? = try? await APIClient.plexTVRequest(.resources, token: token)
                 return resources?.first { $0.clientIdentifier == machineIdentifier && $0.provides.contains("server") }
             }
@@ -158,7 +158,7 @@ package final class ServerConnectionModel {
     }
 
     package var card: Card {
-        var subtitle = "Plex Media Server"
+        var subtitle = environment.connection().map { $0.kind == .plex ? "Plex Media Server" : $0.kind.name } ?? "Plex Media Server"
         if let version { subtitle += " \(version)" }
         if let isOwned { subtitle += isOwned ? String(localized: " · Owned by you") : String(localized: " · Shared with you") }
 

@@ -11,6 +11,12 @@ import MidgarCore
 protocol FleetServer: Sendable {
     /// Asks in Plex's words, with this server's own names, and answers in them.
     func ask(_ question: ServerQuestion) async throws -> (Data, HTTPURLResponse)
+    /// The app found a better way to this server.
+    func use(_ address: URL) async
+}
+
+extension FleetServer {
+    func use(_ address: URL) async {}
 }
 
 /// The servers beside the first one, and what makes them one library with it.
@@ -35,15 +41,37 @@ package final class ServerFleet: Sendable {
     /// How long a server that did not answer is left out without being waited for.
     private static let rest: TimeInterval = 60
 
-    private nonisolated static let shared = OSAllocatedUnfairLock<ServerFleet?>(initialState: nil)
+    private enum Standing {
+        case unasked
+        case mustered(ServerFleet?)
+    }
 
-    /// Nil with one server, which then is asked exactly as if there could be no other.
+    private nonisolated static let shared = OSAllocatedUnfairLock<Standing>(initialState: .unasked)
+
+    /// Nil with one Plex server, which then is asked exactly as if there could be no other. The servers come together when one is
+    /// first needed, so whatever starts the app finds them: a tap, a background refresh or a notification.
     package nonisolated static var current: ServerFleet? {
-        shared.withLock { $0 }
+        shared.withLock { standing in
+            if case .mustered(let fleet) = standing { return fleet }
+            let fleet = muster()
+            standing = .mustered(fleet)
+            return fleet
+        }
     }
 
     nonisolated static func install(_ fleet: ServerFleet?) {
-        shared.withLock { $0 = fleet }
+        shared.withLock { $0 = .mustered(fleet) }
+    }
+
+    /// A server joined or left, or another is first: they come together anew when next needed.
+    package nonisolated static func disband() {
+        shared.withLock { $0 = .unasked }
+    }
+
+    /// The first server answers at another address now. A Plex server's own client follows by itself.
+    nonisolated static func firstMoved(to address: URL) {
+        guard case .mustered(let fleet?) = shared.withLock({ $0 }), let first = fleet.first else { return }
+        Task { await first.use(address) }
     }
 
     private let posts: [Post]
@@ -61,16 +89,26 @@ package final class ServerFleet: Sendable {
 
     package var members: [ServerMember] { posts.map(\.member) }
 
-    /// Brings the servers in `roster` together, after a launch and whenever one joins or leaves. A server whose proof is gone stays
-    /// out until the viewer signs in to it again.
-    package static func muster(_ roster: ServerRoster = ServerRoster()) {
+    /// The servers in `roster` beside `home`. A server whose proof is gone stays out until the viewer signs in to it again.
+    static func muster(_ roster: ServerRoster = ServerRoster(), home: PlexConnection? = ServerBootstrap.connection()) -> ServerFleet? {
         var books: [ServerSeat: ServerAddressBook] = [:]
         let posts = roster.members.compactMap { member -> Post? in
             guard let token = roster.token(of: member), let address = member.addresses.first else { return nil }
             books[member.seat] = ServerAddressBook(kind: member.kind, baseURL: address, token: token)
             return Post(member: member, server: server(for: member, at: address, token: token, roster: roster))
         }
-        install(posts.isEmpty ? nil : ServerFleet(posts, books: books))
+        let first = home.flatMap(first)
+        return posts.isEmpty && first == nil ? nil : ServerFleet(posts, books: books, first: first)
+    }
+
+    /// What asks the first server when it is not a Plex server.
+    private static func first(_ home: PlexConnection) -> (any FleetServer)? {
+        guard home.kind != .plex else { return nil }
+        let member = ServerMember(seat: .first, kind: home.kind, id: home.machineIdentifier, name: home.serverName, addresses: home.candidateURIs, userID: home.userID)
+        return JellyfinPost(member: member, token: home.authToken) { address in
+            ServerBootstrap.repin(uri: address)
+            APIClient.move(to: address, replacing: Set(home.candidateURIs))
+        }
     }
 
     private static func server(for member: ServerMember, at address: URL, token: String, roster: ServerRoster) -> any FleetServer {

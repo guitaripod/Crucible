@@ -133,6 +133,7 @@ struct JellyfinSystem: Decodable, Sendable {
     let id: String?
     let serverName: String?
     let version: String?
+    var productName: String?
 }
 
 struct JellyfinSession: Decodable, Sendable {

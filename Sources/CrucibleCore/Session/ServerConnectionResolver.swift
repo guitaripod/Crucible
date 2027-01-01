@@ -12,7 +12,7 @@ package enum ServerConnectionResolver {
         connection: PlexConnection,
         progress: @escaping @Sendable (String) -> Void
     ) async -> Outcome {
-        if await APIClient.probe(baseURL: connection.serverURI, token: connection.authToken) {
+        if await APIClient.probe(baseURL: connection.serverURI, token: connection.authToken, kind: connection.kind) {
             MidgarLog.notice("Pinned route \(connection.serverURI.absoluteString) healthy", category: .networking)
             return .connection(connection)
         }
@@ -22,10 +22,10 @@ package enum ServerConnectionResolver {
         MidgarLog.error("Pinned route \(connection.serverURI.absoluteString) unreachable; re-discovering", category: .networking)
 
         var candidates = await APIClient.discoverCandidates(token: connection.plexTVToken, pinned: connection.serverURI)
-        var reachable = await firstReachable(candidates, token: connection.authToken)
+        var reachable = await firstReachable(candidates, token: connection.authToken, kind: connection.kind)
         if reachable == nil {
             let tailnet = await tailnetRoutes(for: connection).filter { $0 != connection.serverURI && !candidates.contains($0) }
-            reachable = await firstReachable(tailnet, token: connection.authToken)
+            reachable = await firstReachable(tailnet, token: connection.authToken, kind: connection.kind)
             candidates += tailnet
         }
         guard let healthy = reachable else {
@@ -37,15 +37,7 @@ package enum ServerConnectionResolver {
         MidgarLog.notice("Re-pinned to \(healthy.absoluteString)", category: .networking)
         MidgarLog.notice("Re-pinned to \(healthy.absoluteString)", category: .networking)
         ServerBootstrap.repin(uri: healthy)
-        return .connection(PlexConnection(
-            serverURI: healthy,
-            serverName: connection.serverName,
-            machineIdentifier: connection.machineIdentifier,
-            authToken: connection.authToken,
-            plexTVToken: connection.plexTVToken,
-            clientIdentifier: connection.clientIdentifier,
-            candidateURIs: [healthy] + candidates.filter { $0 != healthy }
-        ))
+        return .connection(connection.reached(at: healthy, candidateURIs: [healthy] + candidates.filter { $0 != healthy }))
     }
 
     /// Routes to the server on the tailnet, for when none of the routes plex.tv lists answer. Empty
@@ -58,12 +50,12 @@ package enum ServerConnectionResolver {
 
     /// Probes every candidate concurrently and returns the highest-priority one that answers,
     /// without waiting for lower-priority probes to time out once a better route is known good.
-    package static func firstReachable(_ candidates: [URL], token: String) async -> URL? {
+    package static func firstReachable(_ candidates: [URL], token: String, kind: ServerKind = .plex) async -> URL? {
         let candidates = applyPreferences(to: candidates)
         guard !candidates.isEmpty else { return nil }
         return await withTaskGroup(of: (Int, Bool).self) { group in
             for (index, candidate) in candidates.enumerated() {
-                group.addTask { (index, await APIClient.probe(baseURL: candidate, token: token)) }
+                group.addTask { (index, await APIClient.probe(baseURL: candidate, token: token, kind: kind)) }
             }
             var results: [Int: Bool] = [:]
             for await (index, reachable) in group {

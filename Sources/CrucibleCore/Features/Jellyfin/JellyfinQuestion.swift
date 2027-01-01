@@ -39,6 +39,15 @@ package enum JellyfinAnswer: Sendable {
     }
 }
 
+private struct SpokenKey: CodingKey {
+    let stringValue: String
+    let intValue: Int? = nil
+
+    init(_ name: String) { stringValue = name }
+    init?(stringValue: String) { self.init(stringValue) }
+    init?(intValue: Int) { nil }
+}
+
 /// A Jellyfin server and the account on it.
 package struct JellyfinServer: Sendable {
     package typealias Transport = @Sendable (URLRequest) async throws -> (Data, Int)
@@ -46,12 +55,13 @@ package struct JellyfinServer: Sendable {
     package enum Failure: Error { case status(Int), address }
 
     package let address: URL
-    package let token: String
+    /// Nil before there is one.
+    package let token: String?
     package let userID: String
     package let deviceID: String
     private let transport: Transport
 
-    package init(address: URL, token: String, userID: String, deviceID: String, transport: @escaping Transport) {
+    package init(address: URL, token: String?, userID: String, deviceID: String, transport: @escaping Transport) {
         self.address = address
         self.token = token
         self.userID = userID
@@ -61,6 +71,16 @@ package struct JellyfinServer: Sendable {
 
     package func ask<T: Decodable>(_ type: T.Type, _ path: String, _ query: [String: String] = [:]) async throws -> T {
         try JSONDecoder().decode(type, from: try await send("GET", path, query))
+    }
+
+    /// Reads an answer whose names begin with a small letter, as asked for, or with a capital, as a server sends that was not listening.
+    static func read<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .custom { path in
+            let name = path[path.count - 1].stringValue
+            return SpokenKey(name.prefix(1).lowercased() + name.dropFirst())
+        }
+        return try decoder.decode(type, from: data)
     }
 
     @discardableResult

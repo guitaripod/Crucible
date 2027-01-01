@@ -47,7 +47,7 @@ package enum AppLaunchSession {
             connection: saved,
             progress: progress,
             validate: { await ServerConnectionResolver.validate(connection: $0, progress: progress) },
-            tokenRejected: { await PlexTokenCheck.isRejected(token: $0) },
+            tokenRejected: { saved.kind == .plex ? await PlexTokenCheck.isRejected(token: $0) : false },
             renewed: { await renewedConnection($0) }
         )
         guard case .failure(.signInExpired) = result, HomeProfiles.active != nil else { return result }
@@ -58,7 +58,7 @@ package enum AppLaunchSession {
             connection: account,
             progress: progress,
             validate: { await ServerConnectionResolver.validate(connection: $0, progress: progress) },
-            tokenRejected: { await PlexTokenCheck.isRejected(token: $0) },
+            tokenRejected: { saved.kind == .plex ? await PlexTokenCheck.isRejected(token: $0) : false },
             renewed: { await renewedConnection($0) }
         )
     }
@@ -88,9 +88,8 @@ package enum AppLaunchSession {
             let payload = try await LaunchPayload(connection: connection, api: api, hubs: hubs, sections: sections)
             await MainActor.run { LibraryVisibility.record(directories: payload.sections.Directory ?? []) }
             Task { @MainActor in await IncompatibleTitles.reconcile(api: api) }
-            let token = connection.plexTVToken
             let machine = connection.machineIdentifier
-            Task { await ServerOwnership.refresh(token: token, machineIdentifier: machine) }
+            Task { await ServerOwnership.refresh(connection, api: api) }
             Task { @MainActor in await Integrations.launched(api: api, server: machine) }
             MidgarLog.notice("Launch ready: \(payload.sections.Directory?.count ?? 0) sections, \(payload.hubs.Hub?.count ?? 0) hubs via \(connection.serverURI.absoluteString)", category: .lifecycle)
             return .success(payload)
@@ -111,7 +110,7 @@ package enum AppLaunchSession {
     /// the server just refused: a server somebody shared gives this account a token of its own, and a new one when the share
     /// changes. A Home profile keeps its own way back to the account.
     private static func renewedConnection(_ connection: PlexConnection) async -> PlexConnection? {
-        guard HomeProfiles.active == nil,
+        guard connection.kind == .plex, HomeProfiles.active == nil,
               let resources: [PlexResource] = try? await APIClient.plexTVRequest(.resources, token: connection.plexTVToken),
               let server = resources.first(where: { $0.clientIdentifier == connection.machineIdentifier }),
               let renewed = connection.renewed(from: server)
@@ -126,9 +125,6 @@ extension PlexConnection {
     func renewed(from server: PlexResource) -> PlexConnection? {
         let token = server.sharedToken ?? plexTVToken
         guard token != authToken else { return nil }
-        return PlexConnection(
-            serverURI: serverURI, serverName: serverName, machineIdentifier: machineIdentifier, authToken: token,
-            plexTVToken: plexTVToken, clientIdentifier: clientIdentifier, candidateURIs: candidateURIs
-        )
+        return reached(at: serverURI, candidateURIs: candidateURIs, authToken: token)
     }
 }

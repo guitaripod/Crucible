@@ -150,15 +150,16 @@ package struct ConnectionProbe: Sendable {
     package let latencyMs: Int
     package let version: String?
     package let machineIdentifier: String?
+    var greeting: ServerGreeting?
 }
 
 package enum ConnectionProber {
-    /// A short-timeout `GET /identity` against one route. Uses a plain `URLSession` request so a
+    /// Asks one route with a short timeout who is there. Uses a plain `URLSession` request so a
     /// dead address never triggers `APIClient`'s failover and repin.
-    package static func probe(baseURL: URL, token: String, timeout: TimeInterval = 4) async -> ConnectionProbe? {
-        var request = URLRequest(url: baseURL.appendingPathComponent("identity"))
+    package static func probe(baseURL: URL, token: String, kind: ServerKind = .plex, timeout: TimeInterval = 4) async -> ConnectionProbe? {
+        var request = URLRequest(url: baseURL.appendingPathComponent(kind.greetingPath))
         request.timeoutInterval = timeout
-        for (key, value) in PlexHeaders.allHeaders(token: token) {
+        for (key, value) in kind == .plex ? PlexHeaders.allHeaders(token: token) : ["Accept": "application/json"] {
             request.setValue(value, forHTTPHeaderField: key)
         }
         let clock = ContinuousClock()
@@ -168,12 +169,9 @@ package enum ConnectionProber {
             guard (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
             let elapsed = start.duration(to: clock.now)
             let milliseconds = Int((Double(elapsed.components.seconds) * 1000 + Double(elapsed.components.attoseconds) / 1e15).rounded())
-            let container = (try? JSONDecoder().decode(PlexIdentity.self, from: data))?.MediaContainer
-            return ConnectionProbe(
-                latencyMs: max(milliseconds, 1),
-                version: container?.version,
-                machineIdentifier: container?.machineIdentifier
-            )
+            let greeting = ServerGreeting(data, asked: kind)
+            guard kind == .plex || greeting != nil else { return nil }
+            return ConnectionProbe(latencyMs: max(milliseconds, 1), version: greeting?.version, machineIdentifier: greeting?.id, greeting: greeting)
         } catch {
             return nil
         }
