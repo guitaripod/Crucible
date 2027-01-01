@@ -50,6 +50,7 @@ private struct JellyfinTimers: Decodable {
 
 private struct JellyfinOpened: Decodable {
     let mediaSources: [JellyfinMediaSource]?
+    let playSessionId: String?
 }
 
 /// Television on a Jellyfin server: its channels, their guide, watching one and recording. Jellyfin keeps one guide for all its tuners,
@@ -63,13 +64,20 @@ extension JellyfinTranslator {
     func television(_ parts: [String], _ question: JellyfinQuestion) async throws -> JellyfinAnswer {
         switch (question.method, parts.first, parts.count) {
         case ("GET", "livetv", 2):
-            let isOn = (try? await server.ask(JellyfinTelevision.self, "/LiveTv/Info"))?.isEnabled == true
+            let isOn = await hasTelevision()
             return .container(["size": isOn ? 1 : 0, "Dvr": isOn ? [["key": "1", "uuid": Self.guide, "epgIdentifier": Self.guide]] : []])
         case ("POST", "livetv", 6) where parts[5] == "tune": return try await tune(parts[4])
         case ("GET", Self.guide, 2) where parts[1] == "grid": return try await grid(question.query["channelGridKey"] ?? "", on: question.query["date"] ?? "")
         case ("GET", Self.guide, _): return try await channels()
         default: return .unavailable
         }
+    }
+
+    /// Emby says it has television as soon as a tuner is set up, and lists no channel until its owner has Emby Premiere.
+    private func hasTelevision() async -> Bool {
+        guard (try? await server.ask(JellyfinTelevision.self, "/LiveTv/Info"))?.isEnabled == true else { return false }
+        guard server.kind == .emby else { return true }
+        return (try? await server.ask(JellyfinAirings.self, "/LiveTv/Channels", ["userId": server.userID, "limit": "1"]))?.items.isEmpty == false
     }
 
     private func channels() async throws -> JellyfinAnswer {
@@ -143,9 +151,9 @@ extension JellyfinTranslator {
         } catch JellyfinServer.Failure.status(500) {
             throw JellyfinServer.Failure.status(503)
         }
-        guard let source = try JSONDecoder().decode(JellyfinOpened.self, from: data).mediaSources?.first, let id = source.id, let stream = source.liveStreamId else {
-            throw JellyfinServer.Failure.status(503)
-        }
+        let opened = try JSONDecoder().decode(JellyfinOpened.self, from: data)
+        guard let source = opened.mediaSources?.first, let id = source.id, let stream = source.liveStreamId else { throw JellyfinServer.Failure.status(503) }
+        tunedAs[stream] = opened.playSessionId
         let place = "\(channel)/\(id)/\(stream)"
         var media: Fields = ["uuid": stream]
         if Self.playsAsItComes(source.mediaStreams ?? []) { media["Part"] = [["key": "/livetv/files/\(place)"]] }
@@ -162,7 +170,9 @@ extension JellyfinTranslator {
     /// The viewer left the channel, which frees the tuner.
     func leave(liveStream id: String) async throws {
         try? await server.send("DELETE", "/Videos/ActiveEncodings", ["deviceId": server.deviceID, "playSessionId": id])
-        try await server.send("POST", "/LiveStreams/Close", ["liveStreamId": id])
+        var asked = ["liveStreamId": id]
+        asked["playSessionId"] = tunedAs.removeValue(forKey: id)
+        try await server.send("POST", "/LiveStreams/Close", asked)
     }
 
     /// Whether a playing session is a channel's rather than a title's conversion.

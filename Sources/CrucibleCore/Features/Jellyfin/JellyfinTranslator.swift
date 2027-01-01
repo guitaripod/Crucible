@@ -28,6 +28,8 @@ package actor JellyfinTranslator {
     /// The channels whose guide is about to be asked for, by day, and who asks.
     var guideChannels: [String: Set<String>] = [:]
     var guideGatherings: [String: Task<[String: [JellyfinAiring]], any Error>] = [:]
+    /// The server's own name for the playing of each channel that is open, which Emby wants back when it is left.
+    var tunedAs: [String: String] = [:]
     private let stars: KeptStars?
 
     package init(server: JellyfinServer) {

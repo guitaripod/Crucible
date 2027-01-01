@@ -128,6 +128,24 @@ struct EmbyDialectTests {
         #expect(server.query(of: "/base/Items/7/RemoteSearch/Subtitles/fin")["mediaSourceId"] == "mediasource_7")
     }
 
+    @Test func televisionIsThereOnceTheServerListsAChannel() async throws {
+        func guides(_ channels: String) async throws -> Int {
+            let server = RecordedJellyfin(["/base/LiveTv/Info": #"{"IsEnabled":true}"#, "/base/LiveTv/Channels": #"{"Items":[\#(channels)]}"#], kind: .emby)
+            guard case .json(let data) = try await server.translator.answer(JellyfinQuestion(method: "GET", path: "/livetv/dvrs", query: [:])) else { return -1 }
+            return try #require((JSONSerialization.jsonObject(with: data) as? [String: [String: Any]])?["MediaContainer"]?["size"] as? Int)
+        }
+        #expect(try await guides("") == 0)
+        #expect(try await guides(#"{"Id":"9","Name":"Harbour One"}"#) == 1)
+    }
+
+    @Test func aChannelIsLeftByTheNameTheServerGaveItsPlaying() async throws {
+        let server = RecordedJellyfin(["/base/Items/9/PlaybackInfo": #"{"PlaySessionId":"p1","MediaSources":[{"Id":"m9","LiveStreamId":"a_b"}]}"#], kind: .emby)
+        let translator = server.translator
+        _ = try await translator.answer(JellyfinQuestion(method: "POST", path: "/livetv/dvrs/1/channels/9/tune", query: [:]))
+        try await translator.leave(liveStream: "a_b")
+        #expect(server.query(of: "/base/LiveStreams/Close") == ["liveStreamId": "a_b", "playSessionId": "p1"])
+    }
+
     /// From the middle of a film Emby's playlist names no first piece unless the pieces are of the old kind.
     @Test func aStreamThatBeginsOnTheWayIsInPiecesThatStandAlone() {
         func stream(from start: Double?) -> String {
