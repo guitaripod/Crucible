@@ -47,7 +47,8 @@ package final class PlexServerWatch {
                 async let activities = try? LibraryManagement.activities(api: api)
                 async let sessions = try? ServerActivity.sessions(api: api)
                 async let updater = try? LibraryManagement.availableUpdate(api: api)
-                let (jobs, streams, release) = await (activities, sessions, updater)
+                let (jobs, everywhere, release) = await (activities, sessions, updater)
+                let streams = everywhere?.filter { ServerSeat.of($0.id) == .first }
                 guard jobs != nil || streams != nil else { return nil }
                 let waiting = release ?? nil
                 return PlexServerStatus.OwnerFacts(
@@ -58,7 +59,7 @@ package final class PlexServerWatch {
                     isInstalling: waiting?.state == "installing"
                 )
             },
-            isOwner: { ServerOwnership.isOwner() },
+            isOwner: { ServerOwnership.allows(.dashboard) },
             name: { ServerBootstrap.connection()?.serverName ?? "" }
         )
     }

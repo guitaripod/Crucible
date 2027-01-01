@@ -43,21 +43,41 @@ package enum LibraryBatchAction: String, CaseIterable, Sendable {
 
     package var isDestructive: Bool { self == .delete }
 
+    /// What the action needs the server to allow its owner; nil for what every viewer may do.
+    private var tool: OwnerTool? {
+        switch self {
+        case .markWatched, .markUnwatched, .addToPlaylist: nil
+        case .merge: .versions
+        case .refresh: .refresh
+        case .analyze: .analyze
+        case .researchAgain, .takeBack: .crucibleServer
+        case .delete: .delete
+        }
+    }
+
     /// Whether the action changes the server for everyone, so only its owner may.
-    package var isOwnerTool: Bool { ![.markWatched, .markUnwatched, .addToPlaylist].contains(self) }
+    package var isOwnerTool: Bool { tool != nil }
+
+    /// What a selection offers on the servers its titles are on.
+    @MainActor
+    package static func offered(for items: [PlexMetadata], hasResearch: Bool) -> [LibraryBatchAction] {
+        let tools = items.reduce(Set(OwnerTool.allCases)) { $0.intersection(ServerOwnership.tools(on: $1.id)) }
+        return offered(for: items, tools: tools, hasResearch: hasResearch)
+    }
 
     /// What a selection offers: marking watched or unwatched only when it would change one of the titles, the owner's tools
-    /// only to the owner, research only beside a paired Crucible Server, a merge only for two or more films or videos.
-    package static func offered(for items: [PlexMetadata], isOwner: Bool, hasResearch: Bool) -> [LibraryBatchAction] {
+    /// only as far as they go, research only beside a paired Crucible Server, a merge only for two or more films or videos.
+    package static func offered(for items: [PlexMetadata], tools: Set<OwnerTool>, hasResearch: Bool) -> [LibraryBatchAction] {
         guard !items.isEmpty else { return [] }
         return allCases.filter { action in
-            switch action {
+            guard action.tool.map(tools.contains) ?? true else { return false }
+            return switch action {
             case .markWatched: items.contains { !isFullyWatched($0) }
             case .markUnwatched: items.contains(where: hasBeenWatched)
             case .addToPlaylist: items.contains(where: \.isPlaylistable)
-            case .merge: isOwner && items.count > 1 && items.allSatisfy { ["movie", "clip", "video"].contains($0.mediaType) }
-            case .researchAgain, .takeBack: isOwner && hasResearch
-            default: !action.isOwnerTool || isOwner
+            case .merge: items.count > 1 && items.allSatisfy { ["movie", "clip", "video"].contains($0.mediaType) }
+            case .researchAgain, .takeBack: hasResearch
+            case .refresh, .analyze, .delete: true
             }
         }
     }

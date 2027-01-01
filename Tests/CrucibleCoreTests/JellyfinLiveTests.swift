@@ -82,6 +82,94 @@ struct JellyfinLiveTests {
             print("\(endpoint.path): \(clock.now - began), \(data.count) bytes")
         }
     }
+
+    /// What the owner may do, on a library made for it: `CRUCIBLE_JELLYFIN_SCRATCH` names an empty folder here and what the server calls
+    /// it, with a colon between, and `CRUCIBLE_JELLYFIN_FILM` a short video to fill it with. Asks the online catalogues too.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["CRUCIBLE_JELLYFIN_SCRATCH"] != nil))
+    func theOwnerScansEditsMatchesPicturesMergesSplitsAndDeletes() async throws {
+        let environment = ProcessInfo.processInfo.environment
+        let folders = try #require(environment["CRUCIBLE_JELLYFIN_SCRATCH"]).split(separator: ":").map(String.init)
+        let film = URL(fileURLWithPath: try #require(environment["CRUCIBLE_JELLYFIN_FILM"])), here = URL(fileURLWithPath: folders[0])
+        for name in ["Metropolis (1927)", "Nosferatu (1922)"] {
+            try FileManager.default.createDirectory(at: here.appending(path: name), withIntermediateDirectories: true)
+            try FileManager.default.copyItem(at: film, to: here.appending(path: "\(name)/\(name).mp4"))
+        }
+        let address = member.addresses[1]
+        let server = JellyfinServer(address: address, token: token, userID: member.userID ?? "", deviceID: "live") { request in
+            let (data, response) = try await APIClient.send(request)
+            return (data, response.statusCode)
+        }
+        try await server.send("POST", "/Library/VirtualFolders", ["name": "Scratch", "collectionType": "movies", "paths": folders[1], "refreshLibrary": "false"])
+        do { try await own(here) } catch { Issue.record(error) }
+        try await server.send("DELETE", "/Library/VirtualFolders", ["name": "Scratch", "refreshLibrary": "true"])
+        ServerFleet.install(nil)
+        for name in try FileManager.default.contentsOfDirectory(atPath: here.path) { try FileManager.default.removeItem(at: here.appending(path: name)) }
+    }
+
+    private func own(_ folder: URL) async throws {
+        let library = try #require(try await api.requestContainer(.sections).Directory?.first { $0.title == "Scratch" }?.key)
+        func titles() async throws -> [PlexMetadata] { try await api.requestContainer(.sectionItems(sectionId: library, sort: "titleSort", size: 50)).Metadata ?? [] }
+        func title(_ id: String) async throws -> PlexMetadata? { try await api.requestContainer(.metadata(ratingKey: id)).Metadata?.first }
+
+        try await LibraryManagement.scan(sectionId: library, force: false, api: api)
+        try await until("both films are in") { try await titles().count == 2 }
+        let first = try #require(try await titles().first), second = try #require(try await titles().last)
+
+        var edit = MetadataEdit(item: first, sectionId: library)
+        edit.title = "A Name of My Own"
+        edit.summary = "Words & more, in plain Ääkköset."
+        edit.year = "1931"
+        try await LibraryManagement.edit(edit, api: api)
+        let edited = try #require(try await title(first.id))
+        #expect(edited.title == "A Name of My Own" && edited.summary == "Words & more, in plain Ääkköset." && edited.year == 1931)
+        try await LibraryManagement.refresh(ratingKey: first.id, api: api)
+        try await Task.sleep(for: .seconds(5))
+        #expect(try await title(first.id)?.title == "A Name of My Own", "what the owner wrote stays")
+
+        let matches = try await LibraryManagement.matches(ratingKey: second.id, title: "Metropolis", year: 1927, api: api)
+        let match = try #require(matches.first { $0.guid.hasPrefix("tmdb://") })
+        #expect(match.thumb?.hasPrefix("https://") == true && match.year == 1927)
+        try await LibraryManagement.match(ratingKey: second.id, to: match, api: api)
+        try await until("the match is taken") { try await title(second.id)?.externalGuids?.contains { $0.id == match.guid } == true }
+
+        for kind in [ArtworkKind.poster, .background] {
+            let choices = try await LibraryManagement.artwork(ratingKey: second.id, kind: kind, api: api)
+            let other = try #require(choices.last { $0.selected != true })
+            let before = try await title(second.id)
+            try await LibraryManagement.select(other, kind: kind, ratingKey: second.id, api: api)
+            try await until("the \(kind) is another") {
+                let after = try await title(second.id)
+                return kind == .poster ? after?.thumb != before?.thumb : after?.art != before?.art
+            }
+        }
+
+        try await LibraryManagement.merge([first.id], into: second.id, api: api)
+        try await until("the two are one") { try await titles().count == 1 }
+        let merged = try #require(try await titles().first)
+        #expect(try await title(merged.id)?.Media?.count == 2)
+        try await LibraryManagement.split(ratingKey: merged.id, api: api)
+        try await until("the one is two again") { try await titles().count == 2 }
+        try await LibraryManagement.merge([first.id], into: second.id, api: api)
+        try await until("the two are one again") { try await titles().count == 1 }
+        let one = try #require(try await titles().first)
+        let whole = try #require(try await title(one.id))
+        try await LibraryCleanup.keepBestVersion(of: whole, api: api)
+        try await until("one file is left") { try await titles().first?.Media?.count == 1 }
+        let last = try #require(try await titles().first)
+        try await LibraryManagement.delete(ratingKey: last.id, api: api)
+        try await until("nothing is left") { try await titles().isEmpty }
+        #expect(FileManager.default.enumerator(atPath: folder.path)?.contains { ($0 as? String)?.hasSuffix(".mp4") == true } == false)
+    }
+
+    private func until(_ what: String, _ isSo: () async throws -> Bool) async throws {
+        for _ in 0..<60 {
+            await api.invalidateCache()
+            if try await isSo() { return }
+            try await Task.sleep(for: .milliseconds(500))
+        }
+        Issue.record("never: \(what)")
+        throw APIError.timedOut
+    }
 }
 
 /// Jellyfin as the only server: signed in to, opened with and found again after its address changed. Changes the saved server, so it

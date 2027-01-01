@@ -319,7 +319,7 @@ final class YouViewController: UICollectionViewController {
             snapshot.appendItems([.year], toSection: .year)
         }
         snapshot.appendSections([.activity, .app, .about])
-        snapshot.appendItems([.history, .statistics, .playlists, .watchlist, .downloads] + [.liveTV] + (SeerrAccount.shared.isConnected ? [.requests] : []) + [.activity] + (ServerOwnership.isOwner() ? [.dashboard] : []), toSection: .activity)
+        snapshot.appendItems([.history, .statistics, .playlists, .watchlist, .downloads] + [.liveTV] + (SeerrAccount.shared.isConnected ? [.requests] : []) + [.activity] + (ServerOwnership.allows(.dashboard) ? [.dashboard] : []), toSection: .activity)
         snapshot.appendItems(isInDemo ? [.eyeComfort, .settings] : [.eyeComfort, .settings, .server], toSection: .app)
         snapshot.appendItems(BugBoardDoor.current == nil ? [.about] : [.bugBoard, .about], toSection: .about)
         snapshot.reconfigureItems(snapshot.itemIdentifiers)

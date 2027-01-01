@@ -10,9 +10,11 @@ package struct JellyfinQuestion: Sendable {
     package let query: [String: String]
 
     package init(method: String = "GET", path: String, query: [String: String] = [:]) {
+        let halves = path.split(separator: "?", maxSplits: 1).map(String.init)
+        let inPath = halves.count > 1 ? URLComponents(string: "?" + halves[1])?.queryItems ?? [] : []
         self.method = method
-        self.path = path
-        self.query = query
+        self.path = halves.first ?? path
+        self.query = query.merging(inPath.map { ($0.name, $0.value ?? "") }) { asked, _ in asked }
     }
 
     var parts: [String] { path.split(separator: "/").map(String.init) }

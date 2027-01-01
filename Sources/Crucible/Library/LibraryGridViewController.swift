@@ -140,7 +140,7 @@ class LibraryGridViewController: UIViewController {
         super.viewDidAppear(animated)
         recordBrowseIfShowingItems()
         loadResearch()
-        if ServerOwnership.isOwner() {
+        if ServerOwnership.allows(.cleanUp, on: sectionId) {
             CleanupReports.shared.warm(sectionId: sectionId, matchesTitles: matchesTitles, api: api, research: CompanionClient.paired())
         }
     }
@@ -148,7 +148,7 @@ class LibraryGridViewController: UIViewController {
     /// Asks the paired Crucible Server what research made of this library, for the owner only, once per visit unless
     /// `again`; a server that does not research it leaves research's tools out.
     private func loadResearch(again: Bool = false) {
-        guard ServerOwnership.isOwner(), researchTask == nil, again || research.isEmpty, let client = CompanionClient.paired() else { return }
+        guard ServerOwnership.allows(.crucibleServer, on: sectionId), researchTask == nil, again || research.isEmpty, let client = CompanionClient.paired() else { return }
         let section = sectionId
         researchTask = Task { [weak self] in
             let states = (try? await client.researchStates(library: section)) ?? []

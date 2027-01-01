@@ -22,7 +22,7 @@ package final class ArtworkChooser {
 
     /// Nil when `item` has no picture the signed-in account may change. `asPoster` is for a card that stands for an
     /// episode with its show's poster, so the poster is what opens.
-    package init?(item: PlexMetadata, asPoster: Bool = false, api: APIClient, isOwner: Bool = ServerOwnership.isOwner()) {
+    package init?(item: PlexMetadata, asPoster: Bool = false, api: APIClient, isOwner: Bool? = nil) {
         let places = ArtworkPlace.places(of: item, isOwner: isOwner)
         guard let first = places.first else { return nil }
         self.places = places

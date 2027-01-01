@@ -243,7 +243,7 @@ final class HistoryScreen: ScreenView {
             MenuView.Item(id: "details", title: String(localized: "Go to Details", comment: "Watch history action that opens a title's page"), symbol: "info.circle"),
         ]
         if SharedTitles.isAvailable { items.append(ShareLinks.item) }
-        if ServerOwnership.isOwner(), item.historyKey != nil {
+        if item.historyKey != nil, ServerOwnership.allows(.forget, on: item.ratingKey) {
             items.append(MenuView.Item(id: "remove", title: String(localized: "Remove from History", comment: "Owner action that deletes a play from the server's watch history"),
                                        symbol: "trash", isDestructive: true))
         }
@@ -264,7 +264,7 @@ final class HistoryScreen: ScreenView {
 
     /// Delete on a play: for the server's owner, asks and then removes it from the server's history.
     private func confirmRemove(_ item: HistoryItem) {
-        guard let window, ServerOwnership.isOwner(), item.historyKey != nil else { return }
+        guard let window, item.historyKey != nil, ServerOwnership.allows(.forget, on: item.ratingKey) else { return }
         AlertView.confirm(title: String(localized: "Remove from History", comment: "Owner action that deletes a play from the server's watch history"),
                           message: item.row.title, confirm: String(localized: "Remove", comment: "Button that confirms removing something"), in: window) {
             [weak self] in self?.remove(item)

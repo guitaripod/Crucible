@@ -85,7 +85,7 @@ package enum MontagePlan {
         if item.isWatched || item.mediaType == "clip" {
             end = close
         } else {
-            let isMatched = item.guid.map(LibraryDuplicates.isMatched) ?? true
+            let isMatched = item.guid == nil || LibraryDuplicates.isMatched(item)
             end = min(max(duration * (isMatched ? unseenReach : unmatchedReach), item.continueSecs), close)
         }
         return end > start ? start...end : nil

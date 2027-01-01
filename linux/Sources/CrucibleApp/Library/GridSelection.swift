@@ -135,7 +135,7 @@ final class GridSelection {
     private func updateBar() {
         let items = pickedItems
         let actions = running == nil
-            ? LibraryBatchAction.offered(for: items, isOwner: ServerOwnership.isOwner(), hasResearch: hasResearch())
+            ? LibraryBatchAction.offered(for: items, hasResearch: hasResearch())
             : []
         bar.update(count: progressText ?? SelectionCopy.count(items.count),
                    selectAllTitle: allPicked ? SelectionCopy.selectNone : SelectionCopy.selectAll,

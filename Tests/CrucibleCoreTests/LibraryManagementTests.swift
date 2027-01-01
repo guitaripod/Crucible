@@ -284,6 +284,24 @@ struct ServerOwnershipTests {
         #expect(!ServerOwnership.isOwner(machineIdentifier: nil))
     }
 
+    /// Owning the first server gives no say over another, and no server is asked for what it has not.
+    @Test func aToolIsOfferedByTheServerTheTitleIsOn() {
+        struct Mute: FleetServer {
+            func ask(_ question: ServerQuestion) async throws -> (Data, HTTPURLResponse) { throw APIError.noServerConfigured }
+        }
+        func member(_ seat: Int, _ kind: ServerKind, _ id: String) -> ServerFleet.Post {
+            .init(member: ServerMember(seat: ServerSeat(rawValue: seat), kind: kind, id: id, name: id, addresses: [URL(string: "http://\(id)")!]), server: Mute())
+        }
+        let (mine, theirs) = ("mine-\(UUID().uuidString)", "theirs-\(UUID().uuidString)")
+        ServerFleet.install(ServerFleet([member(2, .jellyfin, mine), member(3, .plex, theirs)], books: [:]))
+        defer { ServerFleet.install(nil) }
+        ServerOwnership.setForTesting(true, machineIdentifier: mine)
+        ServerOwnership.setForTesting(false, machineIdentifier: theirs)
+        #expect(ServerOwnership.allows(.delete, on: "2~1a") && ServerOwnership.allows(.scan, on: String(ServerSeat(rawValue: 2).marked(number: 7))))
+        #expect(!ServerOwnership.allows(.analyze, on: "2~1a") && !ServerOwnership.allows(.dashboard, on: "2~1a"))
+        #expect(ServerOwnership.tools(on: "3~42").isEmpty && ServerOwnership.tools(on: "4~42").isEmpty)
+    }
+
     @Test func sessionRowsCarryTheIdAStreamIsStoppedBy() {
         let row = DetailFixtures.item(["ratingKey": "9", "Session": ["id": "abc", "location": "lan", "bandwidth": 4000]])
         #expect(row.playbackSession?.id == "abc")

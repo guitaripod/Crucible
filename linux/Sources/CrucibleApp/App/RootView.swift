@@ -357,7 +357,7 @@ final class RootView: View, WindowRestoration.Restorable {
         } else if let shortcut = YouShortcut(identifier: id) {
             screen = shortcut.makeScreen(api: payload.api)
         } else if id == Self.plexServerID {
-            screen = ServerOwnership.isOwner() ? ServerDashboardScreen(api: payload.api) : ServerConnectionScreen()
+            screen = ServerOwnership.allows(.dashboard) ? ServerDashboardScreen(api: payload.api) : ServerConnectionScreen()
         } else if id == Self.serverID {
             screen = CrucibleServerScreen()
         } else if id == Self.serverSportsID, let client = PreviouslyOnRequest.client() {

@@ -6,8 +6,8 @@ enum ServerGathering: Equatable {
     case lists(String)
     /// The libraries: one list after the other, and a name the first server has already says whose it is.
     case libraries
-    /// One list in the order of a date every row has, newest first, and of it the piece asked for.
-    case dated(by: String, start: Int, size: Int)
+    /// One list in the order of a date every row has, newest first unless turned round, and of it the piece asked for.
+    case dated(by: String, start: Int, size: Int, isOldestFirst: Bool = false)
     /// Rows of titles: those with the same name on both servers become one.
     case rows
 
@@ -15,9 +15,10 @@ enum ServerGathering: Equatable {
     init?(_ endpoint: PlexEndpoint) {
         switch endpoint {
         case .sections: self = .libraries
-        case .playlists: self = .lists("Metadata")
+        case .playlists, .serverSessions: self = .lists("Metadata")
         case .onDeck: self = .dated(by: "lastViewedAt", start: 0, size: .max)
         case .recentlyAdded(let start, let size): self = .dated(by: "addedAt", start: start, size: size)
+        case .history(let start, let size, let sort): self = .dated(by: Self.played, start: start, size: size, isOldestFirst: sort?.hasSuffix(":asc") == true)
         case .hubs, .search: self = .rows
         default: return nil
         }
@@ -25,8 +26,11 @@ enum ServerGathering: Equatable {
 
     /// The question each server gets: a page further on is only known once every server's rows up to its end are.
     func asked(_ endpoint: PlexEndpoint) -> PlexEndpoint {
-        if case .recentlyAdded(let start, let size) = endpoint { return .recentlyAdded(start: 0, size: start + size) }
-        return endpoint
+        switch endpoint {
+        case .recentlyAdded(let start, let size): .recentlyAdded(start: 0, size: start + size)
+        case .history(let start, let size, let sort): .history(start: 0, size: start + size, sort: sort)
+        default: endpoint
+        }
     }
 
     /// `answers` in the servers' order, as one. An answer that cannot be read is left out. `name` is what a server calls itself.
@@ -43,8 +47,9 @@ enum ServerGathering: Equatable {
             let libraries = Self.toldApart(containers.flatMap { $0["Directory"] as? [[String: Any]] ?? [] }, name: name)
             whole["Directory"] = libraries
             whole["size"] = libraries.count
-        case .dated(let date, let start, let size):
-            let rows = Self.once(Self.newestFirst(containers.flatMap { $0["Metadata"] as? [[String: Any]] ?? [] }, by: date), byShow: date == Self.watched)
+        case .dated(let date, let start, let size, let isOldestFirst):
+            var rows = Self.ordered(containers.flatMap { $0["Metadata"] as? [[String: Any]] ?? [] }, by: date, isOldestFirst: isOldestFirst)
+            if date != Self.played { rows = Self.once(rows, byShow: date == Self.watched) }
             let page = Array(rows.dropFirst(start).prefix(size))
             whole["Metadata"] = page
             whole["size"] = page.count
@@ -59,7 +64,7 @@ enum ServerGathering: Equatable {
     }
 
     private var isPage: Bool {
-        if case .dated(_, let start, _) = self { return start > 0 }
+        if case .dated(_, let start, _, _) = self { return start > 0 }
         return false
     }
 
@@ -73,7 +78,7 @@ enum ServerGathering: Equatable {
             }
             var rows = (hubs[place]["Metadata"] as? [[String: Any]] ?? []) + (hub["Metadata"] as? [[String: Any]] ?? [])
             let date = date(of: name)
-            if let date { rows = newestFirst(rows, by: date) }
+            if let date { rows = ordered(rows, by: date) }
             rows = once(rows, byShow: date == watched)
             hubs[place]["Metadata"] = rows
             hubs[place]["size"] = rows.count
@@ -82,6 +87,8 @@ enum ServerGathering: Equatable {
     }
 
     private static let watched = "lastViewedAt"
+    /// When a play in the history was. Every play counts there, on whichever server.
+    private static let played = "viewedAt"
 
     /// The date a row of Home is in the order of.
     private static func date(of hub: String) -> String? {
@@ -115,10 +122,10 @@ enum ServerGathering: Equatable {
         }
     }
 
-    private static func newestFirst(_ rows: [[String: Any]], by date: String) -> [[String: Any]] {
+    private static func ordered(_ rows: [[String: Any]], by date: String, isOldestFirst: Bool = false) -> [[String: Any]] {
         rows.enumerated()
-            .map { (date: number($0.element[date]) ?? 0, place: $0.offset, row: $0.element) }
-            .sorted { ($0.date, -$0.place) > ($1.date, -$1.place) }
+            .map { (date: (number($0.element[date]) ?? 0) * (isOldestFirst ? 1 : -1), place: $0.offset, row: $0.element) }
+            .sorted { ($0.date, $0.place) < ($1.date, $1.place) }
             .map(\.row)
     }
 

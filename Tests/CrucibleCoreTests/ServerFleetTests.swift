@@ -141,6 +141,27 @@ struct ServerFleetTests {
         #"{"MediaContainer":{"Hub":[{"hubIdentifier":"\#(name)","type":"mixed","title":"R","Metadata":[\#(titles.joined(separator: ","))]}]}}"#
     }
 
+    /// Watching a film on both is two plays, and the list turned round begins with the oldest of either.
+    @Test func theHistoryOfEveryServerIsOneListInEitherOrder() async throws {
+        let here = Self.titles([("1", 50), ("2", 20)], date: "viewedAt"), there = #"{"MediaContainer":{"size":2,"Metadata":[{"ratingKey":"1","type":"movie","title":"T1","year":2020,"viewedAt":40},{"ratingKey":"9","type":"movie","title":"T9","viewedAt":10}]}}"#
+        let server = StubServer(["/status/sessions/history/all": there])
+        let (data, _) = try await Self.fleet([server]).answer(.history(start: 1, size: 2), first: Self.first(here))
+        #expect(try Self.container(data).Metadata?.map(\.ratingKey) == ["2~1", "2"])
+        #expect(await server.asked.first?.contains("X-Plex-Container-Start=0 X-Plex-Container-Size=3") == true)
+        let (turned, _) = try await Self.fleet([server]).answer(.history(start: 0, size: 2, sort: "viewedAt:asc"), first: Self.first(here))
+        #expect(try Self.container(turned).Metadata?.map(\.ratingKey) == ["2~9", "2"])
+    }
+
+    @Test func whatPlaysAnywhereIsListedAndStoppedWhereItPlays() async throws {
+        let server = StubServer(["/status/sessions": #"{"MediaContainer":{"size":1,"Metadata":[{"ratingKey":"5","type":"movie","title":"T5","Session":{"id":"abc"}}]}}"#, "/status/sessions/terminate": "{}"])
+        let fleet = Self.fleet([server])
+        let (data, _) = try await fleet.answer(.serverSessions, first: Self.first(#"{"MediaContainer":{"size":0}}"#))
+        let id = try #require(try Self.container(data).Metadata?.first?.playbackSession?.id)
+        #expect(id == "2~abc")
+        _ = try await fleet.answer(.terminateSession(sessionId: id, reason: "Maintenance, back soon."), first: Self.unasked)
+        #expect(await server.asked.last == "GET /status/sessions/terminate sessionId=abc reason=Maintenance, back soon.")
+    }
+
     @Test func aTitleTwoServersHaveIsShownOnceWhereItWasWatchedLast() async throws {
         let server = StubServer(["/hubs": Self.row("home.continue", [
             Self.film("7", "Amélie & Co. (2020)", seen: 95), Self.film("8", "Deep Field", year: 1999, seen: 50), Self.episode("9", of: "The Salt Road", 1, 2, seen: 40),

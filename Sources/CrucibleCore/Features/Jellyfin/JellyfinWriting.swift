@@ -74,6 +74,7 @@ enum JellyfinWriting {
         set("parentIndex", item.parentIndexNumber)
         set("playlistItemID", item.playlistItemId.map(JellyfinNumber.of))
         set("Genre", item.genres.map { $0.map { ["id": JellyfinNumber.word($0), "tag": $0] } })
+        set("Guid", sites(item))
         out.merge(ratings(item)) { $1 }
         out.merge(pictures(item)) { $1 }
         out.merge(family(item, kind: kind)) { $1 }
@@ -86,6 +87,15 @@ enum JellyfinWriting {
         return out
     }
 
+    /// The sites that know the title, by their numbers for it.
+    private static func sites(_ item: JellyfinItem) -> [Fields]? {
+        let guids = (item.providerIds ?? [:]).compactMap { site, id -> String? in
+            guard let id = id ?? nil, !id.isEmpty, ["imdb", "tmdb", "tvdb"].contains(site.lowercased()) else { return nil }
+            return "\(site.lowercased())://\(id)"
+        }
+        return guids.isEmpty ? nil : guids.sorted().map { ["id": $0] }
+    }
+
     private static func ratings(_ item: JellyfinItem) -> Fields {
         var out: Fields = [:]
         if let critics = item.criticRating {
@@ -96,7 +106,7 @@ enum JellyfinWriting {
             out["audienceRating"] = community
             out["audienceRatingImage"] = "themoviedb://image.rating"
         }
-        if let own = item.userData?.rating { out["userRating"] = own }
+        if let own = item.userData?.rating, own > 0 { out["userRating"] = own }
         return out
     }
 
@@ -173,11 +183,6 @@ enum JellyfinWriting {
         if !cast.isEmpty { out["Role"] = cast }
         out["Director"] = crew("Director", "director")
         out["Writer"] = crew("Writer", "writer")
-        let guids = (item.providerIds ?? [:]).compactMap { site, id -> Fields? in
-            guard let id = id ?? nil, !id.isEmpty, ["imdb", "tmdb", "tvdb"].contains(site.lowercased()) else { return nil }
-            return ["id": "\(site.lowercased())://\(id)"]
-        }
-        if !guids.isEmpty { out["Guid"] = guids }
         if let chapters = item.chapters, !chapters.isEmpty {
             let starts = chapters.map { JellyfinTime.milliseconds($0.startPositionTicks) ?? 0 }
             let end = JellyfinTime.milliseconds(item.runTimeTicks) ?? starts.last ?? 0

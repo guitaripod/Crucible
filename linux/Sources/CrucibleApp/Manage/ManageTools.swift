@@ -12,7 +12,7 @@ import MidgarCore
 enum ManageTools {
     /// Whether `item` has a Manage menu for the signed-in account.
     static func offers(_ item: PlexMetadata) -> Bool {
-        ServerOwnership.isOwner() && ["movie", "show", "season", "episode"].contains(item.mediaType)
+        !ServerOwnership.tools(on: item.id).isEmpty && ["movie", "show", "season", "episode"].contains(item.mediaType)
     }
 
     /// A title's tools as menu items and what choosing one does. `leavesScreenWhenDeleted` is for a title's own page, which
@@ -21,15 +21,19 @@ enum ManageTools {
     static func itemMenu(for item: PlexMetadata, api: APIClient, host: View, leavesScreenWhenDeleted: Bool = false, researched: Bool = false,
                          reload: @escaping () -> Void) -> (items: [MenuView.Item], choose: (MenuView.Item) -> Void) {
         let key = item.id
-        var items = [
-            MenuView.Item(id: "refresh", title: ManageCopy.refreshMetadata, symbol: "arrow.clockwise"),
-            MenuView.Item(id: "analyze", title: ManageCopy.analyze, symbol: "waveform.badge.magnifyingglass"),
-        ]
-        if item.mediaType == "movie" || item.mediaType == "show" {
+        let tools = ServerOwnership.tools(on: key)
+        let isMatchable = item.mediaType == "movie" || item.mediaType == "show"
+        var items = [MenuView.Item(id: "refresh", title: ManageCopy.refreshMetadata, symbol: "arrow.clockwise")]
+        if tools.contains(.analyze) {
+            items.append(MenuView.Item(id: "analyze", title: ManageCopy.analyze, symbol: "waveform.badge.magnifyingglass"))
+        }
+        if isMatchable, tools.contains(.match) {
             items.append(MenuView.Item(id: "fixMatch", title: ManageCopy.fixMatch, symbol: "link"))
+        }
+        if isMatchable, tools.contains(.unmatch) {
             items.append(MenuView.Item(id: "unmatch", title: ManageCopy.unmatch, symbol: "minus.circle"))
         }
-        if item.mediaType == "show" {
+        if item.mediaType == "show", tools.contains(.showSettings) {
             items.append(MenuView.Item(id: "showSettings", title: ManageCopy.showSettings, symbol: "slider.horizontal.3"))
         }
         let section = item.librarySectionID.map(String.init)
@@ -126,13 +130,14 @@ enum ManageTools {
 
     /// Clean Up (when the screen offers it), scan, refresh (confirmed), analyze and empty the trash (confirmed) of a library.
     static func presentLibraryMenu(sectionId: String, api: APIClient, host: View, anchor: Rect, cleanUp: (() -> Void)? = nil) {
-        guard ServerOwnership.isOwner(), let window = host.window else { return }
+        let tools = ServerOwnership.tools(on: sectionId)
+        guard !tools.isEmpty, let window = host.window else { return }
         let menu = MenuView(title: ManageCopy.menuTitle, items: (cleanUp == nil ? [] : [MenuView.Item(id: "cleanUp", title: CleanupCopy.title, symbol: "sparkles")]) + [
             MenuView.Item(id: "scan", title: ManageCopy.scanLibrary, symbol: "arrow.triangle.2.circlepath"),
             MenuView.Item(id: "refresh", title: ManageCopy.refreshLibrary, symbol: "arrow.clockwise"),
-            MenuView.Item(id: "analyze", title: ManageCopy.analyzeLibrary, symbol: "waveform.badge.magnifyingglass"),
-            MenuView.Item(id: "trash", title: ManageCopy.emptyTrash, symbol: "trash", isDestructive: true),
-        ], anchor: anchor)
+        ] + (tools.contains(.analyze) ? [MenuView.Item(id: "analyze", title: ManageCopy.analyzeLibrary, symbol: "waveform.badge.magnifyingglass")] : [])
+            + (tools.contains(.emptyTrash) ? [MenuView.Item(id: "trash", title: ManageCopy.emptyTrash, symbol: "trash", isDestructive: true)] : []),
+        anchor: anchor)
         menu.onSelect = { [weak host] chosen in
             guard let host, let window = host.window else { return }
             switch chosen.id {

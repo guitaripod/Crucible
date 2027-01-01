@@ -177,7 +177,7 @@ package enum LibraryCleanup {
         report.versions = items.filter { ($0.Media?.count ?? 0) > 1 }
         report.short = items.filter { isVideo($0) && (1..<(shortSeconds * 1000)).contains($0.duration ?? 0) }
         if matchesTitles {
-            report.unmatched = items.filter { ["movie", "show"].contains($0.mediaType) && !LibraryDuplicates.isMatched($0.guid ?? "local://") }
+            report.unmatched = items.filter { ["movie", "show"].contains($0.mediaType) && !LibraryDuplicates.isMatched($0) }
         }
         guard let states else { return report }
         report.hasResearch = true

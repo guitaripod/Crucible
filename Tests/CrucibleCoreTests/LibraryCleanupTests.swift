@@ -111,15 +111,15 @@ struct LibraryCleanupTests {
 
     @Test func aSelectionOffersOwnerToolsToTheOwnerAndMergesOnlyVideos() {
         let films = [Self.video("1", "A", seconds: 60), Self.video("2", "A", seconds: 60, viewCount: 1)]
-        #expect(LibraryBatchAction.offered(for: films, isOwner: false, hasResearch: true) == [.markWatched, .markUnwatched, .addToPlaylist])
-        #expect(LibraryBatchAction.offered(for: films, isOwner: true, hasResearch: false) == [.markWatched, .markUnwatched, .addToPlaylist, .merge, .refresh, .analyze, .delete])
-        #expect(LibraryBatchAction.offered(for: [films[0]], isOwner: false, hasResearch: false) == [.markWatched, .addToPlaylist])
-        #expect(LibraryBatchAction.offered(for: [films[1]], isOwner: false, hasResearch: false) == [.markUnwatched, .addToPlaylist])
-        #expect(LibraryBatchAction.offered(for: [films[0]], isOwner: true, hasResearch: true).contains(.researchAgain))
-        #expect(!LibraryBatchAction.offered(for: [films[0]], isOwner: true, hasResearch: true).contains(.merge))
+        #expect(LibraryBatchAction.offered(for: films, tools: [], hasResearch: true) == [.markWatched, .markUnwatched, .addToPlaylist])
+        #expect(LibraryBatchAction.offered(for: films, tools: Set(OwnerTool.allCases), hasResearch: false) == [.markWatched, .markUnwatched, .addToPlaylist, .merge, .refresh, .analyze, .delete])
+        #expect(LibraryBatchAction.offered(for: [films[0]], tools: [], hasResearch: false) == [.markWatched, .addToPlaylist])
+        #expect(LibraryBatchAction.offered(for: [films[1]], tools: [], hasResearch: false) == [.markUnwatched, .addToPlaylist])
+        #expect(LibraryBatchAction.offered(for: [films[0]], tools: Set(OwnerTool.allCases), hasResearch: true).contains(.researchAgain))
+        #expect(!LibraryBatchAction.offered(for: [films[0]], tools: Set(OwnerTool.allCases), hasResearch: true).contains(.merge))
         let shows = [Self.video("3", "S", seconds: 0, type: "show"), Self.video("4", "T", seconds: 0, type: "show")]
-        #expect(!LibraryBatchAction.offered(for: shows, isOwner: true, hasResearch: false).contains(.merge))
-        #expect(LibraryBatchAction.offered(for: [], isOwner: true, hasResearch: true).isEmpty)
+        #expect(!LibraryBatchAction.offered(for: shows, tools: Set(OwnerTool.allCases), hasResearch: false).contains(.merge))
+        #expect(LibraryBatchAction.offered(for: [], tools: Set(OwnerTool.allCases), hasResearch: true).isEmpty)
     }
 
     @Test func aBatchCountsWhatWentThroughAndKeepsTheFirstRefusal() async {

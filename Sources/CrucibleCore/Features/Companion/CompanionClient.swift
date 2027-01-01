@@ -46,7 +46,7 @@ package enum CompanionStore {
     }
 
     /// The pairing, when it belongs to the Plex server Crucible is connected to.
-    package static func current(machineIdentifier: String? = ServerBootstrap.connection()?.machineIdentifier) -> CompanionServer? {
+    package static func current(machineIdentifier: String? = ServerBootstrap.plexConnection?.machineIdentifier) -> CompanionServer? {
         guard let server = load() else { return nil }
         guard let paired = server.plexMachineIdentifier, let machineIdentifier else { return server }
         return paired == machineIdentifier ? server : nil
@@ -906,7 +906,7 @@ package struct CompanionClient: Sendable {
 
     /// The paired Crucible Server's client, as the person signed in to Plex on this device, or nil when none is paired.
     package static func paired() -> CompanionClient? {
-        guard let server = CompanionStore.current(), let token = ServerBootstrap.connection()?.authToken else { return nil }
+        guard let server = CompanionStore.current(), let token = ServerBootstrap.plexConnection?.authToken else { return nil }
         return CompanionClient(server: server, plexToken: token)
     }
 

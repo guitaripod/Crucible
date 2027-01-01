@@ -36,7 +36,7 @@ package enum ServerActivity {
     /// The id the server stops a stream by, when the viewer owns the server and the row carries one.
     @MainActor
     package static func stoppableSessionID(_ session: PlexMetadata) -> String? {
-        guard ServerOwnership.isOwner(), let id = session.playbackSession?.id, !id.isEmpty else { return nil }
+        guard let id = session.playbackSession?.id, !id.isEmpty, ServerOwnership.allows(.stopStream, on: id) else { return nil }
         return id
     }
 

@@ -26,7 +26,7 @@ enum OwnerScreens {
         grid.onMenu = { [weak grid] session, point in
             guard let grid else { return }
             var extras: [(item: MenuView.Item, run: () -> Void)] = []
-            if ServerOwnership.isOwner(), let id = ServerActivity.stoppableSessionID(session) {
+            if let id = ServerActivity.stoppableSessionID(session) {
                 extras.append((MenuView.Item(id: "stop", title: ManageCopy.stopStream, symbol: "stop.circle", isDestructive: true), { [weak grid] in
                     guard let grid else { return }
                     presentStopReasons(sessionID: id, api: api, in: grid)

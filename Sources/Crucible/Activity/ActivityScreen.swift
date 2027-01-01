@@ -41,7 +41,7 @@ enum ActivityScreen {
     /// The owner's way into the Server Dashboard. Checked on every refresh, because a fresh install learns that the
     /// account owns the server a moment after launch.
     private static func showDashboardButton(on grid: MediaGridViewController, api: APIClient) {
-        guard ServerOwnership.isOwner() else {
+        guard ServerOwnership.allows(.dashboard) else {
             grid.navigationItem.rightBarButtonItem = nil
             return
         }

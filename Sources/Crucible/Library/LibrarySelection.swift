@@ -146,7 +146,7 @@ final class LibrarySelection {
     private func actionElements() -> [UIMenuElement] {
         guard let host else { return [] }
         let items = pickedItems
-        let offered = LibraryBatchAction.offered(for: items, isOwner: ServerOwnership.isOwner(), hasResearch: host.selectionHasResearch)
+        let offered = LibraryBatchAction.offered(for: items, hasResearch: host.selectionHasResearch)
         var own: [UIMenuElement] = []
         var owner: [UIMenuElement] = []
         var destructive: [UIMenuElement] = []

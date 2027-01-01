@@ -17,26 +17,32 @@ enum TVManageMenus {
         leavesScreenWhenDeleted: Bool = false,
         reload: @escaping @MainActor () -> Void
     ) -> UIMenu? {
-        guard ServerOwnership.isOwner(), ["movie", "show", "season", "episode"].contains(item.mediaType) else { return nil }
+        let tools = ServerOwnership.tools(on: item.id)
+        guard !tools.isEmpty, ["movie", "show", "season", "episode"].contains(item.mediaType) else { return nil }
         let api = env.api
         let key = item.id
         var actions: [UIMenuElement] = [
             UIAction(title: ManageCopy.refreshMetadata, image: UIImage(systemName: "arrow.clockwise")) { _ in
                 run(host: host, reloadAfter: .seconds(3), reload: reload) { try await LibraryManagement.refresh(ratingKey: key, api: api) }
             },
-            UIAction(title: ManageCopy.analyze, image: UIImage(systemName: "waveform.badge.magnifyingglass")) { _ in
-                run(host: host, reloadAfter: .seconds(3), reload: reload) { try await LibraryManagement.analyze(ratingKey: key, api: api) }
-            },
         ]
-        if item.mediaType == "movie" || item.mediaType == "show" {
+        if tools.contains(.analyze) {
+            actions.append(UIAction(title: ManageCopy.analyze, image: UIImage(systemName: "waveform.badge.magnifyingglass")) { _ in
+                run(host: host, reloadAfter: .seconds(3), reload: reload) { try await LibraryManagement.analyze(ratingKey: key, api: api) }
+            })
+        }
+        let isMatchable = item.mediaType == "movie" || item.mediaType == "show"
+        if isMatchable, tools.contains(.match) {
             actions.append(UIAction(title: ManageCopy.fixMatch, image: UIImage(systemName: "link")) { _ in
                 TVNavigation.push(TVFixMatchViewController(item: item, api: api, onMatched: reload), from: host)
             })
+        }
+        if isMatchable, tools.contains(.unmatch) {
             actions.append(UIAction(title: ManageCopy.unmatch, image: UIImage(systemName: "minus.circle")) { _ in
                 run(host: host, reloadAfter: .seconds(2), reload: reload) { try await LibraryManagement.unmatch(ratingKey: key, api: api) }
             })
         }
-        if item.mediaType == "show" {
+        if item.mediaType == "show", tools.contains(.showSettings) {
             actions.append(UIAction(title: ManageCopy.showSettings, image: UIImage(systemName: "slider.horizontal.3")) { _ in
                 TVNavigation.push(TVShowSettingsViewController(ratingKey: key, api: api), from: host)
             })
@@ -113,7 +119,8 @@ enum TVManageMenus {
     /// Clean Up (`cleanUp`, the kinds of trouble the library has, each opening its titles), then scan, refresh, analyze and
     /// empty the trash of a library.
     static func libraryMenu(sectionId: String, env: TVAppEnvironment, host: UIViewController, cleanUp: UIMenuElement? = nil) -> UIMenu? {
-        guard ServerOwnership.isOwner() else { return nil }
+        let tools = ServerOwnership.tools(on: sectionId)
+        guard !tools.isEmpty else { return nil }
         let api = env.api
         return UIMenu(title: ManageCopy.menuTitle, image: UIImage(systemName: "wrench.and.screwdriver"), children: (cleanUp.map { [$0] } ?? []) + [
             UIAction(title: ManageCopy.scanLibrary, image: UIImage(systemName: "arrow.triangle.2.circlepath")) { _ in
@@ -124,15 +131,17 @@ enum TVManageMenus {
                     run(host: host) { try await LibraryManagement.scan(sectionId: sectionId, force: true, api: api) }
                 }
             },
+        ] + (tools.contains(.analyze) ? [
             UIAction(title: ManageCopy.analyzeLibrary, image: UIImage(systemName: "waveform.badge.magnifyingglass")) { _ in
                 run(host: host) { try await LibraryManagement.analyze(sectionId: sectionId, api: api) }
             },
+        ] : []) + (tools.contains(.emptyTrash) ? [
             UIAction(title: ManageCopy.emptyTrash, image: UIImage(systemName: "trash"), attributes: .destructive) { _ in
                 host.presentConfirmation(title: ManageCopy.emptyTrash, message: ManageCopy.emptyTrashMessage, confirmTitle: ManageCopy.emptyTrash) {
                     run(host: host) { try await LibraryManagement.emptyTrash(sectionId: sectionId, api: api) }
                 }
             },
-        ])
+        ] : []))
     }
 
     /// Sends a tool to the server: an alert says it went, or that the server refused it, and the screen reloads once the

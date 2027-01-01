@@ -12,26 +12,32 @@ enum ManageMenus {
     /// reloads instead.
     static func itemMenu(for item: PlexMetadata, api: APIClient, host: UIViewController, researched: Bool = false, leavesScreenWhenDeleted: Bool = true,
                          reload: @escaping @MainActor () -> Void) -> UIMenu? {
-        guard ServerOwnership.isOwner(), ["movie", "show", "season", "episode"].contains(item.mediaType) else { return nil }
+        let tools = ServerOwnership.tools(on: item.id)
+        guard !tools.isEmpty, ["movie", "show", "season", "episode"].contains(item.mediaType) else { return nil }
         let key = item.id
         var actions: [UIMenuElement] = [
             UIAction(title: ManageCopy.refreshMetadata, image: UIImage(systemName: "arrow.clockwise")) { _ in
                 run(host: host, reloadAfter: .seconds(3), reload: reload) { try await LibraryManagement.refresh(ratingKey: key, api: api) }
             },
-            UIAction(title: ManageCopy.analyze, image: UIImage(systemName: "waveform.badge.magnifyingglass")) { _ in
-                run(host: host, reloadAfter: .seconds(3), reload: reload) { try await LibraryManagement.analyze(ratingKey: key, api: api) }
-            },
         ]
-        if item.mediaType == "movie" || item.mediaType == "show" {
+        if tools.contains(.analyze) {
+            actions.append(UIAction(title: ManageCopy.analyze, image: UIImage(systemName: "waveform.badge.magnifyingglass")) { _ in
+                run(host: host, reloadAfter: .seconds(3), reload: reload) { try await LibraryManagement.analyze(ratingKey: key, api: api) }
+            })
+        }
+        let isMatchable = item.mediaType == "movie" || item.mediaType == "show"
+        if isMatchable, tools.contains(.match) {
             actions.append(UIAction(title: ManageCopy.fixMatch, image: UIImage(systemName: "link")) { _ in
                 let picker = FixMatchViewController(item: item, api: api, onMatched: reload)
                 host.present(UINavigationController(rootViewController: picker), animated: true)
             })
+        }
+        if isMatchable, tools.contains(.unmatch) {
             actions.append(UIAction(title: ManageCopy.unmatch, image: UIImage(systemName: "minus.circle")) { _ in
                 run(host: host, reloadAfter: .seconds(2), reload: reload) { try await LibraryManagement.unmatch(ratingKey: key, api: api) }
             })
         }
-        if item.mediaType == "show" {
+        if item.mediaType == "show", tools.contains(.showSettings) {
             actions.append(UIAction(title: ManageCopy.showSettings, image: UIImage(systemName: "slider.horizontal.3")) { _ in
                 host.present(UINavigationController(rootViewController: ShowSettingsViewController(ratingKey: key, api: api)), animated: true)
             })
@@ -82,7 +88,8 @@ enum ManageMenus {
 
     /// Clean Up (when the screen offers it), scan, refresh, analyze and empty the trash of a library.
     static func libraryMenu(sectionId: String, api: APIClient, host: UIViewController, cleanUp: (@MainActor () -> Void)? = nil) -> UIMenu? {
-        guard ServerOwnership.isOwner() else { return nil }
+        let tools = ServerOwnership.tools(on: sectionId)
+        guard !tools.isEmpty else { return nil }
         let cleanUpAction = cleanUp.map { open in UIAction(title: CleanupCopy.title, image: UIImage(systemName: "sparkles")) { _ in open() } }
         return UIMenu(title: ManageCopy.menuTitle, image: UIImage(systemName: "wrench.and.screwdriver"), children: (cleanUpAction.map { [$0] } ?? []) + [
             UIAction(title: ManageCopy.scanLibrary, image: UIImage(systemName: "arrow.triangle.2.circlepath")) { _ in
@@ -93,15 +100,17 @@ enum ManageMenus {
                     run(host: host) { try await LibraryManagement.scan(sectionId: sectionId, force: true, api: api) }
                 }
             },
+        ] + (tools.contains(.analyze) ? [
             UIAction(title: ManageCopy.analyzeLibrary, image: UIImage(systemName: "waveform.badge.magnifyingglass")) { _ in
                 run(host: host) { try await LibraryManagement.analyze(sectionId: sectionId, api: api) }
             },
+        ] : []) + (tools.contains(.emptyTrash) ? [
             UIAction(title: ManageCopy.emptyTrash, image: UIImage(systemName: "trash"), attributes: .destructive) { _ in
                 confirm(title: ManageCopy.emptyTrash, message: ManageCopy.emptyTrashMessage, action: ManageCopy.emptyTrash, host: host) {
                     run(host: host) { try await LibraryManagement.emptyTrash(sectionId: sectionId, api: api) }
                 }
             },
-        ])
+        ] : []))
     }
 
     /// Sends a tool to the server: a haptic says it went, an alert says when the server refused it, and the screen

@@ -129,8 +129,10 @@ package enum ServerTopTen {
         return titles
     }
 
-    /// The movie's own key, or the show's for an episode; nil for anything else a server keeps history of.
+    /// The movie's own key, or the show's for an episode; nil for anything else a server keeps history of and for what another server
+    /// played, since the board is the first one's.
     private static func titleKey(of row: PlexHistoryEntry) -> String? {
+        guard ServerSeat.of(row.ratingKey ?? "") == .first else { return nil }
         switch row.type {
         case "movie": return row.ratingKey.flatMap { $0.isEmpty ? nil : $0 }
         case "episode": return row.grandparentRatingKey.flatMap { $0.isEmpty ? nil : $0 }

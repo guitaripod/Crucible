@@ -32,8 +32,8 @@ package struct ArtworkPlace: Hashable, Sendable, Identifiable {
     /// The pictures `item`'s card may show, the likeliest first; none for what the signed-in account may not change. An
     /// episode whose picture the viewer keeps covered leaves its own out, since every choice would give it away.
     @MainActor
-    package static func places(of item: PlexMetadata, isOwner: Bool = ServerOwnership.isOwner()) -> [ArtworkPlace] {
-        guard isOwner, ServerSeat.isTitle(item.id) else { return [] }
+    package static func places(of item: PlexMetadata, isOwner: Bool? = nil) -> [ArtworkPlace] {
+        guard isOwner ?? ServerOwnership.allows(.artwork, on: item.id), ServerSeat.isTitle(item.id) else { return [] }
         switch item.mediaType {
         case "movie", "show":
             return [ArtworkPlace(ratingKey: item.id, role: .poster), ArtworkPlace(ratingKey: item.id, role: .background)]

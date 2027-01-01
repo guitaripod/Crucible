@@ -97,6 +97,9 @@ package enum ServerBootstrap {
         )
     }
 
+    /// The first server when it is a Plex server, for what works only beside one.
+    static var plexConnection: PlexConnection? { kind == .plex ? connection() : nil }
+
     /// The signed-in account's own token, whichever Home profile is watching: the one that lists and switches profiles.
     package static var accountToken: String? {
         KeychainHelper.load(key: authTokenKey)

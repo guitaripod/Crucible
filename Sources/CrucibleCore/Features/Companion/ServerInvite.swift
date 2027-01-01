@@ -70,7 +70,7 @@ package struct ServerInvite: Hashable, Sendable {
         #if DEBUG
         if let staged = staged { return staged && !ledger.isDismissed(place) ? ServerInvite(place) : nil }
         #endif
-        let isOwner = ServerOwnership.isOwner()
+        let isOwner = ServerOwnership.allows(.crucibleServer)
         if place == .home, isOwner { ledger.noteFirstChance() }
         return due(place, isPaired: CompanionStore.current() != nil, isOwner: isOwner, isDemo: DemoMode.shared.isActive, dismissed: ledger.isDismissed(place),
                    firstChance: ledger.firstChance)

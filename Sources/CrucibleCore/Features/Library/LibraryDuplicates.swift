@@ -9,7 +9,7 @@ package enum LibraryDuplicates {
     /// What a copy is grouped by before running times are compared.
     package static func key(of item: PlexMetadata) -> String? {
         guard !item.id.isEmpty, ["movie", "clip", "video"].contains(item.mediaType) else { return nil }
-        if let guid = item.guid, isMatched(guid) { return "g|\(guid)" }
+        if let match = match(of: item) { return "g|\(match)" }
         let title = item.title.lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
         guard !title.isEmpty else { return nil }
         return "t|\(item.mediaType)|\(title)"
@@ -89,9 +89,14 @@ package enum LibraryDuplicates {
         return (media?.height ?? 0, container, media?.bitrate ?? 0)
     }
 
-    /// Whether `guid` names a match an agent made, not a file the server only knows by itself.
-    package static func isMatched(_ guid: String) -> Bool {
-        !(guid.hasPrefix("local://") || guid.contains("agents.none") || guid.hasPrefix("com.plexapp.agents.none"))
+    /// Whether the server knows which title `item` is, rather than only having the file.
+    package static func isMatched(_ item: PlexMetadata) -> Bool { match(of: item) != nil }
+
+    /// What every copy of the title is called: the match an agent made, or a site's number for it on a server whose own names are one to
+    /// a file.
+    private static func match(of item: PlexMetadata) -> String? {
+        guard let guid = item.guid, !guid.hasPrefix("local://"), !guid.contains("agents.none") else { return nil }
+        return WatchlistService.ownKey(fromGuid: guid) == nil ? guid : item.externalGuids?.map(\.id).min()
     }
 
     private static func rank(_ item: PlexMetadata) -> (Int, Int, Int, Int) {

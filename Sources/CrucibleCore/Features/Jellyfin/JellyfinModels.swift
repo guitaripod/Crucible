@@ -43,6 +43,9 @@ struct JellyfinItem: Decodable, Sendable {
     let extraType: String?
     let playlistItemId: String?
     let isFolder: Bool?
+
+    /// Whether it is only a folder of files: a show, a season and a collection are folders to Jellyfin too, and titles besides.
+    var isPlace: Bool { isFolder == true && !["Series", "Season", "BoxSet", "Playlist"].contains(type) }
 }
 
 struct JellyfinPage: Decodable, Sendable {
@@ -147,6 +150,8 @@ struct JellyfinSession: Decodable, Sendable {
     let userName: String?
     let client: String?
     let deviceName: String?
+    /// Whether the player lets others stop it.
+    let supportsRemoteControl: Bool?
     let nowPlayingItem: JellyfinItem?
     let playState: PlayState?
 }

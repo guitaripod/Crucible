@@ -141,7 +141,7 @@ final class CleanupScreen: ScreenView {
         let api = api
         let section = directory.key ?? ""
         let matchesTitles = directory.matchesTitles
-        let research = ServerOwnership.isOwner() ? CompanionClient.paired() : nil
+        let research = ServerOwnership.allows(.crucibleServer, on: section) ? CompanionClient.paired() : nil
         loadTask = Task { [weak self] in
             do {
                 let clock = ContinuousClock()

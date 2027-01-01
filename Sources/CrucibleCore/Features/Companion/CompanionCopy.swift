@@ -143,7 +143,7 @@ package enum PreviouslyOnRequest {
     }
 
     package static func recap(_ model: ShowDetailModel) async throws(CompanionError) -> (CompanionRecap, server: String) {
-        guard let server = CompanionStore.current(), let token = ServerBootstrap.connection()?.authToken else { throw .notPaired }
+        guard let server = CompanionStore.current(), let token = ServerBootstrap.plexConnection?.authToken else { throw .notPaired }
         do {
             let recap = try await CompanionClient(server: server, plexToken: token).recap(finished: finished(model))
             return (recap, server.name)
@@ -158,7 +158,7 @@ package enum PreviouslyOnRequest {
     /// On the device of the Plex server's owner, a Crucible Server that is not signed in to Plex yet is signed in by
     /// this pairing.
     package static func pair(_ invite: CompanionInvite, deviceName: String, platform: String, handedOn: Bool = false) async throws(CompanionError) -> CompanionServer {
-        let connection = ServerBootstrap.connection()
+        let connection = ServerBootstrap.plexConnection
         let server = try await CompanionPairing.pair(
             invite, deviceName: deviceName, platform: platform, machineIdentifier: connection?.machineIdentifier,
             plexToken: handedOn ? connection?.authToken : nil, owner: handedOn ? nil : await owner(connection)
@@ -184,7 +184,7 @@ package enum PreviouslyOnRequest {
     /// Where an Apple TV looks for Crucible Server before it knows one: beside the Plex server it uses, when that is on
     /// the home network or tailnet, so a handed-on pairing and the Plex token it carries go nowhere else.
     package static func hostsBesidePlex() -> [String] {
-        CompanionPairing.hostBesidePlex(ServerBootstrap.connection()?.serverURI).map { [$0] }?.filter { CompanionInvite.isNearby($0, tailnetNames: true) } ?? []
+        CompanionPairing.hostBesidePlex(ServerBootstrap.plexConnection?.serverURI).map { [$0] }?.filter { CompanionInvite.isNearby($0, tailnetNames: true) } ?? []
     }
 
     /// The pairing a nearby iPhone handed over, tried only beside the Plex server this Apple TV uses and only with the
@@ -198,7 +198,7 @@ package enum PreviouslyOnRequest {
     /// Pairs with the secret this Apple TV (or Linux computer, `platform` "linux") shows once a paired iPhone hands it to the
     /// server, keeping the pairing.
     package static func waitForHandOff(_ invite: CompanionInvite, deviceName: String, platform: String = "tvos", until deadline: Date) async throws(CompanionError) -> CompanionServer {
-        let connection = ServerBootstrap.connection()
+        let connection = ServerBootstrap.plexConnection
         let server = try await CompanionPairing.waitForHandOff(invite, deviceName: deviceName, platform: platform, machineIdentifier: connection?.machineIdentifier, plexToken: connection?.authToken, until: deadline)
         CompanionStore.save(server)
         return server
@@ -207,14 +207,14 @@ package enum PreviouslyOnRequest {
     /// The Crucible Server that answers beside the Plex server Crucible uses, when one does and it is on the home network
     /// or tailnet: how the guided setup notices that the install on the computer worked.
     package static func lookBesidePlex() async -> CompanionHello? {
-        let connection = ServerBootstrap.connection()
+        let connection = ServerBootstrap.plexConnection
         guard let host = CompanionPairing.hostBesidePlex(connection?.serverURI), CompanionInvite.isNearby(host, tailnetNames: true) else { return nil }
         return await CompanionPairing.look(at: host, machineIdentifier: connection?.machineIdentifier)
     }
 
     /// An invite from a typed code, tried where Crucible Server runs beside the Plex server Crucible uses.
     package static func invite(code: String) -> CompanionInvite? {
-        guard let host = CompanionPairing.hostBesidePlex(ServerBootstrap.connection()?.serverURI) else { return nil }
+        guard let host = CompanionPairing.hostBesidePlex(ServerBootstrap.plexConnection?.serverURI) else { return nil }
         return CompanionInvite(code: code, hosts: [host])
     }
 }

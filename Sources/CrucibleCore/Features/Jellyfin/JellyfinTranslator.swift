@@ -13,7 +13,7 @@ package actor JellyfinTranslator {
     private static let memoryLimit = 20_000
     private static let hubSize = 20
 
-    private let server: JellyfinServer
+    let server: JellyfinServer
     private var sections: (read: Date, list: [Section])?
     private var words: [Int: String] = [:]
     private var sectionOfTitle: [String: Section] = [:]
@@ -22,6 +22,8 @@ package actor JellyfinTranslator {
     /// By the number of the title, which is its file's too unless the title has several.
     private var chosenTracks: [Int: (audio: Int?, subtitle: Int?)] = [:]
     private var fileOfPart: [Int: (item: String, source: String)] = [:]
+    /// The matches last offered for a title, by what they are called.
+    var offered: [String: JellyfinMatch] = [:]
 
     package init(server: JellyfinServer) {
         self.server = server
@@ -82,10 +84,19 @@ package actor JellyfinTranslator {
         case ("sections", 2...):
             guard let section = try await section(parts[1]) else { return .unavailable }
             return try await self.section(section, parts.count > 2 ? parts[2] : nil, question)
+        case ("metadata", 2) where question.method == "DELETE":
+            try await delete(parts[1])
+            return .done
+        case ("metadata", 4) where parts[2] == "media" && question.method == "DELETE":
+            guard let file = Int(parts[3]).flatMap({ fileOfPart[$0] }) else { return .unavailable }
+            try await delete(file.source)
+            return .done
         case ("metadata", 2): return try await titles(parts[1].split(separator: ",").map(String.init), question)
         case ("metadata", 3...) where parts[2] == "children": return try await children(of: parts[1], question)
         case ("metadata", 3...) where parts[2] == "allLeaves": return try await leaves(of: parts[1])
-        case ("metadata", 3...):
+        case ("metadata", 3) where parts[2] == "subtitles": return try await subtitles(for: parts[1], question)
+        case ("metadata", 3): return try await manage(parts[1], parts[2], question)
+        case ("metadata", 4...):
             return JellyfinFiles.picture(question.path, width: nil, height: nil).map(JellyfinAnswer.file) ?? .unavailable
         case ("collections", 3...): return try await listing(["parentId": parts[1]], question, sort: [:])
         case ("onDeck", 1): return container(try await onDeck(size: question.int("X-Plex-Container-Size") ?? Self.hubSize))
@@ -103,20 +114,28 @@ package actor JellyfinTranslator {
         switch what {
         case nil:
             return .container(["size": 1, "Directory": [["key": String(section.number), "type": section.kind.rawValue, "title": section.title]]])
-        case "all" where question.method == "GET":
-            return try await sectionListing(section, question)
+        case "all": return question.method == "GET" ? try await sectionListing(section, question) : try await edit(question)
         case "genre", "decade", "contentRating", "resolution", "label":
             return try await facet(what ?? "", of: section)
         case "firstCharacter": return try await letters(of: section)
         case "collections":
             return try await listing(["includeItemTypes": "BoxSet", "recursive": "true"], question, sort: JellyfinWords.sort(nil), section: section)
         case "folder":
-            return try await listing(["parentId": section.id], question, sort: JellyfinWords.sort(nil), section: section)
+            return try await folder(question.query["parent"] ?? section.id, in: section)
         case "refresh":
-            try await server.send("POST", "/Items/\(section.id)/Refresh", ["recursive": "true"])
+            try await refresh(section.id, thoroughly: question.flag("force"))
             return .done
         default: return .unavailable
         }
+    }
+
+    /// What lies in a folder of a library: folders to go on into, which Plex lists as a place and not as a title, and titles.
+    private func folder(_ id: String, in section: Section) async throws -> JellyfinAnswer {
+        let items = try await server.ask(JellyfinPage.self, "/Items", [
+            "userId": server.userID, "parentId": id, "fields": JellyfinWords.listing, "sortBy": "IsFolder,SortName", "sortOrder": "Descending,Ascending",
+        ]).items
+        let (folders, titles) = (items.filter(\.isPlace), items.filter { !$0.isPlace })
+        return container(folders.map { ["key": "/library/sections/\(section.number)/folder?parent=\($0.id)", "title": $0.name ?? ""] } + written(titles, in: section), in: section)
     }
 
     private func sectionListing(_ section: Section, _ question: JellyfinQuestion) async throws -> JellyfinAnswer {
@@ -497,7 +516,7 @@ package actor JellyfinTranslator {
         switch what {
         case "scrobble": try await server.send("POST", "/UserPlayedItems/\(key)", user)
         case "unscrobble": try await server.send("DELETE", "/UserPlayedItems/\(key)", user)
-        case "rate": try await server.send("POST", "/UserItems/\(key)/UserData", user, body: ["Rating": Double(question.int("rating") ?? 0)])
+        case "rate": try await server.send("POST", "/UserItems/\(key)/UserData", user, body: ["Rating": Double(max(0, question.int("rating") ?? 0))])
         case "progress": try await server.send("POST", "/UserItems/\(key)/UserData", user, body: ["PlaybackPositionTicks": JellyfinTime.ticks(milliseconds: question.int("time") ?? 0)])
         case "timeline": try await report(key, question)
         default: return .unavailable
@@ -555,9 +574,12 @@ package actor JellyfinTranslator {
                 fields["viewOffset"] = JellyfinTime.milliseconds(session.playState?.positionTicks)
                 fields["User"] = ["title": session.userName ?? ""]
                 fields["Player"] = ["title": session.deviceName ?? "", "product": session.client ?? "", "state": session.playState?.isPaused == true ? "paused" : "playing"]
-                fields["Session"] = ["id": session.id ?? ""]
+                fields["Session"] = ["id": session.supportsRemoteControl == true ? session.id ?? "" : ""]
                 return fields
             })
+        case ["status", "sessions", "terminate"]:
+            try await stop(question.query["sessionId"] ?? "", saying: question.query["reason"] ?? "")
+            return .done
         default: return .unavailable
         }
     }

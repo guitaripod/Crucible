@@ -321,56 +321,6 @@ package struct MetadataEdit: Sendable, Equatable {
     }
 }
 
-/// Whether the signed-in account owns the connected server. Only the owner may scan, match, edit, delete or stop someone's
-/// stream, so those tools stay hidden for everyone else. Remembered per server and refreshed after each launch.
-@MainActor
-package enum ServerOwnership {
-    private static let storageKey = "serverOwnership.v1"
-
-    /// A Home profile other than the owner's never gets the owner's tools, whatever the server says about the account.
-    package static func isOwner(machineIdentifier: String? = ServerBootstrap.savedMachineIdentifier) -> Bool {
-        guard let machineIdentifier, HomeProfiles.active?.isAdmin ?? true else { return false }
-        return stored()[machineIdentifier] ?? false
-    }
-
-    /// Asks who may say, and remembers whether the viewer runs the connected server: plex.tv for a Plex server, any other about the
-    /// account on it.
-    package static func refresh(_ connection: PlexConnection, api: APIClient) async {
-        guard connection.kind != .plex else { return _ = await refresh(token: connection.plexTVToken, machineIdentifier: connection.machineIdentifier) }
-        guard let user = connection.userID, let account = try? await JellyfinAccount.read(user, at: await api.addresses) else { return }
-        remember(account.isOwner, of: connection.machineIdentifier)
-    }
-
-    /// Asks plex.tv which servers the account owns and remembers the answer for `machineIdentifier`.
-    @discardableResult
-    package static func refresh(token: String, machineIdentifier: String) async -> Bool {
-        guard let resources: [PlexResource] = try? await APIClient.plexTVRequest(.resources, token: token),
-              let server = resources.first(where: { $0.clientIdentifier == machineIdentifier }) else {
-            return isOwner(machineIdentifier: machineIdentifier)
-        }
-        remember(server.owned ?? false, of: machineIdentifier)
-        return server.owned ?? false
-    }
-
-    private static func remember(_ owned: Bool, of machineIdentifier: String) {
-        var all = stored()
-        all[machineIdentifier] = owned
-        UserDefaults.standard.set(all, forKey: storageKey)
-    }
-
-    #if DEBUG
-    package static func setForTesting(_ owned: Bool, machineIdentifier: String) {
-        var all = stored()
-        all[machineIdentifier] = owned
-        UserDefaults.standard.set(all, forKey: storageKey)
-    }
-    #endif
-
-    private static func stored() -> [String: Bool] {
-        UserDefaults.standard.dictionary(forKey: storageKey) as? [String: Bool] ?? [:]
-    }
-}
-
 /// The words of the server dashboard, which the iPhone and Apple TV screens share.
 package enum ServerDashboardCopy {
     package static let title = String(localized: "Server Dashboard", comment: "Title of the owner's server dashboard")

@@ -286,7 +286,7 @@ final class TVYouViewController: TVSettingsScaffold {
         if SeerrAccount.shared.isConnected, let watchlist = rows.firstIndex(where: { $0.id == RowID.watchlist }) {
             rows.insert(TVRowItem(id: RowID.requests, title: SeerrCopy.requests, symbol: "tray.full", accessory: .chevron), at: watchlist + 1)
         }
-        if ServerOwnership.isOwner(), let activity = rows.firstIndex(where: { $0.id == RowID.activity }) {
+        if ServerOwnership.allows(.dashboard), let activity = rows.firstIndex(where: { $0.id == RowID.activity }) {
             rows.insert(TVRowItem(id: RowID.dashboard, title: ServerDashboardCopy.title, symbol: "gauge.with.dots.needle.33percent", accessory: .chevron), at: activity + 1)
         }
         rows.insert(contentsOf: midgarRows(), at: 0)

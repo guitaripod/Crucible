@@ -5,7 +5,7 @@ extension TabBarController {
     /// Where the Plex server's card leads: the owner's dashboard while the server answers, and otherwise Server &
     /// Connection, whose routes and their latency say why it does not.
     func plexServerScreen() -> UIViewController {
-        guard ServerOwnership.isOwner(), PlexServerWatch.shared.status.reach != .unreachable else { return ServerDetailViewController(api: api) }
+        guard ServerOwnership.allows(.dashboard), PlexServerWatch.shared.status.reach != .unreachable else { return ServerDetailViewController(api: api) }
         return ServerDashboardViewController(api: api)
     }
 

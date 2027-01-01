@@ -95,7 +95,7 @@ final class CrucibleSidebar: NSObject {
         if let staged = Self.stagedServer { return staged }
         #endif
         guard !DemoCrucibleServer.isShown else { return .paired(ServerCard(DemoCrucibleServer.shownOverview)) }
-        guard let paired = CompanionStore.current() else { return ServerOwnership.isOwner() ? .invitation : nil }
+        guard let paired = CompanionStore.current() else { return ServerOwnership.allows(.crucibleServer) ? .invitation : nil }
         return .paired(serverCard ?? ServerCard(server: paired))
     }
 

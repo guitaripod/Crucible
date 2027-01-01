@@ -113,7 +113,7 @@ final class LibraryScreen: ScreenView {
 
     /// Reads the owner's Clean Up report ahead, so Clean Up opens on it at once.
     private func warmCleanup() {
-        guard ServerOwnership.isOwner() else { return }
+        guard ServerOwnership.allows(.cleanUp, on: model.sectionId) else { return }
         CleanupReports.shared.warm(sectionId: model.sectionId, matchesTitles: directory.matchesTitles, api: api,
                                    research: CompanionClient.paired())
     }
@@ -208,7 +208,7 @@ final class LibraryScreen: ScreenView {
     /// Asks the paired Crucible Server what research made of this library, for the owner only, once per visit unless
     /// `again`; a server that does not research it, or predates the question, leaves research's tools out.
     private func loadResearch(again: Bool = false) {
-        guard ServerOwnership.isOwner(), researchTask == nil, again || research.isEmpty, let client = CompanionClient.paired() else { return }
+        guard ServerOwnership.allows(.crucibleServer, on: model.sectionId), researchTask == nil, again || research.isEmpty, let client = CompanionClient.paired() else { return }
         let section = model.sectionId
         researchTask = Task { [weak self] in
             let states = (try? await client.researchStates(library: section)) ?? []
@@ -444,7 +444,7 @@ final class LibraryScreen: ScreenView {
         chips.append(.init(id: Control.folders, title: String(localized: "Folders", comment: "Short name of the button that browses a library by its folders"),
                            symbol: "folder"))
         chips.append(.init(id: Control.select, title: SelectionCopy.select, symbol: Symbol(SelectionCopy.symbol), isSelected: selection.isActive))
-        if ServerOwnership.isOwner() {
+        if ServerOwnership.allows(.cleanUp, on: model.sectionId) {
             chips.append(.init(id: Control.cleanUp, title: CleanupCopy.title, symbol: "sparkles"))
             chips.append(.init(id: Control.manage, title: ManageCopy.menuTitle, symbol: "wrench.and.screwdriver", opensMenu: true))
         }

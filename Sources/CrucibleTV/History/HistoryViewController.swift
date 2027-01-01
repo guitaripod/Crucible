@@ -364,7 +364,7 @@ final class HistoryViewController: TVScreenViewController {
 
     /// The owner's Remove from History, which deletes the play from the server's watch history.
     private func removeAction(for item: HistoryItem) -> UIAction? {
-        guard ServerOwnership.isOwner(), let historyKey = item.historyKey else { return nil }
+        guard let historyKey = item.historyKey, ServerOwnership.allows(.forget, on: item.ratingKey) else { return nil }
         let api = env.api
         return UIAction(title: String(localized: "Remove from History", comment: "Owner action that deletes a play from the server's watch history"), image: UIImage(systemName: "trash"), attributes: .destructive) { [weak self] _ in
             Task { @MainActor [weak self] in

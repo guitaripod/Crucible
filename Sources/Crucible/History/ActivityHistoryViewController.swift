@@ -654,7 +654,7 @@ final class ActivityHistoryViewController: UICollectionViewController, UISearchR
         }
         groups.append(UIMenu(options: .displayInline, children: navigate))
         groups.append(UIMenu(options: .displayInline, children: ShareActions.elements(WatchCardOrigin(history: entry.destination), api: api, host: self)))
-        if ServerOwnership.isOwner(), entry.historyKey != nil {
+        if ServerOwnership.allows(.forget, on: entry.id), entry.historyKey != nil {
             groups.append(UIMenu(options: .displayInline, children: [
                 UIAction(title: String(localized: "Remove from History"), image: UIImage(systemName: "trash"), attributes: .destructive) { [weak self] _ in
                     self?.remove(entry)
@@ -667,7 +667,7 @@ final class ActivityHistoryViewController: UICollectionViewController, UISearchR
     /// The owner's swipe that deletes a play from the server's watch history, which also takes it out of every app's
     /// history and the server's own statistics.
     private func removeAction(at indexPath: IndexPath) -> UISwipeActionsConfiguration? {
-        guard ServerOwnership.isOwner(), case .item(let entry) = dataSource.itemIdentifier(for: indexPath),
+        guard case .item(let entry) = dataSource.itemIdentifier(for: indexPath), ServerOwnership.allows(.forget, on: entry.id),
               entry.historyKey != nil else { return nil }
         let remove = UIContextualAction(style: .destructive, title: String(localized: "Remove", comment: "Swipe action that deletes a play from the server's watch history")) { [weak self] _, _, done in
             done(true)

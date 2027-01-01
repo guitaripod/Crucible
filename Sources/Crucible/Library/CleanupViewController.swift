@@ -114,7 +114,7 @@ final class CleanupViewController: UIViewController {
         let api = api
         let section = sectionId
         let matchesTitles = matchesTitles
-        let research = ServerOwnership.isOwner() ? CompanionClient.paired() : nil
+        let research = ServerOwnership.allows(.crucibleServer, on: sectionId) ? CompanionClient.paired() : nil
         loadTask = Task { [weak self] in
             do {
                 let clock = ContinuousClock()

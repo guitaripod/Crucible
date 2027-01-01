@@ -268,7 +268,7 @@ final class TVCleanupFeed {
 
     private func read() async throws -> LibraryCleanupReport {
         try await CleanupReports.shared.read(sectionId: section.id, matchesTitles: section.matchesTitles, api: api,
-                                             research: ServerOwnership.isOwner() ? CompanionClient.paired() : nil)
+                                             research: ServerOwnership.allows(.crucibleServer, on: section.id) ? CompanionClient.paired() : nil)
     }
 
     private func refresh() {
