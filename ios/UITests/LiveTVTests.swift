@@ -36,6 +36,12 @@ final class LiveTVTests: XCTestCase {
         app.descendants(matching: .any).matching(identifier: "livetv.program")
     }
 
+    /// The airing on screen that starts last: which one comes second in the guide depends on the time of day.
+    private func airingToCome(_ app: XCUIApplication) -> XCUIElement {
+        let onScreen = programs(app).allElementsBoundByIndex.filter { $0.isHittable && $0.frame.minX < app.frame.width - 40 }
+        return onScreen.max { $0.frame.minX < $1.frame.minX } ?? programs(app).firstMatch
+    }
+
     func testTheGuideShowsFreeAndTunerChannelsAndTheBetaNoteExplainsIt() throws {
         let (app, _) = try launch()
         openLiveTV(app)
@@ -86,7 +92,7 @@ final class LiveTVTests: XCTestCase {
         antenna.tap()
         XCTAssertTrue(IOSTest.wait(for: programs(app).element(boundBy: 2), "exists == true", timeout: 30))
         IOSTest.settle(2)
-        programs(app).element(boundBy: 1).tap()
+        airingToCome(app).tap()
         let record = app.buttons["Record"]
         XCTAssertTrue(record.waitForExistence(timeout: 10), "an airing to come offers Record")
         record.tap()
