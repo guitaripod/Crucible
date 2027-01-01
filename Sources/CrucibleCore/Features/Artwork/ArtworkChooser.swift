@@ -82,9 +82,10 @@ package final class ArtworkChooser {
         try await LibraryManagement.select(choice, kind: place.kind, ratingKey: place.ratingKey, api: api)
     }
 
-    /// `choice` as whoever made it left it, never the smaller copy the screen shows.
-    package func original(of choice: PlexArtworkChoice) async throws -> ArtworkOriginal {
-        guard let address = ArtworkOriginal.address(of: choice, ratingKey: place.ratingKey) else { throw APIError.invalidURL }
+    /// `choice` as whoever made it left it, never the smaller copy the screen shows. Several are fetched with the `place`
+    /// they were picked in, since the viewer may turn to another before the last one is here.
+    package func original(of choice: PlexArtworkChoice, in place: ArtworkPlace? = nil) async throws -> ArtworkOriginal {
+        guard let address = ArtworkOriginal.address(of: choice, ratingKey: (place ?? self.place).ratingKey) else { throw APIError.invalidURL }
         return try ArtworkOriginal(data: await api.file(at: address))
     }
 

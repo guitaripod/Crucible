@@ -51,11 +51,11 @@ final class ArtworkExporter {
         }
     }
 
-    /// Opens the share sheet with `picks`, pointing at `anchor` on iPad.
-    func share(_ picks: [Pick], from host: UIViewController, anchor: (any UIPopoverPresentationControllerSourceItem)?, progress: (@MainActor (Int) -> Void)? = nil) async {
+    /// Opens the share sheet with `picks`, pointing on iPad at what `anchor` gives once the files are here.
+    func share(_ picks: [Pick], from host: UIViewController, anchor: @escaping @MainActor () -> (any UIPopoverPresentationControllerSourceItem)?, progress: (@MainActor (Int) -> Void)? = nil) async {
         await export(picks, from: host, failure: ArtworkCopy.shareFailed, progress: progress) { files in
             let sheet = UIActivityViewController(activityItems: files, applicationActivities: nil)
-            sheet.popoverPresentationController?.sourceItem = anchor ?? host.view
+            sheet.popoverPresentationController?.sourceItem = anchor() ?? host.view
             sheet.completionWithItemsHandler = { activity, completed, _, _ in
                 guard activity == nil || completed else { return }
                 MidgarLog.info("Artwork share sheet closed completed=\(completed)", category: .ui)
@@ -124,11 +124,12 @@ final class ArtworkExporter {
     private func files(of picks: [Pick], progress: (@MainActor (Int) -> Void)?) async throws -> [URL] {
         try? FileManager.default.removeItem(at: Self.folder)
         try FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
+        let place = chooser.place
         var files: [Int: URL] = [:]
         var failure: (any Error)?
         var done = 0
         for start in stride(from: 0, to: picks.count, by: Self.atOnce) {
-            let fetches = picks[start..<min(start + Self.atOnce, picks.count)].map { pick in (pick.number, Task { try await self.file(of: pick) }) }
+            let fetches = picks[start..<min(start + Self.atOnce, picks.count)].map { pick in (pick.number, Task { try await self.file(of: pick, in: place) }) }
             for (number, fetch) in fetches {
                 do { files[number] = try await fetch.value } catch { failure = error }
                 done += 1
@@ -139,9 +140,8 @@ final class ArtworkExporter {
         return picks.compactMap { files[$0.number] }
     }
 
-    private func file(of pick: Pick) async throws -> URL {
-        let place = chooser.place
-        let original = try await chooser.original(of: pick.choice)
+    private func file(of pick: Pick, in place: ArtworkPlace) async throws -> URL {
+        let original = try await chooser.original(of: pick.choice, in: place)
         let url = Self.folder.appendingPathComponent(original.fileName(title: heading, place: place, number: pick.number))
         try await Task.detached { try original.data.write(to: url) }.value
         return url

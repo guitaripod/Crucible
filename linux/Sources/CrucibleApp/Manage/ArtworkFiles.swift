@@ -60,7 +60,7 @@ final class ArtworkFiles {
     }
 
     private func write(_ pick: Pick, of place: ArtworkPlace) async throws {
-        let original = try await chooser.original(of: pick.choice)
+        let original = try await chooser.original(of: pick.choice, in: place)
         let file = URL(fileURLWithPath: original.fileName(title: heading, place: place, number: pick.number))
         try await Task.detached {
             _ = try PicturesFolder.write(original.data, named: file.deletingPathExtension().lastPathComponent, fileExtension: file.pathExtension)

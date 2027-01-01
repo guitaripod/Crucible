@@ -60,7 +60,7 @@ final class ArtworkViewer: View {
 
     /// Goes `distance` pictures on, and brings the next one that way here ahead of time.
     private func step(_ distance: Int) {
-        guard choices.indices.contains(index + distance) else { return }
+        guard distance != 0, choices.indices.contains(index + distance) else { return }
         index += distance
         chooser.look(at: choice.id)
         stage.show(choice, isWide: isWide, from: distance)

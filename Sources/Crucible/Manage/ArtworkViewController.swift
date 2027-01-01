@@ -44,6 +44,9 @@ final class ArtworkViewController: UIViewController {
     private var grid: UICollectionView!
     private var dataSource: UICollectionViewDiffableDataSource<Int, String>!
     private lazy var selection = MultiSelectController(collectionView: grid, host: self)
+    /// The same two buttons for as long as the screen lives, so the share sheet has one to point at when the files are here.
+    private lazy var share = makeShareItem()
+    private lazy var save = makeSaveItem()
     private var shownPlace: ArtworkPlace?
     private var isApplying = false
     private var exported: (done: Int, total: Int)?
@@ -276,20 +279,30 @@ final class ArtworkViewController: UIViewController {
         selection.toolbarItemsProvider = { [weak self] count in self?.toolbarItems(picked: count) ?? [] }
     }
 
-    private func toolbarItems(picked count: Int) -> [UIBarButtonItem] {
-        let share = UIBarButtonItem(image: UIImage(systemName: "square.and.arrow.up"))
-        share.primaryAction = UIAction(image: UIImage(systemName: "square.and.arrow.up")) { [weak self] action in
+    private func makeShareItem() -> UIBarButtonItem {
+        let share = UIBarButtonItem(primaryAction: UIAction(image: UIImage(systemName: "square.and.arrow.up")) { [weak self] _ in
             self?.exportPicked { exporter, picks, host, progress in
-                await exporter.share(picks, from: host, anchor: action.sender as? UIBarButtonItem, progress: progress)
+                await exporter.share(picks, from: host, anchor: { self?.shareAnchor }, progress: progress)
             }
-        }
+        })
         share.accessibilityLabel = ArtworkCopy.share
         share.accessibilityIdentifier = "artwork.shareSelected"
+        return share
+    }
+
+    private func makeSaveItem() -> UIBarButtonItem {
         let save = UIBarButtonItem(primaryAction: UIAction(image: UIImage(systemName: "square.and.arrow.down")) { [weak self] _ in
             self?.exportPicked { exporter, picks, host, progress in await exporter.save(picks, from: host, progress: progress) }
         })
         save.accessibilityLabel = ArtworkCopy.save
         save.accessibilityIdentifier = "artwork.saveSelected"
+        return save
+    }
+
+    /// The bar's share button while the bar is there; picking may have ended before the files arrived.
+    private var shareAnchor: UIBarButtonItem? { selection.isEditing ? share : nil }
+
+    private func toolbarItems(picked count: Int) -> [UIBarButtonItem] {
         [share, save].forEach { $0.isEnabled = count > 0 && exported == nil }
         let label = UILabel()
         label.font = Theme.Font.footnoteSemibold
@@ -326,7 +339,7 @@ final class ArtworkViewController: UIViewController {
         }
         let share = UIAction(title: ArtworkCopy.share, image: UIImage(systemName: "square.and.arrow.up")) { [weak self] _ in
             guard let self else { return }
-            Task { await self.exporter.share([pick], from: self, anchor: self.grid.cellForItem(at: indexPath)) }
+            Task { await self.exporter.share([pick], from: self, anchor: { [weak self] in self?.grid.cellForItem(at: indexPath) }) }
         }
         let copy = UIAction(title: ArtworkCopy.copy, image: UIImage(systemName: "doc.on.doc")) { [weak self] _ in
             guard let self else { return }

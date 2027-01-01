@@ -80,7 +80,7 @@ final class ArtworkViewer: UIViewController {
             self?.run(with: self?.saveButton) { viewer, pick in await viewer.exporter.save([pick], from: viewer) }
         }, for: .primaryActionTriggered)
         shareButton.addAction(UIAction { [weak self] _ in
-            self?.run(with: self?.shareButton) { viewer, pick in await viewer.exporter.share([pick], from: viewer, anchor: viewer.shareButton) }
+            self?.run(with: self?.shareButton) { viewer, pick in await viewer.exporter.share([pick], from: viewer, anchor: { [weak viewer] in viewer?.shareButton }) }
         }, for: .primaryActionTriggered)
         captionLabel.font = Theme.Font.footnoteSemibold
         captionLabel.adjustsFontForContentSizeCategory = true

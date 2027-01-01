@@ -116,6 +116,10 @@ final class ArtworkTests: XCTestCase {
         saveSelected.tap()
         XCTAssertTrue(IOSTest.wait(for: saveSelected, "enabled == true", timeout: 20), "saving never ended")
         XCTAssertFalse(app.alerts.firstMatch.exists, "the pictures were not saved")
+        app.buttons["artwork.shareSelected"].tap()
+        XCTAssertTrue(sheet.waitForExistence(timeout: 20), "the share sheet never opened for several")
+        IOSTest.settle(2)
+        IOSTest.capture("05-share-several", in: self)
     }
 
     /// Answers the system's question, which a simulator that was asked before leaves out. The toast that says a picture was

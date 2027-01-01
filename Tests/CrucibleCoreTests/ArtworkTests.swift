@@ -121,6 +121,14 @@ struct ArtworkOriginalTests {
         #expect(server.requestedURLs.last?.hasSuffix("/library/metadata/1/file?url=upload%3A%2F%2Fposters%2Fa%26b") == true)
     }
 
+    @Test func aPictureIsAskedForThroughThePlaceItWasPickedInThoughAnotherIsShownNow() async throws {
+        let server = DetailStubServer()
+        server.reply(path: "/library/metadata/7/file", file: Self.jpeg)
+        let chooser = try await chooser([["key": "upload://posters/a", "ratingKey": "upload://posters/a"]], server)
+        _ = try await chooser.original(of: chooser.choices[0], in: ArtworkPlace(ratingKey: "7", role: .season))
+        #expect(server.requestedURLs.last?.contains("/library/metadata/7/file?") == true)
+    }
+
     @Test func anAnswerThatIsNoPictureIsAFailure() async throws {
         let server = DetailStubServer()
         server.reply(path: "/page", file: Data("<html>sign in</html>".utf8))
