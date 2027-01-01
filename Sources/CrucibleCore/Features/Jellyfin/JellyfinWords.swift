@@ -173,6 +173,8 @@ package enum JellyfinFiles {
             fields["subtitleStreamIndex"] = String(subtitle)
             fields["subtitleMethod"] = order.subtitles == "burn" ? "Encode" : "Hls"
         }
-        return "/Videos/\(id)/master.m3u8?" + fields.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: "&")
+        let begin = order.beginsAtStart ? order.start.map { Int(StreamPosition.transcodeStart($0)) } ?? 0 : 0
+        if begin > 0 { fields["startTimeTicks"] = String(JellyfinTime.ticks(milliseconds: begin * 1000)) }
+        return "/Videos/\(id)/\(begin > 0 ? "live" : "master").m3u8?" + fields.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: "&")
     }
 }

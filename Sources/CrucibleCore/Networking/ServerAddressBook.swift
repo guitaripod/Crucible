@@ -153,6 +153,9 @@ package struct StreamOrder: Sendable, Hashable {
     package var namesPlayer = false
     /// Where to begin, in seconds.
     package var start: Double?
+    /// Whether the stream itself has to begin at `start`, for a reader nobody can send there; a server that makes a playlist of the
+    /// whole title otherwise leaves the way there to the player.
+    package var beginsAtStart = false
     /// What becomes of the subtitles: Plex's word for it, or nil where there are none.
     package var subtitles: String?
     package var subtitleSize: Int?

@@ -201,6 +201,14 @@ struct JellyfinTranslatorTests {
         #expect(JellyfinFiles.stream(order).contains("mediaSourceId=1a&"))
         order.file = "/library/parts/1a/2b/file.mkv"
         #expect(JellyfinFiles.stream(order).contains("mediaSourceId=2b&"))
+        #expect(JellyfinFiles.stream(order).hasPrefix("/Videos/1a/master.m3u8?"))
+        order.start = 90.6
+        #expect(!JellyfinFiles.stream(order).contains("startTimeTicks"), "the player finds its place in a playlist of the whole title")
+        order.beginsAtStart = true
+        #expect(JellyfinFiles.stream(order).hasPrefix("/Videos/1a/live.m3u8?"))
+        #expect(JellyfinFiles.stream(order).contains("startTimeTicks=900000000"))
+        order.start = 0
+        #expect(JellyfinFiles.stream(order).hasPrefix("/Videos/1a/master.m3u8?"))
     }
 
     /// What Home shows right after the start was read on another day, so a title can be played before this translator ever wrote it.

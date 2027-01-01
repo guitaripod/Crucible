@@ -44,7 +44,7 @@ package enum TopShelfBuilder {
             self.maxVideoBitrate = maxVideoBitrate
         }
 
-        var book: ServerAddressBook { ServerAddressBook(baseURL: serverURL, token: token) }
+        package var book: ServerAddressBook { ServerAddressBook(baseURL: serverURL, token: token) }
         var device: ServerAddressBook.Device { ServerAddressBook.Device(identifier: clientIdentifier, platform: platform) }
     }
 
@@ -280,7 +280,7 @@ package enum TopShelfBuilder {
     /// The HLS stream the scene preview plays: the title itself from a little before `position`, the picture and sound
     /// copied where the Apple TV can play them, so the server only repackages it.
     static func scene(of item: PlexMetadata, at position: Double, source: Source) -> Preview? {
-        let session = "topshelf-\(item.id)"
+        let session = previewSession(of: item)
         return transcodeURL(title: item.id, offset: max(0, position - sceneLeadIn), session: session, source: source)
             .map { Preview(url: $0, session: session) }
     }
@@ -292,9 +292,14 @@ package enum TopShelfBuilder {
            let url = source.book.file(part.key, for: source.device) {
             return Preview(url: url, session: nil)
         }
-        let session = "topshelf-\(trailer.id)"
+        let session = previewSession(of: trailer)
         return transcodeURL(title: trailer.id, offset: nil, session: session, source: source)
             .map { Preview(url: $0, session: session) }
+    }
+
+    /// Names the stream of a preview so that its own server ends it.
+    private static func previewSession(of item: PlexMetadata) -> String {
+        ServerSeat.of(item.id).marked(id: "topshelf-\(ServerSeat.bare(item.id))")
     }
 
     /// The universal transcoder's HLS playlist, authorised and identified entirely by query items: the system player
@@ -302,6 +307,7 @@ package enum TopShelfBuilder {
     static func transcodeURL(title ratingKey: String, offset: Double?, session: String, source: Source) -> URL? {
         var order = StreamOrder(title: ratingKey, session: session, device: source.device)
         order.start = offset
+        order.beginsAtStart = true
         order.subtitles = "none"
         order.maxBitrate = source.maxVideoBitrate
         return source.book.stream(order)

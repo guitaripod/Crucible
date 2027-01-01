@@ -18,7 +18,9 @@ package final class ClipPlayer {
     package var onReady: (() -> Void)?
     private let api: APIClient
     private let source: TopShelfBuilder.Source
-    private let session = "crucible-clip-\(UUID().uuidString.prefix(8).lowercased())"
+    private let session: String
+    /// Whether the stream is the whole title, which plays from its beginning unless the player is sent to the scene.
+    private let holdsWholeTitle: Bool
     private var clock: TranscodeClock?
     private var timeObserver: Any?
     private var readiness: NSKeyValueObservation?
@@ -32,6 +34,9 @@ package final class ClipPlayer {
         self.clip = clip
         self.api = api
         self.source = source
+        session = ServerSeat.of(clip.item.id).marked(id: "crucible-clip-\(UUID().uuidString.prefix(8).lowercased())")
+        holdsWholeTitle = !source.book.isPlex(clip.item.id)
+        clock = holdsWholeTitle ? .itemTimeline : nil
         player.automaticallyWaitsToMinimizeStalling = true
         player.preventsDisplaySleepDuringVideoPlayback = true
     }
@@ -77,6 +82,9 @@ package final class ClipPlayer {
             Task { @MainActor [weak self] in self?.statusChanged(status) }
         }
         player.replaceCurrentItem(with: item)
+        if holdsWholeTitle {
+            player.seek(to: CMTime(seconds: clip.start, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        }
         timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 4), queue: .main) { [weak self] time in
             MainActor.assumeIsolated { self?.tick(time.seconds) }
         }
