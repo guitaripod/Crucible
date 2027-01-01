@@ -13,16 +13,17 @@ final class SubtitledStreamLoader: NSObject, AVAssetResourceLoaderDelegate, @unc
     /// What is being asked of the server, by the player's own request; touched on `queue` alone.
     private var tasks: [ObjectIdentifier: URLSessionDataTask] = [:]
 
-    /// The stream at `url`, its playlists and subtitles led through here.
-    static func asset(_ url: URL) -> AVURLAsset {
-        guard let address = SubtitledPlaylist.address(of: url) else { return AVURLAsset(url: url) }
+    /// The stream at `url`, its playlists and subtitles led through here, and the list of its pieces too where that has a `fault`.
+    static func asset(_ url: URL, fault: PieceFault? = nil) -> AVURLAsset {
+        guard let address = SubtitledPlaylist.address(of: url, fault: fault) else { return AVURLAsset(url: url) }
         let asset = AVURLAsset(url: address)
         asset.resourceLoader.setDelegate(shared, queue: shared.queue)
         return asset
     }
 
     func resourceLoader(_ loader: AVAssetResourceLoader, shouldWaitForLoadingOfRequestedResource request: AVAssetResourceLoadingRequest) -> Bool {
-        guard let url = request.request.url.flatMap(SubtitledPlaylist.server) else { return false }
+        guard let address = request.request.url, let url = SubtitledPlaylist.server(of: address) else { return false }
+        let fault = SubtitledPlaylist.fault(of: address)
         let key = ObjectIdentifier(request)
         nonisolated(unsafe) let request = request
         let task = HTTPSession.current.dataTask(with: url) { [weak self] data, response, error in
@@ -33,7 +34,8 @@ final class SubtitledStreamLoader: NSObject, AVAssetResourceLoaderDelegate, @unc
                     MidgarLog.error("Subtitled stream: \(url.lastPathComponent) answered \(status) \(error?.localizedDescription ?? "")", category: .playback)
                     return Self.send(request, to: url)
                 }
-                Self.answer(request, with: SubtitledPlaylist.answer(data, from: url))
+                guard let fault, url.lastPathComponent == "main.m3u8" else { return Self.answer(request, with: SubtitledPlaylist.answer(data, from: url, fault: fault)) }
+                self?.mend(fault, in: data, from: url, for: request)
             }
         }
         tasks[key] = task
@@ -43,6 +45,17 @@ final class SubtitledStreamLoader: NSObject, AVAssetResourceLoaderDelegate, @unc
 
     func resourceLoader(_ loader: AVAssetResourceLoader, didCancel request: AVAssetResourceLoadingRequest) {
         tasks.removeValue(forKey: ObjectIdentifier(request))?.cancel()
+    }
+
+    private func mend(_ fault: PieceFault, in data: Data, from url: URL, for request: AVAssetResourceLoadingRequest) {
+        nonisolated(unsafe) let request = request
+        Task { [queue] in
+            let playlist = await PieceMender.mended(fault, in: String(decoding: data, as: UTF8.self), from: url)
+            queue.async {
+                guard !request.isCancelled else { return }
+                Self.answer(request, with: SubtitledPlaylist.answer(Data(playlist.utf8), from: url, fault: fault))
+            }
+        }
     }
 
     private static func answer(_ request: AVAssetResourceLoadingRequest, with answer: SubtitledPlaylist.Answer) {

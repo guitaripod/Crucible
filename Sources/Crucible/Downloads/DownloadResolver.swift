@@ -25,6 +25,8 @@ enum DownloadResolver {
 
     struct Plan: Sendable {
         let url: URL
+        /// What has to be put right in the list of its pieces.
+        let pieceFault: PieceFault?
         let sessionID: String
         let estimatedBytes: Int64
         let durationMs: Int
@@ -71,7 +73,10 @@ enum DownloadResolver {
         }
 
         let sessionID = UUID().uuidString
-        guard let url = hlsURL(from: await api.addresses, ratingKey: ratingKey, mediaIndex: mediaIndex, file: part.key, sessionID: sessionID, maxVideoBitrate: bitrate) else {
+        let book = await api.addresses
+        let isWithinLimit = versions[mediaIndex].isWithin(bitrate)
+        let ceiling = isWithinLimit && !book.isPlex(ratingKey) ? nil : bitrate
+        guard let url = hlsURL(from: book, ratingKey: ratingKey, mediaIndex: mediaIndex, file: part.key, sessionID: sessionID, maxVideoBitrate: ceiling) else {
             throw DownloadResolverError.noURL
         }
 
@@ -81,6 +86,7 @@ enum DownloadResolver {
 
         return Plan(
             url: url,
+            pieceFault: book.pieceFault(of: versions[mediaIndex], in: ratingKey, isCopied: isWithinLimit),
             sessionID: sessionID,
             estimatedBytes: estimatedBytes,
             durationMs: durationMs,

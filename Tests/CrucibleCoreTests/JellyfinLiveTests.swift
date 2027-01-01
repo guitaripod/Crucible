@@ -137,6 +137,48 @@ struct JellyfinLiveTests {
         }
     }
 
+    /// The number that follows `name` in `data`, `skipping` bytes after it, as an MP4 writes one; `isLong` is of eight bytes.
+    private func number(after name: String, in data: Data, skipping: Int, isLong: Bool) throws -> UInt64 {
+        let place = try #require(data.range(of: Data(name.utf8))).upperBound + skipping
+        return data[place..<(place + (isLong ? 8 : 4))].reduce(0) { $0 << 8 | UInt64($1) }
+    }
+
+    /// An MP4 with its text beside it is repackaged, and each piece begins where the list says it does, in whatever order they are asked for.
+    @Test func everyPieceOfARepackagedFilmBeginsWhereItsListSays() async throws {
+        defer { ServerFleet.install(nil) }
+        guard member.kind == .jellyfin, let found = try await api.requestContainer(.search(query: "Undertow")).Hub?.first(where: { $0.type == "movie" })?.Metadata?.first(where: { $0.title == "Undertow" }),
+              let id = found.ratingKey, let film = try await api.requestContainer(.metadata(ratingKey: id)).Metadata?.first else { return }
+        let text = try #require(film.Media?.first?.Part?.first?.Stream?.first { $0.streamType == 3 }?.id)
+        let stream = try await StreamResolver.resolve(api: api, ratingKey: id, startSecs: nil, selectedSubtitleId: text, selectedAudioStreamId: nil,
+                                                      capabilities: PlaybackCapabilities(decodesHEVC: true, decodesAV1: true, showsHDR: true))
+        #expect(stream.pieceFault == .even && !stream.isDirectPlay)
+        guard case .playlist(let master) = SubtitledPlaylist.answer(try await APIClient.send(URLRequest(url: stream.url)).0, from: stream.url, fault: .even) else { return }
+        let address = try #require(master.components(separatedBy: "\n").first { $0.hasPrefix("crucible-even-") }.flatMap(URL.init(string:)))
+        let list = try #require(SubtitledPlaylist.server(of: address))
+        let file = try #require(CutPlaylist.file(behind: list))
+        let keys = try #require(try await KeyPictures.times { place, count in
+            var request = URLRequest(url: file)
+            request.setValue("bytes=\(place)-\(place + Int64(count) - 1)", forHTTPHeaderField: "Range")
+            let (data, response) = try await APIClient.send(request)
+            try #require(response.statusCode == 206)
+            return data
+        })
+        let even = String(decoding: try await APIClient.send(URLRequest(url: list)).0, as: UTF8.self)
+        let lines = CutPlaylist.exact(even, keys: keys).components(separatedBy: "\n")
+        let pieces = lines.filter { !$0.isEmpty && !$0.hasPrefix("#") }
+        #expect(pieces.count == keys.count)
+        let map = try #require(lines.first { $0.hasPrefix("#EXT-X-MAP:") }?.components(separatedBy: "\"").dropFirst().first)
+        let head = try await APIClient.send(URLRequest(url: try #require(URL(string: map, relativeTo: list)))).0
+        let perSecond = Double(try number(after: "mdhd", in: head, skipping: 12, isLong: false))
+        for number in [0, pieces.count / 2, pieces.count / 2 + 1, 3, pieces.count - 1, 4] {
+            let (piece, response) = try await APIClient.send(URLRequest(url: try #require(URL(string: pieces[number], relativeTo: list))))
+            try #require(response.statusCode == 200)
+            let begins = Double(try self.number(after: "tfdt", in: piece, skipping: 4, isLong: true)) / perSecond
+            #expect(abs(begins - keys[number]) < 0.15, "piece \(number) begins at \(begins), not \(keys[number])")
+        }
+        try await api.requestVoid(.stopTranscode(session: stream.sessionId))
+    }
+
     /// A player that draws every text itself gets each as a file, in the look it was made with, and a stream without any.
     @Test func aDesktopGetsTheFileOfTheSubtitleChosen() async throws {
         defer { ServerFleet.install(nil) }

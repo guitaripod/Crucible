@@ -33,6 +33,15 @@ package struct ServerAddressBook: Sendable, Hashable {
     /// Whether what `id` names is on a Plex server.
     package func isPlex(_ id: String) -> Bool { entry(id)?.book.kind == .plex }
 
+    /// What is wrong with the list of pieces the server of `id` gives for `media`, whose picture it passes on as it is where that `isCopied`.
+    package func pieceFault(of media: PlexMedia, in id: String, isCopied: Bool) -> PieceFault? {
+        switch entry(id)?.book.kind {
+        case .jellyfin: isCopied && CutPlaylist.misses(media) ? .even : nil
+        case .emby: .last
+        case .plex, nil: nil
+        }
+    }
+
     /// How `subtitle` comes with the converted picture of `id`. A player that draws every subtitle itself takes the file of it where the
     /// server gives one; Emby keeps a styled one styled by drawing it in.
     func delivery(of subtitle: PlexStream, in id: String, to player: PlaybackCapabilities) -> SubtitleDelivery {

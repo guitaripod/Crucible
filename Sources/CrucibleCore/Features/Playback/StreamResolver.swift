@@ -52,6 +52,8 @@ package struct ResolvedStream: Sendable {
     /// Whether the player starts where the stream was asked from by itself, as a Plex server's playlist makes it. Another server's
     /// playlist is the whole title, which plays from its beginning unless the player is sent on.
     package let opensWhereAsked: Bool
+    /// What has to be put right in the list of the picture's pieces on its way to the player.
+    package let pieceFault: PieceFault?
     /// Whether the player has to be sent to the place to start from.
     package var needsSeek: Bool { isDirectPlay || !opensWhereAsked }
     /// How the player's clock reads on this stream, when that is known before it plays.
@@ -78,8 +80,10 @@ package struct ResolvedStream: Sendable {
         segments: [SkipMarker]? = nil,
         subtitleDelivery: SubtitleDelivery = .none,
         mediaIndex: Int = 0,
-        opensWhereAsked: Bool = true
+        opensWhereAsked: Bool = true,
+        pieceFault: PieceFault? = nil
     ) {
+        self.pieceFault = pieceFault
         self.opensWhereAsked = opensWhereAsked
         self.mediaIndex = mediaIndex
         self.segments = segments ?? markers.compactMap(SkipMarker.init)
@@ -105,7 +109,8 @@ package struct ResolvedStream: Sendable {
             segments: segments,
             subtitleDelivery: subtitleDelivery,
             mediaIndex: mediaIndex,
-            opensWhereAsked: opensWhereAsked
+            opensWhereAsked: opensWhereAsked,
+            pieceFault: pieceFault
         )
     }
 
@@ -117,7 +122,8 @@ package struct ResolvedStream: Sendable {
             segments: segments,
             subtitleDelivery: subtitle == nil ? .none : isDirectPlay ? .track : .beside,
             mediaIndex: mediaIndex,
-            opensWhereAsked: opensWhereAsked
+            opensWhereAsked: opensWhereAsked,
+            pieceFault: pieceFault
         )
     }
 }
@@ -305,7 +311,8 @@ package enum StreamResolver {
             segments: segments,
             subtitleDelivery: delivery,
             mediaIndex: mediaIndex,
-            opensWhereAsked: book.isPlex(ratingKey)
+            opensWhereAsked: book.isPlex(ratingKey),
+            pieceFault: book.pieceFault(of: media, in: ratingKey, isCopied: isWithinLimit && delivery != .burned)
         )
     }
 

@@ -1,3 +1,5 @@
+import CrucibleCore
+import CrucibleMedia
 import Foundation
 import os
 
@@ -27,7 +29,7 @@ enum HLSDownloader {
         let segments: [String]
     }
 
-    static func resolve(masterURL: URL, ratingKey: String) async throws -> Resolved {
+    static func resolve(masterURL: URL, ratingKey: String, pieceFault: PieceFault? = nil) async throws -> Resolved {
         let dir = DownloadPaths.assetDir(ratingKey: ratingKey)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         DownloadPaths.excludeFromBackup(dir)
@@ -37,7 +39,8 @@ enum HLSDownloader {
               let mediaURL = URL(string: mediaLine, relativeTo: masterURL)?.absoluteURL else {
             throw HLSDownloadError.badPlaylist
         }
-        let mediaBody = try await fetchText(mediaURL)
+        let listed = try await fetchText(mediaURL)
+        let mediaBody = if let pieceFault { await PieceMender.mended(pieceFault, in: listed, from: mediaURL) } else { listed }
         let base = mediaURL.deletingLastPathComponent()
 
         let segments = segmentURIs(in: mediaBody)

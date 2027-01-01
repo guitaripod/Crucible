@@ -24,7 +24,7 @@ extension DownloadManager {
             if let posterPath = plan.posterPath ?? items[idx].plexThumbPath {
                 fetchPoster(path: posterPath, ratingKey: ratingKey, baseURL: cfg.baseURL, token: cfg.token)
             }
-            let resolved = try await HLSDownloader.resolve(masterURL: plan.url, ratingKey: ratingKey)
+            let resolved = try await HLSDownloader.resolve(masterURL: plan.url, ratingKey: ratingKey, pieceFault: plan.pieceFault)
             let onDisk = await HLSDownloader.segmentsOnDisk(resolved.segments, ratingKey: ratingKey)
             guard let liveIdx = index(ratingKey), items[liveIdx].state == .downloading else {
                 abandonTranscodeSession(plan.sessionID, ratingKey: ratingKey)
