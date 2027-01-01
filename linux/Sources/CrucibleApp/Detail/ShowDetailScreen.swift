@@ -497,6 +497,13 @@ final class ShowDetailScreen: DetailScreen {
             guard let self, let window = self.window else { return }
             PlaylistPicker.present(adding: [show], api: self.api, in: window)
         }))
+        if let maker = LibraryChannelMaker(show) {
+            list.append(DetailAction(id: "channel", title: maker.title, symbol: Symbol(maker.symbol), behaviour: .run { [weak self] in
+                let message = maker.toggle()
+                self?.rebuild()
+                if let message, let window = self?.window { PlayerToast.flash(message, symbol: Symbol(maker.symbol), in: window) }
+            }))
+        }
         list.append(incompatibleAction(for: show))
         if let playback = playbackSettingsAction(for: show) { list.append(playback) }
         if let artwork = artworkAction(for: show) { list.append(artwork) }

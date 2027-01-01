@@ -38,6 +38,10 @@ feature except What to Watch and Previously On, which use Crucible's hosted mode
   playlists you add (M3U with their XMLTV guides, duplicates merged), with search, favourites and channel up and down;
   a bare MPEG transport stream plays through an on-device relay on Apple and straight through mpv on Linux, where
   resting the pointer on an airing also asks your own model what the programme is. Crucible ships no channels.
+- **Your library as channels**: films by decade and genre, shows by genre, and any show or collection you choose, each on
+  the clock in the same guide with nothing to set up and nothing on your server to install. Every device shows the same
+  thing at the same minute, a channel keeps no history and no resume points, and Watch from the Start turns what is on
+  into an ordinary title.
 - **Fight night**: with Crucible Server paired, a sports event's page carries its whole fight card: the main card and
   prelims, both fighters of every bout in their corners with photo, record, rank and flag, the main event billed on
   top, and a tale of the tape behind each bout, on iPhone, iPad, Apple TV and Linux.

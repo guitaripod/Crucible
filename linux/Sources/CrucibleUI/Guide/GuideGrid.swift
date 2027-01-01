@@ -1,12 +1,44 @@
 import Foundation
 import Kiln
 
+/// What a channel without a logo wears in its place.
+public enum GuideMark: Equatable, Sendable {
+    case symbol(Symbol)
+    case text(String)
+
+    /// Draws the mark in the middle of a logo's tile.
+    @MainActor
+    func draw(in tile: Rect, scale: Float, context: inout DrawContext) {
+        let accent = Theme.current.palette.accent
+        switch self {
+        case .symbol(let symbol):
+            let side = tile.height * 0.5
+            context.symbol(symbol, in: Rect(x: tile.midX - side / 2, y: tile.midY - side / 2, width: side, height: side), color: accent)
+        case .text(let text):
+            let layout = Self.lettering(text, within: tile.width * 0.88, scale: scale)
+            context.text(layout, at: Point(x: tile.midX - layout.size.width / 2, y: tile.midY - layout.size.height / 2), color: accent)
+        }
+    }
+
+    /// The words at headline size, or smaller in the languages that write a decade too long for the tile.
+    @MainActor
+    private static func lettering(_ text: String, within width: Float, scale: Float) -> TextLayout {
+        var font = Theme.current.type.headline
+        let layout = TextLayout(text, font: font, scale: scale)
+        guard layout.size.width > width else { return layout }
+        font.size *= width / layout.size.width
+        return TextLayout(text, font: font, scale: scale)
+    }
+}
+
 /// A channel's row in the TV guide.
 public struct GuideRow: Equatable, Sendable {
     public var id: String
     public var number: String?
     public var title: String
     public var logo: ArtworkSource?
+    /// Shown until the logo is there, and where there is none.
+    public var mark: GuideMark?
     public var isFavorite: Bool
     /// The airings on the row, in time order; nil while they load.
     public var cells: [GuideCell]?
@@ -16,7 +48,8 @@ public struct GuideRow: Equatable, Sendable {
     public var fullTitle: String?
 
     public init(id: String, number: String?, title: String, logo: ArtworkSource?, isFavorite: Bool, cells: [GuideCell]?, tags: [String] = [],
-                fullTitle: String? = nil) {
+                fullTitle: String? = nil, mark: GuideMark? = nil) {
+        self.mark = mark
         self.id = id
         self.number = number
         self.title = title
@@ -619,6 +652,7 @@ public final class GuideGridView: View {
                 context.image(texture, in: logoRect.insetBy(metrics.tv(6), metrics.tv(6)), radius: 0, opacity: slot.opacity, fit: true)
             }
         }
+        if let mark = row.mark, logos[row.id]?.texture == nil, let scale = window?.scale { mark.draw(in: logoRect, scale: scale, context: &context) }
         drawChannelText(row, left: logoRect.maxX + metrics.tv(16), y: y, in: &context)
         context.clipped(to: Rect(x: gridLeft, y: y - metrics.tv(8), width: gridWidth, height: rowHeight + metrics.tv(16))) { inner in
             guard let cells = row.cells else {

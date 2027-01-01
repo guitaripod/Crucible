@@ -4,8 +4,8 @@ import Foundation
 /// Plex, or by one playlist in HD, FHD, 4K and a backup feed. Channels are the same when their names agree once case,
 /// accents, punctuation, quality marks ("HD", "FHD", "4K", "HEVC", "1080p"), feed marks ("Backup", "Alt") and a leading
 /// region ("UK:", "[US]", "DE |") are set aside, or when two playlists give them the same `tvg-id`. A region, a timeshift
-/// ("+1"), a regional name ("BBC One Scotland") keeps channels apart, while a number spelt out matches its digit ("BBC One" is "BBC 1"), and two channels of one
-/// Plex tuner are never folded. The copy kept is the best one: a tuner first, then one with a guide, then the sharpest
+/// ("+1"), a regional name ("BBC One Scotland") keeps channels apart, while a number spelt out matches its digit ("BBC One" is "BBC 1"), two channels of one
+/// Plex tuner are never folded, and a channel made from the library is nobody's copy. The copy kept is the best one: a tuner first, then one with a guide, then the sharpest
 /// picture, then the source listed first; the others stay behind it as alternates the player falls back to.
 package enum LiveChannelMerge {
     package struct Result: Sendable, Equatable {
@@ -80,7 +80,7 @@ package enum LiveChannelMerge {
         let source = switch channel.source.kind {
         case .plexDVR: 2
         case .playlist: 1
-        case .plexFree: 0
+        case .plexFree, .library: 0
         }
         return (source, key.guide != nil || channel.source.kind != .playlist ? 1 : 0, key.quality + (channel.isHD ? 1 : 0), -index)
     }
@@ -106,6 +106,10 @@ package enum LiveChannelMerge {
         let words: Set<String>
 
         init(_ channel: LiveChannel) {
+            guard channel.source.kind != .library else {
+                (name, guide, quality, words) = (nil, nil, 0, [])
+                return
+            }
             let parsed = Self.parse(Self.withoutLeadingNumber(channel.title, number: channel.number))
             name = parsed.name
             quality = parsed.quality
@@ -195,7 +199,7 @@ extension LiveTVPreferences {
         get { UserDefaults.standard.object(forKey: mergeKey) as? Bool ?? true }
         set {
             UserDefaults.standard.set(newValue, forKey: mergeKey)
-            Task { @MainActor in NotificationCenter.default.post(name: .liveSourcesChanged, object: nil) }
+            Task { @MainActor in NotificationCenter.default.post(name: .liveSourcesChanged, object: LiveChannelChoice.changed) }
         }
     }
 }

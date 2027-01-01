@@ -181,10 +181,16 @@ package struct PlaybackRequest: Sendable {
 
     package var isEpisode: Bool { mediaType == "episode" }
 
-    /// A trailer or other clip: it plays, but leaves no trace on the server (no timeline, no place to resume from).
-    package var isExtra: Bool { mediaType == Self.extraMediaType }
+    /// A trailer or other clip, or a title shown on a channel: it plays, but leaves no trace on the server (no timeline, no
+    /// place to resume from).
+    package var isExtra: Bool { mediaType == Self.extraMediaType || isOnChannel }
 
     package static let extraMediaType = "clip"
+
+    /// A title of the library shown on a channel made from it, which runs through as it airs: nothing in it is skipped.
+    package var isOnChannel: Bool { mediaType == Self.channelMediaType }
+
+    package static let channelMediaType = "channel"
 
     /// Plays `extra` (a trailer, a featurette) of `title`.
     package static func extra(_ extra: PlexMetadata, of title: PlexMetadata) -> PlaybackRequest {

@@ -642,6 +642,12 @@ final class TVShowDetailViewController: TVDetailViewController {
                 TVPlaylistPicker.present(adding: [show], env: env, from: self)
             }
         ))
+        if let maker = LibraryChannelMaker(show) {
+            actions.append(TVDetailAction(kind: .channel, title: maker.title, symbol: maker.symbol, handler: { [weak self] in
+                TVLibraryChannelActions.toggle(maker, host: self)
+                self?.rebuild()
+            }))
+        }
         actions.append(playbackSettingsAction(name: show.title))
         actions.append(.covers(show.coverSubject, isShow: true))
         actions.append(TVIncompatibleAction.button(for: show, env: env, host: self, reload: { [weak self] in self?.reload() }))

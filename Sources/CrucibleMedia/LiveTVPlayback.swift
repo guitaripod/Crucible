@@ -8,9 +8,15 @@ import MidgarCore
 /// bare transport stream through `LiveStreamRelay` so AVPlayer can show it, frees a tuner when the viewer moves on, and
 /// keeps Now Playing and the remote's next and previous track (channel up and down) in step. Both apps' player screens
 /// drive one of these.
+///
+/// A channel made from the library is played by a `PlaybackSession` for each of its titles, the engine every film and episode
+/// plays on, which brings its own player: `onPlayer` tells the screen to show it. When a title ends the next one follows.
 @MainActor
 package final class LiveTVPlayback {
-    package let player = AVPlayer()
+    /// The player of the channels that are streams.
+    private let streamPlayer = AVPlayer()
+    /// The player showing the channel now.
+    package private(set) var player: AVPlayer
     private let soundLift = SoundLift()
     package private(set) var channel: LiveChannel
     package let guide: LiveTVGuide?
@@ -18,6 +24,8 @@ package final class LiveTVPlayback {
     package private(set) var previous: LiveChannel?
     /// Called on the main thread when a channel starts tuning, with it.
     package var onChannel: ((LiveChannel) -> Void)?
+    /// Called when another player shows the channel from now on.
+    package var onPlayer: ((AVPlayer) -> Void)?
     /// Called once the picture of the current channel is ready.
     package var onReady: (() -> Void)?
     /// Called with a message when the channel could not be played.
@@ -25,8 +33,17 @@ package final class LiveTVPlayback {
 
     private var plan: LivePlaybackPlan?
     private var relay: LiveStreamRelay?
+    private var session: PlaybackSession?
+    private var sessionTask: Task<Void, Never>?
+    private var nextTask: Task<Void, Never>?
+    /// What a library channel has on, from the moment it is joined.
+    private var join: LiveJoin?
+    /// How many titles of the channel failed in a row.
+    private var failures = 0
     private var tuneTask: Task<Void, Never>?
     private var statusObservation: NSKeyValueObservation?
+    private var clock = LiveChannelClock()
+    private var pictureObservation: NSKeyValueObservation?
     private var commandTargets: [(MPRemoteCommand, Any)] = []
     private var stopped = false
     private var triedCopies: Set<String> = []
@@ -34,9 +51,10 @@ package final class LiveTVPlayback {
     package init(channel: LiveChannel, guide: LiveTVGuide?) {
         self.channel = channel
         self.guide = guide
-        player.automaticallyWaitsToMinimizeStalling = true
+        player = streamPlayer
+        streamPlayer.automaticallyWaitsToMinimizeStalling = true
         #if os(iOS)
-        player.audiovisualBackgroundPlaybackPolicy = .continuesIfPossible
+        streamPlayer.audiovisualBackgroundPlaybackPolicy = .continuesIfPossible
         #endif
     }
 
@@ -52,7 +70,21 @@ package final class LiveTVPlayback {
     /// Plays `channel`, freeing the previous one's tuner and relay first.
     package func tune(_ channel: LiveChannel) {
         triedCopies = [channel.id]
+        failures = 0
+        clock.press()
         open(channel)
+    }
+
+    /// Notes when `player` shows the channel's picture moving, for the log.
+    private func awaitPicture(from player: AVPlayer) {
+        pictureObservation = player.observe(\.timeControlStatus, options: [.initial, .new]) { [weak self] player, _ in
+            guard player.timeControlStatus == .playing else { return }
+            Task { @MainActor in
+                guard let self, self.player === player else { return }
+                self.pictureObservation = nil
+                self.clock.picture(of: self.channel.id)
+            }
+        }
     }
 
     /// Plays the next copy of the current channel's station from another source, when the guide merged any.
@@ -68,23 +100,32 @@ package final class LiveTVPlayback {
         self.previous = previous
     }
 
-    private func open(_ channel: LiveChannel) {
+    private func open(_ channel: LiveChannel, following ended: LiveProgram? = nil) {
         guard !stopped else { return }
         if channel.id != self.channel.id { previous = self.channel }
         self.channel = channel
         onChannel?(channel)
         guide?.watched(channel.id)
         updateNowPlaying()
-        let ending = (plan, relay)
+        let ending = (plan, relay, session)
         plan = nil
         relay = nil
+        session = nil
+        join = nil
+        sessionTask?.cancel()
+        nextTask?.cancel()
         ending.1?.stop()
         let api = api
         let token = token
         tuneTask?.cancel()
         tuneTask = Task { [weak self] in
             if let plan = ending.0 { await LivePlayback.stop(plan, api: api) }
+            await ending.2?.stop(keepsLastFrame: true)
             do {
+                if channel.libraryChannel != nil {
+                    try await self?.openTitle(on: channel, following: ended)
+                    return
+                }
                 let plan = try await LivePlayback.plan(for: channel, token: token, api: api)
                 guard let self, !Task.isCancelled, !self.stopped else {
                     await LivePlayback.stop(plan, api: api)
@@ -94,7 +135,7 @@ package final class LiveTVPlayback {
                 let url: URL
                 var relayed = false
                 switch plan.format {
-                case .hls:
+                case .hls, .title:
                     url = plan.url
                 case .transportStream:
                     let relay = LiveStreamRelay(source: plan.url, headers: plan.headers)
@@ -116,6 +157,90 @@ package final class LiveTVPlayback {
         }
     }
 
+    /// Plays what a library channel has on, or what comes after the title that `ended`, in a session of its own.
+    private func openTitle(on channel: LiveChannel, following ended: LiveProgram?) async throws {
+        guard let api else { throw LivePlayback.Failure.noServer }
+        let join = try await LivePlayback.join(channel, following: ended, api: api)
+        let session = PlaybackSession(api: api, request: join.request, installsRemoteCommands: false)
+        session.configureItem = { [weak self] item in
+            guard let self else { return }
+            item.externalMetadata = self.metadataItems()
+        }
+        do {
+            _ = try await session.prepare()
+        } catch {
+            session.discard()
+            guard !Task.isCancelled, !stopped, !(error is URLError) else { throw error }
+            return goOn(after: join, on: channel, because: (error as? LocalizedError)?.errorDescription ?? ConnectionError.message(for: error))
+        }
+        guard !Task.isCancelled, !stopped, self.channel.id == channel.id else { return session.discard() }
+        self.join = join
+        guard let player = session.begin() else { return }
+        self.session = session
+        #if os(iOS)
+        player.audiovisualBackgroundPlaybackPolicy = .continuesIfPossible
+        #endif
+        show(player)
+        awaitPicture(from: player)
+        streamPlayer.replaceCurrentItem(with: nil)
+        updateNowPlaying()
+        onChannel?(channel)
+        follow(session, on: channel, join: join)
+        MidgarLog.notice("Playing library channel \(channel.id)", category: .liveTV)
+    }
+
+    /// Goes on with the next title when one ends, and tries again or says so when one cannot be played.
+    private func follow(_ session: PlaybackSession, on channel: LiveChannel, join: LiveJoin) {
+        sessionTask = Task { [weak self] in
+            var isReady = false
+            for await event in session.events {
+                guard let self, self.session === session else { return }
+                switch event {
+                case .position:
+                    guard !isReady else { continue }
+                    isReady = true
+                    self.failures = 0
+                    self.onReady?()
+                case .finished, .upNext:
+                    self.open(channel, following: join.program)
+                    return
+                case .failed(let message):
+                    self.goOn(after: join, on: channel, because: message)
+                    return
+                default:
+                    continue
+                }
+            }
+        }
+        nextTask = Task { [weak self] in
+            let wait = join.program.end.timeIntervalSinceNow - Self.nextLead
+            if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+            guard !Task.isCancelled, let api = self?.api else { return }
+            await LivePlayback.prepareNext(after: join.program, on: channel, api: api)
+        }
+    }
+
+    /// A channel does not stop for a title that cannot be played: the next one comes on, and the viewer hears why only when
+    /// several in a row fail.
+    private func goOn(after join: LiveJoin, on channel: LiveChannel, because message: String) {
+        failures += 1
+        guard failures < LivePlayback.failuresBeforeGivingUp else {
+            failures = 0
+            return failOver(message)
+        }
+        MidgarLog.error("\(join.title.ratingKey) on \(channel.id) cannot be played (\(message)), going on to the next", category: .liveTV)
+        open(channel, following: join.program)
+    }
+
+    /// How long before a title ends what the next one needs is read.
+    private static let nextLead: TimeInterval = 30
+
+    private func show(_ player: AVPlayer) {
+        guard player !== self.player else { return }
+        self.player = player
+        onPlayer?(player)
+    }
+
     private func play(_ url: URL, headers: [String: String], relayed: Bool) {
         var options: [String: Any] = [:]
         if !relayed {
@@ -125,6 +250,7 @@ package final class LiveTVPlayback {
         }
         let item = AVPlayerItem(asset: AVURLAsset(url: url, options: options))
         item.externalMetadata = metadataItems()
+        show(streamPlayer)
         soundLift.follow(player)
         soundLift.attach(to: item, track: nil, key: "channel:\(channel.id)")
         statusObservation = item.observe(\.status, options: [.new]) { [weak self] item, _ in
@@ -143,6 +269,7 @@ package final class LiveTVPlayback {
         }
         player.replaceCurrentItem(with: item)
         player.play()
+        awaitPicture(from: player)
         MidgarLog.notice("Playing live channel \(channel.id)\(relayed ? " through the relay" : "")", category: .liveTV)
     }
 
@@ -162,9 +289,14 @@ package final class LiveTVPlayback {
         guard !stopped else { return }
         stopped = true
         tuneTask?.cancel()
+        sessionTask?.cancel()
+        nextTask?.cancel()
         statusObservation = nil
+        pictureObservation = nil
         player.pause()
-        player.replaceCurrentItem(with: nil)
+        streamPlayer.replaceCurrentItem(with: nil)
+        if let session { Task { await session.stop() } }
+        session = nil
         PlaybackAudio.shared.resign(self)
         relay?.stop()
         relay = nil
@@ -178,7 +310,10 @@ package final class LiveTVPlayback {
     }
 
     /// What airs now on the channel playing.
-    package var nowAiring: LiveProgram? { guide?.nowAndNext(channel.id).now }
+    package var nowAiring: LiveProgram? { join?.program ?? guide?.nowAndNext(channel.id).now }
+
+    /// The title of the library on now, for a viewer who wants to see it from its start.
+    package var titleOnNow: LiveLibraryTitle? { join?.title }
 
     private func metadataItems() -> [AVMetadataItem] {
         func item(_ identifier: AVMetadataIdentifier, _ value: String) -> AVMetadataItem {

@@ -64,8 +64,8 @@ enum TVDebugSession {
     /// that walk a title page are not changed by it. `CRUCIBLE_FIGHT_CARD` and `CRUCIBLE_SERVER_INVITE` stage a fight card and the
     /// invitations to Crucible Server (`CompanionStaging`). With `CRUCIBLE_MOCK=<url>` replaces the
     /// stored connection with the mock Plex server, signed in as Marcus, exactly like the
-    /// marketing capture harness, and forgets the languages remembered per show, every show's own playback rules and whether the
-    /// account owns the server, so no test inherits another's; the launch learns ownership again
+    /// marketing capture harness, and forgets the languages remembered per show, every show's own playback rules, what Live TV
+    /// was left on and whether the account owns the server, so no test inherits another's; the launch learns ownership again
     /// from plex.tv when `CRUCIBLE_PLEXTV` points at the mock. The real launch pipeline then runs against it.
     @MainActor
     static func bootstrapIfRequested() {
@@ -73,6 +73,7 @@ enum TVDebugSession {
         if environment["CRUCIBLE_FRESH"] == "1" {
             EyeComfort.forget()
             AccountSessionReset.signOut(.tv)
+            LiveTVPreferences.forgetAll()
             forgetDemo()
             ProMomentLedger().reset()
             WelcomeLedger.shared.stageFreshInstall(owesWelcome: environment["CRUCIBLE_WELCOME"] == "1")
@@ -87,6 +88,7 @@ enum TVDebugSession {
         guard let value = environment["CRUCIBLE_MOCK"], let base = URL(string: value) else { return }
         forgetDemo()
         TitleRulesStore.forgetAll()
+        LiveTVPreferences.forgetAll()
         ServerBootstrap.clear()
         ServerBootstrap.saveToken("mock-token")
         ServerBootstrap.saveServer(uri: base, name: "Marcus-PC", machineIdentifier: mockMachineIdentifier)

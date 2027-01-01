@@ -582,6 +582,10 @@ final class PlayerScreen: View {
             }
             return
         }
+        if isOnLibraryChannel {
+            if !forward, !isRepeat { say("\(LibraryChannelCopy.playFromStart): \(KeyName.home)", symbol: "gobackward") }
+            return
+        }
         let step = Double(forward ? Preferences.skipForwardSeconds : -Preferences.skipBackSeconds)
         guard isRepeat else {
             if scan != nil { endScan() }

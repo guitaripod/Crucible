@@ -1,0 +1,99 @@
+import XCTest
+
+/// Channels made from the library, on the Apple TV against the mock server: the guide fills with them, one plays from the minute
+/// it is at, its title is watched from the start through the transport bar, and a channel is removed from its airing's menu.
+@MainActor
+final class LibraryChannelsTests: TVTestCase {
+    private func labelled(_ app: XCUIApplication, _ text: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
+
+    private func focused(_ app: XCUIApplication) -> String { AppNavigation.focusedElement(app).label }
+
+    /// Opens the guide and moves down it to the first channel of the library, whose films carry their year.
+    private func openLibraryChannel() -> XCUIApplication {
+        let mock = ProcessInfo.processInfo.environment["CRUCIBLE_MOCK"] ?? ""
+        let app = AppNavigation.launchHome(extraEnvironment: ["CRUCIBLE_STYLE": "dark", "CRUCIBLE_PLEXTV": mock])
+        AppNavigation.selectTab("Live TV", in: app)
+        XCTAssertTrue(AppNavigation.element(app, "livetv.guide").waitForExistence(timeout: 30), "the guide opens")
+        for _ in 0..<30 where AppNavigation.focusedIdentifier(app) != "livetv.program" { TVTest.settle(1) }
+        XCTAssertEqual(AppNavigation.focusedIdentifier(app), "livetv.program", "the focus lands in the guide")
+        TVTest.settle(2)
+        for _ in 0..<12 where !isOnLibraryChannel(app) {
+            TVTest.remote.press(.down)
+            TVTest.settle(0.5)
+        }
+        XCTAssertTrue(isOnLibraryChannel(app), "the focus reaches a library channel")
+        return app
+    }
+
+    /// The strip over the guide names the channel of the airing in focus.
+    private func isOnLibraryChannel(_ app: XCUIApplication) -> Bool {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Movies, ' OR label CONTAINS ' Movies, '")).firstMatch.exists
+    }
+
+    func testAChannelPlaysFromWhereItIsAndItsTitleFromTheStart() {
+        let app = openLibraryChannel()
+        TVTest.capture("01-library-channels", in: self)
+        TVTest.remote.press(.select)
+        XCTAssertTrue(AppNavigation.element(app, "livetv.player").waitForExistence(timeout: 30), "the player opens")
+        TVTest.settle(5)
+        TVTest.capture("02-playing", in: self)
+        TVTest.settle(4)
+        TVTest.capture("02-playing-on", in: self)
+        TVTest.remote.press(.down)
+        TVTest.settle(2)
+        TVTest.capture("03-transport", in: self)
+        TVTest.remote.press(.up)
+        TVTest.settle(0.8)
+        TVTest.remote.press(.playPause)
+        TVTest.settle(1.5)
+        TVTest.remote.press(.up)
+        TVTest.settle(0.8)
+        for _ in 0..<8 where focused(app) != "Watch from the Start" {
+            TVTest.remote.press(.right)
+            TVTest.settle(0.4)
+        }
+        TVTest.capture("04-from-the-start-focused", in: self)
+        XCTAssertEqual(focused(app), "Watch from the Start", "the transport bar offers the title from its start")
+        TVTest.remote.press(.select)
+        XCTAssertTrue(TVTest.waitForNoElement(AppNavigation.element(app, "livetv.player"), timeout: 20), "the channel gives way to the title")
+        TVTest.settle(8)
+        TVTest.capture("05-from-the-start", in: self)
+    }
+
+    func testAChannelIsRemovedFromItsAiringsMenu() {
+        let app = openLibraryChannel()
+        TVTest.remote.press(.right)
+        TVTest.settle(0.8)
+        TVTest.remote.press(.select)
+        let remove = app.buttons["Remove Channel"].firstMatch
+        XCTAssertTrue(remove.waitForExistence(timeout: 10), "an airing to come offers to remove the channel")
+        XCTAssertTrue(app.buttons["Play Now"].firstMatch.exists, "a title that airs later can be played now")
+        TVTest.settle(0.8)
+        TVTest.capture("06-airing-actions", in: self)
+        for _ in 0..<6 where !remove.hasFocus {
+            TVTest.remote.press(.down)
+            TVTest.settle(0.4)
+        }
+        TVTest.remote.press(.select)
+        TVTest.settle(3)
+        TVTest.capture("07-removed", in: self)
+        AppNavigation.move(app, .up, untilFocusHasPrefix: "tv.chip.")
+        for _ in 0..<9 where AppNavigation.focusedIdentifier(app) != "tv.chip.playlists" {
+            TVTest.remote.press(.right)
+            TVTest.settle(0.4)
+        }
+        TVTest.remote.press(.select)
+        let restore = labelled(app, "Bring Back Removed Channels")
+        XCTAssertTrue(restore.waitForExistence(timeout: 15), "a removed channel can come back")
+        TVTest.settle(1)
+        TVTest.capture("08-settings", in: self)
+        for _ in 0..<6 where !focused(app).contains("Bring Back Removed Channels") {
+            TVTest.remote.press(.down)
+            TVTest.settle(0.4)
+        }
+        TVTest.remote.press(.select)
+        XCTAssertTrue(TVTest.waitForNoElement(restore, timeout: 10), "nothing is left to bring back")
+    }
+}

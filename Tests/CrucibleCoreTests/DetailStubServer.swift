@@ -21,6 +21,7 @@ final class DetailStubServer: @unchecked Sendable {
     let host = "detail-\(UUID().uuidString.lowercased()).test"
     private let state = NSLock()
     private var replies: [String: Reply] = [:]
+    private var queryReplies: [(path: String, query: String, reply: Reply)] = []
     private var log: [String] = []
     private var urlLog: [String] = []
 
@@ -71,6 +72,13 @@ final class DetailStubServer: @unchecked Sendable {
         state.unlock()
     }
 
+    /// Answers requests for `path` whose query holds `query` with `items`, before what the path alone is answered with.
+    func reply(path: String, query: String, items: [[String: Any]]) {
+        state.lock()
+        queryReplies.append((path, query, Reply(body: ["MediaContainer": ["size": items.count, "totalSize": items.count, "Metadata": items]])))
+        state.unlock()
+    }
+
     func reply(path: String, file: Data) {
         state.lock()
         replies[path] = Reply(file: file)
@@ -94,7 +102,8 @@ final class DetailStubServer: @unchecked Sendable {
         state.lock()
         log.append(path)
         urlLog.append(request.url?.absoluteString ?? path)
-        let reply = replies[path]
+        let query = request.url?.query ?? ""
+        let reply = queryReplies.first { $0.path == path && query.contains($0.query) }?.reply ?? replies[path]
         state.unlock()
         return reply ?? Reply(status: 404)
     }

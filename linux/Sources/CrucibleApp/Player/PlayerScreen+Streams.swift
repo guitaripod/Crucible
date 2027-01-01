@@ -200,11 +200,13 @@ extension PlayerScreen {
     func handle(_ event: VideoPlayer.Event) {
         switch event {
         case .loaded:
+            live?.failures = 0
             settleFileTracks()
             recheckAudioPassthrough()
         case .seeked:
             seekVeil?.lift()
             stills?.titleSeeks(false)
+            if let live { live.clock.picture(of: live.channel.id) }
         case .ended:
             if web?.isReplacing == true { return }
             if web?.video?.isLive == true {
@@ -217,6 +219,7 @@ extension PlayerScreen {
                 closeForSleep()
                 return
             }
+            if isOnLibraryChannel { return liveTitleEnded() }
             if let card, card.offer.autoplays || card.offer.playbackEnded { return }
             if card != nil { dismissCard() }
             offerNext(.playbackEnded)

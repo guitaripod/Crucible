@@ -1643,6 +1643,14 @@ class Handler(BaseHTTPRequestHandler):
             items = section_items(sid)
             if what is None:
                 return self.send_json(container(size=1, Directory=[{"key": sid, "type": kind, "title": title}]))
+            if what == "all" and (q.get("type") or [""])[0] == "4":
+                if q.get("show.id"):
+                    episodes = [ep for season in (LIB.children_of(q["show.id"][0]) or []) for ep in (LIB.children_of(season["ratingKey"]) or [])]
+                else:
+                    episodes = [ep for ep in (LIB.items.get(key) for key in (q.get("id") or [""])[0].split(",")) if ep]
+                c, page = paged(episodes, q, librarySectionID=int(sid), viewGroup="episode")
+                c["Metadata"] = [LIB.render(i) for i in page]
+                return self.send_json({"MediaContainer": c})
             if what == "all":
                 if env("MOCK_FAIL_GENRE") == "1" and q.get("genre"):
                     return self.not_found()

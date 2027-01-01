@@ -42,6 +42,7 @@ final class LiveTVPlayerPresenter: NSObject, @preconcurrency AVPlayerViewControl
     private func show(from host: UIViewController) {
         self.host = host
         playerController.player = playback.player
+        playback.onPlayer = { [weak self] player in self?.playerController.player = player }
         playerController.delegate = self
         playerController.allowsPictureInPicturePlayback = true
         playerController.canStartPictureInPictureAutomaticallyFromInline = true
@@ -55,13 +56,22 @@ final class LiveTVPlayerPresenter: NSObject, @preconcurrency AVPlayerViewControl
         }
         controls.onZap = { [weak self] offset in self?.playback.zap(by: offset) }
         controls.makeMenu = { [weak self] in self?.channelsMenu() ?? UIMenu() }
+        controls.onMenu = { open in if open { Self.releaseKeyboard() } }
         playback.onChannel = { [weak self] channel in
             guard let self else { return }
-            self.banner.show(channel: channel, program: self.playback.guide?.nowAndNext(channel.id).now)
+            self.playerController.requiresLinearPlayback = channel.libraryChannel != nil
+            self.playerController.speeds = channel.libraryChannel == nil ? AVPlaybackSpeed.systemDefaultSpeeds : []
+            self.banner.show(channel: channel, program: self.playback.nowAiring)
             self.controls.refreshMenu()
         }
         playback.onFailure = { [weak self] message in self?.showFailure(message) }
         host.present(playerController, animated: true) { [weak self] in self?.playback.start() }
+    }
+
+    /// Takes the keyboard from whatever holds it before the Channels menu opens. A menu can be searched by typing, so over a first
+    /// responder it brings the software keyboard up on every device without a real one.
+    private static func releaseKeyboard() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 
     private func channelsMenu() -> UIMenu {
@@ -74,6 +84,11 @@ final class LiveTVPlayerPresenter: NSObject, @preconcurrency AVPlayerViewControl
             return action
         }
         var children: [UIMenuElement] = [EyeComfortMenu.section { [weak self] in self?.controls.refreshMenu() }]
+        if playback.titleOnNow != nil {
+            let action = LibraryChannelAction.fromStart
+            children.append(UIAction(title: action.title, image: UIImage(systemName: action.symbol), handler: { [weak self] _ in self?.watchFromStart() })
+                .withSubtitle(playback.nowAiring?.title ?? ""))
+        }
         if let previous = playback.previous {
             children.append(UIAction(title: LiveTVCopy.previousChannel, image: UIImage(systemName: "arrow.uturn.backward"), handler: { [weak self] _ in
                 self?.playback.previousChannel()
@@ -87,6 +102,17 @@ final class LiveTVPlayerPresenter: NSObject, @preconcurrency AVPlayerViewControl
         var seen = Set<String>()
         children.append(UIMenu(title: LiveTVCopy.channels, options: .displayInline, children: nearby.filter { seen.insert($0.id).inserted }.map(action)))
         return UIMenu(title: current.numberedTitle, children: children)
+    }
+
+    /// Leaves the channel for the title it has on, played from its start like any other title.
+    private func watchFromStart() {
+        guard let title = playback.titleOnNow, let api = playback.guide?.context.api else { return }
+        Task { [weak self] in
+            guard let item = try? await title.item(api: api), let self, let host = self.playerController.presentingViewController else { return }
+            self.playback.stop()
+            if Self.active === self { Self.active = nil }
+            self.playerController.dismiss(animated: false) { LibraryChannelActions.play(item, from: 0, api: api, over: host) }
+        }
     }
 
     private func showFailure(_ message: String) {
@@ -164,8 +190,9 @@ extension UIApplication {
 final class LiveChannelControls: NSObject, UIGestureRecognizerDelegate {
     var onZap: ((Int) -> Void)?
     var makeMenu: (() -> UIMenu)?
+    var onMenu: ((Bool) -> Void)?
     private let glass = Glass.effectView(fallback: .systemThinMaterialDark, interactive: true)
-    private let menuButton = UIButton(configuration: .plain())
+    private let menuButton = MenuButton(configuration: .plain())
     private var hideTask: Task<Void, Never>?
 
     func install(in host: UIView, listeningOn playerView: UIView) {
@@ -182,7 +209,7 @@ final class LiveChannelControls: NSObject, UIGestureRecognizerDelegate {
         menuButton.accessibilityLabel = LiveTVCopy.channels
         menuButton.accessibilityIdentifier = "livetv.channels"
         menuButton.isPointerInteractionEnabled = true
-        menuButton.addAction(UIAction { [weak self] _ in self?.keepVisible() }, for: .menuActionTriggered)
+        menuButton.onMenu = { [weak self] open in self?.menuIs(open: open) }
         refreshMenu()
         let stack = UIStackView(arrangedSubviews: [up, menuButton, down])
         stack.axis = .vertical
@@ -210,6 +237,16 @@ final class LiveChannelControls: NSObject, UIGestureRecognizerDelegate {
 
     func refreshMenu() {
         menuButton.menu = makeMenu?()
+    }
+
+    /// The column stays for as long as its menu is open, and fades a few seconds after the menu closes.
+    private func menuIs(open: Bool) {
+        if open {
+            hideTask?.cancel()
+        } else {
+            keepVisible()
+        }
+        onMenu?(open)
     }
 
     private func button(symbol: String, label: String, identifier: String, action: @escaping () -> Void) -> UIButton {
@@ -271,6 +308,7 @@ final class LiveChannelBanner {
         glass.isUserInteractionEnabled = false
         channel.font = Theme.Font.caption1
         channel.textColor = Theme.Color.emberEyebrow
+        channel.accessibilityIdentifier = "livetv.banner"
         title.font = Theme.Font.headline
         title.textColor = .white
         let stack = UIStackView(arrangedSubviews: [channel, title])

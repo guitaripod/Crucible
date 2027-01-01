@@ -118,6 +118,11 @@ final class TVLivePlaylistsViewController: TVSettingsScaffold {
             rows.append(TVRowItem(id: "destination", title: LiveTVCopy.showDestination, value: LiveTVPreferences.showsDestination ? String(localized: "On") : String(localized: "Off"),
                                   symbol: "antenna.radiowaves.left.and.right"))
         }
+        rows.append(TVRowItem(id: "library", title: LibraryChannelCopy.setting, subtitle: LibraryChannelCopy.settingFooter,
+                              value: LiveTVPreferences.showsLibraryChannels ? String(localized: "On") : String(localized: "Off"), symbol: "books.vertical"))
+        if LibraryChannelChoices.removedCount > 0 {
+            rows.append(TVRowItem(id: "restore", title: LibraryChannelCopy.restore, symbol: "arrow.uturn.backward"))
+        }
         rows.append(TVRowItem(id: "plex", title: LiveTVCopy.showPlexChannels, subtitle: LiveTVCopy.showPlexChannelsFooter,
                               value: LiveTVPreferences.showsPlexChannels ? String(localized: "On") : String(localized: "Off"), symbol: "tv"))
         rows.append(TVRowItem(id: "merge", title: LiveTVCopy.mergeDuplicates, subtitle: LiveTVCopy.mergeDuplicatesFooter,
@@ -134,6 +139,12 @@ final class TVLivePlaylistsViewController: TVSettingsScaffold {
         switch id {
         case "destination":
             LiveTVPreferences.showsDestination.toggle()
+            render()
+        case "library":
+            LiveTVPreferences.showsLibraryChannels.toggle()
+            render()
+        case "restore":
+            LibraryChannelChoices.restoreRemoved()
             render()
         case "plex":
             LiveTVPreferences.showsPlexChannels.toggle()

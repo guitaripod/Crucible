@@ -15,6 +15,10 @@ extension PlayerScreen {
             recoverWeb(from: message)
             return
         }
+        if live != nil {
+            recoverLive(from: message)
+            return
+        }
         switch failurePolicy.decide(wasDirectPlay: stream?.isDirectPlay ?? false, isOffline: false) {
         case .fallBackToTranscode:
             fallBackToTranscode(after: message)

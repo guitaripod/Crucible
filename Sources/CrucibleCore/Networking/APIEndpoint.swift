@@ -18,6 +18,10 @@ package enum PlexEndpoint: Sendable {
     case sectionCatalogue(sectionId: String, filters: [URLQueryItem] = [], start: Int = 0, size: Int = 2000)
     /// These titles of a library as `sectionItems` lists them, in no order of theirs.
     case sectionTitles(sectionId: String, ratingKeys: [String])
+    /// Every episode of a show with no more than a channel needs to lay its programme out: names, numbers and lengths.
+    case showReels(sectionId: String, showKey: String)
+    /// What a guide says about the titles that air, a whole screen of them in one answer: `type` is 1 for films, 4 for episodes.
+    case airingTitles(sectionId: String, type: Int, ratingKeys: [String])
     case sectionGenres(sectionId: String)
     case sectionFacet(sectionId: String, facet: String)
     case sectionFirstCharacter(sectionId: String)
@@ -129,6 +133,11 @@ package enum PlexEndpoint: Sendable {
 
     static var plexTVBaseURL: URL { PlexTVHost.clients }
 
+    /// What a guide has no use for in a title's row, which is most of the row.
+    private static let reelElements = "Media,Image,UltraBlurColors,Guid,Writer,Country,Rating,Field,Label,Role,Director"
+    private static let reelFields = "summary,tagline,art,thumb,guid,slug,theme,key,chapterSource,primaryExtraKey,grandparentArt,grandparentGuid,grandparentKey,"
+        + "grandparentSlug,grandparentTheme,grandparentThumb,parentGuid,parentKey,parentThumb,parentTitle,addedAt,updatedAt,originallyAvailableAt"
+
     /// The most children Plex's catalogue lists in one page; it takes the page only as headers and pages of 20 otherwise.
     static let catalogPageSize = 300
 
@@ -208,7 +217,7 @@ package enum PlexEndpoint: Sendable {
             return path
         case .sectionItems(let sectionId, _, _, _, _, _, _, _, _):
             return "/library/sections/\(sectionId)/all"
-        case .sectionCatalogue(let sectionId, _, _, _), .sectionTitles(let sectionId, _):
+        case .sectionCatalogue(let sectionId, _, _, _), .sectionTitles(let sectionId, _), .showReels(let sectionId, _), .airingTitles(let sectionId, _, _):
             return "/library/sections/\(sectionId)/all"
         case .sectionFirstCharacter(let sectionId):
             return "/library/sections/\(sectionId)/firstCharacter"
@@ -415,6 +424,24 @@ package enum PlexEndpoint: Sendable {
         case .sectionTitles(_, let ratingKeys):
             return [
                 URLQueryItem(name: "id", value: ratingKeys.joined(separator: ",")),
+                URLQueryItem(name: "X-Plex-Container-Start", value: "0"),
+                URLQueryItem(name: "X-Plex-Container-Size", value: "\(ratingKeys.count)"),
+            ]
+        case .showReels(_, let showKey):
+            return [
+                URLQueryItem(name: "type", value: "4"),
+                URLQueryItem(name: "show.id", value: showKey),
+                URLQueryItem(name: "excludeElements", value: Self.reelElements),
+                URLQueryItem(name: "excludeFields", value: Self.reelFields),
+                URLQueryItem(name: "X-Plex-Container-Start", value: "0"),
+                URLQueryItem(name: "X-Plex-Container-Size", value: "5000"),
+            ]
+        case .airingTitles(_, let type, let ratingKeys):
+            return [
+                URLQueryItem(name: "type", value: "\(type)"),
+                URLQueryItem(name: "id", value: ratingKeys.joined(separator: ",")),
+                URLQueryItem(name: "excludeElements", value: Self.reelElements),
+                URLQueryItem(name: "excludeFields", value: "tagline,art,guid,slug,theme,chapterSource"),
                 URLQueryItem(name: "X-Plex-Container-Start", value: "0"),
                 URLQueryItem(name: "X-Plex-Container-Size", value: "\(ratingKeys.count)"),
             ]

@@ -285,7 +285,7 @@ uint32_t kiln_video_poll(kiln_video *v, kiln_video_state *state) {
             if (end->reason == MPV_END_FILE_REASON_ERROR) {
                 snprintf(state->error, sizeof state->error, "%s", mpv_error_string(end->error));
                 happened |= KILN_VIDEO_FAILED;
-            } else {
+            } else if (end->reason == MPV_END_FILE_REASON_EOF) {
                 happened |= KILN_VIDEO_ENDED;
             }
             break;

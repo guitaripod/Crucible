@@ -5,6 +5,7 @@ import Kiln
 public struct GuideSearchItem: Equatable, Sendable {
     public var id: String
     public var logo: ArtworkSource?
+    public var mark: GuideMark?
     public var title: String
     public var subtitle: String
     /// What the end of the row says: the time left, or when the airing starts.
@@ -12,7 +13,8 @@ public struct GuideSearchItem: Equatable, Sendable {
     /// How far an airing on now has run, 0 to 1.
     public var progress: Float?
 
-    public init(id: String, logo: ArtworkSource?, title: String, subtitle: String, trailing: String? = nil, progress: Float? = nil) {
+    public init(id: String, logo: ArtworkSource?, title: String, subtitle: String, trailing: String? = nil, progress: Float? = nil, mark: GuideMark? = nil) {
+        self.mark = mark
         self.id = id
         self.logo = logo
         self.title = title
@@ -271,6 +273,7 @@ public final class GuideSearchListView: View {
         }
         let ink = focused ? palette.onFocusFill : palette.label
         let inkSecondary = focused ? palette.onFocusFillSecondary : palette.labelSecondary
+        if let mark = item.mark, logos[item.id]?.texture == nil, let scale = window?.scale { mark.draw(in: logoRect, scale: scale, context: &context) }
         let left = logoRect.maxX + metrics.tv(20)
         var right = rect.maxX - metrics.tv(20)
         if let trailing = item.trailing, let label = layout("r\(item.id)\(trailing)", trailing, font: theme.type.callout, width: metrics.tv(360)) {

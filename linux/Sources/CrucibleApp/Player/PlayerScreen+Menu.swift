@@ -55,16 +55,20 @@ extension PlayerScreen {
                                       symbol: paused ? "play.fill" : "pause.fill", shortcut: KeyName.space) { [weak self] in self?.togglePause() }))
         let back = Preferences.skipBackSeconds
         let ahead = Preferences.skipForwardSeconds
-        entries.append(.action(Action(String(localized: "Skip Back \(back) s", comment: "Player menu, with the skip distance"), shortcut: KeyName.left,
+        let isOnLibraryChannel = isOnLibraryChannel
+        if isOnLibraryChannel {
+            entries.append(.action(Action(LibraryChannelCopy.playFromStart, symbol: "gobackward", shortcut: KeyName.home) { [weak self] in self?.watchFromStart() }))
+        }
+        if !isOnLibraryChannel { entries.append(.action(Action(String(localized: "Skip Back \(back) s", comment: "Player menu, with the skip distance"), shortcut: KeyName.left,
                                       keepsOpen: true) { [weak self] in
             guard let self else { return }
             self.seek(to: self.playhead - Double(back))
-        }))
-        entries.append(.action(Action(String(localized: "Skip Ahead \(ahead) s", comment: "Player menu, with the skip distance"), shortcut: KeyName.right,
+        })) }
+        if !isOnLibraryChannel { entries.append(.action(Action(String(localized: "Skip Ahead \(ahead) s", comment: "Player menu, with the skip distance"), shortcut: KeyName.right,
                                       keepsOpen: true) { [weak self] in
             guard let self else { return }
             self.seek(to: self.playhead + Double(ahead))
-        }))
+        })) }
         if let origin = jumpOrigin {
             entries.append(.action(Action(String(localized: "Go Back to \(TransportView.clock(origin))", comment: "Player menu: return to before the last jump"),
                                           symbol: "arrow.uturn.backward", shortcut: KeyName.chord(KeyName.shift, KeyName.backspace)) { [weak self] in
@@ -90,15 +94,15 @@ extension PlayerScreen {
         })
         entries.append(.submenu(String(localized: "Picture", comment: "Player menu"), symbol: "photo") { [weak self] in self?.pictureEntries() ?? [] })
         let chapters = ChapterList.playable(stream?.chapters ?? [])
-        if !chapters.isEmpty {
+        if !chapters.isEmpty, !isOnLibraryChannel {
             let current = ChapterList.current(chapters, at: position)
             entries.append(.submenu(String(localized: "Chapters", comment: "Player menu"), detail: current?.title, symbol: "list.bullet") {
                 [weak self] in self?.chapterEntries() ?? []
             })
         }
-        entries.append(.submenu(String(localized: "Loop", comment: "Player menu: A-B loop"), detail: loopDetail, symbol: "repeat") {
+        if !isOnLibraryChannel { entries.append(.submenu(String(localized: "Loop", comment: "Player menu: A-B loop"), detail: loopDetail, symbol: "repeat") {
             [weak self] in self?.loopEntries() ?? []
-        })
+        }) }
         entries.append(.submenu(String(localized: "Screenshot", comment: "Player menu"), symbol: "camera") { [weak self] in self?.screenshotEntries() ?? [] })
         entries.append(.submenu(SleepTimer.title, detail: sleepTimer?.menuTitle(isEpisode: isEpisode), symbol: "moon") {
             [weak self] in self?.sleepEntries() ?? []

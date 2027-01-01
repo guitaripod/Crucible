@@ -100,6 +100,6 @@ extension LiveProgram {
     func starting(at date: Date) -> LiveProgram {
         LiveProgram(id: id, channelID: channelID, title: title, episodeTitle: episodeTitle, summary: summary, start: date, end: end, image: image,
                     season: season, episode: episode, genres: genres, contentRating: contentRating, isNew: isNew, isLive: isLive,
-                    isPremiere: isPremiere, record: record)
+                    isPremiere: isPremiere, record: record, libraryTitle: libraryTitle)
     }
 }

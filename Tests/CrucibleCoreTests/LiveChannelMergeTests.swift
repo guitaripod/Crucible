@@ -13,6 +13,7 @@ struct LiveChannelMergeTests {
                                 groups: [String] = [], logo: URL? = nil) -> LiveChannel {
         let stream: LiveStream = switch source.kind {
         case .plexDVR: .plexDVR(dvrKey: "1", channel: id)
+        case .library: .library(LibraryChannel(reel: .show(ratingKey: id), title: title))
         case .plexFree: .plexFree(partKey: id)
         case .playlist: .address(URL(string: "https://s.example/\(id)")!, userAgent: nil, referrer: nil)
         }

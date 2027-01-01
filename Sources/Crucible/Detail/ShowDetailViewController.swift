@@ -546,6 +546,7 @@ final class ShowDetailViewController: CardCollectionViewController {
                 if let watchlist = WatchlistMenu.element(for: show, api: api, host: self) {
                     saves.append(watchlist)
                 }
+                if let channel = LibraryChannelActions.makeAction(for: show, host: self) { saves.append(channel) }
                 var watches = [UIMenuElement]()
                 if let model = self.model, PreviouslyOnRequest.offer(model) != .none {
                     watches.append(UIAction(title: CompanionCopy.previouslyOn, image: UIImage(systemName: "text.quote")) { [weak self] _ in

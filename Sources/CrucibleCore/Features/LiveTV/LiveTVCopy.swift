@@ -67,6 +67,7 @@ package enum LiveTVCopy {
                                           comment: "First line of the note the Beta tag beside Live TV opens")
     /// What Live TV covers, each with the symbol it is drawn beside.
     package static let betaPoints: [(symbol: String, text: String)] = [
+        ("books.vertical", String(localized: "Your own films and shows as channels that are always on, by show, decade and genre.", comment: "Live TV beta note: the channels made from the viewer's library")),
         ("tv", String(localized: "Plex’s free channels and their guide, on every Plex account.", comment: "Live TV beta note: what Plex's free channels give")),
         ("antenna.radiowaves.left.and.right", String(localized: "Channels from a tuner on your Plex server, with recordings (recording needs Plex Pass on the server).",
                                                      comment: "Live TV beta note: tuner channels and recording")),
@@ -88,7 +89,7 @@ package enum LiveTVCopy {
 
     // MARK: Settings
 
-    package static let settingsSummary = String(localized: "Plex’s free channels, a tuner on your server and your own channel playlists.", comment: "Settings: what the Live TV page holds")
+    package static let settingsSummary = String(localized: "Your library as channels, Plex’s free channels, a tuner on your server and your own channel playlists.", comment: "Settings: what the Live TV page holds")
     package static let showDestination = String(localized: "Show Live TV", comment: "Setting that shows or hides the Live TV tab")
     package static let showDestinationFooter = String(localized: "Live TV gets its own tab with the guide.", comment: "Footer under the setting that shows the Live TV tab")
 

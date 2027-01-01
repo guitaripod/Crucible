@@ -23,8 +23,17 @@ struct FileTracks {
 
     /// mpv options that open the file on these tracks, so it starts in the right language instead of switching once open.
     var loadOptions: KeyValuePairs<String, String> {
-        ["aid": audio.map(String.init) ?? "auto", "sid": subtitle.map(String.init) ?? "no"]
+        ["aid": audioOption, "sid": subtitleOption]
     }
+
+    /// The same for a title joined in the middle of a channel: at the nearest whole picture, since decoding on to the exact
+    /// second would only make the viewer wait for it.
+    var joinOptions: KeyValuePairs<String, String> {
+        ["aid": audioOption, "sid": subtitleOption, "hr-seek": "no"]
+    }
+
+    private var audioOption: String { audio.map(String.init) ?? "auto" }
+    private var subtitleOption: String { subtitle.map(String.init) ?? "no" }
 
     /// mpv's number for the audio stream `id`.
     static func audioTrack(_ id: Int?, among tracks: [PlexStream]) -> Int? {

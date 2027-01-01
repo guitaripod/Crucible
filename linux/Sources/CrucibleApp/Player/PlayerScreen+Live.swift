@@ -21,6 +21,12 @@ final class LiveSession {
     /// How far playback trails the live edge from pauses since the stream last opened, and when the pause going on began.
     var behind: Double = 0
     var pausedAt: Date?
+    /// How many titles of a library channel failed in a row.
+    var failures = 0
+    /// Reads what a library channel's next title needs shortly before this one ends.
+    var nextTask: Task<Void, Never>?
+    /// How long the change to the channel on took.
+    var clock = LiveChannelClock()
 
     init(channel: LiveChannel, guide: LiveTVGuide?) {
         self.channel = channel
@@ -35,6 +41,10 @@ final class LiveSession {
 /// opens as it is, or a tuner the server tunes first), with channel up and down (Page Up and Page Down, N, the media keys'
 /// Next and Previous), Previous Channel (Backspace) and a channel's number typed on the digits. A banner says which channel
 /// and what is on whenever the channel changes.
+///
+/// A channel made from the library plays the file of each title as the library would, in the viewer's languages, from where
+/// the channel has got to, and the next one when it ends. It keeps no place and cannot be skipped through: Home leaves the
+/// channel for the title's start.
 extension PlayerScreen {
     func startLive() {
         guard let live else { return }
@@ -83,7 +93,8 @@ extension PlayerScreen {
             live.pausedAt = nil
         }
         transport.behindLive = live.behind + (live.pausedAt.map { now.timeIntervalSince($0) } ?? 0)
-        let airing = Self.airing(of: live.channel, guide: live.guide, at: now.addingTimeInterval(-transport.behindLive))
+        let moment = live.plan?.title?.join.program.start.addingTimeInterval(1) ?? now.addingTimeInterval(-transport.behindLive)
+        let airing = Self.airing(of: live.channel, guide: live.guide, at: moment)
         if transport.live != airing {
             transport.live = airing
             transport.title = [airing.channel, airing.start == nil ? nil : airing.title].compactMap { $0 }.joined(separator: " · ")
@@ -148,9 +159,13 @@ extension PlayerScreen {
 
     /// Plays `channel`, ending the previous one's tuner session first; when it fails, a copy of its station from another
     /// source plays instead, if the guide merged any.
-    func tune(_ channel: LiveChannel, failingOver: Bool = false) {
+    /// On a library channel, `ended` is the title whose end brings the next.
+    func tune(_ channel: LiveChannel, failingOver: Bool = false, following ended: LiveProgram? = nil) {
         guard let live else { return }
+        live.nextTask?.cancel()
+        pingTask?.cancel()
         if failingOver { live.triedCopies.insert(channel.id) } else { live.triedCopies = [channel.id] }
+        if !failingOver, ended == nil { live.clock.press() }
         let ending = live.plan
         let api = live.api
         let token = live.token
@@ -162,7 +177,7 @@ extension PlayerScreen {
         resolveTask = Task { [weak self] in
             if let ending { await LivePlayback.stop(ending, api: api) }
             do {
-                let plan = try await LivePlayback.plan(for: channel, token: token, api: api)
+                let plan = try await LivePlayback.plan(for: channel, token: token, api: api, following: ended)
                 guard let self, !Task.isCancelled, !self.closed else {
                     await LivePlayback.stop(plan, api: api)
                     return
@@ -187,22 +202,83 @@ extension PlayerScreen {
         live.behind = 0
         live.pausedAt = nil
         transport.behindLive = 0
-        stream = ResolvedStream(url: plan.url, isDirectPlay: true, sessionId: "", subtitles: [], audioTracks: [], markers: [])
+        let title = plan.title
+        let start = title.map { Self.streamStart(of: $0.stream, at: $0.join.at) } ?? 0
+        let isFile = title?.stream.isDirectPlay ?? true
+        stream = title?.stream ?? ResolvedStream(url: plan.url, isDirectPlay: true, sessionId: "", subtitles: [], audioTracks: [], markers: [])
         segments = []
-        streamOffset = 0
+        streamOffset = isFile ? 0 : start
         var headers = plan.headers
         if let agent = headers.removeValue(forKey: "User-Agent") { player.set("user-agent", agent) }
         player.set("speed", "1")
-        player.set("sid", "no")
+        if title == nil { player.set("sid", "no") } else { player.set("sub-scale", String(format: "%.2f", Double(Preferences.subtitleSize.rawValue) / 100)) }
         loadTweaks()
         applyDisplay()
-        player.load(plan.url, start: 0, headers: headers, options: Self.liveOptions(for: plan))
+        player.load(plan.url, start: isFile ? start : 0, headers: headers, options: Self.liveOptions(for: plan))
         player.setPaused(false)
         ScreenAwake.hold(true, in: window)
         live.guide?.watched(channel.id)
         infoPanel?.update(infoContent)
+        if let title { follow(title, of: plan, on: channel, in: live) }
         showBanner(channel)
-        MidgarLog.notice("Playing live channel \(channel.id) (\(plan.format == .hls ? "HLS" : "transport stream"))", category: .liveTV)
+        MidgarLog.notice("Playing live channel \(channel.id) (\(plan.format))", category: .liveTV)
+    }
+
+    /// Whether the channel playing is one made from the library, whose titles have a start to go to and no timeline to skip in.
+    var isOnLibraryChannel: Bool { live?.channel.libraryChannel != nil }
+
+    /// Keeps the server converting the title while it plays, and reads the next one just before it is due.
+    private func follow(_ title: LivePlaybackPlan.Title, of plan: LivePlaybackPlan, on channel: LiveChannel, in live: LiveSession) {
+        let api = live.api
+        let program = title.join.program
+        pingTask = Task { await LivePlayback.keepAlive(plan, api: api) }
+        live.nextTask = Task {
+            try? await Task.sleep(for: .seconds(max(program.end.timeIntervalSinceNow - 30, 0)))
+            guard !Task.isCancelled else { return }
+            await LivePlayback.prepareNext(after: program, on: channel, api: api)
+        }
+    }
+
+    /// The title of a library channel ended: what comes after it plays, or, when the server stopped converting before the end,
+    /// what is on now.
+    func liveTitleEnded() {
+        guard let live, let title = live.plan?.title else { return }
+        let isWhole = title.stream.isDirectPlay || position > title.join.title.length - 60
+        tune(live.channel, following: isWhole ? title.join.program : nil)
+    }
+
+    /// A channel stopped playing: a copy of its station from another source plays instead, or the viewer hears why.
+    func recoverLive(from message: String) {
+        guard let live else { return }
+        let channel = live.channel
+        if let title = live.plan?.title, live.failures + 1 < LivePlayback.failuresBeforeGivingUp {
+            live.failures += 1
+            MidgarLog.error("\(title.join.title.ratingKey) on \(channel.id) cannot be played (\(message)), going on to the next", category: .liveTV)
+            tune(channel, following: title.join.program)
+            return
+        }
+        live.failures = 0
+        if let next = live.guide?.alternates(of: channel.id).first(where: { !live.triedCopies.contains($0.id) }) {
+            MidgarLog.notice("Live channel \(channel.id) failed, trying its copy \(next.id)", category: .liveTV)
+            tune(next, failingOver: true)
+            return
+        }
+        presentFailure(message, retry: { [weak self] in self?.tune(channel) })
+    }
+
+    /// Leaves a library channel for the title it has on, played from its start like any other title.
+    func watchFromStart() {
+        guard let live, let title = live.plan?.title?.join.title, let api = live.api, let root = rootView else { return }
+        Task { [weak self] in
+            do {
+                let item = try await title.item(api: api)
+                guard let self, !self.closed else { return }
+                self.close()
+                root.play(item: item, api: api, from: 0)
+            } catch {
+                self?.say(ConnectionError.message(for: error), symbol: "exclamationmark.circle.fill")
+            }
+        }
     }
 
     /// What mpv is told for a live stream: reconnect when a transport stream drops, as IPTV streams do now and then.
@@ -212,6 +288,9 @@ extension PlayerScreen {
             return ["stream-lavf-o": "reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=4", "cache": "yes"]
         case .hls:
             return ["cache": "yes"]
+        case .title:
+            guard let stream = plan.title?.stream, stream.isDirectPlay else { return [:] }
+            return FileTracks(stream).joinOptions
         }
     }
 
@@ -281,6 +360,7 @@ extension PlayerScreen {
     func closeLive() {
         guard let live else { return }
         live.typingTask?.cancel()
+        live.nextTask?.cancel()
         guard let plan = live.plan else { return }
         let api = live.api
         live.plan = nil

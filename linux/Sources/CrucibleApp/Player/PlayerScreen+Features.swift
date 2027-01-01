@@ -465,7 +465,7 @@ extension PlayerScreen {
     /// A converted stream that stopped well before the end was cut by the server, not finished: it is rebuilt where it
     /// stopped instead of offering the next episode.
     func endedShort() -> Bool {
-        guard let stream, !stream.isDirectPlay else { return false }
+        guard let stream, !stream.isDirectPlay, live == nil else { return false }
         guard !ItemEndRule.isGenuineEnd(absolute: position, duration: duration, creditsStart: upNext?.creditsStartSecs) else { return false }
         heal(reason: "ended at \(Int(position)) of \(Int(duration))")
         return true

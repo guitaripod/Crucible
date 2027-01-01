@@ -1,15 +1,16 @@
 import Foundation
 
-/// Where a channel comes from: Plex's own free channels, a tuner the viewer's Plex server records with, or a playlist the
-/// viewer added.
+/// Where a channel comes from: the viewer's own library, Plex's own free channels, a tuner the viewer's Plex server records
+/// with, or a playlist the viewer added.
 package enum LiveSourceKind: String, Codable, Sendable, CaseIterable {
+    case library
     case plexFree
     case plexDVR
     case playlist
 }
 
 /// One source of channels, named by its kind and a key unique within it: `plex` for the free channels, the server's
-/// machine identifier and DVR key for a tuner, a playlist's id.
+/// machine identifier for the library and with the DVR key for a tuner, a playlist's id.
 package struct LiveSourceID: Hashable, Codable, Sendable, CustomStringConvertible {
     package let kind: LiveSourceKind
     package let key: String
@@ -33,6 +34,8 @@ package enum LiveStream: Hashable, Codable, Sendable {
     case plexFree(partKey: String)
     /// A channel of a tuner on the viewer's Plex server, which the server tunes when asked.
     case plexDVR(dvrKey: String, channel: String)
+    /// A channel made from the library: the title its programme has on now, joined where the programme has got to.
+    case library(LibraryChannel)
 }
 
 /// A channel in the guide.
@@ -65,6 +68,12 @@ package struct LiveChannel: Hashable, Codable, Sendable, Identifiable {
         self.summary = summary
     }
 
+    /// The channel made from the library this is, when it is one.
+    package var libraryChannel: LibraryChannel? {
+        guard case .library(let channel) = stream else { return nil }
+        return channel
+    }
+
     /// The name with its number in front, the way a channel banner reads.
     package var numberedTitle: String {
         guard let number, !number.isEmpty else { return title }
@@ -80,6 +89,20 @@ package struct LiveRecordHint: Hashable, Codable, Sendable {
     package init(guid: String, isEpisode: Bool) {
         self.guid = guid
         self.isEpisode = isEpisode
+    }
+}
+
+/// The title of the library an airing is, which can be played from its start at any time.
+package struct LiveLibraryTitle: Hashable, Codable, Sendable {
+    package let ratingKey: String
+    package let showRatingKey: String?
+    /// How long the title runs, in seconds.
+    package let length: Double
+
+    package init(ratingKey: String, showRatingKey: String?, length: Double) {
+        self.ratingKey = ratingKey
+        self.showRatingKey = showRatingKey
+        self.length = length
     }
 }
 
@@ -103,10 +126,14 @@ package struct LiveProgram: Hashable, Codable, Sendable, Identifiable {
     package let isLive: Bool
     package let isPremiere: Bool
     package let record: LiveRecordHint?
+    /// The title itself, on a channel made from the library.
+    package let libraryTitle: LiveLibraryTitle?
 
     package init(id: String, channelID: String, title: String, episodeTitle: String? = nil, summary: String? = nil, start: Date, end: Date,
                  image: URL? = nil, season: Int? = nil, episode: Int? = nil, genres: [String] = [], contentRating: String? = nil,
-                 isNew: Bool = false, isLive: Bool = false, isPremiere: Bool = false, record: LiveRecordHint? = nil) {
+                 isNew: Bool = false, isLive: Bool = false, isPremiere: Bool = false, record: LiveRecordHint? = nil,
+                 libraryTitle: LiveLibraryTitle? = nil) {
+        self.libraryTitle = libraryTitle
         self.id = id
         self.channelID = channelID
         self.title = title

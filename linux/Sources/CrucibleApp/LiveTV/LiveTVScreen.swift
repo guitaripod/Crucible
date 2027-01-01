@@ -251,9 +251,9 @@ final class LiveTVScreen: ScreenView, Reloadable {
         let label = LiveChannelLabel(channel)
         let airing = guide.nowAndNext(channel.id, at: now).now
         let subtitle = airing.map { "\(LiveTVCopy.nowPlaying): \($0.title)" } ?? ([label.region, guide.title(of: .source(channel.source))].compactMap { $0 }.joined(separator: " · "))
-        return GuideSearchItem(id: "c|\(channel.id)", logo: channel.logo.map { .url($0) }, title: [label.number, label.name].compactMap { $0 }.joined(separator: "  "),
+        return GuideSearchItem(id: "c|\(channel.id)", logo: channel.artwork, title: [label.number, label.name].compactMap { $0 }.joined(separator: "  "),
                                subtitle: subtitle, trailing: airing.map { LiveGuideMath.remaining($0, at: now) },
-                               progress: airing.map { Float(now.timeIntervalSince($0.start) / max($0.end.timeIntervalSince($0.start), 1)) })
+                               progress: airing.map { Float(now.timeIntervalSince($0.start) / max($0.end.timeIntervalSince($0.start), 1)) }, mark: channel.mark)
     }
 
     private func airingItem(_ airing: LiveTVSearch.Airing, now: Date) -> GuideSearchItem {
@@ -262,9 +262,9 @@ final class LiveTVScreen: ScreenView, Reloadable {
         let channel = [label.number, label.name].compactMap { $0 }.joined(separator: "  ")
         let detail = [channel, program.episodeCode, program.episodeTitle].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "  ·  ")
         let isOn = program.isOn(at: now)
-        return GuideSearchItem(id: "\(isOn ? "n" : "l")|\(airing.channel.id)|\(program.id)", logo: airing.channel.logo.map { .url($0) }, title: program.title,
+        return GuideSearchItem(id: "\(isOn ? "n" : "l")|\(airing.channel.id)|\(program.id)", logo: airing.channel.artwork, title: program.title,
                                subtitle: detail, trailing: isOn ? LiveGuideMath.remaining(program, at: now) : LiveTVCopy.startsAt(program.start, now: now),
-                               progress: isOn ? Float(now.timeIntervalSince(program.start) / max(program.end.timeIntervalSince(program.start), 1)) : nil)
+                               progress: isOn ? Float(now.timeIntervalSince(program.start) / max(program.end.timeIntervalSince(program.start), 1)) : nil, mark: airing.channel.mark)
     }
 
     /// Plays a channel or what is on; an airing to come, or any row's menu (`point`), offers Watch, Record and Favourite.
@@ -427,8 +427,8 @@ final class LiveTVScreen: ScreenView, Reloadable {
 
     private func row(for channel: LiveChannel) -> GuideRow {
         let label = LiveChannelLabel(channel)
-        return GuideRow(id: channel.id, number: label.number, title: label.name, logo: channel.logo.map { .url($0) }, isFavorite: guide.isFavorite(channel.id),
-                        cells: guide.programs[channel.id].map { $0.map(cell(for:)) }, tags: label.tags, fullTitle: channel.title)
+        return GuideRow(id: channel.id, number: label.number, title: label.name, logo: channel.artwork, isFavorite: guide.isFavorite(channel.id),
+                        cells: guide.programs[channel.id].map { $0.map(cell(for:)) }, tags: label.tags, fullTitle: channel.title, mark: channel.mark)
     }
 
     private func cell(for program: LiveProgram) -> GuideCell {
@@ -476,13 +476,46 @@ final class LiveTVScreen: ScreenView, Reloadable {
         if let program, program.end > Date(), program.record != nil, guide.source(of: channel)?.records == true {
             entries.append(.action(.init(LiveTVCopy.record, symbol: "record.circle") { [weak self] in self?.record(program, at: point) }))
         }
+        let library = LibraryChannelAction.offered(on: channel, program: program)
+        for action in library where action != .removeChannel { entries.append(entry(action, channel: channel, program: program)) }
         let favorite = guide.isFavorite(channel.id)
         entries.append(.action(.init(favorite ? LiveTVCopy.removeFavorite : LiveTVCopy.addFavorite, symbol: favorite ? "star.slash" : "star") { [weak self] in
             self?.guide.toggleFavorite(channel.id)
         }))
+        if library.contains(.removeChannel) { entries.append(entry(.removeChannel, channel: channel, program: program)) }
         let menu = point.map { ContextMenuView(at: $0, highlightingFirstRow: false) { entries } }
             ?? ContextMenuView(anchor: grid.transformToWindow.apply(grid.bounds).insetBy(grid.bounds.width * 0.4, grid.bounds.height * 0.4)) { entries }
         menu.present(in: window)
+    }
+
+    /// What a channel made from the library offers besides watching it.
+    private func entry(_ action: LibraryChannelAction, channel: LiveChannel, program: LiveProgram?) -> ContextMenuView.Entry {
+        .action(.init(action.title, symbol: Symbol(action.symbol)) { [weak self] in
+            guard let self else { return }
+            switch action {
+            case .fromStart: self.play(program?.libraryTitle, from: 0)
+            case .playNow: self.play(program?.libraryTitle, from: nil)
+            case .goToTitle:
+                guard let title = program?.libraryTitle else { return }
+                self.rootView?.push(DetailScreen.make(api: self.payload.api, route: title.route))
+            case .removeChannel: self.guide.remove(channel)
+            }
+        })
+    }
+
+    /// Plays the title of an airing outside its channel, from `position`, or where the viewer left it without one.
+    private func play(_ title: LiveLibraryTitle?, from position: Double?) {
+        guard let title else { return }
+        let api = payload.api
+        Task { [weak self] in
+            do {
+                let item = try await title.item(api: api)
+                self?.rootView?.play(item: item, api: api, from: position)
+            } catch {
+                guard let window = self?.window else { return }
+                AlertView.notice(title: LiveTVCopy.failedTitle, message: ConnectionError.message(for: error), in: window)
+            }
+        }
     }
 
     /// Asks the server what it can record of `program`, then offers the choices (this airing, the series).
@@ -703,6 +736,21 @@ final class LiveProgramPanel: View {
         if !nextText.isEmpty {
             let next = TextLayout(nextText, font: theme.type.footnote, maxWidth: width, scale: scale)
             context.text(next, at: Point(x: 0, y: bounds.height - next.size.height), color: palette.labelTertiary)
+        }
+    }
+}
+
+extension LiveChannel {
+    /// The channel's logo: its source's, or the lettering of the show a library channel is made of.
+    fileprivate var artwork: ArtworkSource? {
+        logo.map { .url($0) } ?? libraryChannel?.logoPath.map { .path($0, .logo) }
+    }
+
+    fileprivate var mark: GuideMark? {
+        switch libraryChannel?.mark {
+        case .symbol(let name)?: .symbol(Symbol(name))
+        case .text(let text)?: .text(text)
+        case nil: nil
         }
     }
 }

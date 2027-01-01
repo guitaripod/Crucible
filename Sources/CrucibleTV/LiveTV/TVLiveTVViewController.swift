@@ -286,7 +286,7 @@ final class TVLiveTVViewController: TVScreenViewController {
         let channel = UICollectionView.SupplementaryRegistration<LiveChannelHeaderView>(elementKind: LiveGuideLayout.channelKind) { [weak self] view, _, indexPath in
             guard let self, let id = self.dataSource.sectionIdentifier(for: indexPath.section), let channel = self.guide.channel(id: id) else { return }
             let label = LiveChannelLabel(channel)
-            view.configure(number: label.number, title: label.name, logoURL: channel.logo, isFavorite: self.guide.isFavorite(id), tags: label.tags)
+            view.configure(number: label.number, title: label.name, logoURL: channel.logo, library: channel.libraryChannel, isFavorite: self.guide.isFavorite(id), tags: label.tags)
         }
         let time = UICollectionView.SupplementaryRegistration<LiveTimeHeaderView>(elementKind: LiveGuideLayout.timeKind) { [weak self] view, _, indexPath in
             guard let self else { return }
@@ -446,6 +446,8 @@ final class TVLiveTVViewController: TVScreenViewController {
         if let program, program.end > Date(), program.record != nil, guide.source(of: channel)?.records == true {
             items.append(UIAction(title: LiveTVCopy.record, image: UIImage(systemName: "record.circle")) { [weak self] _ in self?.record(program) })
         }
+        let library = TVLibraryChannelActions.actions(for: channel, program: program, guide: guide, env: env, host: self)
+        items.append(contentsOf: library.dropLast())
         let favorite = guide.isFavorite(channel.id)
         items.append(UIAction(title: favorite ? LiveTVCopy.removeFavorite : LiveTVCopy.addFavorite, image: UIImage(systemName: favorite ? "star.slash" : "star")) { [weak self] _ in
             self?.guide.toggleFavorite(channel.id)
@@ -454,6 +456,7 @@ final class TVLiveTVViewController: TVScreenViewController {
                 self?.dataSource.apply(snapshot, animatingDifferences: false)
             }
         })
+        items.append(contentsOf: library.suffix(1))
         return items
     }
 
@@ -467,7 +470,7 @@ final class TVLiveTVViewController: TVScreenViewController {
     }
 
     func play(_ channel: LiveChannel) {
-        TVLiveTVPlayer.present(channel: channel, guide: guide, from: self)
+        TVLiveTVPlayer.present(channel: channel, guide: guide, env: env, from: self)
     }
 
     // MARK: Recording

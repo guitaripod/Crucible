@@ -15,8 +15,8 @@ Each row: `[x]` done, `[ ]` open; **partial** rows say what is missing. Size: S 
 | Settings and integrations | 70 | 0 | 0 | 2 |
 | Design system | 98 | 0 | 0 | 0 |
 | Linux-only requirements (docs/LINUX.md) | 105 | 1 | 0 | 0 |
-| Live TV (Beta) | 9 | 0 | 0 | 0 |
-| **All** | 715 | 1 | 0 | 16 |
+| Live TV (Beta) | 10 | 0 | 0 | 0 |
+| **All** | 716 | 1 | 0 | 16 |
 
 ## Sign in, launch, tabs and navigation
 
@@ -683,6 +683,7 @@ Each row: `[x]` done, `[ ]` open; **partial** rows say what is missing. Size: S 
 - [x] `live-play` (M) Select plays a channel that is on and offers Watch Live and Record for one to come; the player changes channel up and down, goes back to the previous one and says which channel and what is on. _Apple TV: Sources/CrucibleTV/LiveTV/TVLiveTVPlayer.swift_
 - [x] `live-record` (M) Record offers the server's choices (this airing, the series) and Recordings lists what is recording, scheduled and the rules, each cancelled or deleted from there. _Apple TV: Sources/CrucibleTV/LiveTV/TVLiveSettings.swift (TVLiveRecordingsViewController)_
 - [x] `live-playlists` (M) Channel Playlists adds a playlist by its address (read and counted first), edits its name, addresses and user agent, removes it, turns Plex's free channels off and refreshes; a `crucible://livetv/add` link offers to add one. _Apple TV: Sources/CrucibleTV/LiveTV/TVLiveSettings.swift (TVLivePlaylistsViewController)_
+- [x] `live-library-channels` (L) Channels made from the library alone, on the clock and the same on every device: each film library, its decades and genres, groups of shows by genre, the shows worth a channel, and the ones the viewer makes with Make a Channel on a show or a collection. Each wears its show's lettering or a mark; a title joins at the minute it is at, the next follows when it ends, nothing watched there is reported, and the menus offer Watch from the Start, Play Now, Go to Title and Remove Channel. Channel Playlists turns them off and brings removed ones back. On Linux Home plays the title from its start. _Apple TV: Sources/CrucibleCore/Features/LiveTV/LibraryChannel.swift, Sources/CrucibleTV/LiveTV/TVLibraryChannelActions.swift_
 - [x] `live-search` (M) Search finds channels by name or number and airings on now or later by title or episode, filling in as every channel's guide loads; a channel or what is on plays, an airing to come offers its actions. Typing on Live TV starts it on Linux. _Apple TV: Sources/CrucibleDesign/LiveTV/LiveSearchResultsController.swift (Search chip)_
 - [x] `live-channel-names` (S) The guide's channel column shows the number with the region and quality as tags and the name, without the playlist's number, country prefix or quality marks, on up to two lines. _Apple TV: Sources/CrucibleDesign/LiveTV/LiveGuideViews.swift (LiveChannelHeaderView)_
 - [x] `live-transport` (M) Playing a channel, the transport shows the airing's own timeline from start to end on the wall clock (no seeking), the LIVE mark, the channel, the episode and what airs next, channel up and down in place of the skip buttons, and after a pause how far behind live with Go Live. _Apple TV: the system player's live transport with TVLiveTVPlayer's channel menu_

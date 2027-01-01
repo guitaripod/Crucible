@@ -12,6 +12,8 @@ final class LivePlaylistsScreen: SettingsScaffold {
     private enum RowID {
         static let destination = "livetv.destination"
         static let add = "livetv.add"
+        static let library = "livetv.library"
+        static let restore = "livetv.restore"
         static let plex = "livetv.plex"
         static let merge = "livetv.merge"
         static let refresh = "livetv.refresh"
@@ -43,6 +45,11 @@ final class LivePlaylistsScreen: SettingsScaffold {
             RowItem(id: RowID.playlistPrefix + playlist.id, title: playlist.name, subtitle: playlist.address.host, symbol: "list.bullet", accessory: .chevron)
         }
         items.append(RowItem(id: RowID.add, title: isChecking ? LiveTVCopy.checkingPlaylist : LiveTVCopy.addPlaylist, symbol: "plus", isEnabled: !isChecking))
+        items.append(RowItem.onOff(id: RowID.library, title: LibraryChannelCopy.setting, subtitle: LibraryChannelCopy.settingFooter,
+                                   isOn: LiveTVPreferences.showsLibraryChannels, symbol: "rectangle.stack"))
+        if LibraryChannelChoices.removedCount > 0 {
+            items.append(RowItem(id: RowID.restore, title: LibraryChannelCopy.restore, symbol: "arrow.uturn.backward"))
+        }
         items.append(RowItem.onOff(id: RowID.plex, title: LiveTVCopy.showPlexChannels, subtitle: LiveTVCopy.showPlexChannelsFooter,
                                    isOn: LiveTVPreferences.showsPlexChannels, symbol: "tv"))
         items.append(RowItem.onOff(id: RowID.merge, title: LiveTVCopy.mergeDuplicates, subtitle: LiveTVCopy.mergeDuplicatesFooter,
@@ -57,6 +64,12 @@ final class LivePlaylistsScreen: SettingsScaffold {
             LiveTVPreferences.showsDestination.toggle()
             render()
         case RowID.add: presentAdd()
+        case RowID.library:
+            LiveTVPreferences.showsLibraryChannels.toggle()
+            render()
+        case RowID.restore:
+            LibraryChannelChoices.restoreRemoved()
+            render()
         case RowID.plex:
             LiveTVPreferences.showsPlexChannels.toggle()
             render()

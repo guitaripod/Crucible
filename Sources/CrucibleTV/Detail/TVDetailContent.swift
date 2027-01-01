@@ -12,6 +12,7 @@ struct TVDetailAction {
         case watched
         case rate
         case playlist
+        case channel
         case watchlist
         case collection
         case audio

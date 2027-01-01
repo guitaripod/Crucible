@@ -137,6 +137,7 @@ extension PlayerScreen {
                              category: .playback)
             return
         }
+        guard !isOnLibraryChannel else { return }
         let target = min(max(absolute, 0), max(duration - 1, 0))
         if let stream, !stream.isDirectPlay, target < streamOffset - 0.5 {
             guard mode == .exact else { return }
@@ -153,8 +154,9 @@ extension PlayerScreen {
         showChrome(autoHide: true)
     }
 
-    /// Back to the start of the title, playing on if it was playing.
+    /// Back to the start of the title, playing on if it was playing; on a channel made from the library, out of the channel.
     func startOver() {
+        if isOnLibraryChannel { return watchFromStart() }
         seek(to: 0)
     }
 

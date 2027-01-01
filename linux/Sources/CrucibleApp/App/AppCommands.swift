@@ -13,6 +13,7 @@ enum KeyName {
     static let backspace = String(localized: "Backspace", comment: "Name of the Backspace key in a keyboard shortcut")
     static let pageUp = String(localized: "Page Up", comment: "Name of the Page Up key in a keyboard shortcut")
     static let pageDown = String(localized: "Page Down", comment: "Name of the Page Down key in a keyboard shortcut")
+    static let home = String(localized: "key.home", defaultValue: "Home", comment: "Name of the Home key in a keyboard shortcut")
     static let left = "←"
     static let right = "→"
     static let up = "↑"

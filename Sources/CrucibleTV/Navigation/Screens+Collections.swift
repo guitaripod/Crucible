@@ -28,7 +28,8 @@ extension TVScreens {
             TVNavigation.push(collectionItems(env, collection: collection), from: grid)
         }
         grid.contextMenu = { [weak grid] collection in
-            shareAction(collection, env: env, host: grid).map { UIMenu(children: [$0]) }
+            let actions = [TVLibraryChannelActions.makeAction(for: collection, host: grid), shareAction(collection, env: env, host: grid)].compactMap { $0 }
+            return actions.isEmpty ? nil : UIMenu(children: actions)
         }
         return grid
     }
@@ -47,7 +48,9 @@ extension TVScreens {
             load: { try await CollectionsFeed.items(inCollection: collection.id, api: env.api) }
         )
         grid.sortable = .collection(collection.id)
-        installTitleActions(on: grid, env: env, extra: { [weak grid] _ in [shareAction(collection, env: env, host: grid)].compactMap { $0 } })
+        installTitleActions(on: grid, env: env, extra: { [weak grid] _ in
+            [TVLibraryChannelActions.makeAction(for: collection, host: grid), shareAction(collection, env: env, host: grid)].compactMap { $0 }
+        })
         return grid
     }
 

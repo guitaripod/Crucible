@@ -25,6 +25,8 @@ extension DemoLibrary {
         switch what {
         case nil:
             return .container(["size": 1, "Directory": [["key": sectionID, "type": section.type, "title": section.title]]])
+        case "all" where request.first("type") == "4":
+            return episodesResponse(request)
         case "all":
             var selected = filter(keys, genre: request.first("genre"))
             selected = filter(selected, actor: request.first("actor"))
@@ -58,6 +60,15 @@ extension DemoLibrary {
         default:
             return .notFound()
         }
+    }
+
+    /// A library listed by episode: a show's, or the ones asked for by key.
+    private func episodesResponse(_ request: DemoRequest) -> DemoResponse {
+        let keys = request.first("show.id").map(leafKeys(of:)) ?? (request.first("id") ?? "").split(separator: ",").map(String.init)
+        var (fields, page) = paged(keys, request)
+        fields["viewGroup"] = "episode"
+        fields["Metadata"] = page.compactMap { render($0) }
+        return .container(fields)
     }
 
     private func firstCharacterResponse(_ keys: [String], title: String) -> DemoResponse {

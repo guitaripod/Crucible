@@ -99,6 +99,9 @@ package enum ResumeStrategy: Equatable, Sendable {
     case seekWhenReady(Double)
 
     package static let offlineToleranceBefore = 3.0
+    /// How far before its place a title on a channel may be joined: at the nearest whole picture, which shows at once, where
+    /// decoding on to the exact second would only make the viewer wait.
+    package static let channelToleranceBefore = 12.0
 
     package static func make(resumePosition: Double, isDirectPlay: Bool, isOffline: Bool) -> ResumeStrategy {
         guard resumePosition > 0 else { return .none }

@@ -125,8 +125,15 @@ package enum LivePlaylistStore {
 }
 
 extension Notification.Name {
-    /// Posted on the main thread when a playlist was added, changed or removed.
+    /// Posted on the main thread when a playlist was added, changed or removed, and, with a `LiveChannelChoice`, when the viewer
+    /// chose other channels.
     package static let liveSourcesChanged = Notification.Name("crucible.liveSourcesChanged")
+}
+
+/// Sent with `.liveSourcesChanged` when the viewer changed which channels the guide lists: what the sources last said is
+/// listed again, and nothing is read anew.
+package enum LiveChannelChoice {
+    case changed
 }
 
 /// What a playlist last said, kept on disk so the guide opens at once and still opens when the service is slow or down.

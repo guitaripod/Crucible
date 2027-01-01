@@ -18,7 +18,12 @@ final class TVLiveTVPlayer: NSObject, @preconcurrency AVPlayerViewControllerDele
     private var window = TVPictureWindow.fullScreen
     private var eyeComfortWatch: EyeComfortWatch?
 
-    private init(channel: LiveChannel, guide: LiveTVGuide) {
+    private let env: TVAppEnvironment
+    /// The info panel's own buttons, which a channel that is a stream keeps.
+    private lazy var streamInfoActions = playerController.infoViewActions
+
+    private init(channel: LiveChannel, guide: LiveTVGuide, env: TVAppEnvironment) {
+        self.env = env
         playback = LiveTVPlayback(channel: channel, guide: guide)
         super.init()
     }
@@ -34,7 +39,7 @@ final class TVLiveTVPlayer: NSObject, @preconcurrency AVPlayerViewControllerDele
 
     /// Plays `channel` over `host` when the viewer may watch; with a live player already up, or in the corner, it changes
     /// channel instead.
-    static func present(channel: LiveChannel, guide: LiveTVGuide, from host: UIViewController) {
+    static func present(channel: LiveChannel, guide: LiveTVGuide, env: TVAppEnvironment, from host: UIViewController) {
         if let active, active.window != .fullScreen || active.playerController.presentingViewController != nil {
             active.playback.tune(channel)
             return
@@ -42,7 +47,7 @@ final class TVLiveTVPlayer: NSObject, @preconcurrency AVPlayerViewControllerDele
         ProAccess.shared.requestPlayback {
             active?.playback.stop()
             Task { await TVPlayerCoordinator.endActive() }
-            let player = TVLiveTVPlayer(channel: channel, guide: guide)
+            let player = TVLiveTVPlayer(channel: channel, guide: guide, env: env)
             active = player
             player.show(from: host)
         }
@@ -50,11 +55,15 @@ final class TVLiveTVPlayer: NSObject, @preconcurrency AVPlayerViewControllerDele
 
     private func show(from host: UIViewController) {
         playerController.player = playback.player
+        playback.onPlayer = { [weak self] player in self?.playerController.player = player }
         playerController.allowsPictureInPicturePlayback = true
         playerController.delegate = self
         playerController.view.accessibilityIdentifier = "livetv.player"
         playerController.customInfoViewControllers = [TVLiveChannelsPanel(playback: playback)]
-        playback.onChannel = { [weak self] _ in self?.refreshTransportBar() }
+        playback.onChannel = { [weak self] channel in
+            self?.playerController.requiresLinearPlayback = channel.libraryChannel != nil
+            self?.refreshTransportBar()
+        }
         playback.onFailure = { [weak self] message in self?.showFailure(message) }
         eyeComfortWatch = EyeComfortWatch { [weak self] in self?.refreshTransportBar() }
         refreshTransportBar()
@@ -71,12 +80,37 @@ final class TVLiveTVPlayer: NSObject, @preconcurrency AVPlayerViewControllerDele
                 self?.playback.previousChannel()
             })
         }
+        let fromStart = playback.titleOnNow.map { _ in
+            let action = LibraryChannelAction.fromStart
+            return UIAction(title: action.title, image: UIImage(systemName: action.symbol)) { [weak self] _ in self?.watchFromStart() }
+        }
+        if let fromStart { items.append(fromStart) }
         items.append(TVEyeComfortMenu.item())
         playerController.transportBarCustomMenuItems = items
+        let streamInfoActions = streamInfoActions
+        playerController.infoViewActions = fromStart == nil ? streamInfoActions : [infoAction(like: streamInfoActions?.first)]
         if let program = playback.nowAiring {
             playerController.title = program.title
         }
         playerController.customInfoViewControllers.compactMap { $0 as? TVLiveChannelsPanel }.forEach { $0.reload() }
+    }
+
+    /// The info panel's From Beginning as the system words and draws it, which has the room for no longer name; on a channel of the
+    /// library it leaves the channel for the title, where the system's would turn the channel back.
+    private func infoAction(like system: UIAction?) -> UIAction {
+        let own = LibraryChannelAction.fromStart
+        return UIAction(title: system?.title ?? own.title, image: system?.image ?? UIImage(systemName: own.symbol)) { [weak self] _ in self?.watchFromStart() }
+    }
+
+    /// Leaves the channel for the title it has on, played from its start like any other title.
+    private func watchFromStart() {
+        guard let title = playback.titleOnNow else { return }
+        Task { [weak self, env] in
+            guard let item = try? await title.item(api: env.api), let self, let host = self.playerController.presentingViewController else { return }
+            self.stop()
+            self.playerController.player = nil
+            self.playerController.dismiss(animated: false) { TVScreens.play(env, request: TVPlaybackRequest(item: item, resumeSeconds: 0), from: host) }
+        }
     }
 
     private func showFailure(_ message: String) {

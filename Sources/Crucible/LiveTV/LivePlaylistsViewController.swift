@@ -9,6 +9,8 @@ import MidgarCore
 final class LivePlaylistsViewController: UICollectionViewController {
     private enum Row: Hashable {
         case destination
+        case libraryChannels
+        case restoreChannels
         case plexChannels
         case mergeDuplicates
         case playlist(String)
@@ -75,7 +77,7 @@ final class LivePlaylistsViewController: UICollectionViewController {
             snapshot.appendItems([.destination], toSection: 0)
         }
         snapshot.appendSections([1, 2, 3])
-        snapshot.appendItems([.plexChannels, .mergeDuplicates], toSection: 1)
+        snapshot.appendItems([.libraryChannels] + (LibraryChannelChoices.removedCount > 0 ? [.restoreChannels] : []) + [.plexChannels, .mergeDuplicates], toSection: 1)
         snapshot.appendItems(LivePlaylistStore.all().map { .playlist($0.id) } + [.add], toSection: 2)
         snapshot.appendItems([.refresh, .note], toSection: 3)
         snapshot.reconfigureItems(snapshot.itemIdentifiers)
@@ -88,6 +90,15 @@ final class LivePlaylistsViewController: UICollectionViewController {
         case .destination:
             var content = IconRowContentConfiguration(symbol: "antenna.radiowaves.left.and.right", title: LiveTVCopy.showDestination, subtitle: LiveTVCopy.showDestinationFooter)
             content.toggle = .init(isOn: LiveTVPreferences.showsDestination) { isOn in LiveTVPreferences.showsDestination = isOn }
+            cell.contentConfiguration = content
+        case .libraryChannels:
+            var content = IconRowContentConfiguration(symbol: "books.vertical", title: LibraryChannelCopy.setting, subtitle: LibraryChannelCopy.settingFooter)
+            content.toggle = .init(isOn: LiveTVPreferences.showsLibraryChannels) { isOn in LiveTVPreferences.showsLibraryChannels = isOn }
+            cell.contentConfiguration = content
+            cell.accessibilityIdentifier = "livetv.libraryChannels"
+        case .restoreChannels:
+            var content = IconRowContentConfiguration(symbol: "arrow.uturn.backward", title: LibraryChannelCopy.restore)
+            content.isActionable = true
             cell.contentConfiguration = content
         case .plexChannels:
             var content = IconRowContentConfiguration(symbol: "tv", title: LiveTVCopy.showPlexChannels, subtitle: LiveTVCopy.showPlexChannelsFooter)
@@ -127,7 +138,7 @@ final class LivePlaylistsViewController: UICollectionViewController {
 
     override func collectionView(_ collectionView: UICollectionView, shouldSelectItemAt indexPath: IndexPath) -> Bool {
         switch dataSource.itemIdentifier(for: indexPath) {
-        case .playlist?, .refresh?: return true
+        case .playlist?, .refresh?, .restoreChannels?: return true
         case .add?: return !isChecking
         default: return false
         }
@@ -140,6 +151,9 @@ final class LivePlaylistsViewController: UICollectionViewController {
             navigationController?.pushViewController(LivePlaylistViewController(playlistID: id), animated: true)
         case .add?:
             presentAdd()
+        case .restoreChannels?:
+            Haptics.success()
+            LibraryChannelChoices.restoreRemoved()
         case .refresh?:
             Haptics.light()
             LiveTVPreferences.reset()

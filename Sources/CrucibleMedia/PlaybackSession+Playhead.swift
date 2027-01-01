@@ -282,7 +282,8 @@ extension PlaybackSession {
         case .none:
             if autoplay { player.play() }
         case .seekExact(let position):
-            player.seek(to: CMTime(seconds: position, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) { @Sendable [weak self] _ in
+            let before = request.isOnChannel ? CMTime(seconds: ResumeStrategy.channelToleranceBefore, preferredTimescale: 600) : .zero
+            player.seek(to: CMTime(seconds: position, preferredTimescale: 600), toleranceBefore: before, toleranceAfter: .zero) { @Sendable [weak self] _ in
                 Task { @MainActor in self?.playIfAsked(autoplay: autoplay) }
             }
         case .seekWhenReady(let position):
@@ -463,6 +464,7 @@ extension PlaybackSession {
     }
 
     func evaluateMarkers(at absolute: Double) {
+        guard !request.isOnChannel else { return }
         let rules = titleRules
         let holdsCredits = isUpNextVisible || (isReadingAlong && hasReachedCredits)
         let action = markerTracker.evaluate(absolute: absolute, upNextVisible: holdsCredits, undoVisible: isUndoVisible,

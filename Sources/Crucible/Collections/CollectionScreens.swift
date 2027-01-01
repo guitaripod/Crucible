@@ -28,7 +28,10 @@ enum CollectionScreens {
         grid.onSelect = { [weak grid] collection in
             grid?.navigationController?.pushViewController(items(api: api, collection: collection), animated: true)
         }
-        grid.contextMenu = { [weak grid] collection in shareAction(collection, api: api, host: grid).map { UIMenu(children: [$0]) } }
+        grid.contextMenu = { [weak grid] collection in
+            let actions = [LibraryChannelActions.makeAction(for: collection, host: grid), shareAction(collection, api: api, host: grid)].compactMap { $0 }
+            return actions.isEmpty ? nil : UIMenu(children: actions)
+        }
         return grid
     }
 
@@ -46,6 +49,9 @@ enum CollectionScreens {
             item.title = nil
             item.accessibilityLabel = SharingCopy.shareList
             grid.navigationItem.rightBarButtonItem = item
+        }
+        if let channel = LibraryChannelActions.barButton(for: collection, host: grid) {
+            grid.navigationItem.rightBarButtonItems = (grid.navigationItem.rightBarButtonItems ?? []) + [channel]
         }
         return grid
     }

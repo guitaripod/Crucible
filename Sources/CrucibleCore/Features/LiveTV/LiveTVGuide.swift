@@ -86,9 +86,21 @@ package final class LiveTVGuide {
     package init(context: Context) {
         self.context = context
         filter = LiveTVPreferences.lastFilter ?? .all
-        observers.append(NotificationCenter.default.addObserver(forName: .liveSourcesChanged, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.load(force: true) }
+        observers.append(NotificationCenter.default.addObserver(forName: .liveSourcesChanged, object: nil, queue: .main) { [weak self] note in
+            let readsAgain = !(note.object is LiveChannelChoice)
+            MainActor.assumeIsolated { self?.load(force: readsAgain) }
         })
+        observers.append(NotificationCenter.default.addObserver(forName: .coversChanged, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.readLibraryProgramsAgain() }
+        })
+    }
+
+    /// The library's airings follow what the viewer covers in Spoilers & Scores.
+    private func readLibraryProgramsAgain() {
+        let own = allChannels.filter { $0.libraryChannel != nil }.map(\.id)
+        guard !own.isEmpty else { return }
+        requested.subtract(own)
+        onChange?()
     }
 
     deinit {
@@ -166,6 +178,9 @@ package final class LiveTVGuide {
                 for (index, source) in sources.enumerated() {
                     group.addTask {
                         do {
+                            if force, source is LibraryChannelSource, let api = context.api {
+                                await LibraryChannelShelf.shared.refresh(api: api)
+                            }
                             if force, let playlist = source as? PlaylistChannelSource {
                                 return (index, .success(PlaylistChannelSource.channels(of: playlist.playlist, in: try await playlist.loadPlaylist(forceRefresh: true))))
                             }
@@ -224,7 +239,8 @@ package final class LiveTVGuide {
         onChange?()
     }
 
-    /// Every source the viewer has: Plex's free channels unless turned off, each DVR on the server, each playlist.
+    /// Every source the viewer has: each DVR on the server, the channels made from the library and Plex's free channels unless
+    /// turned off, each playlist.
     static func discoverSources(context: Context) async -> [any LiveChannelSource] {
         var sources: [any LiveChannelSource] = []
         if let api = context.api, let machine = context.machineIdentifier {
@@ -235,6 +251,7 @@ package final class LiveTVGuide {
             } catch {
                 MidgarLog.notice("The server lists no DVRs: \(error.localizedDescription)", category: .liveTV)
             }
+            if LiveTVPreferences.showsLibraryChannels { sources.append(LibraryChannelSource(api: api, machineIdentifier: machine)) }
         }
         sources += LivePlaylistStore.all().map { PlaylistChannelSource(playlist: $0) }
         if LiveTVPreferences.showsPlexChannels, !context.token.isEmpty { sources.append(PlexFreeChannelSource(token: context.token)) }
@@ -329,6 +346,14 @@ package final class LiveTVGuide {
         LiveTVPreferences.noteWatched(canonicalID(channelID))
     }
 
+    /// Takes a channel made from the library out of the guide.
+    package func remove(_ channel: LiveChannel) {
+        guard let own = channel.libraryChannel, let server = context.machineIdentifier else { return }
+        var choices = LibraryChannelChoices.on(server: server)
+        choices.remove(own)
+        choices.save(server: server)
+    }
+
     /// The source a channel comes from, for recording.
     package func source(of channel: LiveChannel) -> (any LiveChannelSource)? {
         sources.first { $0.id == channel.source }
@@ -340,10 +365,18 @@ package enum LiveTVPreferences {
     private static let favoritesKey = "liveTVFavorites"
     private static let recentKey = "liveTVRecent"
     private static let plexChannelsKey = "liveTVShowsPlexChannels"
+    private static let libraryChannelsKey = "liveTVShowsLibraryChannels"
     private static let filterKey = "liveTVFilter"
     private static let betaSeenKey = "liveTVBetaNoteSeen"
     private static let destinationKey = "liveTVShowsDestination"
     private static let recentLimit = 20
+
+    /// Forgets the favourites, the channels watched, the filter and what the viewer made of their library's channels, as a new
+    /// install has them.
+    package static func forgetAll() {
+        [favoritesKey, recentKey, filterKey, plexChannelsKey, libraryChannelsKey].forEach(UserDefaults.standard.removeObject(forKey:))
+        LibraryChannelChoices.forgetAll()
+    }
 
     package static var favorites: [String] {
         get { UserDefaults.standard.stringArray(forKey: favoritesKey) ?? [] }
@@ -364,7 +397,16 @@ package enum LiveTVPreferences {
         get { UserDefaults.standard.object(forKey: plexChannelsKey) as? Bool ?? true }
         set {
             UserDefaults.standard.set(newValue, forKey: plexChannelsKey)
-            Task { @MainActor in NotificationCenter.default.post(name: .liveSourcesChanged, object: nil) }
+            Task { @MainActor in NotificationCenter.default.post(name: .liveSourcesChanged, object: LiveChannelChoice.changed) }
+        }
+    }
+
+    /// Whether the channels made from the viewer's own library are in the guide.
+    package static var showsLibraryChannels: Bool {
+        get { UserDefaults.standard.object(forKey: libraryChannelsKey) as? Bool ?? true }
+        set {
+            UserDefaults.standard.set(newValue, forKey: libraryChannelsKey)
+            Task { @MainActor in NotificationCenter.default.post(name: .liveSourcesChanged, object: LiveChannelChoice.changed) }
         }
     }
 

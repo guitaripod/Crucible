@@ -99,6 +99,7 @@ package final class LiveSearchResultsController: UIViewController, UISearchResul
         content.imageProperties.cornerRadius = Theme.Radius.xs
         var trailing: String?
         var logo: URL?
+        var library: LibraryChannel?
         switch item {
         case .channel(let id):
             guard let channel = guide.channel(id: id) else { break }
@@ -108,6 +109,7 @@ package final class LiveSearchResultsController: UIViewController, UISearchResul
             content.secondaryText = airing.map { "\(LiveTVCopy.nowPlaying): \($0.title)" } ?? label.tags.joined(separator: " · ")
             trailing = airing.map { LiveGuideMath.remaining($0, at: now) }
             logo = channel.logo
+            library = channel.libraryChannel
         case .airing(let channelID, let programID):
             guard let channel = guide.channel(id: channelID), let program = guide.programs(of: channelID).first(where: { $0.id == programID }) else { break }
             let label = LiveChannelLabel(channel)
@@ -116,10 +118,15 @@ package final class LiveSearchResultsController: UIViewController, UISearchResul
                 .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
             trailing = program.isOn(at: now) ? LiveGuideMath.remaining(program, at: now) : LiveTVCopy.startsAt(program.start, now: now)
             logo = channel.logo
+            library = channel.libraryChannel
         case .note(let text):
             content = UIListContentConfiguration.cell().textSized()
             content.text = text
             content.textProperties.color = Theme.Color.labelSecondary
+        }
+        if let library {
+            content.image = UIImage(systemName: library.symbol)
+            content.imageProperties.tintColor = Theme.Color.accent
         }
         if let logo {
             content.image = logos[logo] ?? UIImage(systemName: "tv")

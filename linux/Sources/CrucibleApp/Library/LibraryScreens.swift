@@ -22,13 +22,13 @@ enum LibraryScreens {
             grid?.rootView?.push(collectionItems(api: api, collection: collection))
         }
         grid.onMenu = { [weak grid] collection, point in
-            guard SharedTitles.isAvailable, let grid, let window = grid.window else { return }
+            guard let grid, let window = grid.window else { return }
+            let extras = collectionExtras(collection, api: api, grid: grid)
+            guard !extras.isEmpty else { return }
             let frame = window.focusedView?.frameInWindow ?? grid.frameInWindow
-            let menu = MenuView(title: collection.title, items: [ShareLinks.listItem],
+            let menu = MenuView(title: collection.title, items: extras.map(\.item),
                                 anchor: Rect(x: point?.x ?? frame.minX, y: point?.y ?? frame.maxY, width: 1, height: 1))
-            menu.onSelect = { [weak grid] _ in
-                if let grid { shareList(collection, api: api, from: grid) }
-            }
+            menu.onSelect = { chosen in extras.first { $0.item.id == chosen.id }?.run() }
             menu.present(in: window)
         }
         grid.onPlay = nil
@@ -43,13 +43,27 @@ enum LibraryScreens {
         )) { try await CollectionsFeed.items(inCollection: collection.id, api: api) }
         grid.onMenu = { [weak grid] item, point in
             guard let grid else { return }
-            let share: [(item: MenuView.Item, run: () -> Void)] = SharedTitles.isAvailable ? [(ShareLinks.listItem, { [weak grid] in
-                if let grid { shareList(collection, api: api, from: grid) }
-            })] : []
-            ItemActions.present(for: item, api: api, at: point, in: grid, extras: share) { [weak grid] in grid?.reload() }
+            ItemActions.present(for: item, api: api, at: point, in: grid, extras: collectionExtras(collection, api: api, grid: grid)) { [weak grid] in grid?.reload() }
         }
         grid.sortable = .collection(collection.id)
         return grid
+    }
+
+    /// What a menu offers for a whole collection: a channel made of it, and a link to its list.
+    private static func collectionExtras(_ collection: PlexMetadata, api: APIClient, grid: TitleGridScreen) -> [(item: MenuView.Item, run: () -> Void)] {
+        var extras: [(item: MenuView.Item, run: () -> Void)] = []
+        if let maker = LibraryChannelMaker(collection) {
+            extras.append((MenuView.Item(id: "channel", title: maker.title, symbol: Symbol(maker.symbol)), { [weak grid] in
+                guard let message = maker.toggle(), let window = grid?.window else { return }
+                PlayerToast.flash(message, symbol: Symbol(maker.symbol), in: window)
+            }))
+        }
+        if SharedTitles.isAvailable {
+            extras.append((ShareLinks.listItem, { [weak grid] in
+                if let grid { shareList(collection, api: api, from: grid) }
+            }))
+        }
+        return extras
     }
 
     private static func shareList(_ collection: PlexMetadata, api: APIClient, from grid: TitleGridScreen) {

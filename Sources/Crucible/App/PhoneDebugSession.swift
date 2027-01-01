@@ -50,6 +50,7 @@ enum PhoneDebugSession {
             CrucibleSidebar.forgetFirstLook()
             TitleRulesStore.forgetAll()
             EyeComfort.forget()
+            LiveTVPreferences.forgetAll()
             MidgarLog.notice("Debug session: fresh install state", category: .lifecycle)
         }
         CompanionStaging.apply(environment)

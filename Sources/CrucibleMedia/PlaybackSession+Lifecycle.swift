@@ -126,7 +126,7 @@ extension PlaybackSession {
     /// What the server learned about the item while this player was away (`ReturnRule`). An offline item, or a server that
     /// cannot be asked, leaves the player where it came back to.
     private func askServerAfterReturn(snapshot: Double, awayStarted: Date) async -> ReturnVerdict {
-        guard request.offline == nil,
+        guard request.offline == nil, !request.isExtra,
               let item = try? await api.requestContainer(.metadata(ratingKey: request.ratingKey)).Metadata?.first else { return .stay }
         return ReturnRule.verdict(
             snapshot: snapshot,

@@ -1,3 +1,4 @@
+import CrucibleCore
 import UIKit
 
 /// What an airing's cell in the guide shows.
@@ -155,6 +156,10 @@ package final class LiveChannelHeaderView: UICollectionReusableView {
     private let row = UIStackView()
     private var logoTask: Task<Void, Never>?
     private var logoURL: URL?
+    private var libraryChannel: LibraryChannel?
+    private var lettering: TitleLogoImage?
+    private lazy var tileWidth = logo.widthAnchor.constraint(equalTo: logo.heightAnchor, multiplier: Self.tileShape)
+    private lazy var columnWidth = row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Theme.Space.xs)
 
     package override init(frame: CGRect) {
         super.init(frame: frame)
@@ -165,6 +170,7 @@ package final class LiveChannelHeaderView: UICollectionReusableView {
         logo.backgroundColor = Theme.Color.surfaceRaised
         logo.layer.cornerRadius = Theme.Radius.xs
         logo.clipsToBounds = true
+        logo.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         number.font = Theme.Font.caption2
         number.textColor = Theme.Color.accentText
         name.font = Theme.Font.footnoteSemibold
@@ -191,10 +197,13 @@ package final class LiveChannelHeaderView: UICollectionReusableView {
             row.topAnchor.constraint(equalTo: topAnchor, constant: inset),
             row.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -inset),
             logo.heightAnchor.constraint(equalTo: row.heightAnchor),
-            logo.widthAnchor.constraint(equalTo: logo.heightAnchor, multiplier: 1.4),
+            tileWidth,
         ])
         isAccessibilityElement = true
         accessibilityTraits = .header
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (header: Self, _) in
+            header.libraryChannel.map(header.dress)
+        }
     }
 
     @available(*, unavailable)
@@ -204,13 +213,20 @@ package final class LiveChannelHeaderView: UICollectionReusableView {
         super.prepareForReuse()
         logoTask?.cancel()
         logo.image = nil
+        logo.contentMode = .scaleAspectFit
         logoURL = nil
+        libraryChannel = nil
+        lettering = nil
     }
 
     /// Shows the channel: `number` with its region and quality `tags` on the first line and `title` on up to two lines below.
     /// On iPhone and iPad, whose column has room for the logo and a number, a channel with a logo shows just those; its
     /// name is in the logo and in what VoiceOver reads.
-    package func configure(number: String?, title: String, logoURL: URL?, isFavorite: Bool, tags: [String] = []) {
+    ///
+    /// A channel made from the library wears its show's own lettering, or a mark of its kind until that is read and where there
+    /// is none. On iPhone and iPad the lettering takes the whole column in the name's place, and the mark stands small over the
+    /// name, which a tile beside it would break in the middle of a word.
+    package func configure(number: String?, title: String, logoURL: URL?, library: LibraryChannel? = nil, isFavorite: Bool, tags: [String] = []) {
         var line = AttributedString(number ?? "")
         line.foregroundColor = Theme.Color.accentText
         if !tags.isEmpty {
@@ -223,9 +239,13 @@ package final class LiveChannelHeaderView: UICollectionReusableView {
         name.text = title
         #if os(iOS)
         name.isHidden = logoURL != nil
+        logo.isHidden = false
+        texts.isHidden = false
+        setLogoFillsColumn(false)
         #endif
         star.isHidden = !isFavorite
         accessibilityLabel = ([number, title] + tags.map { Optional($0) }).compactMap { $0 }.joined(separator: " ")
+        if let library { return wear(library) }
         guard logoURL != self.logoURL else { return }
         self.logoURL = logoURL
         logo.image = nil
@@ -235,6 +255,76 @@ package final class LiveChannelHeaderView: UICollectionReusableView {
             let image = await RemoteImageLoader.shared.image(at: logoURL)
             guard !Task.isCancelled, let self, self.logoURL == logoURL else { return }
             self.logo.image = image
+        }
+    }
+
+    private func wear(_ channel: LibraryChannel) {
+        if channel != libraryChannel {
+            libraryChannel = channel
+            logoTask?.cancel()
+            lettering = channel.logoPath.flatMap { ImageLoader.shared.cachedLogo(path: $0) }
+            if lettering == nil, let path = channel.logoPath { loadLettering(path, of: channel) }
+        }
+        dress(as: channel)
+    }
+
+    private func loadLettering(_ path: String, of channel: LibraryChannel) {
+        logoTask = Task { [weak self] in
+            let lettering = await ImageLoader.shared.loadLogo(path: path)
+            guard !Task.isCancelled, let self, self.libraryChannel == channel, let lettering else { return }
+            self.lettering = lettering
+            self.dress(as: channel)
+        }
+    }
+
+    private func dress(as channel: LibraryChannel) {
+        if let lettering {
+            logo.contentMode = .scaleAspectFit
+            logo.image = lettering.image(onDark: traitCollection.userInterfaceStyle == .dark)
+        } else {
+            logo.contentMode = if case .text = channel.mark { .scaleAspectFit } else { .center }
+            logo.tintColor = Theme.Color.accent
+            logo.image = Self.picture(of: channel.mark)
+        }
+        #if os(iOS)
+        logo.isHidden = lettering == nil
+        texts.isHidden = lettering != nil
+        number.isHidden = false
+        number.attributedText = Self.line(for: channel)
+        setLogoFillsColumn(lettering != nil)
+        #endif
+    }
+
+    /// The channel's kind as a small mark, where a tuner's channels have their number.
+    private static func line(for channel: LibraryChannel) -> NSAttributedString {
+        let configuration = UIImage.SymbolConfiguration(font: Theme.Font.caption1)
+        guard let mark = UIImage(systemName: channel.symbol, withConfiguration: configuration) else { return NSAttributedString() }
+        return NSAttributedString(attachment: NSTextAttachment(image: mark.withTintColor(Theme.Color.accentText, renderingMode: .alwaysOriginal)))
+    }
+
+    private func setLogoFillsColumn(_ fills: Bool) {
+        guard columnWidth.isActive != fills else { return }
+        (fills ? tileWidth : columnWidth).isActive = false
+        (fills ? columnWidth : tileWidth).isActive = true
+    }
+
+    /// How much wider than high the tile of a channel's logo is.
+    private static let tileShape: CGFloat = 1.4
+
+    /// A mark as a picture that takes the tile's tint. Lettering is drawn on a tile of its own, a bigger one in the languages
+    /// that write a decade long, so it always fits the channel's.
+    private static func picture(of mark: LibraryChannelMark) -> UIImage? {
+        switch mark {
+        case .symbol(let name):
+            return UIImage(systemName: name, withConfiguration: UIImage.SymbolConfiguration(font: Theme.Font.headline))
+        case .text(let text):
+            let lettering = NSAttributedString(string: text, attributes: [.font: Theme.Font.headline])
+            let size = lettering.size()
+            let width = max(size.width * 1.15, size.height * Self.tileShape * 1.6)
+            let tile = CGSize(width: width, height: width / Self.tileShape)
+            return UIGraphicsImageRenderer(size: tile).image { _ in
+                lettering.draw(at: CGPoint(x: (tile.width - size.width) / 2, y: (tile.height - size.height) / 2))
+            }.withRenderingMode(.alwaysTemplate)
         }
     }
 }
