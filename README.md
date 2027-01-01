@@ -1,16 +1,23 @@
 # Crucible
 
-A fast, native Plex client for iPhone, iPad and Apple TV, with a desktop client for Linux in [linux/](linux/README.md).
-Search for a scene in your own words, skip filler, recaps and intros, download for offline, and pick up on any screen at
-the second you left. The iPad app also runs on a Mac with Apple silicon.
+**Type the scene you remember. Crucible finds the episode and plays it from there.**
 
-**[Crucible for Plex on the App Store](https://apps.apple.com/us/app/crucible-for-plex/id6822066419)**: a free download
-for iPhone, iPad and Apple TV. Playing from your server is free for 7 days from your first play and then needs Crucible Pro;
-browsing, search, trailers, Trakt and requests stay free. Crucible Pro (once, yearly or monthly; one purchase unlocks every
-device) also adds What to Watch, Previously On, every Trakt comment and member, unlimited downloads, full Statistics, the
-Year in Review poster, Top Shelf, Sidebar Shortcuts, Seerr request management and Library Research. No server yet? Choose
-*Try the demo* on the welcome screen. The source is GPL-3.0, and a build from source plays everything and unlocks every Pro
-feature except What to Watch and Previously On, which use Crucible's hosted model.
+![On Apple TV, "map hidden in a lighthouse" is typed into search, the episode is found and it plays from that scene](docs/media/scene-search.webp)
+
+[<img src="https://toolbox.marketingtools.apple.com/api/v2/badges/download-on-the-app-store/black/en-us?size=250x83" alt="Download on the App Store" height="50">](https://apps.apple.com/us/app/crucible-for-plex/id6822066419)
+
+Crucible is a fast, native Plex client for iPhone, iPad, Mac and Apple TV, with a desktop client for
+[Linux](linux/README.md). It finds scenes in your own words, skips filler, recaps and intros, turns your library into
+channels, downloads for offline, and picks up on any screen at the second you left. Searching for a scene takes
+[Crucible Server](#crucible-server), a free companion that uses a model on your own network; most of the rest works with
+your Plex server alone. No server yet? Choose *Try the demo* on the welcome screen.
+
+**What it costs**: the download is free. Playing from your server is free for 7 days from your first play and then needs
+Crucible Pro; browsing, search, trailers, Trakt and requests stay free. Crucible Pro (once, yearly or monthly; one purchase
+unlocks every device) also adds What to Watch, Previously On, every Trakt comment and member, unlimited downloads, full
+Statistics, the Year in Review poster, Top Shelf, Sidebar Shortcuts, Seerr request management and Library Research. The
+source is GPL-3.0, and a build from source plays everything and unlocks every Pro feature except What to Watch and
+Previously On, which use Crucible's hosted model.
 
 ![Screenshots](screenshots.png)
 

@@ -382,6 +382,28 @@ final class SearchTests: TVTestCase {
         TVTest.capture("own-words", in: self)
     }
 
+    /// The film of the same search for the README: the words typed at a person's pace, the scene found, and the episode
+    /// playing from it. `marketing/video/scene-search.sh` records the simulator while this runs.
+    func testFilmOfASearchInOwnWords() {
+        let app = launchSearch(extraEnvironment: ["CRUCIBLE_FIND": "picture", "CRUCIBLE_FIND_DELAY_MS": "900"])
+        focusKeyboard(in: app)
+        TVTest.settle(1)
+        for letter in "map hidden in a lighthouse" { app.typeText(String(letter)) }
+        let scene = app.buttons["search.top.scene"]
+        XCTAssertTrue(scene.waitForExistence(timeout: 20), "the described scene never came")
+        TVTest.settle(1.2)
+        TVTest.remote.press(.down)
+        TVTest.settle(0.5)
+        TVTest.remote.press(.down)
+        TVTest.settle(0.8)
+        TVTest.remote.press(.right)
+        XCTAssertTrue(waitForFocus(of: scene), "Right of Play is the scene")
+        TVTest.settle(1.2)
+        TVTest.remote.press(.select)
+        XCTAssertTrue(scene.waitForNonExistence(timeout: 20), "the scene never opened the player")
+        TVTest.settle(7)
+    }
+
     func testATitleTheServerDoesNotHaveIsNamed() {
         let app = launchSearch(extraEnvironment: ["CRUCIBLE_FIND": "missing"])
         type("dream inside a dream", in: app)
