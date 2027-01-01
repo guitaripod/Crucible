@@ -16,6 +16,8 @@ package struct TitleInfoSection: Hashable, Sendable {
 /// what the resolved stream itself says.
 package enum TitleInfo {
     package static let title = String(localized: "Info", comment: "Title of the player's information panel (the title, its stream and its technical details)")
+    /// On Apple TV, where the system's player has a tab of its own called Info beside this one.
+    package static let tab = String(localized: "Details")
 
     package static func sections(
         stream: ResolvedStream,
