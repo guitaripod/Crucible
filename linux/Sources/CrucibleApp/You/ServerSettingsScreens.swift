@@ -110,7 +110,7 @@ final class ServerConnectionScreen: SettingsScaffold {
         items.append(RowItem(id: RowID.test, title: String(localized: "Test Connection"), value: model.isTesting ? String(localized: "Testing…") : nil,
                              symbol: "bolt.horizontal"))
         items.append(toggle(RowID.preferLocal, .preferLocalConnection, symbol: "wifi"))
-        items.append(toggle(RowID.allowRelay, .allowRelayConnection, symbol: "arrow.triangle.swap"))
+        if ServerKind.anyHasRelay { items.append(toggle(RowID.allowRelay, .allowRelayConnection, symbol: "arrow.triangle.swap")) }
         let joined = servers.rows
         if joined.count > 1 {
             items += joined.map { RowItem(id: RowID.joinedPrefix + $0.id, title: $0.name, subtitle: $0.detail, symbol: "server.rack", isStatic: !$0.canLeave) }

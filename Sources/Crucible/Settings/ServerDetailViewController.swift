@@ -249,7 +249,7 @@ final class ServerDetailViewController: UIViewController {
         let rows = servers.rows
         snapshot.appendItems((rows.count > 1 ? rows.map { .joined($0.id) } : []) + [.addServer], toSection: .servers)
         snapshot.appendItems(model.routes.map { .route($0) }, toSection: .connections)
-        snapshot.appendItems([.preferLocal, .allowRelay], toSection: .preferences)
+        snapshot.appendItems([.preferLocal] + (ServerKind.anyHasRelay ? [.allowRelay] : []), toSection: .preferences)
         snapshot.appendItems([.test], toSection: .test)
         snapshot.appendItems([.tailnetAccess, .switchServer], toSection: .actions)
         dataSource.apply(snapshot, animatingDifferences: false)

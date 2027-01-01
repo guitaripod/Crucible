@@ -119,7 +119,7 @@ final class TVServerSettingsViewController: TVSettingsScaffold {
             symbol: "bolt.horizontal"
         ))
         rows.append(toggleRow(RowID.preferLocal, .preferLocalConnection, symbol: "wifi"))
-        rows.append(toggleRow(RowID.allowRelay, .allowRelayConnection, symbol: "arrow.triangle.swap"))
+        if ServerKind.anyHasRelay { rows.append(toggleRow(RowID.allowRelay, .allowRelayConnection, symbol: "arrow.triangle.swap")) }
         let joined = servers.rows
         if joined.count > 1 {
             rows += joined.map { TVRowItem(id: RowID.joinedPrefix + $0.id, title: $0.name, subtitle: $0.detail, symbol: "server.rack", isStatic: !$0.canLeave) }
