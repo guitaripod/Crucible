@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>crucible-server</Name>
+  <Repository>ghcr.io/guitaripod/crucible-server:latest</Repository>
+  <Registry>https://github.com/guitaripod/Crucible/pkgs/container/crucible-server</Registry>
+  <Network>host</Network>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/guitaripod/Crucible/issues</Support>
+  <Project>https://github.com/guitaripod/Crucible</Project>
+  <ReadMe>https://github.com/guitaripod/Crucible/blob/master/server/README.md</ReadMe>
+  <License>GPL-3.0</License>
+  <Overview>The companion to Plex for Crucible, the Plex player for iPhone, iPad, Apple TV and Linux. Search your library in your own words and play from the very scene, catch up with a recap before you press play, skip intros on the exact frame, and make subtitles for titles that have none, with a model on your own computer or one you choose. On its first start open this container's log and scan the code it shows with Crucible: that signs it in to Plex and pairs your device.</Overview>
+  <Category>MediaServer:Video MediaApp:Video Tools:Utilities</Category>
+  <Icon>https://raw.githubusercontent.com/guitaripod/Crucible/master/Resources/AppIcon.png</Icon>
+  <Requires>Plex Media Server, and Crucible on an iPhone, iPad, Apple TV or Linux.</Requires>
+  <Config Name="Plex" Target="PLEX_URL" Default="http://127.0.0.1:32400" Mode="" Description="Where Plex Media Server answers. Keep it as it is when Plex runs on this Unraid server." Type="Variable" Display="always" Required="true" Mask="false">http://127.0.0.1:32400</Config>
+  <Config Name="Media" Target="/mnt/user/media" Default="/mnt/user/media" Mode="ro" Description="Your media, read only. Set both sides to the path Plex itself uses, as its library shows it. Recaps, subtitles and matching read the files there." Type="Path" Display="always" Required="false" Mask="false">/mnt/user/media</Config>
+  <Config Name="Settings" Target="/config" Default="/mnt/user/appdata/crucible-server" Mode="rw" Description="Where the server keeps its settings, certificate and what it has written." Type="Path" Display="advanced" Required="true" Mask="false">/mnt/user/appdata/crucible-server</Config>
+  <Config Name="Model address" Target="CRUCIBLE_MODEL_URL" Default="" Mode="" Description="An OpenAI-compatible model server, such as http://192.168.1.20:11434/v1 for Ollama. Left empty, the first start looks for one on this server. Used on the first start; change it later with: crucible-server model." Type="Variable" Display="advanced" Required="false" Mask="false"/>
+  <Config Name="Model" Target="CRUCIBLE_MODEL" Default="" Mode="" Description="The model's name as its server lists it. Left empty, the best one it finds is taken." Type="Variable" Display="advanced" Required="false" Mask="false"/>
+</Container>

@@ -40,15 +40,21 @@ yay -S crucible-server-bin && crucible-server setup                             
 cargo install --path server && crucible-server setup                                             # from source
 ```
 
-With Docker (Unraid, Synology, TrueNAS, any NAS): put the Linux release binary beside `server/packaging/Dockerfile` as
-`crucible-server-amd64` (or `crucible-server-arm64`), build the image under the name `compose.yml` uses, mount your
-media read-only at the paths Plex uses, and run setup once in the container before starting it:
+With Docker (Synology, TrueNAS, any NAS or PC), take [`compose.yml`](packaging/compose.yml), put your media's folder in it
+at the path Plex uses, and start it:
 
 ```sh
-docker build -t ghcr.io/guitaripod/crucible-server:latest server/packaging
-docker compose -f server/packaging/compose.yml run --rm -it crucible-server setup --no-service
-docker compose -f server/packaging/compose.yml up -d
+curl -fsSLO https://raw.githubusercontent.com/guitaripod/Crucible/master/server/packaging/compose.yml
+docker compose up -d
+docker compose logs -f
 ```
+
+The first start sets itself up: the log shows the code to scan, and the server runs from then on. It needs the host's
+network, so Crucible can find it, and reads your media only for recaps, subtitles and matching. `PLEX_URL` says where Plex
+is when it runs on another computer, `CRUCIBLE_MODEL_URL` where a model answers (`http://192.168.1.20:11434/v1` for Ollama)
+and `CRUCIBLE_MODEL` which one. Any command below runs inside it, such as
+`docker compose exec crucible-server crucible-server pair`. Unraid has
+[a template](packaging/unraid/crucible-server.xml) with the same settings.
 
 `setup` asks nothing ([the same steps in plain words](SETUP.md)). It finds Plex on this machine, checks that Plex
 refuses requests without a token, makes the server's certificate and shows a QR code. Scan it in Crucible on the

@@ -6,7 +6,8 @@ Two minutes, on the computer that runs Plex Media Server. It asks you nothing.
 
 - **Mac**: press `⌘` and `Space`, type `Terminal`, press `Return`.
 - **Linux**: open your terminal app.
-- **Windows or a NAS**: Crucible Server runs there with Docker. Follow [the Docker steps](README.md#install) instead.
+- **Windows or a NAS**: Crucible Server runs there with Docker. Three lines start it and its log shows the code to scan:
+  [the Docker steps](README.md#install). Then go on from step 3.
 
 ## 2. Paste this line and press Return
 
