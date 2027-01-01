@@ -433,3 +433,4 @@ package enum StreamResolver {
         return book.stream(order)
     }
 }
+        order.wantsTimedPieces = capabilities.playsEveryFile

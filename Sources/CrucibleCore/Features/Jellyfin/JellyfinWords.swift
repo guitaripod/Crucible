@@ -186,3 +186,4 @@ package enum JellyfinFiles {
         return "/Videos/\(id)/\(begin > 0 ? "live" : "master").m3u8?" + fields.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: "&")
     }
 }
+        if order.wantsTimedPieces, server == .emby { fields["segmentContainer"] = "ts" }

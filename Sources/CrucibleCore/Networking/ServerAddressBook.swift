@@ -185,6 +185,9 @@ package struct StreamOrder: Sendable, Hashable {
 
     /// Picture and sound are copied where the device takes them, and the server keeps to the quality asked for.
     fileprivate var fields: [Field] {
+    /// Whether every piece has to say its own time, for a player that goes by the first header it read: Emby counts the pieces of its
+    /// usual kind from zero each time it starts over, and only a new header says where they belong.
+    package var wantsTimedPieces = false
         var fields: [Field] = [
             ("path", path), ("mediaIndex", "\(mediaIndex)"), ("partIndex", "0"), ("protocol", "hls"),
             ("fastSeek", "1"), ("directPlay", "0"), ("directStream", "1"), ("directStreamAudio", "1"), ("session", session),
