@@ -120,8 +120,7 @@ package enum LibraryClips {
     /// the rest. `session` names the transcode so it can be ended.
     package static func stream(for clip: LibraryClip, source: TopShelfBuilder.Source, session: String) -> URL? {
         StreamResolver.transcodeURL(
-            baseURL: source.serverURL,
-            token: source.token,
+            from: source.book,
             ratingKey: clip.item.id,
             session: session,
             startSecs: clip.start,

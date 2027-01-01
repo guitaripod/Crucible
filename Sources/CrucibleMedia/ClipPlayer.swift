@@ -39,14 +39,13 @@ package final class ClipPlayer {
     /// The connection a feed's clips are streamed over: this server, at the quality the viewer chose for it.
     package static func source(api: APIClient, machineIdentifier: String) async -> TopShelfBuilder.Source {
         let serverURL = await api.baseURL
-        let quality = QualityPolicy.current(for: serverURL)
         return TopShelfBuilder.Source(
             serverURL: serverURL,
             token: api.token,
             machineIdentifier: machineIdentifier,
             clientIdentifier: PlexHeaders.clientIdentifier,
             platform: AppPlatform.plexName,
-            maxVideoBitrate: quality == .original ? nil : quality.rawValue
+            maxVideoBitrate: QualityPolicy.current(for: serverURL).ceiling
         )
     }
 

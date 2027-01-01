@@ -70,6 +70,8 @@ package enum PlexEndpoint: Sendable {
     case history(start: Int = 0, size: Int = 50, sort: String? = "viewedAt:desc")
     case sectionHistory(sectionId: String, size: Int = 100)
 
+    /// The sound and the subtitle a part plays with, which is where the transcoder takes them from; 0 is no subtitle.
+    case selectStreams(partID: Int, audio: Int?, subtitle: Int)
     case stopTranscode(session: String)
     case pingTranscode(session: String)
 
@@ -163,7 +165,7 @@ package enum PlexEndpoint: Sendable {
 
     package var timeout: TimeInterval {
         switch self {
-        case .scrobble, .unscrobble, .rate, .timeline, .progress, .stopTranscode, .pingTranscode, .addToPlaylist, .removeFromPlaylist, .movePlaylistItem, .deletePlaylist,
+        case .scrobble, .unscrobble, .rate, .timeline, .progress, .selectStreams, .stopTranscode, .pingTranscode, .addToPlaylist, .removeFromPlaylist, .movePlaylistItem, .deletePlaylist,
              .removeFromContinueWatching:
             return 10
         case .searchSubtitles, .downloadSubtitle, .matches, .tuneChannel:
@@ -180,7 +182,7 @@ package enum PlexEndpoint: Sendable {
     var method: String {
         switch self {
         case .analyzeSection, .emptyTrash, .refreshItem, .analyzeItem, .match, .unmatch, .editFields, .selectArtwork,
-             .updaterCheck, .updaterApply, .setItemPreferences, .setLabels, .mergeItems, .splitItem:
+             .updaterCheck, .updaterApply, .setItemPreferences, .setLabels, .mergeItems, .splitItem, .selectStreams:
             return "PUT"
         case .deleteItem, .deleteMedia, .cancelActivity, .deleteHistoryEntry, .deleteRecordingRule, .cancelRecording:
             return "DELETE"
@@ -289,6 +291,8 @@ package enum PlexEndpoint: Sendable {
             return "/:/progress"
         case .history, .sectionHistory:
             return "/status/sessions/history/all"
+        case .selectStreams(let partID, _, _):
+            return "/library/parts/\(partID)"
         case .stopTranscode:
             return "/video/:/transcode/universal/stop"
         case .pingTranscode:
@@ -538,6 +542,9 @@ package enum PlexEndpoint: Sendable {
                 URLQueryItem(name: "X-Plex-Container-Start", value: "0"),
                 URLQueryItem(name: "X-Plex-Container-Size", value: "\(size)"),
             ]
+        case .selectStreams(_, let audio, let subtitle):
+            return [URLQueryItem(name: "allParts", value: "1"), URLQueryItem(name: "subtitleStreamID", value: "\(subtitle)")]
+                + (audio.map { [URLQueryItem(name: "audioStreamID", value: "\($0)")] } ?? [])
         case .stopTranscode(let session):
             return [URLQueryItem(name: "session", value: session)]
         case .scanSection(_, let force):

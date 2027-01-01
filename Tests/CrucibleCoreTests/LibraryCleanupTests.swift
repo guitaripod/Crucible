@@ -43,7 +43,7 @@ struct LibraryCleanupTests {
     }
 
     @Test func theTranscoderIsToldWhichVersionToConvert() throws {
-        let url = try #require(StreamResolver.transcodeURL(baseURL: URL(string: "http://h:32400")!, token: "t", ratingKey: "9", mediaIndex: 2, session: "s",
+        let url = try #require(StreamResolver.transcodeURL(from: ServerAddressBook(baseURL: URL(string: "http://h:32400")!, token: "t"), ratingKey: "9", mediaIndex: 2, session: "s",
                                                           startSecs: nil, subtitlesMode: "none"))
         #expect(url.absoluteString.contains("&mediaIndex=2&partIndex=0&"))
     }

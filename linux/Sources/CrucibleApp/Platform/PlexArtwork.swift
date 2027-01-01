@@ -11,10 +11,10 @@ import MidgarCore
 /// pixels wide and backdrops up to the screen, as `TVImagePipeline` caps them.
 @MainActor
 final class PlexArtworkPipeline: ArtworkPipeline {
-    private let baseURL: URL
+    private let book: ServerAddressBook
 
     init(baseURL: URL) {
-        self.baseURL = baseURL
+        book = ServerAddressBook(baseURL: baseURL, token: "")
     }
 
     func isCovered(path: String) -> Bool { CoveredPicture.resolve(path).isCovered }
@@ -34,14 +34,7 @@ final class PlexArtworkPipeline: ArtworkPipeline {
         case .backdrop: Int(Double(width) * 0.5625)
         case .logo: width / 2
         }
-        let base = baseURL.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        guard var components = URLComponents(string: base + "/photo/:/transcode") else { return nil }
-        components.queryItems = [
-            URLQueryItem(name: "url", value: path),
-            URLQueryItem(name: "width", value: "\(width)"),
-            URLQueryItem(name: "height", value: "\(height)"),
-        ] + (kind == .logo ? [URLQueryItem(name: "format", value: "png")] : [URLQueryItem(name: "minSize", value: "1")])
-        return components.url
+        return book.picture(path, width: width, height: height, keepsClear: kind == .logo)
     }
 
     /// Fetches artwork, with the Plex headers for the server's own (the token travels as a header, never in the cached URL).

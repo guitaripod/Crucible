@@ -33,14 +33,13 @@ package enum TopShelfUpdater {
         let details = await TopShelfDetailsLoader.load(for: picks, api: api, machineIdentifier: machineIdentifier, now: now)
         let serverURL = await api.baseURL
         guard !Task.isCancelled else { return false }
-        let quality = QualityPolicy.current(for: serverURL)
         let source = TopShelfBuilder.Source(
             serverURL: serverURL,
             token: api.token,
             machineIdentifier: machineIdentifier,
             clientIdentifier: PlexHeaders.clientIdentifier,
             platform: AppPlatform.plexName,
-            maxVideoBitrate: quality == .original ? nil : quality.rawValue
+            maxVideoBitrate: QualityPolicy.current(for: serverURL).ceiling
         )
         let snapshot = TopShelfBuilder.snapshot(picks: picks, details: details, source: source, now: now).available(until: availableUntil)
         return await MainActor.run {

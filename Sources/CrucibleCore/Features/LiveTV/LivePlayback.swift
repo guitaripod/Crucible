@@ -205,33 +205,16 @@ package enum LivePlayback {
         let session = metadata.Media?.first?.uuid
         guard let key = metadata.key ?? session.map({ "/livetv/sessions/\($0)" }) else { throw Failure.tunerRefused }
         let transcodeSession = UUID().uuidString
-        guard let url = transcodeURL(base: await api.baseURL, token: api.token, path: key, session: transcodeSession) else { throw APIError.invalidURL }
+        guard let url = transcodeURL(from: await api.addresses, path: key, session: transcodeSession) else { throw APIError.invalidURL }
         MidgarLog.notice("Tuned channel \(channel) on DVR \(dvrKey)", category: .liveTV)
         return LivePlaybackPlan(url: url, headers: PlexHeaders.allHeaders(token: api.token), format: .hls, transcodeSession: transcodeSession)
     }
 
     /// The server's universal transcoder on a live session, copying the picture and sound when the player takes them.
-    static func transcodeURL(base: URL, token: String, path: String, session: String) -> URL? {
-        var components = URLComponents(url: base, resolvingAgainstBaseURL: false)
-        components?.path = "/video/:/transcode/universal/start.m3u8"
-        components?.queryItems = [
-            URLQueryItem(name: "path", value: path),
-            URLQueryItem(name: "mediaIndex", value: "0"),
-            URLQueryItem(name: "partIndex", value: "0"),
-            URLQueryItem(name: "protocol", value: "hls"),
-            URLQueryItem(name: "directPlay", value: "0"),
-            URLQueryItem(name: "directStream", value: "1"),
-            URLQueryItem(name: "directStreamAudio", value: "1"),
-            URLQueryItem(name: "fastSeek", value: "1"),
-            URLQueryItem(name: "location", value: "lan"),
-            URLQueryItem(name: "session", value: session),
-            URLQueryItem(name: "X-Plex-Session-Identifier", value: session),
-            URLQueryItem(name: "X-Plex-Token", value: token),
-            URLQueryItem(name: "X-Plex-Client-Identifier", value: PlexHeaders.clientIdentifier),
-            URLQueryItem(name: "X-Plex-Product", value: "Crucible"),
-            URLQueryItem(name: "X-Plex-Platform", value: AppPlatform.plexName),
-        ]
-        return components?.url
+    static func transcodeURL(from book: ServerAddressBook, path: String, session: String) -> URL? {
+        var order = StreamOrder(path: path, session: session, device: ServerAddressBook.Device(identifier: PlexHeaders.clientIdentifier, platform: AppPlatform.plexName))
+        order.namesPlayer = true
+        return book.stream(order)
     }
 
     /// Ends the server's conversion of a tuner's channel, which frees the tuner.

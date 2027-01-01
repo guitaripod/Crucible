@@ -67,9 +67,8 @@ package struct MontageFeed: Sendable {
     /// `range` of a part's preview index, or its start when the file is shorter. A server that sends the whole file to a
     /// request for a part of it is cut to the part.
     private func bytes(of part: Int, _ range: Range<Int>) async -> Data? {
-        var request = URLRequest(url: await api.baseURL.appendingPathComponent(String(ScrubStills.indexPath(partID: part).dropFirst())))
+        guard var request = await api.addresses.request(ScrubStills.indexPath(partID: part)) else { return nil }
         request.timeoutInterval = 10
-        for (key, value) in PlexHeaders.allHeaders(token: api.token) { request.setValue(value, forHTTPHeaderField: key) }
         request.setValue("bytes=\(range.lowerBound)-\(range.upperBound - 1)", forHTTPHeaderField: "Range")
         guard let (data, response) = try? await HTTPSession.current.data(for: request), !Task.isCancelled else { return nil }
         switch (response as? HTTPURLResponse)?.statusCode {

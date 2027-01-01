@@ -43,6 +43,9 @@ package enum TopShelfBuilder {
             self.platform = platform
             self.maxVideoBitrate = maxVideoBitrate
         }
+
+        var book: ServerAddressBook { ServerAddressBook(baseURL: serverURL, token: token) }
+        var device: ServerAddressBook.Device { ServerAddressBook.Device(identifier: clientIdentifier, platform: platform) }
     }
 
     /// The row of Home a card comes from, in carousel order.
@@ -157,13 +160,7 @@ package enum TopShelfBuilder {
 
     /// The server's photo transcoder at the Top Shelf's 16:9 size, authorised by a token query item.
     package static func imageURL(path: String, width: Int = imageWidth, height: Int = imageHeight, source: Source) -> URL? {
-        url(path: "/photo/:/transcode", query: [
-            URLQueryItem(name: "url", value: path),
-            URLQueryItem(name: "width", value: "\(width)"),
-            URLQueryItem(name: "height", value: "\(height)"),
-            URLQueryItem(name: "minSize", value: "1"),
-            URLQueryItem(name: "X-Plex-Token", value: source.token),
-        ], source: source)
+        source.book.picture(path, width: width, height: height, carriesToken: true)
     }
 
     /// The line above the title: the row it comes from, how much is left of something under way, and for an episode
@@ -284,7 +281,7 @@ package enum TopShelfBuilder {
     /// copied where the Apple TV can play them, so the server only repackages it.
     static func scene(of item: PlexMetadata, at position: Double, source: Source) -> Preview? {
         let session = "topshelf-\(item.id)"
-        return transcodeURL(path: "/library/metadata/\(item.id)", offset: max(0, position - sceneLeadIn), session: session, source: source)
+        return transcodeURL(title: item.id, offset: max(0, position - sceneLeadIn), session: session, source: source)
             .map { Preview(url: $0, session: session) }
     }
 
@@ -292,63 +289,22 @@ package enum TopShelfBuilder {
     static func trailerPreview(_ trailer: PlexMetadata, source: Source) -> Preview? {
         if let media = trailer.Media?.first, let part = media.Part?.first, part.key.hasPrefix("/"),
            StreamResolver.isDirectPlayable(container: media.container?.lowercased(), videoCodec: media.videoCodec, audioCodec: media.audioCodec),
-           let url = directURL(partKey: part.key, source: source) {
+           let url = source.book.file(part.key, for: source.device) {
             return Preview(url: url, session: nil)
         }
         let session = "topshelf-\(trailer.id)"
-        return transcodeURL(path: "/library/metadata/\(trailer.id)", offset: nil, session: session, source: source)
+        return transcodeURL(title: trailer.id, offset: nil, session: session, source: source)
             .map { Preview(url: $0, session: session) }
     }
 
     /// The universal transcoder's HLS playlist, authorised and identified entirely by query items: the system player
     /// that fetches it can send no headers.
-    static func transcodeURL(path: String, offset: Double?, session: String, source: Source) -> URL? {
-        var query = [
-            URLQueryItem(name: "path", value: path),
-            URLQueryItem(name: "mediaIndex", value: "0"),
-            URLQueryItem(name: "partIndex", value: "0"),
-            URLQueryItem(name: "protocol", value: "hls"),
-            URLQueryItem(name: "fastSeek", value: "1"),
-            URLQueryItem(name: "directPlay", value: "0"),
-            URLQueryItem(name: "directStream", value: "1"),
-            URLQueryItem(name: "directStreamAudio", value: "1"),
-            URLQueryItem(name: "subtitles", value: "none"),
-            URLQueryItem(name: "session", value: session),
-            URLQueryItem(name: "location", value: "lan"),
-            URLQueryItem(name: "autoAdjustQuality", value: "0"),
-        ]
-        if let offset { query.append(URLQueryItem(name: "offset", value: "\(Int(StreamPosition.transcodeStart(offset)))")) }
-        if let bitrate = source.maxVideoBitrate {
-            query.append(URLQueryItem(name: "maxVideoBitrate", value: "\(bitrate)"))
-            query.append(URLQueryItem(name: "videoQuality", value: "100"))
-        }
-        query += identity(source)
-        return url(path: "/video/:/transcode/universal/start.m3u8", query: query, source: source)
-    }
-
-    static func directURL(partKey: String, source: Source) -> URL? {
-        guard var components = URLComponents(string: base(source) + partKey) else { return nil }
-        components.queryItems = (components.queryItems ?? []) + identity(source)
-        return components.url
-    }
-
-    private static func identity(_ source: Source) -> [URLQueryItem] {
-        [
-            URLQueryItem(name: "X-Plex-Token", value: source.token),
-            URLQueryItem(name: "X-Plex-Client-Identifier", value: source.clientIdentifier),
-            URLQueryItem(name: "X-Plex-Platform", value: source.platform),
-            URLQueryItem(name: "X-Plex-Product", value: "Crucible"),
-        ]
-    }
-
-    private static func url(path: String, query: [URLQueryItem], source: Source) -> URL? {
-        guard var components = URLComponents(string: base(source) + path) else { return nil }
-        components.queryItems = query
-        return components.url
-    }
-
-    private static func base(_ source: Source) -> String {
-        source.serverURL.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+    static func transcodeURL(title ratingKey: String, offset: Double?, session: String, source: Source) -> URL? {
+        var order = StreamOrder(title: ratingKey, session: session, device: source.device)
+        order.start = offset
+        order.subtitles = "none"
+        order.maxBitrate = source.maxVideoBitrate
+        return source.book.stream(order)
     }
 
     private static func episodeLine(_ episode: PlexMetadata) -> String {

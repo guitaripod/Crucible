@@ -15,8 +15,7 @@ struct StreamResolverTests {
 
     private func transcode(startSecs: Double? = nil, subtitles: String = "auto") -> String {
         let url = StreamResolver.transcodeURL(
-            baseURL: base,
-            token: "tok",
+            from: ServerAddressBook(baseURL: base, token: "tok"),
             ratingKey: "42",
             session: "sess",
             startSecs: startSecs,
@@ -49,12 +48,12 @@ struct StreamResolverTests {
         #expect(url.contains("&X-Plex-Token=tok"))
         #expect(url.contains("&X-Plex-Client-Identifier="))
         #expect(url.contains("&X-Plex-Platform=\(AppPlatform.plexName)"))
-        #expect(url.hasSuffix("&X-Plex-Product=Crucible"))
+        #expect(url.contains("&X-Plex-Product=Crucible"))
     }
 
     @Test func aConvertedStreamOnLinuxNamesTheGenericProfileTheServerHasNoneForLinux() {
         let url = withQuality(.original) { transcode() }
-        #expect(url.contains("&X-Plex-Client-Profile-Name=Generic&") == AppPlatform.isLinux)
+        #expect(url.contains("&X-Plex-Client-Profile-Name=Generic") == AppPlatform.isLinux)
         #expect(url.contains("X-Plex-Client-Profile-Name") == AppPlatform.isLinux)
     }
 
@@ -73,7 +72,7 @@ struct StreamResolverTests {
     @Test func transcodeURLCarriesTheDevicesWholeProfile() throws {
         let capabilities = PlaybackCapabilities(decodesHEVC: true, decodesAV1: false, showsHDR: true)
         let url = try #require(StreamResolver.transcodeURL(
-            baseURL: base, token: "tok", ratingKey: "42", session: "sess", startSecs: nil, subtitlesMode: "auto", capabilities: capabilities
+            from: ServerAddressBook(baseURL: base, token: "tok"), ratingKey: "42", session: "sess", startSecs: nil, subtitlesMode: "auto", capabilities: capabilities
         ))
         let extra = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "X-Plex-Client-Profile-Extra" }?.value)
         #expect(extra == StreamProfile.extra(for: capabilities))
@@ -138,14 +137,14 @@ struct StreamResolverTests {
         let fresh = withQuality(.original) { transcode() }
         #expect(!fresh.contains("offset="))
         let resumed = withQuality(.original) { transcode(startSecs: 90.7) }
-        #expect(resumed.hasSuffix("&offset=90"))
+        #expect(resumed.contains("&offset=90&"))
     }
 
     @Test func transcodeURLCapsBitrateUnlessOriginalQuality() {
         let original = withQuality(.original) { transcode() }
         #expect(!original.contains("maxVideoBitrate"))
         let medium = withQuality(.medium) { transcode() }
-        #expect(medium.hasSuffix("&maxVideoBitrate=8000&videoQuality=100"))
+        #expect(medium.contains("&maxVideoBitrate=8000&videoQuality=100&"))
     }
 
     @Test func transcodeURLCarriesTheSubtitleMode() {

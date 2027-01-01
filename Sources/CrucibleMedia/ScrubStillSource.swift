@@ -165,7 +165,7 @@ package final class ServerScrubStills: ScrubStillSource {
     /// server that ignores the range and sends a whole index of tens of megabytes is hung up on.
     private func readIndex() async {
         let path = ScrubStills.indexPath(partID: partID)
-        guard let (bytes, response) = try? await session.bytes(for: await request(path, range: 0..<Self.headLength)),
+        guard let request = await request(path, range: 0..<Self.headLength), let (bytes, response) = try? await session.bytes(for: request),
               let http = response as? HTTPURLResponse, !Task.isCancelled else {
             return giveUp()
         }
@@ -334,10 +334,9 @@ package final class ServerScrubStills: ScrubStillSource {
 
     /// A request to the server with the Plex headers. One nobody asked for (the fill, the spans around the playhead)
     /// stays off networks that cost the viewer money or that they asked to spare.
-    private func request(_ path: String, range: Range<Int>?, unasked: Bool = false) async -> URLRequest {
-        var request = URLRequest(url: await api.baseURL.appendingPathComponent(String(path.dropFirst())))
+    private func request(_ path: String, range: Range<Int>?, unasked: Bool = false) async -> URLRequest? {
+        guard var request = await api.addresses.request(path) else { return nil }
         request.timeoutInterval = 15
-        for (key, value) in PlexHeaders.allHeaders(token: api.token) { request.setValue(value, forHTTPHeaderField: key) }
         if let range { request.setValue("bytes=\(range.lowerBound)-\(range.upperBound - 1)", forHTTPHeaderField: "Range") }
         if unasked {
             request.allowsExpensiveNetworkAccess = false
@@ -349,7 +348,7 @@ package final class ServerScrubStills: ScrubStillSource {
 
     /// The body of a request, when the server answered it as asked: 206 to a range, 200 to a whole file.
     private func data(_ path: String, range: Range<Int>?, unasked: Bool) async -> Data? {
-        guard let (data, response) = try? await session.data(for: await request(path, range: range, unasked: unasked)),
+        guard let request = await request(path, range: range, unasked: unasked), let (data, response) = try? await session.data(for: request),
               (response as? HTTPURLResponse)?.statusCode == (range == nil ? 200 : 206), !Task.isCancelled else { return nil }
         return data
     }

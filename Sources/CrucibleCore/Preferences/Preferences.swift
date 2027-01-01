@@ -22,6 +22,9 @@ package enum Preferences {
         case medium = 8000
         case low = 3000
 
+        /// The most a stream of this quality may take, in kbps; nil for the title's own.
+        package var ceiling: Int? { self == .original ? nil : rawValue }
+
         package var title: String {
             switch self {
             case .original: return String(localized: "Original")

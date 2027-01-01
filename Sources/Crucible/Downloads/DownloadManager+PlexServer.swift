@@ -43,7 +43,7 @@ extension DownloadManager {
     }
 
     func fetchPoster(path: String, ratingKey: String, baseURL: URL, token: String) {
-        guard let url = DownloadResolver.posterURL(baseURL: baseURL, token: token, path: path, width: 400, height: 600) else { return }
+        guard let url = ServerAddressBook(baseURL: baseURL, token: token).picture(path, width: 400, height: 600, carriesToken: true) else { return }
         Task { [store] in
             var request = URLRequest(url: url)
             request.timeoutInterval = 20

@@ -33,7 +33,7 @@ extension PlayerScreen {
             if resolved.isDirectPlay {
                 partURL = resolved.url
             } else if let partKey {
-                partURL = StreamResolver.directPlayURL(baseURL: await api.baseURL, partKey: partKey, token: api.token)
+                partURL = await api.addresses.file(partKey)
             } else {
                 partURL = nil
             }

@@ -317,7 +317,7 @@ struct PlexLiveTVTests {
     }
 
     @Test func tuneSessionsPlayThroughTheTranscoder() throws {
-        let url = try #require(LivePlayback.transcodeURL(base: URL(string: "http://192.168.1.2:32400")!, token: "T", path: "/livetv/sessions/abc", session: "S"))
+        let url = try #require(LivePlayback.transcodeURL(from: ServerAddressBook(baseURL: URL(string: "http://192.168.1.2:32400")!, token: "T"), path: "/livetv/sessions/abc", session: "S"))
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         #expect(url.path == "/video/:/transcode/universal/start.m3u8")
         #expect(items.first { $0.name == "path" }?.value == "/livetv/sessions/abc")

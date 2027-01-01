@@ -6,8 +6,7 @@ package actor ImageLoader {
     package static let shared = ImageLoader()
 
     private struct Config: Sendable {
-        let baseURL: URL
-        let token: String
+        let book: ServerAddressBook
         let machineIdentifier: String
     }
 
@@ -34,7 +33,7 @@ package actor ImageLoader {
     private static let memoryBudget = min(max(Int(ProcessInfo.processInfo.physicalMemory / 24), 100 * 1024 * 1024), 320 * 1024 * 1024)
 
     package nonisolated func configure(baseURL: URL, token: String, machineIdentifier: String) {
-        config.withLock { $0 = Config(baseURL: baseURL, token: token, machineIdentifier: machineIdentifier) }
+        config.withLock { $0 = Config(book: ServerAddressBook(baseURL: baseURL, token: token), machineIdentifier: machineIdentifier) }
         Task { await self.cancelInFlight() }
         Task { @MainActor in ArtworkShapes.shared.use(namespace: machineIdentifier) }
     }
@@ -200,18 +199,10 @@ package actor ImageLoader {
     }
 
     private func imageRequest(config: Config, path: String, width: Int, height: Int, keepsClear: Bool = false) -> URLRequest? {
-        let baseString = config.baseURL.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        guard var components = URLComponents(string: baseString + "/photo/:/transcode") else { return nil }
-        components.queryItems = [
-            URLQueryItem(name: "url", value: path),
-            URLQueryItem(name: "width", value: "\(width)"),
-            URLQueryItem(name: "height", value: "\(height)"),
-            keepsClear ? URLQueryItem(name: "format", value: "png") : URLQueryItem(name: "minSize", value: "1"),
-        ]
-        guard let url = components.url else { return nil }
+        guard let url = config.book.picture(path, width: width, height: height, keepsClear: keepsClear) else { return nil }
         var request = URLRequest(url: url)
         request.timeoutInterval = 12
-        for (key, value) in PlexHeaders.allHeaders(token: config.token) {
+        for (key, value) in config.book.headers {
             request.setValue(value, forHTTPHeaderField: key)
         }
         return request

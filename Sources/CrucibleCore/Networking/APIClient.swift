@@ -68,6 +68,10 @@ package actor APIClient {
         followMovedRoute()
         return baseURLStorage
     }
+
+    /// Where the server keeps what is fetched without this client, by the route in use now.
+    package var addresses: ServerAddressBook { ServerAddressBook(baseURL: baseURL, token: token) }
+
     package init(baseURL: URL, token: String) {
         self.baseURLStorage = baseURL
         self.token = token
@@ -154,9 +158,7 @@ package actor APIClient {
         let answer: (Data, HTTPURLResponse)
         if address.hasPrefix("/") {
             answer = try await requestRaw { [token] base in
-                guard let url = URL(string: base.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + address) else { throw APIError.invalidURL }
-                var request = URLRequest(url: url)
-                PlexHeaders.allHeaders(token: token).forEach { request.setValue($0.value, forHTTPHeaderField: $0.key) }
+                guard var request = ServerAddressBook(baseURL: base, token: token).request(address) else { throw APIError.invalidURL }
                 request.setValue("*/*", forHTTPHeaderField: "Accept")
                 return request
             }
@@ -180,6 +182,13 @@ package actor APIClient {
             containerCache[key] = CacheEntry(container: container, at: Date(), generation: generation)
         }
         return container
+    }
+
+    /// Asks once, at the route in use, and not again when that fails: for what a stream about to start does better without than
+    /// wait for.
+    package func requestOnce(_ endpoint: PlexEndpoint) async throws {
+        let (data, response) = try await Self.send(try endpoint.urlRequest(baseURL: baseURL, token: token))
+        try Self.validateStatus(response.statusCode, data: data)
     }
 
     package func requestVoid(_ endpoint: PlexEndpoint) async throws {

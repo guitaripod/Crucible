@@ -52,8 +52,6 @@ enum DownloadResolver {
             throw DownloadResolverError.noMediaFound
         }
 
-        let baseURL = await api.baseURL
-        let token = api.token
         let durationMs = part.duration ?? metadata.duration ?? 0
 
         let markers = SkipSegments.make(markers: metadata.Marker ?? [], chapters: metadata.Chapter ?? [], durationSecs: Double(durationMs) / 1000)
@@ -73,11 +71,11 @@ enum DownloadResolver {
         }
 
         let sessionID = UUID().uuidString
-        guard let url = hlsURL(baseURL: baseURL, ratingKey: ratingKey, mediaIndex: mediaIndex, token: token, sessionID: sessionID, maxVideoBitrate: bitrate) else {
+        guard let url = hlsURL(from: await api.addresses, ratingKey: ratingKey, mediaIndex: mediaIndex, sessionID: sessionID, maxVideoBitrate: bitrate) else {
             throw DownloadResolverError.noURL
         }
 
-        try await requestDecision(startURL: url, token: token)
+        try await requestDecision(startURL: url, token: api.token)
 
         log.notice("Planned HLS download \(ratingKey, privacy: .public) quality=\(quality.shortLabel, privacy: .public) bitrate=\(bitrate ?? 0)")
 
@@ -101,19 +99,6 @@ enum DownloadResolver {
         )
     }
 
-    static func posterURL(baseURL: URL, token: String, path: String, width: Int, height: Int) -> URL? {
-        let baseString = baseURL.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        guard var components = URLComponents(string: baseString + "/photo/:/transcode") else { return nil }
-        components.queryItems = [
-            URLQueryItem(name: "url", value: path),
-            URLQueryItem(name: "width", value: "\(width)"),
-            URLQueryItem(name: "height", value: "\(height)"),
-            URLQueryItem(name: "minSize", value: "1"),
-            URLQueryItem(name: "X-Plex-Token", value: token),
-        ]
-        return components.url
-    }
-
     /// Asks the server to decide on the download's stream before it starts, as the player does. A Plex server that holds a
     /// playback or clip session for this device refuses a transcode it has not decided on ("session lacking permission to
     /// transcode key"), so without this the next title in the queue failed whenever a clip or a paused download had left one
@@ -132,24 +117,14 @@ enum DownloadResolver {
 
     /// Builds the universal-transcoder HLS master-playlist URL. Mirrors the proven streaming format,
     /// minus the playback offset. `maxVideoBitrate == nil` (Original) direct-streams at source quality.
-    private static func hlsURL(baseURL: URL, ratingKey: String, mediaIndex: Int, token: String, sessionID: String, maxVideoBitrate: Int?) -> URL? {
-        var query = "path=/library/metadata/\(ratingKey)"
-            + "&mediaIndex=\(mediaIndex)&partIndex=0&protocol=hls"
-            + "&fastSeek=1&directPlay=0&directStream=1&directStreamAudio=1"
-            + "&session=\(sessionID)"
-            + "&X-Plex-Session-Identifier=\(sessionID)"
-            + "&subtitleSize=100&audioBoost=100&subtitles=none"
-            + "&location=lan&autoAdjustQuality=0"
-            + "&X-Plex-Client-Profile-Extra=\(StreamProfile.queryValue(for: .current))"
-            + "&X-Plex-Token=\(token)"
-            + "&X-Plex-Client-Identifier=\(PlexHeaders.clientIdentifier)"
-            + "&X-Plex-Platform=iOS"
-            + "&X-Plex-Product=Crucible"
-        if let maxVideoBitrate {
-            query += "&maxVideoBitrate=\(maxVideoBitrate)&videoQuality=100"
-        }
-        let urlString = baseURL.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-            + "/video/:/transcode/universal/start.m3u8?" + query
-        return URL(string: urlString)
+    private static func hlsURL(from book: ServerAddressBook, ratingKey: String, mediaIndex: Int, sessionID: String, maxVideoBitrate: Int?) -> URL? {
+        var order = StreamOrder(title: ratingKey, session: sessionID, device: ServerAddressBook.Device(identifier: PlexHeaders.clientIdentifier, platform: "iOS"))
+        order.mediaIndex = mediaIndex
+        order.namesPlayer = true
+        order.subtitles = "none"
+        order.subtitleSize = 100
+        order.profile = StreamProfile.extra(for: .current)
+        order.maxBitrate = maxVideoBitrate
+        return book.stream(order)
     }
 }

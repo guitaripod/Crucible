@@ -171,7 +171,7 @@ package enum StreamResolver {
         let media = versions[mediaIndex]
 
         let sessionId = UUID().uuidString
-        let baseURL = await api.baseURL
+        let book = await api.addresses
         let token = api.token
 
         let subtitles = part.Stream?.filter { $0.streamType == 3 } ?? []
@@ -213,9 +213,9 @@ package enum StreamResolver {
                                     capabilities: capabilities)
         )
         if !forceTranscode,
-           QualityPolicy.current(for: baseURL) == .original,
+           QualityPolicy.current(for: book.baseURL) == .original,
            playsAsItIs,
-           let directURL = directPlayURL(baseURL: baseURL, partKey: part.key, token: token) {
+           let directURL = book.file(part.key) {
             MidgarLog.notice("Direct play ratingKey=\(ratingKey) source=\(source.name)", category: .playback)
             return ResolvedStream(
                 url: directURL,
@@ -236,8 +236,7 @@ package enum StreamResolver {
 
         var delivery: SubtitleDelivery = subtitle.map { $0.isBitmap ? .burned : .track } ?? .none
         guard let url = transcodeURL(
-            baseURL: baseURL,
-            token: token,
+            from: book,
             ratingKey: ratingKey,
             mediaIndex: mediaIndex,
             session: sessionId,
@@ -349,8 +348,7 @@ package enum StreamResolver {
         subtitleDelivery: SubtitleDelivery
     ) async -> URL? {
         transcodeURL(
-            baseURL: await api.baseURL,
-            token: api.token,
+            from: await api.addresses,
             ratingKey: ratingKey,
             mediaIndex: mediaIndex,
             session: sessionId,
@@ -373,11 +371,6 @@ package enum StreamResolver {
         return true
     }
 
-    package static func directPlayURL(baseURL: URL, partKey: String, token: String) -> URL? {
-        let query = "X-Plex-Token=\(token)&X-Plex-Client-Identifier=\(PlexHeaders.clientIdentifier)"
-        return plexURL(base: baseURL, path: partKey, query: query)
-    }
-
     /// Tells the server which audio and subtitle stream of the part to play. The transcoder only ever takes them from the part,
     /// and keeps a subtitle selected there until it is told otherwise, so no subtitle is sent as stream 0. The metadata cached for
     /// the item is dropped afterwards, so the next read shows the server's new selection. A refused or failed update is logged;
@@ -389,29 +382,17 @@ package enum StreamResolver {
         audioStreamId: Int?,
         subtitleStreamId: Int?
     ) async {
-        var params = ["allParts=1", "subtitleStreamID=\(subtitleStreamId ?? 0)"]
-        if let audioStreamId { params.append("audioStreamID=\(audioStreamId)") }
-        guard let url = plexURL(base: await api.baseURL, path: "/library/parts/\(partId)", query: params.joined(separator: "&")) else { return }
-        var request = URLRequest(url: url)
-        request.httpMethod = "PUT"
-        request.timeoutInterval = 10
-        for (key, value) in PlexHeaders.allHeaders(token: api.token) {
-            request.setValue(value, forHTTPHeaderField: key)
-        }
         do {
-            let (_, response) = try await HTTPSession.current.data(for: request)
-            if let status = (response as? HTTPURLResponse)?.statusCode, !(200..<300).contains(status) {
-                MidgarLog.error("Stream selection for part \(partId) answered \(status)", category: .playback)
-            }
+            try await api.requestOnce(.selectStreams(partID: partId, audio: audioStreamId, subtitle: subtitleStreamId ?? 0))
         } catch {
-            MidgarLog.error("Stream selection PUT failed for part \(partId): \(error.localizedDescription)", category: .playback)
+            MidgarLog.error("Stream selection failed for part \(partId): \(error.localizedDescription)", category: .playback)
         }
         await api.invalidate(ratingKey: ratingKey)
     }
 
+    /// The title converted or repacked for this device, at the quality the viewer chose for the way to this server.
     static func transcodeURL(
-        baseURL: URL,
-        token: String,
+        from book: ServerAddressBook,
         ratingKey: String,
         mediaIndex: Int = 0,
         session: String,
@@ -419,30 +400,13 @@ package enum StreamResolver {
         subtitlesMode: String,
         capabilities: PlaybackCapabilities = .current
     ) -> URL? {
-        var query = "path=/library/metadata/\(ratingKey)"
-            + "&mediaIndex=\(mediaIndex)&partIndex=0&protocol=hls"
-            + "&fastSeek=1&directPlay=0&directStream=1&directStreamAudio=1"
-            + "&session=\(session)"
-            + "&subtitleSize=\(Preferences.subtitleSize.rawValue)&audioBoost=100&subtitles=\(subtitlesMode)"
-            + "&location=lan&autoAdjustQuality=0"
-            + "&X-Plex-Client-Profile-Extra=\(StreamProfile.queryValue(for: capabilities))"
-            + "&X-Plex-Token=\(token)"
-            + "&X-Plex-Client-Identifier=\(PlexHeaders.clientIdentifier)"
-            + "&X-Plex-Platform=\(AppPlatform.plexName)"
-            + (AppPlatform.plexProfileName.map { "&X-Plex-Client-Profile-Name=\($0)" } ?? "")
-            + "&X-Plex-Product=Crucible"
-        if let secs = startSecs {
-            query += "&offset=\(Int(StreamPosition.transcodeStart(secs)))"
-        }
-        let quality = QualityPolicy.current(for: baseURL)
-        if quality != .original {
-            query += "&maxVideoBitrate=\(quality.rawValue)&videoQuality=100"
-        }
-        return plexURL(base: baseURL, path: "/video/:/transcode/universal/start.m3u8", query: query)
-    }
-
-    private static func plexURL(base: URL, path: String, query: String) -> URL? {
-        let urlString = base.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + path + "?" + query
-        return URL(string: urlString)
+        var order = StreamOrder(title: ratingKey, session: session)
+        order.mediaIndex = mediaIndex
+        order.start = startSecs
+        order.subtitles = subtitlesMode
+        order.subtitleSize = Preferences.subtitleSize.rawValue
+        order.profile = StreamProfile.extra(for: capabilities)
+        order.maxBitrate = QualityPolicy.current(for: book.baseURL).ceiling
+        return book.stream(order)
     }
 }
