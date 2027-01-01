@@ -71,6 +71,8 @@ package final class MoveHouseModel {
     private let api: APIClient
     private let environment: Environment
     private var work: Task<Void, Never>?
+    /// Counts what was begun and what was stopped, so that nothing says how far it is after its time.
+    private var turn = 0
 
     package init(api: APIClient, environment: Environment = Environment()) {
         self.api = api
@@ -218,6 +220,7 @@ package final class MoveHouseModel {
     package func stop() {
         guard let work else { return }
         work.cancel()
+        turn += 1
         let moved = isMoving
         if moved { stage = .halted }
         finish(moved: moved)
@@ -246,16 +249,18 @@ package final class MoveHouseModel {
         _ work: @escaping @Sendable (_ told: @escaping @Sendable (Double) -> Void) async throws -> @MainActor (MoveHouseModel) -> Void
     ) {
         self.work?.cancel()
+        turn += 1
         stage = beginning
         onChange?()
         let (steps, feed) = AsyncStream.makeStream(of: Int.self, bufferingPolicy: .bufferingNewest(1))
-        self.work = Task { [weak self] in
+        self.work = Task { [weak self, turn] in
             let showing = Task { [weak self] in
                 var shown = 0
-                for await step in steps where step > shown && !Task.isCancelled {
+                for await step in steps where step > shown {
+                    guard let self, self.turn == turn, !Task.isCancelled else { return }
                     shown = step
-                    self?.stage = told(Double(step) / 100)
-                    self?.onStep?()
+                    stage = told(Double(step) / 100)
+                    onStep?()
                 }
             }
             let outcome: @MainActor (MoveHouseModel) -> Void

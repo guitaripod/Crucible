@@ -254,6 +254,29 @@ struct MoveHouseModelTests {
         #expect(model.actions.isEmpty, "the app opens with that server already")
     }
 
+    /// The servers change before the first answer, and what was asked about the first two says how far it is only afterwards.
+    @Test func whatIsNoLongerAskedSaysNothing() async throws {
+        let (gate, open) = AsyncStream.makeStream(of: Void.self)
+        let isFirst = OSAllocatedUnfairLock(initialState: true)
+        var environment = MoveHouseModel.Environment()
+        environment.homes = { Self.homes }
+        environment.survey = { _, told in
+            if isFirst.withLock({ first in defer { first = false }; return first }) {
+                await Task { for await _ in gate {} }.value
+                told(0.5)
+            }
+            return try Self.plan()
+        }
+        let model = MoveHouseModel(api: APIClient(baseURL: URL(string: "http://127.0.0.1:9")!, token: "none"), environment: environment)
+        model.start()
+        while isFirst.withLock({ $0 }) { try await Task.sleep(for: .milliseconds(1)) }
+        model.choose(new: Self.homes[2])
+        try await settle(model) { $0 == .ready }
+        open.finish()
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(model.stage == .ready)
+    }
+
     @Test func whatStaysBehindIsNamed() throws {
         func house(_ rows: String, _ lists: [HouseList] = []) throws -> Household {
             Household(titles: try JSONDecoder().decode([PlexMetadata].self, from: Data(rows.utf8)).compactMap { HouseTitle($0, in: "1") }, lists: lists)
