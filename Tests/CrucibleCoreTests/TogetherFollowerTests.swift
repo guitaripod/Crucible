@@ -24,6 +24,8 @@ private final class Room {
         var (sentUntil, toldUntil) = (0.0, 0.0)
         /// How much faster this device's picture runs than it should.
         let haste: Double
+        /// Says that it runs as soon as it is told to, before its picture does.
+        let isHasty: Bool
 
         init(_ order: TogetherOrder, using random: inout Dice) {
             follower = TogetherFollower(order)
@@ -32,10 +34,12 @@ private final class Room {
             clockError = .random(in: -0.02...0.02, using: &random)
             wire = [0.002...0.01, 0.02...0.09, 0.05...0.25][Int.random(in: 0..<3, using: &random)]
             haste = .random(in: -0.0004...0.0004, using: &random)
+            isHasty = .random(using: &random)
         }
 
         func motion(at now: Double) -> TogetherReading.Motion {
             if now < busyUntil { return .busy }
+            if isHasty, startsAt != nil { return .running }
             guard isRunning else { return now < starvedUntil ? .busy : .still }
             return now < starvedUntil ? .starved : .running
         }
@@ -91,7 +95,7 @@ private final class Room {
         let seat = seats[index]
         switch wish {
         case .run: start(seat)
-        case .hold: seat.isRunning = false
+        case .hold: (seat.isRunning, seat.startsAt) = (false, nil)
         case .move(let place): jump(seat, to: place)
         }
         look(seat, index)
@@ -108,7 +112,7 @@ private final class Room {
             seat.isRunning = true
         }
         let motion = seat.motion(at: now)
-        if motion == .running { seat.place += 0.01 * seat.pace * (1 + seat.haste) }
+        if motion == .running, seat.isRunning { seat.place += 0.01 * seat.pace * (1 + seat.haste) }
         if motion != before || now >= seat.nextLook { look(seat, index) }
     }
 
@@ -293,6 +297,15 @@ struct TogetherFollowerTests {
         room.run(for: 12)
         #expect(room.seats.allSatisfy { $0.motion(at: room.now) == .running && abs($0.place - room.agreed.place) < 0.2 })
         #expect(room.asked.isEmpty)
+    }
+
+    @Test("A player that says it runs before its picture moves is left alone until it does, and told that much sooner the next time")
+    func startsLate() {
+        var follower = TogetherFollower(.run(from: 100, at: 10))
+        #expect(follower.look(TogetherReading(place: 100, motion: .still), at: 9.9) == [.play])
+        for step in 1...6 { #expect(follower.look(TogetherReading(place: 100, motion: .running), at: 9.9 + Double(step) * 0.1).isEmpty) }
+        #expect(follower.look(TogetherReading(place: 100.1, motion: .running), at: 10.6) == [.pace(1.06)])
+        #expect(abs(follower.habits.startLag - 0.35) < 0.001)
     }
 
     @Test("A wish no group answers is given up, and the player does what the group does")

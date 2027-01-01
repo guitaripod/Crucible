@@ -54,7 +54,7 @@ package final class Together {
     private var follower: TogetherFollower?
     /// The player on screen, in a group or not, and what it has open.
     private weak var player: (any TogetherPlayer)?
-    private var playing: String?
+    private(set) var playing: String?
     /// The title chosen here that is still on its way to the player.
     private var coming: String?
     private var habits = TogetherFollower.Habits()
@@ -163,7 +163,7 @@ package final class Together {
 
     /// Starts a group with the title on the player, from where it is.
     package func startHere(named name: String, api: APIClient) async throws {
-        guard let playing, let player else { return }
+        guard let playing, let player else { throw Trouble.unanswered }
         try await start(playing, at: player.togetherReading?.place ?? 0, named: name, api: api)
         tell(.started)
     }

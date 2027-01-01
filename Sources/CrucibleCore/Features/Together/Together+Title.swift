@@ -22,6 +22,7 @@ extension Together {
     }
 
     private func begin(failed: @escaping @MainActor (String) -> Void, _ start: @escaping @MainActor (Together) async throws -> Void) {
+        MidgarLog.notice("A group is asked for playing=\(playing ?? "nothing")", category: .playback)
         ProAccess.shared.requestUnlock(.watchTogether) { [weak self] isUnlocked in
             guard isUnlocked, let self else { return }
             attempt(failed: failed, start)

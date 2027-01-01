@@ -69,6 +69,12 @@ package struct TogetherFollower: Sendable {
     static let patience = 6.0
     private static let noticeable = 0.05
     private static let even = 0.015
+    /// A change of pace smaller than this is not worth one: a player may stumble over each.
+    private static let worthwhile = 0.015
+    /// The distance is taken this often at most. A player that says much is looked at more often than it moves.
+    private static let betweenDistances = 0.2
+    /// How far a playhead has to come to be running. A player says that it runs before its picture does.
+    private static let underway = 0.05
     private static let haste = 5.0
     private static let rest = 2.5
     private static let mostChases = 3
@@ -96,6 +102,9 @@ package struct TogetherFollower: Sendable {
     private var chasedAt: Double?
     private var seen: (place: Double, at: Double)?
     private var told: (place: Double, at: Double)?
+    /// Where the playhead stood when the player said that it runs, until it does.
+    private var standing: (place: Double, at: Double)?
+    private var measuredAt: Double?
     /// When the player has to be told to run, for its picture to run where the group is.
     private var startsAt: Double?
     private var starvedSince: Double?
@@ -131,7 +140,8 @@ package struct TogetherFollower: Sendable {
 
     private mutating func obey(_ order: TogetherOrder) {
         self.order = order
-        (wishedAt, hasObeyed, tries, told, startsAt, starvedSince, drift) = (nil, false, 0, nil, nil, nil, nil)
+        (wishedAt, hasObeyed, tries, told, startsAt, starvedSince) = (nil, false, 0, nil, nil, nil)
+        (drift, standing, measuredAt) = (nil, nil, nil)
     }
 
     private mutating func wish(for order: TogetherOrder, at now: Double) {
@@ -206,12 +216,13 @@ package struct TogetherFollower: Sendable {
         case .running:
             starvedSince = nil
             if !isBegun, abs(behind) > Self.reach { return [.pause] }
+            hasObeyed = true
+            guard isUnderway(reading.place, at: now) else { return [] }
             if let told {
                 let lag = now - told.at - (reading.place - told.place)
                 if lag > 0, lag < Self.rest { habits.startLag = habits.startLag * 0.5 + lag * 0.5 }
             }
             told = nil
-            hasObeyed = true
             return keepUp(with: due, from: reading.place, at: now)
         case .starved:
             let since = starvedSince ?? now
@@ -219,6 +230,16 @@ package struct TogetherFollower: Sendable {
             guard now - since > Self.starvation else { return [] }
             return callForWait(at: due)
         }
+    }
+
+    /// Whether the picture of a player that was told to run, or to jump, has begun to move. One that takes too long is taken at its word.
+    private mutating func isUnderway(_ place: Double, at now: Double) -> Bool {
+        guard told != nil || chasedAt != nil else { return true }
+        let from = standing ?? (told?.place ?? place, now)
+        standing = from
+        guard place > from.place + Self.underway || now - from.at > Self.rest else { return false }
+        standing = nil
+        return true
     }
 
     private mutating func callForWait(at place: Double) -> [TogetherStep] {
@@ -234,6 +255,8 @@ package struct TogetherFollower: Sendable {
             chasedAt = nil
         }
         chases = 0
+        if let measuredAt, now - measuredAt < Self.betweenDistances { return [] }
+        measuredAt = now
         let drift = self.drift.map { $0 * 0.5 + off * 0.5 } ?? off
         self.drift = drift
         let wanted: Double
@@ -242,7 +265,7 @@ package struct TogetherFollower: Sendable {
         } else {
             wanted = 1 - min(max(drift / Self.haste, -Self.mostHaste), Self.mostHaste)
         }
-        guard abs(wanted - pace) > 0.004 || (wanted == 1 && pace != 1) else { return [] }
+        guard abs(wanted - pace) > Self.worthwhile || (wanted == 1 && pace != 1) else { return [] }
         pace = wanted
         return [.pace(wanted)]
     }
@@ -254,7 +277,7 @@ package struct TogetherFollower: Sendable {
         if chasedAt != nil, let seen { habits.jumpLag = min(max(habits.jumpLag + due - seen.place, 0), Self.longestLag) }
         chases += 1
         chasedAt = now
-        drift = nil
+        (drift, standing, measuredAt) = (nil, nil, nil)
         return evened() + [move(to: due + habits.jumpLag)]
     }
 
