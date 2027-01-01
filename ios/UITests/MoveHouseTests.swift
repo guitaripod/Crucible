@@ -62,7 +62,7 @@ final class MoveHouseTests: XCTestCase {
 
     func testWhatWasWatchedGoesToAnotherServerAndTheAppOpensWithIt() async throws {
         let house = try await newHouse()
-        let app = IOSTest.launch(extraEnvironment: ["CRUCIBLE_PRO": "pro", "CRUCIBLE_WALK": "2:serverDetail"])
+        let app = IOSTest.launch(extraEnvironment: IOSTest.mock.merging(["CRUCIBLE_PRO": "pro", "CRUCIBLE_WALK": "2:serverDetail"]) { _, own in own })
         try await move(app, to: house)
         let open = element(app, "moveHouse.action.open")
         let behind = element(app, "moveHouse.behind")
@@ -84,7 +84,7 @@ final class MoveHouseTests: XCTestCase {
         let house = try await newHouse()
         let old = try XCTUnwrap(MockPlex(), "the test needs the mock Plex server")
         try await old.startsAnew()
-        let app = IOSTest.launch(extraEnvironment: ["CRUCIBLE_PRO": "lifetime", "CRUCIBLE_WALK": "2:serverDetail"])
+        let app = IOSTest.launch(extraEnvironment: IOSTest.mock.merging(["CRUCIBLE_PRO": "lifetime", "CRUCIBLE_WALK": "2:serverDetail"]) { _, own in own })
         try await move(app, to: house)
         let both = element(app, "moveHouse.inStep")
         XCTAssertTrue(both.waitForExistence(timeout: 10), "a finished move offers to keep both")
@@ -106,7 +106,7 @@ final class MoveHouseTests: XCTestCase {
         XCTAssertTrue(isToldToTheNew, "the new server never heard of a film watched on the old one")
 
         app.terminate()
-        let again = IOSTest.launch(fresh: false, extraEnvironment: ["CRUCIBLE_PRO": "lifetime", "CRUCIBLE_WALK": "2:serverDetail", "CRUCIBLE_PHONE_MOCK": ""])
+        let again = IOSTest.launch(fresh: false, extraEnvironment: ["CRUCIBLE_PRO": "lifetime", "CRUCIBLE_WALK": "2:serverDetail"])
         let step = element(again, "server.inStep")
         XCTAssertTrue(step.waitForExistence(timeout: 90), "two servers can be kept in step from their page")
         XCTAssertEqual(step.switches.firstMatch.value as? String, "1", "the choice is kept")
@@ -121,7 +121,7 @@ final class MoveHouseTests: XCTestCase {
         let old = try XCTUnwrap(MockPlex(), "the test needs the mock Plex server")
         try await old.startsAnew()
         try await old.stops("1002", after: 30)
-        let app = IOSTest.launch(extraEnvironment: ["CRUCIBLE_PRO": "lifetime", "CRUCIBLE_WALK": "2:unpack,120:serverDetail"])
+        let app = IOSTest.launch(extraEnvironment: IOSTest.mock.merging(["CRUCIBLE_PRO": "lifetime", "CRUCIBLE_WALK": "2:unpack,120:serverDetail"]) { _, own in own })
         openDownloads(app)
         element(app, "downloads.pack").tap()
         let length = element(app, "trip.length.3")

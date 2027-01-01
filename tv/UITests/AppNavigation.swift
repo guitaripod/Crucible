@@ -11,6 +11,16 @@ enum AppNavigation {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
+    /// Moves the focus from Sign in on the welcome to Try the demo, past the other ways to begin.
+    static func focusDemo(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let demo = app.buttons["onboarding.demo"]
+        for _ in 0..<3 where !demo.hasFocus {
+            TVTest.remote.press(.down)
+            TVTest.settle(0.5)
+        }
+        XCTAssertTrue(demo.hasFocus, "Down from Sign in should reach Try the demo", file: file, line: line)
+    }
+
     static func firstElement(_ app: XCUIApplication, prefix: String) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", prefix)).firstMatch
     }

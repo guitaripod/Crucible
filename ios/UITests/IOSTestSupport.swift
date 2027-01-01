@@ -3,14 +3,19 @@ import XCTest
 /// Shared launch, waiting and capture helpers for the iPhone UI tests.
 @MainActor
 enum IOSTest {
-    /// Launches the app as a new install with the scripted free store: `CRUCIBLE_UITEST=1`, `CRUCIBLE_FRESH=1` and `CRUCIBLE_PRO=free`, plus every `CRUCIBLE_*` variable `ios.sh test` handed over as a `TEST_RUNNER_*` variable. `extraEnvironment` wins over all of them.
+    private static let servers: Set = ["CRUCIBLE_PHONE_MOCK", "CRUCIBLE_PLEXTV"]
+
+    /// The mock Plex server `ios.sh test` was told of, for a launch that begins signed in there.
+    static var mock: [String: String] { ProcessInfo.processInfo.environment.filter { servers.contains($0.key) } }
+
+    /// Launches the app as a new install with the scripted free store: `CRUCIBLE_UITEST=1`, `CRUCIBLE_FRESH=1` and `CRUCIBLE_PRO=free`, plus every `CRUCIBLE_*` variable `ios.sh test` handed over as a `TEST_RUNNER_*` variable, except the mock servers: an app that is told of one is signed in there and shows no welcome, so a test names it itself in `extraEnvironment`, which wins over all of them.
     static func launch(fresh: Bool = true, extraEnvironment: [String: String] = [:], arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += arguments
         app.launchEnvironment["CRUCIBLE_UITEST"] = "1"
         app.launchEnvironment["CRUCIBLE_PRO"] = "free"
         if fresh { app.launchEnvironment["CRUCIBLE_FRESH"] = "1" }
-        for (key, value) in ProcessInfo.processInfo.environment where key.hasPrefix("CRUCIBLE_") || key == "TZ" {
+        for (key, value) in ProcessInfo.processInfo.environment where (key.hasPrefix("CRUCIBLE_") && !servers.contains(key)) || key == "TZ" {
             app.launchEnvironment[key] = value
         }
         app.launchEnvironment.merge(extraEnvironment) { _, new in new }

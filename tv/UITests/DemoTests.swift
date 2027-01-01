@@ -45,8 +45,7 @@ final class DemoTests: TVTestCase {
 
     private func startDemo(_ app: XCUIApplication) {
         waitForWelcome(app)
-        TVTest.remote.press(.down)
-        XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "onboarding.demo"), "Down from Sign in should reach Try the demo")
+        AppNavigation.focusDemo(app)
         TVTest.remote.press(.select)
     }
 
@@ -184,8 +183,7 @@ final class DemoTests: TVTestCase {
         XCTAssertEqual(element(app, "onboarding.demoCaption").label, "No server needed. Explore a fictional library.")
         TVTest.capture("01-welcome", in: self)
 
-        TVTest.remote.press(.down)
-        XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "onboarding.demo"))
+        AppNavigation.focusDemo(app)
         TVTest.settle()
         TVTest.capture("02-welcome-demo-focused", in: self)
     }

@@ -63,7 +63,7 @@ final class ServerSignInTests: XCTestCase {
     }
 
     func testJellyfinAloneOpensTheAppAndPlays() async throws {
-        let app = IOSTest.launch(extraEnvironment: ["CRUCIBLE_PHONE_MOCK": "", "CRUCIBLE_PRO": "lifetime"])
+        let app = IOSTest.launch(extraEnvironment: ["CRUCIBLE_PRO": "lifetime"])
         signIn(app)
         assertHome(app, "05-home-of-jellyfin-alone")
         PhonePlayer.openShow(app, "Paper Lanterns")
@@ -92,7 +92,7 @@ final class ServerSignInTests: XCTestCase {
     func testTheTelevisionOfAJellyfinServerPlaysAndRecords() async throws {
         let other = try await AnotherDevice(signingInTo: address, password: password, controls: UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone")
         try await other.requireTelevision()
-        let app = IOSTest.launch(extraEnvironment: ["CRUCIBLE_PHONE_MOCK": "", "CRUCIBLE_PRO": "lifetime"])
+        let app = IOSTest.launch(extraEnvironment: ["CRUCIBLE_PRO": "lifetime"])
         signIn(app)
         assertHome(app, "05-home-of-jellyfin-alone")
         let you = IOSTest.tab(app, "You")
@@ -133,7 +133,7 @@ final class ServerSignInTests: XCTestCase {
 
     /// A server that no longer takes the saved sign-in is asked itself, at the address the app knows, and Home comes back.
     func testASignInTheServerTookAwayIsGivenAgain() async throws {
-        let environment = ["CRUCIBLE_PHONE_MOCK": "", "CRUCIBLE_PRO": "lifetime"]
+        let environment = ["CRUCIBLE_PRO": "lifetime"]
         var app = IOSTest.launch(extraEnvironment: environment)
         signIn(app)
         assertHome(app, "05-home-of-jellyfin-alone")
@@ -157,7 +157,7 @@ final class ServerSignInTests: XCTestCase {
     }
 
     func testAJellyfinServerStandsBesideThePlexServer() {
-        let app = IOSTest.launch(extraEnvironment: ["CRUCIBLE_PRO": "lifetime", "CRUCIBLE_WALK": "2:serverDetail"])
+        let app = IOSTest.launch(extraEnvironment: IOSTest.mock.merging(["CRUCIBLE_PRO": "lifetime", "CRUCIBLE_WALK": "2:serverDetail"]) { _, own in own })
         let add = app.buttons["Add a Server"].firstMatch
         XCTAssertTrue(add.waitForExistence(timeout: 90), "Server & Connection offers to add a server")
         IOSTest.settle(3)
