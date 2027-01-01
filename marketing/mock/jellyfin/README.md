@@ -22,3 +22,7 @@ which of the two it is.
 The live tests talk to the same servers, without the mock:
 
     CRUCIBLE_JELLYFIN=http://127.0.0.1:18096 CRUCIBLE_JELLYFIN_TOKEN=token swift test --filter JellyfinLiveTests
+
+The one about subtitles wants the library made with `make_library.py DIRECTORY --subtitles`, and is silent without it. The same films
+are for looking at subtitles in the apps: line n of each text begins at second 5n - 4, so a line that comes late shows at once. Emby's
+container has no font to draw the styled ones with: put Noto Sans in its `/config/fonts`.

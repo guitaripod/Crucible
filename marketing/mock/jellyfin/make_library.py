@@ -1,9 +1,10 @@
 """Writes the fictional library of `library.py` as folders a real Jellyfin or Emby server reads: a film or episode per file, as
 long as the mock says, with its details in an NFO and its pictures beside it.
 
-    python3 marketing/mock/jellyfin/make_library.py DIRECTORY
+    python3 marketing/mock/jellyfin/make_library.py DIRECTORY [--subtitles]
 
-Every file is a loop of one small clip, so the whole library is under two gigabytes."""
+Every file is a loop of one small clip, so the whole library is under two gigabytes. With `--subtitles` it holds two films more, and
+texts beside a third, for the tests of subtitles: the pictures and counts the other tests know are those without them."""
 import concurrent.futures
 import os
 import pathlib
@@ -33,6 +34,49 @@ def write_film(base, target, seconds):
     target.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-stream_loop", "-1", "-i", str(base), "-t", str(seconds), "-c", "copy", "-movflags", "+faststart",
                     str(target)], check=True)
+
+
+SPOKEN = {"eng": "The tide keeps its own hours.", "fin": "Äänet vaimenevat ja yö jää."}
+
+
+def spoken(language):
+    """Twenty minutes of a line every five seconds that says which one it is: line n begins at second 5n - 4 and stands for four."""
+    def clock(seconds):
+        return f"00:{seconds // 60:02d}:{seconds % 60:02d},000"
+    return "".join(f"{n}\n{clock(5 * n - 4)} --> {clock(5 * n)}\n{SPOKEN[language]} {n}\n\n" for n in range(1, 241))
+
+
+def signs():
+    """The same twenty minutes of a yellow sign at the top of the picture, as a styled subtitle."""
+    head = ("[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\n"
+            "Format: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BackColour, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV\n"
+            "Style: Default,Noto Sans,48,&H0000D7FF,&H00000000,&H64000000,1,2,1,2,40,40,40\n\n"
+            "[Events]\nFormat: Layer, Start, End, Style, Text\n")
+    def clock(seconds):
+        return f"0:{seconds // 60:02d}:{seconds % 60:02d}.00"
+    return head + "".join(f"Dialogue: 0,{clock(5 * n - 4)},{clock(5 * n)},Default,{{\\pos(640,120)}}A sign placed at the top {n}\n" for n in range(1, 241))
+
+
+def write_subtitles(base, films):
+    """Every way a film carries its subtitles: beside the file, inside an MKV with a styled one, and inside an MP4."""
+    beside = films / "Undertow (2019)"
+    (beside / "Undertow (2019).en.srt").write_text(spoken("eng"))
+    (beside / "Undertow (2019).fi.sdh.srt").write_text(spoken("fin"))
+    texts = films.parent / ".subtitles"
+    texts.mkdir(exist_ok=True)
+    for name, text in (("eng.srt", spoken("eng")), ("fin.srt", spoken("fin")), ("signs.ass", signs())):
+        (texts / name).write_text(text)
+    for name, ending, codec, files in (("Zephyr Lane (2020)", "mkv", "copy", ("eng.srt", "fin.srt", "signs.ass")), ("Quarry Road (2019)", "mp4", "mov_text", ("eng.srt", "fin.srt"))):
+        (films / name).mkdir(exist_ok=True)
+        command = ["ffmpeg", "-v", "error", "-y", "-stream_loop", "-1", "-i", str(base)]
+        for file in files:
+            command += ["-i", str(texts / file)]
+        command += ["-map", "0:v", "-map", "0:a"]
+        for order, file in enumerate(files):
+            command += ["-map", str(order + 1), f"-metadata:s:s:{order}", "language=" + ("fin" if file.startswith("fin") else "eng")]
+        if "signs.ass" in files:
+            command += ["-metadata:s:s:2", "title=Signs", "-disposition:s:2", "forced"]
+        subprocess.run(command + ["-t", "7560", "-c", "copy", "-c:s", codec, str(films / name / f"{name}.{ending}")], check=True)
 
 
 def picture(name, target):
@@ -104,6 +148,8 @@ def main():
     with concurrent.futures.ThreadPoolExecutor(8) as pool:
         for job in [pool.submit(write_film, base, target, seconds) for target, seconds in jobs]:
             job.result()
+    if "--subtitles" in sys.argv:
+        write_subtitles(base, root / "Movies")
     print(f"{len(jobs)} files under {root}")
 
 
