@@ -5,6 +5,8 @@ import Foundation
 package struct ForYouRanker: Sendable {
     package let catalog: ForYouCatalog
     package let weights: ForYouVector
+    /// What the weights were learned from; nil when they were given.
+    package let learning: ForYouLearner.Learning?
     private let plays: [ForYouPlay]
     /// On how many days each title led the library and was passed over.
     private let passes: [String: Int]
@@ -23,7 +25,12 @@ package struct ForYouRanker: Sendable {
         self.catalog = catalog
         self.plays = ForYouLearner.picks(plays, in: catalog)
         self.passes = passes
-        self.weights = weights ?? ForYouLearner(catalog: catalog, plays: plays).weights()
+        if let weights {
+            (self.weights, learning) = (weights, nil)
+        } else {
+            let learned = ForYouLearner(catalog: catalog, plays: plays).learn()
+            (self.weights, learning) = (learned.weights, learned.learning)
+        }
     }
 
     /// The ids of every title, best first.

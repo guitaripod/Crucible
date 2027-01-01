@@ -11,7 +11,7 @@ package struct ForYouLearner: Sendable {
     }
 
     /// The latest picks are the ones learned from, at most this many.
-    package static let memory = 400
+    private static let memory = 400
     private static let othersPerPick = 24
     /// Fewer picks than this say nothing the usual weights do not.
     package static let fewest = 20
@@ -45,43 +45,31 @@ package struct ForYouLearner: Sendable {
         return picks
     }
 
-    package func weights() -> ForYouVector {
+    /// The weights that foretell the viewer's picks best, and what they were learned from. The usual ones stay when there are
+    /// too few picks for a fit, or when no fit foretells them better.
+    package func learn() -> (weights: ForYouVector, learning: Learning) {
         let picks = examples()
-        guard let best = Self.bestHold(picks, usual: catalog.usual) else { return catalog.usual }
-        return Self.fit(picks, from: catalog.usual, hold: best.hold)
+        guard picks.count >= Self.fewest, let hold = Self.bestHold(picks, usual: catalog.usual) else {
+            return (catalog.usual, Learning(picks: picks.count, own: false))
+        }
+        return (Self.fit(picks, from: catalog.usual, hold: hold), Learning(picks: picks.count, own: true))
     }
 
-    /// The same fit as `weights()`, described: how many picks it learned from, how surprising the picks are under it
-    /// and under the usual weights, and whether it beats them.
-    package func learning() -> Learning {
-        let picks = examples()
-        guard let best = Self.bestHold(picks, usual: catalog.usual) else { return Learning(picks: picks.count, loss: nil, usualLoss: nil, own: false) }
-        return Learning(picks: picks.count, loss: best.loss, usualLoss: best.usualLoss, own: true)
-    }
-
-    /// The hold whose fit foretels the stretches best beside the usual weights, or nothing when there are too few
-    /// picks for a fit. `weights()` fits with it; `learning()` describes it.
-    private static func bestHold(_ picks: [Pick], usual: ForYouVector) -> (hold: Double, loss: Double, usualLoss: Double)? {
-        guard picks.count >= fewest else { return nil }
+    /// The hold whose fit foretells the stretches best, or nothing when the usual weights do.
+    private static func bestHold(_ picks: [Pick], usual: ForYouVector) -> Double? {
         let stretches = stretches(picks)
-        let usualLoss = stretches.reduce(0) { $0 + loss($1.next, usual) }
-        var best: (hold: Double, loss: Double)?
+        var best: (hold: Double?, loss: Double) = (nil, stretches.reduce(0) { $0 + loss($1.next, usual) })
         for hold in holds {
             let loss = stretches.reduce(0) { $0 + loss($1.next, fit($1.before, from: usual, hold: hold)) }
-            if loss < min(best?.loss ?? .infinity, usualLoss) { best = (hold, loss) }
+            if loss < best.loss { best = (hold, loss) }
         }
-        return best.map { (hold: $0.hold, loss: $0.loss, usualLoss: usualLoss) }
+        return best.hold
     }
 
-    /// What the fit of one library's weights says of itself.
+    /// What the weights of one library were learned from.
     package struct Learning: Codable, Equatable, Sendable {
-        /// The picks the weights were fitted from.
         package let picks: Int
-        /// How surprising the picks are under the best fit, over the stretches; nil when there are too few picks for one.
-        package let loss: Double?
-        /// The same measure under the usual weights; nil when there are too few picks.
-        package let usualLoss: Double?
-        /// Whether the best fit foretels the picks better than the usual weights.
+        /// Whether the weights are the viewer's own rather than the usual ones.
         package let own: Bool
     }
 

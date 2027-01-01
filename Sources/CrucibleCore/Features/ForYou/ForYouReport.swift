@@ -6,8 +6,6 @@ package struct ForYouReport: Sendable {
     package let ordered: Bool
     /// What the fit of the weights said of itself; nil when the order goes by the usual weights or none is kept.
     package let learning: ForYouLearner.Learning?
-    /// The viewer's plays in the library the weights were learned from.
-    package let plays: Int
     /// The weights on screen, empty when none are kept.
     package let weights: [Double]
     /// The weights every viewer starts with in this library's kind.
@@ -20,7 +18,6 @@ package struct ForYouReport: Sendable {
     package init(record: ForYouRecord, kind: LibraryGridKind) {
         ordered = !record.order.isEmpty
         learning = record.learning
-        plays = record.learnedFrom.split(separator: "|").first.flatMap { Int($0) } ?? 0
         weights = record.weights
         usual = (kind == .show ? ForYouVector.usualShows : ForYouVector.usualFilms).values
         passedOver = record.passes.count

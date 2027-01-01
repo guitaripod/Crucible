@@ -18,7 +18,7 @@ struct ForYouRecordTests {
 
     @Test func aLearningSurvivesTheKeptRecord() throws {
         var kept = ForYouRecord()
-        kept.learning = ForYouLearner.Learning(picks: 42, loss: 1.5, usualLoss: 1.8, own: true)
+        kept.learning = ForYouLearner.Learning(picks: 42, own: true)
         let decoded = try JSONDecoder().decode(ForYouRecord.self, from: try JSONEncoder().encode(kept))
         #expect(decoded.learning == kept.learning)
     }

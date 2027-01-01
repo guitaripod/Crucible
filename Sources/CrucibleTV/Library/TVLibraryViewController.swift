@@ -268,7 +268,8 @@ final class TVLibraryViewController: TVScreenViewController {
     }
 
     private func showForYouReport() {
-        present(ForYouReportSheet(report: ForYouReport(record: ForYouStore.shared.record(section.id), kind: section.kind)), animated: true)
+        let report = ForYouReport(record: ForYouStore.shared.record(section.id), kind: section.kind)
+        present(TVSynopsisViewController(title: ForYouReport.title, text: report.text), animated: TVMotion.animationsEnabled)
     }
 
     /// "1,248 movies", or "12 movies · Filtered" while a filter narrows the grid; empty until the first page arrived.

@@ -45,7 +45,7 @@ package final class ForYouListing {
     private static let changeEvery: TimeInterval = 60
     private static let batch = 300
     private nonisolated static let cataloguePage = 2000
-    package nonisolated static let historyRows = 1000
+    private nonisolated static let historyRows = 1000
 
     private let api: APIClient
     private let sectionId: String
@@ -193,12 +193,12 @@ package final class ForYouListing {
         let started = ContinuousClock.now
         let plays = await history
         let learnedFrom = "\(plays.count)|\(Int(plays.map(\.at).max() ?? 0))"
-        let known = kept.learnedFrom == learnedFrom && kept.weights.count == ForYouSignal.count ? ForYouVector(kept.weights) : nil
+        let isKnown = kept.learnedFrom == learnedFrom && kept.weights.count == ForYouSignal.count && kept.learning != nil
+        let known = isKnown ? ForYouVector(kept.weights) : nil
         let ranker = ForYouRanker(titles: titles, plays: plays, passes: passes, weights: known)
         let order = ranker.order(at: at.timeIntervalSince1970)
-        let learning = known == nil || kept.learning == nil ? ForYouLearner(catalog: ranker.catalog, plays: plays).learning() : nil
         MidgarLog.info(
-            "For You section=\(sectionId): \(titles.count) titles, \(plays.count) plays, \(known == nil ? "learned" : "known"), \(ContinuousClock.now - started)",
+            "For You section=\(sectionId): \(titles.count) titles, \(plays.count) plays, \(isKnown ? "known" : "learned"), \(ContinuousClock.now - started)",
             category: .ui
         )
         return Ranking(
@@ -206,7 +206,7 @@ package final class ForYouListing {
             weights: ranker.weights.values,
             learnedFrom: learnedFrom,
             lastPlayedAt: Dictionary(titles.compactMap { title in title.lastPlayedAt.map { (title.id, $0) } }, uniquingKeysWith: max),
-            learning: learning
+            learning: ranker.learning
         )
     }
 
