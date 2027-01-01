@@ -129,6 +129,17 @@ final class SolidView: View {
         alert.dismiss()
     }
 
+    @Test func aWindowIsUnderAnAlertUntilItIsDismissed() {
+        #expect(!window.isUnderModal)
+        let alert = AlertView(title: "Couldn't Connect", actions: [])
+        alert.present(in: window)
+        #expect(window.isUnderModal)
+        window.handleKey(KeyEvent(key: .character("f"), text: "f"))
+        #expect(window.focusedView?.isDescendant(of: alert) == true)
+        alert.dismiss()
+        #expect(!window.isUnderModal)
+    }
+
     @Test func aShelfGivesItsCardsANewShapeWhenItsStyleChanges() {
         let shelf = ShelfView(header: SectionHeader(title: "Recently Watched"), style: .poster)
         shelf.setItems((0..<4).map { CardItem(id: "\($0)", title: "Title \($0)") })

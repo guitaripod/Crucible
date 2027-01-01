@@ -326,11 +326,18 @@ final class RootView: View, WindowRestoration.Restorable {
             window.showsPerformanceHUD.toggle()
             return true
         }
+        guard !window.isUnderModal || Self.reachesPastModal(event) else { return false }
         if event.key == .escape || event.key == .back || (event.key == .left && event.modifiers == .alt) {
             return handleBack() || (event.key == .escape && LinuxDisplay.leaveFullscreen(window))
         }
         if event.key == .forward || (event.key == .right && event.modifiers == .alt) { return handleForward() }
         return handleCommand(event)
+    }
+
+    /// The commands that leave the page as it is, so a menu or an alert over it does not hold them back. Every other key waits
+    /// for it to close, or typing would search on the pages behind it.
+    private static func reachesPastModal(_ event: KeyEvent) -> Bool {
+        event.modifiers == .control && [Key.character("e"), .character("n"), .character("w")].contains(event.key)
     }
 
     override var preferredFocusView: View? { current }

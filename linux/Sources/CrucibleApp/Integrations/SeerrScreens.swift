@@ -38,6 +38,8 @@ final class SeerrSettingsScreen: SettingsScaffold {
     private var isConnecting = false
     private var pendingApprovals = 0
     private var renderedStatus: SeerrAccount.Status?
+    /// The keyboard was here when connecting left no row to stand on, so the first row to come back takes it.
+    private var owesFocus = false
 
     init(api: APIClient) {
         self.api = api
@@ -98,9 +100,10 @@ final class SeerrSettingsScreen: SettingsScaffold {
         renderedStatus = account.status
         setRows(items)
         let lostFocus = focusedRow.map { row in !items.contains { $0.id == row.id } } ?? false
-        if changed || lostFocus, containsFocus || lostFocus, let row = rows.row(id: preferredRowID) ?? rows.preferredFocusView {
-            window?.focus.focus(row, animated: false)
-        }
+        guard lostFocus || owesFocus || (changed && containsFocus) else { return }
+        let row = rows.row(id: preferredRowID) ?? rows.preferredFocusView
+        owesFocus = row == nil
+        if let row { window?.focus.focus(row, animated: false) }
     }
 
     /// The row the screen settles on (`preferredFocusRowID`): Requests once connected, Connect when there is something to
