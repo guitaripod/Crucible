@@ -1,4 +1,5 @@
 import collections
+import http.client
 import json
 import os
 import queue
@@ -22,6 +23,10 @@ import livetv
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, "assets")
 PORT = int(os.environ.get("PORT", "32400"))
+JELLYFIN = os.environ.get("MOCK_JELLYFIN")
+JELLYFIN_KEYS = json.load(open(os.environ["MOCK_JELLYFIN_KEYS"])) if os.environ.get("MOCK_JELLYFIN_KEYS") else {}
+JELLYFIN_NAMES = {name.encode(): key.removeprefix("section:").encode() for key, name in JELLYFIN_KEYS.items()}
+JELLYFIN_PATHS = re.compile(r"^/(library|hubs|playlists|status|photo|video|actions|:/(scrobble|unscrobble|rate|progress|timeline)$)")
 PIN_POLLS = int(os.environ.get("MOCK_PIN_POLLS", "3"))
 PIN_LIFETIME = int(os.environ.get("MOCK_PIN_EXPIRES_S", "900"))
 PLEXTV_SERVERS = os.environ.get("MOCK_PLEXTV_SERVERS", "")
@@ -607,6 +612,48 @@ class Handler(BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(body)
 
+    def is_staged(self, path):
+        """Whether a test asked this answer to fail or to be late, or only the mock has the title: then the mock answers itself."""
+        if path == "/hubs":
+            return env("MOCK_HUBS_MODE", "ok") != "ok"
+        title = re.match(r"^/library/metadata/(\d+)(?:/(children|allLeaves))?$", path)
+        if not title:
+            return False
+        key, below = title.groups()
+        return key not in JELLYFIN_KEYS or key == FLAGS["fail_metadata_once"] or (key if below == "children" else f"{key}/{below}") in DETAIL_SEASON_MODES
+
+    def with_markers(self, body):
+        """Jellyfin's intros and credits come from a plugin this server has none of: the mock's own stand in for them."""
+        answer = json.loads(body)
+        for title in answer["MediaContainer"].get("Metadata", []):
+            with LOCK:
+                mine = LIB.items.get(title["ratingKey"])
+                markers = LIB.render(mine, full=True).get("Marker") if mine else None
+            if markers:
+                title["Marker"] = markers
+        return json.dumps(answer).encode()
+
+    def ask_jellyfin(self):
+        """Hands what only the media server answers to the Jellyfin relay (jellyfin/README.md), and its answer back, with the mock's own
+        key for every title both have: the tests know titles by it."""
+        relay = http.client.HTTPConnection(urlparse(JELLYFIN).netloc, timeout=60)
+        path = re.sub(r"(/library/sections/|librarySectionID=)(\d+)\b", lambda m: m[1] + JELLYFIN_KEYS.get("section:" + m[2], m[2]), self.path)
+        path = re.sub(r"(?<!year)(?<!decade)(/|=|,|%2F|%2C)(\d{4,6})\b", lambda m: m[1] + JELLYFIN_KEYS.get(m[2], m[2]), path)
+        relay.request(self.command, path, body=getattr(self, "body", b"") or None, headers={"X-Plex-Token": self.headers.get("X-Plex-Token") or ""})
+        answer = relay.getresponse()
+        body = re.sub(rb"[0-9a-f]{32}|\b\d{15,16}\b", lambda m: JELLYFIN_NAMES.get(m[0], m[0]), answer.read())
+        if "includeMarkers=1" in self.path and answer.status == 200:
+            body = self.with_markers(body)
+        self.send_response(answer.status)
+        for name in ("Content-Type", "Location"):
+            if answer.getheader(name):
+                self.send_header(name, answer.getheader(name))
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+        relay.close()
+
     def set_hubs_mode(self, mode):
         if mode not in ("ok", "empty", "error", "unavailable", "slow"):
             return self.send_json(container(size=0, error="unknown mode"), 400)
@@ -951,6 +998,9 @@ class Handler(BaseHTTPRequestHandler):
 
         if livetv.handle(self, p, q, f"http://{self.headers.get('Host') or f'127.0.0.1:{PORT}'}"):
             return
+
+        if JELLYFIN and JELLYFIN_PATHS.match(p) and not self.is_staged(p):
+            return self.ask_jellyfin()
 
         if p.startswith("/api/v2/") or p.startswith("/mock/"):
             return self.plextv(p, q)

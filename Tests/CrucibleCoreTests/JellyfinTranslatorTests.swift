@@ -1,0 +1,215 @@
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+import Testing
+
+@testable import CrucibleCore
+
+/// A Jellyfin server of a few recorded answers, which remembers what it was asked.
+private final class RecordedJellyfin: @unchecked Sendable {
+    private let lock = NSLock()
+    private var answers: [String: String]
+    private var log: [URLRequest] = []
+
+    init(_ answers: [String: String]) {
+        self.answers = answers
+    }
+
+    var asked: [String] {
+        lock.withLock { log.map { "\($0.httpMethod ?? "GET") \($0.url?.path ?? "")" } }
+    }
+
+    func query(of path: String) -> [String: String] {
+        let url = lock.withLock { log.last { $0.url?.path == path }?.url }
+        let items = url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.queryItems } ?? []
+        return Dictionary(items.map { ($0.name, $0.value ?? "") }) { $1 }
+    }
+
+    func body(of path: String) -> [String: Any] {
+        let data = lock.withLock { log.last { $0.url?.path == path }?.httpBody } ?? Data()
+        return (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
+    }
+
+    /// The answer recorded for the request's path, or for its path and the part of its query after the `?`.
+    private func answer(_ request: URLRequest) -> (Data, Int) {
+        lock.withLock {
+            log.append(request)
+            let path = request.url?.path ?? "", query = request.url?.query ?? ""
+            let found = answers.first { key, _ in
+                let halves = key.split(separator: "?", maxSplits: 1).map(String.init)
+                return halves[0] == path && halves.count == 2 && query.contains(halves[1])
+            }?.value ?? answers[path]
+            if let found { return (Data(found.utf8), 200) }
+            return (Data(), request.httpMethod == "GET" ? 404 : 204)
+        }
+    }
+
+    var translator: JellyfinTranslator {
+        let server = JellyfinServer(address: URL(string: "http://jelly.test:8096/base")!, token: "t", userID: "u", deviceID: "d") { [self] in answer($0) }
+        return JellyfinTranslator(server: server)
+    }
+}
+
+private enum Recorded {
+    static let views = """
+    {"items":[{"id":"f137a2dd21bbc1b99aa5c0f6bf02a805","name":"Movies","collectionType":"movies"},
+              {"id":"767bffe4f11c93ef34b805451a696a4e","name":"TV Shows","collectionType":"tvshows"},
+              {"id":"0000000000000000000000000000000a","name":"Books","collectionType":"books"}]}
+    """
+    static let movies = JellyfinNumber.of("f137a2dd21bbc1b99aa5c0f6bf02a805")
+    static let episode = """
+    {"id":"708f997a05026d978a7c590dabc0d19a","name":"Low Tide","type":"Episode","seriesId":"a03d891d4731773a2ff1b341f6a749be","seriesName":"The Salt Road",
+     "seasonId":"fe02178f3397eba772dfd5e450871b54","seasonName":"Season 2","indexNumber":4,"parentIndexNumber":2,"runTimeTicks":25206986080,
+     "premiereDate":"2020-05-07T00:00:00.0000000Z","dateCreated":"2027-01-01T05:21:55.3261696Z","imageTags":{"Primary":"f892"},
+     "parentBackdropItemId":"a03d891d4731773a2ff1b341f6a749be","parentBackdropImageTags":["120a"],"seriesPrimaryImageTag":"3fb8","genres":["Drama"],
+     "providerIds":{"Imdb":"tt994012","Tvdb":null},"people":[{"name":"Ana Dahl","id":"505cbb37019d10b57f5f908ebf82e059","type":"Director"}],
+     "userData":{"playbackPositionTicks":14616000000,"playCount":3,"lastPlayedDate":"2027-01-01T05:00:43.0000000Z","played":false},
+     "mediaSources":[{"id":"708f997a05026d978a7c590dabc0d19a","path":"/media/Low Tide.mkv","container":"mov,mp4,m4a","size":3225406,"bitrate":10236000,"defaultAudioStreamIndex":1,
+       "mediaStreams":[{"index":0,"type":"Video","codec":"hevc","width":3840,"height":1600,"bitDepth":10,"videoRangeType":"DOVIWithHDR10","dvProfile":8,"dvBlSignalCompatibilityId":1},
+                       {"index":1,"type":"Audio","codec":"dts","language":"eng","channels":6,"isDefault":true},
+                       {"index":2,"type":"Subtitle","codec":"subrip","language":"fin","isExternal":true,"isTextSubtitleStream":true}]}]}
+    """
+}
+
+@Suite("A Jellyfin server read as a Plex one")
+struct JellyfinTranslatorTests {
+    private func read(_ translator: JellyfinTranslator, _ path: String, _ query: [String: String] = [:], method: String = "GET") async throws -> PlexMediaContainer {
+        try JSONDecoder().decode(PlexResponse.self, from: try await json(translator, path, query, method: method)).MediaContainer
+    }
+
+    private func json(_ translator: JellyfinTranslator, _ path: String, _ query: [String: String] = [:], method: String = "GET") async throws -> Data {
+        guard case .json(let data) = try await translator.answer(JellyfinQuestion(method: method, path: path, query: query)) else { throw APIError.noServerConfigured }
+        return data
+    }
+
+    private struct AlphabetAnswer: Decodable {
+        struct Container: Decodable { let Directory: [Letter] }
+        struct Letter: Decodable { let title: String; let size: Int }
+        let MediaContainer: Container
+    }
+
+    private func file(_ translator: JellyfinTranslator, _ path: String, _ query: [String: String] = [:]) async throws -> String? {
+        guard case .file(let address) = try await translator.answer(JellyfinQuestion(path: path, query: query)) else { return nil }
+        return address
+    }
+
+    @Test func anEpisodeIsReadWholeByTheScreens() async throws {
+        let jellyfin = RecordedJellyfin(["/base/UserViews": Recorded.views, "/base/Items/708f997a05026d978a7c590dabc0d19a": Recorded.episode])
+        let found = try await read(jellyfin.translator, "/library/metadata/708f997a05026d978a7c590dabc0d19a")
+        let episode = try #require(found.Metadata?.first)
+        #expect(episode.ratingKey == "708f997a05026d978a7c590dabc0d19a" && episode.type == "episode" && episode.title == "Low Tide")
+        #expect(episode.grandparentTitle == "The Salt Road" && episode.parentIndex == 2 && episode.index == 4)
+        #expect(episode.duration == 2_520_698 && episode.viewOffset == 1_461_600)
+        #expect(episode.viewCount ?? 0 == 0, "a start is no play")
+        #expect(episode.originallyAvailableAt == "2020-05-07" && episode.addedAt == 1_798_780_915 && episode.lastViewedAt == 1_798_779_643)
+        #expect(episode.librarySectionTitle == "TV Shows")
+        #expect(episode.Director?.first?.tag == "Ana Dahl" && episode.Genre?.first?.tag == "Drama")
+        #expect(episode.externalGuids?.map(\.id) == ["imdb://tt994012"])
+        let part = try #require(episode.Media?.first?.Part?.first)
+        #expect(part.key == "/library/parts/708f997a05026d978a7c590dabc0d19a/708f997a05026d978a7c590dabc0d19a/file.mp4")
+        #expect(episode.Media?.first?.videoResolution == "4k")
+        let streams = try #require(part.Stream)
+        #expect(streams.map(\.streamType) == [1, 2, 3])
+        #expect(streams[0].doviPresent && streams[0].colorTrc == "smpte2084")
+        #expect(streams[1].codec == "dca" && streams[1].selected == true)
+        #expect(streams[2].key == "/library/streams/708f997a05026d978a7c590dabc0d19a/708f997a05026d978a7c590dabc0d19a/2")
+    }
+
+    @Test func onlyLibrariesThatPlayAreListed() async throws {
+        let sections = try await read(RecordedJellyfin(["/base/UserViews": Recorded.views]).translator, "/library/sections")
+        #expect(sections.Directory?.map(\.title) == ["Movies", "TV Shows"])
+        #expect(sections.Directory?.compactMap(\.key) == [String(Recorded.movies), String(JellyfinNumber.of("767bffe4f11c93ef34b805451a696a4e"))])
+    }
+
+    @Test func aListingAsksForItsPageInItsOrder() async throws {
+        let jellyfin = RecordedJellyfin(["/base/UserViews": Recorded.views, "/base/Items": #"{"items":[{"id":"1a","name":"Afterglow","type":"Movie"}],"totalRecordCount":28}"#])
+        let page = try await read(jellyfin.translator, "/library/sections/\(Recorded.movies)/all", [
+            "type": "1", "sort": "addedAt:desc", "unwatched": "1", "decade": "2010", "X-Plex-Container-Start": "20", "X-Plex-Container-Size": "5",
+        ])
+        #expect(page.totalSize == 28 && page.Metadata?.first?.title == "Afterglow")
+        let asked = jellyfin.query(of: "/base/Items")
+        #expect(asked["startIndex"] == "20" && asked["limit"] == "5" && asked["parentId"] == "f137a2dd21bbc1b99aa5c0f6bf02a805")
+        #expect(asked["sortBy"] == "DateCreated,SortName" && asked["sortOrder"] == "Descending,Ascending")
+        #expect(asked["filters"] == "IsUnplayed" && asked["years"] == (2010...2019).map(String.init).joined(separator: ","))
+    }
+
+    @Test func aGenreIsAskedForByItsWord() async throws {
+        let jellyfin = RecordedJellyfin([
+            "/base/UserViews": Recorded.views, "/base/Items/Filters": #"{"genres":["Action","Sci-Fi & Fantasy"]}"#, "/base/Items": #"{"items":[],"totalRecordCount":0}"#,
+        ])
+        _ = try await read(jellyfin.translator, "/library/sections/\(Recorded.movies)/all", ["type": "1", "genre": String(JellyfinNumber.word("Sci-Fi & Fantasy"))])
+        #expect(jellyfin.query(of: "/base/Items")["genres"] == "Sci-Fi & Fantasy")
+    }
+
+    @Test func aLetterHasWhatLiesBeforeTheNext() async throws {
+        let jellyfin = RecordedJellyfin([
+            "/base/UserViews": Recorded.views, "/base/Items": #"{"items":[],"totalRecordCount":9}"#,
+            "/base/Items?nameLessThan=A": #"{"items":[],"totalRecordCount":2}"#, "/base/Items?nameLessThan=B": #"{"items":[],"totalRecordCount":5}"#,
+        ])
+        let index = try JSONDecoder().decode(AlphabetAnswer.self, from: try await json(jellyfin.translator, "/library/sections/\(Recorded.movies)/firstCharacter"))
+        #expect(index.MediaContainer.Directory.map(\.title) == ["#", "A", "B"] && index.MediaContainer.Directory.map(\.size) == [2, 3, 4])
+    }
+
+    @Test func continueWatchingKeepsOneEpisodeOfAShowAndTheLastWatchedFirst() async throws {
+        func episode(_ id: String, _ show: String, _ watched: String?) -> String {
+            let data = watched.map { #","userData":{"playbackPositionTicks":600000000,"lastPlayedDate":"\#($0)"}"# } ?? ""
+            return #"{"id":"\#(id)","name":"\#(id)","type":"Episode","seriesId":"\#(show)"\#(data)}"#
+        }
+        let jellyfin = RecordedJellyfin([
+            "/base/UserViews": Recorded.views,
+            "/base/UserItems/Resume?parentId=767": #"{"items":[\#(episode("e1", "s1", "2026-12-30T10:00:00.0000000Z"))]}"#,
+            "/base/UserItems/Resume?parentId=f137": #"{"items":[{"id":"m1","name":"m1","type":"Movie","userData":{"playbackPositionTicks":600000000,"lastPlayedDate":"2026-12-28T10:00:00.0000000Z"}}]}"#,
+            "/base/Shows/NextUp": #"{"items":[\#(episode("e2", "s1", nil)),\#(episode("e3", "s2", nil))]}"#,
+            "/base/Items?parentId=s2": #"{"items":[\#(episode("e0", "s2", "2026-12-31T10:00:00.0000000Z"))]}"#,
+        ])
+        let deck = try await read(jellyfin.translator, "/library/onDeck").Metadata
+        #expect(deck?.compactMap(\.ratingKey) == ["e3", "e1", "m1"])
+    }
+
+    @Test func aPlayingIsToldAsItsStartItsMiddleAndItsEnd() async throws {
+        let jellyfin = RecordedJellyfin([:])
+        let translator = jellyfin.translator
+        for (state, time) in [("playing", "0"), ("paused", "60000"), ("stopped", "61000")] {
+            _ = try await translator.answer(JellyfinQuestion(path: "/:/timeline", query: ["ratingKey": "1a", "key": "/library/metadata/1a", "state": state, "time": time]))
+        }
+        #expect(jellyfin.asked == ["POST /base/Sessions/Playing", "POST /base/Sessions/Playing/Progress", "POST /base/Sessions/Playing/Stopped"])
+        #expect(jellyfin.body(of: "/base/Sessions/Playing/Progress")["IsPaused"] as? Bool == true)
+        #expect(jellyfin.body(of: "/base/Sessions/Playing/Stopped")["PositionTicks"] as? Int == 610_000_000)
+        #expect(jellyfin.body(of: "/base/Sessions/Playing")["PlaySessionId"] as? String == jellyfin.body(of: "/base/Sessions/Playing/Stopped")["PlaySessionId"] as? String)
+    }
+
+    @Test func chosenTracksReachTheTitleAndItsConvertedStream() async throws {
+        let id = "708f997a05026d978a7c590dabc0d19a"
+        let translator = RecordedJellyfin(["/base/UserViews": Recorded.views, "/base/Items/\(id)": Recorded.episode]).translator
+        let part = try #require(try await read(translator, "/library/metadata/\(id)").Metadata?.first?.Media?.first?.Part?.first)
+        let subtitle = try #require(part.Stream?.last?.id)
+        _ = try await translator.answer(JellyfinQuestion(method: "PUT", path: "/library/parts/\(part.id ?? 0)", query: ["subtitleStreamID": String(subtitle)]))
+        let again = try await read(translator, "/library/metadata/\(id)").Metadata?.first?.Media?.first?.Part?.first?.Stream
+        #expect(again?.last?.selected == true)
+        let stream = try await file(translator, "/video/:/transcode/universal/start.m3u8", ["path": "/library/metadata/\(id)", "session": "s", "subtitles": "burn"])
+        #expect(stream?.contains("subtitleStreamIndex=2") == true && stream?.contains("subtitleMethod=Encode") == true)
+    }
+
+    @Test func picturesAndFilesAreNamedWhereTheyAre() async throws {
+        let translator = RecordedJellyfin([:]).translator
+        #expect(try await file(translator, "/photo/:/transcode", ["url": "/library/metadata/1a/thumb/f892", "width": "300", "height": "450"])
+            == "/Items/1a/Images/Primary?tag=f892&fillWidth=300&fillHeight=450&quality=90")
+        #expect(try await file(translator, "/photo/:/transcode", ["url": "/library/metadata/1a/clearLogo/9c", "width": "300"]) == "/Items/1a/Images/Logo?tag=9c&maxWidth=300&quality=90")
+        #expect(try await file(translator, "/library/parts/1a/2b/file.mkv") == "/Videos/1a/stream.mkv?static=true&mediaSourceId=2b")
+    }
+
+    @Test func numbersStayWholeInJSONAndTheSameEveryTime() {
+        #expect(Recorded.movies == 4_243_540_126_342_076 && Recorded.movies < 1 << 53)
+        #expect(JellyfinNumber.word("Drama") == JellyfinNumber.word("drama") && JellyfinNumber.word("Drama") < 1 << 53)
+        let track = JellyfinNumber.track(7, of: "ffffffffffffffffffffffffffffffff")
+        #expect(track < 1 << 53 && JellyfinNumber.trackIndex(track) == 7)
+        #expect(JellyfinNumber.trackIndex(0) == nil)
+    }
+
+    @Test(arguments: [("2027-01-01T05:21:49.7549026Z", 1_798_780_909), ("2024-02-29T23:59:59Z", 1_709_251_199), ("1969-12-31T00:00:00Z", -86_400)])
+    func datesAreReadToTheSecond(date: String, seconds: Int) {
+        #expect(JellyfinTime.epoch(date) == seconds)
+        #expect(JellyfinTime.epoch("0001-01-01T00:00:00.0000000Z") == nil)
+    }
+}

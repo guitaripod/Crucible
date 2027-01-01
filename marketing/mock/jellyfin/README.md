@@ -1,0 +1,17 @@
+# The app on a Jellyfin library
+
+The UI tests of iPhone, iPad and Apple TV run unchanged against a real Jellyfin server. `JellyfinTranslator` in Core answers what
+the app asks a Plex server; here it runs behind the Plex mock, which goes on answering for plex.tv, Trakt and the rest.
+
+    app -> server.py (MOCK_JELLYFIN) -> JellyfinRelay -> JellyfinTranslator -> Jellyfin
+
+1. `python3 make_library.py DIRECTORY` writes the mock's library as files with NFO details and pictures, under two gigabytes.
+2. Start Jellyfin with that directory as `/media`, then `python3 setup.py http://127.0.0.1:18096 /media keys.json > token`. It goes
+   through the first start, adds the libraries, collections and playlists, and marks what the mock has watched.
+3. `CRUCIBLE_CORE_ONLY=1 CRUCIBLE_JELLYFIN_TRIAL=1 swift build --product JellyfinRelay`, then
+   `JellyfinRelay http://127.0.0.1:18096 http://ADDRESS-THE-DEVICES-REACH:18096 token relay.log`. It prints its address. Every
+   question the translator has no answer to is a `MISSING` line in `relay.log`, every one Jellyfin refused a `FAILED` one.
+4. `PORT=32615 MOCK_JELLYFIN=<that address> MOCK_JELLYFIN_KEYS=keys.json python3 ../server.py`, and give the tests that port
+   (`CRUCIBLE_PHONE_MOCK`, or `MOCK_PORT` on Apple TV).
+
+Pictures, subtitles and video go from Jellyfin to the device by a redirect, so they are read as the app would read them.

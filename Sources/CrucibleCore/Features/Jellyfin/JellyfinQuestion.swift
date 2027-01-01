@@ -1,0 +1,94 @@
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
+/// A request of Crucible's as it would go to a Plex server, before `JellyfinTranslator` asks a Jellyfin server the same thing.
+package struct JellyfinQuestion: Sendable {
+    package let method: String
+    package let path: String
+    package let query: [String: String]
+
+    package init(method: String = "GET", path: String, query: [String: String] = [:]) {
+        self.method = method
+        self.path = path
+        self.query = query
+    }
+
+    var parts: [String] { path.split(separator: "/").map(String.init) }
+
+    func int(_ name: String) -> Int? { query[name].flatMap { Int($0) } }
+
+    func flag(_ name: String) -> Bool { query[name] == "1" }
+
+    func list(_ name: String) -> [String] { (query[name] ?? "").split(separator: ",").map(String.init) }
+}
+
+/// What came of a question: an answer in Plex's words, a file to read straight from the Jellyfin server, or nothing Jellyfin has.
+package enum JellyfinAnswer: Sendable {
+    case json(Data)
+    case file(String)
+    case done
+    case unavailable
+
+    static func container(_ fields: [String: Any]) -> JellyfinAnswer {
+        guard let data = try? JSONSerialization.data(withJSONObject: ["MediaContainer": fields], options: [.withoutEscapingSlashes]) else {
+            return .unavailable
+        }
+        return .json(data)
+    }
+}
+
+/// A Jellyfin server and the account on it.
+package struct JellyfinServer: Sendable {
+    package typealias Transport = @Sendable (URLRequest) async throws -> (Data, Int)
+
+    package enum Failure: Error { case status(Int), address }
+
+    package let address: URL
+    package let token: String
+    package let userID: String
+    package let deviceID: String
+    private let transport: Transport
+
+    package init(address: URL, token: String, userID: String, deviceID: String, transport: @escaping Transport) {
+        self.address = address
+        self.token = token
+        self.userID = userID
+        self.deviceID = deviceID
+        self.transport = transport
+    }
+
+    package func ask<T: Decodable>(_ type: T.Type, _ path: String, _ query: [String: String] = [:]) async throws -> T {
+        try JSONDecoder().decode(type, from: try await send("GET", path, query))
+    }
+
+    @discardableResult
+    package func send(_ method: String, _ path: String, _ query: [String: String] = [:], body: [String: Any]? = nil) async throws -> Data {
+        guard let url = Self.url(address, path, query) else { throw Failure.address }
+        var request = URLRequest(url: url)
+        request.httpMethod = method
+        request.setValue(authorization, forHTTPHeaderField: "Authorization")
+        request.setValue("application/json; profile=\"CamelCase\"", forHTTPHeaderField: "Accept")
+        if let body {
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        }
+        let (data, status) = try await transport(request)
+        guard (200..<300).contains(status) else { throw Failure.status(status) }
+        return data
+    }
+
+    package var authorization: String {
+        "MediaBrowser Client=\"Crucible\", Device=\"Crucible\", DeviceId=\"\(deviceID)\", Version=\"3.0\", Token=\"\(token)\""
+    }
+
+    static func url(_ base: URL, _ path: String, _ query: [String: String]) -> URL? {
+        guard var components = URLComponents(string: base.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + path) else { return nil }
+        if !query.isEmpty {
+            components.queryItems = query.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
+            components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        }
+        return components.url
+    }
+}

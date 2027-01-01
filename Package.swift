@@ -52,6 +52,16 @@ targets += [
 products += [.library(name: "CrucibleDemo", targets: ["CrucibleDemo"])]
 #endif
 
+/// The stand-in that answers as a Plex server from a Jellyfin one, for the UI tests (marketing/mock/jellyfin/README.md).
+if ProcessInfo.processInfo.environment["CRUCIBLE_JELLYFIN_TRIAL"] != nil {
+    #if os(Linux)
+    targets += [
+        .target(name: "CrucibleDemo", dependencies: ["CrucibleCore", midgarCore], resources: [.copy("Data")]),
+    ]
+    #endif
+    targets.append(.executableTarget(name: "JellyfinRelay", dependencies: ["CrucibleCore", "CrucibleDemo"], path: "marketing/mock/jellyfin/relay"))
+}
+
 if benchOnly {
     targets.append(.executableTarget(name: "CrucibleBench", dependencies: ["CrucibleCore"]))
 }
