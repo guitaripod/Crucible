@@ -532,6 +532,16 @@ package actor JellyfinTranslator {
         return .done
     }
 
+    /// What this device plays now.
+    var titlesPlaying: Set<String> { Set(playing.keys) }
+
+    /// Tells the server that what plays here can be started, paused, moved and stopped from its page and its other apps.
+    func takeOrders() async {
+        _ = try? await server.send("POST", "/Sessions/Capabilities/Full", body: [
+            "PlayableMediaTypes": ["Video"], "SupportedCommands": [String](), "SupportsMediaControl": true, "SupportsPersistentIdentifier": true,
+        ])
+    }
+
     /// Where a title is, told to Jellyfin as the start, the middle or the end of one playing session.
     private func report(_ id: String, _ question: JellyfinQuestion) async throws {
         let state = question.query["state"] ?? "playing"

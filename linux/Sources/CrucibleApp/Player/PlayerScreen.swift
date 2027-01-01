@@ -207,6 +207,7 @@ final class PlayerScreen: View {
     /// This title's rules as last read, which the skip button consults on every playhead update.
     var keptTitleRules: TitlePlaybackRules?
     var controls: MediaControls?
+    var orders: UUID?
     var artworkFile: URL?
     var alert: AlertView?
     /// Picture First's readout and hand while the mode is on (`PlayerScreen+PictureFirst`).

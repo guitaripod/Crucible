@@ -1,0 +1,83 @@
+import Foundation
+import XCTest
+
+/// Another of the viewer's devices: signed in to the same Jellyfin server, it sees which players listen there and tells one what to do.
+struct AnotherDevice: Sendable {
+    struct Title: Decodable, Sendable {
+        let Id: String
+        let Name: String
+    }
+
+    private struct SignedIn: Decodable { let AccessToken: String }
+    private struct Titles: Decodable { let Items: [Title] }
+    private struct Session: Decodable {
+        let Id: String
+        let Client: String?
+        let DeviceName: String?
+        let SupportsRemoteControl: Bool
+        let NowPlayingItem: Title?
+    }
+
+    private let address: URL
+    private let token: String?
+    /// What the player under test calls its device.
+    private let platform: String
+
+    init(signingInTo address: String, name: String = "Marcus", password: String, controls platform: String) async throws {
+        self.address = try XCTUnwrap(URL(string: address))
+        self.platform = platform
+        token = try await Self(address: self.address, token: nil, platform: platform)
+            .ask(SignedIn.self, "POST", "/Users/AuthenticateByName", body: ["Username": name, "Pw": password]).AccessToken
+    }
+
+    private init(address: URL, token: String?, platform: String) {
+        self.address = address
+        self.token = token
+        self.platform = platform
+    }
+
+    func film() async throws -> Title {
+        let titles = try await ask(Titles.self, "GET", "/Items?recursive=true&includeItemTypes=Movie&sortBy=SortName&limit=1").Items
+        return try XCTUnwrap(titles.first)
+    }
+
+    func play(_ title: Title) async throws { try await order("Playing?playCommand=PlayNow&itemIds=\(title.Id)") }
+    func stop() async throws { try await order("Playing/Stop") }
+
+    /// Waits until the player under test plays what `matches`, nil for nothing; returns whether it did.
+    func waits(until matches: @Sendable (String?) -> Bool, timeout: TimeInterval = 30) async throws -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if let session = try await session(), matches(session.NowPlayingItem?.Name) { return true }
+            try await Task.sleep(for: .milliseconds(500))
+        }
+        return false
+    }
+
+    private func session() async throws -> Session? {
+        try await ask([Session].self, "GET", "/Sessions").first { $0.Client == "Crucible" && $0.DeviceName == platform && $0.SupportsRemoteControl }
+    }
+
+    private func order(_ command: String) async throws {
+        let session = try await session()
+        _ = try await send("POST", "/Sessions/\(XCTUnwrap(session, "no player listens for orders").Id)/\(command)")
+    }
+
+    private func ask<T: Decodable>(_ type: T.Type, _ method: String, _ path: String, body: [String: String]? = nil) async throws -> T {
+        try JSONDecoder().decode(type, from: try await send(method, path, body: body))
+    }
+
+    private func send(_ method: String, _ path: String, body: [String: String]? = nil) async throws -> Data {
+        var request = URLRequest(url: try XCTUnwrap(URL(string: address.absoluteString + path)))
+        request.httpMethod = method
+        request.setValue("MediaBrowser Client=\"Test\", Device=\"Test\", DeviceId=\"another-device\", Version=\"1\"" + (token.map { ", Token=\"\($0)\"" } ?? ""), forHTTPHeaderField: "Authorization")
+        if let body {
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONEncoder().encode(body)
+        }
+        let (data, response) = try await URLSession.shared.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        XCTAssertTrue((200..<300).contains(status), "\(method) \(path) answered \(status)")
+        return data
+    }
+}

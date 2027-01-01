@@ -106,7 +106,8 @@ package struct JellyfinServer: Sendable {
     /// Who asks, as Jellyfin wants it said; without a token before there is one.
     static func authorization(token: String?, deviceID: String) -> String {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "3.0"
-        return "MediaBrowser Client=\"Crucible\", Device=\"\(AppPlatform.plexName)\", DeviceId=\"\(deviceID)\", Version=\"\(version)\""
+        let device = AppPlatform.deviceName.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? AppPlatform.fallbackDeviceName
+        return "MediaBrowser Client=\"Crucible\", Device=\"\(device)\", DeviceId=\"\(deviceID)\", Version=\"\(version)\""
             + (token.map { ", Token=\"\($0)\"" } ?? "")
     }
 

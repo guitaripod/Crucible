@@ -198,6 +198,7 @@ targets:
     deploymentTarget: "17.0"
     sources:
       - path: UITests
+      - path: ../Tests/UISupport
     dependencies:
       - target: CrucibleApp
     settings:

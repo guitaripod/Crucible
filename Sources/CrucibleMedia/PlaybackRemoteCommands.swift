@@ -4,7 +4,7 @@ import Foundation
 import MediaPlayer
 
 /// Connects the system remote commands (lock screen, Control Center, headset and Siri Remote
-/// buttons) to a playback session. The commands are process-wide, so a session owns them only
+/// buttons) and what the viewer's other devices order (`PlayerOrders`) to a playback session. The commands are process-wide, so a session owns them only
 /// between `init` and `tearDown()`, which removes this session's handlers alone: the next episode's
 /// session installs its own before the one it replaces is stopped.
 @MainActor
@@ -16,15 +16,32 @@ final class PlaybackRemoteCommands {
         case skip(by: Double)
         case seek(to: Double)
         case nextTrack
+        case startOver
+        case stop
         case rate(Float)
+
+        init?(_ order: PlayerOrder) {
+            switch order {
+            case .start: return nil
+            case .play: self = .play
+            case .pause: self = .pause
+            case .togglePause: self = .togglePlayPause
+            case .stop: self = .stop
+            case .next: self = .nextTrack
+            case .previous: self = .startOver
+            case .seek(let position): self = .seek(to: position)
+            }
+        }
     }
 
     private let handler: @MainActor @Sendable (Action) -> Void
     private var targets: [(command: MPRemoteCommand, target: Any)] = []
+    private var orders: UUID?
 
     init(supportsNextTrack: Bool, handler: @escaping @MainActor @Sendable (Action) -> Void) {
         self.handler = handler
         configure(supportsNextTrack: supportsNextTrack)
+        orders = PlayerOrders.shared.take { order in Action(order).map(handler) }
     }
 
     private func configure(supportsNextTrack: Bool) {
@@ -86,5 +103,7 @@ final class PlaybackRemoteCommands {
             command.removeTarget(target)
         }
         targets.removeAll()
+        orders.map(PlayerOrders.shared.release)
+        orders = nil
     }
 }

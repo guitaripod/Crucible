@@ -1,0 +1,144 @@
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+import MidgarCore
+
+/// Reads what a Jellyfin server says on its WebSocket in the words the app hears a Plex server's news in.
+enum JellyfinEventDecoder {
+    /// A change to more titles than this is told as a change to everything, which is less to compare than their names.
+    private static let mostNamed = 200
+
+    /// What `message` says. `playing` is what this device plays: the server tells of its own progress too, with the season and the
+    /// show it belongs to, and the player already knows.
+    static func events(_ message: [String: Any], playing: Set<String>) -> [ServerEvent] {
+        let data = message["Data"] as? [String: Any] ?? [:]
+        switch message["MessageType"] as? String {
+        case "UserDataChanged":
+            let titles = (data["UserDataList"] as? [[String: Any]] ?? []).compactMap { ($0["ItemId"] as? String).map(name) }
+            return titles.isEmpty || !playing.isDisjoint(with: titles) ? [] : [.watchState(ratingKeys: titles)]
+        case "LibraryChanged": return libraryChange(data)
+        case "RefreshProgress":
+            guard let progress = (data["Progress"] as? String).flatMap(Double.init) else { return [] }
+            return [.activity(type: "library.refresh.items", event: progress >= 100 ? "ended" : "updated", progress: Int(progress))]
+        case "ScheduledTaskEnded": return [.activity(type: data["Key"] as? String, event: "ended", progress: 100)]
+        case "Playstate": return order(data).map { [.order($0)] } ?? []
+        case "Play":
+            let titles = data["ItemIds"] as? [String] ?? []
+            let place = data["StartIndex"] as? Int ?? 0
+            guard data["PlayCommand"] as? String == "PlayNow", titles.indices.contains(place) else { return [] }
+            return [.order(.start(ratingKey: name(titles[place])))]
+        default: return []
+        }
+    }
+
+    private static func libraryChange(_ data: [String: Any]) -> [ServerEvent] {
+        func names(_ list: String) -> [String] { (data[list] as? [String] ?? []).map(name) }
+        let titles = Set(["ItemsAdded", "ItemsUpdated", "ItemsRemoved", "FoldersAddedTo", "FoldersRemovedFrom"].flatMap(names))
+        guard titles.count <= mostNamed else { return [.library(sectionID: nil, ratingKey: nil)] }
+        return names("CollectionFolders").map { .library(sectionID: String(JellyfinNumber.of($0)), ratingKey: nil) }
+            + titles.sorted().map { .library(sectionID: nil, ratingKey: $0) }
+    }
+
+    private static func order(_ data: [String: Any]) -> PlayerOrder? {
+        switch data["Command"] as? String {
+        case "Stop": .stop
+        case "Pause": .pause
+        case "Unpause": .play
+        case "PlayPause": .togglePause
+        case "NextTrack": .next
+        case "PreviousTrack": .previous
+        case "Seek": JellyfinTime.milliseconds((data["SeekPositionTicks"] as? NSNumber)?.int64Value).map { .seek(to: Double($0) / 1000) }
+        default: nil
+        }
+    }
+
+    /// An id as the rest of the app writes it: Jellyfin puts dashes in some answers and none in others.
+    private static func name(_ id: String) -> String { id.replacingOccurrences(of: "-", with: "").lowercased() }
+}
+
+/// One connection to a Jellyfin server's WebSocket, read until it ends. The server asks for a sign of life when it has heard none for
+/// a while, and the answer is all that is ever said on it.
+enum JellyfinEventLine {
+    private static let largestMessage = 16 << 20
+    private static let stillHere = #"{"MessageType":"KeepAlive"}"#
+
+    /// The request that opens the line to the server at `address`; nil for an address no line can lead to.
+    static func request(at address: URL, token: String, deviceID: String) -> URLRequest? {
+        guard let url = JellyfinServer.url(address, "/socket", ["deviceId": deviceID]), var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+        parts.scheme = parts.scheme?.lowercased() == "https" ? "wss" : "ws"
+        guard let line = parts.url else { return nil }
+        var request = URLRequest(url: line, timeoutInterval: ServerEventStream.idleTimeout)
+        request.setValue(JellyfinServer.authorization(token: token, deviceID: deviceID), forHTTPHeaderField: "Authorization")
+        return request
+    }
+
+    static func listen(
+        _ request: URLRequest,
+        playing: @escaping @Sendable () async -> Set<String>,
+        connected: @escaping @Sendable () async -> Void,
+        deliver: @escaping @Sendable (ServerEvent) async -> Void
+    ) async -> ServerEventStream.Outcome {
+        let started = ContinuousClock.now
+        let line = HTTPSession.current.webSocketTask(with: request)
+        line.maximumMessageSize = largestMessage
+        var isConnected = false
+        await withTaskCancellationHandler {
+            line.resume()
+            do {
+                var said = MessagePieces()
+                while !Task.isCancelled {
+                    guard let message = said.adding(try await line.receive()) else { continue }
+                    if !isConnected {
+                        isConnected = true
+                        MidgarLog.notice("Server events connected", category: .networking)
+                        await connected()
+                    }
+                    if message["MessageType"] as? String == "ForceKeepAlive" {
+                        try await line.send(.string(stillHere))
+                        continue
+                    }
+                    for event in JellyfinEventDecoder.events(message, playing: await playing()) { await deliver(event) }
+                }
+            } catch {
+                if !Task.isCancelled { MidgarLog.notice("Server events dropped: \(error.localizedDescription)", category: .networking) }
+            }
+        } onCancel: {
+            line.cancel(with: .goingAway, reason: nil)
+        }
+        line.cancel(with: .goingAway, reason: nil)
+        if !isConnected, let status = (line.response as? HTTPURLResponse)?.statusCode, ServerEventStream.isRefusal(status) { return .refused }
+        return .dropped(lasted: started.duration(to: .now))
+    }
+}
+
+/// Puts a message together again that came in pieces, as Linux hands over anything longer than its buffer.
+struct MessagePieces {
+    private static let mostKept = 32 << 20
+    private var kept = Data()
+
+    /// The message `piece` is or completes; nil while more of it is to come.
+    mutating func adding(_ piece: URLSessionWebSocketTask.Message) -> [String: Any]? {
+        let new = switch piece {
+        case .string(let text): Data(text.utf8)
+        case .data(let data): data
+        @unknown default: Data()
+        }
+        if let whole = Self.read(new) {
+            kept.removeAll()
+            return whole
+        }
+        kept.append(new)
+        guard let whole = Self.read(kept) else {
+            if kept.count > Self.mostKept { kept.removeAll() }
+            return nil
+        }
+        kept.removeAll()
+        return whole
+    }
+
+    private static func read(_ data: Data) -> [String: Any]? {
+        guard data.last == UInt8(ascii: "}") else { return nil }
+        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+    }
+}

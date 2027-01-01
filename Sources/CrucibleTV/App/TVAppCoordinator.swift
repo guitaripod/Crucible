@@ -267,6 +267,7 @@ final class TVAppCoordinator: TVSessionActions {
     /// welcome and the trial note.
     private func mainAppAppeared(_ root: TVRootTabBarController) {
         router.activate(root)
+        PlayerOrders.shared.onStart = { [weak self] in self?.router.handle($0) }
         guard !presentWelcomeIfOwed(over: root) else { return }
         presentDemoIntroIfPending()
         Task { await presentTrialNoticeIfDue() }

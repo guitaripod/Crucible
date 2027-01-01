@@ -30,6 +30,7 @@ extension PlayerScreen {
             window.onOutputChange = { [weak self] _ in self?.displayChanged() }
             controls = MediaControls(loop: loop)
             controls?.onCommand = { [weak self] command in self?.perform(command) }
+            orders = PlayerOrders.shared.take { [weak self] order in MediaControls.Command(order).map { self?.perform($0) } }
             sessionWatch = SessionWatch(loop: loop)
             sessionWatch?.onEvent = { [weak self] event in self?.sessionChanged(event) }
             checkAudioOutput()

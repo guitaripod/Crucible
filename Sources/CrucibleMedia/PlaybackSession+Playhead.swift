@@ -583,6 +583,10 @@ extension PlaybackSession {
             }
         case .nextTrack:
             loadUpNext(reason: .requested)
+        case .startOver:
+            startOver()
+        case .stop:
+            continuation.yield(.stoppedElsewhere)
         case .rate(let rate):
             noteViewerAction()
             player.defaultRate = rate

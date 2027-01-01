@@ -10,12 +10,6 @@ enum CrucibleServerCopy {
         comment: "Shown beside the QR code a Linux computer shows for pairing with Crucible Server"
     )
 
-    /// This computer's name as the server lists its devices: the host name without its domain.
-    static var deviceName: String {
-        let host = ProcessInfo.processInfo.hostName.split(separator: ".").first.map(String.init) ?? ""
-        return host.isEmpty ? "Linux" : host
-    }
-
     /// The value of the Crucible Server row: the paired computer's name, or Not Set Up.
     static var rowValue: String {
         CompanionStore.current()?.name ?? CompanionCopy.notSetUp
@@ -205,7 +199,7 @@ final class CrucibleServerScreen: SettingsScaffold {
         render()
         Task { [weak self] in
             do throws(CompanionError) {
-                _ = try await PreviouslyOnRequest.pair(invite, deviceName: CrucibleServerCopy.deviceName, platform: "linux")
+                _ = try await PreviouslyOnRequest.pair(invite, deviceName: AppPlatform.deviceName, platform: "linux")
                 self?.refresh()
             } catch {
                 self?.status = error.message
@@ -224,7 +218,7 @@ final class CrucibleServerCodeScreen: ScreenView {
 
     private static let lifetime: TimeInterval = 600
     private let deadline = Date().addingTimeInterval(CrucibleServerCodeScreen.lifetime)
-    private lazy var device = CompanionDeviceInvite(name: CrucibleServerCopy.deviceName, secret: CompanionInvite.newSecret(), expires: deadline)
+    private lazy var device = CompanionDeviceInvite(name: AppPlatform.deviceName, secret: CompanionInvite.newSecret(), expires: deadline)
     private let code = QRCodeView()
     private let cancel = ButtonView(style: .glass, title: String(localized: "Cancel"))
     private var status = CompanionCopy.waitingForIPhone
@@ -259,7 +253,7 @@ final class CrucibleServerCodeScreen: ScreenView {
         let deadline = deadline
         waiting = Task { [weak self] in
             do throws(CompanionError) {
-                let server = try await PreviouslyOnRequest.waitForHandOff(invite, deviceName: CrucibleServerCopy.deviceName, platform: "linux", until: deadline)
+                let server = try await PreviouslyOnRequest.waitForHandOff(invite, deviceName: AppPlatform.deviceName, platform: "linux", until: deadline)
                 self?.show(CompanionCopy.paired(server.name))
                 try? await Task.sleep(for: .seconds(2))
                 guard !Task.isCancelled else { return }

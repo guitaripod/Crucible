@@ -161,6 +161,7 @@ final class AppCoordinator: WindowDelegate {
         root = main
         install(main)
         router.activate(main)
+        PlayerOrders.shared.onStart = { [weak self] in self?.router.handle($0) }
         let restored = WindowRestoration.restoreAll()
         main.restoreWindow(restored.first)
         for state in restored.dropFirst() { openWindow(restoring: state) }

@@ -22,6 +22,8 @@ package enum PlaybackEvent: Sendable {
     case sleepTimerFired
     /// Another client finished the item while the player sat on it away from the foreground: the player closes without a report.
     case finishedElsewhere
+    /// Another of the viewer's devices stopped the player: it closes as if the viewer had closed it here.
+    case stoppedElsewhere
     /// The audio or subtitle playing changed, from the app's own menus or the system's controls and Siri.
     case tracksChanged
     /// A transcode's clock turned out to map onto the item differently than assumed (`TranscodeClock`): whatever the

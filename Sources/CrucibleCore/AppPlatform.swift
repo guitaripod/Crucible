@@ -32,6 +32,31 @@ package enum AppPlatform {
         isLinux ? "Linux" : isTV ? "Apple TV" : "iPhone"
     }
 
+    /// The maker's name for the model, such as `iPhone17,1`.
+    static var deviceModel: String {
+        ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] ?? systemName(\.machine) ?? fallbackDeviceName
+    }
+
+    /// What the viewer calls this device among their own: the kind of it, and on a computer its name on the network.
+    package static let deviceName: String = {
+        #if os(Linux)
+        return systemName(\.nodename)?.split(separator: ".").first.map(String.init) ?? fallbackDeviceName
+        #else
+        if ProcessInfo.processInfo.isMacCatalystApp || ProcessInfo.processInfo.isiOSAppOnMac { return "Mac" }
+        return deviceModel.hasPrefix("iPad") ? "iPad" : fallbackDeviceName
+        #endif
+    }()
+
+    /// One of the texts the system keeps about itself.
+    private static func systemName<Text>(_ field: KeyPath<utsname, Text>) -> String? {
+        var system = utsname()
+        uname(&system)
+        return withUnsafeBytes(of: system[keyPath: field]) { bytes in
+            let text = String(decoding: bytes.prefix { $0 != 0 }, as: UTF8.self)
+            return text.isEmpty ? nil : text
+        }
+    }
+
     package static var persistentDirectory: URL {
         #if os(Linux)
         return xdgDirectory("XDG_DATA_HOME", fallback: ".local/share")

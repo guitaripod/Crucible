@@ -72,6 +72,68 @@ struct JellyfinLiveTests {
         try await api.requestVoid(.stopTranscode(session: resolved.sessionId))
     }
 
+    private actor Heard {
+        private(set) var events: [ServerEvent] = []
+        private(set) var isConnected = false
+        func add(_ event: ServerEvent) { events.append(event) }
+        func connect() { isConnected = true }
+    }
+
+    private struct Session: Decodable {
+        let id: String
+        let deviceId: String?
+        let supportsRemoteControl: Bool?
+    }
+
+    private func wait(_ condition: () async -> Bool) async throws -> Bool {
+        for _ in 0..<100 {
+            if await condition() { return true }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        return false
+    }
+
+    @Test func theServerTellsWhatAnotherDeviceDidAndPassesOnItsOrders() async throws {
+        defer { ServerFleet.install(nil) }
+        let address = try #require(member.addresses.last)
+        let other = JellyfinServer(address: address, token: token, userID: member.userID ?? "", deviceID: "another-device") { request in
+            let (data, response) = try await APIClient.send(request)
+            return (data, response.statusCode)
+        }
+        let post = JellyfinPost(member: ServerMember(seat: second, kind: .jellyfin, id: member.id, name: "Live", addresses: [address], userID: member.userID), token: token) { _ in }
+        let heard = Heard()
+        let line = Task { await post.listen(connected: { await heard.connect() }, deliver: { await heard.add($0) }) }
+        #expect(try await wait { await heard.isConnected })
+
+        let sections = try #require(try await api.requestContainer(.sections).Directory)
+        let films = try #require(sections.first { $0.type == "movie" }?.key)
+        let film = try #require(try await api.requestContainer(.sectionItems(sectionId: films, sort: "titleSort", size: 1)).Metadata?.first?.ratingKey)
+        let id = ServerSeat.bare(film)
+        try await other.send("POST", "/UserPlayedItems/\(id)", ["userId": other.userID])
+        try await other.send("DELETE", "/UserPlayedItems/\(id)", ["userId": other.userID])
+        #expect(try await wait { await heard.events.contains { if case .watchState(let titles) = $0 { titles.contains(id) } else { false } } })
+
+        let mine = try #require(try await other.ask([Session].self, "/Sessions").first { $0.deviceId == PlexHeaders.clientIdentifier })
+        #expect(mine.supportsRemoteControl == true)
+        try await other.send("POST", "/Sessions/\(mine.id)/Playing", ["itemIds": id, "playCommand": "PlayNow"])
+        try await other.send("POST", "/Sessions/\(mine.id)/Playing/Seek", ["seekPositionTicks": "615000000"])
+        try await other.send("POST", "/Sessions/\(mine.id)/Playing/Stop")
+        #expect(try await wait { await heard.events.filter { if case .order = $0 { true } else { false } }.count >= 3 })
+        let orders = await heard.events.compactMap { if case .order(let order) = $0 { order } else { nil } }
+        #expect(orders == [.start(ratingKey: id), .seek(to: 61.5), .stop])
+
+        line.cancel()
+        let ended = await line.value
+        #expect(ended != .refused)
+    }
+
+    @Test func aServerThatTookTheProofBackRefusesTheLine() async throws {
+        defer { ServerFleet.install(nil) }
+        let post = JellyfinPost(member: ServerMember(seat: second, kind: .jellyfin, id: member.id, name: "Live", addresses: [try #require(member.addresses.last)], userID: member.userID), token: "gone") { _ in }
+        let outcome = await post.listen(connected: {}, deliver: { _ in })
+        if case .dropped(let lasted) = outcome { #expect(lasted < .seconds(10)) }
+    }
+
     @Test func homeAndSearchComeBackInTime() async throws {
         defer { ServerFleet.install(nil) }
         let clock = ContinuousClock()

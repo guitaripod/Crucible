@@ -36,6 +36,15 @@ actor JellyfinPost: FleetServer {
 
     func use(_ address: URL) { self.address = address }
 
+    func listen(connected: @escaping @Sendable () async -> Void, deliver: @escaping @Sendable (ServerEvent) async -> Void) async -> ServerEventStream.Outcome {
+        guard let request = JellyfinEventLine.request(at: address, token: token, deviceID: PlexHeaders.clientIdentifier) else { return .refused }
+        let translator = translator
+        return await JellyfinEventLine.listen(request, playing: { await translator.titlesPlaying }, connected: {
+            await translator.takeOrders()
+            await connected()
+        }, deliver: deliver)
+    }
+
     private func said(_ status: Int) throws -> HTTPURLResponse {
         guard let response = HTTPURLResponse(url: address, statusCode: status, httpVersion: nil, headerFields: nil) else { throw APIError.invalidURL }
         return response

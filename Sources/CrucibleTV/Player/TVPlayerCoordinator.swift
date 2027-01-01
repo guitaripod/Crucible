@@ -447,7 +447,7 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
         case .sleepTimerFired:
             carriedSleepTimer = nil
             closeForSleep()
-        case .finishedElsewhere:
+        case .finishedElsewhere, .stoppedElsewhere:
             Task { await finish(animated: true) }
         case .tracksChanged:
             refreshTrackMenus()

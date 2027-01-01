@@ -393,6 +393,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         } completion: { [weak self] _ in
             guard let self else { return }
             if let tabBar = root as? TabBarController {
+                PlayerOrders.shared.onStart = { [weak tabBar] link in tabBar.map { RemoteStart.play(link, in: $0) } }
                 DemoCoordinator.shared.mainAppDidAppear(tabBar)
                 NotificationCoordinator.shared.mainAppDidAppear(tabBar)
                 WelcomeCoordinator.shared.mainAppDidAppear(tabBar)

@@ -461,4 +461,8 @@ extension APIClient: FleetServer {
             return request
         }
     }
+
+    func listen(connected: @escaping @Sendable () async -> Void, deliver: @escaping @Sendable (ServerEvent) async -> Void) async -> ServerEventStream.Outcome {
+        await ServerEventStream.listen(api: self, connected: connected, deliver: deliver)
+    }
 }

@@ -13,10 +13,13 @@ protocol FleetServer: Sendable {
     func ask(_ question: ServerQuestion) async throws -> (Data, HTTPURLResponse)
     /// The app found a better way to this server.
     func use(_ address: URL) async
+    /// Hears what the server announces until the line ends, in its own names.
+    func listen(connected: @escaping @Sendable () async -> Void, deliver: @escaping @Sendable (ServerEvent) async -> Void) async -> ServerEventStream.Outcome
 }
 
 extension FleetServer {
     func use(_ address: URL) async {}
+    func listen(connected: @escaping @Sendable () async -> Void, deliver: @escaping @Sendable (ServerEvent) async -> Void) async -> ServerEventStream.Outcome { .refused }
 }
 
 /// The servers beside the first one, and what makes them one library with it.
@@ -66,6 +69,7 @@ package final class ServerFleet: Sendable {
     /// A server joined or left, or another is first: they come together anew when next needed.
     package nonisolated static func disband() {
         shared.withLock { $0 = .unasked }
+        Task { @MainActor in ServerEventHub.shared.serversChanged() }
     }
 
     /// The first server answers at another address now. A Plex server's own client follows by itself.
@@ -134,6 +138,14 @@ package final class ServerFleet: Sendable {
 
     func moved(_ seat: ServerSeat, to book: ServerAddressBook) {
         state.withLock { $0.books[seat] = book }
+    }
+
+    /// Hears what the server in `seat` announces until the line ends.
+    func listen(
+        to seat: ServerSeat, connected: @escaping @Sendable () async -> Void, deliver: @escaping @Sendable (ServerEvent) async -> Void
+    ) async -> ServerEventStream.Outcome {
+        guard let server = seat == .first ? first : posts.first(where: { $0.member.seat == seat })?.server else { return .refused }
+        return await server.listen(connected: connected) { await deliver($0.marked(for: seat)) }
     }
 
     /// What stands on the watchlists that the servers keep themselves: all but a Plex server, whose viewers have theirs at plex.tv.

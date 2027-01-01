@@ -12,6 +12,10 @@ package enum ServerEvent: Sendable, Equatable {
     case activity(type: String?, event: String?, progress: Int?)
     /// A title of a library was added, finished processing or was deleted, or a scan of the library ended.
     case library(sectionID: String?, ratingKey: String?)
+    /// Titles were marked watched, rated or played on to another place, wherever that was done. Only Jellyfin tells.
+    case watchState(ratingKeys: [String])
+    /// Another device tells this one's player what to do. Only Jellyfin does.
+    case order(PlayerOrder)
 
     /// Playback on another device: this one already knows what it plays itself.
     package var isPlaybackElsewhere: Bool {
@@ -35,7 +39,8 @@ package enum ServerEvent: Sendable, Equatable {
     /// What changes Home: something paused or stopped on another device (Continue Watching, On Deck) or a library gained or lost
     /// a title.
     package var changesHome: Bool {
-        isPauseOrStopElsewhere || isLibraryChange
+        if case .watchState = self { return true }
+        return isPauseOrStopElsewhere || isLibraryChange
     }
 
     /// What this event changes about the titles screens show. Playback on this device is left out: the player announces it once
@@ -50,8 +55,23 @@ package enum ServerEvent: Sendable, Equatable {
             return .everything
         case .library(let sectionID, let ratingKey):
             return ServerStateChange(ratingKeys: Set([ratingKey].compactMap { $0 }), sectionIDs: Set([sectionID].compactMap { $0 }))
-        case .activity:
+        case .watchState(let ratingKeys):
+            return .titles(ratingKeys)
+        case .activity, .order:
             return nil
+        }
+    }
+
+    /// The event as the app names things of the server in `seat`.
+    func marked(for seat: ServerSeat) -> ServerEvent {
+        switch self {
+        case .playback(let ratingKey, let state, let client):
+            .playback(ratingKey: ratingKey.map(seat.marked(id:)), state: state, clientIdentifier: client)
+        case .library(let sectionID, let ratingKey):
+            .library(sectionID: sectionID.map { Int($0).map(seat.marked(number:)).map(String.init) ?? $0 }, ratingKey: ratingKey.map(seat.marked(id:)))
+        case .watchState(let ratingKeys): .watchState(ratingKeys: ratingKeys.map(seat.marked(id:)))
+        case .order(.start(let ratingKey)): .order(.start(ratingKey: seat.marked(id: ratingKey)))
+        case .activity, .order: self
         }
     }
 
@@ -232,10 +252,10 @@ package enum ServerEventStream {
     }
 }
 
-/// One live connection to the server's event stream, shared by every screen that listens. The first listener opens it, the last
-/// one to leave closes it, and it reconnects after a drop. While the app is away the stream is closed, since the system cuts it
-/// anyway, and it opens again at once when the app comes back. A server that refuses the stream is not asked again until the app
-/// comes back or talks to another one, and the screens fall back on the refreshes they always had.
+/// One live connection to each of the viewer's servers, shared by every screen that listens. The first listener opens them, the last
+/// one to leave closes them, and one that drops is opened again. While the app is away they are closed, since the system cuts them
+/// anyway, and they open again at once when the app comes back. A server that refuses is not asked again until the app comes back or
+/// its servers change, and the screens fall back on the refreshes they always had.
 @MainActor
 package final class ServerEventHub {
     package static let shared = ServerEventHub()
@@ -248,9 +268,9 @@ package final class ServerEventHub {
     }
 
     private var listeners: [UUID: Listener] = [:]
-    private var connection: Task<Void, Never>?
+    private var lines: [ServerSeat: Task<Void, Never>] = [:]
     private var connectedAPI: APIClient?
-    private var refusedAPI: ObjectIdentifier?
+    private var refusals: (api: ObjectIdentifier, seats: Set<ServerSeat>)?
     private var isSuspended = false
     private var resyncHandlers: [UUID: @MainActor () -> Void] = [:]
 
@@ -284,25 +304,36 @@ package final class ServerEventHub {
         resyncHandlers[id] = nil
     }
 
-    /// Whether the stream is open, or being opened again after a drop.
-    package var isConnected: Bool { connection != nil }
+    /// Whether any stream is open, or being opened again after a drop.
+    package var isConnected: Bool { !lines.isEmpty }
 
     /// The app left the foreground: the stream is closed and stays closed, listeners and all, until `resume`.
     package func suspend() {
         isSuspended = true
-        connection?.cancel()
-        connection = nil
+        close()
     }
 
     /// The app is back: the stream opens again at once, without waiting out a backoff, and a server that refused it is asked
     /// again, since the refusal may have come from a token or a route the app no longer uses.
     package func resume() {
         isSuspended = false
-        refusedAPI = nil
+        refusals = nil
         guard let api = connectedAPI, !listeners.isEmpty else { return }
-        connection?.cancel()
-        connection = nil
+        close()
         open(api, resyncs: false)
+    }
+
+    /// A server joined or left: every one that is the viewer's now is listened to, and no other.
+    func serversChanged() {
+        guard let api = connectedAPI, !lines.isEmpty, !isSuspended else { return }
+        refusals = nil
+        close()
+        open(api, resyncs: true)
+    }
+
+    private func close() {
+        lines.values.forEach { $0.cancel() }
+        lines = [:]
     }
 
     private func add(api: APIClient, _ listener: Listener) -> ServerEventListening {
@@ -315,12 +346,12 @@ package final class ServerEventHub {
     func remove(_ id: UUID) {
         listeners.removeValue(forKey: id)?.scheduled?.cancel()
         guard listeners.isEmpty else { return }
-        connection?.cancel()
-        connection = nil
+        close()
         connectedAPI = nil
     }
 
     func receive(_ event: ServerEvent) {
+        if case .order(let order) = event { return PlayerOrders.shared.give(order) }
         if event.stateChange != nil, let connectedAPI { APIClient.invalidateCaches(token: connectedAPI.token) }
         for id in Array(listeners.keys) {
             guard var listener = listeners[id], listener.scheduled == nil, listener.matches(event) else { continue }
@@ -340,41 +371,50 @@ package final class ServerEventHub {
         }
     }
 
-    /// A stream already open for another client is replaced, and what it may have missed while it changed hands is read again.
+    /// Streams already open for another client are replaced, and what they may have missed while they changed hands is read again.
     private func connect(_ api: APIClient) {
-        if connectedAPI === api, connection != nil { return }
-        let replaces = connection != nil
-        connection?.cancel()
-        connection = nil
+        if connectedAPI === api, !lines.isEmpty { return }
+        let replaces = !lines.isEmpty
+        close()
         connectedAPI = api
         guard !isSuspended else { return }
         open(api, resyncs: replaces)
     }
 
-    /// Opens the stream and keeps it open. Every opening after the first follows a drop, so it tells the resync handlers; the
-    /// first one does too when `resyncs`.
     private func open(_ api: APIClient, resyncs: Bool) {
-        guard refusedAPI != ObjectIdentifier(api) else { return }
-        connection = Task { [weak self] in
+        let fleet = ServerFleet.current
+        for seat in [.first] + (fleet?.members.map(\.seat) ?? []) where refusals?.api != ObjectIdentifier(api) || refusals?.seats.contains(seat) != true {
+            lines[seat] = line(api, resyncs: resyncs, seat) { connected, deliver in
+                guard let fleet, seat != .first || fleet.first != nil else { return await ServerEventStream.listen(api: api, connected: connected, deliver: deliver) }
+                return await fleet.listen(to: seat, connected: connected, deliver: deliver)
+            }
+        }
+    }
+
+    /// Opens the stream of the server in `seat` and keeps it open. Every opening after the first follows a drop, so it tells the
+    /// resync handlers; the first one does too when `resyncs`.
+    private func line(
+        _ api: APIClient, resyncs: Bool, _ seat: ServerSeat,
+        listen: @escaping @Sendable (_ connected: @escaping @Sendable () async -> Void, _ deliver: @escaping @Sendable (ServerEvent) async -> Void) async -> ServerEventStream.Outcome
+    ) -> Task<Void, Never> {
+        Task { [weak self] in
             var failures = 0
             var followsADrop = resyncs
             while !Task.isCancelled {
                 let reconnecting = followsADrop
-                let outcome = await ServerEventStream.listen(
-                    api: api,
-                    connected: { [weak self] in
+                let outcome = await listen(
+                    { [weak self] in
                         guard reconnecting else { return }
                         await self?.resynced()
                     },
-                    deliver: { [weak self] event in
+                    { [weak self] event in
                         await self?.receive(event)
                     }
                 )
                 guard !Task.isCancelled else { return }
                 switch outcome {
                 case .refused:
-                    self?.refusedAPI = ObjectIdentifier(api)
-                    self?.connection = nil
+                    self?.refused(by: seat, api)
                     return
                 case .dropped(let lasted):
                     followsADrop = true
@@ -383,6 +423,12 @@ package final class ServerEventHub {
                 try? await Task.sleep(for: ServerEventStream.backoff(after: failures))
             }
         }
+    }
+
+    private func refused(by seat: ServerSeat, _ api: APIClient) {
+        let known = refusals?.api == ObjectIdentifier(api) ? refusals?.seats ?? [] : []
+        refusals = (ObjectIdentifier(api), known.union([seat]))
+        lines[seat] = nil
     }
 
     private func resynced() {

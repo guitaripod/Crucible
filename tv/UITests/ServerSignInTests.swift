@@ -136,7 +136,7 @@ final class ServerSignInTests: TVTestCase {
         TVTest.settle(5)
     }
 
-    func testJellyfinAloneOpensTheAppAndPlays() throws {
+    func testJellyfinAloneOpensTheAppAndPlays() async throws {
         let server = try jellyfin()
         let app = TVTest.launch(extraEnvironment: ["CRUCIBLE_MOCK": "", "CRUCIBLE_PLEXTV": mock, "CRUCIBLE_FRESH": "1"])
         XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "onboarding.signIn", timeout: 30))
@@ -148,6 +148,20 @@ final class ServerSignInTests: TVTestCase {
         TVTest.remote.press(.playPause)
         TVTest.settle(10)
         TVTest.capture("08-playing", in: self)
+
+        let other = try await AnotherDevice(signingInTo: server.address, password: server.password, controls: "Apple TV")
+        let isPlaying = try await other.waits { $0 != nil }
+        XCTAssertTrue(isPlaying, "the server never heard that the player plays")
+        try await other.stop()
+        let hasStopped = try await other.waits { $0 == nil }
+        XCTAssertTrue(hasStopped, "the player went on after another device stopped it")
+        let film = try await other.film()
+        try await other.play(film)
+        let plays = try await other.waits { [name = film.Name] in $0 == name }
+        XCTAssertTrue(plays, "a film sent from another device never played")
+        TVTest.settle(4)
+        TVTest.capture("09-sent-from-another-device", in: self)
+        try await other.stop()
     }
 
     func testAJellyfinServerStandsBesideThePlexServer() throws {

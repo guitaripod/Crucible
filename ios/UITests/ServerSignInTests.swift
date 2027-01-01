@@ -50,7 +50,7 @@ final class ServerSignInTests: XCTestCase {
         IOSTest.capture(name, in: self)
     }
 
-    func testJellyfinAloneOpensTheAppAndPlays() {
+    func testJellyfinAloneOpensTheAppAndPlays() async throws {
         let app = IOSTest.launch(extraEnvironment: ["CRUCIBLE_PHONE_MOCK": "", "CRUCIBLE_PRO": "lifetime"])
         signIn(app)
         assertHome(app, "05-home-of-jellyfin-alone")
@@ -59,6 +59,21 @@ final class ServerSignInTests: XCTestCase {
         PhonePlayer.primary(app).tap()
         IOSTest.settle(8)
         IOSTest.capture("07-playing", in: self)
+
+        let other = try await AnotherDevice(signingInTo: address, password: password, controls: UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone")
+        let isPlaying = try await other.waits { $0 != nil }
+        XCTAssertTrue(isPlaying, "the server never heard that the player plays")
+        try await other.stop()
+        let hasStopped = try await other.waits { $0 == nil }
+        XCTAssertTrue(hasStopped, "the player went on after another device stopped it")
+        XCTAssertTrue(PhonePlayer.primary(app).waitForExistence(timeout: 20), "the player stayed over the page")
+        let film = try await other.film()
+        try await other.play(film)
+        let plays = try await other.waits { [name = film.Name] in $0 == name }
+        XCTAssertTrue(plays, "a film sent from another device never played")
+        IOSTest.settle(4)
+        IOSTest.capture("08-sent-from-another-device", in: self)
+        try await other.stop()
     }
 
     func testAJellyfinServerStandsBesideThePlexServer() {

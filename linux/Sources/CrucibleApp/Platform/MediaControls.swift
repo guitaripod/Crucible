@@ -1,4 +1,5 @@
 import CLinuxServices
+import CrucibleCore
 import Foundation
 import Kiln
 
@@ -10,6 +11,20 @@ final class MediaControls {
         case playPause, play, pause, stop, next, previous, raise, quit
         case seek(by: Double)
         case setPosition(Double)
+
+        /// What another of the viewer's devices orders, as the desktop would.
+        init?(_ order: PlayerOrder) {
+            switch order {
+            case .start: return nil
+            case .play: self = .play
+            case .pause: self = .pause
+            case .togglePause: self = .playPause
+            case .stop: self = .stop
+            case .next: self = .next
+            case .previous: self = .previous
+            case .seek(let position): self = .setPosition(position)
+            }
+        }
     }
 
     var onCommand: ((Command) -> Void)?

@@ -143,6 +143,8 @@ extension PlayerScreen {
         player = nil
         controls?.close()
         controls = nil
+        orders.map(PlayerOrders.shared.release)
+        orders = nil
         sessionWatch?.close()
         sessionWatch = nil
         ScreenAwake.hold(false, in: window)

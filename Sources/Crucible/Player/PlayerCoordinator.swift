@@ -391,7 +391,7 @@ final class PlayerCoordinator: NSObject {
             pendingUpNext = pendingUpNext?.withoutAutoplay()
             heldUpNext = heldUpNext?.withoutAutoplay()
             moreButton?.refreshMenu()
-        case .finishedElsewhere:
+        case .finishedElsewhere, .stoppedElsewhere:
             close()
         case .tracksChanged:
             moreButton?.refreshMenu()
