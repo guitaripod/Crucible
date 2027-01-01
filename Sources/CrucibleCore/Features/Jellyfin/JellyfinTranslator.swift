@@ -24,6 +24,9 @@ package actor JellyfinTranslator {
     private var fileOfPart: [Int: (item: String, source: String)] = [:]
     /// The matches last offered for a title, by what they are called.
     var offered: [String: JellyfinMatch] = [:]
+    /// The channels whose guide is about to be asked for, by day, and who asks.
+    var guideChannels: [String: Set<String>] = [:]
+    var guideGatherings: [String: Task<[String: [JellyfinAiring]], any Error>] = [:]
 
     package init(server: JellyfinServer) {
         self.server = server
@@ -40,6 +43,8 @@ package actor JellyfinTranslator {
         case "status": return try await status(parts, question)
         case "photo": return picture(question)
         case "video": return try await video(parts, question)
+        case "livetv", Self.guide: return try await television(parts, question)
+        case "media": return try await recordings(parts, question)
         case "quickConnect" where question.method == "POST":
             _ = try await server.send("POST", "/QuickConnect/Authorize", ["code": question.query["code"] ?? "", "userId": server.userID])
             return .done
@@ -633,6 +638,9 @@ package actor JellyfinTranslator {
             return .container(["size": 1, "generalDecisionCode": 1001, "generalDecisionText": "Direct play not available; Conversion OK.", "transcodeDecisionCode": 1001])
         case "ping":
             try await server.send("POST", "/Sessions/Playing/Ping", ["playSessionId": question.query["session"] ?? ""])
+            return .done
+        case "stop" where Self.isLiveStream(question.query["session"] ?? ""):
+            try await leave(liveStream: question.query["session"] ?? "")
             return .done
         case "stop":
             try await server.send("DELETE", "/Videos/ActiveEncodings", ["deviceId": server.deviceID, "playSessionId": question.query["session"] ?? ""])

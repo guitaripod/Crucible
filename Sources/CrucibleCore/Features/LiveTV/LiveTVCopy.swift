@@ -163,7 +163,22 @@ package enum LiveTVCopy {
     package static let noRecordingsText = String(localized: "Record an airing from the guide and it shows up here.", comment: "Message shown when no recordings are scheduled")
     package static let recordingScheduled = String(localized: "Recording scheduled", comment: "Confirmation after a recording was scheduled")
     package static let recordingFailed = String(localized: "Couldn’t schedule the recording.", comment: "Error when a recording could not be scheduled")
-    package static let recordingNeedsPass = String(localized: "Recording needs Plex Pass on the server owner’s account.", comment: "Error when the Plex server refused to record")
+    package static var recordingNeedsPass: String {
+        ServerKind.ofFirst == .plex
+            ? String(localized: "Recording needs Plex Pass on the server owner’s account.", comment: "Error when the Plex server refused to record")
+            : String(localized: "The owner of this server has not let your account record.", comment: "Error when a Jellyfin or Emby server does not let this account record")
+    }
+
+    /// What to know before recording on the first server: what Plex asks for it, and who does the work elsewhere.
+    package static var recordingsNote: String {
+        ServerKind.ofFirst == .plex
+            ? recordingNeedsPass
+            : String(localized: "Your server does the recording, with Crucible open or closed.", comment: "Under the title of the Recordings screen of a Jellyfin or Emby server")
+    }
+
+    static let newEpisodesOnly = String(localized: "New Episodes Only", comment: "Setting of a recording rule: leave out repeats")
+    static let onAnyChannel = String(localized: "On Any Channel", comment: "Setting of a recording rule: record the show wherever it airs")
+    static let atAnyTime = String(localized: "At Any Time", comment: "Setting of a recording rule: record the show whenever it airs")
     package static let recordingOptions = String(localized: "Recording Options", comment: "Title of the sheet with a recording's settings")
     package static let failedStatus = String(localized: "Failed", comment: "Status of a recording that failed")
 

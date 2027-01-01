@@ -202,12 +202,15 @@ package enum LivePlayback {
             throw Failure.tunerBusy
         }
         guard let metadata = body.MediaContainer.Metadata?.first else { throw Failure.tunerRefused }
-        let session = metadata.Media?.first?.uuid
-        guard let key = metadata.key ?? session.map({ "/livetv/sessions/\($0)" }) else { throw Failure.tunerRefused }
-        let transcodeSession = UUID().uuidString
-        guard let url = transcodeURL(from: await api.addresses, path: key, session: transcodeSession) else { throw APIError.invalidURL }
-        MidgarLog.notice("Tuned channel \(channel) on DVR \(dvrKey)", category: .liveTV)
-        return LivePlaybackPlan(url: url, headers: ServerAddressBook.headers(for: url, token: api.token), format: .hls, transcodeSession: transcodeSession)
+        let media = metadata.Media?.first
+        let seat = ServerSeat.of(dvrKey)
+        guard let key = metadata.key ?? media?.uuid.map({ seat.marked(path: "/livetv/sessions/\($0)") }) else { throw Failure.tunerRefused }
+        let session = seat.marked(id: metadata.session ?? UUID().uuidString)
+        let book = await api.addresses
+        let broadcast = media?.Part?.first?.key.flatMap { book.file($0) }
+        guard let url = broadcast ?? transcodeURL(from: book, path: key, session: session) else { throw APIError.invalidURL }
+        MidgarLog.notice("Tuned channel \(channel) on DVR \(dvrKey)\(broadcast == nil ? "" : ", played as it comes")", category: .liveTV)
+        return LivePlaybackPlan(url: url, headers: ServerAddressBook.headers(for: url, token: api.token), format: broadcast == nil ? .hls : .transportStream, transcodeSession: session)
     }
 
     /// The server's universal transcoder on a live session, copying the picture and sound when the player takes them.
@@ -226,10 +229,16 @@ package enum LivePlayback {
     struct TuneBody: Decodable, Sendable {
         struct Item: Decodable, Sendable {
             struct MediaEntry: Decodable, Sendable {
+                struct PartEntry: Decodable, Sendable { let key: String? }
+
                 let uuid: String?
+                /// The broadcast itself, from a server that hands it on.
+                let Part: [PartEntry]?
             }
 
             let key: String?
+            /// What the server calls this viewing, where it names it itself.
+            let session: String?
             let Media: [MediaEntry]?
         }
 

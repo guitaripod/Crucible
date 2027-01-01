@@ -2,8 +2,10 @@ import Foundation
 
 /// Writes a server's seat into an answer of its own, so that every id, number and path in it leads back to that server.
 enum SeatMarking {
-    private static let titles: Set<String> = ["ratingKey", "parentRatingKey", "grandparentRatingKey"]
-    private static let numbers: Set<String> = ["id", "key", "librarySectionID", "playlistItemID"]
+    private static let titles: Set<String> = ["ratingKey", "parentRatingKey", "grandparentRatingKey", "epgIdentifier", "mediaSubscriptionID"]
+    private static let numbers: Set<String> = ["id", "key", "librarySectionID", "playlistItemID", "targetLibrarySectionID"]
+    /// What the app asks the server about again by its `id` or `key`, whatever that looks like.
+    private static let named: Set<String> = ["Session", "MediaGrabOperation", "MediaSubscription"]
     private static let paths: Set<String> = [
         "key", "parentKey", "grandparentKey", "historyKey", "hubKey", "librarySectionKey", "primaryExtraKey", "url", "composite", "banner",
         "thumb", "parentThumb", "grandparentThumb", "art", "parentArt", "grandparentArt", "theme", "parentTheme", "grandparentTheme",
@@ -38,7 +40,7 @@ enum SeatMarking {
             if name == "tagKey" { return PersonProfileStore.isServersOwn(text) ? seat.marked(id: text) : nil }
             if name == "guid" { return WatchlistService.ownKey(fromGuid: text).map { text.dropLast($0.count) + seat.marked(id: $0) } }
             if numbers.contains(name), let number = Int(text) { return String(seat.marked(number: number)) }
-            return name == "id" && parent == "Session" ? seat.marked(id: text) : nil
+            return (name == "id" || name == "key") && named.contains(parent) ? seat.marked(id: text) : nil
         }
         return numbers.contains(name) ? (value as? Int).map(seat.marked(number:)) : nil
     }

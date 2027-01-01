@@ -16,6 +16,9 @@ enum ServerGathering: Equatable {
         switch endpoint {
         case .sections: self = .libraries
         case .playlists, .serverSessions: self = .lists("Metadata")
+        case .dvrs: self = .lists("Dvr")
+        case .scheduledRecordings: self = .lists("MediaGrabOperation")
+        case .recordingRules: self = .lists("MediaSubscription")
         case .onDeck: self = .dated(by: "lastViewedAt", start: 0, size: .max)
         case .recentlyAdded(let start, let size): self = .dated(by: "addedAt", start: start, size: size)
         case .history(let start, let size, let sort): self = .dated(by: Self.played, start: start, size: size, isOldestFirst: sort?.hasSuffix(":asc") == true)

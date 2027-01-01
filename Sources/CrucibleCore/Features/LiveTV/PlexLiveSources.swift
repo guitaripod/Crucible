@@ -107,7 +107,7 @@ package struct PlexFreeChannelSource: LiveChannelSource {
         let token = plexTVToken
         return await PlexGridCache.shared.programs(for: channels.filter { $0.guideKey != nil }, in: window, cachePrefix: "plex") { channel, date in
             let body: PlexLiveContainer<PlexLiveGridBody> = try await APIClient.plexTVRequest(.liveTVGrid(channelGridKey: channel.guideKey ?? "", date: date), token: token)
-            return (body.MediaContainer.Metadata ?? []).flatMap { $0.programs(channelID: channel.id, imageBase: PlexTVHost.liveTV) }
+            return (body.MediaContainer.Metadata ?? []).flatMap { $0.programs(channelID: channel.id, picture: { PlexLiveLenient.url($0, base: PlexTVHost.liveTV) }) }
         }
     }
 
@@ -145,13 +145,13 @@ package struct PlexDVRSource: LiveChannelSource {
 
     package func channels() async throws -> [LiveChannel] {
         let body: PlexLiveContainer<PlexLiveChannelsBody> = try await api.request(.dvrChannels(provider: dvr.epgIdentifier))
-        let base = await api.baseURL
+        let book = await api.addresses
         let enabled = dvr.enabledChannels
         return (body.MediaContainer.Channel ?? []).compactMap { channel in
             guard let identifier = channel.id, let title = channel.title else { return nil }
             if let enabled, !enabled.contains(identifier) { return nil }
             return LiveChannel(id: "dvr.\(dvr.key).\(identifier)", source: id, number: channel.vcn, title: title,
-                               logo: channel.thumb.flatMap { PlexLiveLenient.url($0, base: base) }, groups: [], isHD: channel.isHd,
+                               logo: channel.thumb.flatMap(book.guidePicture), groups: [], isHD: channel.isHd,
                                guideKey: channel.gridKey ?? identifier, stream: .plexDVR(dvrKey: dvr.key, channel: identifier),
                                summary: channel.callSign)
         }
@@ -161,10 +161,11 @@ package struct PlexDVRSource: LiveChannelSource {
     package func programs(for channels: [LiveChannel], in window: DateInterval) async throws -> [String: [LiveProgram]] {
         let api = api
         let provider = dvr.epgIdentifier
-        let base = await api.baseURL
+        let book = await api.addresses
+        let seat = ServerSeat.of(dvr.key)
         return await PlexGridCache.shared.programs(for: channels.filter { $0.guideKey != nil }, in: window, cachePrefix: id.description) { channel, date in
             let body: PlexLiveContainer<PlexLiveGridBody> = try await api.request(.dvrGrid(provider: provider, channelGridKey: channel.guideKey ?? "", date: date))
-            return (body.MediaContainer.Metadata ?? []).flatMap { $0.programs(channelID: channel.id, imageBase: base) }
+            return (body.MediaContainer.Metadata ?? []).flatMap { $0.programs(channelID: channel.id, seat: seat, picture: book.guidePicture) }
         }
     }
 }

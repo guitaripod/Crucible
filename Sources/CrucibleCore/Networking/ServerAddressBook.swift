@@ -45,6 +45,13 @@ package struct ServerAddressBook: Sendable, Hashable {
         }
     }
 
+    /// A picture a guide names, by an address on the web or by a path on the server that keeps the guide.
+    func guidePicture(_ name: String) -> URL? {
+        if name.hasPrefix("http://") || name.hasPrefix("https://") { return URL(string: name) }
+        guard let (book, path) = entry(name) else { return nil }
+        return book.kind == .plex ? URL(string: book.root + (path.hasPrefix("/") ? path : "/" + path)) : book.picture(path, width: 480, height: 270)
+    }
+
     private func plexPicture(_ path: String, _ width: Int, _ height: Int, keepsClear: Bool, carriesToken: Bool) -> URL? {
         guard var components = URLComponents(string: root + "/photo/:/transcode") else { return nil }
         components.queryItems = [

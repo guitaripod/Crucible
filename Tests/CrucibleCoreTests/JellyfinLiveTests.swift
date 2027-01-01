@@ -134,6 +134,62 @@ struct JellyfinLiveTests {
         if case .dropped(let lasted) = outcome { #expect(lasted < .seconds(10)) }
     }
 
+    /// Needs a tuner and a guide on the server; without them there is nothing to ask.
+    @Test func televisionIsListedWatchedAndRecorded() async throws {
+        defer { ServerFleet.install(nil) }
+        guard let dvr = try await PlexDVR.list(api: api).first else { return }
+        #expect(ServerSeat.of(dvr.key) == second)
+        let source = PlexDVRSource(api: api, dvr: dvr, machineIdentifier: member.id, serverName: "Live")
+        let channels = try await source.channels()
+        let channel = try #require(channels.first)
+        #expect(!channel.title.isEmpty && channel.number != nil)
+        let logo = try await status(channel.logo)
+        #expect(logo.0 == 200 && logo.1.hasPrefix("image/"))
+
+        let now = Date()
+        let guide = try await source.programs(for: channels, in: DateInterval(start: now, duration: 6 * 3600))
+        #expect(Set(guide.keys) == Set(channels.map(\.id)))
+        let airings = try #require(guide[channel.id])
+        #expect(airings.contains { $0.start <= now && $0.end > now } && airings.count > 2)
+
+        let plan = try await LivePlayback.plan(for: channel, token: "none", api: api)
+        #expect(ServerSeat.of(plan.transcodeSession ?? "") == second)
+        if plan.format == .transportStream {
+            let (bytes, response) = try await HTTPSession.current.bytes(for: URLRequest(url: plan.url))
+            #expect((response as? HTTPURLResponse)?.statusCode == 200)
+            var first: [UInt8] = []
+            for try await byte in bytes { first.append(byte); if first.count == 3 * 188 { break } }
+            #expect((0..<188).contains { first[$0] == 0x47 && first[$0 + 188] == 0x47 })
+        }
+        let book = await api.addresses
+        let converted = try #require(LivePlayback.transcodeURL(from: book, path: "/2~/livetv/sessions/" + plan.url.livePlace, session: "2~conversion"))
+        let playlist = try await status(converted)
+        #expect(playlist.0 == 200 && playlist.1.contains("mpegurl"))
+        await LivePlayback.stop(plan, api: api)
+
+        let next = try #require(airings.first { $0.start > now.addingTimeInterval(600) && $0.record != nil })
+        let hint = try #require(next.record)
+        let options = try await LiveRecordings.options(for: hint, api: api)
+        #expect(options.contains { !$0.isSeries })
+        let once = try #require(options.first { !$0.isSeries })
+        try await LiveRecordings.record(once, api: api)
+        let scheduled = try await LiveRecordings.scheduled(api: api)
+        let recording = try #require(scheduled.first { $0.title == next.title && $0.start == next.start })
+        #expect(recording.status == .scheduled && recording.channel == channel.title)
+        try await LiveRecordings.cancel(recording, api: api)
+        let left = try await LiveRecordings.scheduled(api: api)
+        #expect(!left.contains { $0.id == recording.id })
+
+        let series = try #require(options.first { $0.isSeries })
+        try await LiveRecordings.record(series, values: ["RecordNewOnly": "true"], api: api)
+        let rules = try await LiveRecordings.rules(api: api)
+        let rule = try #require(rules.first { $0.title == next.title })
+        #expect(rule.isSeries && rule.settings.first { $0.id == "RecordNewOnly" }?.value == "true")
+        try await LiveRecordings.deleteRule(rule.id, api: api)
+        let rest = try await LiveRecordings.rules(api: api)
+        #expect(rest.isEmpty)
+    }
+
     @Test func homeAndSearchComeBackInTime() async throws {
         defer { ServerFleet.install(nil) }
         let clock = ContinuousClock()
@@ -282,5 +338,13 @@ struct JellyfinFirstLiveTests {
         let again = try await AppLaunchSession.run(connection: moved) { _ in }.get()
         #expect(again.connection.serverURI == connection.serverURI && again.connection.kind == .jellyfin)
         #expect(ServerBootstrap.connection()?.serverURI == connection.serverURI)
+    }
+}
+
+private extension URL {
+    /// The channel, the source and the stream a broadcast's address names.
+    var livePlace: String {
+        let query = URLComponents(url: self, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        return [pathComponents.dropLast().last, query.first { $0.name == "mediaSourceId" }?.value, query.first { $0.name == "liveStreamId" }?.value].compactMap { $0 }.joined(separator: "/")
     }
 }

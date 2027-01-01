@@ -125,11 +125,13 @@ package enum JellyfinFiles {
     }
 
     /// The file of a part (`/library/parts/<title>/<version>/<name>.<container>`) or the subtitle beside it
-    /// (`/library/streams/<title>/<version>/<track>`) as it lies on the server.
+    /// (`/library/streams/<title>/<version>/<track>`) as it lies on the server, or a broadcast as it comes in
+    /// (`/livetv/files/<channel>/<source>/<stream>`).
     static func file(_ key: String) -> String? {
         let parts = key.split(separator: "?").first.map { $0.split(separator: "/").map(String.init) } ?? []
-        guard parts.count == 5, parts[0] == "library" else { return nil }
+        guard parts.count == 5, parts[0] == "library" || parts[0] == "livetv" else { return nil }
         switch parts[1] {
+        case "files": return "/Videos/\(parts[2])/stream.ts?static=true&mediaSourceId=\(parts[3])&liveStreamId=\(parts[4])"
         case "parts": return "/Videos/\(parts[2])/stream.\(parts[4].split(separator: ".").last ?? "mkv")?static=true&mediaSourceId=\(parts[3])"
         case "streams": return "/Videos/\(parts[2])/\(parts[3])/Subtitles/\(parts[4])/Stream.srt?copyTimestamps=true"
         default: return nil
@@ -138,11 +140,17 @@ package enum JellyfinFiles {
 
     /// The converted stream of a title. Its playlist runs the title's whole length whatever the start.
     static func stream(_ order: StreamOrder) -> String {
-        let id = order.path.split(separator: "/").last.map(String.init) ?? ""
+        let parts = order.path.split(separator: "/").map(String.init)
+        let isLive = parts.count == 5 && parts[0] == "livetv"
+        let id = (isLive ? parts[2] : parts.last) ?? ""
         var fields = [
-            "mediaSourceId": id, "deviceId": order.device.identifier, "playSessionId": order.session, "videoCodec": "h264,hevc", "audioCodec": "aac,ac3,eac3",
+            "mediaSourceId": isLive ? parts[3] : id, "deviceId": order.device.identifier, "playSessionId": order.session, "videoCodec": "h264,hevc", "audioCodec": "aac,ac3,eac3",
             "segmentContainer": "mp4", "minSegments": "1", "breakOnNonKeyFrames": "true", "transcodingMaxAudioChannels": "6",
         ]
+        if isLive {
+            fields["liveStreamId"] = parts[4]
+            fields["deInterlace"] = "true"
+        }
         if let kilobits = order.maxBitrate { fields["videoBitRate"] = String(kilobits * 1000) }
         fields["audioStreamIndex"] = order.audioStream.flatMap(JellyfinNumber.trackIndex).map(String.init)
         if let subtitle = order.subtitleStream.flatMap(JellyfinNumber.trackIndex) {

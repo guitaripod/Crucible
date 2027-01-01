@@ -167,13 +167,14 @@ struct PlexLiveAiring: Decodable, Sendable {
 
     /// The airings of this title as the guide shows them on `channelID`, one per `Media` entry (a film shown twice in a day
     /// is one title with two): the show's name as the title and the episode's own name beside it unless Plex marks it
-    /// generic ("Episode 1"). `imageBase` makes relative artwork paths absolute.
-    func programs(channelID: String, imageBase: URL?) -> [LiveProgram] {
+    /// generic ("Episode 1"). `picture` finds its artwork, and `seat` is
+    /// the server that would record it.
+    func programs(channelID: String, seat: ServerSeat = .first, picture find: (String) -> URL?) -> [LiveProgram] {
         let isEpisode = type == "episode"
         guard let showTitle = isEpisode ? (grandparentTitle ?? title) : title, !showTitle.isEmpty else { return [] }
         let episodeTitle = isEpisode && !hasGenericTitle && title != showTitle ? title : nil
         let picture = Image?.first { $0.type == "snapshot" || $0.type == "coverArt" }?.url ?? art ?? thumb ?? grandparentArt ?? grandparentThumb
-        let image = picture.flatMap { PlexLiveLenient.url($0, base: imageBase) }
+        let image = picture.flatMap(find)
         return (Media ?? []).compactMap { media in
             guard let begins = media.beginsAt, let ends = media.endsAt, ends > begins else { return nil }
             return LiveProgram(id: "\(channelID)@\(begins)", channelID: channelID, title: showTitle, episodeTitle: episodeTitle, summary: summary,
@@ -182,13 +183,13 @@ struct PlexLiveAiring: Decodable, Sendable {
                                episode: isEpisode && !hasGenericTitle ? index : nil,
                                genres: Genre?.compactMap(\.tag) ?? [], contentRating: contentRating,
                                isNew: false, isLive: media.onAir, isPremiere: media.premiere,
-                               record: guid.map { LiveRecordHint(guid: $0, isEpisode: isEpisode) })
+                               record: guid.map { LiveRecordHint(guid: seat.marked(id: $0), isEpisode: isEpisode) })
         }
     }
 
     /// The first airing, for a recording's details.
-    func program(channelID: String, imageBase: URL?) -> LiveProgram? {
-        programs(channelID: channelID, imageBase: imageBase).first
+    func program(channelID: String, picture: (String) -> URL?) -> LiveProgram? {
+        programs(channelID: channelID, picture: picture).first
     }
 }
 

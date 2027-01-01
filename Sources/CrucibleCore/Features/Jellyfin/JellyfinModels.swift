@@ -84,6 +84,7 @@ struct JellyfinMediaSource: Decodable, Sendable {
     let bitrate: Int?
     let runTimeTicks: Int64?
     let mediaStreams: [JellyfinStream]?
+    var liveStreamId: String?
     let defaultAudioStreamIndex: Int?
     let defaultSubtitleStreamIndex: Int?
 }
@@ -110,6 +111,7 @@ struct JellyfinStream: Decodable, Sendable {
     let isForced: Bool?
     let isExternal: Bool?
     let isTextSubtitleStream: Bool?
+    var isInterlaced: Bool?
 }
 
 struct JellyfinChapter: Decodable, Sendable {

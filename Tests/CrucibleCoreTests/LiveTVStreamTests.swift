@@ -215,7 +215,7 @@ struct PlexLiveTVTests {
         #expect(channels[1].Media?.first?.drm == true)
         let airings = try JSONDecoder().decode(PlexLiveContainer<PlexLiveGridBody>.self, from: Data(Self.gridJSON.utf8)).MediaContainer.Metadata ?? []
         let base = URL(string: "https://epg.provider.plex.tv")
-        let programs = airings.flatMap { $0.programs(channelID: "plex.c1", imageBase: base) }
+        let programs = airings.flatMap { $0.programs(channelID: "plex.c1", picture: { PlexLiveLenient.url($0, base: base) }) }
         #expect(programs.count == 4)
         #expect(programs.filter { $0.title == "Twice" }.map(\.start) == [Date(timeIntervalSince1970: 1795309010), Date(timeIntervalSince1970: 1795330000)])
         #expect(Set(programs.map(\.id)).count == 4)
@@ -307,7 +307,7 @@ struct PlexLiveTVTests {
          "Media":[{"beginsAt":1466060400,"endsAt":"1466062200","channelIdentifier":"004","channelVcn":"4.1","channelTitle":"ABC"}]}}]}}
         """
         let body = try JSONDecoder().decode(PlexLiveContainer<LiveRecordings.ScheduledBody>.self, from: Data(json.utf8))
-        let recording = try #require(body.MediaContainer.MediaGrabOperation?.first?.recording(base: URL(string: "http://server:32400")!))
+        let recording = try #require(body.MediaContainer.MediaGrabOperation?.first?.recording(picture: { PlexLiveLenient.url($0, base: URL(string: "http://server:32400")!) }))
         #expect(recording.status == .scheduled)
         #expect(recording.title == "Fresh Off the Boat")
         #expect(recording.episodeTitle == "Miracle on Dead Street")

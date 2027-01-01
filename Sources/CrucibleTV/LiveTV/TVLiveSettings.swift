@@ -225,7 +225,7 @@ final class TVLivePlaylistsViewController: TVSettingsScaffold {
 /// cancels a recording or deletes a rule.
 final class TVLiveRecordingsViewController: TVSettingsScaffold {
     private let api: APIClient
-    private let heading = TVSettingsHeading(title: LiveTVCopy.recordings, body: LiveTVCopy.recordingNeedsPass)
+    private let heading = TVSettingsHeading(title: LiveTVCopy.recordings, body: LiveTVCopy.recordingsNote)
     private var scheduled: [ScheduledRecording] = []
     private var rules: [RecordingRule] = []
     private lazy var loadSlot = makeTaskSlot()

@@ -17,7 +17,7 @@ final class LiveRecordingsScreen: SettingsScaffold {
     init(api: APIClient) {
         self.api = api
         super.init(title: LiveTVCopy.recordings)
-        installContext(ContextPanel(content: .init(symbol: "record.circle", title: LiveTVCopy.recordings, body: LiveTVCopy.recordingNeedsPass)))
+        installContext(ContextPanel(content: .init(symbol: "record.circle", title: LiveTVCopy.recordings, body: LiveTVCopy.recordingsNote)))
         observer = NotificationCenter.default.addObserver(forName: .liveRecordingsChanged, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.load() }
         }

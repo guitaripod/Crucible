@@ -246,7 +246,8 @@ package final class LiveTVGuide {
         if let api = context.api, let machine = context.machineIdentifier {
             do {
                 for dvr in try await PlexDVR.list(api: api) {
-                    sources.append(PlexDVRSource(api: api, dvr: dvr, machineIdentifier: machine, serverName: context.serverName ?? LiveTVCopy.yourServer))
+                    let owner = ServerFleet.current?.members.first { $0.seat == ServerSeat.of(dvr.key) }
+                    sources.append(PlexDVRSource(api: api, dvr: dvr, machineIdentifier: owner?.id ?? machine, serverName: owner?.name ?? context.serverName ?? LiveTVCopy.yourServer))
                 }
             } catch {
                 MidgarLog.notice("The server lists no DVRs: \(error.localizedDescription)", category: .liveTV)

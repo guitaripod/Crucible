@@ -87,8 +87,8 @@ package struct RecordingRule: Sendable, Hashable, Identifiable {
     package var isSeries: Bool { type == 2 }
 }
 
-/// Recording on the viewer's Plex server: what can be recorded, what is scheduled, and the standing rules. Recording needs
-/// Plex Pass on the server owner's account; a server that refuses answers 403 and the caller says why.
+/// Recording on the viewer's servers: what can be recorded, what is scheduled, and the standing rules. A Plex server needs Plex Pass
+/// on its owner's account and a Jellyfin server its owner's leave; one that refuses answers 403 and the caller says why.
 package enum LiveRecordings {
     package static func options(for hint: LiveRecordHint, api: APIClient) async throws -> [RecordingOption] {
         let body: PlexLiveContainer<TemplateBody> = try await api.request(.recordingTemplate(guid: hint.guid))
@@ -128,8 +128,8 @@ package enum LiveRecordings {
 
     package static func scheduled(api: APIClient) async throws -> [ScheduledRecording] {
         let body: PlexLiveContainer<ScheduledBody> = try await api.request(.scheduledRecordings)
-        let base = await api.baseURL
-        return (body.MediaContainer.MediaGrabOperation ?? []).compactMap { $0.recording(base: base) }
+        let book = await api.addresses
+        return (body.MediaContainer.MediaGrabOperation ?? []).compactMap { $0.recording(picture: book.guidePicture) }
             .sorted { ($0.start ?? .distantFuture) < ($1.start ?? .distantFuture) }
     }
 
@@ -255,9 +255,9 @@ package enum LiveRecordings {
                 Metadata = try? container.decodeIfPresent(PlexLiveAiring.self, forKey: .Metadata)
             }
 
-            func recording(base: URL) -> ScheduledRecording? {
+            func recording(picture: (String) -> URL?) -> ScheduledRecording? {
                 guard let airing = Metadata else { return nil }
-                let program = airing.program(channelID: "", imageBase: base)
+                let program = airing.program(channelID: "", picture: picture)
                 let media = airing.Media?.first
                 let identity = id ?? airing.ratingKey ?? UUID().uuidString
                 let state: ScheduledRecording.Status = switch status?.lowercased() {
