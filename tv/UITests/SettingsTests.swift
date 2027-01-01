@@ -315,5 +315,10 @@ final class SettingsTests: TVTestCase {
         TVTest.capture("01-about", in: self)
         YouNavigation.moveFocus(app, to: "about.credit.GRDB.swift")
         TVTest.capture("02-about-credit-focused", in: self)
+        TVTest.remote.press(.select)
+        let license = app.descendants(matching: .any)["detail.synopsis.text"].firstMatch
+        XCTAssertTrue(license.waitForExistence(timeout: 10))
+        XCTAssertTrue(license.label.contains("Gwendal"), "the licence opens in full, with the name it was given by")
+        TVTest.capture("03-about-license", in: self)
     }
 }

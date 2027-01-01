@@ -54,7 +54,7 @@ final class TVAboutViewController: TVSettingsScaffold {
         var rows = [
             TVRowItem(id: "about.version", title: String(localized: "Version"), value: AppInfo.versionText, symbol: "info.circle"),
             TVRowItem(id: "about.build", title: String(localized: "Build", comment: "Build number of the app"), value: AppInfo.buildText, symbol: "hammer"),
-            TVRowItem(id: "about.license", title: String(localized: "License"), value: AppInfo.licenseName, symbol: "doc.text"),
+            TVRowItem(id: "about.license", title: String(localized: "License"), value: AppInfo.licenseName, symbol: "doc.text", accessory: .chevron),
         ]
         if let source = AppInfo.sourceURL {
             rows.append(TVRowItem(
@@ -73,9 +73,22 @@ final class TVAboutViewController: TVSettingsScaffold {
                 title: credit.name,
                 subtitle: (credit.url.host ?? "") + credit.url.path,
                 value: credit.license,
-                symbol: "shippingbox"
+                symbol: "shippingbox",
+                accessory: .chevron
             ))
         }
         return rows
+    }
+
+    override func rowDidSelect(_ id: String) {
+        if id == "about.license" {
+            read(AppInfo.licenseText, called: AppInfo.licenseName)
+        } else if let credit = AppInfo.acknowledgements.first(where: { "about.credit.\($0.name)" == id }) {
+            read(credit.text, called: credit.name)
+        }
+    }
+
+    private func read(_ license: String, called title: String) {
+        present(TVSynopsisViewController(title: title, text: license), animated: TVMotion.animationsEnabled)
     }
 }
