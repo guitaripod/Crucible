@@ -727,6 +727,11 @@ final class TabBarController: UITabBarController {
         return screen.playerController.delegate as? PlayerCoordinator
     }
 
+    /// The live channel on screen in this window, which takes the channel keys.
+    private var presentedLivePlayer: LiveTVPlayerPresenter? {
+        LiveTVPlayerPresenter.live(in: presentedViewController)
+    }
+
     /// The screen on top of the selected tab, when it acts on commands about what it shows.
     private var contentHandler: CommandHandling? {
         currentNavigation?.topViewController as? CommandHandling
@@ -767,7 +772,8 @@ final class TabBarController: UITabBarController {
         case .skip: return !isEditingText && presentedPlayer?.skipTitle != nil
         case .playNext: return !isEditingText && presentedPlayer?.offersNextEpisode == true
         case .rate where presentedPlayer != nil: return !isEditingText && presentedPlayer?.canOpenAfterword == true
-        case .closePlayer: return presentedPlayer != nil || miniPlayer.docked != nil
+        case .channelUp, .channelDown: return presentedLivePlayer != nil
+        case .closePlayer: return presentedPlayer != nil || presentedLivePlayer != nil || miniPlayer.docked != nil
         case .dismiss: return canDismiss
         case .biggerText: return TextSizeControl.canGrow
         case .smallerText: return TextSizeControl.canShrink
@@ -790,7 +796,7 @@ final class TabBarController: UITabBarController {
         case .play, .rate:
             guard !isEditingText else { return false }
             return contentHandler?.canPerform(command) ?? false
-        case .newWindow, .skip, .playNext, .closePlayer, .dismiss, .biggerText, .smallerText, .standardText, .eyeComfort:
+        case .newWindow, .channelUp, .channelDown, .skip, .playNext, .closePlayer, .dismiss, .biggerText, .smallerText, .standardText, .eyeComfort:
             return false
         }
     }
@@ -818,6 +824,9 @@ final class TabBarController: UITabBarController {
         case .skip: presentedPlayer?.performShownSkip()
         case .playNext: presentedPlayer?.playOfferedNextEpisode()
         case .rate where presentedPlayer != nil: presentedPlayer?.toggleAfterword()
+        case .channelUp: presentedLivePlayer?.zap(by: 1)
+        case .channelDown: presentedLivePlayer?.zap(by: -1)
+        case .closePlayer where presentedLivePlayer != nil: presentedLivePlayer?.close()
         case .closePlayer: (presentedPlayer ?? miniPlayer.docked)?.close()
         case .biggerText: TextSizeControl.grow()
         case .smallerText: TextSizeControl.shrink()
@@ -841,7 +850,9 @@ final class TabBarController: UITabBarController {
             sheet.dismiss(animated: true)
             return
         }
-        if presentedPlayer != nil {
+        if let live = presentedLivePlayer {
+            live.close()
+        } else if presentedPlayer != nil {
             presentedPlayer?.close()
         } else if !presented.isModalInPresentation {
             presented.dismiss(animated: true)

@@ -10,6 +10,7 @@ enum AppCommand: String, CaseIterable {
     case refresh, largerPosters, smallerPosters
     case biggerText, smallerText, standardText
     case eyeComfort
+    case channelUp, channelDown
     case play, skip, playNext, closePlayer, toggleWatched, download, rate
     case settings, switchServer
     case newWindow
@@ -35,6 +36,8 @@ enum AppCommand: String, CaseIterable {
         case .biggerText: return String(localized: "Make Text Bigger", comment: "Mac View menu command that steps the app's text size up")
         case .smallerText: return String(localized: "Make Text Smaller", comment: "Mac View menu command that steps the app's text size down")
         case .standardText: return String(localized: "Make Text Normal Size", comment: "Mac View menu command that puts the app's text size back to the default")
+        case .channelUp: return LiveTVCopy.channelUp
+        case .channelDown: return LiveTVCopy.channelDown
         case .play: return String(localized: "Play")
         case .skip: return String(localized: "Skip Intro")
         case .playNext: return String(localized: "Play Next Episode")
@@ -71,6 +74,8 @@ enum AppCommand: String, CaseIterable {
         case .smallerText: return "textformat.size.smaller"
         case .standardText: return "textformat.size"
         case .eyeComfort: return "sunset"
+        case .channelUp: return "chevron.up"
+        case .channelDown: return "chevron.down"
         case .play: return "play.fill"
         case .skip: return "forward.end"
         case .playNext: return "forward.frame"
@@ -107,6 +112,8 @@ enum AppCommand: String, CaseIterable {
         case .smallerText: return ("-", [.command, .alternate])
         case .standardText: return ("0", [.command, .alternate])
         case .eyeComfort: return ("e", [.command, .alternate])
+        case .channelUp: return (UIKeyCommand.inputUpArrow, .command)
+        case .channelDown: return (UIKeyCommand.inputDownArrow, .command)
         case .play: return (" ", [])
         case .skip: return ("s", [])
         case .playNext: return ("n", [])
@@ -124,6 +131,7 @@ enum AppCommand: String, CaseIterable {
         [.largerPosters, .smallerPosters, .biggerText, .smallerText].contains(self)
     }
 
+    /// The channel keys go before the system's own arrow keys, which the player and the focus engine otherwise take.
     @MainActor
     func menuElement() -> UICommand {
         let action = #selector(TabBarController.performCommand(_:))
@@ -139,6 +147,7 @@ enum AppCommand: String, CaseIterable {
             propertyList: rawValue
         )
         command.discoverabilityTitle = title
+        command.wantsPriorityOverSystemBehavior = self == .channelUp || self == .channelDown
         if #available(iOS 26.0, *), !repeats { command.repeatBehavior = .nonRepeatable }
         return command
     }
@@ -227,6 +236,7 @@ enum AppMenu {
     private static var media: UIMenu {
         UIMenu(title: String(localized: "Media"), identifier: mediaIdentifier, children: [
             UIMenu(options: .displayInline, children: [AppCommand.play, .skip, .playNext, .closePlayer].map { $0.menuElement() }),
+            UIMenu(options: .displayInline, children: [AppCommand.channelUp, .channelDown].map { $0.menuElement() }),
             UIMenu(options: .displayInline, children: [AppCommand.toggleWatched, .download, .rate].map { $0.menuElement() }),
         ])
     }

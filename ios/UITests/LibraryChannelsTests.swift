@@ -84,6 +84,27 @@ final class LibraryChannelsTests: XCTestCase {
         XCTAssertFalse(app.alerts.firstMatch.exists, "the title plays without an error")
     }
 
+    /// An iPhone simulator can lose the first key, which connects its keyboard. Escape, which closes a channel like any player, never
+    /// arrives from XCUITest and is checked on a real keyboard.
+    func testTheKeyboardChangesChannel() throws {
+        let app = try launch()
+        openLibraryChannels(app)
+        IOSTest.element(app, "livetv.info").tap()
+        XCTAssertTrue(IOSTest.element(app, "livetv.player").waitForExistence(timeout: 20), "the player opens")
+        let banner = IOSTest.element(app, "livetv.banner")
+        XCTAssertTrue(IOSTest.wait(for: banner, "exists == false", timeout: 20), "the banner goes once the channel plays")
+        for _ in 0..<2 where !banner.exists {
+            app.typeKey(.upArrow, modifierFlags: .command)
+            _ = banner.waitForExistence(timeout: 5)
+        }
+        XCTAssertTrue(banner.exists, "Command and the up arrow go one channel up")
+        let above = banner.label
+        XCTAssertTrue(IOSTest.wait(for: banner, "exists == false", timeout: 20), "the banner goes again")
+        app.typeKey(.downArrow, modifierFlags: .command)
+        XCTAssertTrue(banner.waitForExistence(timeout: 5), "Command and the down arrow go one channel down")
+        XCTAssertNotEqual(banner.label, above, "down is not where up went")
+    }
+
     func testAChannelIsRemovedAndBroughtBack() throws {
         let app = try launch()
         openLibraryChannels(app)

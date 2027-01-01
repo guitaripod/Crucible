@@ -68,6 +68,20 @@ final class LiveTVPlayerPresenter: NSObject, @preconcurrency AVPlayerViewControl
         host.present(playerController, animated: true) { [weak self] in self?.playback.start() }
     }
 
+    /// The player of `controller` when it is a live one, for the keyboard and the menu bar.
+    static func live(in controller: UIViewController?) -> LiveTVPlayerPresenter? {
+        guard let active, controller === active.playerController else { return nil }
+        return active
+    }
+
+    func zap(by offset: Int) {
+        playback.zap(by: offset)
+    }
+
+    func close() {
+        playerController.dismiss(animated: true) { [weak self] in self?.stop() }
+    }
+
     /// Takes the keyboard from whatever holds it before the Channels menu opens. A menu can be searched by typing, so over a first
     /// responder it brings the software keyboard up on every device without a real one.
     private static func releaseKeyboard() {
