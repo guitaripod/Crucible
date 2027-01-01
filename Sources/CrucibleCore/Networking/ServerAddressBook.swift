@@ -76,6 +76,7 @@ package struct ServerAddressBook: Sendable, Hashable {
         var order = order
         order.path = path
         order.session = ServerSeat.bare(order.session)
+        order.file = order.file.map(ServerSeat.bare)
         guard book.kind == .plex else { return URL(string: book.root + JellyfinFiles.stream(order) + "&ApiKey=\(book.token)") }
         return URL(string: book.root + "/video/:/transcode/universal/start.m3u8?" + Self.query(order.fields + book.identity(of: order.device)))
     }
