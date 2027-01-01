@@ -148,11 +148,7 @@ final class DetailTests: TVTestCase {
         TVTest.remote.press(.select)
         XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "detail.action.startOver"))
 
-        TVTest.remote.press(.right)
-        TVTest.remote.press(.right)
-        TVTest.remote.press(.right)
-        TVTest.remote.press(.right)
-        XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "detail.action.audio"))
+        step(app, .right, until: "detail.action.audio")
         capture("03-audio-focused")
         TVTest.remote.press(.select)
         TVTest.settle(1.0)
@@ -186,7 +182,7 @@ final class DetailTests: TVTestCase {
     func testEpisodeDetailAndNavigation() {
         let app = openDetail(Self.saltRoadEpisode, type: "episode", style: "dark", spy: true)
         capture("01-episode-primary-focused")
-        for identifier in ["startOver", "watched", "rate", "playlist", "audio", "subtitles", "goToShow", "nextEpisode"] {
+        for identifier in ["startOver", "watched", "rate", "share", "playlist", "audio", "subtitles", "goToShow", "nextEpisode"] {
             TVTest.remote.press(.right)
             XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "detail.action.\(identifier)"), identifier)
         }
