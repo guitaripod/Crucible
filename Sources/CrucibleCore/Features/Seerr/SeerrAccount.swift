@@ -252,9 +252,16 @@ package final class SeerrAccount {
         }
     }
 
-    /// Connects to the Seerr at `address`: signs in with the viewer's own account, or checks `apiKey` when one is given.
-    package func connect(address: URL, settings: SeerrPublicSettings, apiKey: String? = nil) async throws {
-        guard let auth = apiKey == nil ? client.ownSignIn : .apiKey else { throw SeerrError.keyOnly }
+    /// What the viewer types to be let in, where Crucible has nothing to show for them.
+    package enum Proof: Sendable {
+        case apiKey(String)
+        case password(String)
+    }
+
+    /// Connects to the Seerr at `address`: signs in with the viewer's own account, or checks the API key when `proof` is one. Throws
+    /// `SeerrError.needsPassword` where the account's password has to be asked for first.
+    package func connect(address: URL, settings: SeerrPublicSettings, with proof: Proof? = nil) async throws {
+        let auth = if case .apiKey = proof { SeerrTarget.Auth.apiKey } else { client.ownSignIn }
         var connection = SeerrConnection(address: address, auth: auth, title: settings.applicationTitle, partialRequests: settings.partialRequestsEnabled ?? true, remembered: [address])
         let target = target(for: connection)
         let previous = await client.current
@@ -262,9 +269,13 @@ package final class SeerrAccount {
         isConnecting = true
         defer { isConnecting = false }
         await client.use(target, alternates: addresses(for: connection))
-        if let apiKey { await client.saveAPIKey(apiKey.trimmingCharacters(in: .whitespacesAndNewlines), for: target) }
+        if case .apiKey(let key) = proof { await client.saveAPIKey(key.trimmingCharacters(in: .whitespacesAndNewlines), for: target) }
         do {
-            connection.user = try await client.signIn()
+            if case .password(let password) = proof {
+                connection.user = try await client.signIn(password: password)
+            } else {
+                connection.user = try await client.signIn()
+            }
         } catch {
             await client.forget(target)
             if let kept = self.connection, previous != nil {

@@ -283,34 +283,35 @@ final class SeerrSettingsViewController: UICollectionViewController {
             guard let self else { return }
             navigationController?.popToViewController(self, animated: true)
             discovery = .found(address, settings)
-            connect(address: address, settings: settings, apiKey: nil)
+            connect(address: address, settings: settings)
         }
         navigationController?.pushViewController(guide, animated: true)
     }
 
     private func connectToFoundOrSaved() {
         if case .found(let address, let settings) = discovery {
-            connect(address: address, settings: settings, apiKey: nil)
+            connect(address: address, settings: settings)
         } else if let connection = account.connection {
-            connect(address: connection.address, settings: SeerrPublicSettings(applicationTitle: connection.title, partialRequestsEnabled: connection.partialRequests), apiKey: nil)
+            connect(address: connection.address, settings: SeerrPublicSettings(applicationTitle: connection.title, partialRequestsEnabled: connection.partialRequests))
         }
     }
 
-    private func connect(address: URL, settings: SeerrPublicSettings, apiKey: String?) {
+    private func connect(address: URL, settings: SeerrPublicSettings, with proof: SeerrAccount.Proof? = nil) {
         isConnecting = true
         applySnapshot()
         Task { [weak self] in
             do {
-                try await SeerrAccount.shared.connect(address: address, settings: settings, apiKey: apiKey)
+                try await SeerrAccount.shared.connect(address: address, settings: settings, with: proof)
                 Haptics.success()
                 self?.isConnecting = false
                 self?.applySnapshot()
             } catch {
-                Haptics.error()
                 guard let self else { return }
                 isConnecting = false
                 discovery = .found(address, settings)
                 applySnapshot()
+                if case SeerrError.needsPassword = error { return askForPassword(address: address, settings: settings) }
+                Haptics.error()
                 presentFailure(error, address: address, settings: settings)
             }
         }
@@ -355,13 +356,28 @@ final class SeerrSettingsViewController: UICollectionViewController {
             case .success(let (address, settings)):
                 discovery = .found(address, settings)
                 applySnapshot()
-                if thenAPIKey { askForAPIKey() } else { connect(address: address, settings: settings, apiKey: nil) }
+                if thenAPIKey { askForAPIKey() } else { connect(address: address, settings: settings) }
             case .failure(let error):
                 Haptics.error()
                 applySnapshot()
                 presentSimpleAlert(title: SeerrCopy.connectFailed, message: error.localizedDescription)
             }
         }
+    }
+
+    private func askForPassword(address: URL, settings: SeerrPublicSettings) {
+        let alert = UIAlertController(title: SeerrCopy.passwordTitle, message: SeerrCopy.passwordMessage, preferredStyle: .alert)
+        alert.addTextField { field in
+            field.placeholder = ServerSignInCopy.password
+            field.textContentType = .password
+            field.isSecureTextEntry = true
+            field.accessibilityIdentifier = "seerr.passwordField"
+        }
+        alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
+        alert.addAction(UIAlertAction(title: String(localized: "Connect", comment: "Button that connects Seerr with the API key"), style: .default) { [weak self, weak alert] _ in
+            self?.connect(address: address, settings: settings, with: .password(alert?.textFields?.first?.text ?? ""))
+        })
+        present(alert, animated: true)
     }
 
     private func askForAPIKey() {
@@ -377,7 +393,7 @@ final class SeerrSettingsViewController: UICollectionViewController {
         alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
         alert.addAction(UIAlertAction(title: String(localized: "Connect", comment: "Button that connects Seerr with the API key"), style: .default) { [weak self, weak alert] _ in
             guard let key = alert?.textFields?.first?.text?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty else { return }
-            self?.connect(address: address, settings: settings, apiKey: key)
+            self?.connect(address: address, settings: settings, with: .apiKey(key))
         })
         present(alert, animated: true)
     }

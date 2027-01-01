@@ -48,6 +48,7 @@ extension UIViewController {
         text: String,
         placeholder: String? = nil,
         keyboard: UIKeyboardType = .default,
+        isSecure: Bool = false,
         confirmTitle: String,
         handler: @escaping @MainActor (String) -> Void
     ) -> UIAlertController? {
@@ -57,6 +58,7 @@ extension UIViewController {
             field.text = text
             field.placeholder = placeholder
             field.keyboardType = keyboard
+            field.isSecureTextEntry = isSecure
             field.autocorrectionType = .no
             field.accessibilityIdentifier = "textEntry.field"
         }

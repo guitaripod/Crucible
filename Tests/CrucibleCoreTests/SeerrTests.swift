@@ -55,9 +55,9 @@ enum SeerrFixtures {
 
     static func client(
         _ script: SeerrScript, vault: SeerrVault = .memory(), token: String? = "plex-token", server: ServerKind = .plex,
-        approve: @escaping @Sendable (String) async throws -> Void = { _ in }
+        viewer: JellyfinAccount = JellyfinAccount(id: "1", name: "Noor"), approve: @escaping @Sendable (String) async throws -> Void = { _ in }
     ) -> SeerrClient {
-        SeerrClient(transport: script.transport, vault: vault, plexToken: { token }, server: { server }, approve: approve, isAwayFromHome: { false })
+        SeerrClient(transport: script.transport, vault: vault, plexToken: { token }, server: { server }, approve: approve, viewer: { viewer }, isAwayFromHome: { false })
     }
 
     static func details(_ json: String) -> SeerrTitleDetails {
@@ -400,6 +400,31 @@ struct SeerrQuickConnectTests {
         await client.use(SeerrFixtures.target(.jellyfin))
         await #expect(throws: error) { try await client.signIn() }
         #expect(error.isPassedWithKey)
+    }
+
+    /// Emby has no code to approve, so the viewer's password is asked for once and the session it opens is what is kept.
+    @Test func anEmbyViewerIsLetInByTheirPassword() async throws {
+        let script = SeerrScript()
+        script.queue("/api/v1/auth/jellyfin", 401, #"{"message":"INVALID_CREDENTIALS"}"#)
+        script.queue("/api/v1/auth/jellyfin", 200, SeerrFixtures.user, headers: ["Set-Cookie": "connect.sid=abc; Path=/"])
+        let vault = SeerrVault.memory(), target = SeerrFixtures.target(.emby)
+        let client = SeerrFixtures.client(script, vault: vault, server: .emby)
+        await client.use(target)
+        await #expect(throws: SeerrError.needsPassword) { try await client.signIn() }
+        await #expect(throws: SeerrError.wrongPassword) { try await client.signIn(password: "x") }
+        #expect(try await client.signIn(password: "tide").id == 7)
+        #expect(script.json(at: 1) as? [String: String] == ["username": "Noor", "password": "tide"] && vault.load(target.sessionKey) == "abc")
+
+        script.queue("/api/v1/auth/me", 401)
+        await #expect(throws: SeerrError.signedOut, "a session that ran out cannot be opened again without the viewer") { try await client.send(.me, as: SeerrUser.self) }
+    }
+
+    @Test func anEmbyAccountWithoutAPasswordIsNotAskedForOne() async throws {
+        let script = SeerrScript()
+        script.queue("/api/v1/auth/jellyfin", 200, SeerrFixtures.user, headers: ["Set-Cookie": "connect.sid=abc; Path=/"])
+        let client = SeerrFixtures.client(script, server: .emby, viewer: JellyfinAccount(id: "1", name: "Noor", hasPassword: false))
+        await client.use(SeerrFixtures.target(.emby))
+        #expect(try await client.signIn().id == 7)
     }
 
     @Test func aSeerrForPlexIsNoUseBesideJellyfin() async {

@@ -39,6 +39,12 @@ package struct JellyfinAccount: Decodable, Sendable, Hashable, Identifiable {
         pictureTag.flatMap { JellyfinServer.url(address, kind == .emby ? "/Users/\(id)/Images/Primary" : "/UserImage", kind == .emby ? ["tag": $0] : ["userId": id, "tag": $0]) }
     }
 
+    /// The viewer's own account on the first server.
+    static func ofViewer() async throws -> JellyfinAccount {
+        guard let first = ServerBootstrap.connection(), let id = first.userID else { throw APIError.noServerConfigured }
+        return try await read(id, at: ServerAddressBook(kind: first.kind, baseURL: first.serverURI, token: first.authToken))
+    }
+
     /// The account `id` as the server in `book` has it now.
     static func read(_ id: String, at book: ServerAddressBook) async throws -> JellyfinAccount {
         try await JellyfinServer(kind: book.kind, address: book.baseURL, token: book.token, userID: id, deviceID: PlexHeaders.clientIdentifier) { request in

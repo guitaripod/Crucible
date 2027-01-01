@@ -17,8 +17,9 @@ package enum SeerrError: Error, Equatable, LocalizedError, Sendable {
     case quickConnectOff
     /// Seerr is from before it could be signed in to with Quick Connect.
     case tooOldForJellyfin
-    /// Nothing but the API key lets Crucible in: Emby has no code to approve.
-    case keyOnly
+    /// Seerr asks the viewer's server who they are, and only their password tells it.
+    case needsPassword
+    case wrongPassword
     /// Seerr refused the account: it has no access to the server Seerr serves, or Seerr takes no new users.
     case accessDenied
     case invalidAPIKey
@@ -43,10 +44,10 @@ package enum SeerrError: Error, Equatable, LocalizedError, Sendable {
         case .plexSignInOff: return String(localized: "Plex sign-in is turned off in this Seerr. Turn it on in Seerr, or connect with its API key.", comment: "Seerr error when Plex sign-in is disabled")
         case .quickConnectOff: return String(localized: "Quick Connect is turned off in Jellyfin. Turn it on in Jellyfin's dashboard, or connect with Seerr's API key.", comment: "Seerr error; Quick Connect is Jellyfin's own name for approving a code")
         case .tooOldForJellyfin: return String(localized: "This Seerr is too old to connect with Jellyfin. Update it, or connect with its API key.", comment: "Seerr error for a version without Quick Connect")
-        case .keyOnly: return String(localized: "With Emby, Crucible connects to Seerr with its API key.", comment: "Seerr error when someone on an Emby server connects without the key")
+        case .wrongPassword: return String(localized: "The name or the password is wrong.")
         case .accessDenied: return String(localized: "Seerr didn't let this account in. Ask whoever runs it to import or allow your account.", comment: "Seerr error when the viewer's account is refused")
         case .invalidAPIKey: return String(localized: "Seerr didn't accept that API key.", comment: "Seerr error for a wrong API key")
-        case .signedOut: return String(localized: "Seerr signed Crucible out. Connect again in Settings.", comment: "Seerr error when the session ended")
+        case .signedOut, .needsPassword: return String(localized: "Seerr signed Crucible out. Connect again in Settings.", comment: "Seerr error when the session ended")
         case .notAllowed: return String(localized: "Your Seerr account isn't allowed to do that.", comment: "Seerr error for a missing permission")
         case .quotaReached: return String(localized: "You've used all your Seerr requests for now.", comment: "Seerr error when the request quota is used up")
         case .alreadyRequested: return String(localized: "Someone already asked for this.", comment: "Seerr error for a duplicate request")
@@ -61,7 +62,7 @@ package enum SeerrError: Error, Equatable, LocalizedError, Sendable {
     /// Whether the API key is a way past it.
     package var isPassedWithKey: Bool {
         switch self {
-        case .plexSignInOff, .accessDenied, .quickConnectOff, .tooOldForJellyfin, .keyOnly: true
+        case .plexSignInOff, .accessDenied, .quickConnectOff, .tooOldForJellyfin: true
         default: false
         }
     }
@@ -73,10 +74,10 @@ package enum SeerrError: Error, Equatable, LocalizedError, Sendable {
         case 200..<300:
             if code == 202, case .createRequest = endpoint { return .nothingToRequest }
             return nil
-        case 401: return .signedOut
+        case 401: if case .signInWithPassword = endpoint { return .wrongPassword } else { return .signedOut }
         case 403:
             switch endpoint {
-            case .signInWithPlex, .signInWithQuickConnect: return .accessDenied
+            case .signInWithPlex, .signInWithQuickConnect, .signInWithPassword: return .accessDenied
             default: break
             }
             if message.contains("quota") { return .quotaReached }
@@ -170,6 +171,8 @@ package struct SeerrTarget: Sendable, Equatable {
         case plex
         /// Signs in as the viewer's own Jellyfin user: Seerr asks Jellyfin for a code, and Crucible, which is signed in there, approves it.
         case jellyfin
+        /// Signs in as the viewer's own Emby user with a password asked for once: Emby has no code to approve.
+        case emby
         /// Uses the API key the viewer pasted, which acts as Seerr's administrator.
         case apiKey
     }
@@ -200,6 +203,7 @@ package actor SeerrClient {
     private let plexToken: @Sendable () -> String?
     private let server: @Sendable () -> ServerKind
     private let approve: @Sendable (String) async throws -> Void
+    private let viewer: @Sendable () async throws -> JellyfinAccount
     private var target: SeerrTarget?
     private var alternates: [URL] = []
     private var jar: [String: String] = [:]
@@ -218,6 +222,7 @@ package actor SeerrClient {
         plexToken: @escaping @Sendable () -> String? = { ServerBootstrap.plexTVToken },
         server: @escaping @Sendable () -> ServerKind = { SeerrConfig.isStandIn ? .plex : .ofFirst },
         approve: @escaping @Sendable (String) async throws -> Void = { try await ServerFleet.approve(code: $0) },
+        viewer: @escaping @Sendable () async throws -> JellyfinAccount = { try await JellyfinAccount.ofViewer() },
         isAwayFromHome: @escaping @Sendable () -> Bool = { SeerrClient.awayFromHomeWithoutTailnet() }
     ) {
         self.transport = transport
@@ -225,6 +230,7 @@ package actor SeerrClient {
         self.plexToken = plexToken
         self.server = server
         self.approve = approve
+        self.viewer = viewer
         self.isAwayFromHome = isAwayFromHome
     }
 
@@ -282,27 +288,27 @@ package actor SeerrClient {
         return settings
     }
 
-    /// How the viewer signs in as themself, nil where only the API key will do.
-    package nonisolated var ownSignIn: SeerrTarget.Auth? {
+    /// How the viewer signs in as themself.
+    package nonisolated var ownSignIn: SeerrTarget.Auth {
         switch server() {
         case .plex: .plex
         case .jellyfin: .jellyfin
-        case .emby: nil
+        case .emby: .emby
         }
     }
 
-    /// Signs the viewer in: with their Plex token, with a code their Jellyfin approves, or by checking the API key. Returns who Seerr
-    /// says they are.
+    /// Signs the viewer in: with their Plex token, with a code their Jellyfin approves, with their Emby name and `password`, or by
+    /// checking the API key. Returns who Seerr says they are.
     @discardableResult
-    package func signIn() async throws -> SeerrUser {
+    package func signIn(password: String? = nil) async throws -> SeerrUser {
         if let signingIn { return try await signingIn.value }
-        let task = Task { try await self.performSignIn() }
+        let task = Task { try await self.performSignIn(password: password) }
         signingIn = task
         defer { signingIn = nil }
         return try await task.value
     }
 
-    private func performSignIn() async throws -> SeerrUser {
+    private func performSignIn(password: String?) async throws -> SeerrUser {
         guard let target else { throw SeerrError.notConnected }
         switch target.auth {
         case .plex:
@@ -324,6 +330,13 @@ package actor SeerrClient {
             let (data, _) = try await perform(.signInWithQuickConnect(secret: door.secret), allowReauth: false)
             if let session = jar[Self.sessionCookie] { vault.save(target.sessionKey, session) }
             return try decode(SeerrUser.self, from: data, endpoint: .signInWithQuickConnect(secret: ""))
+        case .emby:
+            let viewer = try await viewer()
+            guard let password = password ?? (viewer.hasPassword ? nil : "") else { throw SeerrError.needsPassword }
+            jar[Self.sessionCookie] = nil
+            let (data, _) = try await perform(.signInWithPassword(name: viewer.name, password: password), allowReauth: false)
+            if let session = jar[Self.sessionCookie] { vault.save(target.sessionKey, session) }
+            return try decode(SeerrUser.self, from: data, endpoint: .signInWithPassword(name: "", password: ""))
         case .apiKey:
             do {
                 let (data, _) = try await perform(.me, allowReauth: false)
@@ -376,7 +389,7 @@ package actor SeerrClient {
             MidgarLog.notice("Seerr refused \(endpoint.path) (\(code)); signing in again", category: .seerr)
             do {
                 try await signIn()
-            } catch SeerrError.accessDenied, SeerrError.signedOut {
+            } catch SeerrError.accessDenied, SeerrError.signedOut, SeerrError.needsPassword {
                 throw SeerrError.signedOut
             }
             return try await perform(endpoint, allowReauth: false, answeredCSRF: answeredCSRF, mayMove: mayMove)

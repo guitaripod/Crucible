@@ -146,7 +146,7 @@ final class TVSeerrSettingsViewController: TVSettingsScaffold {
             guard let self else { return }
             navigationController?.popToViewController(self, animated: true)
             discovery = .found(address, settings)
-            connect(address: address, settings: settings, apiKey: nil)
+            connect(address: address, settings: settings)
         }
         TVNavigation.push(guide, from: self)
     }
@@ -166,18 +166,18 @@ final class TVSeerrSettingsViewController: TVSettingsScaffold {
 
     private func connectToFoundOrSaved() {
         if case .found(let address, let settings) = discovery {
-            connect(address: address, settings: settings, apiKey: nil)
+            connect(address: address, settings: settings)
         } else if let connection = SeerrAccount.shared.connection {
-            connect(address: connection.address, settings: SeerrPublicSettings(applicationTitle: connection.title, partialRequestsEnabled: connection.partialRequests), apiKey: nil)
+            connect(address: connection.address, settings: SeerrPublicSettings(applicationTitle: connection.title, partialRequestsEnabled: connection.partialRequests))
         }
     }
 
-    private func connect(address: URL, settings: SeerrPublicSettings, apiKey: String?) {
+    private func connect(address: URL, settings: SeerrPublicSettings, with proof: SeerrAccount.Proof? = nil) {
         isConnecting = true
         render()
         Task { [weak self] in
             do {
-                try await SeerrAccount.shared.connect(address: address, settings: settings, apiKey: apiKey)
+                try await SeerrAccount.shared.connect(address: address, settings: settings, with: proof)
                 self?.isConnecting = false
                 self?.render()
             } catch {
@@ -185,6 +185,7 @@ final class TVSeerrSettingsViewController: TVSettingsScaffold {
                 isConnecting = false
                 discovery = .found(address, settings)
                 render()
+                if case SeerrError.needsPassword = error { return askForPassword(address: address, settings: settings) }
                 presentAlert(title: SeerrCopy.connectFailed, message: error.localizedDescription)
             }
         }
@@ -209,11 +210,17 @@ final class TVSeerrSettingsViewController: TVSettingsScaffold {
             case .success(let (address, settings)):
                 discovery = .found(address, settings)
                 render()
-                if thenAPIKey { askForAPIKey() } else { connect(address: address, settings: settings, apiKey: nil) }
+                if thenAPIKey { askForAPIKey() } else { connect(address: address, settings: settings) }
             case .failure(let error):
                 render()
                 presentAlert(title: SeerrCopy.connectFailed, message: error.localizedDescription)
             }
+        }
+    }
+
+    private func askForPassword(address: URL, settings: SeerrPublicSettings) {
+        presentTextEntry(title: SeerrCopy.passwordTitle, message: SeerrCopy.passwordMessage, text: "", placeholder: ServerSignInCopy.password, isSecure: true, confirmTitle: String(localized: "Connect", comment: "Button that connects Seerr with the API key")) { [weak self] password in
+            self?.connect(address: address, settings: settings, with: .password(password))
         }
     }
 
@@ -222,7 +229,7 @@ final class TVSeerrSettingsViewController: TVSettingsScaffold {
         presentTextEntry(title: SeerrCopy.apiKeyTitle, message: SeerrCopy.apiKeyMessage, text: "", placeholder: SeerrCopy.apiKeyPlaceholder, confirmTitle: String(localized: "Connect", comment: "Button that connects Seerr with the API key")) { [weak self] key in
             let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty else { return }
-            self?.connect(address: address, settings: settings, apiKey: trimmed)
+            self?.connect(address: address, settings: settings, with: .apiKey(trimmed))
         }
     }
 

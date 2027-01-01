@@ -399,7 +399,8 @@ struct JellyfinLiveTests {
 /// runs alone in a throwaway profile.
 @Suite("Jellyfin first, live", .enabled(if: ProcessInfo.processInfo.environment["CRUCIBLE_JELLYFIN_PASSWORD"] != nil), .serialized)
 struct JellyfinFirstLiveTests {
-    /// Connects to the Seerr at `CRUCIBLE_SEERR`, set up for the same Jellyfin, with no password and no key.
+    /// Connects to the Seerr at `CRUCIBLE_SEERR`, set up for the same server: to Jellyfin's with no password and no key, to Emby's once
+    /// the password was given.
     @MainActor
     @Test(.enabled(if: ProcessInfo.processInfo.environment["CRUCIBLE_SEERR"] != nil))
     func seerrTakesTheJellyfinSignIn() async throws {
@@ -409,9 +410,14 @@ struct JellyfinFirstLiveTests {
         ServerFleet.disband()
         defer { ServerBootstrap.clear() }
         let (address, settings) = try await SeerrDiscovery.resolve(typed: try #require(environment["CRUCIBLE_SEERR"])).get()
-        #expect(settings.serves == .jellyfin)
-        try await SeerrAccount.shared.connect(address: address, settings: settings)
-        #expect(SeerrAccount.shared.connection?.user?.name == "Marcus" && SeerrAccount.shared.connection?.auth == .jellyfin)
+        #expect(settings.serves == door.server.kind)
+        var proof: SeerrAccount.Proof?
+        if door.server.kind == .emby {
+            await #expect(throws: SeerrError.needsPassword) { try await SeerrAccount.shared.connect(address: address, settings: settings) }
+            proof = .password(try #require(environment["CRUCIBLE_JELLYFIN_PASSWORD"]))
+        }
+        try await SeerrAccount.shared.connect(address: address, settings: settings, with: proof)
+        #expect(SeerrAccount.shared.connection?.user?.name == "Marcus" && SeerrAccount.shared.connection?.auth == (door.server.kind == .emby ? .emby : .jellyfin))
         #expect(SeerrAccount.shared.managesRequests)
         await SeerrAccount.shared.disconnect()
         #expect(SeerrAccount.shared.status == .disconnected)

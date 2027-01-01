@@ -8,6 +8,7 @@ package enum SeerrEndpoint: Sendable, Equatable {
     /// Asks Jellyfin, through Seerr, for a code that whoever is signed in to that Jellyfin can approve.
     case startQuickConnect
     case signInWithQuickConnect(secret: String)
+    case signInWithPassword(name: String, password: String)
     case me
     case signOut
     case movie(tmdbID: Int)
@@ -29,7 +30,7 @@ package enum SeerrEndpoint: Sendable, Equatable {
 
     package var method: String {
         switch self {
-        case .signInWithPlex, .startQuickConnect, .signInWithQuickConnect, .signOut, .createRequest, .moderate, .retry, .reportIssue: return "POST"
+        case .signInWithPlex, .startQuickConnect, .signInWithQuickConnect, .signInWithPassword, .signOut, .createRequest, .moderate, .retry, .reportIssue: return "POST"
         case .cancelRequest: return "DELETE"
         default: return "GET"
         }
@@ -42,6 +43,7 @@ package enum SeerrEndpoint: Sendable, Equatable {
         case .signInWithPlex: return "auth/plex"
         case .startQuickConnect: return "auth/jellyfin/quickconnect/initiate"
         case .signInWithQuickConnect: return "auth/jellyfin/quickconnect/authenticate"
+        case .signInWithPassword: return "auth/jellyfin"
         case .me: return "auth/me"
         case .signOut: return "auth/logout"
         case .movie(let id): return "movie/\(id)"
@@ -60,7 +62,7 @@ package enum SeerrEndpoint: Sendable, Equatable {
     /// Routes anyone may call: they need no session, and a refusal there says nothing about the viewer's sign-in.
     package var isPublic: Bool {
         switch self {
-        case .status, .publicSettings, .signInWithPlex, .startQuickConnect, .signInWithQuickConnect: return true
+        case .status, .publicSettings, .signInWithPlex, .startQuickConnect, .signInWithQuickConnect, .signInWithPassword: return true
         default: return false
         }
     }
@@ -100,6 +102,8 @@ package enum SeerrEndpoint: Sendable, Equatable {
             return try? JSONSerialization.data(withJSONObject: ["authToken": token])
         case .signInWithQuickConnect(let secret):
             return try? JSONSerialization.data(withJSONObject: ["secret": secret])
+        case .signInWithPassword(let name, let password):
+            return try? JSONSerialization.data(withJSONObject: ["username": name, "password": password])
         case .createRequest(let kind, let tmdbID, let tvdbID, let seasons):
             var object: [String: Any] = ["mediaType": kind.rawValue, "mediaId": tmdbID, "is4k": false]
             if let tvdbID { object["tvdbId"] = tvdbID }

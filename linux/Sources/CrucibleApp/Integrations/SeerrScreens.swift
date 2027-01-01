@@ -176,7 +176,7 @@ final class SeerrSettingsScreen: SettingsScaffold {
             guard let self else { return }
             self.navigation?.pop()
             self.discovery = .found(address, settings)
-            self.connect(address: address, settings: settings, apiKey: nil)
+            self.connect(address: address, settings: settings)
         }
         navigation?.push(guide)
     }
@@ -199,19 +199,19 @@ final class SeerrSettingsScreen: SettingsScaffold {
 
     private func connectToFoundOrSaved() {
         if case .found(let address, let settings) = discovery {
-            connect(address: address, settings: settings, apiKey: nil)
+            connect(address: address, settings: settings)
         } else if let connection = SeerrAccount.shared.connection {
             connect(address: connection.address,
-                    settings: SeerrPublicSettings(applicationTitle: connection.title, partialRequestsEnabled: connection.partialRequests), apiKey: nil)
+                    settings: SeerrPublicSettings(applicationTitle: connection.title, partialRequestsEnabled: connection.partialRequests))
         }
     }
 
-    private func connect(address: URL, settings: SeerrPublicSettings, apiKey: String?) {
+    private func connect(address: URL, settings: SeerrPublicSettings, with proof: SeerrAccount.Proof? = nil) {
         isConnecting = true
         render()
         Task { [weak self] in
             do {
-                try await SeerrAccount.shared.connect(address: address, settings: settings, apiKey: apiKey)
+                try await SeerrAccount.shared.connect(address: address, settings: settings, with: proof)
                 self?.isConnecting = false
                 self?.render()
             } catch {
@@ -220,6 +220,7 @@ final class SeerrSettingsScreen: SettingsScaffold {
                 self.isConnecting = false
                 self.discovery = .found(address, settings)
                 self.render()
+                if case SeerrError.needsPassword = error { return self.askForPassword(address: address, settings: settings) }
                 self.alert(SeerrCopy.connectFailed, message: error.localizedDescription)
             }
         }
@@ -253,12 +254,25 @@ final class SeerrSettingsScreen: SettingsScaffold {
             case .success(let (address, settings)):
                 self.discovery = .found(address, settings)
                 self.render()
-                if thenAPIKey { self.askForAPIKey() } else { self.connect(address: address, settings: settings, apiKey: nil) }
+                if thenAPIKey { self.askForAPIKey() } else { self.connect(address: address, settings: settings) }
             case .failure(let error):
                 self.render()
                 self.alert(SeerrCopy.connectFailed, message: error.localizedDescription)
             }
         }
+    }
+
+    private func askForPassword(address: URL, settings: SeerrPublicSettings) {
+        guard let window else { return }
+        weak var entry: AlertView?
+        let shown = AlertView(title: SeerrCopy.passwordTitle, message: SeerrCopy.passwordMessage, actions: [
+            AlertView.Action(String(localized: "Connect", comment: "Button that connects Seerr with the API key")) { [weak self] in
+                self?.connect(address: address, settings: settings, with: .password(entry?.text ?? ""))
+            },
+            AlertView.Action(String(localized: "Cancel"), role: .cancel),
+        ], fieldPlaceholder: ServerSignInCopy.password, secureField: true)
+        entry = shown
+        shown.present(in: window)
     }
 
     private func askForAPIKey() {
@@ -268,7 +282,7 @@ final class SeerrSettingsScreen: SettingsScaffold {
         let shown = AlertView(title: SeerrCopy.apiKeyTitle, message: SeerrCopy.apiKeyMessage, actions: [
             AlertView.Action(String(localized: "Connect", comment: "Button that connects Seerr with the API key")) { [weak self] in
                 guard let key = entry?.text, !key.isEmpty else { return }
-                self?.connect(address: address, settings: settings, apiKey: key)
+                self?.connect(address: address, settings: settings, with: .apiKey(key))
             },
             AlertView.Action(String(localized: "Cancel"), role: .cancel),
         ], fieldPlaceholder: SeerrCopy.apiKeyPlaceholder)

@@ -171,7 +171,9 @@ def main():
     titles = sum(1 for i in library.Library().items.values() if i["type"] in ("movie", "episode") and str(i.get("librarySectionID")) != library.CLIPS_SECTION)
     counts = wait_for_scan(token, titles)
     if not any(u["Name"] == "Noor" for u in call("GET", "/Users", None, token)):
-        call("POST", "/Users/New", {"Name": "Noor", "Password": PASSWORD}, token)
+        noor = call("POST", "/Users/New", {"Name": "Noor", "Password": PASSWORD}, token)["Id"]
+        if EMBY:
+            call("POST", f"/Users/{noor}/Password", {"CurrentPw": "", "NewPw": PASSWORD}, token)
     group(token, user)
     print(f"{counts['MovieCount']} films, {counts['SeriesCount']} shows, {counts['EpisodeCount']} episodes, {watch(token, user)} watched or begun", file=sys.stderr)
     if len(sys.argv) > 3:

@@ -53,6 +53,10 @@ package enum SeerrCopy {
     package static let apiKeyTitle = String(localized: "Seerr API Key", comment: "Title of the prompt for the Seerr API key")
     package static let apiKeyMessage = String(localized: "Find it in Seerr under Settings › General. Requests made with it are made as Seerr's administrator.", comment: "Message of the prompt for the Seerr API key")
     package static let apiKeyPlaceholder = String(localized: "API Key", comment: "Placeholder of the Seerr API key field")
+    package static var passwordTitle: String { String(localized: "\(ServerKind.ofFirst.name) Password", comment: "Title of the prompt for the viewer's password when connecting Seerr; the placeholder is Emby") }
+    package static var passwordMessage: String {
+        String(localized: "Seerr checks it with \(ServerKind.ofFirst.name) and lets you in as yourself. Crucible doesn't keep it.", comment: "Message of the prompt for the viewer's password when connecting Seerr; the placeholder is Emby")
+    }
     package static let connecting = String(localized: "Connecting…", comment: "Status while Crucible signs in to Seerr")
     package static let requesting = String(localized: "Requesting…", comment: "Request button while the request is being sent to Seerr")
     package static let connectFailed = String(localized: "Couldn't Connect", comment: "Title of the alert when connecting to Seerr failed")

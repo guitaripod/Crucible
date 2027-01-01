@@ -1611,6 +1611,101 @@
         }
       }
     },
+    "%@ Password" : {
+      "comment" : "Title of the prompt for the viewer's password when connecting Seerr; the placeholder is Emby",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adgangskode til %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@-Passwort"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contraseña de %@"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@-salasana"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mot de passe %@"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aðgangsorð fyrir %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Password di %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@のパスワード"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 비밀번호"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passord for %@"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hasło do %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senha do %@"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lösenord för %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 密码"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 密碼"
+          }
+        }
+      }
+    },
     "%@ per month" : {
       "localizations" : {
         "da" : {
@@ -130066,6 +130161,101 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "還原兩種光線"
+          }
+        }
+      }
+    },
+    "Seerr checks it with %@ and lets you in as yourself. Crucible doesn't keep it." : {
+      "comment" : "Message of the prompt for the viewer's password when connecting Seerr; the placeholder is Emby",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seerr tjekker den hos %@ og lukker dig ind som dig selv. Crucible gemmer den ikke."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seerr prüft es bei %@ und lässt dich unter deinem eigenen Namen hinein. Crucible speichert es nicht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seerr la comprueba con %@ y te deja entrar con tu propia cuenta. Crucible no la guarda."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seerr tarkistaa sen palvelimelta %@ ja päästää sinut sisään omana itsenäsi. Crucible ei tallenna sitä."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seerr le vérifie auprès de %@ et vous laisse entrer sous votre propre compte. Crucible ne le conserve pas."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seerr ber það undir %@ og hleypir þér inn sem þér. Crucible geymir það ekki."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seerr la verifica con %@ e ti fa entrare con il tuo account. Crucible non la conserva."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seerrが%@に確認し、あなた自身のアカウントでサインインします。Crucibleには保存されません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seerr가 %@에서 확인한 뒤 본인 계정으로 로그인합니다. Crucible은 비밀번호를 저장하지 않습니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seerr sjekker det hos %@ og slipper deg inn som deg selv. Crucible lagrer det ikke."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seerr sprawdza je w %@ i wpuszcza Cię na Twoje własne konto. Crucible go nie zapisuje."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Seerr confere a senha com o %@ e deixa você entrar com a sua própria conta. O Crucible não a guarda."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seerr kontrollerar det med %@ och släpper in dig som dig själv. Crucible sparar det inte."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seerr 会向 %@ 验证密码，并让你以自己的身份登录。Crucible 不会保存密码。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seerr 會向 %@ 驗證密碼，並讓你以自己的身分登入。Crucible 不會儲存密碼。"
           }
         }
       }
@@ -342500,101 +342690,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此 Seerr 版本過舊，無法與 Jellyfin 連線。請更新它，或使用其 API 金鑰連線。"
-          }
-        }
-      }
-    },
-    "With Emby, Crucible connects to Seerr with its API key." : {
-      "comment" : "Seerr error when someone on an Emby server connects without the key",
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Med Emby forbinder Crucible til Seerr med dens API-nøgle."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bei Emby verbindet sich Crucible mit Seerr über dessen API-Schlüssel."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Con Emby, Crucible se conecta a Seerr con su clave de API."
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Embyn kanssa Crucible yhdistää Seerriin API-avaimella."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Avec Emby, Crucible se connecte à Seerr avec sa clé API."
-          }
-        },
-        "is" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Með Emby tengist Crucible Seerr með API-lykli."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Con Emby, Crucible si collega a Seerr con la sua chiave API."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Emby の場合、Crucible は APIキーを使って Seerr に接続します。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Emby에서는 Crucible이 API 키로 Seerr에 연결해요."
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Med Emby kobler Crucible til Seerr med API-nøkkelen."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Przy Emby Crucible łączy się z Seerr za pomocą jego klucza API."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Com o Emby, o Crucible conecta ao Seerr com a chave de API dele."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Med Emby ansluter Crucible till Seerr med API-nyckeln."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "对于 Emby，Crucible 会使用 API 密钥连接到 Seerr。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "對於 Emby，Crucible 會使用 API 金鑰連線到 Seerr。"
           }
         }
       }
