@@ -4,7 +4,8 @@ import MidgarCore
 /// The group this device watches with, if any, and what keeps its player in step with the others.
 ///
 /// A screen starts a group or joins one, and every player says when it begins and ends (`began`, `ended`). From then on the group follows what
-/// the viewer does to the player, and the player follows the group.
+/// the viewer does to the player, and the player follows the group. A group lives on a server that keeps them (`SyncPlayLine`) or in a call
+/// between Apple devices (`CallLine`).
 @MainActor
 package final class Together {
     package enum Change: Sendable, Equatable {
@@ -18,7 +19,14 @@ package final class Together {
         case over(TogetherEnd)
     }
 
-    package enum Trouble: Error, Equatable { case unanswered, over(TogetherEnd) }
+    package enum Trouble: Error, Equatable {
+        case unanswered, over(TogetherEnd)
+        /// There is no call whose people a group could be for, and no way to start one from here.
+        case needsCall
+    }
+
+    /// What keeps a group: the title's own server, or the call the viewer is in.
+    private enum Keeper { case server, call }
 
     package static let shared = Together()
 
@@ -64,13 +72,20 @@ package final class Together {
     private var observers: [UUID: @MainActor (Change) -> Void] = [:]
     private let openTitle: @MainActor (String) -> Void
     private let lineTo: @MainActor (ServerSeat) -> SyncPlayLine
+    private let titles: @MainActor (APIClient) -> CalledTitles
+    /// The system's own way to a group in a call, where this device has one.
+    package var door: (any CallDoor)?
+    /// What this device offered to a call whose group is still to come.
+    private var offered: (identifier: String, ratingKey: String, place: Double)?
 
     init(
         openTitle: @escaping @MainActor (String) -> Void = { PlayerOrders.shared.give(.start(ratingKey: $0)) },
-        lineTo: @escaping @MainActor (ServerSeat) -> SyncPlayLine = { SyncPlayLine(seat: $0) }
+        lineTo: @escaping @MainActor (ServerSeat) -> SyncPlayLine = { SyncPlayLine(seat: $0) },
+        titles: @escaping @MainActor (APIClient) -> CalledTitles = { CalledTitles(api: $0) }
     ) {
         self.openTitle = openTitle
         self.lineTo = lineTo
+        self.titles = titles
     }
 
     package func observe(_ change: @escaping @MainActor (Change) -> Void) -> UUID {
@@ -98,18 +113,32 @@ package final class Together {
 
     /// How the group is, in a few words for the player; nil without one.
     package var status: String? {
-        guard group != nil else { return nil }
-        if others.isEmpty { return TogetherCopy.alone }
-        return isWaiting ? TogetherCopy.waiting : TogetherCopy.with(others)
+        guard let group else { return nil }
+        if others.isEmpty, group.unnamed == 0 { return TogetherCopy.alone }
+        if isWaiting { return TogetherCopy.waiting }
+        return group.unnamed > 0 ? TogetherCopy.with(group.unnamed) : TogetherCopy.with(others)
     }
 
-    // MARK: Groups on a server
+    // MARK: Who keeps a group
+
+    /// What a group for `ratingKey` would live in. Whoever is in a call watches with the people in it; everyone else with those of the server,
+    /// if it keeps groups, or with whomever they call.
+    private func keeper(of ratingKey: String) -> Keeper? {
+        if door?.isInCall == true { return .call }
+        if Self.isKept(byTheServerOf: ratingKey) { return .server }
+        return door == nil ? nil : .call
+    }
+
+    /// Whether a group could watch `ratingKey`.
+    func canGather(for ratingKey: String) -> Bool { keeper(of: ratingKey) != nil }
 
     /// Whether the server that has the title keeps groups. Plex took its own away, and Emby never told others how to speak to its.
-    package nonisolated static func isKept(byTheServerOf ratingKey: String) -> Bool { ServerFleet.kind(of: ratingKey) == .jellyfin }
+    private nonisolated static func isKept(byTheServerOf ratingKey: String) -> Bool { ServerFleet.kind(of: ratingKey) == .jellyfin }
 
-    /// Whether any of the viewer's servers keeps groups.
-    package nonisolated static var isOffered: Bool { !keepers.isEmpty }
+    /// Whether a group could watch anything here: in a call, or on one of the viewer's servers.
+    package nonisolated static var isOffered: Bool { AppPlatform.hasCalls || !keepers.isEmpty }
+
+    // MARK: Groups on a server
 
     private nonisolated static var keepers: [ServerSeat] {
         (ServerKind.ofFirst == .jellyfin ? [.first] : []) + (ServerFleet.current?.members ?? []).filter { $0.kind == .jellyfin }.map(\.seat)
@@ -143,8 +172,9 @@ package final class Together {
         }
     }
 
-    /// Starts a group that watches `ratingKey` from `place`, on the server that has it.
+    /// Starts a group that watches `ratingKey` from `place`.
     package func start(_ ratingKey: String, at place: Double, named name: String, api: APIClient) async throws {
+        if keeper(of: ratingKey) == .call { return try await offer(ratingKey, at: place, api: api) }
         let line = lineTo(ServerSeat.of(ratingKey))
         await line.open(api: api)
         try await enter(line) { try await line.make(named: name) }
@@ -164,8 +194,9 @@ package final class Together {
     /// Starts a group with the title on the player, from where it is.
     package func startHere(named name: String, api: APIClient) async throws {
         guard let playing, let player else { throw Trouble.unanswered }
+        let isForTheServer = keeper(of: playing) == .server
         try await start(playing, at: player.togetherReading?.place ?? 0, named: name, api: api)
-        tell(.started)
+        if isForTheServer { tell(.started) }
     }
 
     /// Knocks until the server says this device is in. It answers on its other line, which may only just be opening.
@@ -186,6 +217,44 @@ package final class Together {
             throw error
         }
     }
+
+    // MARK: Groups in a call
+
+    /// Offers `ratingKey` to the people in a call. The group comes by itself once one of them, or this viewer, has agreed to it.
+    private func offer(_ ratingKey: String, at place: Double, api: APIClient) async throws {
+        guard let door else { throw Trouble.unanswered }
+        let title = try await titles(api).title(ratingKey, at: place)
+        offered = (title.identifier, ratingKey, place)
+        do {
+            switch try await door.offer(title) {
+            case .shared: break
+            case .alone:
+                offered = nil
+                if playing != ratingKey { openTitle(ratingKey) }
+            case .declined: offered = nil
+            }
+        } catch {
+            offered = nil
+            throw error
+        }
+    }
+
+    /// Comes into a group in a call: the one this device offered a title to, or one that somebody else's title made.
+    package func receive(_ call: any SharedCall, api: APIClient) async throws {
+        let line = CallLine(call: call, titles: titles(api))
+        let own = offered.flatMap { $0.identifier == call.title.identifier ? (ratingKey: $0.ratingKey, place: $0.place) : nil }
+        offered = nil
+        adopt(line)
+        do {
+            try await line.open(with: own.map { ($0.ratingKey, playing == $0.ratingKey ? player?.togetherReading?.place ?? $0.place : $0.place) })
+        } catch {
+            MidgarLog.error("No way into the call's group: \(error)", category: .playback)
+            if self.line === line { leave() }
+            throw error
+        }
+    }
+
+    // MARK: The line
 
     /// Hears of the group through `line` from now on.
     package func adopt(_ line: any TogetherLine) {
@@ -215,8 +284,12 @@ package final class Together {
 
     // MARK: The player
 
-    /// Whether the group is about to watch `ratingKey`, and where it begins.
-    package func place(toBegin ratingKey: String) -> Double? { title?.ratingKey == ratingKey ? title?.place : nil }
+    /// Where the group is in `ratingKey`, if that is what it watches.
+    package func place(toBegin ratingKey: String) -> Double? {
+        guard let title, title.ratingKey == ratingKey else { return nil }
+        guard case .run(let from, let at) = order else { return title.place }
+        return from + max(0, TogetherClock.now - at)
+    }
 
     /// `player` has `ratingKey` open from `place`. Another title than the group's turns the group to it.
     package func began(_ player: any TogetherPlayer, of ratingKey: String, at place: Double) {
@@ -350,6 +423,9 @@ package final class Together {
         case .person(let name, let isHere):
             if isHere { group?.people.append(name) } else if let place = group?.people.firstIndex(of: name) { group?.people.remove(at: place) }
             tell(.person(name, isHere: isHere))
+            tell(.group)
+        case .others(let count):
+            group?.unnamed = count
             tell(.group)
         case .title(let ratingKey, let place): turn(to: ratingKey, at: place)
         case .order(let order):

@@ -3,11 +3,11 @@ import MidgarCore
 
 /// Starting a group from a title's menu or from the player, the same on every platform.
 extension Together {
-    /// Whether a group could watch `item`: something that plays, on a server that keeps groups.
-    package static func canStart(_ item: PlexMetadata) -> Bool { DeepLink.isPlayableType(item.mediaType) && isKept(byTheServerOf: item.id) }
+    /// Whether a group could watch `item`: something that plays, where its server keeps groups or this device can call someone.
+    package static func canStart(_ item: PlexMetadata) -> Bool { DeepLink.isPlayableType(item.mediaType) && shared.canGather(for: item.id) }
 
     /// Whether a group could watch what `request` plays.
-    package static func canStart(_ request: PlaybackRequest) -> Bool { !request.isExtra && isKept(byTheServerOf: request.ratingKey) }
+    package static func canStart(_ request: PlaybackRequest) -> Bool { !request.isExtra && shared.canGather(for: request.ratingKey) }
 
     /// Starts a group with `item` from `place` and plays it here. Joining is for everyone; starting is part of Crucible Pro.
     package func begin(_ item: PlexMetadata, at place: Double, api: APIClient, failed: @escaping @MainActor (String) -> Void) {

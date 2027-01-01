@@ -17,6 +17,9 @@ package enum AppPlatform {
         #endif
     }
 
+    /// Whether the system has calls an app can share a title in.
+    package static var hasCalls: Bool { !isLinux }
+
     package static var plexName: String {
         isLinux ? "Linux" : isTV ? "tvOS" : "iOS"
     }

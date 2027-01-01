@@ -5,6 +5,10 @@ package struct TogetherGroup: Codable, Sendable, Equatable, Identifiable {
     package let id: String
     package let name: String
     package internal(set) var people: [String]
+    /// How many more watch whose names only the system knows, which is everyone else in a call.
+    package internal(set) var unnamed = 0
+
+    private enum CodingKeys: String, CodingKey { case id, name, people }
 
     func marked(for seat: ServerSeat) -> TogetherGroup { TogetherGroup(id: seat.marked(id: id), name: name, people: people) }
 }
@@ -16,6 +20,8 @@ package enum TogetherEnd: Sendable, Equatable {
     case gone
     /// Something the group watches is in a library this viewer does not see.
     case denied
+    /// None of this viewer's servers has the title, which the group calls by this name.
+    case missing(String)
     /// The server cannot be reached, or lets this viewer start no groups.
     case refused
 }
@@ -24,6 +30,8 @@ package enum TogetherEnd: Sendable, Equatable {
 package enum TogetherNews: Sendable, Equatable {
     case joined(TogetherGroup)
     case person(String, isHere: Bool)
+    /// How many others there are, where nobody says who.
+    case others(Int)
     /// The group turned to another title, and begins it at `place`.
     case title(ratingKey: String, place: Double)
     case order(TogetherOrder)

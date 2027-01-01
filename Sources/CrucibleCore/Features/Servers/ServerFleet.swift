@@ -69,6 +69,15 @@ package final class ServerFleet: Sendable {
 
     package nonisolated static func member(at seat: ServerSeat) -> ServerMember? { current?.everyone.first { $0.seat == seat } }
 
+    /// What the server in `seat` calls itself among all servers.
+    nonisolated static func name(of seat: ServerSeat) -> String? { member(at: seat)?.id ?? (seat == .first ? ServerBootstrap.machineIdentifier : nil) }
+
+    /// Where the server is that calls itself `name`, if the viewer has it. One that is here only for a move has nothing to show.
+    nonisolated static func seat(named name: String) -> ServerSeat? {
+        guard let current else { return ServerBootstrap.machineIdentifier == name ? .first : nil }
+        return current.everyone.first { $0.id == name && !$0.isGuest }?.seat
+    }
+
     /// The software of the server that has `name`, a title, a library or a stream.
     package nonisolated static func kind(of name: String) -> ServerKind { member(at: ServerSeat.of(name))?.kind ?? .ofFirst }
 
