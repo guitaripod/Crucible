@@ -243,6 +243,7 @@ package enum SettingsCatalog {
             Spec(item: .preference(.streamingQuality), category: .playback, section: quality, platforms: all),
             Spec(item: .preference(.remoteQuality), category: .playback, section: quality, platforms: all),
             Spec(item: .preference(.cellularQuality), category: .playback, section: quality, platforms: phone),
+            Spec(item: .preference(.originalFiles), category: .playback, section: quality, platforms: both),
             Spec(item: .preference(.instantStart), category: .playback, section: starting, platforms: all),
             Spec(item: .preference(.autoplayNextEpisode), category: .playback, section: upNext, platforms: all),
             Spec(item: .preference(.upNextCountdown), category: .playback, section: upNext, platforms: all),
@@ -322,6 +323,7 @@ package enum SettingsCatalog {
         if spec.category == .translation, !TranslationLanguages.isAvailable { return false }
         if spec.item == .destination(.exactSkips), CompanionStore.current() != nil { return false }
         if needsPlex.contains(spec.item), server != .plex { return false }
+        if spec.item == .preference(.originalFiles), !OriginalFiles.isInstalled { return false }
         if spec.item == .destination(.moveHouse), !MoveHouseModel.isOffered { return false }
         if spec.item == .destination(.bugBoard), BugBoardDoor.current == nil { return false }
         return switch platform {
@@ -557,6 +559,8 @@ package enum SettingsCatalog {
                 return CornerPlayback.keywords
             case .pictureFirst:
                 return PictureFirst.keywords
+            case .originalFiles:
+                return String(localized: "mkv, dts, truehd, pgs, convert, transcode, original, remux", comment: "Search keywords for Original Files, comma separated")
             case .instantStart:
                 return String(localized: "fast, preload, buffer, loading, wait, start", comment: "Search keywords for Instant Start, comma separated")
             case .skipIntro, .skipOutro:

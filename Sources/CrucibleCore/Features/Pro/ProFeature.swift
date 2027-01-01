@@ -3,6 +3,7 @@ import Foundation
 /// What Crucible Pro unlocks, in the order the paywall lists it. Playing, browsing, search, trailers, Trakt and requests are never
 /// in this list: they are free for good (Midgar D96).
 package enum ProFeature: String, CaseIterable, Sendable {
+    case originalFiles
     case severalServers
     case libraryChannels
     case whatToWatch
@@ -34,6 +35,7 @@ package enum ProFeature: String, CaseIterable, Sendable {
         case .libraryChannels: return LibraryChannelCopy.setting
         case .severalServers: return String(localized: "Several Servers in One Home", comment: "Pro feature: Plex, Jellyfin and Emby servers shown as one library")
         case .watchTogether: return TogetherCopy.title
+        case .originalFiles: return String(localized: "Original Files", comment: "Pro feature and setting: files the system player cannot play are opened on this device instead of being converted by the server")
         }
     }
 
@@ -52,6 +54,7 @@ package enum ProFeature: String, CaseIterable, Sendable {
         case .libraryChannels: return String(localized: "Your shows, decades and genres in the TV guide, each always on. Switch on and something you own is playing.", comment: "Pro feature summary for Channels from Your Library")
         case .severalServers: return String(localized: "Plex, Jellyfin and Emby side by side: one Home, one search, and what you watched is the same on all of them.", comment: "Pro feature summary for Several Servers in One Home")
         case .watchTogether: return String(localized: "Start a film for everyone, each at home on their own device, and a pause is a pause for all. Joining is free.", comment: "Pro feature summary for Watch Together")
+        case .originalFiles: return String(localized: "MKV, DTS, TrueHD and Blu-ray subtitles open right here with the picture untouched. Your server sends the file and converts nothing.", comment: "Pro feature summary for Original Files")
         case .sportsResearch: return String(localized: "Your own model looks up the videos Plex has no agent for, sports, adult or anything else, and gives each a real title, date, people and poster.", comment: "Pro feature summary for Library Research")
         }
     }
@@ -72,6 +75,7 @@ package enum ProFeature: String, CaseIterable, Sendable {
         case .libraryChannels: return "sparkles.tv"
         case .severalServers: return "server.rack"
         case .watchTogether: return TogetherCopy.symbol
+        case .originalFiles: return "film.stack"
         }
     }
 
@@ -80,8 +84,8 @@ package enum ProFeature: String, CaseIterable, Sendable {
     /// What to Watch, Previously On and Search by Scene show where Crucible has its hosted AI, which a source build and the demo do not.
     /// Sports Research shows to someone paired with a Crucible Server, which it runs on. Trakt Community shows while Trakt is connected.
     /// Sidebar Shortcuts show where Crucible has its own sidebar over Home, which the app that has one says. Watch Together shows to someone
-    /// with a server that keeps groups.
-    package static func listed(isTV: Bool = AppPlatform.isTV, includingRequests: Bool = false, includingHosted: Bool = HostedBrain.isAvailable, includingServer: Bool = CompanionStore.load() != nil, includingTrakt: Bool = TraktAccount.isLinked, includingShortcuts: Bool = false, includingGroups: Bool = Together.isOffered) -> [ProFeature] {
+    /// with a server that keeps groups. Original Files show in an app that carries the engine.
+    package static func listed(isTV: Bool = AppPlatform.isTV, includingRequests: Bool = false, includingHosted: Bool = HostedBrain.isAvailable, includingServer: Bool = CompanionStore.load() != nil, includingTrakt: Bool = TraktAccount.isLinked, includingShortcuts: Bool = false, includingGroups: Bool = Together.isOffered, includingEngine: Bool = OriginalFiles.isInstalled) -> [ProFeature] {
         allCases.filter { feature in
             switch feature {
             case .whatToWatch, .previouslyOn, .sceneSearch: return includingHosted
@@ -93,6 +97,7 @@ package enum ProFeature: String, CaseIterable, Sendable {
             case .traktCommunity: return includingTrakt
             case .shortcuts: return includingShortcuts && !isTV
             case .watchTogether: return includingGroups
+            case .originalFiles: return includingEngine
             }
         }
     }

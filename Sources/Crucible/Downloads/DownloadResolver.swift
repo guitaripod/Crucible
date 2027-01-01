@@ -49,7 +49,7 @@ enum DownloadResolver {
         let container = try await api.requestContainer(.metadata(ratingKey: ratingKey))
         guard let metadata = container.Metadata?.first,
               let versions = metadata.Media,
-              let mediaIndex = MediaVersions.preferredIndex(versions),
+              let mediaIndex = MediaVersions.preferredIndex(versions, capabilities: .current.withoutOriginalFiles),
               let part = versions[mediaIndex].Part?.first else {
             throw DownloadResolverError.noMediaFound
         }

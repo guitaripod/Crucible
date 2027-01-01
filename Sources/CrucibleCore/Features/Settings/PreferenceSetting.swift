@@ -23,6 +23,8 @@ package enum PreferenceSetting: CaseIterable, Sendable {
     case streamingQuality
     case remoteQuality
     case cellularQuality
+    /// Files the system player cannot play are opened here, with Crucible Pro.
+    case originalFiles
     case autoplayNextEpisode
     case upNextCountdown
     case stillWatching
@@ -99,6 +101,7 @@ package enum PreferenceSetting: CaseIterable, Sendable {
         case .mergeDuplicateTitles: return String(localized: "Merge Duplicates", comment: "Setting: show copies of one title the server lists separately as one")
         case .montagePreviews: return MontageCopy.title
         case .rewindAfterBreak: return String(localized: "Rewind After a Break")
+        case .originalFiles: return ProFeature.originalFiles.title
         case .instantStart: return String(localized: "Instant Start", comment: "Setting: get a title ready before Play is pressed")
         case .pictureFirst: return PictureFirst.title
         case .cornerPlayback: return CornerPlayback.settingTitle
@@ -152,6 +155,7 @@ package enum PreferenceSetting: CaseIterable, Sendable {
         case .rewindAfterBreak: return String(localized: "After a break, playback backs up a few seconds, more the longer you were away.")
         case .pictureFirst: return PictureFirst.explanation
         case .cornerPlayback: return CornerPlayback.explanation
+        case .originalFiles: return ProFeature.originalFiles.summary
         case .instantStart: return String(localized: "Gets a title ready while you look at it, so it plays the moment you press Play. Nothing is loaded ahead on mobile data or in Low Power Mode.")
         case .stillWatching: return String(localized: "Asks before the next episode once this many have played in a row without the remote.")
         case .postPlaySuggestions: return String(localized: "When a movie or the last episode of a show ends, titles like it wait on the screen instead of the player closing.")
@@ -206,6 +210,7 @@ package enum PreferenceSetting: CaseIterable, Sendable {
         case .mergeDuplicateTitles: return "square.on.square"
         case .montagePreviews: return "film.stack"
         case .rewindAfterBreak: return "gobackward"
+        case .originalFiles: return ProFeature.originalFiles.symbol
         case .instantStart: return "bolt.fill"
         case .pictureFirst: return "arrow.up.left.and.arrow.down.right"
         case .cornerPlayback: return CornerPlayback.symbol
@@ -303,6 +308,8 @@ package enum PreferenceSetting: CaseIterable, Sendable {
             })
         case .rewindAfterBreak:
             return .toggle(isOn: Preferences.rewindAfterBreak)
+        case .originalFiles:
+            return .toggle(isOn: OriginalFiles.isOn)
         case .instantStart:
             return .toggle(isOn: Preferences.instantStart)
         case .pictureFirst:
@@ -485,6 +492,7 @@ package enum PreferenceSetting: CaseIterable, Sendable {
         case .mergeDuplicateTitles: Preferences.mergesDuplicateTitles = isOn
         case .montagePreviews: Preferences.playsMontages = isOn
         case .rewindAfterBreak: Preferences.rewindAfterBreak = isOn
+        case .originalFiles: Preferences.opensOriginalFiles = isOn
         case .instantStart: Preferences.instantStart = isOn
         case .boostQuietSound: Preferences.boostsQuietSound = isOn
         case .eyeComfortSleepTimer: Preferences.eyeComfortFollowsSleepTimer = isOn
@@ -509,6 +517,15 @@ package enum PreferenceSetting: CaseIterable, Sendable {
             ServerRouteMonitor.shared.preferencesChanged()
         }
         Self.didChange?(self)
+    }
+
+    /// Switches the setting for a viewer who pressed it. One that belongs to Crucible Pro opens the paywall first where there is none, and
+    /// `done` runs once the row may show where the switch came to stand.
+    @MainActor
+    package func press(_ isOn: Bool, with access: ProAccess = .shared, done: @escaping @MainActor () -> Void) {
+        setOn(isOn)
+        guard isOn, self == .originalFiles, access.isKnownFree else { return done() }
+        access.requestUnlock(.originalFiles) { _ in done() }
     }
 
     /// Puts the setting back to what a new install starts with.
@@ -541,6 +558,7 @@ package enum PreferenceSetting: CaseIterable, Sendable {
         .mergeDuplicateTitles: .toggle(isOn: true),
         .montagePreviews: .toggle(isOn: true),
         .rewindAfterBreak: .toggle(isOn: true),
+        .originalFiles: .toggle(isOn: true),
         .instantStart: .toggle(isOn: true),
         .boostQuietSound: .toggle(isOn: true),
         .pictureFirst: .toggle(isOn: false),

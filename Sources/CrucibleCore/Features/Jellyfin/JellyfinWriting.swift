@@ -351,6 +351,7 @@ extension JellyfinWriting {
             out["selected"] = true
             out["bitDepth"] = stream.bitDepth
             out["frameRate"] = stream.realFrameRate
+            out["scanType"] = stream.isInterlaced.map { $0 ? "interlaced" : "progressive" }
             out.merge(brightness(stream)) { $1 }
         case "Audio":
             out["streamType"] = 2

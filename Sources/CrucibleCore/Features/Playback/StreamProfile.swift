@@ -22,12 +22,23 @@ package struct PlaybackCapabilities: Sendable, Equatable {
     /// and subtitle a library carries, and picks the file's own tracks, so a file only goes through the transcoder at a lower
     /// quality or after it failed to play.
     package let playsEveryFile: Bool
+    /// Whether the app opens files the system player cannot play and repackages them here (`OriginalFiles`).
+    package var opensOriginalFiles: Bool
 
-    package init(decodesHEVC: Bool, decodesAV1: Bool, showsHDR: Bool, playsEveryFile: Bool = false) {
+    package init(decodesHEVC: Bool, decodesAV1: Bool, showsHDR: Bool, playsEveryFile: Bool = false, opensOriginalFiles: Bool = false) {
         self.decodesHEVC = decodesHEVC
         self.decodesAV1 = decodesAV1
         self.showsHDR = showsHDR
         self.playsEveryFile = playsEveryFile
+        self.opensOriginalFiles = opensOriginalFiles
+    }
+
+    /// The same device for a player that only takes what the system plays: a channel, a download, or a playback that is already in the
+    /// server's hands.
+    package var withoutOriginalFiles: PlaybackCapabilities {
+        var plain = self
+        plain.opensOriginalFiles = false
+        return plain
     }
 
     package static var current: PlaybackCapabilities {
@@ -38,7 +49,8 @@ package struct PlaybackCapabilities: Sendable, Equatable {
         return PlaybackCapabilities(
             decodesHEVC: VTIsHardwareDecodeSupported(kCMVideoCodecType_HEVC),
             decodesAV1: VTIsHardwareDecodeSupported(kCMVideoCodecType_AV1),
-            showsHDR: AVPlayer.eligibleForHDRPlayback
+            showsHDR: AVPlayer.eligibleForHDRPlayback,
+            opensOriginalFiles: OriginalFiles.isOn
         )
         #else
         return provided.withLock { $0 } ?? .everything
@@ -62,7 +74,8 @@ package struct PlaybackCapabilities: Sendable, Equatable {
     private static var forcedForTesting: PlaybackCapabilities? {
         guard let listed = ProcessInfo.processInfo.environment["CRUCIBLE_CAPABILITIES"] else { return nil }
         let names = Set(listed.lowercased().split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) })
-        return PlaybackCapabilities(decodesHEVC: names.contains("hevc"), decodesAV1: names.contains("av1"), showsHDR: names.contains("hdr"))
+        return PlaybackCapabilities(decodesHEVC: names.contains("hevc"), decodesAV1: names.contains("av1"), showsHDR: names.contains("hdr"),
+                                    opensOriginalFiles: OriginalFiles.isOn)
     }
     #endif
 }

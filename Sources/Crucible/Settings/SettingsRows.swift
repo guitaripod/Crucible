@@ -31,8 +31,7 @@ enum SettingsRows {
                 content.iconTint = tint
                 content.hint = entry.explanation
                 content.toggle = .init(isOn: isOn) { isOn in
-                    setting.setOn(isOn)
-                    changed()
+                    setting.press(isOn, done: changed)
                 }
                 cell.contentConfiguration = content
             case .choice:

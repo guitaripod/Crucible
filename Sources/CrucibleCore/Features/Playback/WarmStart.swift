@@ -36,7 +36,7 @@ package enum WarmDepth: Int, Sendable, Comparable {
 package enum StreamCost: Sendable, Equatable {
     /// The file as it is: the server only hands out bytes that are asked for.
     case file
-    /// The file's video repackaged into a stream, which takes a process on the server and little else.
+    /// The file's video repackaged into a stream, which takes a process on the server, or this device, and little else.
     case remux
     /// The video encoded anew, which takes a good part of the server's processor or its encoder.
     case encode
@@ -44,7 +44,9 @@ package enum StreamCost: Sendable, Equatable {
     /// A stream served from this device itself, as the built-in demo library's is, costs no server anything however it
     /// is made.
     package init(_ stream: ResolvedStream) {
-        if stream.isDirectPlay || ["127.0.0.1", "localhost", "::1"].contains(stream.url.host ?? "") {
+        if stream.isOriginal {
+            self = .remux
+        } else if stream.isDirectPlay || ["127.0.0.1", "localhost", "::1"].contains(stream.url.host ?? "") {
             self = .file
         } else if let video = stream.decision?.videoDecision, video != "transcode" {
             self = .remux

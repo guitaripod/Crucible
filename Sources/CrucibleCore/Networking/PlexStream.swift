@@ -3,6 +3,8 @@ import Foundation
 package struct PlexStream: Decodable, Sendable, Identifiable {
     package let id: Int?
     package let streamType: Int
+    /// The stream's number in its file, as the file counts them; nil for a subtitle in a file of its own.
+    package let index: Int?
     package let codec: String?
     package let language: String?
     let languageCode: String?
@@ -26,9 +28,11 @@ package struct PlexStream: Decodable, Sendable, Identifiable {
     /// What a player without Dolby Vision sees in the base layer: 1 HDR10, 2 SDR, 4 HLG, 6 HDR10 on a UHD Blu-ray, 0 nothing usable.
     package let doviCompatibility: Int?
     package let hdr10PlusPresent: Bool
+    /// "interlaced" or "progressive".
+    let scanType: String?
 
     enum CodingKeys: String, CodingKey {
-        case id, streamType, codec, language, languageCode, languageTag
+        case id, streamType, index, codec, language, languageCode, languageTag
         case channels, bitrate, title, selected
         case isDefault = "default"
         case forced, format, key, displayTitle
@@ -37,6 +41,7 @@ package struct PlexStream: Decodable, Sendable, Identifiable {
         case doviProfile = "DOVIProfile"
         case doviCompatibility = "DOVIBLCompatID"
         case hdr10PlusPresent = "HDR10PlusPresent"
+        case scanType
     }
 
     /// The picture's facts decode leniently, as numbers, strings or flags, so a server that spells one differently costs that
@@ -49,6 +54,7 @@ package struct PlexStream: Decodable, Sendable, Identifiable {
         }
         id = try container.decodeIfPresent(Int.self, forKey: .id)
         streamType = try container.decode(Int.self, forKey: .streamType)
+        index = PlexNumber.decode(container, .index, Int.self)
         codec = try container.decodeIfPresent(String.self, forKey: .codec)
         language = try container.decodeIfPresent(String.self, forKey: .language)
         languageCode = try container.decodeIfPresent(String.self, forKey: .languageCode)
@@ -69,6 +75,7 @@ package struct PlexStream: Decodable, Sendable, Identifiable {
         doviProfile = PlexNumber.decode(container, .doviProfile, Int.self)
         doviCompatibility = PlexNumber.decode(container, .doviCompatibility, Int.self)
         hdr10PlusPresent = flag(.hdr10PlusPresent)
+        scanType = (try? container.decodeIfPresent(String.self, forKey: .scanType)) ?? nil
     }
 
     /// The stream's language as a code, for finding the same language among another file's streams.
@@ -81,9 +88,11 @@ package struct PlexStream: Decodable, Sendable, Identifiable {
         languageTag ?? languageCode
     }
 
+    package var isInterlaced: Bool { scanType?.lowercased() == "interlaced" }
+
     package var isBitmap: Bool {
         guard let codec else { return false }
-        let bitmapCodecs = ["dvd_subtitle", "hdmv_pgs_subtitle", "pgssub", "vobsub", "dvb_subtitle"]
+        let bitmapCodecs = ["pgs", "dvd_subtitle", "hdmv_pgs_subtitle", "pgssub", "vobsub", "dvb_subtitle"]
         return bitmapCodecs.contains(codec)
     }
 

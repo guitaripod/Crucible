@@ -1,0 +1,158 @@
+import Foundation
+#if canImport(os)
+import os
+#endif
+
+/// Original Files: this device opens a file the system player cannot play by itself, an MKV, a DTS or TrueHD track, a Blu-ray
+/// subtitle, and repackages it here as it plays, with the picture untouched. The server then only hands out the file, so a small
+/// server plays what it could never convert, and nothing is lost on the way.
+///
+/// The engine that does it is part of Crucible Pro and comes with the apps from the App Store (`install`). Without it a title plays
+/// as it always did, through the server's converter.
+package enum OriginalFiles {
+    private struct State {
+        var isInstalled = false
+        var isUnlocked = false
+        var refused: Set<String> = []
+    }
+
+    private static let state = OSAllocatedUnfairLock(initialState: State())
+
+    /// The app carries an engine that opens files, for whoever has Crucible Pro in `access`. Called once, before the first screen. A
+    /// store that has not answered yet holds nothing back.
+    @MainActor
+    package static func install(for access: ProAccess = .shared) {
+        let follow: @MainActor () -> Void = { [weak access] in
+            let isUnlocked = access?.isKnownFree == false
+            state.withLock { $0.isUnlocked = isUnlocked }
+        }
+        state.withLock { $0.isInstalled = true }
+        follow()
+        access.observe { _ in follow() }
+    }
+
+    /// Whether the app could open files here at all, for the setting and the line that says so.
+    package static var isInstalled: Bool { state.withLock { $0.isInstalled } }
+
+    /// Whether files are opened here now: the engine is there, the viewer has Pro and did not switch it off.
+    package static var isOn: Bool {
+        state.withLock { $0.isInstalled && $0.isUnlocked } && Preferences.opensOriginalFiles
+    }
+
+    /// Whether Crucible Pro would have opened the file `stream` is converted from: the engine is there, the viewer has no Pro, and the
+    /// file is one it takes at the `quality` chosen.
+    package static func wouldOpen(_ stream: ResolvedStream, at quality: Preferences.Quality, capabilities: PlaybackCapabilities = .current) -> Bool {
+        guard !stream.isDirectPlay, state.withLock({ $0.isInstalled && !$0.isUnlocked }), let media = stream.media, media.isWithin(quality.ceiling) else { return false }
+        var withPro = capabilities
+        withPro.opensOriginalFiles = true
+        return takes(media, capabilities: withPro)
+    }
+
+    /// Remembers that the engine could not open `file`, so the title goes to the server's converter until the app starts again.
+    package static func refuse(_ file: String) {
+        _ = state.withLock { $0.refused.insert(file) }
+    }
+
+    package static func hasRefused(_ file: String) -> Bool {
+        state.withLock { $0.refused.contains(file) }
+    }
+
+    #if DEBUG
+    /// Puts everything back to how an app without the engine starts.
+    package static func reset() {
+        state.withLock { $0 = State() }
+    }
+    #endif
+
+    private static let containers: Set<String> = ["mkv", "matroska", "webm", "mp4", "mov", "m4v", "mpegts", "ts", "m2ts", "avi"]
+
+    /// Whether `media` is a file this device opens itself: one file, in a container the engine reads, with a picture the chip decodes.
+    /// The sound and the subtitles never decide it, since the engine takes all of them.
+    package static func takes(_ media: PlexMedia, capabilities: PlaybackCapabilities) -> Bool {
+        guard capabilities.opensOriginalFiles, let parts = media.Part, parts.count == 1, let part = parts.first, !hasRefused(part.key),
+              let container = media.containerName, containers.contains(container) else { return false }
+        return decodes(media, picture: part.Stream?.first { $0.streamType == 1 }, capabilities: capabilities)
+    }
+
+    /// The chip decodes H.264 in 8 bits and progressive, HEVC and AV1 in up to 10 bits, all with the colour stored at a quarter of the
+    /// picture's size. Only an Apple TV HD decodes no HEVC, and it takes H.264 no larger than 1080p.
+    private static func decodes(_ media: PlexMedia, picture: PlexStream?, capabilities: PlaybackCapabilities) -> Bool {
+        let profile = media.videoProfile?.lowercased() ?? ""
+        guard !profile.contains("4:"), !profile.contains("rext"), picture?.isInterlaced != true else { return false }
+        let depth = picture?.bitDepth ?? (profile.contains("10") ? 10 : 8)
+        switch media.videoCodec?.lowercased() {
+        case "h264": return depth == 8 && (capabilities.decodesHEVC || (media.height ?? 0) <= 1088)
+        case "hevc": return depth <= 10 && capabilities.decodesHEVC
+        case "av1": return depth <= 10 && capabilities.decodesAV1 && !["high", "professional"].contains(profile)
+        default: return false
+        }
+    }
+}
+
+/// A sound track or a subtitle of a file, as the engine finds it: by its number in the file, by its place among the tracks of its kind
+/// where the server gives no number, or by the address of a subtitle's own file.
+package struct OriginalTrack: Sendable, Equatable {
+    /// The server's id of the stream.
+    package let id: Int
+    package let index: Int?
+    package let place: Int
+    package let file: URL?
+    package let format: String?
+    package let language: String?
+    package let name: String?
+    package let isForced: Bool
+    /// Whether the subtitle is made of pictures, which the app draws over the film itself.
+    package let isPicture: Bool
+}
+
+/// What the engine is asked to open: the file, where to start and the tracks to start with.
+package struct OriginalFileRequest: Sendable, Equatable {
+    package let url: URL
+    package let start: Double
+    package let audioTracks: [OriginalTrack]
+    package let subtitles: [OriginalTrack]
+    package let audio: Int?
+    package let subtitle: Int?
+
+    /// `book` knows where the files of the subtitles beside the film are. A track the server names by no id cannot be chosen, and is
+    /// left out after its place was counted.
+    package init(stream: ResolvedStream, start: Double, in book: ServerAddressBook) {
+        url = stream.url
+        self.start = max(0, start)
+        audioTracks = Self.tracks(stream.audioTracks, in: book)
+        subtitles = Self.tracks(stream.subtitles, in: book)
+        audio = PlaybackTrackMenu.playingAudioId(stream.audioTracks, selectedId: stream.chosenAudioStreamId)
+        subtitle = stream.chosenSubtitleId
+    }
+
+    private static func tracks(_ streams: [PlexStream], in book: ServerAddressBook) -> [OriginalTrack] {
+        let inFile = streams.filter { $0.key == nil }.enumerated().sorted { left, right in
+            (left.element.index ?? left.offset, left.offset) < (right.element.index ?? right.offset, right.offset)
+        }.map(\.element)
+        return streams.compactMap { stream in
+            guard let id = stream.id else { return nil }
+            return OriginalTrack(
+                id: id,
+                index: stream.key == nil ? stream.index : nil,
+                place: inFile.firstIndex { $0.id == id } ?? 0,
+                file: stream.key.flatMap { book.file($0) },
+                format: stream.key == nil ? nil : stream.format ?? stream.codec,
+                language: stream.bcp47Language,
+                name: stream.title ?? stream.displayTitle,
+                isForced: stream.forced == true,
+                isPicture: stream.isBitmap
+            )
+        }
+    }
+}
+
+extension Preferences {
+    private static let originalFilesKey = "opensOriginalFiles"
+
+    /// Opens files the system player cannot play on this device instead of having the server convert them (`OriginalFiles`). On by
+    /// default.
+    package static var opensOriginalFiles: Bool {
+        get { UserDefaults.standard.object(forKey: originalFilesKey) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: originalFilesKey) }
+    }
+}

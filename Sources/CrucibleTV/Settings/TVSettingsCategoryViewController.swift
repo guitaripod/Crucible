@@ -60,8 +60,7 @@ final class TVSettingsCategoryViewController: TVSettingsScaffold {
             case .choice:
                 TVNavigation.push(TVSettingsChoiceViewController(setting: setting), from: self)
             case .toggle(let isOn):
-                setting.setOn(!isOn)
-                refreshRows()
+                setting.press(!isOn) { [weak self] in self?.refreshRows() }
             }
         case .destination(let destination):
             open(destination)

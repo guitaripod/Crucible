@@ -15,11 +15,13 @@ package enum SubtitleDelivery: String, Sendable {
     case burned
     /// A file of its own that the player fetches and draws over a converted picture, in the look the subtitle was made with.
     case beside
+    /// Pictures of the file's own, which this device reads out of it and draws over the film (`OriginalFiles`).
+    case drawn
 
     /// The transcoder's `subtitles` parameter for this delivery.
     var transcodeParameter: String {
         switch self {
-        case .none, .beside: "none"
+        case .none, .beside, .drawn: "none"
         case .track: "auto"
         case .burned: "burn"
         }
@@ -29,6 +31,8 @@ package enum SubtitleDelivery: String, Sendable {
 package struct ResolvedStream: Sendable {
     package let url: URL
     package let isDirectPlay: Bool
+    /// Whether the file is one this device opens and repackages itself (`OriginalFiles`), which the system player alone cannot play.
+    package let isOriginal: Bool
     package let sessionId: String
     package let subtitles: [PlexStream]
     package let audioTracks: [PlexStream]
@@ -81,8 +85,10 @@ package struct ResolvedStream: Sendable {
         subtitleDelivery: SubtitleDelivery = .none,
         mediaIndex: Int = 0,
         opensWhereAsked: Bool = true,
-        pieceFault: PieceFault? = nil
+        pieceFault: PieceFault? = nil,
+        isOriginal: Bool = false
     ) {
+        self.isOriginal = isOriginal
         self.pieceFault = pieceFault
         self.opensWhereAsked = opensWhereAsked
         self.mediaIndex = mediaIndex
@@ -110,8 +116,16 @@ package struct ResolvedStream: Sendable {
             subtitleDelivery: subtitleDelivery,
             mediaIndex: mediaIndex,
             opensWhereAsked: opensWhereAsked,
-            pieceFault: pieceFault
+            pieceFault: pieceFault,
+            isOriginal: isOriginal
         )
+    }
+
+    /// How the player shows `id` from what it already has.
+    private func delivery(ofTrack id: Int?) -> SubtitleDelivery {
+        guard let id else { return .none }
+        guard isDirectPlay else { return .beside }
+        return isOriginal && subtitles.first { $0.id == id }?.isBitmap == true ? .drawn : .track
     }
 
     /// The same stream with these of its tracks playing, switched by the player itself.
@@ -120,10 +134,11 @@ package struct ResolvedStream: Sendable {
             url: url, isDirectPlay: isDirectPlay, sessionId: sessionId, subtitles: subtitles, audioTracks: audioTracks, markers: markers,
             media: media, decision: decision, chapters: chapters, chosenSubtitleId: subtitle, chosenAudioStreamId: audio,
             segments: segments,
-            subtitleDelivery: subtitle == nil ? .none : isDirectPlay ? .track : .beside,
+            subtitleDelivery: delivery(ofTrack: subtitle),
             mediaIndex: mediaIndex,
             opensWhereAsked: opensWhereAsked,
-            pieceFault: pieceFault
+            pieceFault: pieceFault,
+            isOriginal: isOriginal
         )
     }
 }
@@ -148,6 +163,7 @@ package enum MediaVersions {
         let plays = capabilities.playsEveryFile
             || StreamResolver.isDirectPlayable(container: media.containerName, videoCodec: media.videoCodec, audioCodec: media.audioCodec,
                                                capabilities: capabilities)
+            || OriginalFiles.takes(media, capabilities: capabilities)
         return (plays ? 1 : 0, media.height ?? 0, media.bitrate ?? 0)
     }
 }
@@ -181,7 +197,7 @@ package enum StreamResolver {
     /// always-on captions. The server is told the choice, so a converted stream carries exactly that subtitle, or none. A text
     /// subtitle travels as a WebVTT track; an image subtitle, or a text one on a server that answers it will burn it in, is burned.
     /// A player that takes every file (`PlaybackCapabilities.playsEveryFile`) plays it as it is at full quality, whatever it
-    /// carries and whichever streams are chosen. A file that already is within the quality chosen counts as full quality: the server
+    /// carries and whichever streams are chosen; so does one that is opened here (`OriginalFiles`). A file that already is within the quality chosen counts as full quality: the server
     /// has nothing to gain on it.
     package static func resolve(
         api: APIClient,
@@ -247,11 +263,12 @@ package enum StreamResolver {
                                     capabilities: capabilities)
         )
         let isWithinLimit = media.isWithin(QualityPolicy.current(for: book.baseURL).ceiling)
+        let isOriginal = !playsAsItIs && OriginalFiles.takes(media, capabilities: capabilities)
         if !forceTranscode,
            isWithinLimit,
-           playsAsItIs,
+           playsAsItIs || isOriginal,
            let directURL = book.file(part.key) {
-            MidgarLog.notice("Direct play ratingKey=\(ratingKey) source=\(source.name)", category: .playback)
+            MidgarLog.notice("Direct play ratingKey=\(ratingKey) source=\(source.name) opened=\(isOriginal ? "here" : "by the player")", category: .playback)
             return ResolvedStream(
                 url: directURL,
                 isDirectPlay: true,
@@ -264,8 +281,9 @@ package enum StreamResolver {
                 chosenSubtitleId: selectedSubtitleId,
                 chosenAudioStreamId: selectedAudioStreamId,
                 segments: segments,
-                subtitleDelivery: subtitle == nil ? .none : .track,
-                mediaIndex: mediaIndex
+                subtitleDelivery: subtitle.map { isOriginal && $0.isBitmap ? .drawn : .track } ?? .none,
+                mediaIndex: mediaIndex,
+                isOriginal: isOriginal
             )
         }
 

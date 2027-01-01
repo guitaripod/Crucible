@@ -143,6 +143,13 @@ package enum StreamInfo {
         if let reason = stream.decision?.transcodeText ?? stream.decision?.directPlayText, !stream.isDirectPlay, !reason.isEmpty {
             lines.append(StreamInfoLine(label: String(localized: "Server", comment: "Stream Info label for the server's own explanation"), value: reason))
         }
+        if OriginalFiles.wouldOpen(stream, at: quality) {
+            lines.append(StreamInfoLine(
+                label: "Crucible Pro",
+                value: String(localized: "Plays this file as it is, with nothing converted.", comment: "Stream Info line beside Crucible Pro, on a title the server converts"),
+                wraps: true
+            ))
+        }
         return lines
     }
 
@@ -166,6 +173,7 @@ package enum StreamInfo {
     }
 
     private static func method(_ stream: ResolvedStream) -> String {
+        if stream.isOriginal { return String(localized: "Original File, Opened Here", comment: "Stream Info: this device opens the file itself and the server converts nothing") }
         if stream.isDirectPlay { return String(localized: "Direct Play", comment: "Stream Info: the file plays as it is") }
         guard let decision = stream.decision else { return String(localized: "Converted by the Server", comment: "Stream Info: the server prepares the stream") }
         if decision.subtitleDecision == "burn" { return String(localized: "Converting Video, Subtitles Burned In", comment: "Stream Info playback method") }

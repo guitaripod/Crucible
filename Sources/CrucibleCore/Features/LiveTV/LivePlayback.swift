@@ -141,7 +141,7 @@ package enum LivePlayback {
         let languages = join.languages
         let stream = try await StreamResolver.resolve(api: api, ratingKey: join.title.ratingKey, startSecs: join.at > 0 ? join.at : nil, selectedSubtitleId: nil,
                                                       selectedAudioStreamId: nil, languages: languages, honorsServerSelection: languages == nil,
-                                                      captionLanguage: captionLanguage)
+                                                      captionLanguage: captionLanguage, capabilities: .current.withoutOriginalFiles)
         return LivePlaybackPlan(url: stream.url, headers: ServerAddressBook.headers(for: stream.url, token: api.token), format: .title,
                                 transcodeSession: stream.isDirectPlay ? nil : stream.sessionId, title: LivePlaybackPlan.Title(join: join, stream: stream))
     }
