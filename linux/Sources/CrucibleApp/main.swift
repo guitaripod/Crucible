@@ -285,16 +285,16 @@ func scheduleCaptures(_ arguments: [String], window: Window, coordinator: AppCoo
     let specs = arguments.indices.filter { arguments[$0] == "--capture" && $0 + 1 < arguments.count }.map { arguments[$0 + 1] }
     guard !specs.isEmpty else { return }
     for (index, spec) in specs.enumerated() {
-        let parts = spec.split(separator: ":", maxSplits: 2, omittingEmptySubsequences: false).map(String.init)
-        guard parts.count == 3, let seconds = Double(parts[0]) else { continue }
+        guard let first = spec.firstIndex(of: ":"), let last = spec.lastIndex(of: ":"), first < last, let seconds = Double(spec[..<first]) else { continue }
+        let (keys, path) = (String(spec[spec.index(after: first)..<last]), String(spec[spec.index(after: last)...]))
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds) {
             MainActor.assumeIsolated {
-                performCaptureInput(parts[1], in: window) {
+                performCaptureInput(keys, in: window) {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
                         MainActor.assumeIsolated {
                             let capture = window.capture()
-                            let ok = PNGWriter.write(linear: capture.pixels, width: capture.width, height: capture.height, to: parts[2])
-                            print("capture \(ok ? "wrote" : "FAILED") \(parts[2]) pages \(pageLengths(in: window.contentView).joined(separator: " "))")
+                            let ok = PNGWriter.write(linear: capture.pixels, width: capture.width, height: capture.height, to: path)
+                            print("capture \(ok ? "wrote" : "FAILED") \(path) pages \(pageLengths(in: window.contentView).joined(separator: " "))")
                             if index == specs.count - 1 { done() }
                         }
                     }
