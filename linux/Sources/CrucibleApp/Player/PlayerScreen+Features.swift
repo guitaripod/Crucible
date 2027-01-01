@@ -128,6 +128,7 @@ extension PlayerScreen {
     }
 
     private func presentSpeeds(anchor: Rect) {
+        guard !isTogether else { return setSpeed(1) }
         let items = Self.speeds.map { value in
             MenuView.Item(id: String(value), title: Self.speedTitle(value), isChecked: abs(value - speed) < 0.01)
         }
@@ -141,7 +142,9 @@ extension PlayerScreen {
         return "\(number)×"
     }
 
+    /// Runs at `value` times the usual speed; a group keeps to the usual one, and says so.
     func setSpeed(_ value: Double) {
+        guard !isTogether else { return say(TogetherCopy.oneSpeed, symbol: "gauge.with.dots.needle.67percent", near: .speed) }
         speed = value
         player?.set("speed", String(value))
         transport.isSpeedChanged = abs(value - 1) > 0.01
@@ -368,7 +371,7 @@ extension PlayerScreen {
         guard let player, let stream else { return }
         let snapshot = positionAtLastBeat
         let resumes = BreakRule.resumesPlaying(wasPlaying: !player.state.isPaused, away: away)
-        let rewind = Preferences.rewindAfterBreak ? BreakRule.rewind(after: away) : 0
+        let rewind = Preferences.rewindAfterBreak && !isTogether ? BreakRule.rewind(after: away) : 0
         let target = BreakRule.target(snapshot: snapshot, rewind: rewind, markers: segments)
         MidgarLog.notice("Playback returned away=\(away.components.seconds)s snapshot=\(Int(snapshot)) target=\(Int(target)) playing=\(resumes)",
                          category: .playback)

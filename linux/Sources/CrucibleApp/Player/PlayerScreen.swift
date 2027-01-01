@@ -143,6 +143,8 @@ final class PlayerScreen: View {
     /// The sync, framing and taste set for this title (`PlayerTweaks`).
     var tweaks = PlayerTweaks()
     var toast: PlayerToast?
+    var togetherWatch: TogetherWatch?
+    var lastTogetherMotion: TogetherReading.Motion?
     var subtitleWatch: SubtitleMakingWatch?
     var subtitleCard: SubtitleMakingCard?
     /// A subtitle shown on its own for a while: while the sound is muted, or until the stretch a skip back replays has

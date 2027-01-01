@@ -91,6 +91,8 @@ extension PlayerScreen {
     func close() {
         guard !closed else { return }
         closed = true
+        togetherWatch = nil
+        Together.shared.ended(self)
         scan?.task?.cancel()
         scan = nil
         window?.showsHDRContent = false

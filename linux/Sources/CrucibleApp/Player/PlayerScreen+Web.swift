@@ -426,7 +426,7 @@ extension PlayerScreen {
     func skipDecision(for segment: SkipMarker) -> SkipDecision {
         guard web != nil else {
             let kind = SkipKind(segment.kind)
-            return SkipDecision.decide(titleRules.mode(for: kind, settings: SkipSettings.mode(for: kind)), for: segment, titlesBefore: run.titlesBefore)
+            return SkipDecision.decide(Together.skipping(titleRules.mode(for: kind, settings: SkipSettings.mode(for: kind))), for: segment, titlesBefore: run.titlesBefore)
         }
         switch WebSettings.sponsorMode {
         case .automatic: return segment.isCredits ? .offer : .skip

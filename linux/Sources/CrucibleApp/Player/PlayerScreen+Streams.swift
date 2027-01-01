@@ -56,6 +56,7 @@ extension PlayerScreen {
             startWeb()
             return
         }
+        beginTogether()
         loadInfo()
         loadArtworkForMediaControls()
         resolveFirstStream()
@@ -63,7 +64,8 @@ extension PlayerScreen {
 
     /// Resolves the stream the title starts with (`FirstStreamPlan`), or takes the one Instant Start resolved for it.
     func resolveFirstStream() {
-        guard case .plex(let api, let item, let resumePosition) = source else { return }
+        guard case .plex(let api, let item, let resume) = source else { return }
+        let resumePosition = firstPlace ?? resume
         let plan = FirstStreamPlan(item: item, resume: resumePosition, tracks: chosenTracks, carried: run.trackLanguages)
         let warm = convertsAfterFailure ? nil : warm?.stream
         resolveTask?.cancel()
@@ -74,7 +76,7 @@ extension PlayerScreen {
                 let resolved = if let ready { ready } else { try await plan.resolve(api: api, startSecs: resumePosition, forceTranscode: convertsAfterFailure) }
                 guard !Task.isCancelled, !closed else { return }
                 subtitlesTurnedOff = resolved.chosenSubtitleId == nil && plan.languages?.subtitlesOff == true
-                load(resolved)
+                load(resolved, from: resumePosition, paused: isTogether)
             } catch {
                 guard !Task.isCancelled else { return }
                 MidgarLog.error("Resolving ratingKey=\(item.id) failed: \(error)", category: .playback)
@@ -98,7 +100,7 @@ extension PlayerScreen {
         transport.chapterMarks = ChapterList.playable(resolved.chapters).map(\.startSecs)
         showStills(of: resolved, api: api)
         player?.set("sub-scale", String(format: "%.2f", Double(Preferences.subtitleSize.rawValue) / 100))
-        player?.set("speed", String(speed))
+        player?.set("speed", String(isTogether ? 1 : speed))
         loadTweaks()
         applyDisplay()
         reapplyLoop()
@@ -164,6 +166,7 @@ extension PlayerScreen {
     }
 
     func stateChanged(_ playerState: VideoPlayer.State) {
+        defer { tellGroup() }
         if arriving?.hasArrived(at: playerState.position) == true { arriving = nil }
         if let preroll, !preroll.isRevealed, playerState.videoWidth > 0 { revealPicture() }
         transport.update(position: position, duration: duration, buffered: playerState.cachedSeconds, paused: playerState.isPaused,

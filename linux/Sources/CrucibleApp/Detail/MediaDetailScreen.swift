@@ -294,6 +294,12 @@ final class MediaDetailScreen: DetailScreen {
             list.append(DetailAction(id: "startOver", title: String(localized: "Start Over"), symbol: "arrow.counterclockwise",
                                      behaviour: .run { [weak self] in self?.play(from: 0) }))
         }
+        if Together.canStart(item) {
+            list.append(DetailAction(id: TogetherMenu.item.id, title: TogetherCopy.title, symbol: Symbol(TogetherCopy.symbol), behaviour: .run { [weak self] in
+                guard let self else { return }
+                TogetherMenu.begin(item, at: model.resumePosition(offlineResumeSecs: nil), api: self.api, from: self)
+            }))
+        }
         list.append(DetailAction(id: "watched", title: model.watchedToggleTitle, symbol: item.isWatched ? "eye.slash" : "checkmark.circle",
                                  behaviour: .run { [weak self] in self?.markWatched(!item.isWatched) }))
         let current = rating.shown(served: model.userRating)

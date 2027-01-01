@@ -549,19 +549,26 @@ final class PlayerToast: View {
     private var tone = GlassTone()
     private var hideTask: Task<Void, Never>?
 
-    func show(_ message: String, symbol: Symbol?) {
+    /// Shows `message` for a moment, or until `hide` or the next one when it `stays`.
+    func show(_ message: String, symbol: Symbol?, stays: Bool = false) {
         self.message = message
         self.symbol = symbol
         shown.set(1, animation: .timed(duration: 0.15, curve: .easeOut))
         startAnimating()
         setNeedsDisplay()
         hideTask?.cancel()
+        guard !stays else { return }
         hideTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(1500))
             guard let self, !Task.isCancelled else { return }
-            self.shown.set(0, animation: .timed(duration: 0.4, curve: .easeInOut))
-            self.startAnimating()
+            self.hide()
         }
+    }
+
+    func hide() {
+        hideTask?.cancel()
+        shown.set(0, animation: .timed(duration: 0.4, curve: .easeInOut))
+        startAnimating()
     }
 
     override var accessibilityLabel: String? { message }

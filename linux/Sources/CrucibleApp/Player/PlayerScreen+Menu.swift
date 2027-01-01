@@ -84,14 +84,17 @@ extension PlayerScreen {
             }))
         }
         if let afterword = afterwordMenuEntry() { entries.append(afterword) }
+        if let together = togetherEntry() { entries.append(together) }
         entries.append(.separator)
         if let quality = webQualitySubmenu() { entries.append(quality) }
         if let liveChat = liveChatMenuEntry() { entries.append(liveChat) }
         entries.append(audioSubmenu())
         entries.append(subtitleSubmenu())
-        entries.append(.submenu(String(localized: "Speed", comment: "Player menu"), detail: Self.speedTitle(speed), symbol: "gauge.with.dots.needle.67percent") {
-            [weak self] in self?.speedEntries() ?? []
-        })
+        if !isTogether {
+            entries.append(.submenu(String(localized: "Speed", comment: "Player menu"), detail: Self.speedTitle(speed), symbol: "gauge.with.dots.needle.67percent") {
+                [weak self] in self?.speedEntries() ?? []
+            })
+        }
         entries.append(.submenu(String(localized: "Picture", comment: "Player menu"), symbol: "photo") { [weak self] in self?.pictureEntries() ?? [] })
         let chapters = ChapterList.playable(stream?.chapters ?? [])
         if !chapters.isEmpty, !isOnLibraryChannel {

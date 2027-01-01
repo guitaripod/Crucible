@@ -64,6 +64,8 @@ final class HomeScreen: ScreenView {
     private var missingNext: [MissingNext] = []
     private var missingNextTask: Task<Void, Never>?
     private let week = HomeWeekSection()
+    private let invitations = HomeInvitations()
+    private var invitationsTask: Task<Void, Never>?
     private let web = HomeWebShelf()
     private let topEdge = SoftTopEdgeView()
     private var weekSummary: HomeWeekSummary?
@@ -100,6 +102,10 @@ final class HomeScreen: ScreenView {
             guard let self else { return }
             self.rootView?.push(StatisticsScreen(api: self.payload.api))
         }
+        invitations.onJoin = { [weak self] group in
+            guard let self else { return }
+            TogetherMenu.join(group, api: self.payload.api, from: self)
+        }
         web.onFeature = { [weak self] info, backdrop in
             guard let self else { return }
             self.restWatch.moved(onto: nil)
@@ -119,6 +125,7 @@ final class HomeScreen: ScreenView {
     isolated deinit {
         observers.forEach { $0() }
         liveTask?.cancel()
+        invitationsTask?.cancel()
         logoTask?.cancel()
     }
 
@@ -168,6 +175,12 @@ final class HomeScreen: ScreenView {
         liveTask = Task { [weak self] in
             await ServerEventHub.shared.listen(api: api, every: .seconds(3), matching: \.changesHome) { self?.reload() }.hold()
         }
+        invitationsTask?.cancel()
+        invitationsTask = Task { [weak self] in
+            await Together.shared.watchOffers { [weak self] found in
+                if self?.invitations.show(found) == true { self?.render() }
+            }
+        }
     }
 
     /// Moves Continue Watching and Up Next on past what the viewer just watched, and with them the focus when it was on the
@@ -199,6 +212,7 @@ final class HomeScreen: ScreenView {
     override func screenWillDisappear() {
         liveTask?.cancel()
         liveTask = nil
+        invitationsTask?.cancel()
         restWatch.moved(onto: nil)
     }
 
@@ -312,6 +326,7 @@ final class HomeScreen: ScreenView {
             sections.append(shelf)
             used.insert(row)
         }
+        if !invitations.groups.isEmpty { sections.append(invitations) }
         for row in HomeLayout.visibleRows() {
             switch row {
             case .continueWatching:

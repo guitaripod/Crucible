@@ -89,6 +89,7 @@ final class Router {
                 root.showDetail(item)
             }
         case .play(let ratingKey):
+            if root?.player?.goesOn(to: ratingKey) == true { return }
             resolve(ratingKey) { root, item in
                 guard DeepLink.isPlayableType(item.mediaType) else {
                     MidgarLog.error("Deep link item \(item.id) is a \(item.mediaType), which cannot be played", category: .lifecycle)

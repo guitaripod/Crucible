@@ -111,7 +111,10 @@ public final class VideoPlayer {
     }
 
     /// Plays or pauses without waiting for mpv.
-    public func setPausedLater(_ paused: Bool) { setLater("pause", paused ? "yes" : "no") }
+    public func setPausedLater(_ paused: Bool) {
+        pauseAsked = (paused, .now)
+        setLater("pause", paused ? "yes" : "no")
+    }
 
     /// Sets an mpv property without waiting for mpv to take it.
     public func setLater(_ property: String, _ value: String) {
@@ -142,7 +145,10 @@ public final class VideoPlayer {
         return (0..<count).filter { get("track-list/\($0)/type") == type && get("track-list/\($0)/external") != "yes" }.count
     }
 
-    public func setPaused(_ paused: Bool) { set("pause", paused ? "yes" : "no") }
+    public func setPaused(_ paused: Bool) {
+        pauseAsked = (paused, .now)
+        set("pause", paused ? "yes" : "no")
+    }
 
     public func togglePause() { setPaused(!state.isPaused) }
 
@@ -169,6 +175,14 @@ public final class VideoPlayer {
     /// real seek (a spinning disk behind a server), so each landing belongs to the seek sent last.
     private static let seekPatience: Duration = .seconds(2)
     private var seekSent: ContinuousClock.Instant?
+    private var pauseAsked: (isPaused: Bool, at: ContinuousClock.Instant)?
+    private static let pausePatience: Duration = .seconds(1)
+    /// Whether mpv has yet to say that it did what it was told last: to run, to pause or to go somewhere.
+    public var isSettling: Bool {
+        if seekSent != nil || state.isSeeking { return true }
+        guard let pauseAsked, pauseAsked.isPaused != state.isPaused else { return false }
+        return pauseAsked.at.duration(to: .now) < Self.pausePatience
+    }
     private var pendingSeek: (seconds: Double, mode: SeekMode)?
 
     private func send(_ target: (seconds: Double, mode: SeekMode)) {
@@ -510,6 +524,10 @@ public final class VideoPlayer {
         let fit = min(Double(viewWidth) / Double(videoWidth), Double(viewHeight) / Double(videoHeight))
         return fit <= 0.5
     }
+
+    /// Hears everything mpv has said until now, for a caller that cannot wait for the event loop to come round to it: `state` is old after
+    /// anything kept this thread for a while. Asking mpv for a property instead would wait for its core, which may be waiting for this thread.
+    public func catchUp() { poll() }
 
     private func poll() {
         guard !isShutDown else { return }

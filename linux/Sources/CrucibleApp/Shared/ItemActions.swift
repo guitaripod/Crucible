@@ -73,6 +73,7 @@ enum ItemActions {
             if HomeMediaRules.isResuming(media) {
                 items.append(.init(id: "restart", title: String(localized: "Play from Beginning"), symbol: "gobackward"))
             }
+            if Together.canStart(media) { items.append(TogetherMenu.item) }
         }
         items.append(.init(id: "details", title: String(localized: "View Details"), symbol: "info.circle"))
         let showKey = HomeMediaRules.showRatingKey(for: media)
@@ -105,6 +106,7 @@ enum ItemActions {
             switch item.id {
             case "play": play(media, api: api, from: view)
             case "restart": play(media, restarting: true, api: api, from: view)
+            case TogetherMenu.item.id: TogetherMenu.begin(media, api: api, from: view)
             case "details": openDetail(media, api: api, from: view)
             case "show":
                 if let showKey { view.rootView?.push(DetailScreen.make(api: api, route: .show(ratingKey: showKey, initialSeasonKey: nil))) }

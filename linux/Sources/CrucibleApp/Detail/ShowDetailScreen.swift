@@ -687,6 +687,7 @@ final class ShowDetailScreen: DetailScreen {
         if status.canPlayFromBeginning {
             items.append(MenuView.Item(id: "restart", title: String(localized: "Play from Beginning"), symbol: "gobackward"))
         }
+        if Together.canStart(episode) { items.append(TogetherMenu.item) }
         items.append(MenuView.Item(id: "watched", title: String(localized: "Mark Watched"), symbol: "checkmark.circle", isChecked: episode.isWatched))
         items.append(MenuView.Item(id: "unwatched", title: String(localized: "Mark Unwatched"), symbol: "eye.slash", isChecked: !episode.isWatched))
         let plan = model.essentials
@@ -709,6 +710,7 @@ final class ShowDetailScreen: DetailScreen {
             switch chosen.id {
             case "play": self.rootView?.play(item: episode, api: self.api)
             case "restart": self.rootView?.play(item: episode, api: self.api, from: 0)
+            case TogetherMenu.item.id: TogetherMenu.begin(episode, api: self.api, from: self)
             case "watched": self.markWatched(true, ratingKey: episode.id)
             case "unwatched": self.markWatched(false, ratingKey: episode.id)
             case "essentials":

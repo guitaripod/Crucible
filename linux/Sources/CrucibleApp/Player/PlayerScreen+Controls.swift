@@ -655,7 +655,7 @@ extension PlayerScreen {
 
     /// Says on the picture what an action did: above the transport's `near` control when the desk shows one, otherwise
     /// at the top.
-    func say(_ message: String, symbol: Symbol? = nil, near: TransportView.Near? = nil) {
+    func say(_ message: String, symbol: Symbol? = nil, near: TransportView.Near? = nil, stays: Bool = false) {
         toastNear = near
         let shown = toast ?? {
             let view = PlayerToast()
@@ -664,7 +664,7 @@ extension PlayerScreen {
             setNeedsLayout()
             return view
         }()
-        shown.show(message, symbol: symbol)
+        shown.show(message, symbol: symbol, stays: stays)
         layoutToast()
     }
 

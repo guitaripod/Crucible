@@ -36,7 +36,7 @@ extension PlayerScreen {
     func applyTitleRules() {
         guard upNext != nil else { return }
         let rules = titleRules
-        upNext?.creditsMode = rules.mode(for: .credits, settings: SkipSettings.mode(for: .credits)).creditsMode
+        upNext?.creditsMode = Together.skipping(rules.mode(for: .credits, settings: SkipSettings.mode(for: .credits))).creditsMode
         upNext?.autoplaysNext = rules.autoplays(settings: Preferences.autoplayNextEpisode)
     }
 
