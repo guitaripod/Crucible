@@ -47,6 +47,12 @@ struct AnotherDevice: Sendable {
     func play(_ title: Title) async throws { try await order("Playing?playCommand=PlayNow&itemIds=\(title.Id)") }
     func stop() async throws { try await order("Playing/Stop") }
 
+    /// Skips a test of the server's own television where it lists no channel: an Emby server lists none until its owner has Emby Premiere.
+    func requireTelevision() async throws {
+        let channels = try await ask(Titles.self, "GET", "/LiveTv/Channels?limit=1").Items
+        try XCTSkipIf(channels.isEmpty, "the server at \(address) lists no channels")
+    }
+
     /// Takes back every recording the server was asked for, and returns how many there were.
     func cancelRecordings() async throws -> Int {
         let timers = try await ask(Timers.self, "GET", "/LiveTv/Timers").Items

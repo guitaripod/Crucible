@@ -90,6 +90,8 @@ final class ServerSignInTests: XCTestCase {
 
     /// The server's channels stand in the guide, one plays and closes from another device, and an airing to come is recorded.
     func testTheTelevisionOfAJellyfinServerPlaysAndRecords() async throws {
+        let other = try await AnotherDevice(signingInTo: address, password: password, controls: UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone")
+        try await other.requireTelevision()
         let app = IOSTest.launch(extraEnvironment: ["CRUCIBLE_PHONE_MOCK": "", "CRUCIBLE_PRO": "lifetime"])
         signIn(app)
         assertHome(app, "05-home-of-jellyfin-alone")
@@ -108,7 +110,6 @@ final class ServerSignInTests: XCTestCase {
         XCTAssertTrue(player.waitForExistence(timeout: 20), "the channel never opened")
         IOSTest.settle(8)
         IOSTest.capture("21-channel", in: self)
-        let other = try await AnotherDevice(signingInTo: address, password: password, controls: UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone")
         try await other.stop()
         XCTAssertTrue(IOSTest.wait(for: player, "exists == false", timeout: 20), "the channel went on after another device stopped it")
         try XCTUnwrap(airingToCome(programs, in: app)).tap()

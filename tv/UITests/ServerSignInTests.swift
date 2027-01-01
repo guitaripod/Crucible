@@ -167,6 +167,8 @@ final class ServerSignInTests: TVTestCase {
     /// The server's channels stand in the guide, one plays and closes from another device, and an airing to come is recorded.
     func testTheTelevisionOfAJellyfinServerPlaysAndRecords() async throws {
         let server = try jellyfin()
+        let other = try await AnotherDevice(signingInTo: server.address, password: server.password, controls: "Apple TV")
+        try await other.requireTelevision()
         let app = TVTest.launch(extraEnvironment: ["CRUCIBLE_MOCK": "", "CRUCIBLE_PLEXTV": mock, "CRUCIBLE_FRESH": "1", "CRUCIBLE_PRO": "lifetime"])
         XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "onboarding.signIn", timeout: 30))
         signIn(app, server)
@@ -179,7 +181,6 @@ final class ServerSignInTests: TVTestCase {
         XCTAssertTrue(player.waitForExistence(timeout: 30), "the channel never opened")
         TVTest.settle(8)
         TVTest.capture("21-channel", in: self)
-        let other = try await AnotherDevice(signingInTo: server.address, password: server.password, controls: "Apple TV")
         try await other.stop()
         XCTAssertTrue(TVTest.waitForNoElement(player, timeout: 20), "the channel went on after another device stopped it")
         TVTest.settle(2)
