@@ -215,14 +215,15 @@ struct LibraryChannelJoinTests {
 struct LibraryChannelShelfTests {
     /// Monday 4 January 2027, 20:00 UTC.
     private static let evening = Date(timeIntervalSince1970: 1_799_092_800)
-    private static let films = "/library/sections/2/all"
-    private static let shows = "/library/sections/1/all"
+    /// Libraries no other test hides, since which ones are shown is one setting for the whole process.
+    private static let films = "/library/sections/902/all"
+    private static let shows = "/library/sections/901/all"
 
     private func server() -> DetailStubServer {
         let server = DetailStubServer()
         server.reply(path: "/library/sections", body: ["MediaContainer": ["Directory": [
-            ["key": "1", "title": "Shows", "type": "show", "agent": "tv.plex.agents.series"],
-            ["key": "2", "title": "Films", "type": "movie", "agent": "tv.plex.agents.movie"],
+            ["key": "901", "title": "Shows", "type": "show", "agent": "tv.plex.agents.series"],
+            ["key": "902", "title": "Films", "type": "movie", "agent": "tv.plex.agents.movie"],
         ]]])
         let films: [[String: Any]] = (0..<30).map {
             ["ratingKey": "f\($0)", "type": "movie", "title": "Film \($0)", "duration": 5_400_000 + $0 * 61_000, "year": 1984, "Genre": [["tag": "Comedy"]]]
@@ -251,7 +252,7 @@ struct LibraryChannelShelfTests {
     @Test func theChannelListReadsEachLibraryOnceAndNoEpisodes() async throws {
         let server = server()
         let (_, source, channels) = try await guide(of: server)
-        #expect(channels.map(\.id) == ["library.01234567.films.2", "library.01234567.decade.1980", "library.01234567.filmgenre.comedy",
+        #expect(channels.map(\.id) == ["library.01234567.films.902", "library.01234567.decade.1980", "library.01234567.filmgenre.comedy",
                                        "library.01234567.show.s1", "library.01234567.show.s2"])
         _ = try await source.channels()
         #expect(server.requests.count == 3)
@@ -265,7 +266,7 @@ struct LibraryChannelShelfTests {
         let programs = try await source.programs(for: channels.filter { !$0.id.hasSuffix("s2") }, in: window)
         #expect(server.requests.count - before == 3, "one show's episodes, its details and the films'")
         #expect(!server.requestedURLs.contains { $0.contains("show.id=s2") })
-        let film = try #require(programs["library.01234567.films.2"]?.first)
+        let film = try #require(programs["library.01234567.films.902"]?.first)
         #expect(film.summary == "About it" && film.title.hasPrefix("Film") && film.libraryTitle?.showRatingKey == nil)
         let episode = try #require(programs["library.01234567.show.s1"]?.first)
         #expect(episode.title.hasPrefix("Part") && episode.episodeTitle == nil && episode.season == 1, "a show's own channel names its episodes")
