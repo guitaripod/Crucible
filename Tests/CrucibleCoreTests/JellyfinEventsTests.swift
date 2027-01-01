@@ -73,9 +73,9 @@ struct JellyfinEventsTests {
 
     @Test func theLineLeadsToTheSameServerBehindAPath() throws {
         let (near, far) = (try #require(URL(string: "http://10.0.0.2:8096")), try #require(URL(string: "https://home.example/jellyfin/")))
-        let plain = try #require(JellyfinEventLine.request(at: near, token: "t", deviceID: "d"))
+        let plain = try #require(JellyfinEventLine.request(to: .jellyfin, at: near, token: "t", deviceID: "d"))
         #expect(plain.url?.absoluteString == "ws://10.0.0.2:8096/socket?deviceId=d")
-        let proxied = try #require(JellyfinEventLine.request(at: far, token: "t", deviceID: "d"))
+        let proxied = try #require(JellyfinEventLine.request(to: .jellyfin, at: far, token: "t", deviceID: "d"))
         #expect(proxied.url?.absoluteString == "wss://home.example/jellyfin/socket?deviceId=d")
         #expect(proxied.value(forHTTPHeaderField: "Authorization")?.contains("Token=\"t\"") == true)
         #expect(proxied.url?.absoluteString.contains("Token") == false)

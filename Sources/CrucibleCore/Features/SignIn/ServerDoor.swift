@@ -125,7 +125,7 @@ package struct ServerDoor: Sendable {
     }
 
     private func ask<T: Decodable>(_ type: T.Type, _ method: String, _ path: String, _ query: [String: String] = [:], body: [String: String]? = nil) async throws -> T {
-        let server = JellyfinServer(address: address, token: nil, userID: "", deviceID: PlexHeaders.clientIdentifier, transport: transport)
+        let server = JellyfinServer(kind: server.kind, address: address, token: nil, userID: "", deviceID: PlexHeaders.clientIdentifier, transport: transport)
         do {
             return try JellyfinServer.read(type, from: try await server.send(method, path, query, body: body))
         } catch JellyfinServer.Failure.status(let status) {

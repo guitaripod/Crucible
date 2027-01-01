@@ -41,7 +41,7 @@ package struct ServerAddressBook: Sendable, Hashable {
         switch book.kind {
         case .plex: return book.plexPicture(path, width, height, keepsClear: keepsClear, carriesToken: carriesToken)
         case .jellyfin, .emby:
-            return JellyfinFiles.picture(path, width: width, height: height).flatMap { URL(string: book.root + $0 + (carriesToken ? "&ApiKey=\(book.token)" : "")) }
+            return JellyfinFiles.picture(path, width: width, height: height).flatMap { URL(string: book.root + $0 + (carriesToken ? book.proof : "")) }
         }
     }
 
@@ -66,7 +66,7 @@ package struct ServerAddressBook: Sendable, Hashable {
     /// The file at `key` as it lies on the server, a title's own or a subtitle beside it, for `device` to play.
     package func file(_ key: String, for device: Device = .current) -> URL? {
         guard let (book, key) = entry(key) else { return nil }
-        guard book.kind == .plex else { return JellyfinFiles.file(key).flatMap { URL(string: book.root + $0 + "&ApiKey=\(book.token)") } }
+        guard book.kind == .plex else { return JellyfinFiles.file(key).flatMap { URL(string: book.root + $0 + book.proof) } }
         return URL(string: book.root + key + (key.contains("?") ? "&" : "?") + Self.query(book.identity(of: device)))
     }
 
@@ -77,7 +77,7 @@ package struct ServerAddressBook: Sendable, Hashable {
         order.path = path
         order.session = ServerSeat.bare(order.session)
         order.file = order.file.map(ServerSeat.bare)
-        guard book.kind == .plex else { return URL(string: book.root + JellyfinFiles.stream(order) + "&ApiKey=\(book.token)") }
+        guard book.kind == .plex else { return URL(string: book.root + JellyfinFiles.stream(order, from: book.kind) + book.proof) }
         return URL(string: book.root + "/video/:/transcode/universal/start.m3u8?" + Self.query(order.fields + book.identity(of: order.device)))
     }
 
@@ -99,6 +99,9 @@ package struct ServerAddressBook: Sendable, Hashable {
     package var headers: [String: String] {
         kind == .plex ? PlexHeaders.allHeaders(token: token) : ["Authorization": JellyfinServer.authorization(token: token, deviceID: PlexHeaders.clientIdentifier)]
     }
+
+    /// What proves who asks at the end of an address on a Jellyfin or Emby server, for a reader that sends no headers.
+    private var proof: String { "&\(kind == .emby ? "api_key" : "ApiKey")=\(token)" }
 
     private var root: String { baseURL.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")) }
 

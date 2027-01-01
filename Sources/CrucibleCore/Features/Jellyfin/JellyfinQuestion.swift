@@ -56,12 +56,13 @@ private struct SpokenKey: CodingKey {
     init?(intValue: Int) { nil }
 }
 
-/// A Jellyfin server and the account on it.
+/// A Jellyfin server and the account on it, or an Emby one, which is asked the same things in its own dialect (`EmbyDialect`).
 package struct JellyfinServer: Sendable {
     package typealias Transport = @Sendable (URLRequest) async throws -> (Data, Int)
 
     package enum Failure: Error { case status(Int), address }
 
+    package let kind: ServerKind
     package let address: URL
     /// Nil before there is one.
     package let token: String?
@@ -69,7 +70,8 @@ package struct JellyfinServer: Sendable {
     package let deviceID: String
     private let transport: Transport
 
-    package init(address: URL, token: String?, userID: String, deviceID: String, transport: @escaping Transport) {
+    package init(kind: ServerKind = .jellyfin, address: URL, token: String?, userID: String, deviceID: String, transport: @escaping Transport) {
+        self.kind = kind
         self.address = address
         self.token = token
         self.userID = userID
@@ -93,18 +95,20 @@ package struct JellyfinServer: Sendable {
 
     @discardableResult
     package func send(_ method: String, _ path: String, _ query: [String: String] = [:], body: [String: Any]? = nil) async throws -> Data {
-        guard let url = Self.url(address, path, query) else { throw Failure.address }
+        var question = EmbyDialect.Question(method: method, path: path, query: query, body: body)
+        if kind == .emby { question = EmbyDialect.of(question) }
+        guard let url = Self.url(address, question.path, question.query) else { throw Failure.address }
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.setValue(authorization, forHTTPHeaderField: "Authorization")
         request.setValue("application/json; profile=\"CamelCase\"", forHTTPHeaderField: "Accept")
-        if let body {
+        if let body = question.body {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try JSONSerialization.data(withJSONObject: body)
         }
         let (data, status) = try await transport(request)
         guard (200..<300).contains(status) else { throw Failure.status(status) }
-        return data
+        return kind == .emby ? EmbyDialect.lowered(data) : data
     }
 
     package var authorization: String { Self.authorization(token: token, deviceID: deviceID) }

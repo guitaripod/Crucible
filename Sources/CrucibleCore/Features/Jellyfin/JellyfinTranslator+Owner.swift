@@ -12,7 +12,7 @@ struct JellyfinMatch: Codable, Sendable {
 
     /// What the match is called wherever titles are compared: the first catalogue that knows it and its number there.
     var guid: String? {
-        (providerIds ?? [:]).compactMap { site, number in number.flatMap { $0.isEmpty ? nil : "\(site.lowercased())://\($0)" } }.min()
+        JellyfinSites(providerIds).guids.first
     }
 }
 
@@ -69,7 +69,7 @@ extension JellyfinTranslator {
         let found = try JellyfinServer.read([JellyfinMatch].self, from: try await server.send(
             "POST", "/Items/RemoteSearch/\(type)", body: ["SearchInfo": asked, "ItemId": id, "IncludeDisabledProviders": true]
         ))
-        let known = Set((item.providerIds ?? [:]).compactMap { site, number in (number ?? nil).map { "\(site.lowercased())://\($0)" } })
+        let known = Set(JellyfinSites(item.providerIds).guids)
         let named = found.compactMap { match in match.guid.map { ($0, match) } }
         offered = Dictionary(named) { first, _ in first }
         return .container(["size": named.count, "SearchResult": named.enumerated().map { place, match in
@@ -107,6 +107,7 @@ extension JellyfinTranslator {
             if !locked.contains("Tags") { locked.append("Tags") }
         }
         title["lockedFields"] = locked
+        title["tagItems"] = question.labels?.map { ["name": $0] } ?? title["tagItems"]
         try await server.send("POST", "/Items/\(id)", body: title)
         return .done
     }
@@ -134,13 +135,15 @@ extension JellyfinTranslator {
     }
 
     /// Gives a title the picture at `address`. One it has already stays. A new background joins those the title has, at their end, and
-    /// only the first is shown, so it goes to the front.
+    /// only the first is shown, so it goes to the front. The server can swap only pictures it holds as files, and fetches one it
+    /// knows by its address when it is asked for.
     private func show(_ address: String, on id: String, as type: String) async throws {
         guard URL(string: address)?.scheme?.hasPrefix("http") == true else { return }
         try await server.send("POST", "/Items/\(id)/RemoteImages/Download", ["type": type, "imageUrl": address])
         guard type == "Backdrop" else { return }
         let count = try await server.ask(JellyfinItem.self, "/Items/\(id)", ["userId": server.userID]).backdropImageTags?.count ?? 0
         guard count > 1 else { return }
+        _ = try? await server.send("GET", "/Items/\(id)/Images/Backdrop/0", ["maxWidth": "32"])
         try await server.send("POST", "/Items/\(id)/Images/Backdrop/\(count - 1)/Index", ["newIndex": "0"])
     }
 
@@ -148,7 +151,7 @@ extension JellyfinTranslator {
 
     /// Tells whoever watches why, then stops what they watch.
     func stop(_ session: String, saying reason: String) async throws {
-        if !reason.isEmpty { _ = try? await server.send("POST", "/Sessions/\(session)/Message", body: ["Text": reason, "TimeoutMs": 10_000]) }
+        if !reason.isEmpty { _ = try? await server.send("POST", "/Sessions/\(session)/Message", body: ["Header": "Crucible", "Text": reason, "TimeoutMs": 10_000]) }
         try await server.send("POST", "/Sessions/\(session)/Playing/Stop")
     }
 }

@@ -34,14 +34,14 @@ package struct JellyfinAccount: Decodable, Sendable, Hashable, Identifiable {
         )
     }
 
-    /// Where the server at `address` keeps the account's picture; nil for an account without one.
-    package func picture(at address: URL) -> URL? {
-        pictureTag.flatMap { JellyfinServer.url(address, "/UserImage", ["userId": id, "tag": $0]) }
+    /// Where the server of `kind` at `address` keeps the account's picture; nil for an account without one.
+    package func picture(on kind: ServerKind, at address: URL) -> URL? {
+        pictureTag.flatMap { JellyfinServer.url(address, kind == .emby ? "/Users/\(id)/Images/Primary" : "/UserImage", kind == .emby ? ["tag": $0] : ["userId": id, "tag": $0]) }
     }
 
     /// The account `id` as the server in `book` has it now.
     static func read(_ id: String, at book: ServerAddressBook) async throws -> JellyfinAccount {
-        try await JellyfinServer(address: book.baseURL, token: book.token, userID: id, deviceID: PlexHeaders.clientIdentifier) { request in
+        try await JellyfinServer(kind: book.kind, address: book.baseURL, token: book.token, userID: id, deviceID: PlexHeaders.clientIdentifier) { request in
             let (data, response) = try await APIClient.send(request)
             return (data, response.statusCode)
         }.ask(JellyfinAccount.self, "/Users/\(id)")

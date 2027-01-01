@@ -4,13 +4,13 @@ import FoundationNetworking
 #endif
 import MidgarCore
 
-/// A Jellyfin server as one of the viewer's: asked in Plex's words, answering in them, at whichever of its addresses answers.
+/// A Jellyfin or Emby server as one of the viewer's: asked in Plex's words, answering in them, at whichever of its addresses answers.
 actor JellyfinPost: FleetServer {
     private let member: ServerMember
     private let onMove: @Sendable (URL) -> Void
     private var address: URL
     private lazy var translator = JellyfinTranslator(server: JellyfinServer(
-        address: member.addresses[0], token: token, userID: member.userID ?? "", deviceID: PlexHeaders.clientIdentifier
+        kind: member.kind, address: member.addresses[0], token: token, userID: member.userID ?? "", deviceID: PlexHeaders.clientIdentifier
     ) { [unowned self] in try await self.send($0) })
     private let token: String
 
@@ -37,11 +37,11 @@ actor JellyfinPost: FleetServer {
     func use(_ address: URL) { self.address = address }
 
     func listen(connected: @escaping @Sendable () async -> Void, deliver: @escaping @Sendable (ServerEvent) async -> Void) async -> ServerEventStream.Outcome {
-        guard let request = JellyfinEventLine.request(at: address, token: token, deviceID: PlexHeaders.clientIdentifier) else { return .refused }
+        guard let request = JellyfinEventLine.request(to: member.kind, at: address, token: token, deviceID: PlexHeaders.clientIdentifier) else { return .refused }
         let translator = translator
-        return await JellyfinEventLine.listen(request, playing: { await translator.titlesPlaying }, connected: {
+        return await JellyfinEventLine.listen(request, playing: { await translator.titlesPlaying }, opened: { isFirst in
             await translator.takeOrders()
-            await connected()
+            if isFirst { await connected() }
         }, deliver: deliver)
     }
 

@@ -262,7 +262,7 @@ private final class ViewerSignInViewController: SignInPage {
         configureFields()
         configureCode()
         let header = header(ServerSignInCopy.viewerTitle(door), door.address.host)
-        let people = PeopleStrip(accounts: accounts, address: door.address) { [weak self] in self?.choose($0) }
+        let people = PeopleStrip(accounts: accounts, of: door) { [weak self] in self?.choose($0) }
         people.isHidden = accounts.isEmpty
         [header, people, name, password, errorLabel, button, codeBox].forEach(column.addArrangedSubview)
         column.setCustomSpacing(Theme.Space.l, after: header)
@@ -342,12 +342,12 @@ private final class ViewerSignInViewController: SignInPage {
 
 /// The accounts a server shows, side by side as faces.
 private final class PeopleStrip: UIScrollView {
-    init(accounts: [JellyfinAccount], address: URL, onChoose: @escaping (JellyfinAccount) -> Void) {
+    init(accounts: [JellyfinAccount], of door: ServerDoor, onChoose: @escaping (JellyfinAccount) -> Void) {
         super.init(frame: .zero)
         showsHorizontalScrollIndicator = false
         alwaysBounceHorizontal = false
         clipsToBounds = false
-        let row = UIStackView(arrangedSubviews: accounts.map { FaceButton(account: $0, picture: $0.picture(at: address), onChoose: onChoose) })
+        let row = UIStackView(arrangedSubviews: accounts.map { FaceButton(account: $0, picture: $0.picture(on: door.server.kind, at: door.address), onChoose: onChoose) })
         row.spacing = Theme.Space.m
         row.alignment = .top
         row.translatesAutoresizingMaskIntoConstraints = false

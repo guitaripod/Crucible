@@ -126,8 +126,8 @@ struct ServerDoorTests {
         let door = door { _ in (#"[{"Name":"Ada","Id":"u1","HasPassword":false,"PrimaryImageTag":"p"},{"Name":"Bo","Id":"u2","HasPassword":true}]"#, 200) }
         let accounts = await door.accounts()
         #expect(accounts.map(\.name) == ["Ada", "Bo"] && accounts.map(\.hasPassword) == [false, true])
-        #expect(accounts[0].picture(at: Self.address)?.absoluteString == "http://den:8096/UserImage?tag=p&userId=u1")
-        #expect(accounts[1].picture(at: Self.address) == nil)
+        #expect(accounts[0].picture(on: .jellyfin, at: Self.address)?.absoluteString == "http://den:8096/UserImage?tag=p&userId=u1")
+        #expect(accounts[1].picture(on: .jellyfin, at: Self.address) == nil)
     }
 }
 

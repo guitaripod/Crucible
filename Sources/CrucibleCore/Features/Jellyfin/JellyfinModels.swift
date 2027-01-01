@@ -45,9 +45,14 @@ struct JellyfinItem: Decodable, Sendable {
     /// The stills of each version, by the width they were made at.
     let trickplay: [String: [String: JellyfinStills]]?
     let tags: [String]?
+    /// What Emby calls `tags`.
+    let tagItems: [JellyfinName]?
     let extraType: String?
     let playlistItemId: String?
     let isFolder: Bool?
+
+    /// Whether the viewer stopped somewhere in it.
+    var isBegun: Bool { userData?.playbackPositionTicks ?? 0 > 0 }
 
     /// Whether it is only a folder of files: a show, a season and a collection are folders to Jellyfin too, and titles besides.
     var isPlace: Bool { isFolder == true && !["Series", "Season", "BoxSet", "Playlist"].contains(type) }
@@ -81,6 +86,8 @@ struct JellyfinUserData: Decodable, Sendable {
 
 struct JellyfinMediaSource: Decodable, Sendable {
     let id: String?
+    /// The title of its own that Emby makes of every version.
+    var itemId: String?
     let path: String?
     let container: String?
     let size: Int64?
@@ -131,6 +138,9 @@ struct JellyfinStills: Decodable, Sendable {
 struct JellyfinChapter: Decodable, Sendable {
     let startPositionTicks: Int64?
     let name: String?
+    let imageTag: String?
+    /// What else than a chapter it is: Emby keeps where the opening and the credits are among the chapters.
+    let markerType: String?
 }
 
 struct JellyfinSegments: Decodable, Sendable {
@@ -143,11 +153,22 @@ struct JellyfinSegments: Decodable, Sendable {
     let items: [Segment]
 }
 
+extension JellyfinSegments {
+    /// The opening and the credits as Emby keeps them, among the chapters of a title that is over at `end`: where the opening begins,
+    /// where it is over, and where the credits begin.
+    init(chapters: [JellyfinChapter], end: Int64?) {
+        func place(_ marker: String) -> Int64? { chapters.first { $0.markerType == marker }?.startPositionTicks }
+        let opening = place("IntroStart").map { Segment(type: "Intro", startTicks: $0, endTicks: place("IntroEnd")) }
+        let credits = place("CreditsStart").map { Segment(type: "Outro", startTicks: $0, endTicks: end) }
+        self.init(items: [opening, credits].compactMap { $0 })
+    }
+}
+
 struct JellyfinFacets: Decodable, Sendable {
-    let genres: [String]?
-    let officialRatings: [String]?
-    let years: [Int]?
-    let tags: [String]?
+    var genres: [String]?
+    var officialRatings: [String]?
+    var years: [Int]?
+    var tags: [String]?
 }
 
 struct JellyfinSystem: Decodable, Sendable {
@@ -231,4 +252,18 @@ enum JellyfinNumber {
     static func trackIndex(_ number: Int) -> Int? {
         number > 0 ? number % tracksPerFile - 1 : nil
     }
+}
+
+/// A title's numbers in the catalogues online, whatever letters the server writes a catalogue's name in.
+struct JellyfinSites {
+    private let numbers: [String: String]
+
+    init(_ kept: [String: String?]?) {
+        let named = (kept ?? [:]).compactMap { site, number in number.flatMap { $0.isEmpty ? nil : (site.lowercased(), $0) } }
+        numbers = Dictionary(named) { first, _ in first }
+    }
+
+    subscript(_ site: String) -> String? { numbers[site] }
+
+    var guids: [String] { numbers.map { "\($0)://\($1)" }.sorted() }
 }

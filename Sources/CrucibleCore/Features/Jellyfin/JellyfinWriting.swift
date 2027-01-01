@@ -1,6 +1,6 @@
 import Foundation
 
-/// Writes what a Jellyfin server says about a title in the words of a Plex server, which every screen already reads.
+/// Writes what a Jellyfin or Emby server says about a title in the words of a Plex server, which every screen already reads.
 enum JellyfinWriting {
     typealias Fields = [String: Any]
 
@@ -51,10 +51,10 @@ enum JellyfinWriting {
         return out
     }
 
-    static func item(_ item: JellyfinItem, in section: Section? = nil) -> Fields {
+    static func item(_ item: JellyfinItem, in section: Section? = nil, of server: ServerKind = .jellyfin) -> Fields {
         let kind = kind(of: item)
         var out: Fields = [
-            "ratingKey": item.id, "type": kind, "title": item.name ?? "", "guid": "jellyfin://\(kind)/\(item.id)",
+            "ratingKey": item.id, "type": kind, "title": item.name ?? "", "guid": "\(server.rawValue)://\(kind)/\(item.id)",
             "key": address(item.id, kind: kind),
         ]
         func set(_ name: String, _ value: Any?) {
@@ -79,7 +79,7 @@ enum JellyfinWriting {
         out.merge(pictures(item)) { $1 }
         out.merge(family(item, kind: kind)) { $1 }
         out.merge(kind == "playlist" || kind == "collection" ? gathering(item, kind: kind) : watched(item, kind: kind)) { $1 }
-        if let sources = item.mediaSources, !sources.isEmpty { out["Media"] = sources.map { media($0, of: item) } }
+        if let sources = item.mediaSources, !sources.isEmpty { out["Media"] = sources.map { media($0, of: item, on: server) } }
         if let section {
             out["librarySectionID"] = section.number
             out["librarySectionTitle"] = section.title
@@ -89,11 +89,8 @@ enum JellyfinWriting {
 
     /// The sites that know the title, by their numbers for it.
     private static func sites(_ item: JellyfinItem) -> [Fields]? {
-        let guids = (item.providerIds ?? [:]).compactMap { site, id -> String? in
-            guard let id = id ?? nil, !id.isEmpty, ["imdb", "tmdb", "tvdb"].contains(site.lowercased()) else { return nil }
-            return "\(site.lowercased())://\(id)"
-        }
-        return guids.isEmpty ? nil : guids.sorted().map { ["id": $0] }
+        let guids = JellyfinSites(item.providerIds).guids.filter { ["imdb", "tmdb", "tvdb"].contains($0.prefix(4)) }
+        return guids.isEmpty ? nil : guids.map { ["id": $0] }
     }
 
     private static func ratings(_ item: JellyfinItem) -> Fields {
@@ -169,8 +166,9 @@ enum JellyfinWriting {
         if let died = person.endDate { out["diedAt"] = String(died.prefix(10)) }
         if let place = person.productionLocations?.first, !place.isEmpty { out["birthPlace"] = place }
         if let face = person.imageTags?["Primary"] { out["thumb"] = "\(key(person.id))/thumb/\(face)" }
-        let pages = [("imdb", person.providerIds?["Imdb"] ?? nil, "https://www.imdb.com/name/"), ("tmdb", person.providerIds?["Tmdb"] ?? nil, "https://www.themoviedb.org/person/")]
-        out["External"] = pages.compactMap { kind, id, page in id.flatMap { $0.isEmpty ? nil : ["type": kind, "url": page + $0] } }
+        let sites = JellyfinSites(person.providerIds)
+        let pages = [("imdb", "https://www.imdb.com/name/"), ("tmdb", "https://www.themoviedb.org/person/")]
+        out["External"] = pages.compactMap { kind, page in sites[kind].map { ["type": kind, "url": page + $0] } }
         return out
     }
 
@@ -197,17 +195,32 @@ enum JellyfinWriting {
         if !cast.isEmpty { out["Role"] = cast }
         out["Director"] = crew("Director", "director")
         out["Writer"] = crew("Writer", "writer")
-        out["Label"] = item.tags?.map { ["tag": $0] }
-        if let chapters = item.chapters, !chapters.isEmpty {
+        out["Label"] = (item.tags ?? item.tagItems?.compactMap(\.name))?.map { ["tag": $0] }
+        let chapters = JellyfinWriting.chapters(of: item)
+        if !chapters.isEmpty {
             let starts = chapters.map { JellyfinTime.milliseconds($0.startPositionTicks) ?? 0 }
             let end = JellyfinTime.milliseconds(item.runTimeTicks) ?? starts.last ?? 0
             out["Chapter"] = chapters.enumerated().map { place, chapter -> Fields in
-                ["index": place + 1, "tag": chapter.name ?? "", "startTimeOffset": starts[place],
-                 "endTimeOffset": place + 1 < starts.count ? starts[place + 1] : end]
+                var fields: Fields = ["index": place + 1, "tag": chapter.name ?? "", "startTimeOffset": starts[place],
+                                      "endTimeOffset": place + 1 < starts.count ? starts[place + 1] : end]
+                fields["thumb"] = chapter.imageTag.map { "\(key(item.id))/chapter/\($0)/\(chapter.number)" }
+                return fields
             }
         }
         return out
     }
+
+    /// The chapters the file has. Emby makes some up for a file without any, one every five minutes, which say nothing about the title
+    /// and would only cut its timeline to pieces.
+    private static func chapters(of item: JellyfinItem) -> [(name: String?, startPositionTicks: Int64?, imageTag: String?, number: Int)] {
+        let all = (item.chapters ?? []).enumerated().filter { $0.element.markerType ?? "Chapter" == "Chapter" }
+            .map { (name: $0.element.name, startPositionTicks: $0.element.startPositionTicks, imageTag: $0.element.imageTag, number: $0.offset) }
+        let isMadeUp = all.count > 1 && item.chapters?.first?.markerType != nil
+            && all.enumerated().allSatisfy { $0.element.startPositionTicks == Int64($0.offset) * madeUpChapter }
+        return isMadeUp ? [] : all
+    }
+
+    private static let madeUpChapter: Int64 = 5 * 60 * 10_000_000
 
     static func markers(_ segments: JellyfinSegments, duration: Int?) -> [Fields] {
         segments.items.compactMap { segment in
@@ -230,7 +243,7 @@ enum JellyfinWriting {
 
 /// A Jellyfin file and its tracks in Plex's words.
 extension JellyfinWriting {
-    static func media(_ source: JellyfinMediaSource, of item: JellyfinItem) -> Fields {
+    static func media(_ source: JellyfinMediaSource, of item: JellyfinItem, on server: ServerKind = .jellyfin) -> Fields {
         let id = source.id ?? item.id
         let streams = source.mediaStreams ?? []
         let video = streams.first { $0.type == "Video" }
@@ -245,6 +258,10 @@ extension JellyfinWriting {
         part["size"] = source.size
         part["duration"] = duration
         part["Stills"] = stills(item.trickplay?[id], of: "\(item.id)/\(id)")
+        if server == .emby {
+            part["indexes"] = "sd"
+            part["indexKey"] = "/library/stills/\(source.itemId ?? item.id)/index"
+        }
         var out: Fields = ["id": JellyfinNumber.of(id), "container": container, "Part": [part]]
         out["duration"] = duration
         out["bitrate"] = source.bitrate.map { $0 / 1000 }

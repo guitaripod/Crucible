@@ -111,7 +111,8 @@ enum JellyfinWords {
 
 /// The pictures and files Crucible names by a Plex path, as addresses on the Jellyfin server.
 package enum JellyfinFiles {
-    /// The picture at `path` (`/library/metadata/<id>/<thumb|art|clearLogo>/<tag>`), no larger than it will be shown.
+    /// The picture at `path` (`/library/metadata/<id>/<thumb|art|clearLogo>/<tag>`, or a chapter's at `…/chapter/<tag>/<number>`), no
+    /// larger than it will be shown.
     package static func picture(_ path: String, width: Int?, height: Int?) -> String? {
         let parts = path.split(separator: "?").first.map { $0.split(separator: "/").map(String.init) } ?? []
         guard parts.count >= 4, parts[0] == "library" else { return nil }
@@ -121,6 +122,7 @@ package enum JellyfinFiles {
         case ("metadata", "thumb"): (id, kind) = (parts[2], "Primary")
         case ("metadata", "art"): (id, kind) = (parts[2], "Backdrop/0")
         case ("metadata", "clearLogo"): (id, kind) = (parts[2], "Logo")
+        case ("metadata", "chapter") where parts.count == 6: (id, kind) = (parts[2], "Chapter/\(parts[5])")
         default: return nil
         }
         var query: [String] = []
@@ -134,9 +136,11 @@ package enum JellyfinFiles {
 
     /// The file of a part (`/library/parts/<title>/<version>/<name>.<container>`) or the subtitle beside it
     /// (`/library/streams/<title>/<version>/<track>`) as it lies on the server, or a broadcast as it comes in
-    /// (`/livetv/files/<channel>/<source>/<stream>`), or a sheet of a version's stills (`/library/stills/<title>/<version>/<width>/<sheet>`).
+    /// (`/livetv/files/<channel>/<source>/<stream>`), or a sheet of a version's stills (`/library/stills/<title>/<version>/<width>/<sheet>`),
+    /// or all of them in one file, as Emby has them (`/library/stills/<version>/index`).
     static func file(_ key: String) -> String? {
         let parts = key.split(separator: "?").first.map { $0.split(separator: "/").map(String.init) } ?? []
+        if parts.count == 4, parts[1] == "stills", parts[3] == "index" { return "/Videos/\(parts[2])/index.bif?width=320" }
         guard parts.count >= 5, parts[0] == "library" || parts[0] == "livetv" else { return nil }
         switch parts[1] {
         case "stills" where parts.count == 6: return "/Videos/\(parts[2])/Trickplay/\(parts[4])/\(parts[5]).jpg?mediaSourceId=\(parts[3])"
@@ -148,14 +152,17 @@ package enum JellyfinFiles {
         }
     }
 
+    /// Emby leaves the first piece, without which no other can be read, out of a playlist that begins on the way and is not of this kind.
+    private static let oldStyle = ["segmentContainer": "ts", "videoCodec": "h264"]
+
     /// The version of its title that the file at `key` is.
     private static func version(of key: String) -> String? {
         let parts = key.split(separator: "/").map(String.init)
         return parts.count == 5 && parts[1] == "parts" ? parts[3] : nil
     }
 
-    /// The converted stream of a title. Its playlist runs the title's whole length whatever the start.
-    static func stream(_ order: StreamOrder) -> String {
+    /// The converted stream of a title. Its playlist runs the title's whole length whatever the start, unless it is to begin there.
+    static func stream(_ order: StreamOrder, from server: ServerKind = .jellyfin) -> String {
         let parts = order.path.split(separator: "/").map(String.init)
         let isLive = parts.count == 5 && parts[0] == "livetv"
         let id = (isLive ? parts[2] : parts.last) ?? ""
@@ -175,6 +182,7 @@ package enum JellyfinFiles {
         }
         let begin = order.beginsAtStart ? order.start.map { Int(StreamPosition.transcodeStart($0)) } ?? 0 : 0
         if begin > 0 { fields["startTimeTicks"] = String(JellyfinTime.ticks(milliseconds: begin * 1000)) }
+        if begin > 0, server == .emby { fields.merge(oldStyle) { $1 } }
         return "/Videos/\(id)/\(begin > 0 ? "live" : "master").m3u8?" + fields.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: "&")
     }
 }

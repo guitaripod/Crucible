@@ -1,10 +1,11 @@
 import Foundation
 
-/// Answers what Crucible asks of a Plex server from a Jellyfin server, so every screen, rule and cache works on both.
+/// Answers what Crucible asks of a Plex server from a Jellyfin or an Emby server, so every screen, rule and cache works on all three.
 ///
 /// A question comes in Plex's words (`JellyfinQuestion`), goes to Jellyfin as one or a few requests at once, and its answer is
 /// written back in Plex's words (`JellyfinWriting`). Pictures, subtitles and video never pass through here: the answer names where on
-/// the Jellyfin server they are. What Jellyfin has no word for is `unavailable`, which the screens treat as a server without it.
+/// the Jellyfin server they are. What Jellyfin has no word for is `unavailable`, which the screens treat as a server without it. Emby is
+/// asked in Jellyfin's words too (`EmbyDialect`), and only where it keeps something in another shape is it treated apart here.
 package actor JellyfinTranslator {
     typealias Fields = JellyfinWriting.Fields
     typealias Section = JellyfinWriting.Section
@@ -27,9 +28,11 @@ package actor JellyfinTranslator {
     /// The channels whose guide is about to be asked for, by day, and who asks.
     var guideChannels: [String: Set<String>] = [:]
     var guideGatherings: [String: Task<[String: [JellyfinAiring]], any Error>] = [:]
+    private let stars: KeptStars?
 
     package init(server: JellyfinServer) {
         self.server = server
+        stars = server.kind == .emby ? KeptStars(server: server) : nil
     }
 
     package func answer(_ question: JellyfinQuestion) async throws -> JellyfinAnswer {
@@ -55,7 +58,7 @@ package actor JellyfinTranslator {
 
     private func identity() async throws -> JellyfinAnswer {
         let info = try await server.ask(JellyfinSystem.self, "/System/Info/Public")
-        return .container(["size": 0, "machineIdentifier": info.id ?? "", "version": info.version ?? "", "friendlyName": info.serverName ?? "Jellyfin", "platform": "Jellyfin"])
+        return .container(["size": 0, "machineIdentifier": info.id ?? "", "version": info.version ?? "", "friendlyName": info.serverName ?? server.kind.name, "platform": server.kind.name])
     }
 
     // MARK: Libraries
@@ -197,9 +200,15 @@ package actor JellyfinTranslator {
     private func written(_ items: [JellyfinItem], in section: Section? = nil, details: Bool = false) -> [Fields] {
         items.map { item in
             remember(item, in: section)
-            let fields = JellyfinWriting.item(item, in: section ?? sectionOfTitle[item.id] ?? item.seriesId.flatMap { sectionOfTitle[$0] })
+            let fields = write(item, in: section ?? sectionOfTitle[item.id] ?? item.seriesId.flatMap { sectionOfTitle[$0] })
             return details ? fields.merging(JellyfinWriting.details(item)) { $1 } : fields
         }
+    }
+
+    private func write(_ item: JellyfinItem, in section: Section? = nil) -> Fields {
+        var fields = JellyfinWriting.item(item, in: section, of: server.kind)
+        if let given = stars?[item.id] { fields["userRating"] = Double(given) }
+        return fields
     }
 
     /// Keeps what a later question names only by number or by half: a genre's word, a file's title, a season's show and a title's library.
@@ -216,14 +225,13 @@ package actor JellyfinTranslator {
         if let season = item.seasonId, let series = item.seriesId { seriesOfSeason[season] = series }
         if item.type == "Season", let series = item.seriesId { seriesOfSeason[item.id] = series }
         for source in item.mediaSources ?? [] {
-            let id = source.id ?? item.id
-            fileOfPart[JellyfinNumber.of(id)] = (item.id, id)
+            fileOfPart[JellyfinNumber.of(source.id ?? item.id)] = (item.id, source.itemId ?? source.id ?? item.id)
         }
     }
 
     private func facet(_ name: String, of section: Section) async throws -> JellyfinAnswer {
         let type = JellyfinWords.types(ofPlex: name == "label" ? ["1", "2", "3", "4"] : [], in: section.kind)
-        let facets = try await server.ask(JellyfinFacets.self, "/Items/Filters", ["userId": server.userID, "parentId": section.id, "includeItemTypes": type])
+        let facets = name == "resolution" ? JellyfinFacets() : try await server.facets(name, of: section.id, types: type)
         let entries: [(key: String, title: String)]
         switch name {
         case "genre":
@@ -269,23 +277,26 @@ package actor JellyfinTranslator {
         let server = server
         let user = ["userId": server.userID]
         async let itemRead = server.ask(JellyfinItem.self, "/Items/\(id)", user)
-        async let segmentsRead = question.flag("includeMarkers") ? try? server.ask(JellyfinSegments.self, "/MediaSegments/\(id)") : nil
+        async let segmentsRead = question.flag("includeMarkers") && server.kind == .jellyfin ? try? server.ask(JellyfinSegments.self, "/MediaSegments/\(id)") : nil
         async let similarRead = question.flag("includeRelated")
             ? try? server.ask(JellyfinPage.self, "/Items/\(id)/Similar", user.merging(["limit": "10", "fields": JellyfinWords.listing]) { $1 }) : nil
         async let extrasRead = question.flag("includeExtras") ? try? server.ask([JellyfinItem].self, "/Items/\(id)/SpecialFeatures", user) : nil
+        async let trailersRead = question.flag("includeExtras") ? try? server.ask([JellyfinItem].self, "/Items/\(id)/LocalTrailers", user) : nil
         let item = try await itemRead
         let section = try await home(of: item)
         remember(item, in: section)
-        var fields = JellyfinWriting.item(item, in: section).merging(JellyfinWriting.details(item)) { $1 }
-        if let segments = await segmentsRead, !segments.items.isEmpty {
+        var fields = write(item, in: section).merging(JellyfinWriting.details(item)) { $1 }
+        let segments = await segmentsRead ?? (question.flag("includeMarkers") ? JellyfinSegments(chapters: item.chapters ?? [], end: item.runTimeTicks) : nil)
+        if let segments, !segments.items.isEmpty {
             fields["Marker"] = JellyfinWriting.markers(segments, duration: JellyfinTime.milliseconds(item.runTimeTicks))
         }
         if let similar = await similarRead?.items, !similar.isEmpty {
             fields["Related"] = ["Hub": [JellyfinWriting.hub("\(JellyfinWriting.kind(of: item)).similar", "More Like This", kind: JellyfinWriting.kind(of: item), written(similar))]]
         }
-        if let extras = await extrasRead, !extras.isEmpty {
+        let extras = (await trailersRead ?? []) + (await extrasRead ?? [])
+        if !extras.isEmpty {
             fields["Extras"] = ["size": extras.count, "Metadata": extras.map { extra in
-                JellyfinWriting.item(extra).merging(["subtype": Self.subtype(extra.extraType)]) { $1 }
+                write(extra).merging(["subtype": Self.subtype(extra.extraType)]) { $1 }
             }]
         }
         applyChoice(of: id, to: &fields)
@@ -416,19 +427,21 @@ package actor JellyfinTranslator {
     }
 
     /// What to go on with: titles left halfway and the next episode of every show begun, the last watched first. Each library is asked on
-    /// its own, since Jellyfin's answer does not say which one a title is in.
+    /// its own, since Jellyfin's answer does not say which one a title is in. Emby gives the next episodes together with the rest.
     private func onDeck(size: Int) async throws -> [Fields] {
         let server = server
         let asked = ["userId": server.userID, "fields": JellyfinWords.listing, "limit": String(size)]
         let sections = try await allSections()
-        let found = try await withThrowingTaskGroup(of: (Section, [JellyfinItem], isNext: Bool).self) { group in
+        let found = try await withThrowingTaskGroup(of: (Section, [JellyfinItem]).self) { group in
             for section in sections {
                 let here = asked.merging(["parentId": section.id]) { $1 }
-                group.addTask { (section, try await server.ask(JellyfinPage.self, "/UserItems/Resume", here.merging(["mediaTypes": "Video"]) { $1 }).items, false) }
-                guard section.kind == .show else { continue }
-                group.addTask { (section, try await server.ask(JellyfinPage.self, "/Shows/NextUp", here.merging(["enableResumable": "false"]) { $1 }).items, true) }
+                group.addTask { (section, try await server.ask(JellyfinPage.self, "/UserItems/Resume", here.merging(["mediaTypes": "Video"]) { $1 }).items) }
+                guard section.kind == .show, server.kind == .jellyfin else { continue }
+                group.addTask { (section, try await server.ask(JellyfinPage.self, "/Shows/NextUp", here.merging(["enableResumable": "false"]) { $1 }).items) }
             }
-            return try await group.reduce(into: [(Section, [JellyfinItem], isNext: Bool)]()) { $0.append($1) }
+            return try await group.reduce(into: [(Section, [JellyfinItem], isNext: Bool)]()) { found, here in
+                found += [(here.0, here.1.filter(\.isBegun), false), (here.0, here.1.filter { !$0.isBegun }, true)]
+            }
         }
         let halfway = Set(found.filter { !$0.isNext }.flatMap { $0.1 }.compactMap(\.seriesId))
         let begun = try await lastWatched(found.filter(\.isNext).flatMap { $0.1 }.compactMap(\.seriesId).filter { !halfway.contains($0) })
@@ -529,8 +542,10 @@ package actor JellyfinTranslator {
         switch what {
         case "scrobble": try await server.send("POST", "/UserPlayedItems/\(key)", user)
         case "unscrobble": try await server.send("DELETE", "/UserPlayedItems/\(key)", user)
-        case "rate": try await server.send("POST", "/UserItems/\(key)/UserData", user, body: ["Rating": Double(max(0, question.int("rating") ?? 0))])
-        case "progress": try await server.send("POST", "/UserItems/\(key)/UserData", user, body: ["PlaybackPositionTicks": JellyfinTime.ticks(milliseconds: question.int("time") ?? 0)])
+        case "rate":
+            let given = max(0, question.int("rating") ?? 0)
+            if let stars { stars[key] = given } else { try await server.keep(["rating": Double(given)], of: key) }
+        case "progress": try await server.keep(["playbackPositionTicks": JellyfinTime.ticks(milliseconds: question.int("time") ?? 0)], of: key)
         case "timeline": try await report(key, question)
         default: return .unavailable
         }
@@ -573,7 +588,8 @@ package actor JellyfinTranslator {
     private func act(_ action: String, on id: String) async throws -> JellyfinAnswer {
         let user = ["userId": server.userID]
         switch action {
-        case "removeFromContinueWatching": try await server.send("POST", "/UserItems/\(id)/UserData", user, body: ["PlaybackPositionTicks": 0])
+        case "removeFromContinueWatching" where server.kind == .emby: try await server.send("POST", "/UserItems/\(id)/HideFromResume", user.merging(["hide": "true"]) { $1 })
+        case "removeFromContinueWatching": try await server.keep(["playbackPositionTicks": 0], of: id)
         case "addToWatchlist": try await server.send("POST", "/UserFavoriteItems/\(id)", user)
         case "removeFromWatchlist": try await server.send("DELETE", "/UserFavoriteItems/\(id)", user)
         default: return .unavailable
@@ -593,7 +609,7 @@ package actor JellyfinTranslator {
             let sessions = try await server.ask([JellyfinSession].self, "/Sessions", ["activeWithinSeconds": "960"])
             return container(sessions.compactMap { session -> Fields? in
                 guard let item = session.nowPlayingItem else { return nil }
-                var fields = JellyfinWriting.item(item)
+                var fields = write(item)
                 fields["viewOffset"] = JellyfinTime.milliseconds(session.playState?.positionTicks)
                 fields["User"] = ["title": session.userName ?? ""]
                 fields["Player"] = ["title": session.deviceName ?? "", "product": session.client ?? "", "state": session.playState?.isPaused == true ? "paused" : "playing"]

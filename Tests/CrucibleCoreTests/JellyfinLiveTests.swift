@@ -5,7 +5,7 @@ import Testing
 import FoundationNetworking
 #endif
 
-/// The whole way from a screen's question to a real Jellyfin server and back:
+/// The whole way from a screen's question to a real Jellyfin or Emby server and back:
 ///
 ///     CRUCIBLE_JELLYFIN=http://127.0.0.1:8096 CRUCIBLE_JELLYFIN_TOKEN=<file with a token> swift test --filter JellyfinLive
 @Suite("Jellyfin live", .enabled(if: ProcessInfo.processInfo.environment["CRUCIBLE_JELLYFIN"] != nil), .serialized)
@@ -15,26 +15,24 @@ struct JellyfinLiveTests {
     private let member: ServerMember
     private let token: String
 
-    private struct Me: Decodable { let id: String }
-
     init() async throws {
         let environment = ProcessInfo.processInfo.environment
         let address = try #require(environment["CRUCIBLE_JELLYFIN"].flatMap(URL.init(string:)))
         token = try String(contentsOfFile: try #require(environment["CRUCIBLE_JELLYFIN_TOKEN"]), encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
-        let asker = JellyfinServer(address: address, token: token, userID: "", deviceID: "live") { request in
+        let greeting = try #require(await ServerGreeting.from(address))
+        let asker = JellyfinServer(kind: greeting.kind, address: address, token: token, userID: "", deviceID: "live") { request in
             let (data, response) = try await APIClient.send(request)
             return (data, response.statusCode)
         }
-        let me = try await asker.ask(Me.self, "/Users/Me")
-        let greeting = try #require(await ServerGreeting.from(address))
-        member = ServerMember(seat: second, kind: .jellyfin, id: greeting.id, name: "Live", addresses: [URL(string: "http://127.0.0.1:9")!, address], userID: me.id)
+        let me = try #require(try await asker.ask([JellyfinAccount].self, "/Users").first(where: \.isOwner))
+        member = ServerMember(seat: second, kind: greeting.kind, id: greeting.id, name: "Live", addresses: [URL(string: "http://127.0.0.1:9")!, address], userID: me.id)
         api = APIClient(baseURL: URL(string: "http://127.0.0.1:9")!, token: "none")
         let (member, token) = (member, token)
         ServerFleet.install(ServerFleet(
             [.init(member: member, server: JellyfinPost(member: member, token: token) {
-                ServerFleet.current?.moved(member.seat, to: ServerAddressBook(kind: .jellyfin, baseURL: $0, token: token))
+                ServerFleet.current?.moved(member.seat, to: ServerAddressBook(kind: member.kind, baseURL: $0, token: token))
             })],
-            books: [second: ServerAddressBook(kind: .jellyfin, baseURL: member.addresses[0], token: token)]
+            books: [second: ServerAddressBook(kind: member.kind, baseURL: member.addresses[0], token: token)]
         ))
     }
 
@@ -80,10 +78,10 @@ struct JellyfinLiveTests {
     /// Of a title kept in more than one file, each can be had converted, and not only the first.
     @Test func everyVersionOfATitleIsConvertedFromItsOwnFile() async throws {
         defer { ServerFleet.install(nil) }
-        let sections = try #require(try await api.requestContainer(.sections).Directory)
-        let section = try #require(sections.first { $0.type == "movie" }?.key)
-        let titles = try #require(try await api.requestContainer(.sectionItems(sectionId: section, sort: "titleSort", size: 100)).Metadata)
-        guard let film = titles.first(where: { ($0.Media?.count ?? 0) > 1 }), let versions = film.Media else { return }
+        let found = try await api.requestContainer(.search(query: "Moth Season")).Hub?.first { $0.type == "movie" }?.Metadata?.first
+        guard let id = found?.ratingKey, let film = try await api.requestContainer(.metadata(ratingKey: id)).Metadata?.first else { return }
+        let versions = try #require(film.Media)
+        #expect(versions.count == 2)
         let book = await api.addresses
         for version in versions {
             let session = second.marked(id: UUID().uuidString)
@@ -100,7 +98,10 @@ struct JellyfinLiveTests {
         private(set) var events: [ServerEvent] = []
         private(set) var isConnected = false
         func add(_ event: ServerEvent) { events.append(event) }
+        private(set) var hasEnded = false
         func connect() { isConnected = true }
+        func end() { hasEnded = true }
+        func changed(_ title: String) -> Bool { events.contains { if case .watchState(let titles) = $0 { titles.contains(title) } else { false } } }
     }
 
     private struct Session: Decodable {
@@ -120,11 +121,11 @@ struct JellyfinLiveTests {
     @Test func theServerTellsWhatAnotherDeviceDidAndPassesOnItsOrders() async throws {
         defer { ServerFleet.install(nil) }
         let address = try #require(member.addresses.last)
-        let other = JellyfinServer(address: address, token: token, userID: member.userID ?? "", deviceID: "another-device") { request in
+        let other = JellyfinServer(kind: member.kind, address: address, token: token, userID: member.userID ?? "", deviceID: "another-device") { request in
             let (data, response) = try await APIClient.send(request)
             return (data, response.statusCode)
         }
-        let post = JellyfinPost(member: ServerMember(seat: second, kind: .jellyfin, id: member.id, name: "Live", addresses: [address], userID: member.userID), token: token) { _ in }
+        let post = JellyfinPost(member: ServerMember(seat: second, kind: member.kind, id: member.id, name: "Live", addresses: [address], userID: member.userID), token: token) { _ in }
         let heard = Heard()
         let line = Task { await post.listen(connected: { await heard.connect() }, deliver: { await heard.add($0) }) }
         #expect(try await wait { await heard.isConnected })
@@ -135,7 +136,7 @@ struct JellyfinLiveTests {
         let id = ServerSeat.bare(film)
         try await other.send("POST", "/UserPlayedItems/\(id)", ["userId": other.userID])
         try await other.send("DELETE", "/UserPlayedItems/\(id)", ["userId": other.userID])
-        #expect(try await wait { await heard.events.contains { if case .watchState(let titles) = $0 { titles.contains(id) } else { false } } })
+        #expect(try await wait { await heard.changed(id) })
 
         let mine = try #require(try await other.ask([Session].self, "/Sessions").first { $0.deviceId == PlexHeaders.clientIdentifier })
         #expect(mine.supportsRemoteControl == true)
@@ -171,11 +172,31 @@ struct JellyfinLiveTests {
         #expect(!IncompatibleTitles.isHidden(episode.id))
     }
 
+    /// A line with nothing to say is not taken for a dead one.
+    @Test func aQuietLineStands() async throws {
+        defer { ServerFleet.install(nil) }
+        let post = JellyfinPost(member: ServerMember(seat: second, kind: member.kind, id: member.id, name: "Live", addresses: [try #require(member.addresses.last)], userID: member.userID), token: token) { _ in }
+        let heard = Heard()
+        let line = Task { await post.listen(connected: { await heard.connect() }, deliver: { await heard.add($0) }) }
+        #expect(try await wait { await heard.isConnected })
+        let ended = Task { _ = await line.value; await heard.end() }
+        try await Task.sleep(for: .seconds(65))
+        #expect(await !heard.hasEnded)
+        let film = try #require(try await api.requestContainer(.search(query: "Afterglow")).Hub?.first { $0.type == "movie" }?.Metadata?.first?.ratingKey)
+        try await api.requestVoid(.scrobble(ratingKey: film))
+        try await api.requestVoid(.unscrobble(ratingKey: film))
+        #expect(try await wait { await heard.changed(ServerSeat.bare(film)) })
+        line.cancel()
+        await ended.value
+    }
+
+    /// Emby lets anyone hold a line and tells a stranger nothing on it; Jellyfin turns them away.
     @Test func aServerThatTookTheProofBackRefusesTheLine() async throws {
         defer { ServerFleet.install(nil) }
-        let post = JellyfinPost(member: ServerMember(seat: second, kind: .jellyfin, id: member.id, name: "Live", addresses: [try #require(member.addresses.last)], userID: member.userID), token: "gone") { _ in }
-        let outcome = await post.listen(connected: {}, deliver: { _ in })
-        if case .dropped(let lasted) = outcome { #expect(lasted < .seconds(10)) }
+        let post = JellyfinPost(member: ServerMember(seat: second, kind: member.kind, id: member.id, name: "Live", addresses: [try #require(member.addresses.last)], userID: member.userID), token: "gone") { _ in }
+        let line = Task { await post.listen(connected: {}, deliver: { _ in }) }
+        guard member.kind == .jellyfin else { return line.cancel() }
+        if case .dropped(let lasted) = await line.value { #expect(lasted < .seconds(10)) }
     }
 
     /// Needs a tuner and a guide on the server; without them there is nothing to ask.
@@ -252,18 +273,23 @@ struct JellyfinLiveTests {
         let environment = ProcessInfo.processInfo.environment
         let folders = try #require(environment["CRUCIBLE_JELLYFIN_SCRATCH"]).split(separator: ":").map(String.init)
         let film = URL(fileURLWithPath: try #require(environment["CRUCIBLE_JELLYFIN_FILM"])), here = URL(fileURLWithPath: folders[0])
-        for name in ["Metropolis (1927)", "Nosferatu (1922)"] {
-            try FileManager.default.createDirectory(at: here.appending(path: name), withIntermediateDirectories: true)
-            try FileManager.default.copyItem(at: film, to: here.appending(path: "\(name)/\(name).mp4"))
-        }
+        for name in ["Metropolis (1927)", "Nosferatu (1922)"] { try put(film, "\(name)/\(name)", in: here) }
         let address = member.addresses[1]
-        let server = JellyfinServer(address: address, token: token, userID: member.userID ?? "", deviceID: "live") { request in
+        let server = JellyfinServer(kind: member.kind, address: address, token: token, userID: member.userID ?? "", deviceID: "live") { request in
             let (data, response) = try await APIClient.send(request)
             return (data, response.statusCode)
         }
-        try await server.send("POST", "/Library/VirtualFolders", ["name": "Scratch", "collectionType": "movies", "paths": folders[1], "refreshLibrary": "false"])
+        let library = ["name": "Scratch", "collectionType": "movies", "paths": folders[1], "refreshLibrary": "false"]
+        let online: [String: Any] = ["type": "Movie", "imageFetchers": ["TheMovieDb"]]
+        let inBody: [String: Any] = ["name": "Scratch", "collectionType": "movies", "paths": [folders[1]], "refreshLibrary": false, "libraryOptions": ["enableInternetProviders": true, "typeOptions": [online]]]
+        try await server.send("POST", "/Library/VirtualFolders", member.kind == .emby ? [:] : library, body: member.kind == .emby ? inBody : nil)
         do { try await own(here) } catch { Issue.record(error) }
-        try await server.send("DELETE", "/Library/VirtualFolders", ["name": "Scratch", "refreshLibrary": "true"])
+        if member.kind == .emby {
+            let made = try await server.ask(JellyfinPage.self, "/UserViews", ["userId": server.userID]).items.first { $0.name == "Scratch" }
+            try await server.send("POST", "/Library/VirtualFolders/Delete", body: ["id": made?.id ?? ""])
+        } else {
+            try await server.send("DELETE", "/Library/VirtualFolders", ["name": "Scratch", "refreshLibrary": "true"])
+        }
         ServerFleet.install(nil)
         for name in try FileManager.default.contentsOfDirectory(atPath: here.path) { try FileManager.default.removeItem(at: here.appending(path: name)) }
     }
@@ -289,7 +315,7 @@ struct JellyfinLiveTests {
         #expect(try await title(first.id)?.title == "A Name of My Own", "what the owner wrote stays")
 
         let matches = try await LibraryManagement.matches(ratingKey: second.id, title: "Metropolis", year: 1927, api: api)
-        let match = try #require(matches.first { $0.guid.hasPrefix("tmdb://") })
+        let match = try #require(matches.first { ["tmdb", "imdb"].contains($0.guid.prefix(4)) })
         #expect(match.thumb?.hasPrefix("https://") == true && match.year == 1927)
         try await LibraryManagement.match(ratingKey: second.id, to: match, api: api)
         try await until("the match is taken") { try await title(second.id)?.externalGuids?.contains { $0.id == match.guid } == true }
@@ -321,6 +347,12 @@ struct JellyfinLiveTests {
         try await LibraryManagement.delete(ratingKey: last.id, api: api)
         try await until("nothing is left") { try await titles().isEmpty }
         #expect(FileManager.default.enumerator(atPath: folder.path)?.contains { ($0 as? String)?.hasSuffix(".mp4") == true } == false)
+    }
+
+    private func put(_ film: URL, _ name: String, in folder: URL) throws {
+        let file = folder.appending(path: name + ".mp4")
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: film, to: file)
     }
 
     private func until(_ what: String, _ isSo: () async throws -> Bool) async throws {
@@ -360,11 +392,10 @@ struct JellyfinFirstLiveTests {
         let environment = ProcessInfo.processInfo.environment
         let typed = try #require(environment["CRUCIBLE_JELLYFIN"])
         guard case .open(let door) = await ServerDoor.find(typed.replacingOccurrences(of: "http://", with: "")) else { Issue.record("nobody at \(typed)"); return }
-        #expect(door.server.kind == .jellyfin)
         let pass = try await door.enter(name: "Marcus", password: try #require(environment["CRUCIBLE_JELLYFIN_PASSWORD"]))
         defer { ServerBootstrap.clear() }
         let connection = try #require(pass.becomeFirst())
-        #expect(connection.kind == .jellyfin && connection.plexTVToken.isEmpty && ServerBootstrap.accountToken == nil)
+        #expect(connection.kind == door.server.kind && connection.plexTVToken.isEmpty && ServerBootstrap.accountToken == nil)
 
         let clock = ContinuousClock()
         let began = clock.now
@@ -376,11 +407,11 @@ struct JellyfinFirstLiveTests {
         let poster = try #require(await payload.api.addresses.picture(title.thumb ?? "", width: 200, height: 300))
         #expect(try await APIClient.send(URLRequest(url: poster)).1.statusCode == 200)
 
-        ServerBootstrap.saveServer(.jellyfin, uri: URL(string: "http://127.0.0.1:9")!, name: connection.serverName, id: connection.machineIdentifier,
+        ServerBootstrap.saveServer(connection.kind, uri: URL(string: "http://127.0.0.1:9")!, name: connection.serverName, id: connection.machineIdentifier,
                                    candidates: connection.candidateURIs, userID: connection.userID ?? "", token: connection.authToken)
         let moved = try #require(ServerBootstrap.connection())
         let again = try await AppLaunchSession.run(connection: moved) { _ in }.get()
-        #expect(again.connection.serverURI == connection.serverURI && again.connection.kind == .jellyfin)
+        #expect(again.connection.serverURI == connection.serverURI && again.connection.kind == connection.kind)
         #expect(ServerBootstrap.connection()?.serverURI == connection.serverURI)
     }
 }
