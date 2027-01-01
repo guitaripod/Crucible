@@ -127,7 +127,18 @@ struct CollectionsAndPlaylistsTests {
     @Test func smartPlaylistsAreNotOfferedForAdding() throws {
         let smart = try decode(#"{"ratingKey":"1","type":"playlist","title":"Rules","smart":true}"#)
         let manual = try decode(#"{"ratingKey":"2","type":"playlist","title":"Mine","smart":false}"#)
-        #expect(PlaylistService.editable([smart, manual]).map(\.id) == ["2"])
+        #expect(PlaylistService.editable([smart, manual], by: ["5"]).map(\.id) == ["2"])
+    }
+
+    @Test func aTitleGoesInAPlaylistOfItsOwnServerOnly() throws {
+        let here = try decode(#"{"ratingKey":"2","type":"playlist","title":"Mine","smart":false}"#)
+        let there = try decode(#"{"ratingKey":"2~7","type":"playlist","title":"Mine Too","smart":false}"#)
+        #expect(PlaylistService.editable([here, there], by: ["5", "6"]).map(\.id) == ["2"])
+        #expect(PlaylistService.editable([here, there], by: ["2~5"]).map(\.id) == ["2~7"])
+        #expect(PlaylistService.editable([here, there], by: ["5", "2~5"]).isEmpty)
+        #expect(PlaylistService.canHold(["2~5", "2~6"]))
+        #expect(!PlaylistService.canHold(["5", "2~5"]))
+        #expect(!PlaylistService.canHold([]))
     }
 
     @Test func creatingAPlaylistSendsTheTitleAndTheServersAddressOfTheItems() async throws {

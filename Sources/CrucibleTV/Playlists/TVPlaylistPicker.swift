@@ -12,7 +12,7 @@ enum TVPlaylistPicker {
             guard let screen else { return }
             let playlists: [PlexMetadata]
             do {
-                playlists = PlaylistService.editable(try await PlaylistsFeed.playlists(api: env.api))
+                playlists = try await PlaylistService.open(to: keys, api: env.api)
             } catch {
                 MidgarLog.error("Playlists load failed: \(error.localizedDescription)", category: .networking)
                 screen.presentAlert(title: String(localized: "Couldn\u{2019}t Load"), message: error.localizedDescription)

@@ -74,7 +74,7 @@ package enum LibraryBatchAction: String, CaseIterable, Sendable {
             return switch action {
             case .markWatched: items.contains { !isFullyWatched($0) }
             case .markUnwatched: items.contains(where: hasBeenWatched)
-            case .addToPlaylist: items.contains(where: \.isPlaylistable)
+            case .addToPlaylist: PlaylistService.canHold(items.filter(\.isPlaylistable).map(\.id))
             case .merge: items.count > 1 && items.allSatisfy { ["movie", "clip", "video"].contains($0.mediaType) }
             case .researchAgain, .takeBack: hasResearch
             case .refresh, .analyze, .delete: true

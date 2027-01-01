@@ -14,7 +14,7 @@ enum PlaylistPicker {
         Task { @MainActor in
             let playlists: [PlexMetadata]
             do {
-                playlists = PlaylistService.editable(try await PlaylistsFeed.playlists(api: api))
+                playlists = try await PlaylistService.open(to: keys, api: api)
             } catch {
                 MidgarLog.error("Playlists load failed: \(error)", category: .networking)
                 AlertView.notice(title: String(localized: "Couldn’t Load"), message: ConnectionError.message(for: error), in: window)

@@ -10,7 +10,7 @@ enum PlaylistMenu {
         let keys = items.filter(\.isPlaylistable).map(\.id)
         let deferred = UIDeferredMenuElement.uncached { [weak host] completion in
             Task { @MainActor in
-                let playlists = (try? await PlaylistsFeed.playlists(api: api)).map(PlaylistService.editable) ?? []
+                let playlists = (try? await PlaylistService.open(to: keys, api: api)) ?? []
                 var actions = playlists.map { playlist in
                     UIAction(title: playlist.title, image: UIImage(systemName: "list.bullet")) { _ in
                         add(keys, to: playlist, api: api, host: host)

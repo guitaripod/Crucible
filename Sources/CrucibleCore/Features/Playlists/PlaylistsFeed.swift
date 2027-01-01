@@ -35,9 +35,19 @@ package enum PlaylistsFeed {
 
 /// Builds and edits playlists.
 package enum PlaylistService {
-    /// Playlists the viewer can add titles to.
-    package static func editable(_ playlists: [PlexMetadata]) -> [PlexMetadata] {
-        playlists.filter { !$0.isSmart }
+    /// The viewer's playlists that `ratingKeys` can be added to: a playlist holds titles of its own server only.
+    package static func open(to ratingKeys: [String], api: APIClient) async throws -> [PlexMetadata] {
+        editable(try await PlaylistsFeed.playlists(api: api), by: ratingKeys)
+    }
+
+    static func editable(_ playlists: [PlexMetadata], by ratingKeys: [String]) -> [PlexMetadata] {
+        let servers = Set(ratingKeys.map(ServerSeat.of))
+        return playlists.filter { !$0.isSmart && servers.isSubset(of: [ServerSeat.of($0.id)]) }
+    }
+
+    /// Whether one playlist can hold all of `ratingKeys`.
+    static func canHold(_ ratingKeys: [String]) -> Bool {
+        ServerSeat.sorted(ratingKeys).count == 1
     }
 
     /// Makes a playlist called `title` holding `ratingKeys`, and returns it. A playlist needs at least one title when it is made.
@@ -45,7 +55,7 @@ package enum PlaylistService {
     package static func create(title: String, adding ratingKeys: [String], machineIdentifier: String? = nil, api: APIClient) async throws -> PlexMetadata? {
         let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, !ratingKeys.isEmpty else { return nil }
-        let machine = try await resolveMachineIdentifier(machineIdentifier, api: api)
+        let machine = try await resolveMachineIdentifier(machineIdentifier, holding: ratingKeys, api: api)
         let uri = PlexItemURI.make(machineIdentifier: machine, ratingKeys: ratingKeys)
         return try await log("Create playlist") {
             let container = try await api.requestContainer(.createPlaylist(title: name, uri: uri))
@@ -55,7 +65,7 @@ package enum PlaylistService {
 
     package static func add(_ ratingKeys: [String], toPlaylist playlist: String, machineIdentifier: String? = nil, api: APIClient) async throws {
         guard !ratingKeys.isEmpty else { return }
-        let machine = try await resolveMachineIdentifier(machineIdentifier, api: api)
+        let machine = try await resolveMachineIdentifier(machineIdentifier, holding: ratingKeys, api: api)
         let uri = PlexItemURI.make(machineIdentifier: machine, ratingKeys: ratingKeys)
         try await log("Add to playlist \(playlist)") {
             try await api.requestConfirmed(.addToPlaylist(ratingKey: playlist, uri: uri))
@@ -91,8 +101,10 @@ package enum PlaylistService {
         return reordered[target - 1].playlistItemID
     }
 
-    private static func resolveMachineIdentifier(_ given: String?, api: APIClient) async throws -> String {
+    private static func resolveMachineIdentifier(_ given: String?, holding ratingKeys: [String], api: APIClient) async throws -> String {
         if let given { return given }
+        let seat = ServerSeat.of(ratingKeys.joined(separator: ","))
+        if let other = ServerFleet.current?.members.first(where: { $0.seat == seat }) { return other.id }
         if let saved = ServerBootstrap.savedMachineIdentifier, !saved.isEmpty { return saved }
         let identity: PlexIdentity = try await api.request(.identity)
         guard let id = identity.MediaContainer.machineIdentifier else { throw APIError.noServerConfigured }
