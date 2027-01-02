@@ -40,7 +40,7 @@ final class SettingsTests: TVTestCase {
 
     /// The owner of a server finds the code of its invite, which names a Plex server and holds no address.
     func testInvitingSomeoneShowsACodeForThePhone() {
-        let app = TVTest.launch()
+        let app = TVTest.launch(extraEnvironment: ["CRUCIBLE_PLEXTV": ProcessInfo.processInfo.environment["CRUCIBLE_MOCK"] ?? ""])
         YouNavigation.openYouTab(app)
         YouNavigation.openRow(app, "you.server")
         XCTAssertTrue(YouNavigation.row(app, "server.invite").waitForExistence(timeout: 20), "the owner of a server can invite somebody")
