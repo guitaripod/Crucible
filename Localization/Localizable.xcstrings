@@ -220567,96 +220567,96 @@
         }
       }
     },
-    "Skip Credits decides what the credits do: show the Up Next card, start the next episode automatically, or stay out of the way." : {
+    "Credits can show the Up Next card, start the next episode by themselves, or play on undisturbed." : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Spring rulleteksten over bestemmer, hvad der sker under rulleteksten: vis kortet »Næste«, start næste afsnit automatisk, eller hold dig ude af vejen."
+            "value" : "Rulleteksterne kan vise kortet »Næste«, starte næste afsnit af sig selv eller køre uforstyrret videre."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abspann überspringen legt fest, was beim Abspann passiert: Karte „Als Nächstes“ zeigen, die nächste Folge automatisch starten oder nichts tun."
+            "value" : "Der Abspann kann die Karte „Als Nächstes“ zeigen, die nächste Folge starten oder ungestört laufen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Saltar créditos decide qué hacen los créditos: mostrar la tarjeta A continuación, empezar el siguiente episodio automáticamente o no molestar."
+            "value" : "Los créditos pueden mostrar la tarjeta A continuación, empezar el siguiente episodio o seguir sin más."
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ohita lopputekstit määrittää, mitä lopputeksteille tehdään: näytetään Seuraavana-kortti, aloitetaan seuraava jakso automaattisesti tai jätetään lopputekstit rauhaan."
+            "value" : "Lopputekstit voivat näyttää Seuraavana-kortin, aloittaa seuraavan jakson tai jatkua rauhassa."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "« Passer le générique » détermine ce qui se passe pendant le générique : afficher la carte « À suivre », lancer automatiquement l’épisode suivant, ou ne rien faire."
+            "value" : "Le générique peut afficher la carte « À suivre », lancer l’épisode suivant ou défiler tranquillement."
           }
         },
         "is" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "„Sleppa lokaeiningarnar“ ákvarðar hvað gerist í lokaeiningunum: sýna spjaldið Næst, byrja næsta þátt sjálfkrafa eða halda sig til hliðar."
+            "value" : "Lokaeiningarnar geta sýnt spjaldið „Næst“, byrjað næsta þátt eða runnið áfram óáreittar."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Salta titoli di coda decide cosa fanno i titoli di coda: mostrare la scheda Prossimo, avviare automaticamente l'episodio successivo o non intervenire."
+            "value" : "I titoli di coda possono mostrare la scheda Prossimo, avviare l'episodio successivo o scorrere in pace."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「エンドクレジットをスキップ」では、エンドクレジット中の動作を選べます。「次に見る」カードを表示する、次のエピソードを自動で再生する、何もしない、のいずれかです。"
+            "value" : "エンドクレジットでは、「次に見る」カードを表示する、次のエピソードを自動で始める、そのまま流す、から選べます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "엔딩 크레딧 건너뛰기 설정은 엔딩 크레딧 동안 다음 재생 카드를 보여줄지, 다음 에피소드를 자동으로 시작할지, 아무것도 하지 않을지 정해요."
+            "value" : "엔딩 크레딧에서 다음 재생 카드를 보여주거나, 다음 에피소드를 바로 시작하거나, 그대로 둘 수 있어요."
           }
         },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "«Hopp over sluttekster» bestemmer hva sluttekstene gjør: vise kortet «Neste», starte neste episode automatisk eller holde seg unna."
+            "value" : "Sluttekstene kan vise kortet «Neste», starte neste episode av seg selv eller rulle uforstyrret videre."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pomiń napisy końcowe decyduje, co dzieje się z napisami: pokazać kartę Następne, automatycznie uruchomić kolejny odcinek albo nic nie robić."
+            "value" : "Napisy końcowe mogą pokazać kartę Następne, uruchomić kolejny odcinek albo lecieć dalej bez przeszkód."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pular créditos define o que acontece nos créditos: mostrar o cartão A seguir, iniciar o próximo episódio automaticamente ou não interferir."
+            "value" : "Os créditos podem mostrar o cartão A seguir, iniciar o próximo episódio ou continuar sem interferência."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hoppa över eftertexter avgör vad som händer under eftertexterna: visa kortet Nästa, starta nästa avsnitt automatiskt eller hålla sig utanför."
+            "value" : "Eftertexterna kan visa kortet Nästa, starta nästa avsnitt av sig själva eller rulla vidare ostört."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“跳过片尾”决定片尾时的操作：显示“接下来播放”卡片、自动开始下一集，或不做任何干扰。"
+            "value" : "片尾时可以显示“接下来播放”卡片、自动开始下一集，或让片尾照常播放。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「跳過片尾」決定片尾時要如何處理：顯示接著播放卡片、自動開始下一集，或不做任何處理。"
+            "value" : "片尾時可以顯示接著播放卡片、自動開始下一集，或讓片尾照常播放。"
           }
         }
       }

@@ -4,7 +4,7 @@ import Foundation
 /// VoiceOver and for the search in Settings.
 package enum SettingsGist {
     /// A sentence up to this long is shown whole.
-    static let wholeSentence = 100
+    static let wholeSentence = 115
     /// Where a longer one is cut at the latest, and the least that is left of it.
     private static let latestCut = 60
     private static let leastKept = 24

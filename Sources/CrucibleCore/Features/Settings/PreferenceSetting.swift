@@ -151,7 +151,7 @@ package enum PreferenceSetting: CaseIterable, Sendable {
         case .autoplayNextEpisode: return String(localized: "The next episode starts on its own when the credits roll.")
         case .upNextCountdown: return String(localized: "How long the Up Next card waits before the next episode starts.")
         case .skipIntro: return String(localized: "Skip Intro can show a button, skip automatically, or stay out of the way.")
-        case .skipOutro: return String(localized: "Skip Credits decides what the credits do: show the Up Next card, start the next episode automatically, or stay out of the way.")
+        case .skipOutro: return String(localized: "Credits can show the Up Next card, start the next episode by themselves, or play on undisturbed.")
         case .rewindAfterBreak: return String(localized: "After a break, playback backs up a few seconds, more the longer you were away.")
         case .pictureFirst: return PictureFirst.explanation
         case .cornerPlayback: return CornerPlayback.explanation
