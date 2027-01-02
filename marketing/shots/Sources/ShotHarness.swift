@@ -22,6 +22,7 @@ enum ShotHarness {
         ServerBootstrap.saveToken("mock-token")
         ServerBootstrap.saveServer(uri: base, name: "Nimbus", machineIdentifier: "9c1f0e2a7b3d4e5f8a6b1c2d3e4f5a6b")
         UserDefaults.standard.set("Marcus", forKey: "plex_account_name")
+        joinServers(environment["CRUCIBLE_SHOT_SERVERS"])
         if environment["CRUCIBLE_LIGHT"] == "1" {
             Preferences.appearance = .light
         } else {
@@ -40,7 +41,7 @@ enum ShotHarness {
             .init(ratingKey: "4013", state: .paused, progress: 0.64, watched: 0, gigabytes: 1.3, ageDays: 0.1),
         ])
 
-        if ["watch", "store"].contains(environment["CRUCIBLE_SHOT_SCRIPT"] ?? "") { WatchShotScript.prepare() }
+        if ["watch", "store", "three"].contains(environment["CRUCIBLE_SHOT_SCRIPT"] ?? "") { WatchShotScript.prepare() }
 
         if environment["CRUCIBLE_PROBE"] == "1" {
             NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
@@ -84,6 +85,8 @@ enum ShotHarness {
                         await StoreShotScript.runCommunity()
                     } else if environment["CRUCIBLE_SHOT_SCRIPT"] == "fightcard" {
                         await StoreShotScript.runFightCard()
+                    } else if environment["CRUCIBLE_SHOT_SCRIPT"] == "three" {
+                        await StoreShotScript.runThree()
                     } else if environment["CRUCIBLE_SHOT_SCRIPT"] == "fresh" {
                         await StoreShotScript.runFresh()
                     } else {
@@ -91,6 +94,16 @@ enum ShotHarness {
                     }
                 }
             }
+        }
+    }
+
+    /// Seats real Jellyfin and Emby servers beside the mock Plex server, each given as `kind|name|address|id|user id|token` and
+    /// parted by a semicolon (`marketing/shots/three.sh` makes the line).
+    private static func joinServers(_ servers: String?) {
+        for server in (servers ?? "").split(separator: ";") {
+            let parts = server.split(separator: "|").map(String.init)
+            guard parts.count == 6, let kind = ServerKind(rawValue: parts[0]), let address = URL(string: parts[2]) else { continue }
+            ServerRoster().join(kind: kind, id: parts[3], name: parts[1], addresses: [address], userID: parts[4], token: parts[5])
         }
     }
 

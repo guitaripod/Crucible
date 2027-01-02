@@ -47,6 +47,177 @@ enum StoreShotScript {
         await ShotHarness.capture("done")
     }
 
+    /// The screens of 3.0's store pictures (SHOT_SCRIPT=three): Home from a Plex and a Jellyfin server, a Matroska film played as it is with
+    /// what its stream is made of, a film found by one of its scenes, the channels made from the library, and a film watched with
+    /// somebody else, for which `marketing/shots/noor.mjs` is the somebody. Then what its store pictures keep from before.
+    static func runThree() async {
+        guard let tabBar = await ShotHarness.waitForTabBar() else { return }
+        let api = APIClient(baseURL: ServerBootstrap.connection()!.serverURI, token: "mock-token")
+        let held = isSideways(tabBar)
+        await ShotHarness.settle(8)
+        if wants("01-home") { await ShotHarness.capture("01-home") }
+        if wants("24-sidebar") { await sidebar(tabBar: tabBar) }
+        if wants("24c-servers") { await servers(tabBar: tabBar, api: api) }
+        if wants("20-own-words") { await ownWords(tabBar: tabBar) }
+        if wants("26-library-channels") { await libraryChannels(tabBar: tabBar, api: api) }
+        if wants("25-original") { await original(tabBar: tabBar, api: api) }
+        if wants("27-together") { await together(tabBar: tabBar) }
+        if !held { await standUpright(tabBar) }
+        let home = ShotScript.navigation(tabBar)
+        if wants("04c-essentials-offer") { await essentialsOffer(api: api, home: home) }
+        if wants("17-community") { await title(api: api, home: home) }
+        if wants("15-what-to-watch") { await WatchShotScript.scenes(tabBar: tabBar, api: api) }
+        if wants("06-downloads") {
+            await ShotScript.openDownloads(on: tabBar, api: api)
+            await ShotHarness.capture("06-downloads")
+        }
+        if wants("23-film") { await eyeComfort(api: api, tabBar: tabBar) }
+        await ShotHarness.capture("done")
+    }
+
+    /// Home pushed aside, with the libraries of every server in the panel.
+    private static func sidebar(tabBar: TabBarController) async {
+        tabBar.homeSidebar.open()
+        await ShotHarness.settle(3)
+        await ShotHarness.capture("24-sidebar")
+        _ = tabBar.homeSidebar.debugScrollToEnd()
+        await ShotHarness.settle(2)
+        await ShotHarness.capture("24b-sidebar-end")
+        tabBar.homeSidebar.close()
+        await ShotHarness.settle(1)
+    }
+
+    /// The page of the servers: each with its own name, what keeps them in step, and the way to move from one to another.
+    private static func servers(tabBar: TabBarController, api: APIClient) async {
+        tabBar.select(.you)
+        await ShotHarness.settle(1)
+        let you = ShotScript.navigation(tabBar)
+        you?.popToRootViewController(animated: false)
+        you?.pushViewController(ServerDetailViewController(api: api), animated: false)
+        InStep.shared.setOn(true)
+        await ShotHarness.settle(6)
+        await ShotHarness.capture("24c-servers")
+        you?.popToRootViewController(animated: false)
+        tabBar.select(.home)
+        await ShotHarness.settle(1)
+    }
+
+    /// The film fills the phone, over what it is and how it reaches the screen. The simulator has no hardware decoder, so the server's
+    /// converter plays it there (docs/ORIGINAL_FILES.md); the panel says what it says on a device, where the file is opened as it is.
+    /// Needs the mock started with `MOCK_ORIGINAL=1003 MOCK_ORIGINAL_DISC=1`.
+    private static func original(tabBar: TabBarController, api: APIClient) async {
+        guard let item = try? await api.requestContainer(.metadata(ratingKey: "1003")).Metadata?.first else { return }
+        let coordinator = Theme.quickPlay(api: api, item: item, from: tabBar)
+        await ShotHarness.settle(8)
+        guard let playing = PlayerCoordinator.current, let player = tabBar.presentedViewController as? AVPlayerViewController,
+              let stream = playing.session.stream else { return }
+        player.videoGravity = .resizeAspectFill
+        let sections = TitleInfo.sections(
+            stream: openedHere(stream), route: .local, quality: .original, audioId: stream.audioTracks.first?.id,
+            subtitleId: stream.subtitles.first?.id, detail: nil, durationSecs: nil
+        )
+        let panel = TitleInfoViewController(sections: sections, from: playing.moreButton?.anchor)
+        player.present(panel, animated: false)
+        await ShotHarness.settle(3)
+        await ShotHarness.capture("25-original")
+        playing.close()
+        await ShotHarness.settle(3)
+        withExtendedLifetime(coordinator) {}
+    }
+
+    private static func openedHere(_ stream: ResolvedStream) -> ResolvedStream {
+        ResolvedStream(
+            url: stream.url, isDirectPlay: true, sessionId: stream.sessionId, subtitles: stream.subtitles, audioTracks: stream.audioTracks,
+            markers: stream.markers, media: stream.media, chosenSubtitleId: stream.subtitles.first?.id,
+            chosenAudioStreamId: stream.audioTracks.first?.id, subtitleDelivery: .drawn, isOriginal: true
+        )
+    }
+
+    private static func libraryChannels(tabBar: TabBarController, api: APIClient) async {
+        LiveTVPreferences.showsLibraryChannels = true
+        tabBar.select(.home)
+        await ShotHarness.settle(1)
+        let home = ShotScript.navigation(tabBar)
+        home?.popToRootViewController(animated: false)
+        let guide = UIDevice.current.userInterfaceIdiom == .pad ? tabBar.openLiveTV() : pushedGuide(on: home, api: api)
+        await ShotHarness.settle(10)
+        _ = guide?.debugShowLibraryChannels()
+        await ShotHarness.settle(4)
+        await ShotHarness.capture("26-library-channels")
+        home?.popToRootViewController(animated: false)
+    }
+
+    private static func pushedGuide(on home: UINavigationController?, api: APIClient) -> LiveTVViewController {
+        let guide = LiveTVViewController(context: LiveTVGuide.Context.current(api: api), api: api)
+        home?.pushViewController(guide, animated: false)
+        return guide
+    }
+
+    /// The invitation on Home, then both players in landscape at the second the other viewer paused: this one still says who joined, the
+    /// other viewer's says nothing, as nobody is told of their own coming.
+    private static func together(tabBar: TabBarController) async {
+        tabBar.select(.home)
+        for _ in 0..<40 where tabBar.homeScreen?.invitations.isEmpty != false { await ShotHarness.settle(1) }
+        await ShotHarness.capture("27-invited")
+        guard let home = tabBar.homeScreen, let group = home.invitations.first else { return }
+        home.join(group.id)
+        await ShotHarness.settle(4)
+        if !isSideways(tabBar) { DemoShotScript.rotate(to: .landscapeRight) }
+        guard let player = tabBar.presentedViewController as? AVPlayerViewController else { return }
+        player.videoGravity = .resizeAspectFill
+        for _ in 0..<60 where card(over: player)?.accessibilityLabel != TogetherCopy.joined("Noor") { await ShotHarness.settle(0.5) }
+        await standsStill(player)
+        await ShotHarness.capture("tap-center-together")
+        await ShotHarness.settle(3)
+        let held = hold(card(over: player))
+        await ShotHarness.capture("27-together")
+        held.cancel()
+        card(over: player)?.alpha = 0
+        await ShotHarness.capture("27b-together")
+        PlayerCoordinator.current?.close()
+        for _ in 0..<20 where tabBar.presentedViewController != nil { await ShotHarness.settle(0.5) }
+    }
+
+    /// Whether the app stands wider than it is high, as on an iPad or an iPhone Duo somebody has turned.
+    private static func isSideways(_ tabBar: UIViewController) -> Bool { tabBar.view.bounds.width > tabBar.view.bounds.height }
+
+    /// Back to portrait once the player has left: asked for while it still covers the screen, the turn is refused.
+    private static func standUpright(_ tabBar: UIViewController) async {
+        for _ in 0..<10 where isSideways(tabBar) {
+            DemoShotScript.rotate(to: .portrait)
+            await ShotHarness.settle(1.5)
+        }
+    }
+
+    /// Waits until the film has been paused for five seconds: it also stops for a moment whenever the group waits for somebody's player.
+    private static func standsStill(_ player: AVPlayerViewController) async {
+        var still = 0
+        for _ in 0..<100 where still < 10 {
+            await ShotHarness.settle(0.5)
+            still = player.player?.timeControlStatus == .paused ? still + 1 : 0
+        }
+    }
+
+    /// Keeps the line up until the picture is taken, whatever the group says in the meantime.
+    private static func hold(_ card: UIView?) -> Task<Void, Never> {
+        Task {
+            while !Task.isCancelled {
+                card?.layer.removeAllAnimations()
+                card?.alpha = 1
+                try? await Task.sleep(for: .milliseconds(30))
+            }
+        }
+    }
+
+    private static func card(over player: AVPlayerViewController) -> UIView? {
+        var left: [UIView] = player.view.window.map { [$0] } ?? [player.view]
+        while let view = left.popLast() {
+            if view is TogetherCard { return view }
+            left += view.subviews
+        }
+        return nil
+    }
+
     /// The screens `CRUCIBLE_ONLY` names, comma separated, or nil for all of them. A Duo state's pictures come from three or
     /// four screens, so each state is shot in every language in a fraction of the whole run's time.
     private static let only: Set<String>? = ProcessInfo.processInfo.environment["CRUCIBLE_ONLY"]
@@ -143,6 +314,15 @@ enum StoreShotScript {
         await ShotHarness.capture("done")
     }
 
+    /// What somebody would type to find the scene with the map in the lighthouse, in the language the app is shown in.
+    private static let rememberedScene = [
+        "da": "kort gemt i et fyrtårn", "de": "Karte im Leuchtturm versteckt", "es": "mapa escondido en un faro",
+        "fi": "majakkaan piilotettu kartta", "fr": "carte cachée dans un phare", "is": "kort falið í vita",
+        "it": "mappa nascosta in un faro", "ja": "灯台に隠された地図", "ko": "등대에 숨겨진 지도", "nb": "kart gjemt i et fyrtårn",
+        "pl": "mapa ukryta w latarni", "pt-BR": "mapa escondido em um farol", "sv": "karta gömd i en fyr",
+        "zh-Hans": "藏在灯塔里的地图", "zh-Hant": "藏在燈塔裡的地圖",
+    ]
+
     /// A search no title answers, with the answer Crucible Server would give scripted by `CRUCIBLE_FIND=picture`: the
     /// episode it means, why, and the button that plays the scene. Without that switch the search stays empty.
     private static func ownWords(tabBar: TabBarController) async {
@@ -150,7 +330,7 @@ enum StoreShotScript {
         tabBar.select(.search)
         await ShotHarness.settle(1.5)
         guard let search = ShotScript.navigation(tabBar)?.topViewController as? SearchViewController else { return }
-        await look(for: "map hidden in a lighthouse", in: search)
+        await look(for: rememberedScene[Bundle.main.preferredLocalizations.first ?? "en"] ?? "map hidden in a lighthouse", in: search)
         await ShotHarness.settle(4)
         await ShotHarness.capture("20-own-words")
         search.navigationItem.searchController?.isActive = false

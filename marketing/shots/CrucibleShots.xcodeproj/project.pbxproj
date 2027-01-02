@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		FFFFFFFFFFFFFFFFFFFFFFFF /* Crucible in Frameworks */ = {isa = PBXBuildFile; productRef = 999999999999999999999999 /* Crucible */; };
 		EEEEEEEEEEEEEEEEEEEEEEEE /* CrucibleDemo in Frameworks */ = {isa = PBXBuildFile; productRef = DDDDDDDDDDDDDDDDDDDDDDD1 /* CrucibleDemo */; };
+		EEEEEEEEEEEEEEEEEEEEEEE2 /* CrucibleEngine in Frameworks */ = {isa = PBXBuildFile; productRef = DDDDDDDDDDDDDDDDDDDDDDD2 /* CrucibleEngine */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -40,6 +41,7 @@
 			files = (
 				FFFFFFFFFFFFFFFFFFFFFFFF /* Crucible in Frameworks */,
 				EEEEEEEEEEEEEEEEEEEEEEEE /* CrucibleDemo in Frameworks */,
+				EEEEEEEEEEEEEEEEEEEEEEE2 /* CrucibleEngine in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -85,6 +87,7 @@
 			packageProductDependencies = (
 				999999999999999999999999 /* Crucible */,
 				DDDDDDDDDDDDDDDDDDDDDDD1 /* CrucibleDemo */,
+				DDDDDDDDDDDDDDDDDDDDDDD2 /* CrucibleEngine */,
 			);
 			productName = CrucibleShots;
 			productReference = 777777777777777777777777 /* CrucibleShots.app */;
@@ -188,7 +191,8 @@
 				CODE_SIGNING_ALLOWED = YES;
 				CODE_SIGN_IDENTITY = "-";
 				INFOPLIST_FILE = Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.4;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				PRODUCT_BUNDLE_IDENTIFIER = com.guitaripod.crucible.shots;
 				PRODUCT_NAME = CrucibleShots;
 				SDKROOT = iphoneos;
@@ -205,7 +209,8 @@
 				CODE_SIGNING_ALLOWED = YES;
 				CODE_SIGN_IDENTITY = "-";
 				INFOPLIST_FILE = Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.4;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				PRODUCT_BUNDLE_IDENTIFIER = com.guitaripod.crucible.shots;
 				PRODUCT_NAME = CrucibleShots;
 				SDKROOT = iphoneos;
@@ -256,6 +261,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 888888888888888888888888 /* Crucible */;
 			productName = CrucibleDemo;
+		};
+		DDDDDDDDDDDDDDDDDDDDDDD2 /* CrucibleEngine */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 888888888888888888888888 /* Crucible */;
+			productName = CrucibleEngine;
 		};
 /* End XCSwiftPackageProductDependency section */
 

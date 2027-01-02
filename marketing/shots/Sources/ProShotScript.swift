@@ -386,7 +386,7 @@ enum ProShotScript {
     private static func proWeek(you: UINavigationController?, api: APIClient, tabBar: TabBarController) async {
         await install(scripted(trial: false))
         access.stageProWeek(startedAt: nil)
-        access.requestPlayback {}
+        access.notePlay()
         PlaybackOffer.playerClosed(finished: false, over: tabBar)
         await ShotHarness.settle(2)
         await ShotHarness.capture("w01-start-sheet")
@@ -417,7 +417,7 @@ enum ProShotScript {
 
         access.stageProWeek(startedAt: Date().addingTimeInterval(-8 * 86_400))
         await ShotHarness.settle(0.5)
-        access.requestPlayback {}
+        PaywallPresenter.showOffer(from: tabBar)
         await ShotHarness.settle(3)
         await ShotHarness.capture("w05-paywall-week-ended")
         await closePaywall(tabBar)
