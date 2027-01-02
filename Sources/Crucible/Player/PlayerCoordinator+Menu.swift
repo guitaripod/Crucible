@@ -89,7 +89,7 @@ extension PlayerCoordinator {
             self?.setPictureFirst(true)
         }
         let customize = UIAction(
-            title: String(localized: "Customize controls", comment: "Player menu row that opens the sheet choosing the deck's controls"),
+            title: String(localized: "Controls", comment: "Small player menu button that opens the sheet choosing the deck's controls. On Linux, the Settings category about keys and mouse"),
             image: UIImage(systemName: "slider.horizontal.3")
         ) { [weak self] _ in
             guard let self, let host = playerVC else { return }
