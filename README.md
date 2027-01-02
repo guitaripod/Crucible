@@ -53,9 +53,9 @@ Pro feature except those that use Crucible's hosted model: What to Watch, Previo
 - **Browse**: a Resume hero, Continue Watching, Up Next, Tonight I have (what finishes in the time you have), Clips,
   collections, playlists, watchlist, cast filmographies, trailers, subtitle search and what your server is missing, with
   Home's rows and each library's buttons in the order you drag them to.
-- **The Apple TV player**: under the scrubber, the season's episodes to jump to, the cast with a page for each person, titles
-  like the film, and Details with the formats, when it ends and the stream as it plays; the bar above keeps to what you
-  press, with the picture's settings in one button.
+- **The Apple TV player**: under the scrubber, Info with the synopsis, scores, when it ends, the formats, the stream as it
+  plays and what your library knows; the episodes to jump to, on into the other seasons; chapters; titles like it; and the
+  cast and crew with a page for each person. The bar above keeps to what you press, with the picture's settings in one button.
 - **Montage Previews**: rest on a title (the pointer on Linux and iPad, focus on Apple TV, a held finger on iPhone) and its
   card plays a silent loop of scenes from it, only from what you have seen or its opening; moving scenes come with Crucible
   Server, stills without.

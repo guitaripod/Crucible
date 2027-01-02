@@ -2,7 +2,7 @@ import CrucibleCore
 import CrucibleDesign
 import UIKit
 
-/// A tab under the player's scrubber with one row of cards: the season's episodes, the people in the title, or titles like it.
+/// A tab under the player's scrubber with one row of cards: the season's episodes, the chapters, the people in the title, or titles like it.
 final class TVPlayerShelfPanel: UIViewController, UICollectionViewDelegate {
     enum Card: Hashable {
         case title(TVCardItem)
@@ -16,15 +16,22 @@ final class TVPlayerShelfPanel: UIViewController, UICollectionViewDelegate {
         }
     }
 
-    /// A 16:9 card small enough that the picture stays in view over the row.
-    static let episode = TVCardStyle(artworkSize: CGSize(width: 340, height: 191), itemWidth: 340, kind: .backdrop, shape: .rounded,
+    /// A 16:9 card that leaves the height for two lines of what the episode is about.
+    static let episode = TVCardStyle(artworkSize: CGSize(width: 380, height: 214), itemWidth: 380, kind: .backdrop, shape: .rounded,
+                                     titleLines: 1, showsEyebrow: true, centersCaption: false, scrimsArtwork: true, noteLines: 2)
+    static let chapter = TVCardStyle(artworkSize: CGSize(width: 420, height: 236), itemWidth: 420, kind: .backdrop, shape: .rounded,
                                      titleLines: 1, showsEyebrow: true, centersCaption: false, scrimsArtwork: true)
-    static let poster = TVCardStyle(artworkSize: CGSize(width: 180, height: 270), itemWidth: 180, kind: .poster, shape: .rounded,
-                                    titleLines: 1, showsEyebrow: false, centersCaption: false, scrimsArtwork: false)
+    static let poster = TVCardStyle(artworkSize: CGSize(width: 190, height: 285), itemWidth: 190, kind: .poster, shape: .rounded,
+                                    titleLines: 1, showsEyebrow: false, centersCaption: false, scrimsArtwork: false, noteLines: 1)
+    private static let inset: CGFloat = 24
+    /// How far the row reaches under the tab, towards the bottom of the screen.
+    private static let bleed: CGFloat = 50
 
     var onPick: (String) -> Void = { _ in }
     /// Runs every time the tab opens, for cards that are only worth reading once someone looks.
     var onOpen: () -> Void = {}
+
+    var isEmpty: Bool { order.isEmpty }
 
     private let style: TVCardStyle
     private let identifier: String
@@ -40,7 +47,7 @@ final class TVPlayerShelfPanel: UIViewController, UICollectionViewDelegate {
         self.identifier = identifier
         super.init(nibName: nil, bundle: nil)
         self.title = title
-        preferredContentSize = CGSize(width: 1_920, height: style.itemSize.height + TVMetrics.shelfVerticalInset * 2)
+        preferredContentSize = CGSize(width: 1_920, height: style.itemSize.height + Self.inset * 2)
     }
 
     @available(*, unavailable)
@@ -59,7 +66,7 @@ final class TVPlayerShelfPanel: UIViewController, UICollectionViewDelegate {
         }
         NSLayoutConstraint.activate([
             collectionView.topAnchor.constraint(equalTo: view.topAnchor),
-            collectionView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            collectionView.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: Self.bleed),
             collectionView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             collectionView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             note.centerXAnchor.constraint(equalTo: view.centerXAnchor),
@@ -93,7 +100,10 @@ final class TVPlayerShelfPanel: UIViewController, UICollectionViewDelegate {
         self.current = current
         note.text = cards.isEmpty ? message : nil
         draw()
-        if moved { reveal() }
+        if moved {
+            reveal()
+            collectionView.setNeedsFocusUpdate()
+        }
     }
 
     private func draw() {
@@ -113,7 +123,7 @@ final class TVPlayerShelfPanel: UIViewController, UICollectionViewDelegate {
 
     private func makeLayout() -> UICollectionViewLayout {
         let section = TVShelf.cards(style, header: false)
-        section.contentInsets = NSDirectionalEdgeInsets(top: TVMetrics.shelfVerticalInset, leading: 0, bottom: TVMetrics.shelfVerticalInset, trailing: 0)
+        section.contentInsets = NSDirectionalEdgeInsets(top: Self.inset, leading: 0, bottom: 0, trailing: 0)
         return UICollectionViewCompositionalLayout(section: section)
     }
 

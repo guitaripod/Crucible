@@ -16,9 +16,7 @@ package struct TitleInfoSection: Hashable, Sendable {
 /// what the resolved stream itself says.
 package enum TitleInfo {
     package static let title = String(localized: "Info", comment: "Title of the player's information panel (the title, its stream and its technical details)")
-    /// On Apple TV, where the system's player has a tab of its own called Info beside this one.
-    package static let tab = String(localized: "Details")
-
+    package static let libraryHeading = String(localized: "Your Library", comment: "Player info heading: where the title is kept and how often the viewer watched it")
     package static let aboutHeading = String(localized: "About", comment: "Heading of the player's info panel section describing the title")
 
     package static func sections(
@@ -49,7 +47,8 @@ package enum TitleInfo {
     package enum Place: Sendable {
         /// The one place that says anything about the title.
         case alone
-        /// Under a player's title, beside the synopsis and a tab of the people in it: the lines leave all of that out.
+        /// Under a player's title, its length, scores and synopsis, beside a tab of the people in it: the lines leave all of that out,
+        /// and name every genre.
         case inThePlayer
     }
 
@@ -67,12 +66,15 @@ package enum TitleInfo {
         if place == .alone, let code = Formatters.episodeCode(detail?.parentIndex, detail?.index) {
             add(String(localized: "Episode", comment: "Player info label for an episode's season and number"), code)
         }
+        if let detail, let original = detail.originalTitle, original != detail.title {
+            add(String(localized: "Original Title", comment: "Player info label for the name a film was made under"), original)
+        }
         if let detail, detail.type == "movie", let year = detail.year {
             add(String(localized: "Released", comment: "Player info label for the year a movie was released"), String(year))
         } else if let aired = Formatters.plexDate(detail?.originallyAvailableAt) {
             add(String(localized: "Aired", comment: "Player info label for when an episode first aired"), aired)
         }
-        let genres = detail?.genres.prefix(3).joined(separator: ", ")
+        let genres = detail?.genres.prefix(place == .inThePlayer ? 6 : 3).joined(separator: ", ")
         add(String(localized: "Genres", comment: "Player info label for the title's genres"), genres)
         let directors = detail?.directors.prefix(3)
         if let directors, !directors.isEmpty {
@@ -91,9 +93,45 @@ package enum TitleInfo {
         }
         add(String(localized: "Cast", comment: "Player info label for the people in the title"), cast?.joined(separator: ", "))
         add(String(localized: "Studio", comment: "Player info label for the studio or maker of the title"), detail?.studio)
-        add(String(localized: "Runtime", comment: "Player info label for how long the title runs"), durationSecs.flatMap(DetailFormat.runtime))
-        add(String(localized: "Rating", comment: "Player info label for the title's own rating"), detail.flatMap(scores))
+        add(String(localized: "Runtime", comment: "Player info label for how long the title runs"), place == .inThePlayer ? nil : durationSecs.flatMap(DetailFormat.runtime))
+        add(String(localized: "Rating", comment: "Player info label for the title's own rating"), place == .inThePlayer ? nil : detail.flatMap(scores))
         add(String(localized: "Summary", comment: "Player info label for the synopsis"), place == .inThePlayer ? nil : detail?.plainSynopsis, wraps: true)
+        return lines
+    }
+
+    /// Where the file says its parts are: how many chapters it has, and when its credits start.
+    package static func partLines(_ stream: ResolvedStream) -> [StreamInfoLine] {
+        var lines: [StreamInfoLine] = []
+        if !stream.chapters.isEmpty {
+            lines.append(StreamInfoLine(label: ChapterList.title, value: stream.chapters.count.formatted(.number.locale(Formatters.interfaceLocale))))
+        }
+        if let credits = stream.segments.last(where: { $0.kind == .credits }) {
+            lines.append(StreamInfoLine(label: SkipKind(credits.kind).title, value: Formatters.timestamp(credits.startSecs)))
+        }
+        return lines
+    }
+
+    /// What the viewer's own server and history say about the title: where it is kept, in which of its versions it plays, since when,
+    /// how often and when last it was watched, and the stars it was given. Empty until the record arrives.
+    package static func libraryLines(detail: PlexMetadata?, serverName: String?, versionIndex: Int) -> [StreamInfoLine] {
+        guard let detail else { return [] }
+        var lines: [StreamInfoLine] = []
+        func add(_ label: String, _ value: String?) {
+            guard let value, !value.isEmpty else { return }
+            lines.append(StreamInfoLine(label: label, value: value))
+        }
+        add(String(localized: "Library", comment: "Player info label for the library the title is in"), detail.librarySectionTitle)
+        add(String(localized: "Server", comment: "Player info label for the Plex server the title is on"), serverName)
+        add(String(localized: "Collections", comment: "Player info label for the collections the title is in"), detail.collectionNames.prefix(3).joined(separator: ", "))
+        if let versions = detail.Media?.count, versions > 1 {
+            add(String(localized: "Version", comment: "Player info label for which of the title's files plays"), "\(versionIndex + 1) / \(versions)")
+        }
+        add(String(localized: "Added", comment: "Details row label for when the item was added"), DetailFormat.addedDate(detail.addedAt))
+        if let plays = detail.viewCount, plays > 0 {
+            add(String(localized: "Last Watched", comment: "Player info label for when the viewer last watched the title"), DetailFormat.addedDate(detail.lastViewedAt))
+            add(String(localized: "Plays", comment: "Player info label for how often the viewer watched the title"), plays.formatted(.number.locale(Formatters.interfaceLocale)))
+        }
+        add(UserRatingCopy.title, detail.visibleRating.map(UserRatingCopy.detail))
         return lines
     }
 

@@ -13,6 +13,8 @@ struct TVCardItem: Hashable, Sendable {
     var title: String
     var subtitle: String?
     var detail: String?
+    /// What the title is about, under the caption of a style with lines for it, out of focus while the viewer has it blurred.
+    var note: CoverableText?
     var eyebrow: String?
     var progress: Double?
     var isUnwatched = false

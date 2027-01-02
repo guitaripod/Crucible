@@ -18,6 +18,8 @@ struct TVCardStyle: Hashable, Sendable {
     let showsEyebrow: Bool
     let centersCaption: Bool
     let scrimsArtwork: Bool
+    /// Lines of running text under the caption, for a row with the height to say what its titles are about.
+    var noteLines = 0
 
     static var poster: TVCardStyle {
         TVCardStyle(
@@ -101,6 +103,7 @@ struct TVCardStyle: Hashable, Sendable {
     var captionHeight: CGFloat {
         let spacing = TVMetrics.Card.captionLabelSpacing
         var height = TVFont.cardTitle.lineHeight * CGFloat(titleLines) + spacing + TVFont.cardSubtitle.lineHeight
+        if noteLines > 0 { height += TVFont.cardSubtitle.lineHeight * CGFloat(noteLines) + spacing }
         if showsEyebrow { height += TVFont.eyebrow.lineHeight + spacing }
         return ceil(height)
     }

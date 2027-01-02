@@ -26,6 +26,14 @@ class TVFocusableSurface: UIControl {
         didSet { applyAppearance(focused: showsFocus) }
     }
 
+    /// Whether the surface is only its content until focus comes: no plate, no edge.
+    var isBareAtRest = false {
+        didSet { applyAppearance(focused: showsFocus) }
+    }
+
+    /// The most focus may grow the surface at each side, in points, for one whose neighbours stand close.
+    var growthLimit: CGFloat?
+
     private static let repeatWindow: TimeInterval = 0.1
 
     private let sheen = TVGradientView()
@@ -84,7 +92,7 @@ class TVFocusableSurface: UIControl {
         didSet {
             guard isHighlighted != oldValue else { return }
             TVMotion.animate(TVMetrics.Duration.focus, options: [.beginFromCurrentState, .allowUserInteraction]) {
-                self.transform = self.isHighlighted ? self.pressedTransform : TVFocusLift.transform(focused: self.showsFocus)
+                self.transform = self.isHighlighted ? self.pressedTransform : TVFocusLift.transform(focused: self.showsFocus, scale: self.liftScale)
             }
         }
     }
@@ -114,7 +122,7 @@ class TVFocusableSurface: UIControl {
         super.didUpdateFocus(in: context, with: coordinator)
         let focused = context.nextFocusedView === self
         showsFocus = focused
-        TVFocusLift.animate(self, focused: focused, with: coordinator) {
+        TVFocusLift.animate(self, focused: focused, scale: liftScale, with: coordinator) {
             self.applyAppearance(focused: focused)
         }
     }
@@ -125,6 +133,10 @@ class TVFocusableSurface: UIControl {
     ) -> UIContextMenuConfiguration? {
         guard let menu = contextMenuProvider?() else { return nil }
         return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { _ in menu }
+    }
+
+    private var liftScale: CGFloat {
+        growthLimit.map { TVFocusLift.scale(width: bounds.width, growth: $0) } ?? TVMetrics.Focus.scale
     }
 
     private var pressedTransform: CGAffineTransform {
@@ -144,8 +156,8 @@ class TVFocusableSurface: UIControl {
     }
 
     private func applyAppearance(focused: Bool) {
-        contentView.backgroundColor = focused ? Theme.Color.surfaceHigh : restingColor
-        contentView.layer.borderWidth = 1
+        contentView.backgroundColor = focused ? Theme.Color.surfaceHigh : isBareAtRest ? .clear : restingColor
+        contentView.layer.borderWidth = isBareAtRest && !focused ? 0 : 1
         contentView.layer.borderColor = Theme.Color.separator.resolvedColor(with: traitCollection).cgColor
         sheen.alpha = focused ? 1 : 0
     }
