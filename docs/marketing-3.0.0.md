@@ -22,7 +22,7 @@ playing is free for good". The number and the day are the founder's to name; unt
 
 ## What it does not say
 
-- **Live TV of an Emby server.** Emby gives it only with Emby Premiere, so nobody here has seen it work.
+- **Live TV of an Emby server.** Emby gives it only with Emby Premiere, so nobody here has seen it work. It is in the app as a pre-alpha that is off until someone turns on Emby Live TV in Settings, Live TV.
 - **Dolby Atmos.** The engine hands the sound on as the file has it, and no receiver was there to say what arrives.
 - **Watching together on Linux without a Jellyfin server.** FaceTime is Apple's.
 

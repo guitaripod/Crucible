@@ -127,6 +127,10 @@ final class TVLivePlaylistsViewController: TVSettingsScaffold {
             rows.append(TVRowItem(id: "plex", title: LiveTVCopy.showPlexChannels, subtitle: LiveTVCopy.showPlexChannelsFooter,
                                   value: LiveTVPreferences.showsPlexChannels ? String(localized: "On") : String(localized: "Off"), symbol: "tv"))
         }
+        if LiveTVPreferences.offersEmbyChannels {
+            rows.append(TVRowItem(id: "emby", title: LiveTVCopy.showEmbyChannels, subtitle: LiveTVCopy.showEmbyChannelsFooter,
+                                  value: LiveTVPreferences.showsEmbyChannels ? String(localized: "On") : String(localized: "Off"), symbol: "testtube.2"))
+        }
         rows.append(TVRowItem(id: "merge", title: LiveTVCopy.mergeDuplicates, subtitle: LiveTVCopy.mergeDuplicatesFooter,
                               value: LiveTVPreferences.mergesDuplicates ? String(localized: "On") : String(localized: "Off"), symbol: "square.on.square"))
         for playlist in LivePlaylistStore.all() {
@@ -150,6 +154,9 @@ final class TVLivePlaylistsViewController: TVSettingsScaffold {
             render()
         case "plex":
             LiveTVPreferences.showsPlexChannels.toggle()
+            render()
+        case "emby":
+            LiveTVPreferences.showsEmbyChannels.toggle()
             render()
         case "merge":
             LiveTVPreferences.mergesDuplicates.toggle()

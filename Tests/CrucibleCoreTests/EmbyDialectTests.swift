@@ -150,14 +150,20 @@ struct EmbyDialectTests {
         #expect(server.query(of: "/base/Items/7/RemoteSearch/Subtitles/fin")["mediaSourceId"] == "mediasource_7")
     }
 
-    @Test func televisionIsThereOnceTheServerListsAChannel() async throws {
+    /// An Emby server's television is a pre-alpha: nobody meets it who did not turn it on, and the server is not even asked.
+    @Test func televisionIsThereOnceItIsTurnedOnAndTheServerListsAChannel() async throws {
         func guides(_ channels: String) async throws -> Int {
             let server = RecordedJellyfin(["/base/LiveTv/Info": #"{"IsEnabled":true}"#, "/base/LiveTv/Channels": #"{"Items":[\#(channels)]}"#], kind: .emby)
             guard case .json(let data) = try await server.translator.answer(JellyfinQuestion(method: "GET", path: "/livetv/dvrs", query: [:])) else { return -1 }
             return try #require((JSONSerialization.jsonObject(with: data) as? [String: [String: Any]])?["MediaContainer"]?["size"] as? Int)
         }
+        let channel = #"{"Id":"9","Name":"Harbour One"}"#
+        #expect(!LiveTVPreferences.showsEmbyChannels)
+        #expect(try await guides(channel) == 0)
+        LiveTVPreferences.showsEmbyChannels = true
+        defer { LiveTVPreferences.showsEmbyChannels = false }
         #expect(try await guides("") == 0)
-        #expect(try await guides(#"{"Id":"9","Name":"Harbour One"}"#) == 1)
+        #expect(try await guides(channel) == 1)
     }
 
     @Test func aChannelIsLeftByTheNameTheServerGaveItsPlaying() async throws {

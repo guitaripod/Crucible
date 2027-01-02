@@ -73,8 +73,10 @@ extension JellyfinTranslator {
         }
     }
 
-    /// Emby says it has television as soon as a tuner is set up, and lists no channel until its owner has Emby Premiere.
+    /// Emby says it has television as soon as a tuner is set up, and lists no channel until its owner has Emby Premiere. It is asked
+    /// only after the viewer turned its channels on.
     private func hasTelevision() async -> Bool {
+        if server.kind == .emby, !LiveTVPreferences.showsEmbyChannels { return false }
         guard (try? await server.ask(JellyfinTelevision.self, "/LiveTv/Info"))?.isEnabled == true else { return false }
         guard server.kind == .emby else { return true }
         return (try? await server.ask(JellyfinAirings.self, "/LiveTv/Channels", ["userId": server.userID, "limit": "1"]))?.items.isEmpty == false

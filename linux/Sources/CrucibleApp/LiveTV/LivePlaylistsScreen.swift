@@ -5,7 +5,7 @@ import Kiln
 import MidgarCore
 
 /// Live TV › Playlists: the channel playlists the viewer added, each opening its own page, Add Playlist, Plex's free
-/// channels on or off, and Refresh Channels. Adding asks for the address, reads the playlist to check it and names it
+/// channels and an Emby server's on or off, and Refresh Channels. Adding asks for the address, reads the playlist to check it and names it
 /// after its host; the guide address comes from the playlist itself unless the viewer gives one.
 @MainActor
 final class LivePlaylistsScreen: SettingsScaffold {
@@ -15,6 +15,7 @@ final class LivePlaylistsScreen: SettingsScaffold {
         static let library = "livetv.library"
         static let restore = "livetv.restore"
         static let plex = "livetv.plex"
+        static let emby = "livetv.emby"
         static let merge = "livetv.merge"
         static let refresh = "livetv.refresh"
         static let playlistPrefix = "livetv.playlist."
@@ -54,6 +55,10 @@ final class LivePlaylistsScreen: SettingsScaffold {
             items.append(RowItem.onOff(id: RowID.plex, title: LiveTVCopy.showPlexChannels, subtitle: LiveTVCopy.showPlexChannelsFooter,
                                        isOn: LiveTVPreferences.showsPlexChannels, symbol: "tv"))
         }
+        if LiveTVPreferences.offersEmbyChannels {
+            items.append(RowItem.onOff(id: RowID.emby, title: LiveTVCopy.showEmbyChannels, subtitle: LiveTVCopy.showEmbyChannelsFooter,
+                                       isOn: LiveTVPreferences.showsEmbyChannels, symbol: "testtube.2"))
+        }
         items.append(RowItem.onOff(id: RowID.merge, title: LiveTVCopy.mergeDuplicates, subtitle: LiveTVCopy.mergeDuplicatesFooter,
                                    isOn: LiveTVPreferences.mergesDuplicates, symbol: "rectangle.on.rectangle"))
         items.append(RowItem(id: RowID.refresh, title: LiveTVCopy.refreshPlaylists, symbol: "arrow.clockwise"))
@@ -74,6 +79,9 @@ final class LivePlaylistsScreen: SettingsScaffold {
             render()
         case RowID.plex:
             LiveTVPreferences.showsPlexChannels.toggle()
+            render()
+        case RowID.emby:
+            LiveTVPreferences.showsEmbyChannels.toggle()
             render()
         case RowID.merge:
             LiveTVPreferences.mergesDuplicates.toggle()

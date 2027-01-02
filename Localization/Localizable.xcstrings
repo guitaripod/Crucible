@@ -360710,6 +360710,291 @@
           }
         }
       }
+    },
+    "Emby Live TV (Pre-Alpha)" : {
+      "comment" : "Setting that shows the channels of the viewer's Emby server in the guide; pre-alpha means it is earlier than a beta and mostly untried",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emby live-tv (præ-alfa)"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emby Live-TV (Pre-Alpha)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV en directo de Emby (prealfa)"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Embyn live-TV (esialfa)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV en direct d’Emby (pré-alpha)"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bein útsending frá Emby (for-alfa)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV in diretta di Emby (pre-alpha)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Embyのライブテレビ（プレアルファ版）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emby 라이브 TV(프리 알파)"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emby direkte-TV (pre-alfa)"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telewizja na żywo z Emby (wersja pre-alpha)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV ao vivo do Emby (pré-alfa)"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emby live-tv (pre-alfa)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emby 电视直播（预览测试版）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emby 電視直播（預先測試版）"
+          }
+        }
+      }
+    },
+    "The channels, guide and recordings of your Emby server, which needs Emby Premiere for them. I haven’t been able to try this on a real one yet, so parts of it may not work. Tell me what you see." : {
+      "comment" : "Footer under the setting for an Emby server's live channels; written in the developer's first person singular",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kanaler, guide og optagelser fra din Emby-server, som skal bruge Emby Premiere til det. Jeg har ikke kunnet prøve det på en rigtig server endnu, så noget af det virker måske ikke. Fortæl mig, hvad du ser."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sender, Programm und Aufnahmen deines Emby-Servers, der dafür Emby Premiere braucht. Ich konnte das noch an keinem echten ausprobieren, also funktioniert vielleicht nicht alles. Sag mir, was du siehst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los canales, la guía y las grabaciones de tu servidor Emby, que necesita Emby Premiere para ello. Aún no he podido probarlo en uno real, así que puede que algo no funcione. Cuéntame qué ves."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emby-palvelimesi kanavat, ohjelmaopas ja tallenteet; palvelin tarvitsee niihin Emby Premieren. En ole vielä päässyt kokeilemaan tätä oikealla palvelimella, joten kaikki ei ehkä toimi. Kerro minulle, mitä näet."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les chaînes, le guide et les enregistrements de votre serveur Emby, qui a besoin d’Emby Premiere pour cela. Je n’ai pas encore pu l’essayer sur un vrai serveur, donc tout ne fonctionne peut-être pas. Dites-moi ce que vous voyez."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rásir, dagskrá og upptökur Emby-þjónsins þíns, sem þarf Emby Premiere til þess. Ég hef ekki enn getað prófað þetta á alvöru þjóni, svo sumt virkar kannski ekki. Segðu mér hvað þú sérð."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I canali, la guida e le registrazioni del tuo server Emby, che per questo ha bisogno di Emby Premiere. Non ho ancora potuto provarlo su un server vero, quindi qualcosa potrebbe non funzionare. Dimmi che cosa vedi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Embyサーバーのチャンネル、番組表、録画です。サーバーにはEmby Premiereが必要です。実際のサーバーではまだ試せていないため、動かない部分があるかもしれません。お気づきのことをお知らせください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emby 서버의 채널, 편성표, 녹화입니다. 서버에 Emby Premiere가 필요합니다. 아직 실제 서버에서 시험해 보지 못해 일부가 작동하지 않을 수 있습니다. 어떻게 보이는지 알려 주세요."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kanalene, guiden og opptakene fra Emby-serveren din, som trenger Emby Premiere til det. Jeg har ikke fått prøvd dette på en ekte server ennå, så noe av det virker kanskje ikke. Fortell meg hva du ser."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kanały, program i nagrania z Twojego serwera Emby, który potrzebuje do tego Emby Premiere. Nie udało mi się jeszcze sprawdzić tego na prawdziwym serwerze, więc coś może nie działać. Napisz mi, co widzisz."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os canais, o guia e as gravações do seu servidor Emby, que precisa do Emby Premiere para isso. Ainda não consegui testar em um servidor de verdade, então algo pode não funcionar. Me conte o que você vê."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kanalerna, guiden och inspelningarna från din Emby-server, som behöver Emby Premiere för det. Jag har inte kunnat prova det här på en riktig server än, så allt kanske inte fungerar. Berätta vad du ser."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 Emby 服务器上的频道、节目指南和录制内容，服务器需要 Emby Premiere 才能提供。我还没能在真实的服务器上试过，所以有些部分可能无法使用。请告诉我你看到了什么。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "您的 Emby 伺服器上的頻道、節目表與錄影，伺服器需要 Emby Premiere 才能提供。我還沒能在真正的伺服器上試過，所以有些部分可能無法使用。請告訴我您看到了什麼。"
+          }
+        }
+      }
+    },
+    "Add a channel playlist (M3U) from your TV provider, or turn on Emby Live TV in Settings." : {
+      "comment" : "Message shown in Live TV when no source has any channels, to someone with an Emby server whose channels are turned off",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilføj en kanalplayliste (M3U) fra din tv-udbyder, eller slå Emby live-tv til i Indstillinger."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Füge eine Sender-Playlist (M3U) von deinem TV-Anbieter hinzu oder schalte Emby Live-TV in den Einstellungen ein."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añade una lista de canales (M3U) de tu proveedor de TV o activa la TV en directo de Emby en Ajustes."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lisää kanavalista (M3U) TV-palveluntarjoajaltasi tai ota Embyn live-TV käyttöön asetuksissa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajoutez une liste de chaînes (M3U) de votre fournisseur TV ou activez la TV en direct d’Emby dans les réglages."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bættu við rásalista (M3U) frá sjónvarpsveitunni þinni eða kveiktu á beinni útsendingu frá Emby í stillingum."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiungi una playlist di canali (M3U) del tuo fornitore TV oppure attiva la TV in diretta di Emby nelle impostazioni."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "テレビサービスのチャンネルプレイリスト（M3U）を追加するか、設定でEmbyのライブテレビをオンにしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV 제공업체의 채널 플레이리스트(M3U)를 추가하거나, 설정에서 Emby 라이브 TV를 켜세요."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Legg til en kanalspilleliste (M3U) fra TV-leverandøren din, eller slå på Emby direkte-TV i innstillingene."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodaj listę kanałów (M3U) od swojego dostawcy telewizji albo włącz telewizję na żywo z Emby w ustawieniach."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicione uma lista de canais (M3U) do seu provedor de TV ou ative a TV ao vivo do Emby nos Ajustes."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lägg till en kanallista (M3U) från din TV-leverantör eller slå på Emby live-tv i inställningarna."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从你的电视服务商添加频道列表（M3U），或在设置中打开 Emby 电视直播。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從您的電視服務商加入頻道清單（M3U），或在設定中開啟 Emby 電視直播。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

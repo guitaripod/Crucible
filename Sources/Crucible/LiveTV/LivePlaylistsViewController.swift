@@ -12,6 +12,7 @@ final class LivePlaylistsViewController: UICollectionViewController {
         case libraryChannels
         case restoreChannels
         case plexChannels
+        case embyChannels
         case mergeDuplicates
         case playlist(String)
         case add
@@ -78,7 +79,8 @@ final class LivePlaylistsViewController: UICollectionViewController {
         }
         snapshot.appendSections([1, 2, 3])
         snapshot.appendItems([.libraryChannels] + (LibraryChannelChoices.removedCount > 0 ? [.restoreChannels] : [])
-            + (LiveTVPreferences.offersPlexChannels ? [.plexChannels] : []) + [.mergeDuplicates], toSection: 1)
+            + (LiveTVPreferences.offersPlexChannels ? [.plexChannels] : [])
+            + (LiveTVPreferences.offersEmbyChannels ? [.embyChannels] : []) + [.mergeDuplicates], toSection: 1)
         snapshot.appendItems(LivePlaylistStore.all().map { .playlist($0.id) } + [.add], toSection: 2)
         snapshot.appendItems([.refresh, .note], toSection: 3)
         snapshot.reconfigureItems(snapshot.itemIdentifiers)
@@ -105,6 +107,11 @@ final class LivePlaylistsViewController: UICollectionViewController {
             var content = IconRowContentConfiguration(symbol: "tv", title: LiveTVCopy.showPlexChannels, subtitle: LiveTVCopy.showPlexChannelsFooter)
             content.toggle = .init(isOn: LiveTVPreferences.showsPlexChannels) { isOn in LiveTVPreferences.showsPlexChannels = isOn }
             cell.contentConfiguration = content
+        case .embyChannels:
+            var content = IconRowContentConfiguration(symbol: "testtube.2", title: LiveTVCopy.showEmbyChannels, subtitle: LiveTVCopy.showEmbyChannelsFooter)
+            content.toggle = .init(isOn: LiveTVPreferences.showsEmbyChannels) { isOn in LiveTVPreferences.showsEmbyChannels = isOn }
+            cell.contentConfiguration = content
+            cell.accessibilityIdentifier = "livetv.embyChannels"
         case .mergeDuplicates:
             var content = IconRowContentConfiguration(symbol: "square.on.square", title: LiveTVCopy.mergeDuplicates, subtitle: LiveTVCopy.mergeDuplicatesFooter)
             content.toggle = .init(isOn: LiveTVPreferences.mergesDuplicates) { isOn in LiveTVPreferences.mergesDuplicates = isOn }

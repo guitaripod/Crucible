@@ -365,6 +365,7 @@ package enum LiveTVPreferences {
     private static let recentKey = "liveTVRecent"
     private static let plexChannelsKey = "liveTVShowsPlexChannels"
     private static let libraryChannelsKey = "liveTVShowsLibraryChannels"
+    private static let embyChannelsKey = "liveTVShowsLibraryChannels"
     private static let filterKey = "liveTVFilter"
     private static let betaSeenKey = "liveTVBetaNoteSeen"
     private static let destinationKey = "liveTVShowsDestination"
@@ -373,7 +374,7 @@ package enum LiveTVPreferences {
     /// Forgets the favourites, the channels watched, the filter and what the viewer made of their library's channels, as a new
     /// install has them.
     package static func forgetAll() {
-        [favoritesKey, recentKey, filterKey, plexChannelsKey, libraryChannelsKey].forEach(UserDefaults.standard.removeObject(forKey:))
+        [favoritesKey, recentKey, filterKey, plexChannelsKey, libraryChannelsKey, embyChannelsKey].forEach(UserDefaults.standard.removeObject(forKey:))
         LibraryChannelChoices.forgetAll()
     }
 
@@ -399,6 +400,19 @@ package enum LiveTVPreferences {
         get { UserDefaults.standard.object(forKey: plexChannelsKey) as? Bool ?? true }
         set {
             UserDefaults.standard.set(newValue, forKey: plexChannelsKey)
+            Task { @MainActor in NotificationCenter.default.post(name: .liveSourcesChanged, object: LiveChannelChoice.changed) }
+        }
+    }
+
+    /// Whether the viewer has an Emby server, whose television can be tried.
+    package static var offersEmbyChannels: Bool { ServerKind.ofAll.contains(.emby) }
+
+    /// Whether the channels of an Emby server are in the guide. Nobody has seen them play in Crucible yet, since Emby gives them only
+    /// with Emby Premiere, so they stay out until the viewer asks for them.
+    package static var showsEmbyChannels: Bool {
+        get { UserDefaults.standard.bool(forKey: embyChannelsKey) }
+        set {
+            UserDefaults.standard.set(newValue, forKey: embyChannelsKey)
             Task { @MainActor in NotificationCenter.default.post(name: .liveSourcesChanged, object: LiveChannelChoice.changed) }
         }
     }

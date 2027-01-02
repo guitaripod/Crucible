@@ -46,6 +46,10 @@ package enum LiveTVCopy {
 
     package static let emptyTitle = String(localized: "No Channels Yet", comment: "Title shown in Live TV when no source has any channels")
     package static var emptyText: String {
+        if LiveTVPreferences.offersEmbyChannels, !LiveTVPreferences.showsEmbyChannels, !LiveTVPreferences.offersPlexChannels {
+            return String(localized: "Add a channel playlist (M3U) from your TV provider, or turn on Emby Live TV in Settings.",
+                          comment: "Message shown in Live TV when no source has any channels, to someone with an Emby server whose channels are turned off")
+        }
         guard LiveTVPreferences.offersPlexChannels else {
             return String(localized: "Add a channel playlist (M3U) from your TV provider, or connect a tuner to your server.",
                           comment: "Message shown in Live TV when no source has any channels, to someone without a Plex account")
@@ -126,6 +130,9 @@ package enum LiveTVCopy {
     package static let checkingPlaylist = String(localized: "Checking the playlist…", comment: "Shown while a new channel playlist is loaded to check it")
     package static let showPlexChannels = String(localized: "Plex’s Free Channels", comment: "Setting that shows or hides Plex's free live channels in the guide")
     package static let showPlexChannelsFooter = String(localized: "Hundreds of free channels from Plex, with ads, available on every Plex account.", comment: "Footer under the setting for Plex's free live channels")
+    package static let showEmbyChannels = String(localized: "Emby Live TV (Pre-Alpha)", comment: "Setting that shows the channels of the viewer's Emby server in the guide; pre-alpha means it is earlier than a beta and mostly untried")
+    package static let showEmbyChannelsFooter = String(localized: "The channels, guide and recordings of your Emby server, which needs Emby Premiere for them. I haven’t been able to try this on a real one yet, so parts of it may not work. Tell me what you see.",
+                                                       comment: "Footer under the setting for an Emby server's live channels; written in the developer's first person singular")
     package static let mergeDuplicates = String(localized: "Merge Duplicate Channels", comment: "Setting that shows each channel once when several sources or feeds carry it")
     package static let mergeDuplicatesFooter = String(localized: "Shows a channel once when several playlists, Plex or HD and backup feeds carry it, playing the best copy and switching to another if it fails.",
                                                       comment: "Footer under the setting that merges duplicate live channels")
