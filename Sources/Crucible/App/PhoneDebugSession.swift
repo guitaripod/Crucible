@@ -37,7 +37,8 @@ enum PhoneDebugSession {
     /// the welcome is owed only with `CRUCIBLE_WELCOME=1`, which also stages it on its own over a saved session.
     /// `CRUCIBLE_FIGHT_CARD` and `CRUCIBLE_SERVER_INVITE` stage a fight card and the invitations to Crucible Server (`CompanionStaging`).
     /// With `CRUCIBLE_PHONE_MOCK=<url>` then signs in to the mock Plex server as Marcus, the way the Apple TV tests do, for what the
-    /// built-in demo cannot show (a Plex Home); `CRUCIBLE_PLEXTV` points plex.tv at the same mock. A launch with
+    /// built-in demo cannot show (a Plex Home); `CRUCIBLE_PLEXTV` points plex.tv at the same mock. `CRUCIBLE_SERVER` opens with a real
+    /// Jellyfin or Emby server instead (`ServerPass.staged`). A launch with
     /// `MIDGAR_FILM_SLOW=<times>` runs everything Core Animation times that many times slower, for a recording that is played
     /// back at life speed (`MidgarFilmPace`).
     @MainActor
@@ -64,6 +65,12 @@ enum PhoneDebugSession {
             ServerBootstrap.saveServer(uri: base, name: "Marcus-PC", machineIdentifier: mockMachineIdentifier)
             UserDefaults.standard.set("Marcus", forKey: "plex_account_name")
             MidgarLog.notice("Debug session: mock connection \(base.absoluteString)", category: .lifecycle)
+        }
+        if let pass = ServerPass.staged(environment) {
+            forgetDemo()
+            ServerBootstrap.clear()
+            _ = pass.becomeFirst()
+            MidgarLog.notice("Debug session: \(pass.name) at \(pass.address.absoluteString)", category: .lifecycle)
         }
         FinishedTitlesLedger.shared.seedFromEnvironment()
         applyTonight(environment)

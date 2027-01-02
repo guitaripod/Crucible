@@ -160,3 +160,16 @@ package struct ServerPass: Sendable, Equatable {
         return roster.join(kind: server.kind, id: server.id, name: name, addresses: [address], userID: account.id, userName: account.name, token: token, asGuest: asGuest) != nil
     }
 }
+
+#if DEBUG
+extension ServerPass {
+    /// What a launch brings in `CRUCIBLE_SERVER` to open with a real Jellyfin or Emby server and nobody there to type a password: the
+    /// kind, the server's id, its address, the viewer's id and name and the proof, with `|` between.
+    package static func staged(_ environment: [String: String] = ProcessInfo.processInfo.environment) -> ServerPass? {
+        let parts = environment["CRUCIBLE_SERVER"]?.split(separator: "|", omittingEmptySubsequences: false).map(String.init) ?? []
+        guard parts.count == 6, let kind = ServerKind(rawValue: parts[0]), kind != .plex, let address = URL(string: parts[2]) else { return nil }
+        let server = ServerGreeting(kind: kind, id: parts[1], name: kind.name, version: nil)
+        return ServerPass(server: server, name: kind.name, address: address, account: JellyfinAccount(id: parts[3], name: parts[4]), token: parts[5])
+    }
+}
+#endif

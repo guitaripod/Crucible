@@ -66,7 +66,8 @@ enum TVDebugSession {
     /// stored connection with the mock Plex server, signed in as Marcus, exactly like the
     /// marketing capture harness, and forgets the languages remembered per show, every show's own playback rules, what Live TV
     /// was left on and whether the account owns the server, so no test inherits another's; the launch learns ownership again
-    /// from plex.tv when `CRUCIBLE_PLEXTV` points at the mock. The real launch pipeline then runs against it.
+    /// from plex.tv when `CRUCIBLE_PLEXTV` points at the mock. `CRUCIBLE_SERVER` opens with a real Jellyfin or Emby server instead
+    /// (`ServerPass.staged`). The real launch pipeline then runs against either.
     @MainActor
     static func bootstrapIfRequested() {
         let environment = ProcessInfo.processInfo.environment
@@ -85,6 +86,12 @@ enum TVDebugSession {
         applyTonight(environment)
         forgetArrangements(environment)
         CompanionStaging.apply(environment)
+        if let pass = ServerPass.staged(environment) {
+            forgetDemo()
+            ServerBootstrap.clear()
+            _ = pass.becomeFirst()
+            return MidgarLog.notice("Debug session: \(pass.name) at \(pass.address.absoluteString)", category: .lifecycle)
+        }
         guard let value = environment["CRUCIBLE_MOCK"], let base = URL(string: value) else { return }
         forgetDemo()
         TitleRulesStore.forgetAll()
