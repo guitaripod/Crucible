@@ -50,6 +50,8 @@ final class SharingTests: TVTestCase {
         TVTest.remote.longPress(.select, duration: 1.6)
         XCTAssertTrue(app.descendants(matching: .any)["Share List"].firstMatch.waitForExistence(timeout: 10), "a collection's menu has no Share List")
         TVTest.settle(0.8)
+        TVTest.remote.press(.down)
+        TVTest.settle(0.6)
         TVTest.capture("01-collection-menu", in: self)
         TVTest.remote.press(.select)
         expectCode(app, address: "crucible.midgarcorp.cc/list/")

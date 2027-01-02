@@ -22,7 +22,7 @@ final class SportsResearchTests: XCTestCase {
         }.joined()
         let path = "/tmp/crucible-sports-tv-\(name).json"
         FileManager.default.createFile(atPath: path, contents: Data(resolved.utf8))
-        let app = TVTest.launch(extraEnvironment: ["CRUCIBLE_OPEN": "sports", "CRUCIBLE_SPORTS_FIXTURE": path, "CRUCIBLE_PRO": pro ? "lifetime" : "free"])
+        let app = TVTest.launch(extraEnvironment: ["CRUCIBLE_OPEN": "sports", "CRUCIBLE_SPORTS_FIXTURE": path, "CRUCIBLE_PRO": pro ? "lifetime" : "free", "CRUCIBLE_PRO_WEEK": "none"])
         let summary = app.descendants(matching: .any).matching(identifier: "sports.summary").firstMatch
         XCTAssertTrue(summary.waitForExistence(timeout: 120), "Sports Research never opened")
         TVTest.settle(2)

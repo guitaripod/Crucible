@@ -12,7 +12,7 @@ final class AboutTests: XCTestCase {
             throw XCTSkip("Needs the mock server named in CRUCIBLE_PHONE_MOCK")
         }
         let app = IOSTest.launch(extraEnvironment: ["CRUCIBLE_PHONE_MOCK": mock, "CRUCIBLE_PLEXTV": mock, "CRUCIBLE_NO_PROMPTS": "1", "CRUCIBLE_WALK": "2:about"])
-        let engine = app.staticTexts["AetherEngine"].firstMatch
+        let engine = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'AetherEngine'")).firstMatch
         XCTAssertTrue(app.navigationBars["About Crucible"].waitForExistence(timeout: 30), "About never opened")
         XCTAssertTrue(IOSTest.reach(engine, in: app), "About does not name the engine")
         IOSTest.capture("01-about", in: self)

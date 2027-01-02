@@ -205,7 +205,7 @@ final class ProTests: TVTestCase {
 
         XCTAssertEqual(element(app, "paywall.header").label, "Crucible Pro")
         let features = element(app, "paywall.features").label
-        XCTAssertTrue(features.contains("built from your own Plex history"), features)
+        XCTAssertTrue(features.contains("built from your own watch history"), features)
         XCTAssertTrue(features.contains("Preview and share your year as a Story or Square poster."), features)
         XCTAssertTrue(features.contains("Continue Watching and Up Next on the Apple TV Home screen."), features)
     }
