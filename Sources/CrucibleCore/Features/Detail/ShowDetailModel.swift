@@ -364,8 +364,8 @@ package struct ShowDetailModel: Sendable {
     }
 
     /// The episode the primary button plays: the episode the viewer touched most recently when it is still
-    /// in progress, otherwise the first unwatched episode after the most recently watched one, and the very
-    /// first episode once everything is watched. Following the most recent watch keeps this screen in step
+    /// in progress, otherwise the first unwatched episode after the most recently watched one, from where it was left when it
+    /// has been begun, and the very first episode once everything is watched. Following the most recent watch keeps this screen in step
     /// with the server's own Continue Watching, which is built from that too.
     package static func computeUpNext(in episodes: [PlexMetadata], hidden: Set<String> = []) -> UpNext? {
         let all = EpisodeOrder.sorted(episodes)
@@ -384,7 +384,7 @@ package struct ShowDetailModel: Sendable {
             return UpNext(episode: first, kind: .start)
         }
         if let next = ordered[(index + 1)...].first(where: { !$0.isWatched }) ?? ordered.first(where: { !$0.isWatched }) {
-            return UpNext(episode: next, kind: .next)
+            return UpNext(episode: next, kind: next.positionSecs > 0 ? .resume : .next)
         }
         return UpNext(episode: first, kind: .start)
     }
