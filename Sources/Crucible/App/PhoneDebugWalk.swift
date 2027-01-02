@@ -15,6 +15,8 @@ import UIKit
 ///
 /// The steps:
 /// - `whattowatch` opens What to Watch from Home; `ask=<n>` asks its example n, `ask=<words>` those words (a comma ends a step).
+/// - `search` puts the cursor in Search, `search=<words>` searches for them and `find` presses the button that has them worked out.
+/// - `librarychannels` narrows the guide in front to the channels made from the library.
 /// - `show=<rating key>` opens that show's page, `previouslyon` its recap sheet, and `write` has the recap written.
 /// - `video=<rating key>` opens that film's or video's page, where a researched sports event carries its fight card.
 /// - `unseal` reaches for the sealed part of the answer on screen, which opens the paywall.
@@ -165,8 +167,13 @@ enum PhoneDebugWalk {
             guard let statistics = front as? StatisticsViewController else { return false }
             statistics.openOneView()
         case "search":
-            guard tabBar.open(.search) != nil else { return false }
-            (tabBar.currentNavigation?.topViewController as? SearchViewController)?.activateSearchField()
+            guard tabBar.open(.search) != nil, let search = tabBar.currentNavigation?.topViewController as? SearchViewController else { return false }
+            if let words = step.argument { search.debugSearch(for: words) } else { search.activateSearchField() }
+        case "librarychannels":
+            return (front as? LiveTVViewController)?.debugShowLibraryChannels() ?? false
+        case "find":
+            guard let search = front as? SearchViewController else { return false }
+            search.debugSearch(for: nil)
         case "whattowatch":
             tabBar.open(.home)
             tabBar.homeScreen?.openWhatToWatch()

@@ -760,6 +760,16 @@ final class SearchViewController: CardCollectionViewController, UISearchResultsU
     }
 }
 
+#if DEBUG
+extension SearchViewController {
+    /// Searches for `words` as if typed, or presses the button that has them worked out, for a walk.
+    func debugSearch(for words: String?) {
+        guard let words else { return workOutDescription() }
+        apply(recentQuery: words)
+    }
+}
+#endif
+
 extension SearchViewController {
     /// The poster Seerr serves for a title it found, from the viewer's own Seerr.
     static func posterURL(_ hit: SeerrSearchHit) -> URL? {

@@ -778,3 +778,14 @@ extension LiveTVViewController: CommandHandling {
         }
     }
 }
+
+#if DEBUG
+extension LiveTVViewController {
+    /// Narrows the guide to the channels made from the library, for a walk.
+    func debugShowLibraryChannels() -> Bool {
+        guard let library = guide.sources.first(where: { $0.id.kind == .library }) else { return false }
+        guide.filter = .source(library.id)
+        return true
+    }
+}
+#endif
