@@ -37,17 +37,17 @@ with the library's channels, and the rest of 2.22.0's set. The mock has a second
 
 ## Listing
 
-Name (25 of 30), unchanged because `docs/aso-2026-12.md` judges it 28 days after 2.22.0:
+Name (25 of 30), as the plan for 3.0 has it (`roadmap/proposals/crucible-3-2027-01-01.md` in Midgar, 8). `docs/aso-2026-12.md` judges the December name first, 28 days after 2.22.0:
 
-    Crucible: Player for Plex
+    Crucible: Plex & Jellyfin
 
-Subtitle (26 of 30). Both names are read from here, so neither is in the keywords:
+Subtitle (28 of 30):
 
-    Also for Jellyfin and Emby
+    Emby and media server player
 
-Keywords (99 of 100):
+Keywords (99 of 100), without a word of either:
 
-    video,mkv,nas,movies,tv shows,series,anime,streaming,skip intro,filler,offline,subtitles,4K,HDR,dts
+    client,video,mkv,nas,movies,tv shows,anime,streaming,skip intro,filler,offline,subtitles,4K,HDR,dts
 
 Promotional text (155 of 170):
 
