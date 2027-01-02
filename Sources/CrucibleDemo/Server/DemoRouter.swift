@@ -187,6 +187,8 @@ struct DemoRouter: Sendable {
             return await library.createPlaylist(title: request.first("title") ?? "", uri: request.first("uri") ?? "")
         case ("DELETE", 2):
             return await library.deletePlaylist(parts[1])
+        case ("PUT", 2):
+            return await library.describePlaylist(parts[1], summary: request.first("summary") ?? "")
         case ("GET", 3) where parts[2] == "items":
             return await library.playlistItemsResponse(parts[1], request: request)
         case ("PUT", 3) where parts[2] == "items":

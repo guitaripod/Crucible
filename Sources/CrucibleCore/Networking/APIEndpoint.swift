@@ -60,6 +60,7 @@ package enum PlexEndpoint: Sendable {
     case addToPlaylist(ratingKey: String, uri: String)
     case removeFromPlaylist(ratingKey: String, playlistItemID: Int)
     case movePlaylistItem(ratingKey: String, playlistItemID: Int, after: Int?)
+    case describePlaylist(ratingKey: String, summary: String)
     case deletePlaylist(ratingKey: String)
 
     case scrobble(ratingKey: String)
@@ -165,7 +166,8 @@ package enum PlexEndpoint: Sendable {
 
     package var timeout: TimeInterval {
         switch self {
-        case .scrobble, .unscrobble, .rate, .timeline, .progress, .selectStreams, .stopTranscode, .pingTranscode, .addToPlaylist, .removeFromPlaylist, .movePlaylistItem, .deletePlaylist,
+        case .scrobble, .unscrobble, .rate, .timeline, .progress, .selectStreams, .stopTranscode, .pingTranscode, .addToPlaylist, .removeFromPlaylist, .movePlaylistItem, .describePlaylist,
+             .deletePlaylist,
              .removeFromContinueWatching:
             return 10
         case .searchSubtitles, .downloadSubtitle, .matches, .tuneChannel:
@@ -190,7 +192,7 @@ package enum PlexEndpoint: Sendable {
             return "POST"
         case .stopTranscode, .removeFromPlaylist, .deletePlaylist:
             return "DELETE"
-        case .rate, .addToPlaylist, .movePlaylistItem, .downloadSubtitle, .addToWatchlist, .removeFromWatchlist, .removeFromContinueWatching:
+        case .rate, .addToPlaylist, .movePlaylistItem, .describePlaylist, .downloadSubtitle, .addToWatchlist, .removeFromWatchlist, .removeFromContinueWatching:
             return "PUT"
         case .createPlaylist, .tuneChannel, .createRecording:
             return "POST"
@@ -277,7 +279,7 @@ package enum PlexEndpoint: Sendable {
             return "/playlists/\(ratingKey)/items/\(playlistItemID)"
         case .movePlaylistItem(let ratingKey, let playlistItemID, _):
             return "/playlists/\(ratingKey)/items/\(playlistItemID)/move"
-        case .deletePlaylist(let ratingKey):
+        case .deletePlaylist(let ratingKey), .describePlaylist(let ratingKey, _):
             return "/playlists/\(ratingKey)"
         case .scrobble:
             return "/:/scrobble"
@@ -480,6 +482,8 @@ package enum PlexEndpoint: Sendable {
                 URLQueryItem(name: "smart", value: "0"),
                 URLQueryItem(name: "uri", value: uri),
             ]
+        case .describePlaylist(_, let summary):
+            return [URLQueryItem(name: "summary", value: summary)]
         case .addToPlaylist(_, let uri):
             return [URLQueryItem(name: "uri", value: uri)]
         case .movePlaylistItem(_, _, let after):

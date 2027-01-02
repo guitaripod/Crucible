@@ -14,6 +14,11 @@ package enum PlaylistsFeed {
 
     /// The playlists a viewer can add to are the ones they build by hand; a smart playlist fills itself.
     package static func playlists(api: APIClient) async throws -> [PlexMetadata] {
+        try await all(api: api).filter { ClipMarkList(playlist: $0) == nil }
+    }
+
+    /// Every video playlist, with the one that carries the moments marked for a clip (`ClipMarkDesk`).
+    static func all(api: APIClient) async throws -> [PlexMetadata] {
         let container = try await api.requestContainer(.playlists)
         return (container.Metadata ?? []).filter { $0.mediaType == "playlist" }
     }
@@ -72,6 +77,13 @@ package enum PlaylistService {
     package static func move(playlistItemID: Int, after: Int?, inPlaylist playlist: String, api: APIClient) async throws {
         try await log("Move in playlist \(playlist)") {
             try await api.requestConfirmed(.movePlaylistItem(ratingKey: playlist, playlistItemID: playlistItemID, after: after))
+        }
+    }
+
+    /// Writes what `playlist` says about itself.
+    package static func describe(playlist: String, as summary: String, api: APIClient) async throws {
+        try await log("Describe playlist \(playlist)") {
+            try await api.requestConfirmed(.describePlaylist(ratingKey: playlist, summary: summary))
         }
     }
 

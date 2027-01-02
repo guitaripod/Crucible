@@ -11,6 +11,7 @@ struct DemoPlaylistState: Codable {
     var title: String
     var entries: [Entry]
     var addedAt: Int
+    var summary: String?
 }
 
 extension DemoLibrary {
@@ -90,6 +91,13 @@ extension DemoLibrary {
         return .empty()
     }
 
+    func describePlaylist(_ ratingKey: String, summary: String) -> DemoResponse {
+        guard let index = playlists.firstIndex(where: { $0.ratingKey == ratingKey }) else { return .notFound() }
+        playlists[index].summary = summary
+        savePlaylists()
+        return .empty()
+    }
+
     private func makePlaylist(title: String, keys: [String]) -> DemoPlaylistState {
         let playlist = DemoPlaylistState(
             ratingKey: "\(nextPlaylistKey)", title: title,
@@ -123,7 +131,7 @@ extension DemoLibrary {
         var json: DemoJSON = [
             "ratingKey": playlist.ratingKey, "key": "/playlists/\(playlist.ratingKey)/items",
             "guid": "com.plexapp.plugins.playlist://\(playlist.ratingKey)", "type": "playlist", "title": playlist.title,
-            "summary": "", "smart": false, "playlistType": "video", "leafCount": members.count,
+            "summary": playlist.summary ?? "", "smart": false, "playlistType": "video", "leafCount": members.count,
             "duration": members.reduce(0) { $0 + $1.durationMs }, "addedAt": playlist.addedAt, "updatedAt": now,
         ]
         if let artwork = members.first?.fields.string("thumb") {

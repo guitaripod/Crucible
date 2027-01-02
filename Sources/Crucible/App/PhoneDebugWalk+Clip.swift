@@ -17,7 +17,7 @@ extension PhoneDebugWalk {
             player.openClipStudio()
             return player.clipStudio != nil
         }
-        guard let screen = PlayerCoordinator.current?.clipStudio?.screen else { return false }
+        guard let screen = PlayerCoordinator.current?.clipStudio?.screen ?? ClipMarkStudio.screen else { return false }
         let studio = screen.studio
         let parts = argument.split(separator: ":", maxSplits: 1).map(String.init)
         let value = parts.count > 1 ? parts[1] : ""

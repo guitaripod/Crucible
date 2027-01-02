@@ -268,6 +268,19 @@ final class PlayerTests: PlayerTestCase {
         XCTAssertFalse(app.tabBars.firstMatch.exists, "the player stays up")
     }
 
+    /// Mark for a Clip says where the moment went, and puts it down on the server for the viewer's other devices. The system draws the
+    /// button where a test cannot find it, so the walk presses it.
+    func testAMomentIsMarkedForAClipOnTheServer() {
+        let app = launch(playing: Self.episode, environment: ["CRUCIBLE_WALK": "15:markclip", "CRUCIBLE_WALK_MUTE": "1"])
+        XCTAssertTrue(waitForPlayback(in: app))
+        let note = AppNavigation.element(app, "player.note")
+        XCTAssertTrue(note.waitForExistence(timeout: 30), "marking must say so")
+        TVTest.capture("01-marked", in: self)
+        let playlists = Mock.get("/playlists").map { String(decoding: $0, as: UTF8.self) } ?? ""
+        XCTAssertTrue(playlists.contains("crucible-clips: \(Self.episode)@"), "the mark is not on the server")
+        XCTAssertTrue(TVTest.waitForNoElement(note, timeout: 15), "the note goes by itself")
+    }
+
     func testAutoplayStartsTheNextEpisodeAfterTheCountdown() {
         setFlags("clip_markers=1")
         setProgress(Self.episode, seconds: 104)

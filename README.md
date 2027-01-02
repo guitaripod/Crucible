@@ -35,7 +35,8 @@ Previously On, which use Crucible's hosted model.
   itself follow the finger frame by frame. One tap makes it fill a phone in TikTok, Reels or Shorts (9:16), a whole
   phone screen, a feed post or a square, aimed at the faces in the scene and placed with a pinch; it can take one of
   six looks, run slow or fast, zoom in slowly, and carry your words, the title or the subtitles, and it is saved to
-  Photos or shared as an ordinary video, on iPhone and iPad.
+  Photos or shared as an ordinary video, on iPhone and iPad. On Apple TV and Linux, Mark for a Clip sends the moment
+  to Home on your iPhone or iPad, ready to cut.
 - **Essentials**: hides the anime-only episodes of long shows, from the open dataset
   [Crucible Guides](https://github.com/guitaripod/crucible-guides); Dragon Ball Super goes from 131 episodes to 110.
 - **Downloads**: movies and episodes (whole seasons with Pro) at five qualities, a real background HLS engine with a Live Activity,

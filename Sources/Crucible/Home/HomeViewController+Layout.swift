@@ -42,7 +42,7 @@ extension HomeViewController {
                 insets.bottom = Theme.Space.xs
                 layoutSection.contentInsets = insets
                 return layoutSection
-            case .continueWatching:
+            case .clipMarks, .continueWatching:
                 let width = self.railWidth(preferred: room.landscapeCardWidth, minimum: 150, room: room, environment: environment)
                 return Theme.railSection(
                     width: width,

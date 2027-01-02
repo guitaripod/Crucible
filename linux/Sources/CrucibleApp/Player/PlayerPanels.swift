@@ -557,12 +557,15 @@ final class PlayerToast: View {
         setNeedsDisplay()
         hideTask?.cancel()
         hideTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(1500))
+            try? await Task.sleep(for: Self.readingTime(of: message))
             guard let self, !Task.isCancelled else { return }
             self.shown.set(0, animation: .timed(duration: 0.4, curve: .easeInOut))
             self.startAnimating()
         }
     }
+
+    /// A word or two go after a second and a half; a whole sentence stays long enough to be read from the sofa.
+    private static func readingTime(of message: String) -> Duration { .milliseconds(min(max(1500, message.count * 60), 6000)) }
 
     override var accessibilityLabel: String? { message }
 

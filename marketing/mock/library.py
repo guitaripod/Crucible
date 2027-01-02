@@ -851,7 +851,7 @@ class Library:
         members = [self.items[e["ratingKey"]] for e in playlist["entries"] if e["ratingKey"] in self.items]
         out = {"ratingKey": playlist["ratingKey"], "key": f"/playlists/{playlist['ratingKey']}/items",
                "guid": f"com.plexapp.plugins.playlist://{playlist['ratingKey']}", "type": "playlist", "title": playlist["title"],
-               "summary": "", "smart": False, "playlistType": "video", "leafCount": len(members),
+               "summary": playlist.get("summary", ""), "smart": False, "playlistType": "video", "leafCount": len(members),
                "duration": sum(m.get("duration", 0) for m in members), "addedAt": self.now}
         if members:
             out["composite"] = members[0]["thumb"]

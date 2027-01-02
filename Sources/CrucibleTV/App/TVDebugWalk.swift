@@ -16,7 +16,7 @@ import UIKit
 /// `clicks=back|forward*<count>@<seconds apart>` clicks a side that many times and logs where the playhead stood once the picture
 /// ran on, where the clicks should have put it, and how long after the last one that was. `subtitle=<stream id>|off` picks a
 /// subtitle, which the server remembers for the title, and `makesubtitles` asks Crucible Server for them as the menu does
-/// (`CRUCIBLE_SUBTITLES` stages the server). `artwork=<rating key>` opens Change Artwork for that title, `artworkplace=<n>` shows
+/// (`CRUCIBLE_SUBTITLES` stages the server). `markclip` marks the moment on screen for a clip. `artwork=<rating key>` opens Change Artwork for that title, `artworkplace=<n>` shows
 /// its nth place and `artworkpicture=<n>` opens the nth picture there. A step that cannot run where the walk stands says so in the log.
 @MainActor
 enum TVDebugWalk {
@@ -61,6 +61,10 @@ enum TVDebugWalk {
         case "makesubtitles":
             guard let player = TVPlayerCoordinator.current else { return false }
             SubtitleMaking.shared.start(ratingKey: player.request.ratingKey)
+            return true
+        case "markclip":
+            guard let player = TVPlayerCoordinator.current else { return false }
+            player.markForClip()
             return true
         case "close":
             Task { await TVPlayerCoordinator.endActive() }

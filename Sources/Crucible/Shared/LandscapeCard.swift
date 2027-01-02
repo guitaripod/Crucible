@@ -7,12 +7,16 @@ struct LandscapeContentConfiguration: UIContentConfiguration, Hashable {
     /// Whether a finger or pointer holds the card down.
     var isPressed = false
     var imagePath: String?
+    /// The picture to show when the server has none at `imagePath`.
+    var standInPath: String?
     var title: String = ""
     var subtitle: String?
     var progress: Double?
     var trailingText: String?
     var badgeText: String?
     var showsPlayChip: Bool = true
+    /// What the round button over the artwork says a tap does.
+    var chipSymbol: String = "play.fill"
     var placeholderIcon: String = "tv"
     /// The title whose scenes play over the artwork while a pointer rests on the card or a finger holds it.
     var montage: MontageSubject?
@@ -37,6 +41,7 @@ final class LandscapeContentView: UIView, UIContentView {
     private let imageView = UIImageView()
     private let placeholderView = UIImageView()
     private let scrimView = ScrimView()
+    private let playGlyph = UIImageView()
     private let playChip = Glass.effectView(fallback: .systemThinMaterialDark)
     private let trailingLabel = UILabel()
     private let badgeChip = Glass.effectView(fallback: .systemThinMaterialDark)
@@ -94,7 +99,7 @@ final class LandscapeContentView: UIView, UIContentView {
         playChip.layer.cornerRadius = 17
         playChip.layer.cornerCurve = .continuous
         playChip.clipsToBounds = true
-        let playGlyph = UIImageView(image: UIImage(systemName: "play.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .bold)))
+        playGlyph.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 13, weight: .bold)
         playGlyph.tintColor = .white
         playGlyph.contentMode = .center
         playGlyph.translatesAutoresizingMaskIntoConstraints = false
@@ -211,6 +216,7 @@ final class LandscapeContentView: UIView, UIContentView {
         trailingLabel.text = config.trailingText
         trailingLabel.isHidden = (config.trailingText ?? "").isEmpty
         playChip.isHidden = !config.showsPlayChip
+        playGlyph.image = UIImage(systemName: config.chipSymbol)
         badgeLabel.text = config.badgeText
         badgeChip.isHidden = (config.badgeText ?? "").isEmpty
 
@@ -239,8 +245,10 @@ final class LandscapeContentView: UIView, UIContentView {
         placeholderView.image = UIImage(systemName: config.placeholderIcon)
 
         guard let path = newPath else { return }
+        let standIn = config.standInPath
         imageTask = Task { [weak self] in
-            let image = await ImageLoader.shared.loadBackdrop(path: path, width: 640)
+            var image = await ImageLoader.shared.loadBackdrop(path: path, width: 640)
+            if image == nil, let standIn, standIn != path, !Task.isCancelled { image = await ImageLoader.shared.loadBackdrop(path: standIn, width: 640) }
             guard !Task.isCancelled, let self, let image else { return }
             self.show(image)
         }
