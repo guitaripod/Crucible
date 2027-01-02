@@ -27,6 +27,12 @@ struct TitleInfoTests {
         #expect(values["Runtime"] == "45 min")
     }
 
+    @Test func aGenreIsNeverBrokenOverTwoLines() throws {
+        let film = try item(["ratingKey": "title-info-film", "type": "movie", "title": "Halcyon", "Genre": [["tag": "Thriller"], ["tag": "Sci-Fi"]]])
+        let genres = TitleInfo.contentLines(detail: film, durationSecs: nil).first { $0.label == "Genres" }
+        #expect(genres?.value == "Thriller, Sci\u{2011}Fi")
+    }
+
     @Test func scoresNameTheSiteTheyComeFrom() throws {
         let rating = try #require(TitleInfo.contentLines(detail: try episode(), durationSecs: nil).first { $0.label == "Rating" })
         #expect(rating.value == "IMDb 8.1 · Rotten Tomatoes 93%")

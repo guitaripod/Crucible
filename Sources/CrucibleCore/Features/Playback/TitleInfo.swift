@@ -74,7 +74,7 @@ package enum TitleInfo {
         } else if let aired = Formatters.plexDate(detail?.originallyAvailableAt) {
             add(String(localized: "Aired", comment: "Player info label for when an episode first aired"), aired)
         }
-        let genres = detail?.genres.prefix(place == .inThePlayer ? 6 : 3).joined(separator: ", ")
+        let genres = detail?.genres.prefix(place == .inThePlayer ? 6 : 3).map(unbroken).joined(separator: ", ")
         add(String(localized: "Genres", comment: "Player info label for the title's genres"), genres)
         let directors = detail?.directors.prefix(3)
         if let directors, !directors.isEmpty {
@@ -97,6 +97,11 @@ package enum TitleInfo {
         add(String(localized: "Rating", comment: "Player info label for the title's own rating"), place == .inThePlayer ? nil : detail.flatMap(scores))
         add(String(localized: "Summary", comment: "Player info label for the synopsis"), place == .inThePlayer ? nil : detail?.plainSynopsis, wraps: true)
         return lines
+    }
+
+    /// A genre that a line never breaks inside: "Sci-Fi" would lose its second half to the next one.
+    private static func unbroken(_ genre: String) -> String {
+        genre.replacingOccurrences(of: "-", with: "\u{2011}")
     }
 
     /// Where the file says its parts are: how many chapters it has, and when its credits start.
