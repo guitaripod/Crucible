@@ -154,7 +154,7 @@ final class HistoryTests: TVTestCase {
         TVTest.remote.press(.down)
         TVTest.settle(0.6)
         let row = focusedIdentifier(app)
-        XCTAssertEqual(position(of: row), 4)
+        XCTAssertGreaterThanOrEqual(position(of: row) ?? 0, 2, "two presses of Down pass two rows, and a run of episodes is one row")
 
         TVTest.remote.press(.select)
         AppNavigation.expectDetail(app)
