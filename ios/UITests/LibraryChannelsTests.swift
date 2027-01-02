@@ -9,7 +9,7 @@ final class LibraryChannelsTests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func launch(_ store: [String: String] = [:]) throws -> XCUIApplication {
+    private func launch(_ store: [String: String] = ["CRUCIBLE_PRO": "lifetime"]) throws -> XCUIApplication {
         guard let mock = ProcessInfo.processInfo.environment["CRUCIBLE_PHONE_MOCK"] else {
             throw XCTSkip("Needs the mock server named in CRUCIBLE_PHONE_MOCK")
         }
@@ -21,9 +21,9 @@ final class LibraryChannelsTests: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
 
-    /// The channel called `name` at the left of its row, and not the strip over the guide, which names one too.
+    /// The channel called `name` at the left of its row, locked or not, and not the strip over the guide, which names one too.
     private func channel(_ app: XCUIApplication, _ name: String) -> XCUIElement {
-        IOSTest.element(app, "livetv.guide").descendants(matching: .any).matching(NSPredicate(format: "label == %@", name)).firstMatch
+        IOSTest.element(app, "livetv.guide").descendants(matching: .any).matching(NSPredicate(format: "label IN %@", [name, "\(name), locked"])).firstMatch
     }
 
     private func programs(_ app: XCUIApplication) -> XCUIElementQuery {
