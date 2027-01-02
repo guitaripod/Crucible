@@ -50,6 +50,8 @@ enum IOSTest {
     static func tab(_ app: XCUIApplication, _ name: String) -> XCUIElement {
         let button = app.tabBars.buttons[name]
         if button.waitForExistence(timeout: 5) { return button }
+        if UIDevice.current.userInterfaceIdiom == .phone, !app.tabBars.firstMatch.exists { unfoldBar(app) }
+        if button.exists { return button }
         let collapsed = app.tabBars.buttons.matching(NSPredicate(format: "value CONTAINS 'Collapsed'")).firstMatch
         if collapsed.exists {
             collapsed.tap()
@@ -59,6 +61,13 @@ enum IOSTest {
         let anywhere = app.buttons.matching(identifier: name).firstMatch
         turnPages(app, toward: anywhere)
         return anywhere
+    }
+
+    /// Scrolls the page up. A bar that folded on the way down is missing from what a test reads once a sheet has been over it
+    /// (iOS 27.2), and unfolds again on the way up.
+    private static func unfoldBar(_ app: XCUIApplication) {
+        app.swipeDown()
+        settle(1)
     }
 
     /// The tab's row in an iPad's sidebar while that is open, where You goes by the name of its page.

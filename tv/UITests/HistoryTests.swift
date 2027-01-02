@@ -217,13 +217,15 @@ final class HistoryTests: TVTestCase {
         TVTest.settle(1.0)
         XCTAssertTrue(app.descendants(matching: .any)["Remove from History"].waitForExistence(timeout: 5), "the owner's row menu has no Remove from History")
         TVTest.capture("20-remove-menu", in: self)
-        for _ in 0..<2 {
+        for item in ["Go to Details", "Share", "Remove from History"] {
+            XCTAssertTrue(app.descendants(matching: .any)[item].exists, "the row's menu has no \(item)")
             TVTest.remote.press(.down)
             TVTest.settle(0.5)
         }
         TVTest.remote.press(.select)
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: row)
         XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 20), .completed, "the removed play stayed in the list")
+        XCTAssertTrue(app.descendants(matching: .any)["history.title"].exists, "the list is no longer on screen")
         TVTest.capture("21-removed", in: self)
     }
 
