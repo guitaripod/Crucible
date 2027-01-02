@@ -106,7 +106,7 @@ def panel(entry, raw_dir, device_tops):
 
 def compose_duo(captions, locale, raw_dir):
     language = language_of(locale)
-    stories = [{**story, "language": language} for story in captions_for(captions, locale if language != "en" else "en-US")]
+    stories = [{**story, "language": language} for story in captions_for(captions, locale if locale in captions["l10n"] else "en-US")]
     device_tops = {}
     for state, spec in SIZES.items():
         heights = [caption_height(spec, story) for story in stories if story["state"] == state]
@@ -255,7 +255,7 @@ def main():
     kinds = args or ["duo", "header"]
     captions = json.load(open(os.path.join(HERE, "captions.json"), encoding="utf-8"))
     for locale in locales:
-        compose.LOCALE = locale if language_of(locale) != "en" else None
+        compose.LOCALE = locale if locale in captions["l10n"] else None
         if "duo" in kinds:
             compose_duo(captions, locale, raw_dir)
         if "header" in kinds:
