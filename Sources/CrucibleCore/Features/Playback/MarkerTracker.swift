@@ -113,9 +113,9 @@ package struct MarkerTracker: Sendable {
     }
 
     /// `rule` gives each kind's treatment, asked only for the kind of a marker the playhead is in. `upNextVisible` hides
-    /// the control and holds automatic skips back; `undoVisible` only hides the control while the "skipped, undo"
-    /// confirmation is on screen. `titlesBefore` counts the titles of the sitting that played before this one, for After
-    /// the First Episode.
+    /// the control and holds automatic skips back; `undoVisible` only hides the control, while the "skipped, undo"
+    /// confirmation is on screen or the Up Next card is on its way. `titlesBefore` counts the titles of the sitting that
+    /// played before this one, for After the First Episode.
     package mutating func evaluate(
         absolute: Double,
         upNextVisible: Bool,

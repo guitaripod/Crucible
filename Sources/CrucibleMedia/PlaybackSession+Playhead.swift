@@ -471,11 +471,13 @@ extension PlaybackSession {
     }
 
     /// Skip Credits waits while the next episode is looked up at the credits: the card that answers would push it off the moment it came.
+    /// An ending that is skipped on its own does not wait.
     func evaluateMarkers(at absolute: Double) {
         guard !request.isOnChannel else { return }
         let rules = titleRules
-        let holdsCredits = isUpNextVisible || upNextGate.running == .credits || (isReadingAlong && hasReachedCredits)
-        let action = markerTracker.evaluate(absolute: absolute, upNextVisible: holdsCredits, undoVisible: isUndoVisible,
+        let holdsCredits = isUpNextVisible || (isReadingAlong && hasReachedCredits)
+        let holdsControl = isUndoVisible || upNextGate.running == .credits
+        let action = markerTracker.evaluate(absolute: absolute, upNextVisible: holdsCredits, undoVisible: holdsControl,
                                             titlesBefore: request.titlesBefore) { kind in
             Self.skipRule(for: kind, in: rules)
         }
