@@ -148,6 +148,7 @@ package final class ServerStateSync {
         pending = ServerStateChange()
         guard !change.isEmpty else { return }
         observers.values.forEach { $0(change) }
+        if let clipMarks, ServerKind.ofAll != [.plex] { clipMarks.refresh() }
     }
 
     /// The main app is up on `server` through `api`: follow the server's events until `detach`.

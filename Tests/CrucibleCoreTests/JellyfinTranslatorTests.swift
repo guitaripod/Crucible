@@ -46,6 +46,25 @@ struct JellyfinTranslatorTests {
         return address
     }
 
+    @Test(arguments: [ServerKind.jellyfin, .emby]) func whatIsSaidOfAPlaylistIsKeptWithTheViewer(kind: ServerKind) async throws {
+        let list = "aa37a2dd21bbc1b99aa5c0f6bf02a805"
+        let settings = #"{"id":"s","sortBy":"Name","customPrefs":{"about.old":"Rainy days","theme":null,"about.\#(list)":"Clips to come"}}"#
+        let place = "/base/DisplayPreferences/crucible"
+        let server = RecordedJellyfin([
+            place: settings, "/base/\(kind == .emby ? "Users/u/" : "")Items": #"{"items":[{"id":"\#(list)","name":"Later","type":"Playlist","isFolder":true},{"id":"b","name":"Other","type":"Playlist","isFolder":true}]}"#,
+        ], kind: kind)
+        let found = try await read(server.translator, "/playlists")
+        #expect(found.Metadata?.map(\.summary) == ["Clips to come", nil])
+        #expect(server.query(of: place)["userId"] == "u")
+        _ = try await server.translator.answer(JellyfinQuestion(method: "PUT", path: "/playlists/\(list)", query: ["summary": "One more"]))
+        let kept = server.body(of: place)
+        #expect(kept["sortBy"] as? String == "Name", "the rest stays as it was")
+        #expect((kept["customPrefs"] as? [String: Any])?["about.\(list)"] as? String == "One more")
+        #expect((kept["customPrefs"] as? [String: Any])?["about.old"] as? String == "Rainy days")
+        _ = try await server.translator.answer(JellyfinQuestion(method: "DELETE", path: "/playlists/\(list)"))
+        #expect((server.body(of: place)["customPrefs"] as? [String: Any])?.keys.contains("about.\(list)") == false)
+    }
+
     @Test func anEpisodeIsReadWholeByTheScreens() async throws {
         let jellyfin = RecordedJellyfin(["/base/UserViews": Recorded.views, "/base/Items/708f997a05026d978a7c590dabc0d19a": Recorded.episode])
         let found = try await read(jellyfin.translator, "/library/metadata/708f997a05026d978a7c590dabc0d19a")

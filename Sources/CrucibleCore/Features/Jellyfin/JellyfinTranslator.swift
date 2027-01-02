@@ -191,7 +191,8 @@ package actor JellyfinTranslator {
 
     /// A page of titles in the order and the piece asked for.
     private func listing(
-        _ asked: [String: String], _ question: JellyfinQuestion, sort: [String: String], section: Section? = nil, fields: String = JellyfinWords.listing
+        _ asked: [String: String], _ question: JellyfinQuestion, sort: [String: String], section: Section? = nil, fields: String = JellyfinWords.listing,
+        adding extras: Extras? = nil
     ) async throws -> JellyfinAnswer {
         let start = question.int("X-Plex-Container-Start") ?? 0
         var query = asked.merging(sort) { $1 }
@@ -201,7 +202,7 @@ package actor JellyfinTranslator {
         query["limit"] = question.int("X-Plex-Container-Size").map(String.init)
         query["imageTypeLimit"] = "1"
         let page = try await server.ask(JellyfinPage.self, "/Items", query)
-        return container(page.items, in: section, offset: start, total: page.totalRecordCount, adding: Self.extras[fields])
+        return container(page.items, in: section, offset: start, total: page.totalRecordCount, adding: extras ?? Self.extras[fields])
     }
 
     private func container(_ items: [JellyfinItem], in section: Section? = nil, offset: Int = 0, total: Int? = nil, adding extras: Extras? = nil) -> JellyfinAnswer {
@@ -519,15 +520,22 @@ package actor JellyfinTranslator {
     private func playlists(_ parts: [String], _ question: JellyfinQuestion) async throws -> JellyfinAnswer {
         switch (question.method, parts.count) {
         case ("GET", 0):
-            return try await listing(["includeItemTypes": "Playlist", "recursive": "true"], question, sort: JellyfinWords.sort(nil))
+            let told = try? await descriptions()
+            return try await listing(["includeItemTypes": "Playlist", "recursive": "true"], question, sort: JellyfinWords.sort(nil)) { playlist in
+                told?[playlist.id].map { ["summary": $0] } ?? [:]
+            }
         case ("POST", 0):
             struct Made: Decodable { let id: String }
             let made = try JSONDecoder().decode(Made.self, from: try await server.send("POST", "/Playlists", body: [
-                "Name": question.query["title"] ?? "", "Ids": JellyfinWords.titles(inAddress: question.query["uri"]), "UserId": server.userID, "MediaType": "Video",
+                "Name": question.query["title"] ?? "", "Ids": JellyfinWords.titles(inAddress: question.query["uri"]), "UserId": server.userID, "MediaType": "Video", "IsPublic": false,
             ]))
             return try await titles([made.id], question)
         case ("DELETE", 1):
             try await server.send("DELETE", "/Items/\(parts[0])")
+            try? await describe(parts[0], as: nil)
+            return .done
+        case ("PUT", 1):
+            try await describe(parts[0], as: question.query["summary"] ?? "")
             return .done
         case ("GET", 2): return container(try await entries(of: parts[0]))
         case ("PUT", 2):

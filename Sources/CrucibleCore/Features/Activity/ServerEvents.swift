@@ -18,7 +18,7 @@ package enum ServerEvent: Sendable, Equatable {
     case order(PlayerOrder)
     /// Something about the group this device watches with. Only Jellyfin keeps groups.
     case together(SyncPlayNews)
-    /// A playlist was made or changed, which is how a moment marked for a clip on another device arrives.
+    /// A playlist was made or changed, which is how a moment marked for a clip on another device arrives. Only Plex says which change was one.
     case playlist(ratingKey: String?)
 
     /// Playback on another device: this one already knows what it plays itself.

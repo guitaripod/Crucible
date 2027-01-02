@@ -293,6 +293,39 @@ struct JellyfinLiveTests {
         #expect(!IncompatibleTitles.isHidden(episode.id))
     }
 
+    /// Moments marked on a television wait on the server their titles are on, another device hears of each within seconds, and the last
+    /// one leaves nothing behind.
+    @Test func aMomentMarkedForAClipWaitsOnTheServerOfItsTitle() async throws {
+        defer { ServerFleet.install(nil) }
+        let address = try #require(member.addresses.last)
+        let post = JellyfinPost(member: ServerMember(seat: second, kind: member.kind, id: member.id, name: "Live", addresses: [address], userID: member.userID), token: token) { _ in }
+        let heard = Heard()
+        let line = Task { await post.listen(connected: { await heard.connect() }, deliver: { await heard.add($0) }) }
+        #expect(try await wait { await heard.isConnected })
+        let films = try #require(try await api.requestContainer(.sections).Directory?.first { $0.type == "movie" }?.key)
+        let titles = try #require(try await api.requestContainer(.sectionItems(sectionId: films, sort: "titleSort", size: 2)).Metadata).map(\.id)
+        let desk = ClipMarkDesk()
+        let marks = [ClipMark(ratingKey: titles[0], seconds: 12.34, made: 1), ClipMark(ratingKey: titles[0], seconds: 80, made: 2), ClipMark(ratingKey: titles[1], seconds: 5, made: 3)]
+        for mark in marks {
+            let before = await heard.events.count
+            try await desk.add(mark, api: api)
+            #expect(try await wait { await heard.events.count > before }, "nobody was told of \(mark.id)")
+            await api.invalidateCache()
+            #expect(try await desk.waiting(api: api).first?.id == mark.id)
+        }
+        startAfresh()
+        await api.invalidateCache()
+        #expect(try await desk.waiting(api: api).map(\.id) == marks.reversed().map(\.id))
+        #expect(try await PlaylistsFeed.playlists(api: api).allSatisfy { $0.title != ClipMarkCopy.playlist }, "it is no playlist to browse")
+        for mark in marks {
+            try await desk.remove(mark.id, api: api)
+            await api.invalidateCache()
+        }
+        #expect(try await desk.waiting(api: api).isEmpty)
+        #expect(try await PlaylistsFeed.all(api: api).allSatisfy { $0.title != ClipMarkCopy.playlist })
+        line.cancel()
+    }
+
     /// A line with nothing to say is not taken for a dead one.
     @Test func aQuietLineStands() async throws {
         defer { ServerFleet.install(nil) }

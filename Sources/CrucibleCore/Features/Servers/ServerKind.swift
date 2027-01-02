@@ -24,6 +24,9 @@ package enum ServerKind: String, Codable, Sendable, CaseIterable {
     /// The software of the server the app opens with.
     package static var ofFirst: ServerKind { ServerBootstrap.kind }
 
+    /// The software of every server the viewer has, without those that are only theirs as a guest.
+    package static var ofAll: Set<ServerKind> { Set([ofFirst] + ServerRoster().members.filter { !$0.isGuest }.map(\.kind)) }
+
     /// Whether any of the viewer's servers can be reached through a relay, which only Plex runs.
     package static var anyHasRelay: Bool { ofFirst == .plex || ServerRoster().members.contains { $0.kind == .plex && !$0.isGuest } }
 

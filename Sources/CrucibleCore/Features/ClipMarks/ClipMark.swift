@@ -17,8 +17,9 @@ package struct ClipMark: Hashable, Identifiable, Sendable {
     package var id: String { "\(ratingKey)@\(seconds)" }
 }
 
-/// The moments a person has marked, as the summary of a playlist of theirs on the Plex server carries them: a sentence for whoever
-/// opens the playlist in another app, then one word for each.
+/// The moments a person has marked, as the summary of a playlist of theirs on the server carries them: a sentence for whoever opens
+/// the playlist in another app, then one word for each. A title stands there as its own server names it, since another device may have
+/// that server in another seat.
 package struct ClipMarkList: Equatable, Sendable {
     package private(set) var marks: [ClipMark]
 
@@ -30,25 +31,25 @@ package struct ClipMarkList: Equatable, Sendable {
 
     package init(marks: [ClipMark] = []) { self.marks = marks }
 
-    /// The list `summary` carries; nil for a playlist that is none of Crucible's.
-    package init?(summary: String?) {
+    /// The list `summary` carries on the server in `seat`; nil for a playlist that is none of Crucible's.
+    package init?(summary: String?, on seat: ServerSeat = .first) {
         guard let summary, let start = summary.range(of: Self.sign) else { return nil }
-        marks = summary[start.upperBound...].split(whereSeparator: \.isWhitespace).compactMap(Self.mark)
+        marks = summary[start.upperBound...].split(whereSeparator: \.isWhitespace).compactMap { Self.mark($0, on: seat) }
     }
 
     package init?(playlist: PlexMetadata) {
-        self.init(summary: playlist.summary)
+        self.init(summary: playlist.summary, on: .of(playlist.id))
     }
 
-    private static func mark(_ word: Substring) -> ClipMark? {
+    private static func mark(_ word: Substring, on seat: ServerSeat) -> ClipMark? {
         let parts = word.split(separator: "@")
         guard parts.count == 3, !parts[0].isEmpty, parts[0].allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }),
               let seconds = Double(parts[1]), seconds.isFinite, let made = Int(parts[2]) else { return nil }
-        return ClipMark(ratingKey: String(parts[0]), seconds: seconds, made: made)
+        return ClipMark(ratingKey: seat.marked(id: String(parts[0])), seconds: seconds, made: made)
     }
 
     package var summary: String {
-        let words = marks.map { "\($0.ratingKey)@\($0.seconds)@\($0.made)" }
+        let words = marks.map { "\(ServerSeat.bare($0.ratingKey))@\($0.seconds)@\($0.made)" }
         return "\(ClipMarkCopy.playlistSummary)\n\n" + ([Self.sign] + words).joined(separator: " ")
     }
 

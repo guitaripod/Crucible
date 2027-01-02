@@ -37,7 +37,7 @@ package enum OriginalFiles {
     /// Whether Crucible Pro and the setting change anything here: the engine is there, and some server is none of those whose films it
     /// opens for everybody.
     package static var isOffered: Bool {
-        isInstalled && ([ServerKind.ofFirst] + ServerRoster().members.filter { !$0.isGuest }.map(\.kind)).contains { $0 != .emby }
+        isInstalled && ServerKind.ofAll != [.emby]
     }
 
     /// Whether files are opened here now: the engine is there, the viewer has Pro and did not switch it off.

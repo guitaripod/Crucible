@@ -20,6 +20,15 @@ import Testing
         #expect(ClipMarkList(summary: "Clips to Make 41@2530.0@1767312000") == nil)
     }
 
+    /// Another device may have the same server in another seat.
+    @Test func aTitleIsWrittenDownAsItsOwnServerNamesIt() {
+        let (second, third) = (ServerSeat(rawValue: 2), ServerSeat(rawValue: 3))
+        let list = ClipMarkList(marks: [mark(second.marked(id: "7f3a"), 12.5)])
+        #expect(!list.summary.contains("~"))
+        #expect(ClipMarkList(summary: list.summary, on: second) == list)
+        #expect(ClipMarkList(summary: list.summary, on: third)?.marks.map(\.ratingKey) == ["3~7f3a"])
+    }
+
     @Test func wordsThatAreNoMomentAreSkipped() {
         let list = ClipMarkList(summary: "crucible-clips: 41@12.5@1767312000 41@x@1 @4@5 4/1@4@5 41@nan@5 41@1@2@3 hello\n9@3.0@1767312000")
         #expect(list?.marks.map(\.id) == ["41@12.5", "9@3.0"])
