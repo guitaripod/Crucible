@@ -121,7 +121,7 @@ final class CollectionsAndPlaylistsTests: TVTestCase {
         TVTest.settle(0.6)
         capture("01-cast-focused")
         TVTest.remote.press(.select)
-        XCTAssertTrue(AppNavigation.element(app, "grid.1001").waitForExistence(timeout: 20), "the cast member's titles do not include the title they are in")
+        XCTAssertTrue(AppNavigation.element(app, "person.library.1001").waitForExistence(timeout: 20), "the cast member's titles do not include the title they are in")
         TVTest.settle(1.0)
         capture("02-filmography")
         TVTest.remote.press(.menu)

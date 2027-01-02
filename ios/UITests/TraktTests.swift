@@ -57,7 +57,7 @@ final class TraktTests: XCTestCase {
 
     /// With Trakt connected, Statistics counts everything Trakt knows: Everything adds the show and the two films watched on
     /// streaming services, while the plays Crucible sent to Trakt from the server are not counted twice; Plex goes back to the
-    /// server's own history.
+    /// server's own history. All of the history is counted, because the year has hardly any of it in January.
     func testStatisticsBringInEverythingTraktKnows() {
         let app = enterDemo()
         openTraktSettings(app)
@@ -71,6 +71,7 @@ final class TraktTests: XCTestCase {
         let everything = app.buttons["stats.source.everything"]
         let plex = app.buttons["stats.source.plex"]
         XCTAssertTrue(everything.waitForExistence(timeout: 30), "Statistics offers no Everything with Trakt connected")
+        app.buttons["All"].firstMatch.tap()
         plex.tap()
         IOSTest.settle(4)
         let plexShows = tile(app, "Shows")

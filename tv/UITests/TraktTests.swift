@@ -85,7 +85,7 @@ final class TraktTests: TVTestCase {
 
     /// With Trakt connected Statistics gains a source menu beside the ranges: Everything holds the show and the two films the
     /// demo's Trakt history has from elsewhere, which Plex alone does not, while the plays Crucible sent to Trakt are not
-    /// counted twice.
+    /// counted twice. All of the history is counted, because the year has hardly any of it in January.
     func testStatisticsBringInEverythingTraktKnows() {
         let app = launchIntoDemo()
         connect(app)
@@ -98,6 +98,11 @@ final class TraktTests: TVTestCase {
         if !AppNavigation.focusedIdentifier(app).hasPrefix("stats.") { TVTest.remote.press(.down) }
         let source = app.buttons["stats.source"]
         XCTAssertTrue(source.waitForExistence(timeout: 30), "Statistics offers no source menu with Trakt connected")
+        let all = app.buttons["stats.range.all"]
+        for _ in 0..<4 where !all.hasFocus { TVTest.remote.press(.right); TVTest.settle(0.4) }
+        XCTAssertTrue(all.hasFocus, "focus never reached All")
+        TVTest.remote.press(.select)
+        TVTest.settle(2)
         for _ in 0..<6 where !source.hasFocus { TVTest.remote.press(.right); TVTest.settle(0.4) }
         XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "stats.source"), "focus never reached the source menu")
         choose("Everything", on: source, in: app)

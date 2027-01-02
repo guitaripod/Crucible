@@ -37,7 +37,7 @@ final class FlowTests: TVTestCase {
     }
 
     func testHomeDetailPlayAndBackWithFocusOnTheSameCard() {
-        let app = AppNavigation.launchHome(extraEnvironment: ["CRUCIBLE_PLAYER_HOLD": "4"])
+        let app = AppNavigation.launchHome(extraEnvironment: ["CRUCIBLE_PLAYER_HOLD": "4", "CRUCIBLE_INSTANT": "0"])
         XCTAssertTrue(AppNavigation.move(app, .down, untilFocusHasPrefix: "\(AppNavigation.homeCardPrefix)recentlyAdded."), "focus never reached Recently Added: \(AppNavigation.focusedIdentifier(app))")
         let card = AppNavigation.focusedIdentifier(app)
         capture("01-home-card-focused")

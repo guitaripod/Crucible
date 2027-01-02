@@ -75,7 +75,7 @@ final class SubtitleTests: TVTestCase {
     }
 
     /// Pauses, which brings up the transport bar, and moves the focus to its Subtitles button: up from the scrubber, then past
-    /// Audio, the first of the app's buttons.
+    /// Rate & Comments and Audio, the first of the app's buttons.
     private func openSubtitleControls(in app: XCUIApplication) {
         TVTest.remote.press(.playPause)
         TVTest.settle(1.5)
@@ -85,8 +85,10 @@ final class SubtitleTests: TVTestCase {
             TVTest.remote.press(.left)
             TVTest.settle(0.3)
         }
-        TVTest.remote.press(.right)
-        TVTest.settle(0.6)
+        for _ in 0..<2 {
+            TVTest.remote.press(.right)
+            TVTest.settle(0.6)
+        }
     }
 
     /// Opens the Subtitles menu, checks that `checked` is the ticked row, and picks `label`.

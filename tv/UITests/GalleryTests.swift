@@ -82,11 +82,12 @@ final class GalleryTests: TVTestCase {
         XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "host.item.3"))
         TVTest.remote.press(.playPause)
         TVTest.settle(1.5)
-        XCTAssertTrue(app.descendants(matching: .any)["host.new.0"].exists, "Play/Pause was not handled by the screen")
         TVTest.remote.press(.select)
         XCTAssertTrue(app.staticTexts["host.depth"].waitForExistence(timeout: 5))
         TVTest.remote.press(.menu)
         XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "host.item.3", timeout: 8), "focus came back to a different item after the list shifted")
+        for _ in 0..<5 { TVTest.remote.press(.left) }
+        XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "host.new.0"), "Play/Pause was not handled by the screen")
         TVTest.capture("01-restored", in: self)
     }
 

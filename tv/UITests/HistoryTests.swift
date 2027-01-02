@@ -169,7 +169,7 @@ final class HistoryTests: TVTestCase {
     }
 
     func testPlayAgainReachesThePlayerAndTheListReloadsWhenItIsDismissed() {
-        let app = openHistory(extraEnvironment: ["CRUCIBLE_PLAYER_HOLD": "4"])
+        let app = openHistory(extraEnvironment: ["CRUCIBLE_PLAYER_HOLD": "4", "CRUCIBLE_INSTANT": "0"])
         _ = waitForFocusedRow(app)
         TVTest.remote.press(.down)
         TVTest.remote.press(.right)

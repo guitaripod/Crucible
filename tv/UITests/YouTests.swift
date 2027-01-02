@@ -25,12 +25,15 @@ enum YouNavigation {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
-    /// Presses Down until the row with `identifier` has focus (at most `limit` presses).
+    /// Presses Down, or Up when the row stands above the one in focus, until the row with `identifier` has focus (at most
+    /// `limit` presses).
     static func moveFocus(_ app: XCUIApplication, to identifier: String, limit: Int = 24) {
         for _ in 0..<limit {
             let target = row(app, identifier)
             if target.exists, target.hasFocus { return }
-            TVTest.remote.press(.down)
+            let focused = AppNavigation.focusedElement(app)
+            let isAbove = target.exists && focused.exists && target.frame.maxY <= focused.frame.minY
+            TVTest.remote.press(isAbove ? .up : .down)
             TVTest.settle(0.3)
         }
         XCTAssertTrue(row(app, identifier).hasFocus, "focus never reached \(identifier)")
