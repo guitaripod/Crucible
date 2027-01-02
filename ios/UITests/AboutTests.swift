@@ -13,7 +13,8 @@ final class AboutTests: XCTestCase {
         }
         let app = IOSTest.launch(extraEnvironment: ["CRUCIBLE_PHONE_MOCK": mock, "CRUCIBLE_PLEXTV": mock, "CRUCIBLE_NO_PROMPTS": "1", "CRUCIBLE_WALK": "2:about"])
         let engine = app.staticTexts["AetherEngine"].firstMatch
-        XCTAssertTrue(engine.waitForExistence(timeout: 30))
+        XCTAssertTrue(app.navigationBars["About Crucible"].waitForExistence(timeout: 30), "About never opened")
+        XCTAssertTrue(IOSTest.reach(engine, in: app), "About does not name the engine")
         IOSTest.capture("01-about", in: self)
         engine.tap()
         let license = IOSTest.element(app, "license.text")
