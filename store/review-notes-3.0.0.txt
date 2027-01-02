@@ -1,0 +1,29 @@
+WHAT'S NEW IN 3.0.0 (iPhone and iPad; follows 2.22.1)
+- Jellyfin and Emby beside Plex, or on their own.
+- Playing is free with no end again. Crucible Pro is what I add on top, with one week of all of it from the first play: see CRUCIBLE PRO.
+- Original Files: MKV, DTS, TrueHD and Blu-ray subtitles are opened on the device (AetherEngine and FFmpeg, LGPL; licences in About).
+- Watch Together: one film for everybody in a FaceTime call (SharePlay), or in a group on a Jellyfin server.
+- Channels from your library in the TV guide, a Continue Watching widget, Siri and Shortcuts, and scene search by Crucible's AI.
+
+Crucible is a client for the user's own media server and has no content of its own. There are two ways to see all of it without one.
+
+1. THE DEMO (no account, server or network needed, Guideline 2.1(a))
+Welcome screen > "Try the demo" > "Start exploring". A fictional Plex server runs inside the app. Account types and settings are under You:
+- Server owner ("Demo"): everything unlocked plus the owner's tools.
+- Plex Home member with a PIN: You > Switch Profile > Sam, PIN 1234.
+- Managed profile: Kids, no PIN. Switch Profile > Demo returns.
+- Free install: You > Preview Free Version locks what Crucible Pro adds. Playing any title then starts the Pro week, which opens it again; Settings > Crucible Pro opens the paywall at any time.
+
+2. A REAL JELLYFIN SERVER
+The Jellyfin project keeps a public demo server with free films, for trying out apps:
+Welcome screen > "Use Jellyfin or Emby" > Server address: https://demo.jellyfin.org/stable > account "demo", leave the password empty > Sign In.
+It is theirs, and is reset every day at 06:00 Eastern Time. For Watch Together sign in there on two devices, open the same film and choose Watch Together in its menu on one; the other finds the invitation on Home.
+
+CRUCIBLE PRO
+Playing, browsing, search, skips, trailers, Trakt, requests and Live TV are free for good. Pro adds Original Files, several servers in one Home, channels from the library, starting a group (joining is free), What to Watch, Previously On, scene search by Crucible's AI, every Trakt comment, full Statistics, unlimited downloads and the widget. Everybody has all of it for 7 days from the first play. Nothing is charged or renews by itself after the week; it is not a subscription trial.
+The products are the same as before, universal purchase with Apple TV, no free trial on any:
+- com.guitaripod.crucible.pro.lifetime, $39.99, and .lifetime.early, $14.99 for people who had the app before December 2026 (in the sandbox originalAppVersion is always "1.0", so App Review sees this one).
+- com.guitaripod.crucible.pro.yearly, $14.99 a year; com.guitaripod.crucible.pro.monthly, $2.99 a month.
+
+OTHER NOTES
+Local network access reaches servers at home; App Transport Security allows arbitrary loads because such servers use HTTP or self-signed HTTPS on private addresses. Data: an anonymous Midgar ID for purchases; anonymous usage counts, crash reports and performance figures to my own server, with no identifier, off with Settings > Usage Counts; and, only when the person asks Crucible's AI, what the privacy policy describes. Crucible is not made by, endorsed by or affiliated with Plex, Inc., the Jellyfin project, Emby LLC or Trakt.

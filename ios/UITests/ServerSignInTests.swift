@@ -64,6 +64,35 @@ final class ServerSignInTests: XCTestCase {
         IOSTest.capture(name, in: self)
     }
 
+    /// The way the review notes send App Review: the server the Jellyfin project keeps open for everybody, whose account has no password.
+    /// Runs only with `CRUCIBLE_JELLYFIN_PUBLIC=https://demo.jellyfin.org/stable`, before a version goes to review.
+    func testThePublicDemoOfJellyfinOpensAndPlays() throws {
+        guard let open = ProcessInfo.processInfo.environment["CRUCIBLE_JELLYFIN_PUBLIC"] else { throw XCTSkip("no public server named") }
+        let app = IOSTest.launch()
+        let own = element(app, "onboarding.ownServer")
+        XCTAssertTrue(own.waitForExistence(timeout: 30))
+        own.tap()
+        let field = app.textFields["Server address"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        IOSTest.settle(3)
+        field.tap()
+        field.typeText(open + "\n")
+        let account = element(app, "signin.account.demo")
+        XCTAssertTrue(account.waitForExistence(timeout: 40), "the public server never showed its account")
+        IOSTest.capture("01-the-open-account", in: self)
+        account.tap()
+        IOSTest.settle(2)
+        IOSTest.capture("02-after-the-account", in: self)
+        let secure = app.secureTextFields.firstMatch
+        if secure.exists { secure.typeText("\n") }
+        assertHome(app, "03-home-of-the-public-server")
+        let film = app.cells.matching(NSPredicate(format: "label != ''")).firstMatch
+        XCTAssertTrue(film.waitForExistence(timeout: 30), "Home stayed empty")
+        film.tap()
+        IOSTest.settle(4)
+        IOSTest.capture("04-after-the-first-card", in: self)
+    }
+
     func testJellyfinAloneOpensTheAppAndPlays() async throws {
         let app = IOSTest.launch(extraEnvironment: ["CRUCIBLE_PRO": "lifetime"])
         signIn(app)
