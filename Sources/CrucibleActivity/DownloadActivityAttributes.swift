@@ -86,10 +86,10 @@ public struct DownloadActivityAttributes: ActivityAttributes {
         public var etaText: String? {
             guard let etaSeconds, etaSeconds.isFinite, etaSeconds > 0 else { return nil }
             let s = Int(etaSeconds.rounded())
-            if s < 60 { return String(localized: "~\(max(s, 1))s left") }
+            if s < 60 { return String(localized: "~\(max(s, 1)) s left") }
             let m = (s + 30) / 60
             if m < 60 { return String(localized: "~\(m) min left") }
-            return String(localized: "~\(m / 60)h \(m % 60)m left")
+            return String(localized: "~\(m / 60) h \(m % 60) m left")
         }
 
         public var statusText: String {

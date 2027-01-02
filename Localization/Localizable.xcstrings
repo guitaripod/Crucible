@@ -15910,100 +15910,6 @@
         }
       }
     },
-    "%lld h %lld min left" : {
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld t %lld min tilbage"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld Std. %lld Min. übrig"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quedan %lld h %lld min"
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld t %lld min jäljellä"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld h %lld min restantes"
-          }
-        },
-        "is" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld klst. %lld mín. eftir"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld h %lld min rimasti"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "残り %lld 時間 %lld 分"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld시간 %lld분 남음"
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld t %lld min igjen"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld godz. %lld min pozostało"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld h %lld min restantes"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld t %lld min kvar"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "剩余 %lld 时 %lld 分钟"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "剩 %lld 小時 %lld 分鐘"
-          }
-        }
-      }
-    },
     "%lld h left" : {
       "localizations" : {
         "da" : {
@@ -292606,54 +292512,54 @@
         }
       }
     },
-    "~%lldh %lldm left" : {
+    "~%lld h %lld m left" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "~%lldt %lld min tilbage"
+            "value" : "~%lld t %lld min tilbage"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "~%lldh %lldmin übrig"
+            "value" : "~%lld Std. %lld Min. übrig"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quedan ~%lldh %lldmin"
+            "value" : "Quedan ~%lld h %lld min"
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "~%lldh %lldmin jäljellä"
+            "value" : "~%lld t %lld min jäljellä"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "~%lldh %lldmin restantes"
+            "value" : "~%lld h %lld min restantes"
           }
         },
         "is" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "~%lldklst. %lldmín eftir"
+            "value" : "~%lld klst. %lld mín. eftir"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "~%lldh %lldmin rimasti"
+            "value" : "~%lld h %lld min rimasti"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "残り約 %lld時間%lld分"
+            "value" : "残り約 %lld 時間 %lld 分"
           }
         },
         "ko" : {
@@ -292665,25 +292571,25 @@
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "~%lldt %lld min igjen"
+            "value" : "~%lld t %lld min igjen"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "~%lldg %lldmin pozostało"
+            "value" : "~%lld godz. %lld min pozostało"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "~%lldh %lldmin restantes"
+            "value" : "~%lld h %lld min restantes"
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "~%lldh %lldm kvar"
+            "value" : "~%lld t %lld min kvar"
           }
         },
         "zh-Hans" : {
@@ -292695,12 +292601,12 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "約剩 %lld時%lld分"
+            "value" : "約剩 %lld 小時 %lld 分"
           }
         }
       }
     },
-    "~%llds left" : {
+    "~%lld s left" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
@@ -292729,7 +292635,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "~%llds restantes"
+            "value" : "~%lld s restantes"
           }
         },
         "is" : {
@@ -292741,7 +292647,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "~%llds rimasti"
+            "value" : "~%lld s rimasti"
           }
         },
         "ja" : {
@@ -292771,7 +292677,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "~%llds restantes"
+            "value" : "~%lld s restantes"
           }
         },
         "sv" : {

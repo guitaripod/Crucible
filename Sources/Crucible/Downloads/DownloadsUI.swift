@@ -179,7 +179,7 @@ enum DownloadFormat {
         if minutes < 60 { return String(localized: "\(minutes) min left") }
         let hours = minutes / 60
         let rest = minutes % 60
-        return rest == 0 ? String(localized: "\(hours) h left") : String(localized: "\(hours) h \(rest) min left")
+        return rest == 0 ? String(localized: "\(hours) h left") : String(localized: "\(hours) h \(rest) m left")
     }
 }
 

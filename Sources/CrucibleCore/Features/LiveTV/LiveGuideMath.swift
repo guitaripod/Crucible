@@ -75,14 +75,14 @@ package enum LiveGuideMath {
         return left.count < right.count
     }
 
-    /// The time left in an airing, as "25 min left" or "1 h 5 min left".
+    /// The time left in an airing, as "25 min left" or "1 h 5 m left".
     package static func remaining(_ program: LiveProgram, at date: Date) -> String {
         let minutes = max(Int((program.end.timeIntervalSince(date) / 60).rounded(.up)), 0)
         if minutes < 60 { return String(localized: "\(minutes) min left", comment: "Time left in a TV airing, under an hour, e.g. 25 min left") }
         let hours = minutes / 60
         let rest = minutes % 60
         if rest == 0 { return String(localized: "\(hours) h left", comment: "Time left in a TV airing, whole hours, e.g. 2 h left") }
-        return String(localized: "\(hours) h \(rest) min left", comment: "Time left in a TV airing, e.g. 1 h 5 min left")
+        return String(localized: "\(hours) h \(rest) m left", comment: "Time left in a TV airing, e.g. 1 h 5 m left")
     }
 
     /// The airing's time span as the viewer's clock reads it: "13:00–14:30" or "1:00–2:30 PM".
