@@ -270,8 +270,8 @@ enum PhoneDebugWalk {
             guard let player = PlayerCoordinator.current else { return false }
             if step.argument == "off" { player.floatingPicture?.close() } else { player.startPictureInPicture() }
         case "fill":
-            guard let player = PlayerCoordinator.current else { return false }
-            player.videoGravity = step.argument == "off" ? .resizeAspect : .resizeAspectFill
+            guard let screen = PlayerCoordinator.current?.playerVC else { return false }
+            screen.videoGravity = step.argument == "off" ? .resizeAspect : .resizeAspectFill
         case "clicks":
             guard let session = PlayerCoordinator.current?.session else { return false }
             return session.rehearseClicks(step.argument ?? "") { [weak session] in session?.skip($0) }
