@@ -508,7 +508,7 @@ class Library:
             "id": int(rk), "duration": duration_ms, "bitrate": 14800 if height >= 2160 else 8800, "width": width,
             "height": height, "aspectRatio": 1.78, "audioChannels": channels, "audioCodec": "aac", "videoCodec": "h264",
             "videoResolution": resolution, "container": "mp4", "videoFrameRate": "24p",
-            "videoProfile": "main 10" if hdr else "high",
+            "videoProfile": "high",
             "Part": [{"id": part_id, "key": f"/library/parts/{part_id}/{1700000000 + int(rk)}/file.mp4",
                       "duration": duration_ms, "file": f"/media/{title_kind}s/{rk}.mp4", "size": size, "container": "mp4",
                       "indexes": "sd", "Stream": streams}],

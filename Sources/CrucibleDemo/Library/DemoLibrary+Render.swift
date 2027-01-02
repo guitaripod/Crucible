@@ -118,7 +118,7 @@ extension DemoLibrary {
             "id": id, "duration": item.durationMs, "bitrate": uhd ? 14800 : 8800, "width": facts.width, "height": facts.height,
             "aspectRatio": 1.78, "audioChannels": channels, "audioCodec": "aac", "videoCodec": "h264",
             "videoResolution": uhd ? "4k" : "1080", "container": container, "videoFrameRate": "24p",
-            "videoProfile": facts.hdr ? "main 10" : "high",
+            "videoProfile": "high",
             "Part": [[
                 "id": partID, "key": "/library/parts/\(partID)/\(Self.partTimestamp + id)/file.mp4", "duration": item.durationMs,
                 "indexes": "sd",
