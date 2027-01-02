@@ -233,6 +233,10 @@ extension CrucibleSidebar: MidgarSidebarDelegate {
         host.hasSystemSidebar
     }
 
+    func sidebarDidOpen(_ sidebar: MidgarSidebar) {
+        DemoTour.shared.record(.sidebar)
+    }
+
     /// The first look waits for Home itself, loaded, with no finger on its list.
     func sidebarCanPeek(_ sidebar: MidgarSidebar) -> Bool {
         guard homeIsInFront, let home = host.homeScreen, !home.isShowingSkeleton, let list = home.collectionView else { return false }

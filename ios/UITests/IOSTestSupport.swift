@@ -19,8 +19,15 @@ enum IOSTest {
             app.launchEnvironment[key] = value
         }
         app.launchEnvironment.merge(extraEnvironment) { _, new in new }
+        standThePhoneUp()
         app.launch()
         return app
+    }
+
+    /// Turns an iPhone upright before a launch: a test that played a film leaves it on its side for the next one, where a large phone has a sidebar in place of the tab bar.
+    private static func standThePhoneUp() {
+        guard UIDevice.current.userInterfaceIdiom == .phone, XCUIDevice.shared.orientation != .portrait else { return }
+        XCUIDevice.shared.orientation = .portrait
     }
 
     /// The tab bar button named `name`. After a scroll iOS 26 collapses the tab bar to the selected tab, whose button then reads
@@ -54,6 +61,17 @@ enum IOSTest {
 
     static func element(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+    }
+
+    /// Swipes the screen in front until `element` can be touched, for a row further along than a screen shows at first; returns whether it got there.
+    /// A list keeps no row it does not show, so one that was scrolled past is looked for `upward`.
+    static func reach(_ element: XCUIElement, in app: XCUIApplication, upward: Bool = false, limit: Int = 10) -> Bool {
+        _ = element.waitForExistence(timeout: 5)
+        for _ in 0..<limit where !(element.exists && element.isHittable) {
+            if upward { app.swipeDown(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
+            settle(0.6)
+        }
+        return element.exists && element.isHittable
     }
 
     /// Attaches a full-screen screenshot named `name` that `ios.sh test` exports to `ios/out/ui/<test>/<name>.png`.

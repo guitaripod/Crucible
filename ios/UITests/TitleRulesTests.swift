@@ -145,6 +145,7 @@ final class TitleRulesTests: XCTestCase {
         XCTAssertTrue(close.isHittable, "the player shows no close button")
         close.tap()
         XCTAssertTrue(IOSTest.wait(for: app.buttons["Play/Pause"].firstMatch, "exists == false", timeout: 20), "the player did not close")
+        if UIDevice.current.userInterfaceIdiom == .phone { XCUIDevice.shared.orientation = .portrait }
         IOSTest.settle(2)
     }
 
@@ -191,9 +192,9 @@ final class TitleRulesTests: XCTestCase {
 
     func testAShowsOwnIntroRuleTakesTheSkipButtonAwayAndSettingsBringItBack() {
         let app = enterDemo()
+        playEpisode(of: "Static Bloom", in: app)
         XCUIDevice.shared.orientation = .landscapeLeft
         IOSTest.settle(2)
-        playEpisode(of: "Static Bloom", in: app)
         let skip = app.buttons["Skip Intro"]
         pauseOnSkipIntro(skip, in: app)
 
@@ -213,9 +214,9 @@ final class TitleRulesTests: XCTestCase {
 
     func testALongPressOnSkipIntroKeepsTheShowsRuleWhichSettingsListsAndItsPageTakesBack() {
         let app = enterDemo()
+        playEpisode(of: "Static Bloom", in: app)
         XCUIDevice.shared.orientation = .landscapeLeft
         IOSTest.settle(2)
-        playEpisode(of: "Static Bloom", in: app)
         let skip = app.buttons["Skip Intro"]
         pauseOnSkipIntro(skip, in: app)
 
