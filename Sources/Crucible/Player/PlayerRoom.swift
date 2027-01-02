@@ -24,12 +24,16 @@ final class PlayerRoom: UIView {
         var constraints: [NSLayoutConstraint]
     }
 
-    /// How far the system's controls end from the screen's edge.
+    /// How far the system's controls end from the screen's edge, where the safe area does not already keep them further in.
     private static let margin: CGFloat = 20
-    /// What the system's buttons at the top take from the top of the safe area. An iPhone held sideways has no safe area up there, so they keep a
-    /// margin of their own.
+    /// The same on an iPhone Duo, whose corners are rounder: the system moves its controls in, and more on the low screen of a closed one held
+    /// sideways.
+    private static let roundMargin: CGFloat = 24
+    private static let lowRoundMargin: CGFloat = 38
+    /// What the system's buttons at the top take from the top of the safe area.
     private static let topButtons: CGFloat = 44
-    private static let lowTopButtons: CGFloat = 68
+    /// How far down the screen they reach at the least, on an iPhone held sideways and on an iPhone Duo, where nothing is unsafe at the top.
+    private static let topButtonsEnd: CGFloat = 70
     private static let gap = Theme.Space.s
     /// What the system's time bar and the row of buttons over it take from the bottom of the safe area, and a gap.
     static let overTransport = 104 + gap
@@ -40,7 +44,15 @@ final class PlayerRoom: UIView {
     let edges = UILayoutGuide()
     /// `edges` under the system's buttons at the top, for the cards that say something up there.
     let underButtons = UILayoutGuide()
-    private lazy var underButtonsTop = underButtons.topAnchor.constraint(equalTo: edges.topAnchor)
+    /// What keeps `edges` off the sides, leading before trailing.
+    private lazy var leadingMargins = [
+        edges.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Self.margin).withPriority(.defaultHigh),
+        edges.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: Self.margin).withPriority(.breakable),
+    ]
+    private lazy var trailingMargins = [
+        edges.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.margin).withPriority(.defaultHigh),
+        edges.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -Self.margin).withPriority(.breakable),
+    ]
     private var held: [Held] = []
     private var safeAreaConstraints: [NSLayoutConstraint] = []
     private var isLow = false
@@ -59,7 +71,6 @@ final class PlayerRoom: UIView {
         addLayoutGuide(edges)
         addLayoutGuide(underButtons)
         isLow = isLow(host.bounds)
-        placeUnderButtons()
         NSLayoutConstraint.activate([
             leadingAnchor.constraint(equalTo: host.leadingAnchor),
             trailingAnchor.constraint(equalTo: host.trailingAnchor),
@@ -67,15 +78,13 @@ final class PlayerRoom: UIView {
             bottomAnchor.constraint(equalTo: host.bottomAnchor),
             edges.topAnchor.constraint(equalTo: topAnchor).withPriority(.defaultHigh),
             edges.bottomAnchor.constraint(equalTo: bottomAnchor).withPriority(.defaultHigh),
-            edges.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Self.margin).withPriority(.defaultHigh),
-            edges.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.margin).withPriority(.defaultHigh),
-            edges.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: Self.margin).withPriority(.breakable),
-            edges.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -Self.margin).withPriority(.breakable),
-            underButtonsTop,
+            underButtons.topAnchor.constraint(equalTo: topAnchor).withPriority(.defaultLow),
+            underButtons.topAnchor.constraint(greaterThanOrEqualTo: edges.topAnchor, constant: Self.topButtons + Self.gap),
+            underButtons.topAnchor.constraint(greaterThanOrEqualTo: topAnchor, constant: Self.topButtonsEnd + Self.gap),
             underButtons.leadingAnchor.constraint(equalTo: edges.leadingAnchor),
             underButtons.trailingAnchor.constraint(equalTo: edges.trailingAnchor),
             underButtons.bottomAnchor.constraint(equalTo: edges.bottomAnchor).withPriority(.breakable),
-        ])
+        ] + leadingMargins + trailingMargins)
         followSafeArea()
     }
 
@@ -112,18 +121,25 @@ final class PlayerRoom: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         let low = isLow(bounds)
-        guard low != isLow else { return }
-        isLow = low
-        placeUnderButtons()
-        placeAgain()
+        if low != isLow {
+            isLow = low
+            placeAgain()
+        }
+        keepMargin()
     }
 
     private func isLow(_ bounds: CGRect) -> Bool {
         bounds.height > 0 && bounds.height < Self.lowHeight
     }
 
-    private func placeUnderButtons() {
-        underButtonsTop.constant = (isLow ? Self.lowTopButtons : Self.topButtons) + Self.gap
+    /// Ends the app's controls where the system's end. An iPhone Duo keeps a strip at the side of its window for the cameras and the status bar, and
+    /// takes none of it from the player, which is what tells its rounder screens here; where the player has unsafe sides of its own they are
+    /// wider than any margin.
+    private func keepMargin() {
+        let sides = window.map { $0.safeAreaInsets.left + $0.safeAreaInsets.right } ?? 0
+        let margin = sides == 0 ? Self.margin : isLow ? Self.lowRoundMargin : Self.roundMargin
+        for constraint in leadingMargins where constraint.constant != margin { constraint.constant = margin }
+        for constraint in trailingMargins where constraint.constant != -margin { constraint.constant = -margin }
     }
 
     private func placeAgain() {
@@ -136,15 +152,17 @@ final class PlayerRoom: UIView {
         }
     }
 
-    /// Takes the player's safe area once the overlay is on screen; before that the two share no view tree.
+    /// Takes the safe area once the overlay is on screen; before that the two share no view tree. Over and under the controls it is the window's: on
+    /// an iPhone Duo the player adds the cameras to its own, at the top or the bottom by the way it is held, and the system's controls stand
+    /// beside them. At the sides it is the player's, which fills the strip the window keeps for the cameras.
     private func followSafeArea() {
         NSLayoutConstraint.deactivate(safeAreaConstraints)
         safeAreaConstraints = []
-        guard window != nil, let player = sequence(first: self as UIView, next: \.superview).first(where: { $0.next is AVPlayerViewController }) else { return }
+        guard let window, let player = sequence(first: self as UIView, next: \.superview).first(where: { $0.next is AVPlayerViewController }) else { return }
         let safe = player.safeAreaLayoutGuide
         safeAreaConstraints = [
-            edges.topAnchor.constraint(equalTo: safe.topAnchor).withPriority(.breakable),
-            edges.bottomAnchor.constraint(equalTo: safe.bottomAnchor).withPriority(.breakable),
+            edges.topAnchor.constraint(greaterThanOrEqualTo: window.safeAreaLayoutGuide.topAnchor).withPriority(.breakable),
+            edges.bottomAnchor.constraint(lessThanOrEqualTo: window.safeAreaLayoutGuide.bottomAnchor).withPriority(.breakable),
             edges.leadingAnchor.constraint(greaterThanOrEqualTo: safe.leadingAnchor).withPriority(.breakable),
             edges.trailingAnchor.constraint(lessThanOrEqualTo: safe.trailingAnchor).withPriority(.breakable),
         ]
