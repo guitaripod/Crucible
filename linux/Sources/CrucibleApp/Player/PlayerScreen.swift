@@ -94,6 +94,8 @@ final class PlayerScreen: View {
     var card: UpNextCard?
     var waiting: UpcomingCard?
     var offerTask: Task<Void, Never>?
+    /// Whether the next episode is being looked up at the credits, which ends in the Up Next card.
+    var isCardComing = false
     var player: VideoPlayer?
     var videoView: VideoView?
     let transport = TransportView()

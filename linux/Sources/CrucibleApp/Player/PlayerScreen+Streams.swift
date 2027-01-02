@@ -173,12 +173,12 @@ extension PlayerScreen {
                          buffering: playerState.isBuffering)
         transport.updateSound(volume: playerState.volume, muted: playerState.isMuted, maximum: player?.maximumVolume ?? 100)
         liveTick(paused: playerState.isPaused)
-        if arriving == nil { updateSkip() }
         afterwordFollows()
         if var resolver = upNext, card == nil, postPlay == nil, resolver.creditsReached(at: position) {
             upNext = resolver
             offerNext(.credits)
         }
+        if arriving == nil { updateSkip() }
         controls?.update(playing: !playerState.isPaused, title: transport.title, show: showTitle, artURL: artworkFile, duration: duration,
                          position: position, canGoNext: upNext?.canOfferNext ?? (web != nil && (!WebPlayQueue.shared.entries.isEmpty || watchRoom?.panels.suggestions.isEmpty == false)))
         let reportState = playerState.isPaused ? "paused" : "playing"

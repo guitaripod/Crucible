@@ -592,6 +592,7 @@ extension PlayerScreen {
         if holdsEndForAfterword() { return }
         let ended = PlaybackRequest(item: item, queue: run.queue)
         offerTask?.cancel()
+        isCardComing = false
         offerTask = Task { [weak self] in
             let suggestions = await PostPlay.suggestions(for: ended, api: api)
             guard let self, !Task.isCancelled, !self.closed else { return }

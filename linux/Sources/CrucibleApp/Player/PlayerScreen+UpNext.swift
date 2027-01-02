@@ -14,9 +14,11 @@ extension PlayerScreen {
             return
         }
         offerTask?.cancel()
+        isCardComing = reason == .credits
         offerTask = Task { [weak self] in
             let answer = await Result { try await resolver.loadOffer(api: api, reason: reason) }
             guard let self, !Task.isCancelled, !self.closed else { return }
+            self.isCardComing = false
             if case .success(let found) = answer { self.nextKnown = found.map(NextKnown.offer) ?? .nothingNext }
             guard case .success(let found) = answer, let offer = found else {
                 if reason == .playbackEnded { self.endOfPlayback() }
@@ -50,6 +52,7 @@ extension PlayerScreen {
         setNeedsLayout()
         next.appearNow()
         window?.focus.focus(next, animated: false)
+        updateSkip()
         showChrome(autoHide: true)
     }
 
@@ -164,7 +167,8 @@ extension PlayerScreen {
 
     /// Shows Skip Intro, Skip Credits and the like inside a segment, or skips it at once when this title's rules or
     /// Settings say so (once per segment, so seeking back into it plays it), then offers Undo Skip for a few seconds. The
-    /// credits are only offered to someone rating and reading over them.
+    /// credits are only offered to someone rating and reading over them, and not while the Up Next card is on its way: it
+    /// would push the button off the moment it came.
     func updateSkip() {
         if let undo {
             if ContinuousClock.now < undo.until { return }
@@ -180,6 +184,7 @@ extension PlayerScreen {
                 seek(to: segment.endSecs)
                 offerUndo(returningTo: now)
             case .skip, .offer:
+                guard !isCardComing else { return skip.isHidden = true }
                 showSkip(title: skipTitle(of: segment), symbol: "forward.end.fill")
             }
         } else if !skip.isHidden {
