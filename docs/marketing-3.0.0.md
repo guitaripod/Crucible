@@ -31,8 +31,9 @@ playing is free for good". The number and the day are the founder's to name; unt
 - One real FaceTime call between two people with two devices: simulators have no calls. Since 2027-01-02 the App ID has Group Activities and both App Store profiles carry `com.apple.developer.group-session`.
 - **The widget gets its first App Group.** `com.guitaripod.crucible.widgets` has the App Groups capability, and its profile an empty list of them: `group.com.guitaripod.crucible` has to be ticked for it by hand on developer.apple.com (Identifiers, Crucible Widgets, App Groups, Edit), which no API key may do. Then mint "Crucible Widgets App Store 2026" again under the same name and put it into the vault. The iPhone and the Apple TV app have the group.
 - Say "Resume on Crucible" to Siri once on a real iPhone and a real Apple TV, and put the widget on a real Lock Screen: simulators answer through the same door, but nobody speaks to them.
-- Original Files on the real Apple TV: picture mode, the corner picture, captions under the system's controls, sound through the receiver.
-- `docs/privacy-policy.txt` goes to midgarcorp.cc/crucible/privacy the same day, and the landing page shows the three servers.
+- Original Files on the real Apple TV was seen on 2 January 2027 (Dolby Vision, TrueHD, disc and ASS subtitles, the next episode, leaving and coming back). Not seen yet: the television switching its own mode, as his has Match Content off, AirPlay from an iPad, and sound through a receiver.
+- The site is ready and turns by itself: `src/data/landing-next/crucible.json` in Midgar's `web/midgarcorp` holds the page for 3.0 and replaces today's in the first build after the store has it (`LANDING_NEXT=crucible` shows it before). **The day 3.0 goes to App Review, set `submitted` there to true**: the privacy page then says what `docs/privacy-policy.txt` says, which the reviewer reads.
+- App Review signs in to the Jellyfin project's public demo (`https://demo.jellyfin.org/stable`, account `demo`, no password); `ServerSignInTests/testThePublicDemoOfJellyfinOpensAndPlays` says whether it still answers. Run it on the morning of the submission.
 - The day 3.0 is live, `/join*` joins the universal links in `services/crucible-link` (`APP_SITE_ASSOCIATION`) and that site's footer names Plex, Jellyfin and Emby. Not earlier: older versions would open on an invite and do nothing.
 - The privacy label stays as it is: what scene search sends is what What to Watch sends.
 - What master has and no 2.x has shipped by then (the clip editor, Mark for a Clip on the television, the new tabs under the Apple TV player) gets its lines in What's New.
@@ -40,8 +41,14 @@ playing is free for good". The number and the day are the founder's to name; unt
 
 ## Pictures
 
-Home from two servers leads, with both servers' names on it. Then Original Files (a film with its stream info open), the scene search, Watch Together with two devices, the guide
-with the library's channels, and the rest of 2.22.0's set. The mock has a second server and a Matroska film (`/mock/flags?original=1001`), so nothing of his own library is in them.
+`marketing/shots/three.sh` takes every screen from the mock Plex server and a real Jellyfin server with the made-up library (`marketing/mock/jellyfin/README.md`), so nothing of his own
+library is in them; `marketing/store/compose.py` sets them under the captions. Ten stories, the same on iPhone and iPad: all your servers in one Home, files as they are, a scene
+by its words, watching together, the library as channels, the filler, Eye Comfort, What to Watch, downloads, what people say. Languages come from `APP_LANGUAGE`; Russian, Turkish,
+Indonesian and Vietnamese put their captions over the English screens.
+
+- The simulator cannot open a file itself, so the picture of Original Files is played by the server's converter there and its panel is filled in as a device fills it.
+- An iPad simulator has to be on its side first: the UI test `SidewaysDevice` turns it and leaves it there.
+- Two runs at once need a Jellyfin server each, and a run never survives a change of the scripts under it: copy the tree first.
 
 ## Listing
 
