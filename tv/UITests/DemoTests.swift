@@ -300,10 +300,15 @@ final class DemoTests: TVTestCase {
         openTour(app)
         focusTourRow(app, "demo.step.scene")
         TVTest.remote.press(.select)
-        XCTAssertTrue(element(app, "search.offer").waitForExistence(timeout: 20), "the typed scene gets no offer")
+        let find = app.buttons["Find the Scene"]
+        XCTAssertTrue(find.waitForExistence(timeout: 20), "the typed scene gets no offer")
         TVTest.settle(1)
         TVTest.capture("scene-offer", in: self)
-        XCTAssertTrue(reach("search.offer", in: app, pressing: .down), "Down never reached the offer")
+        for _ in 0..<6 where !find.hasFocus {
+            TVTest.remote.press(.down)
+            TVTest.settle(0.6)
+        }
+        XCTAssertTrue(find.hasFocus, "Down never reached the offer, the focus is on \(AppNavigation.focusedIdentifier(app))")
         TVTest.remote.press(.select)
         let episode = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Low Tide'")).firstMatch
         XCTAssertTrue(episode.waitForExistence(timeout: 20), "the scene was not found")

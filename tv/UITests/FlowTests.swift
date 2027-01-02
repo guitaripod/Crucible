@@ -202,7 +202,7 @@ final class FlowTests: TVTestCase {
         capture("02-server")
 
         YouNavigation.openRow(app, "server.addServer")
-        XCTAssertTrue(app.textFields["addServer.address"].waitForExistence(timeout: 15))
+        XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "onboarding.signIn", timeout: 15), "adding a server starts with its kind")
         TVTest.settle(1.0)
         capture("03-add-server")
 

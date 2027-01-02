@@ -561,6 +561,7 @@ final class TVLiveProgramPanel: UIStackView {
         summary.widthAnchor.constraint(lessThanOrEqualToConstant: TVMetrics.gridWidth * 0.75).isActive = true
         heightAnchor.constraint(greaterThanOrEqualToConstant: 190).isActive = true
         isAccessibilityElement = true
+        accessibilityIdentifier = "livetv.focused"
     }
 
     @available(*, unavailable)

@@ -29,7 +29,7 @@ final class LibraryChannelsTests: TVTestCase {
 
     /// The strip over the guide names the channel of the airing in focus.
     private func isOnLibraryChannel(_ app: XCUIApplication) -> Bool {
-        app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Movies, ' OR label CONTAINS ' Movies, '")).firstMatch.exists
+        AppNavigation.element(app, "livetv.focused").label.contains("Movies, ")
     }
 
     func testAChannelPlaysFromWhereItIsAndItsTitleFromTheStart() {
