@@ -133,6 +133,9 @@ enum TVMetrics {
         static let spacing: CGFloat = 6
         static let iconWell: CGFloat = 56
         static let horizontalInset: CGFloat = 28
+        /// Kept over and under the text: what a row of the least height leaves a title with one line under it, so a second line
+        /// makes the row taller instead of reaching the edges of its plate.
+        static let verticalInset: CGFloat = 8
 
         /// How far a focused row grows past each side (`TVFocusLift.rowScale`), whatever its width.
         static let focusGrowth: CGFloat = 20

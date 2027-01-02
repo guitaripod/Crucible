@@ -134,7 +134,12 @@ final class TVRowContentView: UIView, UIContentView {
         row.spacing = Theme.Space.m
         row.insetsLayoutMarginsFromSafeArea = false
         row.isLayoutMarginsRelativeArrangement = true
-        row.layoutMargins = UIEdgeInsets(top: 0, left: TVMetrics.Row.horizontalInset, bottom: 0, right: TVMetrics.Row.horizontalInset)
+        row.layoutMargins = UIEdgeInsets(
+            top: TVMetrics.Row.verticalInset,
+            left: TVMetrics.Row.horizontalInset,
+            bottom: TVMetrics.Row.verticalInset,
+            right: TVMetrics.Row.horizontalInset
+        )
         row.translatesAutoresizingMaskIntoConstraints = false
         plate.addSubview(row)
 
