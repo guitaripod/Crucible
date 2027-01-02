@@ -172,7 +172,8 @@ targets:
           - midgar-07
           - midgar-08
           - midgar-09
-        UILaunchScreen: {}
+        UILaunchScreen:
+          UIColorName: LaunchBackground
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: true
           UISceneConfigurations: {}
