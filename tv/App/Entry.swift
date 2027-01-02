@@ -10,7 +10,10 @@ enum Entry {
     static func main() {
         installStore()
         installDemo()
-        MainActor.assumeIsolated { OriginalFileEngine.install() }
+        MainActor.assumeIsolated {
+            OriginalFileEngine.install()
+            CrucibleShortcuts.install()
+        }
         _ = UIApplicationMain(
             CommandLine.argc,
             CommandLine.unsafeArgv,

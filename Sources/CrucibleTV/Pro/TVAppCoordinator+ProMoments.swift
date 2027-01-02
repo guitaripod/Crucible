@@ -92,7 +92,7 @@ extension TVAppCoordinator {
 
     private func perform(_ action: ProMoment.Action) {
         switch action {
-        case .openStatistics: router.showStatistics()
+        case .openStatistics: router.showStatistics(entry: .yearRecap)
         case .seePro: presentPaywall(PaywallRequest(placement: .moment)) { _ in }
         case .acknowledge: break
         }

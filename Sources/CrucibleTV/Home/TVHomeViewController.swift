@@ -69,6 +69,7 @@ final class TVHomeViewController: TVScreenViewController {
         super.init(layout: layout, collectionView: homeCollectionView)
         source.screen = self
         title = String(localized: "Home")
+        feed.onRows = { if !DemoMode.shared.isActive { OutsideTitles.shared.homeChanged($0) } }
         feed.apply(container: env.hubs)
     }
 

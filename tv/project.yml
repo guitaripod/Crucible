@@ -23,6 +23,8 @@ targets:
     deploymentTarget: "17.4"
     sources:
       - path: App
+      - path: ../Sources/CrucibleIntents
+      - path: ../Sources/CrucibleWidgets/ResumeWatchingIntent.swift
       - path: Resources/Assets.xcassets
         buildPhase: resources
       - path: Resources/PrivacyInfo.xcprivacy
@@ -30,6 +32,8 @@ targets:
       - path: Resources/InfoPlist.xcstrings
         buildPhase: resources
       - path: ../Localization/Localizable.xcstrings
+        buildPhase: resources
+      - path: ../Localization/AppShortcuts.xcstrings
         buildPhase: resources
       - path: ../LICENSE
         buildPhase: resources
@@ -41,6 +45,8 @@ targets:
         product: CrucibleTV
       - package: Crucible
         product: CrucibleCore
+      - package: Crucible
+        product: CrucibleShelf
       - package: Crucible
         product: CrucibleStore
       - package: Crucible

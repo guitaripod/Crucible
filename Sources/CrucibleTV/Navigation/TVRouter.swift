@@ -1,4 +1,5 @@
 import CrucibleCore
+import CrucibleStats
 import MidgarCore
 import UIKit
 
@@ -8,8 +9,7 @@ import UIKit
 @MainActor
 final class TVRouter {
     private weak var tabBar: TVRootTabBarController?
-    private var pending: DeepLink?
-    private var pendingLive: LiveTVLink?
+    private var pending: URL?
     private var resolveTask: Task<Void, Never>?
     #if DEBUG
     private static var launchLinkConsumed = false
@@ -23,13 +23,9 @@ final class TVRouter {
         TVDebugWalk.startIfRequested(on: tabBar)
         queueLaunchLink()
         #endif
-        if let live = pendingLive {
-            pendingLive = nil
-            open(live)
-        }
-        guard let link = pending else { return }
+        guard let url = pending else { return }
         pending = nil
-        handle(link)
+        handle(url)
     }
 
     #if DEBUG
@@ -37,10 +33,9 @@ final class TVRouter {
     /// variable `CRUCIBLE_OPEN_LINK` names a `crucible://` URL that runs once the main UI is up.
     private func queueLaunchLink() {
         guard !Self.launchLinkConsumed, pending == nil,
-              let text = ProcessInfo.processInfo.environment["CRUCIBLE_OPEN_LINK"],
-              let link = URL(string: text).flatMap(DeepLink.init(url:)) else { return }
+              let url = ProcessInfo.processInfo.environment["CRUCIBLE_OPEN_LINK"].flatMap(URL.init(string:)) else { return }
         Self.launchLinkConsumed = true
-        pending = link
+        pending = url
         scheduleLaterLaunchLink()
     }
 
@@ -50,10 +45,10 @@ final class TVRouter {
         guard let text = ProcessInfo.processInfo.environment["CRUCIBLE_OPEN_LINK_LATER"],
               let colon = text.firstIndex(of: ":"),
               let seconds = Double(text[..<colon]),
-              let link = URL(string: String(text[text.index(after: colon)...])).flatMap(DeepLink.init(url:)) else { return }
+              let url = URL(string: String(text[text.index(after: colon)...])) else { return }
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(seconds))
-            self?.handle(link)
+            self?.handle(url)
         }
     }
     #endif
@@ -80,30 +75,28 @@ final class TVRouter {
         resolveTask = nil
         tabBar = nil
         pending = nil
-        pendingLive = nil
     }
 
     /// Routes a `crucible://` URL. Returns false when the URL is not one of ours.
     @discardableResult
     func handle(_ url: URL) -> Bool {
+        let open: @MainActor () -> Void
         if let live = LiveTVLink(url: url) {
-            if tabBar == nil { pendingLive = live } else { open(live) }
-            return true
-        }
-        guard let link = DeepLink(url: url) else {
+            open = { self.open(live) }
+        } else if let link = DeepLink(url: url) {
+            open = { self.open(link) }
+        } else if let ask = OutsideAsk(url: url) {
+            open = { self.carryOut(ask) }
+        } else {
             MidgarLog.notice("Ignored unrecognised URL \(Self.redacted(url))", category: .lifecycle)
             return false
         }
-        handle(link)
+        MidgarLog.notice("Link \(Self.redacted(url)), main UI \(tabBar == nil ? "not ready" : "ready")", category: .lifecycle)
+        if tabBar == nil { pending = url } else { open() }
         return true
     }
 
-    func handle(_ link: DeepLink) {
-        MidgarLog.notice("Deep link \(Self.describe(link)), main UI \(tabBar == nil ? "not ready" : "ready")", category: .lifecycle)
-        guard tabBar != nil else {
-            pending = link
-            return
-        }
+    private func open(_ link: DeepLink) {
         switch link {
         case .item(let ratingKey, let mediaType?):
             open(ratingKey: ratingKey, mediaType: mediaType)
@@ -117,21 +110,58 @@ final class TVRouter {
             }
         case .play(let ratingKey):
             if TVPlayerCoordinator.active?.goesOn(to: ratingKey) == true { return }
-            resolve(ratingKey: ratingKey) { router, item in
-                guard DeepLink.isPlayableType(item.mediaType) else {
-                    MidgarLog.error("Deep link item \(item.id) is a \(item.mediaType), which cannot be played", category: .lifecycle)
-                    return
-                }
-                router.play(TVPlaybackRequest(item: item))
-            }
+            play { try await $0.requestContainer(.metadata(ratingKey: ratingKey)).Metadata?.first }
         }
+    }
+
+    /// Does what somebody asked of Siri or a shortcut.
+    private func carryOut(_ ask: OutsideAsk) {
+        switch ask {
+        case .resume: play(finding: { try await OutsideLibrary(api: $0).goOn() }, otherwise: { $0.showHome() })
+        case .play(let name): play(finding: { try await OutsideLibrary(api: $0).title(named: name) }, otherwise: { $0.search(for: name) })
+        case .search(let words?): search(for: words)
+        case .search(nil): show(.search)
+        case .scene(let words): search(for: words, isDescription: true)
+        case .page(let page): open(page)
+        case .pro: break
+        }
+    }
+
+    private func open(_ page: OutsidePage) {
+        switch page {
+        case .home, .downloads: showHome()
+        case .library: show(.library)
+        case .guide: show(.liveTV)
+        case .statistics: showStatistics()
+        case .search: show(.search)
+        }
+    }
+
+    /// Plays what `finding` finds: a film or an episode itself, a show from the episode its own Play button offers. When there is
+    /// nothing to play, `otherwise` says what the screen shows instead.
+    private func play(finding: @escaping @Sendable (APIClient) async throws -> PlexMetadata?, otherwise: (@MainActor (TVRouter) -> Void)? = nil) {
+        guard let api = tabBar?.environment.api else { return }
+        resolveTask?.cancel()
+        resolveTask = Task { [weak self] in
+            let item = try? await finding(api)
+            let start = if let item { await StartEpisode.start(of: item, api: api) } else { nil as (item: PlexMetadata, position: Double?)? }
+            guard !Task.isCancelled, let self else { return }
+            if let start { return play(TVPlaybackRequest(item: start.item, resumeSeconds: start.position)) }
+            MidgarLog.error("A title asked for from outside cannot be played", category: .playback)
+            otherwise?(self)
+        }
+    }
+
+    private func showHome() {
+        guard let tabBar else { return }
+        dismissPresented(over: tabBar) { tabBar.showHome().popToRootViewController(animated: false) }
     }
 
     /// Shows the detail screen for an item from anywhere: closes whatever is presented (the
     /// player, a modal), selects Home, unwinds it to its root and pushes the detail on top.
     func open(ratingKey: String, mediaType: String) {
         guard let tabBar else {
-            pending = .item(ratingKey: ratingKey, mediaType: mediaType)
+            pending = DeepLink.item(ratingKey: ratingKey, mediaType: mediaType).url
             return
         }
         dismissPresented(over: tabBar) {
@@ -150,31 +180,32 @@ final class TVRouter {
         }
     }
 
-    /// Closes whatever is presented and searches for `words` in the Search tab, as if they had been typed there.
-    func search(for words: String) {
+    /// Closes whatever is presented and searches for `words` in the Search tab, as if they had been typed there, or has a
+    /// description worked out.
+    func search(for words: String, isDescription: Bool = false) {
         guard let tabBar else { return }
         dismissPresented(over: tabBar) {
             guard let navigation = tabBar.select(.search) else { return }
             navigation.popToRootViewController(animated: false)
             let field = (navigation.topViewController as? UISearchContainerViewController)?.searchController
-            (field?.searchResultsUpdater as? TVSearchResultsViewController)?.search(for: words)
+            (field?.searchResultsUpdater as? TVSearchResultsViewController)?.search(for: words, isDescription: isDescription)
         }
     }
 
     /// Closes whatever is presented and opens Statistics in the You tab.
-    func showStatistics() {
+    func showStatistics(entry: StatsEntryPoint = .statistics) {
         guard let tabBar else { return }
         dismissPresented(over: tabBar) {
             guard let navigation = tabBar.select(.you) else { return }
             navigation.popToRootViewController(animated: false)
-            navigation.pushViewController(TVScreens.statistics(tabBar.environment, entry: .yearRecap), animated: true)
+            navigation.pushViewController(TVScreens.statistics(tabBar.environment, entry: entry), animated: true)
         }
     }
 
     /// Starts playback from anywhere, replacing whatever is presented.
     func play(_ request: TVPlaybackRequest) {
         guard let tabBar else {
-            pending = .play(ratingKey: request.ratingKey)
+            pending = DeepLink.play(ratingKey: request.ratingKey).url
             return
         }
         dismissPresented(over: tabBar) {
@@ -207,13 +238,6 @@ final class TVRouter {
     /// An outside URL reduced to scheme and host: its path and query are not ours to keep in a log.
     private static func redacted(_ url: URL) -> String {
         "\(url.scheme ?? "?")://\(url.host ?? "")"
-    }
-
-    private static func describe(_ link: DeepLink) -> String {
-        switch link {
-        case .item(_, let mediaType): return "item(\(mediaType ?? "any type"))"
-        case .play: return "play"
-        }
     }
 
     private func dismissPresented(over tabBar: TVRootTabBarController, then action: @escaping @MainActor () -> Void) {

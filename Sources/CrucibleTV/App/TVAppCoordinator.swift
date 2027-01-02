@@ -1,5 +1,6 @@
 import CrucibleCore
 import CrucibleDesign
+import CrucibleShelf
 import CrucibleStats
 import MidgarCore
 import UIKit
@@ -33,7 +34,19 @@ final class TVAppCoordinator: TVSessionActions {
         }
         #endif
         open(urls: urls)
+        takeAsks()
         reconnect()
+    }
+
+    /// What somebody asks of Siri or a shortcut goes the way of every other link, and so waits for the main UI too.
+    private func takeAsks() {
+        let desk = OutsideDesk.shared
+        desk.onOpen = { [weak self] url in
+            guard let self else { return false }
+            open(urls: [url])
+            return true
+        }
+        if let asked = desk.take() { open(urls: [asked]) }
     }
 
     func open(urls: [URL]) {
@@ -49,6 +62,7 @@ final class TVAppCoordinator: TVSessionActions {
         removePro()
         removeProMoments()
         removeDemo()
+        OutsideDesk.shared.onOpen = nil
         router.deactivate()
         TVTopShelfRefresher.deactivate()
     }
@@ -267,7 +281,7 @@ final class TVAppCoordinator: TVSessionActions {
     /// welcome and the trial note.
     private func mainAppAppeared(_ root: TVRootTabBarController) {
         router.activate(root)
-        PlayerOrders.shared.onStart = { [weak self] in self?.router.handle($0) }
+        PlayerOrders.shared.onStart = { [weak self] in self?.router.handle($0.url) }
         SharePlay.shared.open(api: root.environment.api)
         guard !presentWelcomeIfOwed(over: root) else { return }
         presentDemoIntroIfPending()
