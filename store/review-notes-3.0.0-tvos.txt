@@ -22,7 +22,7 @@ It is theirs, and is reset every day at 06:00 Eastern Time. For Watch Together s
 CRUCIBLE PRO
 Playing, browsing, search, skips, trailers, Trakt, requests and Live TV are free for good. Pro adds Original Files, several servers in one Home, channels from the library, starting a group (joining is free), What to Watch, Previously On, scene search by Crucible's AI, every Trakt comment, full Statistics and Top Shelf. Everybody has all of it for 7 days from the first play. Nothing is charged or renews by itself after the week; it is not a subscription trial.
 The products are the same as before, universal purchase with iPhone and iPad, no free trial on any:
-- com.guitaripod.crucible.pro.lifetime, $39.99, and .lifetime.early, $14.99 for people who had the app before December 2026 (in the sandbox originalAppVersion is always "1.0", so App Review sees this one).
+- com.guitaripod.crucible.pro.lifetime, $39.99, and .lifetime.early, $14.99 for people who downloaded the app before version 2.22 (in the sandbox originalAppVersion is always "1.0", so App Review sees this one).
 - com.guitaripod.crucible.pro.yearly, $14.99 a year; com.guitaripod.crucible.pro.monthly, $2.99 a month.
 
 OTHER NOTES
