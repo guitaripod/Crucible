@@ -431,6 +431,23 @@ final class SearchTests: TVTestCase {
         XCTAssertTrue(waitForFocus(of: play), "the focus goes to what was asked for")
     }
 
+    func testASceneFoundAboveResultsTakesTheFocus() {
+        let app = launchSearch(extraEnvironment: ["CRUCIBLE_BRAIN": "ok", "CRUCIBLE_BRAIN_DELAY_MS": "1500"])
+        type("the salt road hair catches fire", in: app)
+        let press = app.buttons["search.offer"]
+        XCTAssertTrue(press.waitForExistence(timeout: 20), "nothing offers to find the scene")
+        TVTest.remote.press(.down)
+        TVTest.settle(0.5)
+        TVTest.remote.press(.down)
+        XCTAssertTrue(waitForFocus(of: press), "Down twice from the keyboard lands on the offer")
+        TVTest.remote.press(.select)
+        XCTAssertTrue(press.waitForNonExistence(timeout: 10), "the press did nothing")
+        XCTAssertTrue(app.staticTexts["It Could Also Be"].waitForExistence(timeout: 20), "the scene never came")
+        TVTest.settle(1)
+        TVTest.capture("01-found-above-results", in: self)
+        XCTAssertTrue(waitForFocus(of: app.buttons["search.top.play"]), "the focus goes to what was asked for")
+    }
+
     func testTheOfferStandsAboveResultsAndSaysWhyItFailed() {
         let app = launchSearch(extraEnvironment: ["CRUCIBLE_BRAIN": "busy"])
         type("the salt road hair catches fire", in: app)
@@ -446,6 +463,7 @@ final class SearchTests: TVTestCase {
         XCTAssertTrue(app.buttons["Try Again"].waitForExistence(timeout: 20), "nothing says it failed")
         TVTest.settle(1)
         TVTest.capture("02-failed", in: self)
+        XCTAssertTrue(waitForFocus(of: app.buttons["Try Again"]), "the focus stays with what was pressed")
     }
 
     private func launchSearch(

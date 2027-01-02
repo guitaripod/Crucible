@@ -23,6 +23,8 @@ final class TVSearchResultsViewController: TVScreenViewController, UISearchResul
     private var topFound: FoundTitle?
     /// Whether the line above the results is the offer to find a scene, which is taller than the one that says it is being looked for.
     private var isOffering = false
+    /// Whether the viewer pressed for the scene to be found and has not moved since: the cursor then goes to what comes of it.
+    private var awaitsScene = false
     private var watchedOverrides: [String: Bool] = [:]
     private var pendingWatched = Set<String>()
     private var serverState: ServerStateFollower?
@@ -132,7 +134,7 @@ final class TVSearchResultsViewController: TVScreenViewController, UISearchResul
                 title: offer.trouble == nil ? SearchCopy.noResultsTitle(query: query) : SearchCopy.offerTitle,
                 message: SearchCopy.offerMessage(offer),
                 symbol: SearchCopy.offerSymbol,
-                action: TVStateView.Action(title: offer.trouble == nil ? SearchCopy.offerAction : SearchCopy.retry) { [weak self] in self?.session.workOutDescription() }
+                action: TVStateView.Action(title: offer.trouble == nil ? SearchCopy.offerAction : SearchCopy.retry) { [weak self] in self?.askForScene() }
             ))
         case .missing(let query, let title):
             cancelTourSearch()
@@ -243,8 +245,25 @@ final class TVSearchResultsViewController: TVScreenViewController, UISearchResul
         }
         dataSource.applyReconfiguringExisting(snapshot)
         collectionView.collectionViewLayout.invalidateLayout()
-        showContent()
+        showContent(landingOn: awaitsScene ? Self.outcome(in: parts) : nil)
+        if !parts.isLooking { awaitsScene = false }
         scheduleTourSearch()
+    }
+
+    private func askForScene() {
+        awaitsScene = true
+        session.workOutDescription()
+    }
+
+    /// The title the description turned out to mean, or the offer that says why it found none.
+    private static func outcome(in parts: SearchResults.Parts) -> TVSearchItem? {
+        if parts.isLooking { return nil }
+        return parts.topFound == nil ? parts.offer.map { .offer($0) } : parts.top.map { .top($0) }
+    }
+
+    override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
+        super.didUpdateFocus(in: context, with: coordinator)
+        if !context.focusHeading.isEmpty { awaitsScene = false }
     }
 
     /// Ticks the demo tour's Search step once results have stayed on screen without another keystroke, or when the screen is
@@ -366,7 +385,7 @@ final class TVSearchResultsViewController: TVScreenViewController, UISearchResul
         }
 
         let offers = TVHostCell.registration { [weak self] (offer: SceneOffer) -> UIView in
-            TVSceneOfferView(offer: offer) { self?.session.workOutDescription() }
+            TVSceneOfferView(offer: offer) { self?.askForScene() }
         }
 
         dataSource = DataSource(collectionView: collectionView) { [weak self] collectionView, indexPath, item in

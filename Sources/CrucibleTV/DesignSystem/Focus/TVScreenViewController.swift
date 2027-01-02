@@ -141,14 +141,16 @@ class TVScreenViewController: UIViewController, UICollectionViewDelegate {
     }
 
     /// Shows the collection again. If focus was on the state view's button or anchor, or a reload took the item it was on, it
-    /// moves to the collection's preferred item.
-    final func showContent() {
+    /// moves to `item` when there is one, else to the collection's preferred item.
+    final func showContent(landingOn item: AnyHashable? = nil) {
         let hadFocus = ownsFocus || hasLostFocus
+        if hadFocus, let item { landFocus(on: item) }
         swapContent(animated: isShowingState) {
             self.stateView.isHidden = true
             self.collectionView.isHidden = false
         }
         if hadFocus { requestFocusUpdate() }
+        if item != nil { endLanding() }
     }
 
     /// Applies a swap between the content and a state as a cross-dissolve while the screen is on display, the way tvOS
