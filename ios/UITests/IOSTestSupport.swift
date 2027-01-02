@@ -58,11 +58,14 @@ enum IOSTest {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
+    /// How far up from the screen's bottom the tab bar and its floating Search button reach; a press there lands on them.
+    private static let barHeight: CGFloat = 130
+
     /// Swipes the screen in front until `element` can be touched, for a row further along than a screen shows at first; returns whether it got there.
     /// A list keeps no row it does not show, so one that was scrolled past is looked for `upward`.
     static func reach(_ element: XCUIElement, in app: XCUIApplication, upward: Bool = false, limit: Int = 10) -> Bool {
         _ = element.waitForExistence(timeout: 5)
-        for _ in 0..<limit where !(element.exists && element.isHittable) {
+        for _ in 0..<limit where !(element.exists && element.isHittable && element.frame.midY < app.frame.maxY - barHeight) {
             if upward { app.swipeDown(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
             settle(0.6)
         }
