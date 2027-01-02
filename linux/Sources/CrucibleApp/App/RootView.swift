@@ -422,6 +422,12 @@ final class RootView: View, WindowRestoration.Restorable {
         select(tab.id)
     }
 
+    /// Opens Search with `words` in its field, as if they had been typed there.
+    func search(for words: String) {
+        select("search")
+        (stacks["search"]?.top as? SearchScreen)?.search(for: words)
+    }
+
     private func navigationChanged() {
         tabBar.setHidden(false, animated: true)
         updateSidebar()

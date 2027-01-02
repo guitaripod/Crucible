@@ -49,11 +49,18 @@ package enum SearchCopy {
         }
     }
 
+    /// The scene the demo's tour types into Search, and what in the demo library's episode answers it.
+    package static let demoScene = String(localized: "the tide goes out and a sunken ship appears", comment: "A scene somebody remembers, typed into Search by the demo's tour, in the words a person would type")
+    package static let demoSceneReason = String(localized: "The tide drops lower than it has in a century and uncovers the hull nobody believed in.", comment: "Why an episode of the demo's fictional show is the scene somebody remembers")
+
     private static var offerSends: String {
+        guard HostedBrain.takesAnyRequest else {
+            return String(localized: "The demo finds this scene with an answer prepared ahead, and nothing leaves this device. In your own library you can describe any scene.", comment: "Search in the demo: what finding a described scene sends")
+        }
         #if os(Linux)
-        String(localized: "Your own model can work out which film or episode you mean. Only your words go to it and, for a show, the names and descriptions of its episodes.", comment: "Search on Linux: what finding a described scene sends to the model the person set up")
+        return String(localized: "Your own model can work out which film or episode you mean. Only your words go to it and, for a show, the names and descriptions of its episodes.", comment: "Search on Linux: what finding a described scene sends to the model the person set up")
         #else
-        String(localized: "Crucible's AI can work out which film or episode you mean. Only your words go to it and, for a show, the names and descriptions of its episodes.", comment: "Search: what finding a described scene sends to Crucible's AI")
+        return String(localized: "Crucible's AI can work out which film or episode you mean. Only your words go to it and, for a show, the names and descriptions of its episodes.", comment: "Search: what finding a described scene sends to Crucible's AI")
         #endif
     }
 

@@ -63,6 +63,7 @@ final class DemoCoordinator {
         case .browse: tabBar.open(.library)
         case .sidebar: openSidebar(in: tabBar)
         case .search: searchForSample(in: tabBar)
+        case .scene: (tabBar.open(.search)?.topViewController as? SearchViewController)?.run(sample: SearchCopy.demoScene)
         case .fightCard: openFightNight(in: tabBar)
         case .whatToWatch: openWhatToWatch(in: tabBar)
         case .statistics: openStatistics(in: tabBar, showingPoster: false)

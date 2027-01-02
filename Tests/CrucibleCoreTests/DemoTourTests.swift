@@ -13,12 +13,13 @@ struct DemoTourTests {
         #expect(!DemoTourStep.listed(isTV: true).contains(.download))
         #expect(!DemoTourStep.listed(isTV: true).contains(.poster))
         #expect(DemoTourStep.listed(isTV: true) == [.play, .browse, .search, .fightCard, .statistics])
-        #expect(DemoTourStep.listed(isTV: true, includingHosted: true) == [.play, .browse, .search, .fightCard, .whatToWatch, .statistics])
+        #expect(DemoTourStep.listed(isTV: true, includingHosted: true) == [.play, .browse, .search, .scene, .fightCard, .whatToWatch, .statistics])
         #expect(!DemoTourStep.listed(isTV: false).contains(.sidebar))
         #expect(DemoTourStep.listed(isTV: false, hasSidebar: true).contains(.sidebar))
         #expect(!DemoTourStep.listed(isTV: true, hasSidebar: true).contains(.sidebar))
         #expect(DemoTourStep.listed(isTV: false, includingHosted: true).contains(.whatToWatch))
         #expect(!DemoTourStep.listed(isTV: false, includingHosted: false).contains(.whatToWatch))
+        #expect(!DemoTourStep.listed(isTV: false, includingHosted: false).contains(.scene))
     }
 
     @Test func stepsOnlyCountInsideTheDemo() {

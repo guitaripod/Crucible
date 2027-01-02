@@ -77,16 +77,20 @@ package struct SearchFinder: Sendable {
     /// Whether the viewer asks for each answer, because their words leave the device for it or it counts against something.
     package let waitsToBeAsked: Bool
     package let isAvailable: @Sendable () async -> Bool
+    /// Whether it has an answer for these words, which only the demo's prepared ones may lack.
+    package let answers: @Sendable (_ query: String) -> Bool
     /// `progress` hears the name of the show whose episodes are being looked through.
     package let find: @Sendable (_ query: String, _ library: SearchLoader, _ progress: @escaping @Sendable (String) -> Void) async throws -> SearchFound
 
     package init(
         waitsToBeAsked: Bool = false,
         isAvailable: @escaping @Sendable () async -> Bool,
+        answers: @escaping @Sendable (_ query: String) -> Bool = { _ in true },
         find: @escaping @Sendable (_ query: String, _ library: SearchLoader, _ progress: @escaping @Sendable (String) -> Void) async throws -> SearchFound
     ) {
         self.waitsToBeAsked = waitsToBeAsked
         self.isAvailable = isAvailable
+        self.answers = answers
         self.find = find
     }
 
@@ -110,10 +114,11 @@ package struct SearchFinder: Sendable {
         }
     )
 
-    /// Crucible's AI, or the viewer's own model on Linux. The demo has no answers of this kind.
+    /// Crucible's AI, or the viewer's own model on Linux. The demo answers the scene its tour types and no other.
     package static let model = SearchFinder(
         waitsToBeAsked: true,
-        isAvailable: { HostedBrain.isAvailable && HostedBrain.takesAnyRequest },
+        isAvailable: { HostedBrain.isAvailable },
+        answers: { HostedBrain.takesAnyRequest || HostedBrain.canAnswer(alias: SceneSearch.nameAlias, input: SceneSearch.nameInput($0)) },
         find: { query, library, progress in try await SceneFinder().find(query, in: library, progress: progress) }
     )
 }

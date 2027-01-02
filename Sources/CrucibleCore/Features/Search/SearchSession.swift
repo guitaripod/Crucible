@@ -259,7 +259,7 @@ package final class SearchSession {
 
     /// What the viewer is offered when a query may be a scene and only asking has it worked out.
     private var offer: SceneOffer? {
-        guard let finder, finder.waitsToBeAsked, isOpen, findingQuery != resultsQuery else { return nil }
+        guard let finder, finder.waitsToBeAsked, isOpen, findingQuery != resultsQuery, finder.answers(resultsQuery ?? "") else { return nil }
         return SceneOffer(access: pro.tasteAccess(to: .sceneSearch), trouble: trouble)
     }
 
@@ -339,7 +339,10 @@ package final class SearchSession {
             results?.found = found
             let known = results?.elsewhere ?? []
             results?.elsewhere = Self.merged(requestable, known)
-            if finder.waitsToBeAsked, let found, !found.titles.isEmpty || !found.missing.isEmpty { pro.noteTasteGiven(.sceneSearch) }
+            if finder.waitsToBeAsked, let found, !found.titles.isEmpty || !found.missing.isEmpty {
+                pro.noteTasteGiven(.sceneSearch)
+                DemoTour.shared.record(.scene)
+            }
             renderResults()
         }
     }

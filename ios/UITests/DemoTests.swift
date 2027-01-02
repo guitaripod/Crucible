@@ -244,6 +244,27 @@ final class DemoTests: XCTestCase {
         element(app, "demo.step.\(step)").label.hasSuffix("Done.")
     }
 
+    /// The scene step types a description, and one press finds the episode it is from with the reason, with nothing sent anywhere.
+    func testTheSceneStepFindsTheEpisodeTheWordsDescribe() {
+        let app = enterDemo()
+        openTour(app)
+        let step = element(app, "demo.step.scene")
+        XCTAssertTrue(IOSTest.reach(step, in: app), "the tour has no step for a scene")
+        step.tap()
+        let find = app.buttons["Find the Scene"]
+        XCTAssertTrue(find.waitForExistence(timeout: 20), "the typed scene gets no offer")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'nothing leaves this device'")).firstMatch.exists, "the offer does not say that nothing is sent")
+        IOSTest.settle(1)
+        IOSTest.capture("scene-offer", in: self)
+        find.tap()
+        let episode = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Low Tide'")).firstMatch
+        XCTAssertTrue(episode.waitForExistence(timeout: 20), "the scene was not found")
+        IOSTest.settle(1)
+        IOSTest.capture("scene-found", in: self)
+        openTour(app)
+        XCTAssertTrue(isDone(app, "scene"), "finding the scene did not tick its step")
+    }
+
     func testTheTourShowsTheFightNightsCardAndItsTaleOfTheTape() {
         let app = enterDemo()
         openTour(app)

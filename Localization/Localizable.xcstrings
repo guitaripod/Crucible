@@ -352537,6 +352537,291 @@
           }
         }
       }
+    },
+    "the tide goes out and a sunken ship appears" : {
+      "comment" : "A scene somebody remembers, typed into Search by the demo's tour, in the words a person would type",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tidevandet trækker sig tilbage og et sunket skib dukker op"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "das wasser geht zurück und ein gesunkenes schiff taucht auf"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "baja la marea y aparece un barco hundido"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vesi laskee ja uponnut laiva tulee näkyviin"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la mer se retire et un navire englouti apparaît"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "það fjarar út og sokkið skip kemur í ljós"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la marea si ritira e appare una nave affondata"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "潮が引いて沈没船が現れる"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "바닷물이 빠지자 가라앉은 배가 나타난다"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tidevannet trekker seg tilbake og et sunket skip dukker opp"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "morze się cofa i pojawia się zatopiony statek"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "a maré baixa e um navio afundado aparece"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vattnet drar sig undan och ett sjunket skepp dyker upp"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "潮水退去露出一艘沉船"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "潮水退去露出一艘沉船"
+          }
+        }
+      }
+    },
+    "The tide drops lower than it has in a century and uncovers the hull nobody believed in." : {
+      "comment" : "Why an episode of the demo's fictional show is the scene somebody remembers",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vandet falder lavere, end det har gjort i hundrede år, og afdækker det skrog, ingen troede på."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Wasser fällt so tief wie seit hundert Jahren nicht und legt den Rumpf frei, an den niemand glaubte."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La marea baja más que en un siglo y deja al descubierto el casco en el que nadie creía."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vesi laskee alemmas kuin sataan vuoteen ja paljastaa rungon, jonka olemassaoloon kukaan ei uskonut."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La mer descend plus bas qu’elle ne l’a fait depuis un siècle et découvre la coque à laquelle personne ne croyait."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sjórinn lækkar meira en hann hefur gert í heila öld og afhjúpar skrokkinn sem enginn trúði á."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La marea scende come non accadeva da un secolo e scopre lo scafo in cui nessuno credeva."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "潮が100年ぶりの低さまで引き、誰も信じていなかった船体が姿を現します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "바닷물이 100년 만에 가장 낮게 빠지면서 아무도 믿지 않았던 선체가 드러납니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vannet synker lavere enn det har gjort på hundre år, og avdekker skroget ingen trodde på."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Woda opada najniżej od stu lat i odsłania kadłub, w który nikt nie wierzył."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A maré baixa mais do que em um século e revela o casco em que ninguém acreditava."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vattnet sjunker lägre än på hundra år och blottar skrovet som ingen trodde på."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "潮水退到百年来的最低点，露出了那艘没人相信存在的船体。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "潮水退到百年來的最低點，露出了那艘沒人相信存在的船體。"
+          }
+        }
+      }
+    },
+    "The demo finds this scene with an answer prepared ahead, and nothing leaves this device. In your own library you can describe any scene." : {
+      "comment" : "Search in the demo: what finding a described scene sends",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demoen finder denne scene med et svar, der er forberedt på forhånd, og intet forlader denne enhed. I dit eget bibliotek kan du beskrive en hvilken som helst scene."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Demo findet diese Szene mit einer vorab erstellten Antwort, und nichts verlässt dieses Gerät. In deiner eigenen Mediathek kannst du jede beliebige Szene beschreiben."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La demo encuentra esta escena con una respuesta preparada de antemano, y nada sale de este dispositivo. En tu propia biblioteca puedes describir cualquier escena."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demo löytää tämän kohtauksen valmiiksi laaditulla vastauksella, eikä mitään lähde tältä laitteelta. Omasta kirjastostasi voit kuvailla minkä tahansa kohtauksen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La démo trouve cette scène grâce à une réponse préparée à l’avance, et rien ne quitte cet appareil. Dans votre propre bibliothèque, vous pouvez décrire n’importe quelle scène."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kynningin finnur þetta atriði með fyrirfram útbúnu svari og ekkert fer úr þessu tæki. Í þínu eigin safni geturðu lýst hvaða atriði sem er."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La demo trova questa scena con una risposta preparata in anticipo, e nulla lascia questo dispositivo. Nella tua libreria puoi descrivere qualsiasi scena."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デモでは、あらかじめ用意した答えでこのシーンを見つけます。データがこの端末の外に送られることはありません。ご自身のライブラリでは、どんなシーンでも言葉で探せます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "데모에서는 미리 준비해 둔 답으로 이 장면을 찾으며, 이 기기 밖으로는 아무것도 전송되지 않습니다. 나만의 보관함에서는 어떤 장면이든 설명해서 찾을 수 있습니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demoen finner denne scenen med et svar som er laget på forhånd, og ingenting forlater denne enheten. I ditt eget bibliotek kan du beskrive hvilken som helst scene."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wersja demonstracyjna znajduje tę scenę dzięki wcześniej przygotowanej odpowiedzi, a nic nie opuszcza tego urządzenia. We własnej bibliotece możesz opisać dowolną scenę."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A demonstração encontra esta cena com uma resposta preparada com antecedência, e nada sai deste dispositivo. Na sua própria biblioteca, você pode descrever qualquer cena."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demon hittar den här scenen med ett svar som förberetts i förväg, och inget lämnar den här enheten. I ditt eget bibliotek kan du beskriva vilken scen som helst."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "演示用预先准备好的答案找到这个场景，不会有任何数据离开此设备。在你自己的资料库中，你可以描述任何场景。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "示範以預先準備好的答案找到這個場景，不會有任何資料離開這台裝置。在您自己的媒體庫中，您可以描述任何場景。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

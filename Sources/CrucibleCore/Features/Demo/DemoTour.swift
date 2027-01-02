@@ -6,6 +6,7 @@ package enum DemoTourStep: String, CaseIterable, Sendable {
     case browse
     case sidebar
     case search
+    case scene
     case fightCard
     case whatToWatch
     case statistics
@@ -18,6 +19,7 @@ package enum DemoTourStep: String, CaseIterable, Sendable {
         case .browse: return String(localized: "Browse a library")
         case .sidebar: return String(localized: "Open the sidebar", comment: "Demo tour step: open the iPhone's sidebar")
         case .search: return String(localized: "Search the library")
+        case .scene: return ProFeature.sceneSearch.title
         case .fightCard: return String(localized: "See a fight card", comment: "Demo tour step: open the fight night and look at its fight card")
         case .whatToWatch: return WatchCopy.title
         case .statistics: return String(localized: "Open Statistics")
@@ -32,6 +34,7 @@ package enum DemoTourStep: String, CaseIterable, Sendable {
         case .browse: return String(localized: "Filter by genre and watch state, sort, and jump with the A–Z index.")
         case .sidebar: return String(localized: "Swipe in from the left edge on any tab: every library, your shortcuts and Crucible Server.", comment: "Demo tour step detail for opening the iPhone's sidebar")
         case .search: return String(localized: "Results group by type, with a top result.")
+        case .scene: return ProFeature.sceneSearch.summary
         case .fightCard: return String(localized: "Fight night with every bout and its tale of the tape, from the free Crucible Server.", comment: "Demo tour step detail for the fight night's fight card")
         case .whatToWatch: return ProFeature.whatToWatch.summary
         case .statistics: return String(localized: "Your viewing, drawn from your watch history.")
@@ -46,6 +49,7 @@ package enum DemoTourStep: String, CaseIterable, Sendable {
         case .browse: return "square.grid.2x2"
         case .sidebar: return "sidebar.left"
         case .search: return "magnifyingglass"
+        case .scene: return ProFeature.sceneSearch.symbol
         case .fightCard: return "figure.boxing"
         case .whatToWatch: return ProFeature.whatToWatch.symbol
         case .statistics: return "chart.bar.xaxis"
@@ -55,15 +59,15 @@ package enum DemoTourStep: String, CaseIterable, Sendable {
     }
 
     /// The steps that exist on the current platform: downloads and the poster are iPhone and iPad features (Linux has
-    /// neither, as the Apple TV has neither), the sidebar that slides over the tabs is the iPhone's, and What to Watch is
-    /// there where the demo has its prepared answers.
+    /// neither, as the Apple TV has neither), the sidebar that slides over the tabs is the iPhone's, and What to Watch and
+    /// the search for a scene are there where the demo has its prepared answers.
     package static func listed(isTV: Bool = AppPlatform.isTV || AppPlatform.isLinux, includingHosted: Bool = HostedBrain.isAvailable,
                                hasSidebar: Bool = false) -> [DemoTourStep] {
         allCases.filter { step in
             switch step {
             case .download, .poster: return !isTV
             case .sidebar: return hasSidebar && !isTV
-            case .whatToWatch: return includingHosted
+            case .whatToWatch, .scene: return includingHosted
             case .play, .browse, .search, .fightCard, .statistics: return true
             }
         }

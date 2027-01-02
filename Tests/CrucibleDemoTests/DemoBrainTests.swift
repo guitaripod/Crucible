@@ -49,6 +49,23 @@ struct DemoBrainTests {
         }
     }
 
+    /// The scene the tour types names no title, so Search leaves it open, and the prepared answer leads to the episode it is in.
+    @Test func theToursSceneLeadsToItsEpisode() async throws {
+        let brain = DemoBrain(answers: try #require(DemoAnswers.bundled()))
+        try await withDemo { demo in
+            let library = SearchLoader(fetch: { try await demo.api.requestContainer($0) })
+            #expect(try await library.search(query: SearchCopy.demoScene).leavesUnanswered(SearchCopy.demoScene))
+            let finder = SceneFinder { alias, input async throws(HostedBrainError) in try await brain.ask(alias: alias, input: input, language: "English") }
+            let found = try await finder.find(SearchCopy.demoScene, in: library)
+            #expect(found.titles.map(\.item.title) == [DemoScene.episode])
+            #expect(found.titles.first?.item.grandparentTitle == DemoScene.show)
+            #expect(found.titles.first?.reason == SearchCopy.demoSceneReason)
+            #expect(found.titles.first?.isLikely == true)
+            #expect(found.missing.isEmpty)
+        }
+        #expect(!brain.answers(alias: SceneSearch.nameAlias, input: SceneSearch.nameInput("a man plays chess with death"), language: "English"))
+    }
+
     @Test func aRequestOfThePersonsOwnHasNoPreparedAnswer() throws {
         let brain = DemoBrain(answers: try #require(DemoAnswers.bundled()))
         #expect(!brain.answers(alias: WatchPicker.planAlias, input: WatchPicker.planInput("a silent western", year: 2026), language: "English"))

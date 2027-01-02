@@ -105,6 +105,8 @@ final class DemoTourScreen: SettingsScaffold {
             rootView?.selectFirstLibrary()
         case .search:
             rootView?.select("search")
+        case .scene:
+            rootView?.search(for: SearchCopy.demoScene)
         case .statistics:
             navigation?.push(StatisticsScreen(api: payload.api))
         case .play:

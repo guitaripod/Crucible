@@ -89,7 +89,7 @@ final class DemoTests: TVTestCase {
         TVTest.settle()
     }
 
-    private static let tourOrder = ["demo.step.play", "demo.step.browse", "demo.step.search", "demo.step.fightCard", "demo.step.whatToWatch", "demo.step.statistics", "demo.connect", "demo.pro", "demo.leave"]
+    private static let tourOrder = ["demo.step.play", "demo.step.browse", "demo.step.search", "demo.step.scene", "demo.step.fightCard", "demo.step.whatToWatch", "demo.step.statistics", "demo.connect", "demo.pro", "demo.leave"]
 
     /// Walks Up or Down the tour list to `identifier`, from wherever focus came back to.
     private func focusTourRow(_ app: XCUIApplication, _ identifier: String) {
@@ -292,6 +292,26 @@ final class DemoTests: TVTestCase {
         TVTest.remote.press(.menu)
         XCTAssertTrue(element(app, "demo.step.fightCard").waitForExistence(timeout: 15), "Menu never came back to the tour")
         waitForDone(app, "fightCard")
+    }
+
+    /// The scene step types a description, and one press finds the episode it is from, with nothing sent anywhere.
+    func testTheSceneStepFindsTheEpisodeTheWordsDescribe() {
+        let app = launchIntoHome()
+        openTour(app)
+        focusTourRow(app, "demo.step.scene")
+        TVTest.remote.press(.select)
+        XCTAssertTrue(element(app, "search.offer").waitForExistence(timeout: 20), "the typed scene gets no offer")
+        TVTest.settle(1)
+        TVTest.capture("scene-offer", in: self)
+        XCTAssertTrue(reach("search.offer", in: app, pressing: .down), "Down never reached the offer")
+        TVTest.remote.press(.select)
+        let episode = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Low Tide'")).firstMatch
+        XCTAssertTrue(episode.waitForExistence(timeout: 20), "the scene was not found")
+        TVTest.settle(1.5)
+        TVTest.capture("scene-found", in: self)
+        AppNavigation.selectTab("You", in: app)
+        XCTAssertTrue(element(app, "demo.step.scene").waitForExistence(timeout: 15), "the You tab did not keep the tour")
+        waitForDone(app, "scene")
     }
 
     func testSearchResultsTickTheSearchStep() {

@@ -99,6 +99,8 @@ final class TVDemoTourViewController: TVSettingsScaffold {
             env.router.show(.library)
         case .search:
             env.router.show(.search)
+        case .scene:
+            env.router.search(for: SearchCopy.demoScene)
         case .statistics:
             TVNavigation.push(TVScreens.statistics(env), from: self)
         case .whatToWatch:

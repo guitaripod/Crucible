@@ -1,8 +1,8 @@
 import CrucibleCore
 import Foundation
 
-/// The answers the demo gives where Crucible's hosted model would: picks for What to Watch's example requests and a
-/// recap of the episodes the demo library starts with as watched. They were written once by the hosted model from the
+/// The answers the demo gives where Crucible's hosted model would: picks for What to Watch's example requests, a recap
+/// of the episodes the demo library starts with as watched, and the scene its tour searches for. They were written once by the hosted model from the
 /// demo's own library, in every language of the app, and are bundled with it, so asking in the demo uses no network.
 package struct DemoBrain: HostedBrainProviding {
     private static let bundled = DemoAnswers.bundled()
@@ -32,6 +32,10 @@ package struct DemoBrain: HostedBrainProviding {
     func reply(alias: String, input: String, language: String) -> String? {
         guard let answers else { return nil }
         switch alias {
+        case SceneSearch.nameAlias:
+            return input == SceneSearch.nameInput(SearchCopy.demoScene) ? DemoScene.named : nil
+        case SceneSearch.episodeAlias:
+            return input.hasPrefix(SceneSearch.nameInput(SearchCopy.demoScene) + "\n") ? DemoScene.picked(among: input) : nil
         case WatchPicker.planAlias:
             return example(asked(in: input), in: answers)?.plan
         case WatchPicker.pickAlias:

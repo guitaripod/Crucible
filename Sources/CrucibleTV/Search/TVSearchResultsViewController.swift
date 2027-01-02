@@ -84,6 +84,13 @@ final class TVSearchResultsViewController: TVScreenViewController, UISearchResul
         session.update(query: searchController.searchBar.text, scope: scope)
     }
 
+    /// Searches everything for `words` with nobody typing them.
+    func search(for words: String) {
+        scope = .all
+        searchController?.searchBar.text = words
+        session.update(query: words, scope: scope)
+    }
+
     private var currentText: String? {
         searchController?.searchBar.text
     }

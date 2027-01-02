@@ -172,7 +172,19 @@ struct SceneSearchTests {
         return (session, { session.state })
     }
 
-    private static let query = "jim impersonates dwight bears beets"
+    nonisolated private static let query = "jim impersonates dwight bears beets"
+
+    /// The demo holds one answer: other words are not offered a press that could only fail.
+    @Test func wordsWithoutAPreparedAnswerGetNoOffer() async {
+        let prepared = SearchFinder(waitsToBeAsked: true, isAvailable: { true }, answers: { $0 == Self.query }, find: { _, _, _ in SearchFound() })
+        let session = SearchSession(loader: Self.library([Self.office()], finders: [prepared]), recents: SearchMemoryRecents().store, pro: await access(.free), debounce: .milliseconds(5), pause: .milliseconds(20))
+        session.start()
+        session.update(query: Self.query, scope: .all)
+        await searchWaitUntil { session.state == .offer(query: Self.query, offer: SceneOffer(access: .taste)) }
+        session.update(query: Self.query + " again", scope: .all)
+        await searchWaitUntil { session.state == .empty(query: Self.query + " again", scope: .all) }
+        #expect(session.state == .empty(query: Self.query + " again", scope: .all))
+    }
 
     @Test func nothingIsSentBeforeThePressAndTheTasteIsUsedByTheAnswer() async {
         let model = Model([SceneSearch.nameAlias: .success(Self.names), SceneSearch.episodeAlias: .success(#"{"matches":[{"number":2,"sure":"likely","reason":""}]}"#)])

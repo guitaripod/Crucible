@@ -150,6 +150,17 @@ final class TVRouter {
         }
     }
 
+    /// Closes whatever is presented and searches for `words` in the Search tab, as if they had been typed there.
+    func search(for words: String) {
+        guard let tabBar else { return }
+        dismissPresented(over: tabBar) {
+            guard let navigation = tabBar.select(.search) else { return }
+            navigation.popToRootViewController(animated: false)
+            let field = (navigation.topViewController as? UISearchContainerViewController)?.searchController
+            (field?.searchResultsUpdater as? TVSearchResultsViewController)?.search(for: words)
+        }
+    }
+
     /// Closes whatever is presented and opens Statistics in the You tab.
     func showStatistics() {
         guard let tabBar else { return }
