@@ -3,7 +3,7 @@ import CrucibleStats
 import UIKit
 
 /// A gradient "wrapped"-style hero card that presents a single ``Superlative`` inside a
-/// paged carousel cell (roughly full-width by 150pt). Configure it with ``configure(_:)``.
+/// paged carousel cell. Configure it with ``configure(_:)``.
 package final class SuperlativeCardView: UIView {
     private let metrics: StatsMetrics.WrappedCard
     private let gradientLayer = CAGradientLayer()

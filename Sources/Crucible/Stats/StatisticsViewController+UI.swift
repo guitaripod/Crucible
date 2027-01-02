@@ -81,7 +81,7 @@ extension StatisticsViewController {
         case .superlatives:
             let width: NSCollectionLayoutDimension = room == .compact ? .fractionalWidth(0.82) : .absolute(380)
             let item = NSCollectionLayoutItem(layoutSize: .init(widthDimension: .fractionalWidth(1), heightDimension: .fractionalHeight(1)))
-            let group = NSCollectionLayoutGroup.horizontal(layoutSize: .init(widthDimension: width, heightDimension: .absolute(150)), subitems: [item])
+            let group = NSCollectionLayoutGroup.horizontal(layoutSize: .init(widthDimension: width, heightDimension: .absolute(StatsMetrics.platform.wrappedCard.intrinsicHeight)), subitems: [item])
             let s = NSCollectionLayoutSection(group: group)
             s.orthogonalScrollingBehavior = room == .compact ? .groupPagingCentered : .continuousGroupLeadingBoundary
             s.interGroupSpacing = 12

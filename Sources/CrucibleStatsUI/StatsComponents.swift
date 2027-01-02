@@ -57,10 +57,7 @@ package final class StatsCardView: UIView {
         ])
         arranged.append(contentWrap)
 
-        let slack = UIView()
-        slack.setContentHuggingPriority(.fittingSizeLevel, for: .vertical)
-        slack.setContentCompressionResistancePriority(.fittingSizeLevel, for: .vertical)
-        arranged.append(slack)
+        arranged.append(Self.makeSlack())
 
         let stack = UIStackView(arrangedSubviews: arranged)
         stack.axis = .vertical
@@ -110,6 +107,24 @@ package final class StatsCardView: UIView {
         CATransaction.commit()
     }
 
+    /// Takes what is left where the card is given more height than it needs, and nothing where the card is asked what it needs: a cell
+    /// asks at the fitting level, so the slack has to want to be gone a little more than that or the card keeps the height it was guessed at.
+    private static func makeSlack() -> UIView {
+        let slack = UIView()
+        let none = slack.heightAnchor.constraint(equalToConstant: 0)
+        none.priority = .fittingSizeLevel + 1
+        none.isActive = true
+        return slack
+    }
+
+    /// Holds `header` to its words: a row lined up by its first line has no height of its own, and would take the card's slack above them.
+    private static func keepHeight(of header: UIView, at words: UIView) {
+        for edge in [header.topAnchor.constraint(equalTo: words.topAnchor), header.bottomAnchor.constraint(equalTo: words.bottomAnchor)] {
+            edge.priority = .defaultLow
+            edge.isActive = true
+        }
+    }
+
     /// The title block with an optional quiet second line, and the accessory kept on the first line.
     private func makeHeader(title: String?, subtitle: String?, accessory: UIView?) -> UIView? {
         guard title != nil || subtitle != nil || accessory != nil else { return nil }
@@ -140,6 +155,7 @@ package final class StatsCardView: UIView {
         header.axis = .horizontal
         header.alignment = .firstBaseline
         header.spacing = metrics.card.headerSpacing
+        Self.keepHeight(of: header, at: titleStack)
 
         guard appearance == .bleed else { return header }
         let wrap = UIView()

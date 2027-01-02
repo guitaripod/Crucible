@@ -7,7 +7,8 @@ import UIKit
 /// ``setSessions(_:)`` with the sessions already sorted biggest-first.
 package final class BingeTimelineView: UIView {
     private let metrics: StatsMetrics.BingeTimeline
-    private let horizontalInset: CGFloat = 0
+    /// The strip runs to its card's edges so its cards scroll off there; they start, and the axis stands, where the card's words do.
+    private let horizontalInset: CGFloat
 
     private let scrollView: UIScrollView = {
         let view = UIScrollView()
@@ -32,6 +33,7 @@ package final class BingeTimelineView: UIView {
 
     package init(metrics: StatsMetrics = .platform) {
         self.metrics = metrics.bingeTimeline
+        horizontalInset = metrics.card.inset
         super.init(frame: .zero)
         backgroundColor = .clear
         contentMode = .redraw

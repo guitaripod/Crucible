@@ -156,6 +156,7 @@ package struct StatsMetrics: Sendable {
         package var captionFont: StatsFont
     }
 
+    /// `intrinsicHeight` holds the symbol, the number, the title and a caption of two lines.
     package struct WrappedCard: Sendable {
         package var intrinsicHeight: CGFloat
         package var padding: CGFloat
@@ -324,7 +325,7 @@ package struct StatsMetrics: Sendable {
             captionFont: .fixed(size: 11, weight: .medium)
         ),
         wrappedCard: WrappedCard(
-            intrinsicHeight: 150,
+            intrinsicHeight: 186,
             padding: 18,
             stackSpacing: 4,
             spacingAfterSymbol: 10,
@@ -451,7 +452,7 @@ package struct StatsMetrics: Sendable {
             captionFont: .fixed(size: 25, weight: .medium)
         ),
         wrappedCard: WrappedCard(
-            intrinsicHeight: 380,
+            intrinsicHeight: 404,
             padding: 40,
             stackSpacing: 8,
             spacingAfterSymbol: 20,
