@@ -105,7 +105,7 @@ extension PlayerScreen {
         applyDisplay()
         reapplyLoop()
         if !adoptsWarmFile(resolved.url, start: opening.opensAt) {
-            arriving = ArrivingFile(place: opening.start)
+            arriving = ArrivingFile(place: opening.start, opensAtItsStart: opening.opensAt == 0)
             player?.load(resolved.url, start: opening.opensAt, headers: ServerAddressBook.headers(for: resolved.url, token: api.token),
                          options: FileTracks.openingOptions(of: resolved))
         }
@@ -202,6 +202,14 @@ extension PlayerScreen {
         setNeedsDisplay()
     }
 
+    /// mpv shows a picture of the place it went to, which for a file just opened is its first. A group waits to hear of that one.
+    private func firstPictureShows() {
+        guard arriving?.isOpen == true else { return }
+        arriving?.hasPicture = true
+        if arriving?.hasArrived(at: player?.state.position ?? 0) == true { arriving = nil }
+        tellGroup()
+    }
+
     func handle(_ event: VideoPlayer.Event) {
         switch event {
         case .loaded:
@@ -210,6 +218,7 @@ extension PlayerScreen {
             settleFileTracks()
             recheckAudioPassthrough()
         case .seeked:
+            firstPictureShows()
             seekVeil?.lift()
             stills?.titleSeeks(false)
             if let live { live.clock.picture(of: live.channel.id) }

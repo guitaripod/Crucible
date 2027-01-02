@@ -44,6 +44,15 @@ struct StreamOpeningTests {
         #expect(file.hasArrived(at: 61.2))
     }
 
+    /// A group begins an episode at its first moment and paused, and waits until everyone has it open.
+    @Test func aFilePausedAtItsFirstMomentHasArrivedWithItsFirstPicture() {
+        var file = ArrivingFile(place: 0, opensAtItsStart: true)
+        file.isOpen = true
+        #expect(!file.hasArrived(at: 0))
+        file.hasPicture = true
+        #expect(file.hasArrived(at: 0))
+    }
+
     /// Emby marks none of the texts it sends as the one to show, so the player is told to show what came.
     @Test func aConvertedStreamShowsTheSubtitleItBringsAndNoOther() {
         let brought = FileTracks.openingOptions(of: Self.stream(direct: false, delivery: .track))

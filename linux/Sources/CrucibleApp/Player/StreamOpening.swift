@@ -16,11 +16,15 @@ struct StreamOpening: Equatable {
 struct ArrivingFile: Equatable {
     /// Where on the title's timeline it opens.
     let place: Double
+    /// Whether mpv opens it at its first moment, where it goes on telling no place for as long as it is paused there.
+    var opensAtItsStart = false
     /// mpv has it open and can be sent to another place in it.
     var isOpen = false
+    /// mpv shows its first picture.
+    var hasPicture = false
 
     /// Whether `position`, which mpv tells, is a place in this file.
-    func hasArrived(at position: Double) -> Bool { isOpen && position > 0 }
+    func hasArrived(at position: Double) -> Bool { isOpen && (position > 0 || opensAtItsStart && hasPicture) }
 }
 
 extension ResolvedStream {
