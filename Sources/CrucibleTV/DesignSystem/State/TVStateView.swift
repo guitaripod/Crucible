@@ -21,6 +21,10 @@ final class TVStateView: UIView {
         var handler: @MainActor () -> Void
     }
 
+    /// What the system's view keeps free over and under its content. It cuts off whatever is drawn outside itself, so this is
+    /// as deep as the shadow under a focused button, and the same on both sides to keep the content in the middle.
+    private static let shadowRoom = Theme.Space.xl * 2
+
     private let stateView = UIContentUnavailableView(configuration: .loading())
     private let anchor = TVFocusAnchorView()
     private var hasButton = false
@@ -146,9 +150,9 @@ final class TVStateView: UIView {
         configuration.imageToTextPadding = Theme.Space.s
         configuration.buttonToSecondaryButtonPadding = Theme.Space.s
         configuration.directionalLayoutMargins = NSDirectionalEdgeInsets(
-            top: Theme.Space.m,
+            top: shadowRoom,
             leading: Theme.Space.l,
-            bottom: Theme.Space.m,
+            bottom: shadowRoom,
             trailing: Theme.Space.l
         )
     }
