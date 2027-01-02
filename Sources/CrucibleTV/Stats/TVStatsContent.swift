@@ -188,10 +188,20 @@ enum TVStatsContent {
         let bar = ProgressBar()
         bar.style = .onSurface
         bar.progress = pending.barFraction
-        let stack = UIStackView(arrangedSubviews: [label, bar])
+        let stack = UIStackView(arrangedSubviews: [label, bar, spareRoom()])
         stack.axis = .vertical
         stack.spacing = Theme.Space.s
+        stack.setCustomSpacing(0, after: bar)
         return stack
+    }
+
+    /// Takes the height left over when the card stands beside a taller one, and asks for none of its own.
+    private static func spareRoom() -> UIView {
+        let room = UIView()
+        let height = room.heightAnchor.constraint(equalToConstant: 0)
+        height.priority = UILayoutPriority(100)
+        height.isActive = true
+        return room
     }
 
     static func wrapped(_ superlative: Superlative) -> UIView {

@@ -22,6 +22,7 @@ final class TVStatsPanel: TVFocusableSurface {
         contentView.directionalLayoutMargins = margins
         accessibilityLabel = summary
         accessibilityTraits = .staticText
+        isRimmedInFocus = title != nil
 
         var arranged = [UIView]()
         if let title {
@@ -35,6 +36,7 @@ final class TVStatsPanel: TVFocusableSurface {
             header.axis = .horizontal
             header.alignment = .center
             header.spacing = StatsMetrics.tv.card.headerSpacing
+            Self.hug(header)
             arranged.append(header)
         }
         arranged.append(content)
@@ -56,6 +58,14 @@ final class TVStatsPanel: TVFocusableSurface {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
+
+    /// Keeps a title no taller than its words: a row centred on them takes any height it is offered, so a short card was
+    /// measured at the height the page had guessed for it and its title stood in the middle of the room.
+    private static func hug(_ header: UIStackView) {
+        let height = header.heightAnchor.constraint(equalToConstant: 0)
+        height.priority = .defaultHigh - 1
+        height.isActive = true
+    }
 
     static let defaultMargins = NSDirectionalEdgeInsets(
         top: StatsMetrics.tv.card.inset,

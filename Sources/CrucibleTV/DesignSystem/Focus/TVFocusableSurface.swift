@@ -31,6 +31,10 @@ class TVFocusableSurface: UIControl {
         didSet { applyAppearance(focused: showsFocus) }
     }
 
+    /// Whether focus shows as a rim in the accent and leaves the plate as it is, for a chart whose empty parts are drawn in
+    /// the grey a focused plate turns to.
+    var isRimmedInFocus = false
+
     /// The most focus may grow the surface at each side, in points, for one whose neighbours stand close.
     var growthLimit: CGFloat?
 
@@ -156,9 +160,10 @@ class TVFocusableSurface: UIControl {
     }
 
     private func applyAppearance(focused: Bool) {
-        contentView.backgroundColor = focused ? Theme.Color.surfaceHigh : isBareAtRest ? .clear : restingColor
-        contentView.layer.borderWidth = isBareAtRest && !focused ? 0 : 1
-        contentView.layer.borderColor = Theme.Color.separator.resolvedColor(with: traitCollection).cgColor
-        sheen.alpha = focused ? 1 : 0
+        let isRimmed = focused && isRimmedInFocus
+        contentView.backgroundColor = focused && !isRimmed ? Theme.Color.surfaceHigh : isBareAtRest ? .clear : restingColor
+        contentView.layer.borderWidth = isRimmed ? 3 : isBareAtRest && !focused ? 0 : 1
+        contentView.layer.borderColor = (isRimmed ? Theme.Color.accent : Theme.Color.separator).resolvedColor(with: traitCollection).cgColor
+        sheen.alpha = focused && !isRimmed ? 1 : 0
     }
 }
