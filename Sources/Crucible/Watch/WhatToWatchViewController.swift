@@ -222,7 +222,7 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
         header.axis = .vertical
         header.spacing = Theme.Space.m
         header.isLayoutMarginsRelativeArrangement = true
-        header.directionalLayoutMargins = NSDirectionalEdgeInsets(top: Theme.Space.s, leading: Theme.Space.l, bottom: Theme.Space.s, trailing: Theme.Space.l)
+        header.directionalLayoutMargins = NSDirectionalEdgeInsets(top: Theme.Space.s, leading: Theme.Space.m, bottom: Theme.Space.s, trailing: Theme.Space.m)
         header.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(header)
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (controller: WhatToWatchViewController, _: UITraitCollection) in
@@ -232,10 +232,10 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
         NSLayoutConstraint.activate([
             header.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
             header.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
-            header.widthAnchor.constraint(lessThanOrEqualToConstant: Theme.readableWidth + 2 * Theme.Space.l),
+            header.widthAnchor.constraint(lessThanOrEqualToConstant: Theme.readableWidth + 2 * Theme.Space.m),
             header.widthAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.widthAnchor),
         ])
-        let headerWidth = header.widthAnchor.constraint(equalTo: view.readableContentGuide.widthAnchor, constant: 2 * Theme.Space.l)
+        let headerWidth = header.widthAnchor.constraint(equalTo: view.readableContentGuide.widthAnchor, constant: 2 * Theme.Space.m)
         headerWidth.priority = Self.widthPriority
         headerWidth.isActive = true
     }
@@ -249,11 +249,11 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
         NSLayoutConstraint.activate([
             collectionView.topAnchor.constraint(equalTo: header.bottomAnchor),
             collectionView.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
-            collectionView.widthAnchor.constraint(lessThanOrEqualToConstant: Theme.readableWidth + 2 * Theme.Space.l),
+            collectionView.widthAnchor.constraint(lessThanOrEqualToConstant: Theme.readableWidth + 2 * Theme.Space.m),
             collectionView.widthAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.widthAnchor),
             collectionView.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
         ])
-        let listWidth = collectionView.widthAnchor.constraint(equalTo: view.readableContentGuide.widthAnchor, constant: 2 * Theme.Space.l)
+        let listWidth = collectionView.widthAnchor.constraint(equalTo: view.readableContentGuide.widthAnchor, constant: 2 * Theme.Space.m)
         listWidth.priority = Self.widthPriority
         listWidth.isActive = true
         let registration = UICollectionView.CellRegistration<UICollectionViewListCell, Row> { [weak self] cell, _, row in

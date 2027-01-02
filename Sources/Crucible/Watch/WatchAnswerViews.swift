@@ -196,7 +196,7 @@ final class WatchSkeletonContentView: UIView, UIContentView {
         row.axis = .horizontal
         row.alignment = .top
         row.spacing = 14
-        row.pin(to: self, insets: NSDirectionalEdgeInsets(top: Theme.Space.s, leading: Theme.Space.l, bottom: Theme.Space.s, trailing: Theme.Space.l))
+        row.pin(to: self, insets: NSDirectionalEdgeInsets(top: Theme.Space.s, leading: Theme.Space.m, bottom: Theme.Space.s, trailing: Theme.Space.m))
 
         NSLayoutConstraint.activate([
             poster.widthAnchor.constraint(equalToConstant: 68),
