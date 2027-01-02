@@ -24,7 +24,9 @@ final class PlayerInfoTests: XCTestCase {
         XCTAssertTrue(more.isHittable, "the player's menu button never showed")
         more.tap()
         let info = app.buttons["Info"]
-        XCTAssertTrue(info.waitForExistence(timeout: 10), "the menu offers no Info")
+        let isThere = info.waitForExistence(timeout: 10)
+        IOSTest.capture("00-menu", in: self)
+        XCTAssertTrue(isThere, "the menu offers no Info")
         info.tap()
         let panel = IOSTest.element(app, "player.titleInfo")
         XCTAssertTrue(panel.waitForExistence(timeout: 10), "the panel never opened")

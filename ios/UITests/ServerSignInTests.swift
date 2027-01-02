@@ -50,10 +50,12 @@ final class ServerSignInTests: XCTestCase {
         IOSTest.settle(2)
     }
 
-    /// The guide begins at the last half hour, so what starts past two thirds of its width has not begun yet.
+    /// The airing of the server's own channels that starts last of those on screen. Theirs are the first six rows, and the channels made from
+    /// the library below them are nothing to record.
     private func airingToCome(_ programs: XCUIElementQuery, in app: XCUIApplication) -> XCUIElement? {
-        let edge = app.frame.width * 0.68
-        return programs.allElementsBoundByIndex.first { $0.frame.minX > edge && $0.frame.minX < app.frame.width - 40 && $0.frame.maxY < app.frame.height * 0.85 }
+        programs.allElementsBoundByIndex
+            .filter { $0.frame.minX < app.frame.width - 40 && $0.frame.maxY < app.frame.height * 0.66 }
+            .max { $0.frame.minX < $1.frame.minX }
     }
 
     private func assertHome(_ app: XCUIApplication, _ name: String) {

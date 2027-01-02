@@ -56,11 +56,10 @@ extension PlayerCoordinator {
     /// Everything the player offers besides the transport; `customizing` adds the sheet that chooses the deck's controls, which
     /// Picture First has none of.
     func playerMenu(customizing: Bool = true) -> UIMenu {
-        var children: [UIMenuElement] = [UIMenu(options: .displayInline, children: [clipMenuItem(), afterwordMenuItem()].compactMap { $0 })]
-        if let together = TogetherMenu.player(for: request, api: api, alerting: { [weak self] in self?.alertHost }) {
-            children.append(UIMenu(options: .displayInline, children: [together]))
-        }
-        children.append(EyeComfortMenu.section { [weak self] in self?.viewerActed() })
+        var children: [UIMenuElement] = [
+            Self.row([clipMenuItem(), afterwordMenuItem(), TogetherMenu.player(for: request, api: api) { [weak self] in self?.alertHost }]),
+            EyeComfortMenu.section { [weak self] in self?.viewerActed() },
+        ]
         children += trackMenus()
         if let speed = menu(for: .speed) { children.append(speed) }
         if let quality = menu(for: .quality) { children.append(quality) }
@@ -82,23 +81,29 @@ extension PlayerCoordinator {
                 }
             }))
         }
-        if session.stream != nil {
-            children.append(UIAction(title: TitleInfo.title, image: UIImage(systemName: "info.circle")) { [weak self] _ in
-                self?.showTitleInfo()
-            })
+        let info = session.stream.map { _ in
+            UIAction(title: TitleInfo.title, image: UIImage(systemName: "info.circle")) { [weak self] _ in self?.showTitleInfo() }
         }
-        guard customizing else { return UIMenu(children: children) }
-        children.append(UIAction(title: PictureFirst.enter, image: UIImage(systemName: "arrow.up.left.and.arrow.down.right")) { [weak self] _ in
+        guard customizing else { return UIMenu(children: children + [info].compactMap { $0 }) }
+        let pictureFirst = UIAction(title: PictureFirst.enter, image: UIImage(systemName: "arrow.up.left.and.arrow.down.right")) { [weak self] _ in
             self?.setPictureFirst(true)
-        })
-        children.append(UIAction(
+        }
+        let customize = UIAction(
             title: String(localized: "Customize controls", comment: "Player menu row that opens the sheet choosing the deck's controls"),
             image: UIImage(systemName: "slider.horizontal.3")
         ) { [weak self] _ in
             guard let self, let host = playerVC else { return }
             customizeControls(from: host)
-        })
-        return UIMenu(children: children)
+        }
+        return UIMenu(children: children + [Self.row([info, pictureFirst, customize])])
+    }
+
+    /// Up to three entries side by side, so the whole menu fits a phone. A single one keeps its line, and so does one that opens further.
+    private static func row(_ entries: [UIMenuElement?]) -> UIMenu {
+        let entries = entries.compactMap { $0 }
+        let beside = UIMenu(options: .displayInline, children: entries.filter { $0 is UIAction })
+        if beside.children.count > 1 { beside.preferredElementSize = .medium }
+        return UIMenu(options: .displayInline, children: [beside] + entries.filter { !($0 is UIAction) })
     }
 
     /// This Show (or This Movie): how this title skips each kind of stretch, plays on and counts down over Settings, taken
