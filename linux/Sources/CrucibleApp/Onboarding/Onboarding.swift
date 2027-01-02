@@ -274,6 +274,7 @@ final class LinkScreen: ScreenView {
     private let openButton = ButtonView(style: .primary, title: String(localized: "Open plex.tv"), symbol: "arrow.up.right.circle")
     private let retryButton = ButtonView(style: .glass, title: String(localized: "Get a New Code"), symbol: "arrow.clockwise")
     private let qr = QRCodeView()
+    private var column: Column?
 
     override init(frame: Rect = .zero) {
         super.init(frame: frame)
@@ -357,66 +358,104 @@ final class LinkScreen: ScreenView {
         let metrics = Theme.current.metrics
         let qrSide = metrics.tv(360)
         qr.frame = Rect(x: frame.width * 0.62, y: frame.height * 0.3, width: qrSide, height: qrSide)
-        let size = openButton.sizeThatFits(Size(width: 600, height: 200))
-        openButton.frame = Rect(x: metrics.sideMargin * 2, y: frame.height * 0.62, width: size.width, height: size.height)
+        let column = Column(in: frame, scale: window?.scale ?? 1, button: openButton.sizeThatFits(Size(width: 600, height: 200)), status: status)
+        openButton.frame = column.button
         let retrySize = retryButton.sizeThatFits(Size(width: 600, height: 200))
         retryButton.frame = Rect(x: openButton.frame.maxX + metrics.tv(32), y: openButton.frame.y, width: retrySize.width, height: retrySize.height)
-        let column = frame.width * 0.62 - metrics.sideMargin * 2 - metrics.tv(80)
-        let statusHeight = status.sizeThatFits(Size(width: column, height: 0)).height
-        status.frame = Rect(x: metrics.sideMargin * 2, y: openButton.frame.maxY + metrics.tv(32), width: column, height: statusHeight)
+        status.frame = column.status
+        self.column = column
     }
 
     override func draw(_ context: inout DrawContext) {
         let theme = Theme.current
-        let metrics = theme.metrics
         let palette = theme.palette
-        guard let scale = window?.scale else { return }
+        guard let scale = window?.scale, let column else { return }
         context.fill(bounds, color: palette.canvas)
-        let left = metrics.sideMargin * 2
-        let column = frame.width * 0.62 - left - metrics.tv(80)
-        var y = frame.height * 0.18
-        let title = TextLayout(String(localized: "Link your Plex account"), font: theme.type.title1, maxWidth: column, maxLines: 2, scale: scale)
-        context.text(title, at: Point(x: left, y: y), color: palette.label)
-        y += title.size.height + metrics.tv(36)
-        y = drawSteps(at: Point(x: left, y: y), width: column, context: &context) + metrics.tv(36)
+        context.text(column.title, at: Point(x: column.left, y: column.titleTop), color: palette.label)
+        drawSteps(column, scale: scale, context: &context)
         if let code = codes?.shortCode {
-            context.faded(isSpent ? 0.3 : 1) { faded in CodeTiles.draw(code, at: Point(x: left, y: y), scale: scale, context: &faded) }
+            context.faded(isSpent ? 0.3 : 1) { faded in CodeTiles.draw(code, at: Point(x: column.left, y: column.codeTop), scale: scale, context: &faded) }
         }
         if qr.text != nil {
             let caption = TextLayout(String(localized: "Or scan with your phone's camera"), font: theme.type.callout, maxWidth: qr.frame.width * 1.8,
                                      alignment: .center, scale: scale)
-            context.text(caption, at: Point(x: qr.frame.midX - caption.size.width / 2, y: qr.frame.maxY + metrics.tv(24)), color: palette.labelSecondary)
+            context.text(caption, at: Point(x: qr.frame.midX - caption.size.width / 2, y: qr.frame.maxY + theme.metrics.tv(24)), color: palette.labelSecondary)
         }
     }
 
     /// The code can no longer be used, so it and the QR code dim beside Get a New Code or Try Again (`TVLinkViewController`).
     private var isSpent: Bool { !retryButton.isHidden }
 
-    /// The three steps on numbered badges, as the Apple TV lists them, with plex.tv/link in the accent; returns where they end.
-    private func drawSteps(at origin: Point, width: Float, context: inout DrawContext) -> Float {
+    /// The three steps on numbered badges, as the Apple TV lists them.
+    private func drawSteps(_ column: Column, scale: Float, context: inout DrawContext) {
         let theme = Theme.current
-        let metrics = theme.metrics
-        guard let scale = window?.scale else { return origin.y }
-        let hex = { (color: Color) in "#" + color.srgbComponents.prefix(3).map { String(format: "%02X", $0) }.joined() }
-        let go = TextLayout.escapingMarkup(String(localized: "On your iPhone or computer, go to "))
-        let first = "<span foreground=\"\(hex(theme.palette.labelSecondary))\">\(go)</span><span foreground=\"\(hex(theme.palette.accentText))\" weight=\"bold\">plex.tv/link</span>"
-        let steps = [first] + [String(localized: "Enter this code"), String(localized: "Approve Crucible")].map {
-            "<span foreground=\"\(hex(theme.palette.labelSecondary))\">\(TextLayout.escapingMarkup($0))</span>"
-        }
-        let badge = metrics.tv(56)
-        var y = origin.y
-        for (index, markup) in steps.enumerated() {
-            let text = TextLayout(markup, font: theme.type.callout, maxWidth: width - badge - metrics.tv(24), maxLines: 2, scale: scale, markup: true, inColor: true)
-            let height = max(badge, text.size.height)
-            let circle = Rect(x: origin.x, y: y + (height - badge) / 2, width: badge, height: badge)
-            context.fill(circle, radius: badge / 2, color: theme.palette.accentTint)
+        for (index, step) in column.steps.enumerated() {
+            let circle = Rect(x: column.left, y: step.top + (step.height - column.badge) / 2, width: column.badge, height: column.badge)
+            context.fill(circle, radius: column.badge / 2, color: theme.palette.accentTint)
             let number = TextLayout("\(index + 1)", font: Font(size: theme.type.body.size, weight: .bold), scale: scale)
             context.text(number, at: Point(x: (circle.midX - number.size.width / 2).rounded(), y: (circle.midY - number.size.height / 2).rounded()),
                          color: theme.palette.accentText)
-            context.text(text, at: Point(x: origin.x + badge + metrics.tv(24), y: (y + (height - text.size.height) / 2).rounded()), color: theme.palette.labelSecondary)
-            y += height + metrics.tv(16)
+            context.text(step.text, at: Point(x: column.textLeft, y: (step.top + (step.height - step.text.size.height) / 2).rounded()),
+                         color: theme.palette.labelSecondary)
         }
-        return y
+    }
+
+    /// Everything beside the QR code, one under the other: the title, the steps, the code, the buttons and how it goes. It begins where
+    /// the page has its titles, and higher in a window too low for all of it.
+    @MainActor
+    private struct Column {
+        struct Step {
+            let text: TextLayout
+            let top: Float
+            let height: Float
+        }
+
+        let left: Float
+        let badge: Float
+        let textLeft: Float
+        let title: TextLayout
+        let titleTop: Float
+        let steps: [Step]
+        let codeTop: Float
+        let button: Rect
+        let status: Rect
+
+        init(in frame: Rect, scale: Float, button size: Size, status line: StatusLineView) {
+            let theme = Theme.current
+            let metrics = theme.metrics
+            let gap = metrics.tv(36)
+            left = metrics.sideMargin * 2
+            badge = metrics.tv(56)
+            textLeft = left + badge + metrics.tv(24)
+            let width = frame.width * 0.62 - left - metrics.tv(80)
+            title = TextLayout(String(localized: "Link your Plex account"), font: theme.type.title1, maxWidth: width, maxLines: 2, scale: scale)
+            let texts = Self.steps(in: width - badge - metrics.tv(24), scale: scale)
+            let heights = texts.map { max(metrics.tv(56), $0.size.height) + metrics.tv(16) }
+            let lineHeight = line.sizeThatFits(Size(width: width, height: 0)).height
+            let codeHeight = CodeTiles.size(of: "0").height
+            let whole = title.size.height + gap + heights.reduce(0, +) + gap + codeHeight + gap + size.height + metrics.tv(32) + lineHeight
+            titleTop = max(metrics.tv(40), min(frame.height * 0.18, (frame.height - whole) / 2))
+            var top = titleTop + title.size.height + gap
+            steps = zip(texts, heights).map { text, height in
+                defer { top += height }
+                return Step(text: text, top: top, height: height - metrics.tv(16))
+            }
+            codeTop = top + gap
+            button = Rect(x: left, y: codeTop + codeHeight + gap, width: size.width, height: size.height)
+            status = Rect(x: left, y: button.maxY + metrics.tv(32), width: width, height: lineHeight)
+        }
+
+        /// The steps in the secondary colour, with plex.tv/link in the accent.
+        private static func steps(in width: Float, scale: Float) -> [TextLayout] {
+            let theme = Theme.current
+            let hex = { (color: Color) in "#" + color.srgbComponents.prefix(3).map { String(format: "%02X", $0) }.joined() }
+            let go = TextLayout.escapingMarkup(String(localized: "On your iPhone or computer, go to "))
+            let first = "<span foreground=\"\(hex(theme.palette.labelSecondary))\">\(go)</span><span foreground=\"\(hex(theme.palette.accentText))\" weight=\"bold\">plex.tv/link</span>"
+            let others = [String(localized: "Enter this code"), String(localized: "Approve Crucible")].map {
+                "<span foreground=\"\(hex(theme.palette.labelSecondary))\">\(TextLayout.escapingMarkup($0))</span>"
+            }
+            return ([first] + others).map { TextLayout($0, font: theme.type.callout, maxWidth: width, maxLines: 2, scale: scale, markup: true, inColor: true) }
+        }
     }
 }
 
