@@ -1,8 +1,13 @@
 import Foundation
 
-/// The playlists and the subtitle text of a stream a Jellyfin or Emby server converts, put right for Apple's player. Both servers stamp
-/// the text as if the picture began ten seconds in, which holds for a transport stream and not for the fragmented MP4 asked of them, so
-/// every line would show ten seconds late; and Jellyfin lists each subtitle of the title, where a Plex server sends only the chosen one.
+/// The playlists and the subtitle text of a stream a Jellyfin or Emby server converts, put right for Apple's player.
+///
+/// Jellyfin stamps the text as if the picture began ten seconds in, which holds for a transport stream and not for the fragmented MP4 asked
+/// of it, so every line would show ten seconds late; and it lists each subtitle of the title, where a Plex server sends only the chosen one.
+///
+/// Emby reads the text along with the picture it makes, and after a jump has the player wait six seconds for a piece with nothing in it.
+/// Asked for the same lines by their time it has them at once, so its list becomes one of such spans, stamped for its transport stream.
+///
 /// The picture and the sound are still read from the server itself. The list of their pieces comes through here too where the server would
 /// have it wrong (`PieceFault`), which the address says of such a stream.
 package enum SubtitledPlaylist {
@@ -33,8 +38,9 @@ package enum SubtitledPlaylist {
     /// What the player gets for what the server had at `url`. The pieces of a picture are the server's own to send.
     package static func answer(_ data: Data, from url: URL, fault: PieceFault? = nil) -> Answer {
         let text = String(decoding: data, as: UTF8.self)
-        guard text.hasPrefix("#EXTM3U") else { return .text(fromTheStart(text)) }
+        guard text.hasPrefix("#EXTM3U") else { return .text(text.contains(stamp) ? fromTheStart(text) : EmbyWords.stamped(text, from: url)) }
         let lines = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init)
+        if let spans = EmbyWords.spans(of: lines, at: url) { return .playlist(spans.joined(separator: "\n")) }
         let isMaster = lines.contains { $0.hasPrefix("#EXT-X-STREAM-INF") }
         let answer = isMaster ? master(lines, url, fault) : lines.map { line in
             line.hasPrefix("#EXT-X-MAP:") ? readdressed(line) { absolute($0, url) } : piece(line, url, throughHere: fault == nil)
@@ -48,7 +54,7 @@ package enum SubtitledPlaylist {
         let chosen = subtitles.first { $0.contains("DEFAULT=YES") } ?? subtitles.first
         return lines.filter { !isSubtitle($0) || $0 == chosen }.map { line in
             if line == chosen { return readdressed(line) { absolute($0, url).flatMap { address(of: $0) } } }
-            return line.hasPrefix("#") ? readdressed(line) { absolute($0, url) } : piece(line, url, throughHere: fault != nil, fault: fault)
+            return line.hasPrefix("#") ? readdressed(line) { absolute($0, url) } : piece(EmbyWords.picture(line), url, throughHere: fault != nil, fault: fault)
         }
     }
 
@@ -66,6 +72,9 @@ package enum SubtitledPlaylist {
     }
 
     private static func absolute(_ path: String, _ url: URL) -> URL? { URL(string: path, relativeTo: url)?.absoluteURL }
+
+    /// What the player gets for text that is long in coming, so that the picture does not wait for it.
+    package static let silence = Answer.text("WEBVTT\n\n")
 
     private static func fromTheStart(_ text: String) -> String {
         guard let start = text.range(of: stamp)?.upperBound else { return text }

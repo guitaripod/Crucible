@@ -49,7 +49,9 @@ struct SubtitledPlaylistTests {
     @Test(arguments: ["900000", "0", "126000"])
     func theTextCountsFromTheStartOfThePicture(stamp: String) {
         let text = "WEBVTT\nX-TIMESTAMP-MAP=MPEGTS:\(stamp),LOCAL:00:00:00.000\n\n00:01.000 --> 00:05.000\nÄänet vaimenevat.\n"
-        #expect(SubtitledPlaylist.answer(Data(text.utf8), from: jellyfin) == .text("WEBVTT\nX-TIMESTAMP-MAP=MPEGTS:0,LOCAL:00:00:00.000\n\n00:01.000 --> 00:05.000\nÄänet vaimenevat.\n"))
+        for page in [jellyfin, URL(string: "https://films.test/Videos/1a/1a/Subtitles/3/stream.vtt?CopyTimestamps=true&AddVttTimeMap=true&StartPositionTicks=0&EndPositionTicks=300000000&ApiKey=s")!] {
+            #expect(SubtitledPlaylist.answer(Data(text.utf8), from: page) == .text("WEBVTT\nX-TIMESTAMP-MAP=MPEGTS:0,LOCAL:00:00:00.000\n\n00:01.000 --> 00:05.000\nÄänet vaimenevat.\n"))
+        }
     }
 
     @Test func textWithoutAStampIsLeftAsItIs() {
@@ -115,14 +117,26 @@ struct SubtitledPlaylistTests {
         #expect(jellyfin.subtitle(try track("srt", number: ofAnotherServer), of: film)?.path() == "/Videos/1a/2b/Subtitles/4/Stream.srt")
     }
 
-    /// Emby numbers the pieces of its usual kind from zero whenever it starts over, which only Apple's player follows.
-    @Test func embyIsAskedForPiecesThatSayTheirTimeWhereThePlayerNeedsThem() {
-        var order = StreamOrder(title: "7", session: "s")
-        #expect(JellyfinFiles.stream(order, from: .emby).contains("segmentContainer=mp4"))
-        order.wantsTimedPieces = true
-        #expect(JellyfinFiles.stream(order, from: .emby).contains("segmentContainer=ts"))
-        #expect(JellyfinFiles.stream(order, from: .emby).contains("videoCodec=h264,hevc"))
-        #expect(JellyfinFiles.stream(order, from: .jellyfin).contains("segmentContainer=mp4"))
+    private let emby = URL(string: "http://emby.test:8096/emby/Videos/7/master.m3u8?manifestSubtitles=vtt&mediaSourceId=m7&subtitleStreamIndex=5&api_key=secret")!
+
+    /// Emby has the picture wait for the text it reads along with it, so it makes the picture alone.
+    @Test func embysPictureIsAskedForWithoutTheText() {
+        let text = "#EXTM3U\n#EXT-X-MEDIA:TYPE=SUBTITLES,URI=\"subtitles.m3u8?manifestSubtitles=vtt&x=1\"\n#EXT-X-STREAM-INF:BANDWIDTH=1\n"
+            + "main.m3u8?deviceId=d&manifestSubtitles=vtt&playSessionId=s&subtitleMethod=Hls&subtitleStreamIndex=5&subtitleStreamIndexes=5&api_key=secret"
+        let lines = playlist(text, from: emby)
+        #expect(lines[1].contains("crucible-http://emby.test:8096/emby/Videos/7/subtitles.m3u8?manifestSubtitles=vtt&x=1"))
+        #expect(lines[3] == "http://emby.test:8096/emby/Videos/7/main.m3u8?deviceId=d&playSessionId=s&api_key=secret")
+    }
+
+    @Test func embysTextIsAskedForByItsTime() throws {
+        let list = try #require(URL(string: "http://emby.test:8096/emby/Videos/7/subtitles.m3u8?manifestSubtitles=vtt&mediaSourceId=m7&subtitleStreamIndex=5&api_key=secret&CurrentSubtitleStreamIndex=5"))
+        let pieces = (0..<25).map { "#EXTINF:\($0 == 24 ? 1.5 : 3.0),\nhls1/subs/\($0).vtt?PlaySessionId=s" }.joined(separator: "\n")
+        let lines = playlist("#EXTM3U\n\(pieces)\n#EXT-X-ENDLIST", from: list)
+        #expect(lines.filter { $0.hasPrefix("#EXTINF:") } == ["#EXTINF:30.000,", "#EXTINF:30.000,", "#EXTINF:13.500,"])
+        #expect(lines.contains("crucible-http://emby.test:8096/emby/Videos/7/m7/Subtitles/5/600000000/Stream.vtt?CopyTimestamps=true&EndPositionTicks=735000000&api_key=secret"))
+        let span = try #require(lines.last { $0.hasPrefix("crucible-") }.flatMap(URL.init(string:)).flatMap(SubtitledPlaylist.server))
+        #expect(SubtitledPlaylist.answer(Data("WEBVTT\n\n01:00.000 --> 01:01.800\nSekunti".utf8), from: span)
+            == .text("WEBVTT\nX-TIMESTAMP-MAP=MPEGTS:900000,LOCAL:00:00:00.000\n\n01:00.000 --> 01:01.800\nSekunti"))
     }
 
     @Test(arguments: [ServerKind.jellyfin, .emby])

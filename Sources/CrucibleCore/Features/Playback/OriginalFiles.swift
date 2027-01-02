@@ -8,7 +8,7 @@ import os
 /// server plays what it could never convert, and nothing is lost on the way.
 ///
 /// The engine that does it is part of Crucible Pro and comes with the apps from the App Store (`install`). Without it a title plays
-/// as it always did, through the server's converter.
+/// as it always did, through the server's converter; where that cannot do it well, the engine opens the file for everybody.
 package enum OriginalFiles {
     private struct State {
         var isInstalled = false
@@ -31,8 +31,14 @@ package enum OriginalFiles {
         access.observe { _ in follow() }
     }
 
-    /// Whether the app could open files here at all, for the setting and the line that says so.
+    /// Whether the app could open files here at all.
     package static var isInstalled: Bool { state.withLock { $0.isInstalled } }
+
+    /// Whether Crucible Pro and the setting change anything here: the engine is there, and some server is none of those whose films it
+    /// opens for everybody.
+    package static var isOffered: Bool {
+        isInstalled && ([ServerKind.ofFirst] + ServerRoster().members.filter { !$0.isGuest }.map(\.kind)).contains { $0 != .emby }
+    }
 
     /// Whether files are opened here now: the engine is there, the viewer has Pro and did not switch it off.
     package static var isOn: Bool {
@@ -66,10 +72,13 @@ package enum OriginalFiles {
 
     private static let containers: Set<String> = ["mkv", "matroska", "webm", "mp4", "mov", "m4v", "mpegts", "ts", "m2ts", "avi"]
 
-    /// Whether `media` is a file this device opens itself: one file, in a container the engine reads, with a picture the chip decodes.
-    /// The sound and the subtitles never decide it, since the engine takes all of them.
-    package static func takes(_ media: PlexMedia, capabilities: PlaybackCapabilities) -> Bool {
-        guard capabilities.opensOriginalFiles, let parts = media.Part, parts.count == 1, let part = parts.first, !hasRefused(part.key),
+    /// Whether `media`, from a server of this `kind`, is a file this device opens itself: one file, in a container the engine reads, with a
+    /// picture the chip decodes. The sound and the subtitles never decide it, since the engine takes all of them.
+    ///
+    /// What an Emby server has is opened here for everybody. It hands Apple's player a picture as it is only in pieces the player loses its
+    /// place in (`StreamOrder.Reader`), and encoding every film anew is more than a small server can do.
+    package static func takes(_ media: PlexMedia, from kind: ServerKind? = nil, capabilities: PlaybackCapabilities) -> Bool {
+        guard capabilities.opensOriginalFiles || capabilities.carriesEngine && kind == .emby, let parts = media.Part, parts.count == 1, let part = parts.first, !hasRefused(part.key),
               let container = media.containerName, containers.contains(container) else { return false }
         return decodes(media, picture: part.Stream?.first { $0.streamType == 1 }, capabilities: capabilities)
     }

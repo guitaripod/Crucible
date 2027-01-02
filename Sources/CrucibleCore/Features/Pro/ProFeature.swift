@@ -88,9 +88,9 @@ package enum ProFeature: String, CaseIterable, Sendable {
     /// What to Watch, Previously On and Search by Scene show where Crucible has its hosted AI, which a source build and the demo do not.
     /// Sports Research shows to someone paired with a Crucible Server, which it runs on. Trakt Community shows while Trakt is connected.
     /// Sidebar Shortcuts show where Crucible has its own sidebar over Home, which the app that has one says. Watch Together shows to someone
-    /// with a server that keeps groups. Original Files show in an app that carries the engine, and the widget
+    /// with a server that keeps groups. Original Files show in an app that carries the engine, unless every server is an Emby server, whose films it opens for everybody, and the widget
     /// where there is a Home Screen to put it on.
-    package static func listed(isTV: Bool = AppPlatform.isTV, includingRequests: Bool = false, includingHosted: Bool = HostedBrain.isAvailable, includingServer: Bool = CompanionStore.load() != nil, includingTrakt: Bool = TraktAccount.isLinked, includingShortcuts: Bool = false, includingGroups: Bool = Together.isOffered, includingEngine: Bool = OriginalFiles.isInstalled, includingWidget: Bool = AppPlatform.hasWidgets) -> [ProFeature] {
+    package static func listed(isTV: Bool = AppPlatform.isTV, includingRequests: Bool = false, includingHosted: Bool = HostedBrain.isAvailable, includingServer: Bool = CompanionStore.load() != nil, includingTrakt: Bool = TraktAccount.isLinked, includingShortcuts: Bool = false, includingGroups: Bool = Together.isOffered, includingEngine: Bool = OriginalFiles.isOffered, includingWidget: Bool = AppPlatform.hasWidgets) -> [ProFeature] {
         allCases.filter { feature in
             switch feature {
             case .whatToWatch, .previouslyOn, .sceneSearch: return includingHosted

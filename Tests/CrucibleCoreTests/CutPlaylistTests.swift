@@ -25,7 +25,7 @@ struct CutPlaylistTests {
     @Test func everyPieceIsAskedForByItsOwnKeyPicture() {
         let list = CutPlaylist.exact(even(6, 4, last: 2.5), keys: [0, 9.75, 19.5]).components(separatedBy: "\n")
         #expect(list == [
-            "#EXTM3U", "#EXT-X-VERSION:7", "#EXT-X-TARGETDURATION:10", #"#EXT-X-MAP:URI="hls1/main/-1.mp4?runtimeTicks=0""#,
+            "#EXTM3U", "#EXT-X-VERSION:7", "#EXT-X-TARGETDURATION:10", #"#EXT-X-MAP:URI="hls1/main/-1.mp4?runtimeTicks=0&segmentLength=6""#,
             "#EXTINF:9.750000, nodesc", "hls1/main/0.mp4?mediaSourceId=2b&ApiKey=secret&segmentLength=6&runtimeTicks=0&actualSegmentLengthTicks=97500000",
             "#EXTINF:9.750000, nodesc", "hls1/main/1.mp4?mediaSourceId=2b&ApiKey=secret&segmentLength=6&runtimeTicks=97500000&actualSegmentLengthTicks=97500000",
             "#EXTINF:1.000000, nodesc", "hls1/main/2.mp4?mediaSourceId=2b&ApiKey=secret&segmentLength=6&runtimeTicks=195000000&actualSegmentLengthTicks=10000000",
@@ -48,6 +48,26 @@ struct CutPlaylistTests {
         let (starts, length) = CutPlaylist.cuts(at: keys, until: keys.last! + 2)
         #expect(starts == keys)
         for start in [0, 3, 57, 398] { #expect(served(keys, from: keys[start], length: length) == Array(keys[start...])) }
+    }
+
+    /// A Matroska file writes its times in milliseconds, so the same five seconds are a little shorter here and there.
+    @Test func aMillisecondLessMovesNoCut() {
+        let keys = (0..<60).map { Double($0) * 5 - ($0 % 3 == 1 ? 0.001 : 0) }
+        for start in [0, 3, 21] { #expect(served(keys, from: keys[start], length: CutPlaylist.cuts(at: keys, until: 300).length) == Array(keys[start...])) }
+        #expect(CutPlaylist.cuts(at: [0, 1, 2.5], until: 9).length == 1)
+    }
+
+    /// The film of five seconds from one key picture to the next that a server lists in pieces of ten and five, which hold only until
+    /// somebody jumps.
+    @Test func whereAMatroskaFilesKeyPicturesAreIsReadOffTheServersFinestList() throws {
+        let asked = try #require(CutPlaylist.finest(page))
+        #expect(asked.absoluteString == page.absoluteString + "&segmentLength=1" && CutPlaylist.finest(asked) == asked)
+        #expect(CutPlaylist.starts(of: even(5, 4, last: 2.5)) == [0, 5, 10, 15])
+        #expect(CutPlaylist.starts(of: even(1, 4, last: 0.4)) == nil && CutPlaylist.starts(of: "") == nil)
+        let list = CutPlaylist.exact(even(10, 2, last: 7.5), keys: [0, 5, 10, 15]).components(separatedBy: "\n")
+        #expect(list.filter { $0.hasPrefix("#EXTINF:") } == ["#EXTINF:5.000000, nodesc", "#EXTINF:5.000000, nodesc", "#EXTINF:5.000000, nodesc", "#EXTINF:2.500000, nodesc"])
+        #expect(list.contains { $0.hasPrefix("hls1/main/3.mp4?") && $0.contains("segmentLength=4&runtimeTicks=150000000&") })
+        #expect(list.contains(#"#EXT-X-MAP:URI="hls1/main/-1.mp4?runtimeTicks=0&segmentLength=4""#), "the header comes with the film's first pieces")
     }
 
     /// Key pictures closer than a second cannot each have a piece: the pieces are the server's usual ones, as it makes them from the start.
@@ -74,7 +94,7 @@ struct CutPlaylistTests {
         #expect(CutPlaylist.file(behind: URL(string: "http://films.test/Videos/1a/subtitles.m3u8")!) == nil)
     }
 
-    @Test(arguments: [nil, PieceFault.even, .last])
+    @Test(arguments: [nil, PieceFault.even, .drifting])
     func anAddressSaysWhatIsPutRight(fault: PieceFault?) {
         let address = SubtitledPlaylist.address(of: page, fault: fault)
         #expect(address.flatMap(SubtitledPlaylist.fault) == fault && address.flatMap(SubtitledPlaylist.server) == page)
@@ -90,8 +110,10 @@ struct CutPlaylistTests {
             try ServerAddressBook(kind: kind, baseURL: page, token: "t").pieceFault(of: JSONDecoder().decode(PlexMedia.self, from: Data(media.utf8)), in: "7", isCopied: isCopied)
         }
         let (mp4, matroska, old) = (#"{"container":"mp4","videoCodec":"hevc"}"#, #"{"container":"mkv","videoCodec":"h264"}"#, #"{"container":"mp4","videoCodec":"mpeg4"}"#)
-        #expect(try fault(.jellyfin, mp4) == .even && fault(.jellyfin, matroska) == nil && fault(.jellyfin, old) == nil && fault(.jellyfin, mp4, isCopied: false) == nil)
-        #expect(try fault(.emby, mp4) == .last && fault(.emby, matroska, isCopied: false) == .last && fault(.plex, mp4) == nil)
+        #expect(try fault(.jellyfin, mp4) == .even && fault(.jellyfin, matroska) == .drifting && fault(.jellyfin, matroska, isCopied: false) == nil && fault(.jellyfin, old) == nil && fault(.jellyfin, mp4, isCopied: false) == nil)
+        #expect(try fault(.jellyfin, #"{"container":"mp4","videoCodec":"h264","videoProfile":"High 10"}"#) == nil, "encoded, so its pieces are even")
+        #expect(try fault(.jellyfin, #"{"container":"mkv","videoCodec":"hevc","videoProfile":"Main 10"}"#) == .drifting)
+        for kind in [ServerKind.emby, .plex] { #expect(try fault(kind, mp4) == nil && fault(kind, matroska) == nil) }
     }
 
     @Test func thePiecesOfACutPictureComeFromTheServerAndTheirListFromHere() {

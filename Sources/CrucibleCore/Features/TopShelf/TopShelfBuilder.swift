@@ -278,8 +278,10 @@ package enum TopShelfBuilder {
     }
 
     /// The HLS stream the scene preview plays: the title itself from a little before `position`, the picture and sound
-    /// copied where the Apple TV can play them, so the server only repackages it.
+    /// copied where the Apple TV can play them, so the server only repackages it. An Emby server can only begin at the beginning, which shows
+    /// nobody where they stopped.
     static func scene(of item: PlexMetadata, at position: Double, source: Source) -> Preview? {
+        guard source.book.kind(of: item.id) != .emby else { return nil }
         let session = previewSession(of: item)
         return transcodeURL(title: item.id, offset: max(0, position - sceneLeadIn), session: session, source: source)
             .map { Preview(url: $0, session: session) }

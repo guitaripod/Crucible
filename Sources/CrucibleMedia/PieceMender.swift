@@ -14,7 +14,7 @@ package enum PieceMender {
     package static func mended(_ fault: PieceFault, in playlist: String, from url: URL) async -> String {
         switch fault {
         case .even: await exact(playlist, from: url)
-        case .last: CutPlaylist.withoutLast(playlist)
+        case .drifting: await steady(playlist, from: url)
         }
     }
 
@@ -30,6 +30,21 @@ package enum PieceMender {
             return CutPlaylist.exact(playlist, keys: keys)
         } catch {
             MidgarLog.error("No key pictures to cut by: \(error.localizedDescription)", category: .playback)
+            return playlist
+        }
+    }
+
+    /// Stays as it is when the server does not say in time, or knows of no key pictures.
+    private static func steady(_ playlist: String, from url: URL) async -> String {
+        guard let file = CutPlaylist.file(behind: url), let finest = CutPlaylist.finest(url) else { return playlist }
+        if let known = last.withLock({ $0 }), known.file == file { return CutPlaylist.exact(playlist, keys: known.keys) }
+        do {
+            let (data, _) = try await HTTPSession.current.data(for: URLRequest(url: finest, timeoutInterval: patience))
+            guard let keys = CutPlaylist.starts(of: String(decoding: data, as: UTF8.self)) else { return playlist }
+            last.withLock { $0 = (file, keys) }
+            return CutPlaylist.exact(playlist, keys: keys)
+        } catch {
+            MidgarLog.error("No list of the key pictures: \(error.localizedDescription)", category: .playback)
             return playlist
         }
     }

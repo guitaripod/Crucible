@@ -26,6 +26,17 @@ struct OriginalFilesTests {
         OriginalFiles.takes(try decoded(json), capabilities: device ?? phone)
     }
 
+    /// Emby hands Apple's player nothing it keeps its place in, short of encoding every film anew.
+    @Test func whatAnEmbyServerHasIsOpenedForEverybody() throws {
+        let free = PlaybackCapabilities(decodesHEVC: true, decodesAV1: false, showsHDR: true, carriesEngine: true)
+        for film in try [media(), media(video: "h264", profile: "high", height: 1080, picture: ["bitDepth": 8])].map(decoded) {
+            #expect(OriginalFiles.takes(film, from: .emby, capabilities: free))
+            for kind in [ServerKind.plex, .jellyfin] { #expect(!OriginalFiles.takes(film, from: kind, capabilities: free) && OriginalFiles.takes(film, from: kind, capabilities: phone)) }
+            for without in [free.withoutOriginalFiles, phone.withoutOriginalFiles] { #expect(!OriginalFiles.takes(film, from: .emby, capabilities: without)) }
+        }
+        #expect(try !OriginalFiles.takes(decoded(media(video: "vc1", profile: "advanced", picture: ["bitDepth": 8])), from: .emby, capabilities: free))
+    }
+
     private let sound: [[String: Any]] = [
         ["id": 12, "streamType": 2, "index": 2, "codec": "ac3", "languageCode": "eng", "title": "Commentary"],
         ["id": 11, "streamType": 2, "index": 1, "codec": "truehd", "languageCode": "eng", "default": true],
@@ -111,6 +122,14 @@ struct OriginalFilesTests {
         let plain = try await stream(from: server, on: phone)
         #expect(plain.isDirectPlay && !plain.isOriginal)
         #expect(try await stream(from: server, subtitle: 31, on: phone).isOriginal, "a subtitle beside the film needs the engine")
+    }
+
+    @Test func tenBitsOfH264AreLeftToTheConverterThoughTheFileLooksPlayable() async throws {
+        let film = { (profile: String) in
+            [self.media("mp4", video: "h264", audio: "aac", profile: profile, height: 1080, picture: ["bitDepth": profile == "high" ? 8 : 10])]
+        }
+        #expect(try await stream(from: server(film("high")), on: phone).isDirectPlay)
+        #expect(try await !stream(from: server(film("high 10")), on: phone).isDirectPlay)
     }
 
     @Test func theBestVersionIsPickedOnceEveryOneOfThemPlays() throws {

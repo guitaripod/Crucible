@@ -323,7 +323,7 @@ package enum SettingsCatalog {
         if spec.category == .translation, !TranslationLanguages.isAvailable { return false }
         if spec.item == .destination(.exactSkips), CompanionStore.current() != nil { return false }
         if needsPlex.contains(spec.item), server != .plex { return false }
-        if spec.item == .preference(.originalFiles), !OriginalFiles.isInstalled { return false }
+        if spec.item == .preference(.originalFiles), !OriginalFiles.isOffered { return false }
         if spec.item == .destination(.moveHouse), !MoveHouseModel.isOffered { return false }
         if spec.item == .destination(.bugBoard), BugBoardDoor.current == nil { return false }
         return switch platform {

@@ -156,13 +156,15 @@ package enum JellyfinFiles {
         }
     }
 
-    /// Emby leaves the first piece, without which no other can be read, out of a playlist that begins on the way and is not of this kind.
-    private static let oldStyle = ["segmentContainer": "ts", "videoCodec": "h264"]
+    private static let toBeCut = ["audioCodec": "aac", "maxAudioChannels": "2", "transcodingMaxAudioChannels": "2", "breakOnNonKeyFrames": "false"]
 
     /// The key of a subtitle, track `index` of a version of a title.
     static func subtitle(_ index: Int, of title: String, version: String, isStyled: Bool) -> String {
-        "/library/streams/\(title)/\(version)/\(index)" + (isStyled ? ".ass" : "")
+        "/library/streams/\(title)/\(version)/\(index)" + (isStyled ? styled : "")
     }
+
+    /// What ends the key of a subtitle that keeps its look.
+    static let styled = ".ass"
 
     /// The key of `subtitle`, a track of the file at `part`.
     static func key(of subtitle: PlexStream, in part: String) -> String? {
@@ -177,7 +179,18 @@ package enum JellyfinFiles {
         return parts.count == 5 && parts[1] == "parts" ? parts[3] : nil
     }
 
-    /// The converted stream of a title. Its playlist runs the title's whole length whatever the start, unless it is to begin there.
+    /// The kinds of H.264 and HEVC a device of Apple's decodes. Left to itself the server passes on what calls itself H.264, and the ten bits
+    /// of many an anime leave the picture black.
+    private static let decoded = ["h264": ["high", "main", "baseline", "constrainedbaseline"], "hevc": ["main", "main10"]]
+
+    /// Whether the server passes on the picture of `media` as it is to a device of Apple's.
+    static func passesOn(_ media: PlexMedia) -> Bool {
+        guard let kinds = media.videoCodec.flatMap({ decoded[$0.lowercased()] }) else { return false }
+        return media.videoProfile.map { kinds.contains($0.lowercased().replacingOccurrences(of: " ", with: "")) } ?? true
+    }
+
+    /// The converted stream of a title. Its playlist runs the title's whole length whatever the start, unless it is to begin there, which
+    /// only Jellyfin can do.
     static func stream(_ order: StreamOrder, from server: ServerKind = .jellyfin) -> String {
         let parts = order.path.split(separator: "/").map(String.init)
         let isLive = parts.count == 5 && parts[0] == "livetv"
@@ -197,10 +210,15 @@ package enum JellyfinFiles {
             fields["subtitleMethod"] = order.subtitles == "burn" ? "Encode" : "Hls"
             if order.subtitles != "burn", server == .emby { fields.merge(["manifestSubtitles": "vtt", "subtitleStreamIndexes": String(subtitle)]) { $1 } }
         }
-        if order.wantsTimedPieces, server == .emby { fields["segmentContainer"] = "ts" }
-        let begin = order.beginsAtStart ? order.start.map { Int(StreamPosition.transcodeStart($0)) } ?? 0 : 0
+        if order.reader != .everyKind { fields.merge(decoded.map { ("\($0)-profile", $1.joined(separator: ",")) }) { $1 } }
+        if order.reader != .cutter, server == .emby { fields["segmentContainer"] = "ts" }
+        if order.reader == .player, server == .emby {
+            fields["videoCodec"] = "h264"
+            if !isLive { fields["allowVideoStreamCopy"] = "false" }
+        }
+        if order.reader == .cutter { fields.merge(toBeCut) { $1 } }
+        let begin = order.beginsAtStart && server == .jellyfin ? order.start.map { Int(StreamPosition.transcodeStart($0)) } ?? 0 : 0
         if begin > 0 { fields["startTimeTicks"] = String(JellyfinTime.ticks(milliseconds: begin * 1000)) }
-        if begin > 0, server == .emby { fields.merge(oldStyle) { $1 } }
         return "/Videos/\(id)/\(begin > 0 ? "live" : "master").m3u8?" + fields.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: "&")
     }
 }

@@ -259,11 +259,12 @@ package enum StreamResolver {
             subtitleIsInFile
                 && !wantsNonDefaultAudio
                 && !source.isDualLayerDolbyVision
+                && !isBeyondTheChip(media)
                 && isDirectPlayable(container: media.containerName, videoCodec: media.videoCodec, audioCodec: media.audioCodec,
                                     capabilities: capabilities)
         )
         let isWithinLimit = media.isWithin(QualityPolicy.current(for: book.baseURL).ceiling)
-        let isOriginal = !playsAsItIs && OriginalFiles.takes(media, capabilities: capabilities)
+        let isOriginal = !playsAsItIs && OriginalFiles.takes(media, from: book.kind(of: ratingKey), capabilities: capabilities)
         if !forceTranscode,
            isWithinLimit,
            playsAsItIs || isOriginal,
@@ -332,6 +333,12 @@ package enum StreamResolver {
             opensWhereAsked: book.isPlex(ratingKey),
             pieceFault: book.pieceFault(of: media, in: ratingKey, isCopied: isWithinLimit && delivery != .burned)
         )
+    }
+
+    /// Whether `media` is H.264 in more than eight bits or with more colour than usual, as many an anime is, which plays as a black picture.
+    private static func isBeyondTheChip(_ media: PlexMedia) -> Bool {
+        guard media.videoCodec?.lowercased() == "h264", let profile = media.videoProfile else { return false }
+        return profile.contains("10") || profile.contains("4:")
     }
 
     /// The full (not forced) text subtitle in `language`, a BCP 47 tag such as "en-US", for a viewer who keeps captions on.
@@ -476,7 +483,7 @@ package enum StreamResolver {
         order.subtitleStream = subtitleStream
         order.subtitleSize = Preferences.subtitleSize.rawValue
         order.profile = StreamProfile.extra(for: capabilities)
-        order.wantsTimedPieces = capabilities.playsEveryFile
+        order.reader = capabilities.playsEveryFile ? .everyKind : .player
         order.maxBitrate = isWithinLimit && !book.isPlex(ratingKey) ? nil : QualityPolicy.current(for: book.baseURL).ceiling
         return book.stream(order)
     }

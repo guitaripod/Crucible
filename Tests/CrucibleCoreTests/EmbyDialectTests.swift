@@ -168,17 +168,42 @@ struct EmbyDialectTests {
         #expect(server.query(of: "/base/LiveStreams/Close") == ["liveStreamId": "a_b", "playSessionId": "p1"])
     }
 
-    /// From the middle of a film Emby's playlist names no first piece unless the pieces are of the old kind.
-    @Test func aStreamThatBeginsOnTheWayIsInPiecesThatStandAlone() {
-        func stream(from start: Double?) -> String {
-            var order = StreamOrder(title: "7", session: "s")
-            order.file = "/library/parts/7/mediasource_8/file.mkv"
-            order.start = start
-            order.beginsAtStart = true
-            return JellyfinFiles.stream(order, from: .emby)
+    /// Emby ignores where a playlist should begin, so it is never asked to begin anywhere.
+    @Test func aStreamBeginsAtTheBeginningWhereverItShouldStart() {
+        var order = StreamOrder(title: "7", session: "s")
+        order.file = "/library/parts/7/mediasource_8/file.mkv"
+        order.start = 600
+        order.beginsAtStart = true
+        let stream = JellyfinFiles.stream(order, from: .emby)
+        #expect(stream.hasPrefix("/Videos/7/master.m3u8?") && !stream.contains("startTimeTicks") && stream.contains("mediaSourceId=mediasource_8"))
+    }
+
+    /// What was asked of the server for `path`, by name.
+    private func asked(_ path: String = "/library/metadata/7", by reader: StreamOrder.Reader, of server: ServerKind = .emby) -> [String: String] {
+        var order = StreamOrder(path: path, session: "s")
+        order.reader = reader
+        let fields = JellyfinFiles.stream(order, from: server).split(separator: "?").last?.split(separator: "&") ?? []
+        return Dictionary(fields.map { ($0.split(separator: "=")[0].description, $0.split(separator: "=").last?.description ?? "") }) { $1 }
+    }
+
+    /// The pieces of an MP4 are counted from zero whenever Emby starts over, and a picture passed on as it is begins seconds before its place
+    /// after a jump, so a player that jumps about gets neither.
+    @Test func eachReaderGetsPiecesItKeepsItsPlaceIn() {
+        let player = asked(by: .player)
+        #expect(player["segmentContainer"] == "ts" && player["videoCodec"] == "h264" && player["allowVideoStreamCopy"] == "false")
+        let broadcast = asked("/livetv/sessions/5/m5/l5", by: .player)
+        #expect(broadcast["segmentContainer"] == "ts" && broadcast["videoCodec"] == "h264" && broadcast["allowVideoStreamCopy"] == nil)
+        let everyKind = asked(by: .everyKind)
+        #expect(everyKind["segmentContainer"] == "ts" && everyKind["videoCodec"] == "h264,hevc" && everyKind["allowVideoStreamCopy"] == nil)
+        #expect(asked(by: .cutter)["segmentContainer"] == "mp4" && asked(by: .cutter)["videoCodec"] == "h264,hevc")
+        #expect(asked(by: .cutter)["breakOnNonKeyFrames"] == "false" && asked(by: .cutter)["audioCodec"] == "aac")
+        for server in [ServerKind.emby, .jellyfin] {
+            for reader in [StreamOrder.Reader.player, .cutter] { #expect(asked(by: reader, of: server)["h264-profile"] == "high,main,baseline,constrainedbaseline") }
+            #expect(asked(by: .everyKind, of: server)["h264-profile"] == nil)
         }
-        #expect(stream(from: 600).hasPrefix("/Videos/7/live.m3u8?") && stream(from: 600).contains("segmentContainer=ts") && stream(from: 600).contains("mediaSourceId=mediasource_8"))
-        #expect(stream(from: nil).hasPrefix("/Videos/7/master.m3u8?") && stream(from: nil).contains("segmentContainer=mp4"))
+        for reader in [StreamOrder.Reader.player, .everyKind, .cutter] {
+            #expect(asked(by: reader, of: .jellyfin)["segmentContainer"] == "mp4" && asked(by: reader, of: .jellyfin)["videoCodec"] == "h264,hevc")
+        }
     }
 
     @Test func anAddressForAReaderWithoutHeadersProvesItselfInEmbysWord() throws {

@@ -6,8 +6,12 @@ import MidgarCore
 /// Gives the player the playlists and the subtitle text of a stream as `SubtitledPlaylist` puts them right. The player takes a playlist from
 /// here as it is, and text only as an address, so text is handed over as one that holds it whole. A playlist the server does not give is
 /// left to the player to ask for itself, so it meets the failure as it does on any other stream.
+///
+/// The player shows no picture while it waits for text, and a server that has yet to read a subtitle out of a large file takes minutes. Text
+/// that is long in coming is left out, and the server goes on reading, so the next piece finds it ready.
 final class SubtitledStreamLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecked Sendable {
     private static let shared = SubtitledStreamLoader()
+    private static let patience: TimeInterval = 1.5
 
     private let queue = DispatchQueue(label: "com.guitaripod.crucible.subtitled-stream")
     /// What is being asked of the server, by the player's own request; touched on `queue` alone.
@@ -40,6 +44,14 @@ final class SubtitledStreamLoader: NSObject, AVAssetResourceLoaderDelegate, @unc
         }
         tasks[key] = task
         task.resume()
+        if url.pathExtension == "vtt" {
+            queue.asyncAfter(deadline: .now() + Self.patience) { [weak self] in
+                guard self?.tasks[key] === task, !request.isCancelled else { return }
+                self?.tasks.removeValue(forKey: key)
+                MidgarLog.notice("Subtitled stream: text is long in coming, the picture goes on", category: .playback)
+                Self.answer(request, with: SubtitledPlaylist.silence)
+            }
+        }
         return true
     }
 

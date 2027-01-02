@@ -31,15 +31,14 @@ package struct ServerAddressBook: Sendable, Hashable {
     }
 
     /// Whether what `id` names is on a Plex server.
-    package func isPlex(_ id: String) -> Bool { entry(id)?.book.kind == .plex }
+    package func isPlex(_ id: String) -> Bool { kind(of: id) == .plex }
+
+    /// The kind of server that has what `id` names; nil when it left.
+    package func kind(of id: String) -> ServerKind? { entry(id)?.book.kind }
 
     /// What is wrong with the list of pieces the server of `id` gives for `media`, whose picture it passes on as it is where that `isCopied`.
     package func pieceFault(of media: PlexMedia, in id: String, isCopied: Bool) -> PieceFault? {
-        switch entry(id)?.book.kind {
-        case .jellyfin: isCopied && CutPlaylist.misses(media) ? .even : nil
-        case .emby: .last
-        case .plex, nil: nil
-        }
+        isCopied && kind(of: id) == .jellyfin ? CutPlaylist.fault(of: media) : nil
     }
 
     /// How `subtitle` comes with the converted picture of `id`. A player that draws every subtitle itself takes the file of it where the
@@ -94,6 +93,12 @@ package struct ServerAddressBook: Sendable, Hashable {
         if let beside = subtitle.key { return file(beside) }
         guard let (book, part) = key.flatMap(entry), book.kind != .plex else { return nil }
         return JellyfinFiles.key(of: subtitle, in: part).flatMap { book.file($0) }
+    }
+
+    /// The words of `subtitle` in the file at `key` without their look, whatever kind it is of; nil where the server hands none out.
+    package func words(of subtitle: PlexStream, in key: String?) -> URL? {
+        guard let (book, part) = key.flatMap(entry), book.kind != .plex, let words = JellyfinFiles.key(of: subtitle, in: part) else { return nil }
+        return book.file(words.hasSuffix(JellyfinFiles.styled) ? String(words.dropLast(JellyfinFiles.styled.count)) : words)
     }
 
     /// The playlist of `order`, which the server packs or converts as it is played.
@@ -168,6 +173,23 @@ extension ServerAddressBook {
     }
 }
 
+extension StreamOrder {
+    /// Who reads the pieces of a stream, which says what an Emby server has to make of them. Its MP4 pieces are counted from zero each time
+    /// it starts over, and it starts over whenever a piece is asked for before it is made, so whoever jumps about in them loses the picture,
+    /// and so does a download that was interrupted. The pieces of a transport stream say their own time, and it waits with them. Where it passes the picture on as it is, though, the first
+    /// one after a jump begins at the key picture before its place in the list, seconds early, and Apple's player goes by the list.
+    package enum Reader: Sendable {
+        /// Apple's player, now or from a download, which shows HEVC from MP4 pieces alone: a film is encoded for it, a broadcast only where
+        /// it has to be.
+        case player
+        /// mpv, which takes every picture from every kind of piece.
+        case everyKind
+        /// A clip (`ClipStream`), whose pieces are kept and cut: each has to begin with a key picture, and the sound is the stereo AAC that
+        /// plays wherever a clip is sent. It sees to the pieces that are counted anew by itself.
+        case cutter
+    }
+}
+
 /// A stream asked of a server: what to play, from where, and what this device takes as it is.
 package struct StreamOrder: Sendable, Hashable {
     package typealias Field = (name: String, value: String)
@@ -194,9 +216,8 @@ package struct StreamOrder: Sendable, Hashable {
     package var subtitleStream: Int?
     /// What the device takes as it is, in the words of `StreamProfile`.
     package var profile: String?
-    /// Whether every piece has to say its own time, for a player that goes by the first header it read: Emby counts the pieces of its
-    /// usual kind from zero each time it starts over, and only a new header says where they belong.
-    package var wantsTimedPieces = false
+    /// Who reads the pieces. Plex reads the rest of it off `profile`.
+    package var reader = Reader.player
     /// The most the stream may take, in kbps; nil keeps the title's own quality.
     package var maxBitrate: Int?
     package var device: ServerAddressBook.Device

@@ -24,13 +24,16 @@ package struct PlaybackCapabilities: Sendable, Equatable {
     package let playsEveryFile: Bool
     /// Whether the app opens files the system player cannot play and repackages them here (`OriginalFiles`).
     package var opensOriginalFiles: Bool
+    /// Whether the app could do so at all, whoever it is for. What no server converts well is opened here for everybody.
+    package var carriesEngine: Bool
 
-    package init(decodesHEVC: Bool, decodesAV1: Bool, showsHDR: Bool, playsEveryFile: Bool = false, opensOriginalFiles: Bool = false) {
+    package init(decodesHEVC: Bool, decodesAV1: Bool, showsHDR: Bool, playsEveryFile: Bool = false, opensOriginalFiles: Bool = false, carriesEngine: Bool = false) {
         self.decodesHEVC = decodesHEVC
         self.decodesAV1 = decodesAV1
         self.showsHDR = showsHDR
         self.playsEveryFile = playsEveryFile
         self.opensOriginalFiles = opensOriginalFiles
+        self.carriesEngine = carriesEngine || opensOriginalFiles
     }
 
     /// The same device for a player that only takes what the system plays: a channel, a download, or a playback that is already in the
@@ -38,6 +41,7 @@ package struct PlaybackCapabilities: Sendable, Equatable {
     package var withoutOriginalFiles: PlaybackCapabilities {
         var plain = self
         plain.opensOriginalFiles = false
+        plain.carriesEngine = false
         return plain
     }
 
@@ -50,7 +54,8 @@ package struct PlaybackCapabilities: Sendable, Equatable {
             decodesHEVC: VTIsHardwareDecodeSupported(kCMVideoCodecType_HEVC),
             decodesAV1: VTIsHardwareDecodeSupported(kCMVideoCodecType_AV1),
             showsHDR: AVPlayer.eligibleForHDRPlayback,
-            opensOriginalFiles: OriginalFiles.isOn
+            opensOriginalFiles: OriginalFiles.isOn,
+            carriesEngine: OriginalFiles.isInstalled
         )
         #else
         return provided.withLock { $0 } ?? .everything
@@ -75,7 +80,7 @@ package struct PlaybackCapabilities: Sendable, Equatable {
         guard let listed = ProcessInfo.processInfo.environment["CRUCIBLE_CAPABILITIES"] else { return nil }
         let names = Set(listed.lowercased().split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) })
         return PlaybackCapabilities(decodesHEVC: names.contains("hevc"), decodesAV1: names.contains("av1"), showsHDR: names.contains("hdr"),
-                                    opensOriginalFiles: OriginalFiles.isOn)
+                                    opensOriginalFiles: OriginalFiles.isOn, carriesEngine: OriginalFiles.isInstalled)
     }
     #endif
 }

@@ -131,7 +131,7 @@ struct JellyfinLiveTests {
                 guard case .playlist(let list) = try await read(try #require(SubtitledPlaylist.server(of: address))) else { Issue.record("no list"); continue }
                 let piece = try #require(list.components(separatedBy: "\n").first { $0.hasPrefix("crucible-") }.flatMap(URL.init(string:)).flatMap(SubtitledPlaylist.server))
                 guard case .text(let text) = try await read(piece) else { Issue.record("no text"); continue }
-                #expect(text.contains(line) && text.contains("00:01.") && text.contains("MPEGTS:0,"))
+                #expect(text.contains(line) && text.contains("00:01.") && text.contains(member.kind == .emby ? "MPEGTS:900000," : "MPEGTS:0,"))
             }
             try await api.requestVoid(.stopTranscode(session: stream.sessionId))
         }

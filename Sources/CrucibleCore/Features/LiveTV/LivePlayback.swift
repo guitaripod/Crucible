@@ -217,6 +217,7 @@ package enum LivePlayback {
     static func transcodeURL(from book: ServerAddressBook, path: String, session: String) -> URL? {
         var order = StreamOrder(path: path, session: session, device: ServerAddressBook.Device(identifier: PlexHeaders.clientIdentifier, platform: AppPlatform.plexName))
         order.namesPlayer = true
+        order.reader = PlaybackCapabilities.current.playsEveryFile ? .everyKind : .player
         return book.stream(order)
     }
 
