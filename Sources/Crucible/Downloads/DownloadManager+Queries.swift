@@ -25,14 +25,17 @@ extension DownloadManager {
 
     func offlineAsset(for ratingKey: String) -> OfflineAsset? {
         guard let item = item(for: ratingKey), item.state == .completed else { return nil }
-        guard FileManager.default.fileExists(atPath: DownloadPaths.playlistURL(ratingKey: ratingKey).path) else { return nil }
+        let file = DownloadPaths.file(ratingKey: ratingKey)
+        guard file != nil || FileManager.default.fileExists(atPath: DownloadPaths.playlistURL(ratingKey: ratingKey).path) else { return nil }
         LocalMediaServer.shared.awaitReady(timeout: 2)
-        guard let url = LocalMediaServer.shared.playlistURL(ratingKey: ratingKey) else { return nil }
+        guard let url = LocalMediaServer.shared.address(of: file?.name ?? DownloadPaths.playlistName, ratingKey: ratingKey) else { return nil }
         return OfflineAsset(
             fileURL: url,
             markers: item.markers.map(\.asPlexMarker),
             durationSecs: item.durationSecs,
-            resumeSecs: item.resumeSecs
+            resumeSecs: item.resumeSecs,
+            file: file,
+            subtitleFiles: file.map { DownloadPaths.subtitles(of: $0, ratingKey: ratingKey) } ?? []
         )
     }
 

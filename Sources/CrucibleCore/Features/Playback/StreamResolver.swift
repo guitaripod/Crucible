@@ -230,18 +230,13 @@ package enum StreamResolver {
         let chapters = ChapterList.playable(metadata.Chapter ?? [])
         let segments = SkipSegments.make(markers: markers, chapters: metadata.Chapter ?? [], durationSecs: Double(part.duration ?? metadata.duration ?? 0) / 1000)
 
-        var selectedSubtitleId = selectedSubtitleId
-        var selectedAudioStreamId = selectedAudioStreamId
-        if selectedSubtitleId == nil, selectedAudioStreamId == nil {
-            if let languages {
-                (selectedSubtitleId, selectedAudioStreamId) = languages.streamIds(subtitles: subtitles, audioTracks: audioTracks)
-            } else if honorsServerSelection {
-                selectedSubtitleId = subtitles.first { $0.selected == true }?.id
-                    ?? captionLanguage.flatMap { captionSubtitle(in: $0, among: subtitles)?.id }
-            }
-        }
+        let starting = startingStreams(
+            StreamChoice(subtitleId: selectedSubtitleId, audioStreamId: selectedAudioStreamId), subtitles: subtitles, audioTracks: audioTracks,
+            languages: languages, honorsServerSelection: honorsServerSelection, captionLanguage: captionLanguage
+        )
+        let selectedSubtitleId = starting.subtitleId
+        let selectedAudioStreamId = starting.audioStreamId
         let subtitle = subtitles.first { $0.id != nil && $0.id == selectedSubtitleId }
-        selectedSubtitleId = subtitle?.id
         let defaultAudioId = audioTracks.first(where: { $0.isDefault == true })?.id ?? audioTracks.first?.id
         let wantsNonDefaultAudio = selectedAudioStreamId != nil && selectedAudioStreamId != defaultAudioId
         let subtitleIsInFile = subtitle.map(isFileTrack) ?? true
@@ -256,12 +251,7 @@ package enum StreamResolver {
 
         let source = DynamicRange(file: part.Stream)
         let playsAsItIs = capabilities.playsEveryFile || (
-            subtitleIsInFile
-                && !wantsNonDefaultAudio
-                && !source.isDualLayerDolbyVision
-                && !isBeyondTheChip(media)
-                && isDirectPlayable(container: media.containerName, videoCodec: media.videoCodec, audioCodec: media.audioCodec,
-                                    capabilities: capabilities)
+            subtitleIsInFile && !wantsNonDefaultAudio && systemPlays(media, capabilities: capabilities)
         )
         let isWithinLimit = media.isWithin(QualityPolicy.current(for: book.baseURL).ceiling)
         let isOriginal = !playsAsItIs && OriginalFiles.takes(media, from: book.kind(of: ratingKey), capabilities: capabilities)
@@ -333,6 +323,30 @@ package enum StreamResolver {
             opensWhereAsked: book.isPlex(ratingKey),
             pieceFault: book.pieceFault(of: media, in: ratingKey, isCopied: isWithinLimit && delivery != .burned)
         )
+    }
+
+    /// The streams a title starts with: those chosen by id, else the ones in the `languages` the viewer had before, else the subtitle the server
+    /// selected for the viewer or the one their device always shows captions in.
+    package static func startingStreams(
+        _ chosen: StreamChoice, subtitles: [PlexStream], audioTracks: [PlexStream],
+        languages: TrackLanguages?, honorsServerSelection: Bool, captionLanguage: String?
+    ) -> StreamChoice {
+        var (subtitle, audio) = (chosen.subtitleId, chosen.audioStreamId)
+        if subtitle == nil, audio == nil {
+            if let languages {
+                (subtitle, audio) = languages.streamIds(subtitles: subtitles, audioTracks: audioTracks)
+            } else if honorsServerSelection {
+                subtitle = subtitles.first { $0.selected == true }?.id ?? captionLanguage.flatMap { captionSubtitle(in: $0, among: subtitles)?.id }
+            }
+        }
+        return StreamChoice(subtitleId: subtitles.first { $0.id != nil && $0.id == subtitle }?.id, audioStreamId: audio)
+    }
+
+    /// Whether the system's player shows and sounds `media` as it lies on the server.
+    static func systemPlays(_ media: PlexMedia, capabilities: PlaybackCapabilities) -> Bool {
+        !DynamicRange(file: media.Part?.first?.Stream).isDualLayerDolbyVision
+            && !isBeyondTheChip(media)
+            && isDirectPlayable(container: media.containerName, videoCodec: media.videoCodec, audioCodec: media.audioCodec, capabilities: capabilities)
     }
 
     /// Whether `media` is H.264 in more than eight bits or with more colour than usual, as many an anime is, which plays as a black picture.

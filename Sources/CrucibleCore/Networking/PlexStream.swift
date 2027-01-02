@@ -1,6 +1,6 @@
 import Foundation
 
-package struct PlexStream: Decodable, Sendable, Identifiable {
+package struct PlexStream: Codable, Sendable, Identifiable {
     package let id: Int?
     package let streamType: Int
     /// The stream's number in its file, as the file counts them; nil for a subtitle in a file of its own.

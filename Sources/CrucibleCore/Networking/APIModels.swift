@@ -655,7 +655,7 @@ package struct PlexTranscodeSession: Decodable, Sendable {
 }
 
 /// A chapter of a title as the file names it (`includeChapters=1`), with the server's thumbnail of its first frame.
-package struct PlexChapter: Decodable, Sendable, Hashable {
+package struct PlexChapter: Codable, Sendable, Hashable {
     package let index: Int?
     package let tag: String?
     package let startTimeOffset: Int?
@@ -834,7 +834,7 @@ extension PlexMetadata {
     var introMarker: PlexMarker? { Marker?.first { $0.isIntro } }
 }
 
-package struct PlexMedia: Decodable, Sendable {
+package struct PlexMedia: Codable, Sendable {
     package let id: Int?
     package let videoCodec: String?
     let audioCodec: String?
@@ -872,7 +872,7 @@ package struct PlexMedia: Decodable, Sendable {
     }
 }
 
-package struct PlexPart: Decodable, Sendable {
+package struct PlexPart: Codable, Sendable {
     package let id: Int
     package let key: String
     package let file: String?

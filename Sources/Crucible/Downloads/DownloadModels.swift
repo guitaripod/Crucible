@@ -146,4 +146,7 @@ struct OfflineAsset: Sendable {
     let markers: [PlexMarker]
     let durationSecs: Double
     let resumeSecs: Double
+    /// The title's own file, when that was downloaded and not a converted copy, and the subtitles that came with it.
+    let file: DownloadedFile?
+    let subtitleFiles: Set<String>
 }

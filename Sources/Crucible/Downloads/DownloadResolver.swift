@@ -16,18 +16,24 @@ enum DownloadResolverError: Error, LocalizedError {
     }
 }
 
-/// Plans an offline download. Plex's universal transcoder only produces HLS (single-file `.mp4`
-/// transcode returns HTTP 400), so every download is an HLS stream fetched with `AVAssetDownloadTask`
-/// into a local `.movpkg`. Quality is controlled by `maxVideoBitrate`; Original keeps source codecs,
-/// HDR and surround sound via direct-stream remuxing, under the same client profile as streaming.
+/// Plans an offline download: the title's own file where this device plays one that is within the quality chosen, so the server only
+/// hands it out, and a converted copy otherwise. Plex's universal transcoder only produces HLS (single-file `.mp4` transcode returns
+/// HTTP 400), so a converted copy is an HLS stream, its quality controlled by `maxVideoBitrate`; Original keeps source codecs, HDR and
+/// surround sound via direct-stream remuxing, under the same client profile as streaming.
 enum DownloadResolver {
     private static let log = Logger(subsystem: "com.guitaripod.crucible", category: "downloads")
 
+    enum Source: Sendable {
+        /// The title's own file, from the server the book knows.
+        case file(DownloadedFile, ServerAddressBook)
+        /// A stream the server makes, with what has to be put right in the list of its pieces.
+        case converted(URL, PieceFault?)
+    }
+
     struct Plan: Sendable {
-        let url: URL
-        /// What has to be put right in the list of its pieces.
-        let pieceFault: PieceFault?
-        let sessionID: String
+        let source: Source
+        /// The server's session of a converted copy.
+        let sessionID: String?
         let estimatedBytes: Int64
         let durationMs: Int
         let markers: [StoredMarker]
@@ -54,7 +60,9 @@ enum DownloadResolver {
             throw DownloadResolverError.noMediaFound
         }
 
-        let durationMs = part.duration ?? metadata.duration ?? 0
+        let book = await api.addresses
+        let file = file(among: versions, of: metadata, from: book.kind(of: ratingKey), quality: quality)
+        let durationMs = (file?.media.Part?.first ?? part).duration ?? metadata.duration ?? 0
 
         let markers = SkipSegments.make(markers: metadata.Marker ?? [], chapters: metadata.Chapter ?? [], durationSecs: Double(durationMs) / 1000)
             .map { StoredMarker(type: $0.storedType, startMs: Int(($0.startSecs * 1000).rounded()), endMs: Int(($0.endSecs * 1000).rounded())) }
@@ -65,29 +73,28 @@ enum DownloadResolver {
             : metadata.thumb
 
         let bitrate = quality.maxVideoBitrate
-        let estimatedBytes: Int64
-        if let bitrate {
-            estimatedBytes = estimateBytes(kbps: bitrate, durationMs: durationMs)
-        } else {
-            estimatedBytes = part.size ?? estimateBytes(kbps: 12000, durationMs: durationMs)
-        }
-
         let sessionID = UUID().uuidString
-        let book = await api.addresses
-        let isWithinLimit = versions[mediaIndex].isWithin(bitrate)
-        let ceiling = isWithinLimit && !book.isPlex(ratingKey) ? nil : bitrate
-        guard let url = hlsURL(from: book, ratingKey: ratingKey, mediaIndex: mediaIndex, file: part.key, sessionID: sessionID, maxVideoBitrate: ceiling) else {
-            throw DownloadResolverError.noURL
+        let estimatedBytes: Int64
+        let source: Source
+        if let file {
+            estimatedBytes = file.bytes
+            source = .file(file, book)
+        } else {
+            estimatedBytes = bitrate.map { estimateBytes(kbps: $0, durationMs: durationMs) } ?? part.size ?? estimateBytes(kbps: 12000, durationMs: durationMs)
+            let isWithinLimit = versions[mediaIndex].isWithin(bitrate)
+            let ceiling = isWithinLimit && !book.isPlex(ratingKey) ? nil : bitrate
+            guard let url = hlsURL(from: book, ratingKey: ratingKey, mediaIndex: mediaIndex, file: part.key, sessionID: sessionID, maxVideoBitrate: ceiling) else {
+                throw DownloadResolverError.noURL
+            }
+            try await requestDecision(startURL: url, token: api.token)
+            source = .converted(url, book.pieceFault(of: versions[mediaIndex], in: ratingKey, isCopied: isWithinLimit))
         }
 
-        try await requestDecision(startURL: url, token: api.token)
-
-        log.notice("Planned HLS download \(ratingKey, privacy: .public) quality=\(quality.shortLabel, privacy: .public) bitrate=\(bitrate ?? 0)")
+        log.notice("Planned download \(ratingKey, privacy: .public) quality=\(quality.shortLabel, privacy: .public) bitrate=\(bitrate ?? 0) file=\(file != nil)")
 
         return Plan(
-            url: url,
-            pieceFault: book.pieceFault(of: versions[mediaIndex], in: ratingKey, isCopied: isWithinLimit),
-            sessionID: sessionID,
+            source: source,
+            sessionID: file == nil ? sessionID : nil,
             estimatedBytes: estimatedBytes,
             durationMs: durationMs,
             markers: markers,
@@ -103,6 +110,15 @@ enum DownloadResolver {
             summary: metadata.summary,
             posterPath: posterPath
         )
+    }
+
+    /// The best of `versions` to download as it lies on the server, if any is played here and within the quality chosen. A download goes on
+    /// the way it began: one that has pieces of a converted copy stays one, and one of a file keeps to that file while the server has it.
+    private static func file(among versions: [PlexMedia], of title: PlexMetadata, from kind: ServerKind?, quality: DownloadQuality) -> DownloadedFile? {
+        guard !FileManager.default.fileExists(atPath: DownloadPaths.playlistURL(ratingKey: title.id).path) else { return nil }
+        if let begun = DownloadPaths.file(ratingKey: title.id), versions.contains(where: begun.isOf) { return begun }
+        let files = versions.compactMap { DownloadedFile($0, of: title, from: kind, ceiling: quality.maxVideoBitrate, capabilities: .current) }
+        return MediaVersions.preferredIndex(files.map(\.media)).map { files[$0] }
     }
 
     /// Asks the server to decide on the download's stream before it starts, as the player does. A Plex server that holds a

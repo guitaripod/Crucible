@@ -48,12 +48,13 @@ extension DownloadManager {
         pumpQueue()
     }
 
-    /// True only when the persisted playlist exists AND every segment it references is on disk. The
+    /// True only when the persisted playlist, or the record of a file, exists AND every piece it references is on disk. The
     /// playlist is written at resolve time — before any segment downloads — so its mere presence says
     /// nothing about completeness; trusting it marked interrupted downloads as finished.
     private func completedAssetExists(_ item: DownloadItem) -> Bool {
-        let playlistURL = DownloadPaths.playlistURL(ratingKey: item.ratingKey)
-        guard let names = HLSDownloader.referencedLocalNames(inPlaylistAt: playlistURL), !names.isEmpty else { return false }
+        let names = DownloadPaths.file(ratingKey: item.ratingKey)?.names
+            ?? HLSDownloader.referencedLocalNames(inPlaylistAt: DownloadPaths.playlistURL(ratingKey: item.ratingKey))
+        guard let names, !names.isEmpty else { return false }
         let dir = DownloadPaths.assetDir(ratingKey: item.ratingKey)
         let fm = FileManager.default
         return names.allSatisfy { fm.fileExists(atPath: dir.appendingPathComponent($0).path) }

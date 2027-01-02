@@ -55,7 +55,7 @@ extension PlaybackSession {
         let began = ContinuousClock.now
         do {
             guard let open = OriginalFileOpener.open else { throw OriginalFileFailure(message: "no engine", isTheFile: false) }
-            let opened = try await open(OriginalFileRequest(stream: found, start: request.resumePosition, in: await api.addresses))
+            let opened = try await open(OriginalFileRequest(stream: found, start: request.resumePosition, in: await api.addresses, download: request.offline))
             guard !isStopped, !Task.isCancelled else {
                 opened.close(resetsDisplay: !Self.isAnyPlaying)
                 throw CancellationError()
@@ -67,6 +67,7 @@ extension PlaybackSession {
             guard !isStopped, !Task.isCancelled, !(error is CancellationError) else { throw CancellationError() }
             giveUpEngine(on: found, because: error)
             stream = nil
+            request = request.withoutDownload
             return try await resolve()
         }
     }
@@ -175,7 +176,7 @@ extension PlaybackSession {
         guard let original else { return false }
         do {
             tracker.beginSeek(to: position)
-            try await original.reopen(OriginalFileRequest(stream: resolved, start: position, in: await api.addresses))
+            try await original.reopen(OriginalFileRequest(stream: resolved, start: position, in: await api.addresses, download: request.offline))
             guard !isStopped else { return true }
             if autoplay { original.play() }
             return true

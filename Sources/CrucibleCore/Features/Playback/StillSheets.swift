@@ -2,7 +2,7 @@ import Foundation
 
 /// Preview stills drawn side by side on large sheets, as Jellyfin keeps them: one still every `interval` seconds, `columns` by
 /// `rows` of them on a sheet. A sheet is one picture of a few hundred kilobytes and covers a quarter of an hour of a film.
-package struct StillSheets: Decodable, Sendable, Hashable {
+package struct StillSheets: Codable, Sendable, Hashable {
     /// Where a still lies: on which sheet, and how many stills from its left and its top.
     package struct Place: Sendable, Hashable {
         package let sheet: Int

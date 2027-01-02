@@ -30,14 +30,14 @@ extension PlayerCoordinator {
         followScrubStills()
     }
 
-    /// Points the preview at the stills of the title on screen: a download's own file, or the server's stills of the file
-    /// being played when it has made them. A title with neither keeps a preview of the time and chapter alone.
+    /// Points the preview at the stills of the title on screen: a download's own file where the system reads it, or the server's stills of the
+    /// file being played when it has made them. A title with neither keeps a preview of the time and chapter alone.
     func followScrubStills() {
         followChase()
         guard scrubPreview != nil || surface != nil else { return }
         let held = scrubPreview?.stills ?? surface?.stills
         let stills: ScrubStillSource?
-        if let offline = request.offline {
+        if let offline = request.offline, offline.file?.isOpenedHere != true {
             stills = FileScrubStills(fileURL: offline.fileURL)
         } else if let part = ScrubStills.part(of: session.stream?.media) {
             if (held as? any ServerStills)?.partID == part.id { return }

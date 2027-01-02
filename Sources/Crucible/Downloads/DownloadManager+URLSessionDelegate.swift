@@ -8,12 +8,8 @@ extension DownloadManager {
         downloadTask: URLSessionDownloadTask,
         didFinishDownloadingTo location: URL
     ) {
-        guard let parts = Self.descriptor(downloadTask) else { return }
-        let status = (downloadTask.response as? HTTPURLResponse)?.statusCode ?? 0
-        let size = (try? location.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-        guard (200...299).contains(status), size > 0,
-              DownloadPaths.commitSegment(tempURL: location, ratingKey: parts.key, name: parts.name) else {
-            MidgarLog.error("Segment rejected status=\(status) size=\(size) key=\(parts.key) name=\(parts.name)", category: .persistence)
+        guard let parts = Self.descriptor(downloadTask), parts.name != Self.leadInName else { return }
+        guard DownloadPaths.keep(location, of: downloadTask.response, to: downloadTask.originalRequest, ratingKey: parts.key, name: parts.name) else {
             Task { @MainActor in DownloadManager.shared.handleSegmentError(ratingKey: parts.key, token: parts.token) }
             return
         }

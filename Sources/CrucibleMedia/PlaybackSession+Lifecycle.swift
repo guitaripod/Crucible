@@ -199,11 +199,11 @@ extension PlaybackSession {
             seekOriginalAfterReturn(original, to: position, resumesPlayback: resumesPlayback)
             return
         }
-        let tolerance = request.offline == nil ? CMTime.zero : CMTime(seconds: ResumeStrategy.offlineToleranceBefore, preferredTimescale: 600)
+        let tolerance = !request.playsConvertedCopy ? CMTime.zero : CMTime(seconds: ResumeStrategy.offlineToleranceBefore, preferredTimescale: 600)
         player.seek(
             to: CMTime(seconds: position, preferredTimescale: 600),
             toleranceBefore: tolerance,
-            toleranceAfter: request.offline == nil ? .zero : .positiveInfinity
+            toleranceAfter: !request.playsConvertedCopy ? .zero : .positiveInfinity
         ) { @Sendable [weak self] _ in
             Task { @MainActor in
                 if resumesPlayback, self?.isStopped == false { self?.player?.play() }

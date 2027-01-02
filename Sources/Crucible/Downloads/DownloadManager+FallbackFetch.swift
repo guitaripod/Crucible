@@ -38,26 +38,21 @@ extension DownloadManager {
                 self?.fallbackFetchers[ratingKey] = nil
                 endAssertion()
             }
+            if let job = self?.jobs[ratingKey], let request = job.leadIn.flatMap(job.request(for:)) { _ = try? await URLSession.shared.download(for: request) }
             var fetched = 0
             while let self, !Task.isCancelled,
                   let job = self.jobs[ratingKey], job.token == token,
                   let idx = self.index(ratingKey), self.items[idx].state == .downloading {
                 guard let name = job.names.first(where: { !job.onDisk.contains(HLSDownloader.localName(for: $0)) }) else { return }
                 let local = HLSDownloader.localName(for: name)
-                guard let url = HLSDownloader.segmentURL(name: name, base: job.base) else {
+                guard let request = job.request(for: name) else {
                     self.failItem(ratingKey, message: String(localized: "Could not build segment URL"))
                     return
                 }
-                var request = URLRequest(url: url)
-                request.timeoutInterval = 90
-                request.setValue("*/*", forHTTPHeaderField: "Accept")
                 do {
                     let (tmp, response) = try await URLSession.shared.download(for: request)
-                    let status = (response as? HTTPURLResponse)?.statusCode ?? 0
                     guard !Task.isCancelled, self.jobs[ratingKey]?.token == token else { return }
-                    guard (200...299).contains(status),
-                          DownloadPaths.commitSegment(tempURL: tmp, ratingKey: ratingKey, name: local) else {
-                        MidgarLog.error("Fallback segment failed status=\(status) key=\(ratingKey) name=\(local)", category: .persistence)
+                    guard DownloadPaths.keep(tmp, of: response, to: request, ratingKey: ratingKey, name: local) else {
                         self.handleSegmentError(ratingKey: ratingKey, token: token)
                         return
                     }

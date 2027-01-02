@@ -24,17 +24,17 @@ extension DownloadManager {
             if let posterPath = plan.posterPath ?? items[idx].plexThumbPath {
                 fetchPoster(path: posterPath, ratingKey: ratingKey, baseURL: cfg.baseURL, token: cfg.token)
             }
-            let resolved = try await HLSDownloader.resolve(masterURL: plan.url, ratingKey: ratingKey, pieceFault: plan.pieceFault)
-            let onDisk = await HLSDownloader.segmentsOnDisk(resolved.segments, ratingKey: ratingKey)
+            let (source, names) = try await open(plan, ratingKey: ratingKey)
+            let onDisk = await HLSDownloader.segmentsOnDisk(names, ratingKey: ratingKey)
             guard let liveIdx = index(ratingKey), items[liveIdx].state == .downloading else {
-                abandonTranscodeSession(plan.sessionID, ratingKey: ratingKey)
+                if let plannedSessionID { abandonTranscodeSession(plannedSessionID, ratingKey: ratingKey) }
                 return
             }
             let token = UUID().uuidString
-            jobs[ratingKey] = SegmentJob(base: resolved.base, names: resolved.segments, onDisk: onDisk, token: token, refreshes: refreshes)
+            jobs[ratingKey] = SegmentJob(source: source, names: names, onDisk: onDisk, token: token, refreshes: refreshes, leadIn: leadIn(plan, to: names, onDisk: onDisk))
             cancelInflight(ratingKey, scope: .excluding(token))
             resolveRetries[ratingKey] = nil
-            MidgarLog.notice("Download \(refreshes == 0 ? "started" : "resumed") key=\(ratingKey) quality=\(quality.shortLabel) segments=\(resolved.segments.count) onDisk=\(onDisk.count)", category: .persistence)
+            MidgarLog.notice("Download \(refreshes == 0 ? "started" : "resumed") key=\(ratingKey) quality=\(quality.shortLabel) pieces=\(names.count) onDisk=\(onDisk.count)", category: .persistence)
             enqueueAllSegments(ratingKey)
         } catch {
             guard index(ratingKey) != nil else {
@@ -42,6 +42,27 @@ extension DownloadManager {
                 return
             }
             handleResolveFailure(ratingKey, error: error)
+        }
+    }
+
+    /// The piece to ask for and throw away before the first that is missing of `names`, where that is in the middle of a film Jellyfin passes
+    /// on as it is: it begins such a stream with half a second that has no sound.
+    private func leadIn(_ plan: DownloadResolver.Plan, to names: [String], onDisk: Set<String>) -> String? {
+        guard case .converted(_, .some) = plan.source,
+              let first = names.firstIndex(where: { !onDisk.contains(HLSDownloader.localName(for: $0)) }), first > 1 else { return nil }
+        return names[first - 1]
+    }
+
+    /// Makes the title's folder ready and says what goes in it, and from where.
+    private func open(_ plan: DownloadResolver.Plan, ratingKey: String) async throws -> (SegmentJob.Source, names: [String]) {
+        switch plan.source {
+        case .file(let file, let book):
+            try DownloadPaths.begin(file, ratingKey: ratingKey)
+            return (.file(file, book), file.names)
+        case .converted(let url, let pieceFault):
+            DownloadPaths.forgetFile(ratingKey: ratingKey)
+            let resolved = try await HLSDownloader.resolve(masterURL: url, ratingKey: ratingKey, pieceFault: pieceFault)
+            return (.stream(resolved.base), resolved.segments)
         }
     }
 

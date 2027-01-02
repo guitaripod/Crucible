@@ -1,3 +1,4 @@
+import CrucibleCore
 import Foundation
 import Network
 import os
@@ -6,7 +7,8 @@ import os
 /// reliably play a local `file://` HLS playlist (Apple's only sanctioned offline-HLS path is
 /// `.movpkg`, which Plex's on-demand transcode breaks), but it plays HTTP HLS perfectly — so offline
 /// playback points at `http://127.0.0.1:<port>/<ratingKey>/index.m3u8`, served from the on-disk
-/// segment folder. Bound to the loopback interface, so nothing off-device can reach it.
+/// segment folder. A title's own file (`DownloadedFile`) is served the same way under its name, read
+/// out of its pieces. Bound to the loopback interface, so nothing off-device can reach it.
 final class LocalMediaServer: @unchecked Sendable {
     static let shared = LocalMediaServer()
     private static let log = Logger(subsystem: "com.guitaripod.crucible", category: "downloads")
@@ -64,10 +66,11 @@ final class LocalMediaServer: @unchecked Sendable {
         return port != 0
     }
 
-    func playlistURL(ratingKey: String) -> URL? {
+    /// Where the file of that `name` in the title's folder is served.
+    func address(of name: String, ratingKey: String) -> URL? {
         let port = port
         guard port != 0 else { return nil }
-        return URL(string: "http://127.0.0.1:\(port)/\(ratingKey)/index.m3u8")
+        return URL(string: "http://127.0.0.1:\(port)/\(ratingKey)/\(name)")
     }
 
     // MARK: - Connection handling
@@ -106,6 +109,11 @@ final class LocalMediaServer: @unchecked Sendable {
             send(connection, status: 404)
             return
         }
+        let rangeLine = lines.first { $0.lowercased().hasPrefix("range:") }
+        if components[1].hasPrefix(DownloadedFile.stem), let file = DownloadPaths.file(ratingKey: components[0]), file.name == components[1] {
+            send(connection, file, in: components[0], range: rangeLine.flatMap { parseRange($0, total: Int(file.bytes)) })
+            return
+        }
         let fileURL = DownloadPaths.directory
             .appendingPathComponent(components[0])
             .appendingPathComponent(components[1])
@@ -121,7 +129,6 @@ final class LocalMediaServer: @unchecked Sendable {
         else if components[1].hasSuffix(".mp4") || components[1].hasSuffix(".m4s") { contentType = "video/mp4" }
         else { contentType = "application/octet-stream" }
 
-        let rangeLine = lines.first { $0.lowercased().hasPrefix("range:") }
         if let rangeLine, let range = parseRange(rangeLine, total: data.count) {
             var headers = "HTTP/1.1 206 Partial Content\r\n"
             headers += "Content-Type: \(contentType)\r\n"
@@ -149,6 +156,44 @@ final class LocalMediaServer: @unchecked Sendable {
         let upper = min(total - 1, end)
         guard lower <= upper else { return nil }
         return lower..<(upper + 1)
+    }
+
+    private static let handful: Int64 = 1 << 20
+
+    /// Sends a title's own file, or a part of it, out of its pieces, a handful of bytes each time the reader has taken the last. A player
+    /// asks for all there is from a place on and hangs up when it has enough.
+    private func send(_ connection: NWConnection, _ file: DownloadedFile, in folder: String, range: Range<Int>?) {
+        let wanted = range.map { Int64($0.lowerBound)..<Int64($0.upperBound) } ?? 0..<file.bytes
+        var headers = range == nil ? "HTTP/1.1 200 OK\r\n" : "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes \(wanted.lowerBound)-\(wanted.upperBound - 1)/\(file.bytes)\r\n"
+        headers += "Content-Type: \(Self.kind(of: file.name))\r\nContent-Length: \(wanted.count)\r\nAccept-Ranges: bytes\r\nConnection: close\r\n\r\n"
+        let folder = DownloadPaths.assetDir(ratingKey: folder)
+        connection.send(content: Data(headers.utf8), completion: .contentProcessed { [weak self] error in
+            guard error == nil else { return connection.cancel() }
+            self?.sendOn(connection, file.stretches(of: wanted)[...], in: folder, reading: nil)
+        })
+    }
+
+    private func sendOn(_ connection: NWConnection, _ stretches: ArraySlice<DownloadedFile.Stretch>, in folder: URL, reading: FileHandle?) {
+        guard let next = stretches.first, let piece = reading ?? (try? FileHandle(forReadingFrom: folder.appendingPathComponent(next.piece))),
+              (try? piece.seek(toOffset: UInt64(next.bytes.lowerBound))) != nil,
+              let data = try? piece.read(upToCount: Int(min(Int64(next.bytes.count), Self.handful))), !data.isEmpty else { return connection.cancel() }
+        let reached = next.bytes.lowerBound + Int64(data.count)
+        let isThrough = reached >= next.bytes.upperBound
+        let rest = stretches.dropFirst()
+        let left = isThrough ? rest : [DownloadedFile.Stretch(piece: next.piece, bytes: reached..<next.bytes.upperBound)] + rest
+        connection.send(content: data, completion: .contentProcessed { [weak self] error in
+            guard error == nil, !left.isEmpty else { return connection.cancel() }
+            self?.sendOn(connection, left, in: folder, reading: isThrough ? nil : piece)
+        })
+    }
+
+    private static func kind(of name: String) -> String {
+        switch name.split(separator: ".").last {
+        case "mp4", "m4v": "video/mp4"
+        case "mov": "video/quicktime"
+        case "ts", "mpegts", "m2ts": "video/mp2t"
+        default: "application/octet-stream"
+        }
     }
 
     private func send(_ connection: NWConnection, status: Int) {

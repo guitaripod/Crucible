@@ -3,8 +3,8 @@ import Foundation
 import Network
 import os
 
-/// State-of-the-art offline download engine. Plex only transcodes to HLS, so each download is fetched
-/// segment-by-segment over a **background `URLSession`** — transfers run in the system daemon and
+/// State-of-the-art offline download engine. A title is its own file where this device plays that (`DownloadedFile`), and a converted
+/// stream otherwise, which Plex only makes as HLS. Either is fetched piece by piece over a **background `URLSession`** — transfers run in the system daemon and
 /// continue while the app is suspended or terminated, and iOS wakes the app to advance the chain.
 /// Segments are fetched sequentially per item (matching Plex's on-demand transcoder); a fresh Plex
 /// session is re-minted on failure. Includes a concurrency-limited queue, Wi-Fi-only gating (via
@@ -16,6 +16,8 @@ final class DownloadManager: NSObject {
     static let sessionIdentifier = "com.guitaripod.crucible.segments"
     static let continuedTaskIdentifier = "com.guitaripod.crucible.download.continued"
     private static let log = Logger(subsystem: "com.guitaripod.crucible", category: "downloads")
+    /// What the piece that is thrown away goes by among the tasks (`SegmentJob.leadIn`).
+    nonisolated static let leadInName = "lead-in"
     static let maxSessionRefreshes = 12
     static let maxResolveRetries = 5
 
@@ -23,12 +25,31 @@ final class DownloadManager: NSObject {
     var config: Config?
 
     struct SegmentJob {
-        let base: URL
+        /// Where the pieces come from: a stream the server makes, by where it lists them, or the title's own file.
+        enum Source: Sendable {
+            case stream(URL)
+            case file(DownloadedFile, ServerAddressBook)
+        }
+
+        let source: Source
         let names: [String]
         var onDisk: Set<String>
         let token: String
         var refreshes: Int
+        /// A piece that is only asked for so the one after it comes out whole.
+        let leadIn: String?
         var total: Int { names.count }
+
+        func request(for name: String) -> URLRequest? {
+            let asked: URLRequest? = switch source {
+            case .stream(let base): HLSDownloader.segmentURL(name: name, base: base).map { URLRequest(url: $0) }
+            case .file(let file, let book): file.request(for: name, in: book)
+            }
+            guard var request = asked else { return nil }
+            request.timeoutInterval = 90
+            request.setValue("*/*", forHTTPHeaderField: "Accept")
+            return request
+        }
     }
 
     var items: [DownloadItem] = []

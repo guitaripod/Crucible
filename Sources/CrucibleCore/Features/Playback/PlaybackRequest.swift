@@ -54,12 +54,42 @@ package struct OfflinePlaybackSource: Sendable {
     package let durationSecs: Double
     /// Where the downloaded copy itself was left, for an episode played before it is offered as Up Next.
     package let resumeSecs: Double
+    /// The title's own file, when that is what was downloaded and not a converted copy.
+    package let file: DownloadedFile?
+    /// The subtitles beside the film that came with it.
+    package let subtitleFiles: Set<String>
 
-    package init(fileURL: URL, markers: [PlexMarker], durationSecs: Double, resumeSecs: Double = 0) {
+    package init(fileURL: URL, markers: [PlexMarker], durationSecs: Double, resumeSecs: Double = 0, file: DownloadedFile? = nil, subtitleFiles: Set<String> = []) {
+        self.file = file
+        self.subtitleFiles = subtitleFiles
         self.fileURL = fileURL
         self.markers = markers
         self.durationSecs = durationSecs
         self.resumeSecs = resumeSecs
+    }
+
+    /// The stream the download plays as. The title's own file has all of its tracks, and starts with those `choose` takes from its subtitles
+    /// and its sounds; a converted copy has none to choose from.
+    package func stream(choosing choose: (_ subtitles: [PlexStream], _ sounds: [PlexStream]) -> StreamChoice) -> ResolvedStream {
+        guard let file else {
+            return ResolvedStream(url: fileURL, isDirectPlay: true, sessionId: "offline", subtitles: [], audioTracks: [], markers: markers)
+        }
+        let streams = file.media.Part?.first?.Stream ?? []
+        let subtitles = streams.filter { $0.streamType == 3 && ($0.key == nil || url(of: $0) != nil) }
+        let sounds = streams.filter { $0.streamType == 2 }
+        let chosen = choose(subtitles, sounds)
+        let isPicture = subtitles.first { $0.id == chosen.subtitleId }?.isBitmap == true
+        return ResolvedStream(
+            url: fileURL, isDirectPlay: true, sessionId: "offline", subtitles: subtitles, audioTracks: sounds, markers: markers,
+            media: file.media, chapters: file.chapters, chosenSubtitleId: chosen.subtitleId, chosenAudioStreamId: chosen.audioStreamId,
+            subtitleDelivery: chosen.subtitleId == nil ? .none : file.isOpenedHere && isPicture ? .drawn : .track, isOriginal: file.isOpenedHere
+        )
+    }
+
+    /// Where the file of a subtitle that came with the film is; nil for one the film carries, or that the server did not give.
+    package func url(of subtitle: PlexStream) -> URL? {
+        guard let name = DownloadedFile.name(ofSubtitle: subtitle), subtitleFiles.contains(name) else { return nil }
+        return fileURL.deletingLastPathComponent().appendingPathComponent(name)
     }
 }
 
@@ -91,7 +121,7 @@ package struct PlaybackRequest: Sendable {
     package let selectedAudioStreamId: Int?
     /// The languages to start in when no stream is chosen by id: the ones the viewer had on the episode before.
     package let trackLanguages: TrackLanguages?
-    package let offline: OfflinePlaybackSource?
+    package private(set) var offline: OfflinePlaybackSource?
     package let queue: PlaybackQueue?
     /// Set when `resumePosition` is only what the caller's copy of the title said: the session reads the title again before
     /// it starts and begins where the server has it now, so a title another device moved on since starts in the right place.
@@ -178,6 +208,16 @@ package struct PlaybackRequest: Sendable {
             titlesBefore: titlesBefore
         )
     }
+
+    /// The same request played from the server, for a download that turned out not to play.
+    package var withoutDownload: PlaybackRequest {
+        var request = self
+        request.offline = nil
+        return request
+    }
+
+    /// Whether what plays is a download the server converted, whose pieces a seek cannot land inside of exactly.
+    package var playsConvertedCopy: Bool { offline.map { $0.file == nil } ?? false }
 
     package var isEpisode: Bool { mediaType == "episode" }
 

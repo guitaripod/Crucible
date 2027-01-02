@@ -281,7 +281,7 @@ extension PlaybackSession {
         switch ResumeStrategy.make(
             resumePosition: resumePosition,
             needsSeek: stream.needsSeek,
-            isOffline: request.offline != nil
+            isOffline: request.playsConvertedCopy
         ) {
         case .none:
             if autoplay { player.play() }

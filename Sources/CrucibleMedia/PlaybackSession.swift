@@ -23,7 +23,7 @@ import MidgarCore
 /// `CancellationError`, `begin()` returns nil), so a retry or a second presentation makes a new session.
 @MainActor
 package final class PlaybackSession {
-    package private(set) var request: PlaybackRequest
+    package internal(set) var request: PlaybackRequest
     /// Whether this session counts as a player that has its title open, which keeps the device's saved position of it from
     /// being sent while it plays.
     private var holdsPlayingTitle = false
@@ -247,16 +247,26 @@ package final class PlaybackSession {
             queue: request.queue,
             markers: []
         )
-        if let offline = request.offline {
-            stream = ResolvedStream(
-                url: offline.fileURL,
-                isDirectPlay: true,
-                sessionId: "offline",
-                subtitles: [],
-                audioTracks: [],
-                markers: offline.markers
+        if let offline = request.offline { take(offline) }
+    }
+
+    /// Starts on a download, which needs nothing of the server. Its own file starts with the tracks a stream of it would.
+    private func take(_ download: OfflinePlaybackSource) {
+        let languages = startingLanguages
+        let stream = download.stream { subtitles, sounds in
+            StreamResolver.startingStreams(
+                StreamChoice(subtitleId: selectedSubtitleId, audioStreamId: selectedAudioStreamId), subtitles: subtitles, audioTracks: sounds,
+                languages: languages, honorsServerSelection: languages == nil, captionLanguage: SystemCaptions.alwaysOnLanguage
             )
         }
+        self.stream = stream
+        if !request.playsConvertedCopy { tracksChosen(on: stream, languages: languages) }
+    }
+
+    private func tracksChosen(on stream: ResolvedStream, languages: TrackLanguages?) {
+        selectedSubtitleId = stream.chosenSubtitleId
+        selectedAudioStreamId = stream.chosenAudioStreamId
+        subtitlesTurnedOff = stream.chosenSubtitleId == nil && languages?.subtitlesOff == true
     }
 
     /// A session dropped without `stop()` gives its title back, so the device's saved position of it is reported again.
@@ -347,6 +357,9 @@ package final class PlaybackSession {
         CreditsWatch.hasReached(absolute: bestKnownPosition, duration: request.durationSecs, creditsStart: creditsStartSecs)
     }
 
+    /// Whether the title can begin at once: a download the system's player plays, which nothing has to be asked about or opened first.
+    package var isReady: Bool { stream.map { !$0.isOriginal || original != nil } ?? false }
+
     /// Makes the title ready to play: its stream is resolved, and a file the system player cannot open is opened by the engine.
     package func prepare() async throws -> ResolvedStream {
         let found = try await resolve()
@@ -389,9 +402,7 @@ package final class PlaybackSession {
             throw CancellationError()
         }
         stream = resolved
-        selectedSubtitleId = resolved.chosenSubtitleId
-        selectedAudioStreamId = resolved.chosenAudioStreamId
-        subtitlesTurnedOff = resolved.chosenSubtitleId == nil && languages?.subtitlesOff == true
+        tracksChosen(on: resolved, languages: languages)
         return resolved
     }
 

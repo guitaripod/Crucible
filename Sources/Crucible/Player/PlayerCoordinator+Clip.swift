@@ -91,8 +91,8 @@ extension PlayerCoordinator {
             mediaIndex: session.stream?.mediaIndex ?? 0,
             file: part.map { ClipStream.File(key: $0.key, sound: session.selectedAudioStreamId) },
             duration: request.durationSecs,
-            download: request.offline?.fileURL,
-            hasSubtitles: request.offline == nil && subtitle.map { !$0.isBitmap } ?? false,
+            download: request.playsConvertedCopy ? request.offline?.fileURL : nil,
+            hasSubtitles: !request.playsConvertedCopy && subtitle.map { !$0.isBitmap } ?? false,
             subtitle: subtitle,
             playerStart: session.streamStart
         )
@@ -104,7 +104,7 @@ extension PlayerCoordinator {
 
     /// Frames for the editor's strip from the moment it opens, while the scene itself is on its way.
     private func clipStills() -> (any ScrubStillSource)? {
-        if let offline = request.offline { return FileScrubStills(fileURL: offline.fileURL) }
+        if let offline = request.offline, offline.file?.isOpenedHere != true { return FileScrubStills(fileURL: offline.fileURL) }
         return ScrubStills.part(of: session.stream?.media).map { ServerStillSource.stills(of: $0, api: api) }
     }
 }

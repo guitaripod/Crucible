@@ -156,7 +156,9 @@ final class PlayerCoordinator: NSObject {
             fileURL: asset.fileURL,
             markers: asset.markers,
             durationSecs: asset.durationSecs,
-            resumeSecs: resumeSecs
+            resumeSecs: resumeSecs,
+            file: asset.file,
+            subtitleFiles: asset.subtitleFiles
         )
     }
 
@@ -179,8 +181,7 @@ final class PlayerCoordinator: NSObject {
 
         if request.offline != nil {
             MidgarLog.notice("Playing offline asset for ratingKey=\(request.ratingKey)", category: .playback)
-            startPlayback(from: viewController)
-            return
+            guard !session.isReady else { return startPlayback(from: viewController) }
         }
 
         let spinner = UIActivityIndicatorView(style: .large)

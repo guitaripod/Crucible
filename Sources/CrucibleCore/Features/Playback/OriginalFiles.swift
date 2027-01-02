@@ -51,6 +51,7 @@ package enum OriginalFiles {
         guard !stream.isDirectPlay, state.withLock({ $0.isInstalled && !$0.isUnlocked }), let media = stream.media, media.isWithin(quality.ceiling) else { return false }
         var withPro = capabilities
         withPro.opensOriginalFiles = true
+        withPro.carriesEngine = true
         return takes(media, capabilities: withPro)
     }
 
@@ -78,7 +79,12 @@ package enum OriginalFiles {
     /// What an Emby server has is opened here for everybody. It hands Apple's player a picture as it is only in pieces the player loses its
     /// place in (`StreamOrder.Reader`), and encoding every film anew is more than a small server can do.
     package static func takes(_ media: PlexMedia, from kind: ServerKind? = nil, capabilities: PlaybackCapabilities) -> Bool {
-        guard capabilities.opensOriginalFiles || capabilities.carriesEngine && kind == .emby, let parts = media.Part, parts.count == 1, let part = parts.first, !hasRefused(part.key),
+        (capabilities.opensOriginalFiles || kind == .emby) && reads(media, capabilities: capabilities)
+    }
+
+    /// Whether the engine, where the app carries it, opens `media`, whoever it is for.
+    static func reads(_ media: PlexMedia, capabilities: PlaybackCapabilities) -> Bool {
+        guard capabilities.carriesEngine, let parts = media.Part, parts.count == 1, let part = parts.first, !hasRefused(part.key),
               let container = media.containerName, containers.contains(container) else { return false }
         return decodes(media, picture: part.Stream?.first { $0.streamType == 1 }, capabilities: capabilities)
     }
@@ -155,18 +161,19 @@ package struct OriginalFileRequest: Sendable, Equatable {
 
     package var chosenSubtitle: OriginalTrack? { subtitles.first { $0.id == subtitle } }
 
-    /// `book` knows where the files of the subtitles beside the film are. A track the server names by no id cannot be chosen, and is
-    /// left out after its place was counted.
-    package init(stream: ResolvedStream, start: Double, in book: ServerAddressBook) {
+    /// `book` knows where the files of the subtitles beside the film are, unless they came with the `download`. A track the server names by no
+    /// id cannot be chosen, and is left out after its place was counted.
+    package init(stream: ResolvedStream, start: Double, in book: ServerAddressBook, download: OfflinePlaybackSource? = nil) {
+        let file = { (subtitle: PlexStream) in download?.url(of: subtitle) ?? subtitle.key.flatMap { book.file($0) } }
         url = stream.url
         self.start = max(0, start)
-        audioTracks = Self.tracks(stream.audioTracks, in: book)
-        subtitles = Self.tracks(stream.subtitles, in: book)
+        audioTracks = Self.tracks(stream.audioTracks, file: file)
+        subtitles = Self.tracks(stream.subtitles, file: file)
         audio = PlaybackTrackMenu.playingAudioId(stream.audioTracks, selectedId: stream.chosenAudioStreamId)
         subtitle = stream.chosenSubtitleId
     }
 
-    private static func tracks(_ streams: [PlexStream], in book: ServerAddressBook) -> [OriginalTrack] {
+    private static func tracks(_ streams: [PlexStream], file: (PlexStream) -> URL?) -> [OriginalTrack] {
         let inFile = streams.filter { $0.key == nil }.enumerated().sorted { left, right in
             (left.element.index ?? left.offset, left.offset) < (right.element.index ?? right.offset, right.offset)
         }.map(\.element)
@@ -176,7 +183,7 @@ package struct OriginalFileRequest: Sendable, Equatable {
                 id: id,
                 index: stream.key == nil ? stream.index : nil,
                 place: inFile.firstIndex { $0.id == id } ?? 0,
-                file: stream.key.flatMap { book.file($0) },
+                file: file(stream),
                 format: stream.key == nil ? nil : stream.format ?? stream.codec,
                 language: stream.bcp47Language,
                 name: stream.title ?? stream.displayTitle,

@@ -331,6 +331,8 @@ enum PhoneDebugWalk {
         case "packgo":
             guard let pack = front as? TripPackViewController else { return false }
             pack.debugPack()
+        case "download":
+            return download(step.argument, on: tabBar)
         case "unpack":
             DownloadManager.shared.deleteAll()
         case "tonight":

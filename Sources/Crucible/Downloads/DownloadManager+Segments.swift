@@ -50,13 +50,9 @@ extension DownloadManager {
         let session = self.session
         enqueueQueue.async {
             var enqueued = 0
-            for name in job.names {
-                let local = HLSDownloader.localName(for: name)
-                guard !job.onDisk.contains(local), let url = HLSDownloader.segmentURL(name: name, base: job.base) else { continue }
-                var request = URLRequest(url: url)
-                request.timeoutInterval = 90
+            for (local, name) in [(Self.leadInName, job.leadIn)] + job.names.map({ (HLSDownloader.localName(for: $0), $0) }) {
+                guard let name, !job.onDisk.contains(local), var request = job.request(for: name) else { continue }
                 request.allowsCellularAccess = allowsCellular
-                request.setValue("*/*", forHTTPHeaderField: "Accept")
                 let task = session.downloadTask(with: request)
                 task.taskDescription = "\(ratingKey)|\(local)|\(job.token)"
                 task.resume()

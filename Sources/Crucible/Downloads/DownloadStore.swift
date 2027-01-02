@@ -1,4 +1,6 @@
+import CrucibleCore
 import Foundation
+import MidgarCore
 import os
 
 /// Deterministic on-disk locations for downloaded media. Kept nonisolated so the background
@@ -22,8 +24,40 @@ enum DownloadPaths {
         directory.appendingPathComponent(ratingKey, isDirectory: true)
     }
 
+    static let playlistName = "index.m3u8"
+
     static func playlistURL(ratingKey: String) -> URL {
-        assetDir(ratingKey: ratingKey).appendingPathComponent("index.m3u8")
+        assetDir(ratingKey: ratingKey).appendingPathComponent(playlistName)
+    }
+
+    /// The file this title's folder holds, whole or as far as it has come; nil for a converted copy.
+    static func file(ratingKey: String) -> DownloadedFile? {
+        let record = assetDir(ratingKey: ratingKey).appendingPathComponent(DownloadedFile.recordName)
+        return (try? Data(contentsOf: record)).flatMap { try? JSONDecoder().decode(DownloadedFile.self, from: $0) }
+    }
+
+    /// Makes the title's folder ready for `file`, emptied of anything that is not of it.
+    static func begin(_ file: DownloadedFile, ratingKey: String) throws {
+        let folder = assetDir(ratingKey: ratingKey)
+        guard self.file(ratingKey: ratingKey)?.isOf(file.media) != true else { return }
+        try? FileManager.default.removeItem(at: folder)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        excludeFromBackup(folder)
+        try JSONEncoder().encode(file).write(to: folder.appendingPathComponent(DownloadedFile.recordName), options: .atomic)
+    }
+
+    /// Empties the title's folder of a file that is not gone on with.
+    static func forgetFile(ratingKey: String) {
+        guard file(ratingKey: ratingKey) != nil else { return }
+        try? FileManager.default.removeItem(at: assetDir(ratingKey: ratingKey))
+    }
+
+    /// The subtitles beside `file` that the server gave.
+    static func subtitles(of file: DownloadedFile, ratingKey: String) -> Set<String> {
+        let folder = assetDir(ratingKey: ratingKey)
+        return Set(file.names.filter(DownloadedFile.isSpare).filter { name in
+            ((try? folder.appendingPathComponent(name).resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0) > 0
+        })
     }
 
     static func posterURL(ratingKey: String) -> URL {
@@ -34,9 +68,22 @@ enum DownloadPaths {
         directory.appendingPathComponent("\(ratingKey).resume")
     }
 
+    /// Keeps what a server sent for `name` if it is what `request` asked for. A file the film plays without is kept empty when the server has
+    /// none, so it is not asked for again.
+    static func keep(_ sent: URL, of response: URLResponse?, to request: URLRequest?, ratingKey: String, name: String) -> Bool {
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        let size = (try? sent.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        guard DownloadedFile.isAnswer(Int64(size), status: status, to: request) else {
+            MidgarLog.error("Piece refused status=\(status) size=\(size) key=\(ratingKey) name=\(name)", category: .persistence)
+            guard DownloadedFile.isSpare(name) else { return false }
+            return FileManager.default.createFile(atPath: assetDir(ratingKey: ratingKey).appendingPathComponent(name).path, contents: nil)
+        }
+        return commitSegment(tempURL: sent, ratingKey: ratingKey, name: name)
+    }
+
     /// Synchronously moves a finished segment temp file into the item's asset folder. Safe to call
     /// from the background URLSession delegate queue (the temp file is valid only until it returns).
-    static func commitSegment(tempURL: URL, ratingKey: String, name: String) -> Bool {
+    private static func commitSegment(tempURL: URL, ratingKey: String, name: String) -> Bool {
         let dir = assetDir(ratingKey: ratingKey)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let dest = dir.appendingPathComponent(name)
