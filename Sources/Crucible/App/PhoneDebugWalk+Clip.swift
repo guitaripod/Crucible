@@ -40,7 +40,7 @@ extension PhoneDebugWalk {
         case "export":
             screen.finish { url in
                 let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
-                MidgarLog.notice("Debug walk: clip of \(size / 1024) KB written", category: .lifecycle)
+                MidgarLog.notice("Debug walk: clip of \(size / 1024) KB written, \(studio.trim.start) to \(studio.trim.end) s of the title", category: .lifecycle)
                 keep(url)
             }
         default: return false

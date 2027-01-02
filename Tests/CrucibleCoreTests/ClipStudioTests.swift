@@ -205,6 +205,52 @@ import Testing
         #expect(PieceOpening(Data()) == nil)
     }
 
+    /// The header Emby writes when it starts over at 2:00: the picture begins there, its own clock two frames on. Its empty table of samples is
+    /// what AVFoundation leaves the whole picture out over.
+    private func restarted() -> Data {
+        let edits = box("edts", box("elst", word(0) + word(2) + word(120_000) + word(UInt32.max) + word(0x10000) + word(0) + word(2002) + word(0x10000)))
+        let tables = box("minf", box("stbl", box("stsd", word(0) + word(0)) + box("sdtp", word(0))))
+        let media = box("mdia", box("mdhd", word(0) + word(0) + word(0) + word(24000)) + box("hdlr", word(0) + word(0) + Array("vide".utf8)) + tables)
+        let picture = box("trak", box("tkhd", word(3) + word(0) + word(0) + word(1)) + edits + media)
+        return Data(box("moov", box("mvhd", word(0) + word(0) + word(0) + word(1000)) + picture + track(2, "soun", 48000)))
+    }
+
+    @Test func aStreamThatStartedOverSaysWhereItBelongs() throws {
+        let opening = try #require(PieceOpening(restarted()))
+        #expect(opening.linesUpItself && opening.picture?.begins == 120)
+        let piece = Data(box("moof", run(1, at: 72_000, delay: 2002) + run(2, at: 144_000, delay: 0)))
+        let start = try #require(PieceStart(piece, opening: opening))
+        #expect(abs(start.length - 1001.0 / 24000) < 0.0001)
+        let placed = start.placed(by: opening)
+        #expect(abs(placed.picture - 123) < 0.0001)
+        #expect(placed.sound == 3)
+    }
+
+    @Test func whatAVFoundationStumblesOverIsTakenOut() throws {
+        let written = restarted()
+        let read = PieceOpening.withoutEdits(written)
+        #expect(read.count == written.count)
+        for name in ["edts", "sdtp"] { #expect(written.range(of: Data(name.utf8)) != nil && read.range(of: Data(name.utf8)) == nil) }
+        #expect(read.range(of: Data("stsd".utf8)) != nil)
+        let opening = try #require(PieceOpening(read))
+        #expect(!opening.linesUpItself && opening.picture?.begins == 0 && opening.sound?.number == 2)
+        #expect(PieceOpening.withoutEdits(Data([0, 0, 0, 9])) == Data([0, 0, 0, 9]))
+    }
+
+    /// Jellyfin's stream begins where the clip does and grows; Emby's is the whole title's, whose pieces say where they are.
+    @Test(arguments: [(ServerKind.jellyfin, ClipStream.Pieces.growing, "start"), (.emby, .restarting, "whole")])
+    func anotherServersStreamIsCutTheSameWay(_ kind: ServerKind, _ pieces: ClipStream.Pieces, _ begins: String) throws {
+        let book = ServerAddressBook(kind: kind, baseURL: try #require(URL(string: "http://10.0.0.2:8096")), token: "t")
+        let file = ClipStream.File(key: "/library/parts/42/9f/file.mkv", sound: 7)
+        let stream = try #require(ClipStream(of: "42", mediaIndex: 0, file: file, from: 555.4, carriesSubtitles: true, book: book, capabilities: PlaybackCapabilities(decodesHEVC: true, decodesAV1: false, showsHDR: false)))
+        #expect(stream.pieces == pieces)
+        let query = try #require(URLComponents(url: stream.url, resolvingAgainstBaseURL: false)?.queryItems)
+        func value(_ name: String) -> String? { query.first { $0.name.lowercased() == name.lowercased() }?.value }
+        #expect(value("segmentContainer") == "mp4" && value("audioCodec") == "aac" && value("maxAudioChannels") == "2")
+        #expect((value("startTimeTicks") != nil) == (begins == "start"))
+        #expect(value("deviceId")?.hasSuffix("-clip") == true, "the film paused under the editor keeps its own")
+    }
+
     /// Cut-off and garbled files give nothing back rather than a crash.
     @Test func noBytesBreakTheReader() throws {
         let opening = try #require(PieceOpening(Data(box("moov", track(1, "vide", 24000)))))

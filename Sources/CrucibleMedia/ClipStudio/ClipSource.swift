@@ -33,9 +33,15 @@ package final class ClipSource: Sendable {
         package let hasSubtitles: Bool
         /// Where the stream on the player begins, for a server whose streams do not say.
         package let playerStart: Double
+        /// The file that plays and the sound and the subtitle it plays with, which a Plex server knows by itself.
+        package let file: ClipStream.File?
+        package let subtitle: PlexStream?
 
-        package init(ratingKey: String, mediaIndex: Int, duration: Double, download: URL?, hasSubtitles: Bool, playerStart: Double) {
+        package init(ratingKey: String, mediaIndex: Int, file: ClipStream.File?, duration: Double, download: URL?, hasSubtitles: Bool, subtitle: PlexStream?,
+                     playerStart: Double) {
             self.ratingKey = ratingKey
+            self.file = file
+            self.subtitle = subtitle
             self.mediaIndex = mediaIndex
             self.duration = duration
             self.download = download
@@ -79,8 +85,9 @@ package final class ClipSource: Sendable {
         let started = ContinuousClock.now
         if let download = title.download {
             do {
-                let list = try await read(list: download, headers: [:])
-                let material = try await join(list, from: download, headers: [:], window: window, into: folder, usable: usable, onPiece: onPiece, onUsable: onUsable)
+                let list = ClipPlaylist(String(decoding: try await ClipPieceReader.bytes(download, headers: [:]), as: UTF8.self))
+                let reader = try await ClipPieceReader(list, at: download, from: window.lowerBound, isDownload: true, playerStart: title.playerStart)
+                let material = try await join(reader, window: window, into: folder, usable: usable, onPiece: onPiece, onUsable: onUsable)
                 note("download", window, since: started)
                 return Scene(material: material, cues: [])
             } catch ClipSourceError.olderDownload {
@@ -101,127 +108,121 @@ package final class ClipSource: Sendable {
         onPiece: @escaping @Sendable (Arrival) async -> Void, onUsable: @escaping @Sendable (ClipMaterial) async -> Void
     ) async throws -> Scene {
         let book = await api.addresses
-        guard let stream = ClipStream(of: title.ratingKey, mediaIndex: title.mediaIndex, from: window.lowerBound, carriesSubtitles: title.hasSubtitles, book: book) else {
-            throw ClipSourceError.unreadable
-        }
+        guard let stream = ClipStream(
+            of: title.ratingKey, mediaIndex: title.mediaIndex, file: title.file, from: window.lowerBound, carriesSubtitles: title.hasSubtitles, book: book
+        ) else { throw ClipSourceError.unreadable }
         defer {
             let api = api
             Task { try? await api.requestVoid(.stopTranscode(session: stream.session)) }
         }
         try await stream.settle()
-        let master = String(decoding: try await bytes(stream.url, headers: stream.headers), as: UTF8.self)
-        guard let address = ClipPlaylist.pictureList(in: master), let pictures = URL(string: address, relativeTo: stream.url)?.absoluteURL else {
-            throw ClipSourceError.unreadable
-        }
-        let list = try await read(list: pictures, headers: stream.headers)
-        let material = try await join(list, from: pictures, headers: stream.headers, window: window, into: folder, usable: usable, onPiece: onPiece, onUsable: onUsable)
+        let master = String(decoding: try await ClipPieceReader.bytes(stream.url, headers: stream.headers), as: UTF8.self)
+        let reader = try await ClipPieceReader(stream, answering: master, from: window.lowerBound, playerStart: title.playerStart)
+        let material = try await join(reader, window: window, into: folder, usable: usable, onPiece: onPiece, onUsable: onUsable)
         note("stream", window, since: started)
-        let subtitles = title.hasSubtitles ? ClipPlaylist.subtitleList(in: master).flatMap { URL(string: $0, relativeTo: stream.url)?.absoluteURL } : nil
-        let cues = await subtitles.asyncMap { await self.cues(from: $0, headers: stream.headers, in: window, shift: list.beginsMidway ? 0 : self.title.playerStart) } ?? []
+        guard title.hasSubtitles else { return Scene(material: material, cues: []) }
+        let cues: [ClipCue] = if stream.pieces == .listed {
+            await cues(listedIn: master, of: stream, in: window, shift: reader.list.beginsMidway ? 0 : title.playerStart)
+        } else {
+            await cues(inFileFrom: book, in: window)
+        }
         return Scene(material: material, cues: cues)
     }
 
     // MARK: - Joining
 
     private func join(
-        _ list: ClipPlaylist, from address: URL, headers: [String: String], window: ClosedRange<Double>, into folder: URL, usable: Double,
+        _ reader: ClipPieceReader, window: ClosedRange<Double>, into folder: URL, usable: Double,
         onPiece: @escaping @Sendable (Arrival) async -> Void, onUsable: @escaping @Sendable (ClipMaterial) async -> Void
     ) async throws -> ClipMaterial {
-        guard let head = list.opening, let headURL = URL(string: head, relativeTo: address)?.absoluteURL else { throw ClipSourceError.olderDownload }
-        let header = try await bytes(headURL, headers: headers)
-        guard let opening = PieceOpening(header) else { throw ClipSourceError.unreadable }
-        let shift = opening.linesUpItself && title.download == nil ? title.playerStart : 0
-        let whole = folder.appendingPathComponent("whole.mp4")
-        try header.write(to: whole)
-        let writer = try FileHandle(forWritingTo: whole)
-        defer { try? writer.close() }
-        try writer.seekToEnd()
-
-        var index = opening.linesUpItself ? 0 : list.index(at: window.lowerBound - shift)
-        if title.download != nil { index = max(index - 1, 0) }
-        var times: PieceTimes?
+        var reader = reader
+        var joints: [ClipJoint] = []
+        defer { joints.forEach { $0.close() } }
         var hasHandedOver = false
         var reach = -Double.infinity
-        while index < list.pieces.count, reach < window.upperBound {
+        while reach < window.upperBound {
             try Task.checkCancellation()
-            let piece = list.pieces[index]
-            guard let url = URL(string: piece.name, relativeTo: address)?.absoluteURL else { throw ClipSourceError.unreadable }
-            let data: Data
+            let piece: ClipPieceReader.Piece?
             do {
-                data = try await bytes(url, headers: headers)
+                piece = try await reader.next()
             } catch {
-                guard times != nil, !Task.isCancelled else { throw error }
-                MidgarLog.notice("Clip: piece \(index) did not come, \(error.localizedDescription); ending at what is here", category: .playback)
+                guard !joints.isEmpty, !Task.isCancelled else { throw error }
+                MidgarLog.notice("Clip: a piece after \(Int(reach)) s did not come, \(error.localizedDescription); ending at what is here", category: .playback)
                 break
             }
-            index += 1
-            guard let start = PieceStart(data, opening: opening) else {
-                if times == nil { continue }
+            guard let piece else { break }
+            guard let start = piece.start else {
+                if joints.isEmpty { continue }
                 break
             }
-            let known = times ?? PieceTimes(
-                opening: opening, first: start,
-                lead: PieceClock.lead(first: start.picture, listed: piece.start, beginsMidway: list.beginsMidway), shift: shift
-            )
-            times = known
-            try writer.write(contentsOf: data)
-            reach = known.onTitle(start.picture) + piece.length
-            let alone = folder.appendingPathComponent("piece-\(index).mp4")
-            try (header + data).write(to: alone)
-            let own = PieceTimes(opening: opening, first: start, lead: known.lead, shift: shift)
+            if joints.last?.header != piece.header {
+                joints.last?.close()
+                let times = PieceTimes(opening: piece.opening, first: start, lead: reader.lead(of: start, listed: piece.listed), shift: reader.shift)
+                joints.append(try ClipJoint(header: piece.header, times: times, at: folder.appendingPathComponent("whole-\(joints.count).mp4")))
+            }
+            guard let joint = joints.last else { break }
+            try joint.add(piece.data)
+            reach = joint.times.onTitle(start.picture) + piece.length
+            let alone = folder.appendingPathComponent("piece-\(piece.number).mp4")
+            try (piece.header + piece.data).write(to: alone)
+            let own = PieceTimes(opening: piece.opening, first: start, lead: joint.times.lead, shift: joint.times.shift)
             if let material = try? await own.open(alone, withSound: false) {
                 await onPiece(Arrival(piece: material, file: alone, reach: reach))
             }
             if !hasHandedOver, reach >= usable, reach < window.upperBound {
                 hasHandedOver = true
-                try writer.synchronize()
-                let early = folder.appendingPathComponent("early.mp4")
-                try FileManager.default.copyItem(at: whole, to: early)
-                if let material = try? await known.open(early) { await onUsable(material) }
+                if let material = try? await material(of: joints, asOfNow: folder.appendingPathComponent("early.mp4")) { await onUsable(material) }
             }
         }
-        guard let times else { throw ClipSourceError.unreadable }
-        try writer.synchronize()
-        return try await times.open(whole)
+        guard let material = try await material(of: joints) else { throw ClipSourceError.unreadable }
+        return material
+    }
+
+    /// What `joints` hold. `copy` is where the last of them, which is still written to, is copied for it.
+    private func material(of joints: [ClipJoint], asOfNow copy: URL? = nil) async throws -> ClipMaterial? {
+        var stretches: [ClipMaterial] = []
+        for joint in joints {
+            try joint.settle()
+            var file = joint.file
+            if let copy, joint === joints.last {
+                try FileManager.default.copyItem(at: file, to: copy)
+                file = copy
+            }
+            stretches.append(try await joint.times.open(file))
+        }
+        return try ClipMaterial.joined(stretches)
     }
 
     // MARK: - Subtitles
 
-    private func cues(from address: URL, headers: [String: String], in window: ClosedRange<Double>, shift: Double) async -> [ClipCue] {
-        guard let list = try? await read(list: address, headers: headers) else { return [] }
+    /// The lines of the subtitle a Plex server sends beside the picture, in short files of their own.
+    private func cues(listedIn master: String, of stream: ClipStream, in window: ClosedRange<Double>, shift: Double) async -> [ClipCue] {
+        guard let address = ClipPlaylist.subtitleList(in: master).flatMap({ URL(string: $0, relativeTo: stream.url)?.absoluteURL }),
+              let data = try? await ClipPieceReader.bytes(address, headers: stream.headers) else { return [] }
+        let list = ClipPlaylist(String(decoding: data, as: UTF8.self))
         let from = max(list.index(at: window.lowerBound - shift) - 1, 0)
         let to = min(list.index(at: window.upperBound - shift) + 1, list.pieces.count - 1)
         guard from <= to else { return [] }
         var cues: [ClipCue] = []
         for piece in list.pieces[from...to] {
-            guard let url = URL(string: piece.name, relativeTo: address)?.absoluteURL, let data = try? await bytes(url, headers: headers) else { continue }
+            guard let url = URL(string: piece.name, relativeTo: address)?.absoluteURL, let data = try? await ClipPieceReader.bytes(url, headers: stream.headers) else { continue }
             cues += ClipSubtitles.cues(in: String(decoding: data, as: UTF8.self), shift: shift)
         }
-        return ClipSubtitles.joined(cues).filter { $0.end > window.lowerBound && $0.start < window.upperBound }
+        return Self.cues(cues, in: window)
     }
 
-    // MARK: - Reading
-
-    private func read(list: URL, headers: [String: String]) async throws -> ClipPlaylist {
-        ClipPlaylist(String(decoding: try await bytes(list, headers: headers), as: UTF8.self))
+    /// The lines of the subtitle in the file a server that hands them out whole has of it.
+    private func cues(inFileFrom book: ServerAddressBook, in window: ClosedRange<Double>) async -> [ClipCue] {
+        guard let subtitle = title.subtitle, let url = book.words(of: subtitle, in: title.file?.key),
+              let data = try? await ClipPieceReader.bytes(url, headers: ServerAddressBook.headers(for: url, token: book.token)) else { return [] }
+        return Self.cues(ClipSubtitles.cues(in: String(decoding: data, as: UTF8.self)), in: window)
     }
 
-    private func bytes(_ url: URL, headers: [String: String]) async throws -> Data {
-        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 60)
-        for (key, value) in headers { request.setValue(value, forHTTPHeaderField: key) }
-        let (data, response) = try await HTTPSession.current.data(for: request)
-        guard let status = (response as? HTTPURLResponse)?.statusCode, (200...299).contains(status) else { throw ClipSourceError.unreadable }
-        return data
+    private static func cues(_ cues: [ClipCue], in window: ClosedRange<Double>) -> [ClipCue] {
+        ClipSubtitles.joined(cues).filter { $0.end > window.lowerBound && $0.start < window.upperBound }
     }
 
     private func note(_ kind: String, _ window: ClosedRange<Double>, since: ContinuousClock.Instant) {
         MidgarLog.notice("Clip: \(kind) of ratingKey=\(title.ratingKey) from \(Int(window.lowerBound)) to \(Int(window.upperBound)) s here in \((ContinuousClock.now - since).milliseconds) ms", category: .playback)
-    }
-}
-
-private extension Optional where Wrapped: Sendable {
-    func asyncMap<Result>(_ transform: (Wrapped) async -> Result) async -> Result? {
-        guard let self else { return nil }
-        return await transform(self)
     }
 }

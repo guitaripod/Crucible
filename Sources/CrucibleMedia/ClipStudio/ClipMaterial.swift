@@ -17,6 +17,21 @@ package struct ClipMaterial: @unchecked Sendable {
     }
 
     package func titleSeconds(at time: CMTime) -> Double { time.seconds + origin }
+
+    /// Stretches that follow one another, in files of their own because the server started over between them, as one. Where two hold the
+    /// same moment the earlier one is shown.
+    static func joined(_ stretches: [ClipMaterial]) throws -> ClipMaterial? {
+        guard let first = stretches.first, stretches.count > 1, let whole = first.composition.mutableCopy() as? AVMutableComposition else { return stretches.first }
+        var end = first.range.upperBound
+        for next in stretches.dropFirst() where next.range.upperBound > end {
+            let start = max(end, next.range.lowerBound)
+            let place = first.time(at: start)
+            if whole.duration > place { whole.removeTimeRange(CMTimeRange(start: place, end: whole.duration)) }
+            try whole.insertTimeRange(CMTimeRange(start: next.time(at: start), end: next.time(at: next.range.upperBound)), of: next.composition, at: place)
+            end = next.range.upperBound
+        }
+        return ClipMaterial(composition: whole, origin: first.origin, range: first.range.lowerBound...end, frameSize: first.frameSize, frameRate: first.frameRate)
+    }
 }
 
 /// How the clock of a file made of a stream's pieces maps onto the title.

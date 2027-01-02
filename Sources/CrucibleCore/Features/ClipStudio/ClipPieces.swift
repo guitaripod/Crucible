@@ -14,11 +14,14 @@ package struct ClipPlaylist: Equatable, Sendable {
     package let pieces: [Piece]
     /// Whether the server began making the stream somewhere in the title rather than at its start.
     package let beginsMidway: Bool
+    /// Whether no piece is still to come.
+    package let isComplete: Bool
 
     package init(_ text: String) {
         var opening: String?
         var pieces: [Piece] = []
         var midway = false
+        var complete = false
         var clock = 0.0
         var length = 0.0
         for line in Self.lines(text) {
@@ -28,6 +31,8 @@ package struct ClipPlaylist: Equatable, Sendable {
                 opening = Self.address(in: line)
             } else if line.hasPrefix("#EXT-X-START:") {
                 midway = true
+            } else if line.hasPrefix("#EXT-X-ENDLIST") {
+                complete = true
             } else if !line.hasPrefix("#") {
                 pieces.append(Piece(name: line, start: clock, length: length))
                 clock += length
@@ -37,6 +42,7 @@ package struct ClipPlaylist: Equatable, Sendable {
         self.opening = opening
         self.pieces = pieces
         beginsMidway = midway
+        isComplete = complete
     }
 
     /// The first piece to read for what happens at `seconds`.
@@ -68,6 +74,9 @@ package struct PieceOpening: Equatable, Sendable {
         package let number: UInt32
         package let isPicture: Bool
         package let timescale: Double
+        /// What the file's edit list says: how long after the title's start the track begins, and how far its own clock is by then.
+        package var begins = 0.0
+        package var clock = 0.0
     }
 
     package let tracks: [Track]
@@ -81,18 +90,51 @@ package struct PieceOpening: Equatable, Sendable {
         var tracks: [Track] = []
         var linesUp = false
         for movie in MP4Box.all("moov", in: data) {
+            let movieClock = movie.children(named: "mvhd").first.flatMap { $0.word($0.byte(0) == 1 ? 20 : 12) }.map(Double.init) ?? 0
             for track in movie.children(named: "trak") {
                 linesUp = linesUp || track.children(named: "edts").isEmpty == false
                 guard let header = track.children(named: "tkhd").first, let media = track.children(named: "mdia").first,
                       let clock = media.children(named: "mdhd").first, let handler = media.children(named: "hdlr").first,
                       let number = header.word(header.byte(0) == 1 ? 20 : 12), let timescale = clock.word(clock.byte(0) == 1 ? 20 : 12), timescale > 0,
                       let kind = handler.text(8, count: 4), kind == "vide" || kind == "soun" else { continue }
-                tracks.append(Track(number: number, isPicture: kind == "vide", timescale: Double(timescale)))
+                let edit = Self.edit(of: track, movieClock: movieClock)
+                tracks.append(Track(number: number, isPicture: kind == "vide", timescale: Double(timescale), begins: edit.begins, clock: edit.clock / Double(timescale)))
             }
         }
         guard tracks.contains(where: \.isPicture) else { return nil }
         self.tracks = tracks
         linesUpItself = linesUp
+    }
+
+    /// What a track's edit list says: a stretch of nothing first, if the track begins late, in seconds, and then the reading of the
+    /// track's own clock it starts from.
+    private static func edit(of track: MP4Box, movieClock: Double) -> (begins: Double, clock: Double) {
+        guard let list = track.children(named: "edts").first?.children(named: "elst").first, let count = list.word(4) else { return (0, 0) }
+        let isLong = list.byte(0) == 1
+        var begins = 0.0
+        for entry in 0..<Int(min(count, 4)) {
+            let place = 8 + entry * (isLong ? 20 : 12)
+            guard let length = isLong ? list.long(place).map(Double.init) : list.word(place).map(Double.init),
+                  let clock = isLong ? list.long(place + 8).map({ Double(Int64(bitPattern: $0)) }) : list.word(place + 4).map({ Double(Int32(bitPattern: $0)) }) else { break }
+            guard clock < 0 else { return (begins, clock) }
+            begins += movieClock > 0 ? length / movieClock : 0
+        }
+        return (begins, 0)
+    }
+
+    /// `header` with what AVFoundation must not see taken for something to skip: its edit lists, which it reads in ways of its own and which
+    /// are known here, and the empty table of samples Emby writes for some films, over which it leaves the whole picture out.
+    package static func withoutEdits(_ header: Data) -> Data {
+        var header = header
+        for movie in MP4Box.all("moov", in: header) {
+            for track in movie.children(named: "trak") {
+                let tables = track.children(named: "mdia").flatMap { $0.children(named: "minf") }.flatMap { $0.children(named: "stbl") }
+                for box in track.children(named: "edts") + tables.flatMap({ $0.children(named: "sdtp") }) {
+                    header.replaceSubrange(box.name(in: header), with: Data("free".utf8))
+                }
+            }
+        }
+        return header
     }
 }
 
@@ -103,16 +145,37 @@ package struct PieceStart: Equatable, Sendable {
     package let picture: Double
     package let reordering: Double
     package let sound: Double?
+    /// How long the piece's picture lasts.
+    package let length: Double
+
+    private init(picture: Double, reordering: Double, sound: Double?, length: Double) {
+        self.picture = picture
+        self.reordering = reordering
+        self.sound = sound
+        self.length = length
+    }
+
+    /// The same start on the title's own timeline, for a file whose header says where its tracks belong there.
+    package func placed(by opening: PieceOpening) -> PieceStart {
+        guard let track = opening.picture else { return self }
+        return PieceStart(
+            picture: picture + reordering - track.clock + track.begins, reordering: reordering,
+            sound: sound.flatMap { sound in opening.sound.map { sound - $0.clock + $0.begins } }, length: length
+        )
+    }
 
     package init?(_ data: Data, opening: PieceOpening) {
         var picture: Double?
         var reordering = 0.0
         var sound: Double?
-        for fragment in MP4Box.all("moof", in: data).prefix(1) {
+        var length = 0.0
+        for fragment in MP4Box.all("moof", in: data) {
             for run in fragment.children(named: "traf") {
                 guard let number = run.children(named: "tfhd").first?.word(4), let track = opening.tracks.first(where: { $0.number == number }),
                       let clock = run.children(named: "tfdt").first, let ticks = clock.byte(0) == 1 ? clock.long(4) : clock.word(4).map(UInt64.init) else { continue }
                 if track.isPicture {
+                    length += run.children(named: "trun").reduce(0) { $0 + Self.ticks(of: $1, usually: Self.usualLength(run)) } / track.timescale
+                    guard picture == nil else { continue }
                     picture = Double(ticks) / track.timescale
                     reordering = Double(Self.firstDelay(run.children(named: "trun").first)) / track.timescale
                 } else if sound == nil {
@@ -124,6 +187,21 @@ package struct PieceStart: Equatable, Sendable {
         self.picture = picture
         self.reordering = reordering
         self.sound = sound
+        self.length = length
+    }
+
+    /// How long a frame lasts where the run does not say so for each.
+    private static func usualLength(_ run: MP4Box) -> Double {
+        guard let header = run.children(named: "tfhd").first, let flags = header.word(0), flags & 0x8 != 0 else { return 0 }
+        return header.word(8 + (flags & 0x1 != 0 ? 8 : 0) + (flags & 0x2 != 0 ? 4 : 0)).map(Double.init) ?? 0
+    }
+
+    private static func ticks(of run: MP4Box, usually usual: Double) -> Double {
+        guard let flags = run.word(0), let count = run.word(4), count < 100_000 else { return 0 }
+        guard flags & 0x100 != 0 else { return Double(count) * usual }
+        let first = 8 + (flags & 0x1 != 0 ? 4 : 0) + (flags & 0x4 != 0 ? 4 : 0)
+        let step = [0x100, 0x200, 0x400, 0x800].reduce(0) { $0 + (flags & $1 != 0 ? 4 : 0) }
+        return (0..<Int(count)).reduce(0) { $0 + (run.word(first + $1 * step).map(Double.init) ?? 0) }
     }
 
     /// How long after it is decoded the first frame of a run is shown.
@@ -150,6 +228,10 @@ struct MP4Box {
     let name: String
     private let data: Data
     private let body: Range<Int>
+    private let header: Int
+
+    /// Where in `data`, which it was read from, its name stands.
+    func name(in data: Data) -> Range<Int> { (body.lowerBound - header + 4)..<(body.lowerBound - header + 8) }
 
     static func all(_ name: String, in data: Data) -> [MP4Box] {
         boxes(in: data, range: data.startIndex..<data.endIndex).filter { $0.name == name }
@@ -190,7 +272,7 @@ struct MP4Box {
                 length = range.upperBound - offset
             }
             guard length >= header, offset + length <= range.upperBound else { break }
-            boxes.append(MP4Box(name: name, data: data, body: offset + header..<offset + length))
+            boxes.append(MP4Box(name: name, data: data, body: offset + header..<offset + length, header: header))
             offset += length
         }
         return boxes
