@@ -608,12 +608,12 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
         isFinishing = true
         MidgarLog.notice("Playback finishing ratingKey=\(request.ratingKey) animated=\(animated)", category: .playback)
         pictureTask?.cancel()
+        session?.noteLeft()
         freezePicture()
         stopObservingLifecycle()
         let session = self.session
         let earlier = stopTask
         resetPresentationState()
-        session?.noteLeft()
         let stop = Task {
             await earlier?.value
             _ = await session?.stop(keepsLastFrame: true)

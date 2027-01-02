@@ -101,6 +101,26 @@ final class WatchTogetherTests: TVTestCase {
         TVTest.capture("05-left-alone", in: self)
     }
 
+    /// Closing the player is nobody else's pause: the film goes on for the others, and the group is one person smaller.
+    func testClosingThePlayerLeavesTheOthersWatching() async throws {
+        let noor = try await FellowViewer(signingInTo: address, name: "Noor", password: password)
+        try await noor.starts(Self.film, at: 600)
+        let app = launchSignedIn(pro: "free")
+        XCTAssertTrue(AppNavigation.element(app, "home.invitation").waitForExistence(timeout: 30), "Home never said that somebody watches")
+        YouNavigation.moveFocus(app, to: "home.invitation", limit: 2)
+        await noor.forgets()
+        TVTest.remote.press(.select)
+        let runs = try await noor.hears(.runs, timeout: 40)
+        XCTAssertTrue(runs, "the newcomer's player never got ready")
+        TVTest.settle(8)
+        await noor.forgets()
+        TVTest.remote.press(.menu)
+        let went = try await noor.hears(.went("Marcus"))
+        XCTAssertTrue(went, "closing the player is not leaving the group")
+        let stopped = try await noor.hears(.holds, timeout: 1)
+        XCTAssertFalse(stopped, "closing the player stopped the film for everybody")
+    }
+
     /// An episode that ends is followed by the next one for everybody in the group.
     func testTheNextEpisodeIsForTheWholeGroup() async throws {
         let noor = try await FellowViewer(signingInTo: address, name: "Noor", password: password)

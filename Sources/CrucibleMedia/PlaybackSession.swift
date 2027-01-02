@@ -543,7 +543,6 @@ package final class PlaybackSession {
         guard !isStopped else { return nil }
         noteLeft()
         isStopped = true
-        Together.shared.ended(self)
         if let returnCheck {
             await returnCheck.value
             noteLeft(again: true)
@@ -602,7 +601,11 @@ package final class PlaybackSession {
     /// Tells the screens under the player where the viewer leaves the title (`RecentPlayback`), at once and before any request:
     /// they draw it while the player goes. A surface calls this as it closes; `stop()` does it for one that did not, and
     /// `again` corrects it when the server knew better. `landsCursor` is false for a player that covers no screen.
+    ///
+    /// A group it was watched with goes on, so a surface calls this before it pauses: a pause would be taken for a wish and stop
+    /// the film for everybody.
     package func noteLeft(landsCursor: Bool = true, again: Bool = false) {
+        Together.shared.ended(self)
         guard !request.isExtra, again || !hasNotedLeft else { return }
         guard let title = leftTitle else { return }
         RecentPlayback.shared.left(title, landsCursor: landsCursor && !hasNotedLeft)

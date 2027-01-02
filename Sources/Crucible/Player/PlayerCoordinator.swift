@@ -869,8 +869,8 @@ final class PlayerCoordinator: NSObject {
         isFinishing = true
         advanceTask?.cancel()
         advanceTask = nil
-        session.player?.pause()
         noteLeft()
+        session.player?.pause()
         if !isDocked {
             let shown: UIViewController? = screen ?? playerVC
             (shown?.presentingViewController ?? shown)?.dismiss(animated: true)
