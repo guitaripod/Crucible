@@ -11,6 +11,7 @@ playing is free for good". The number and the day are the founder's to name; unt
 | Keep in Step tells each server what was watched on the other | `Features/InStep`; `MoveHouseTests.testWhatWasWatchedHere…` |
 | Move House takes what was watched, places, stars and lists to another server; the old one is only read | `Features/MoveHouse`; `MoveHouseTests` |
 | MKV, DTS, TrueHD and Blu-ray subtitles open on the device with the picture untouched | `OriginalFiles`, `CrucibleEngine`; `docs/ORIGINAL_FILES.md` says on which devices it was seen |
+| Downloads are the original file with every language and subtitle, and go on where they stopped | `DownloadedFile`, `DownloadManager`; seen on an iPad mini and in a simulator against Jellyfin and Emby |
 | Scene search without Crucible Server, on a press, the first answer free | `SceneSearch`, `SceneOffer`; 40 of 47 remembered scenes |
 | Watch Together in a FaceTime call, and in a group on a Jellyfin server | `CallLine`, `SyncPlayLine`; `docs/TOGETHER.md` |
 | Shows, decades and genres as channels in the guide | `LibraryChannels`; `LibraryChannelsTests` |
@@ -34,6 +35,7 @@ playing is free for good". The number and the day are the founder's to name; unt
 - `docs/privacy-policy.txt` goes to midgarcorp.cc/crucible/privacy the same day, and the landing page shows the three servers.
 - The day 3.0 is live, `/join*` joins the universal links in `services/crucible-link` (`APP_SITE_ASSOCIATION`) and that site's footer names Plex, Jellyfin and Emby. Not earlier: older versions would open on an invite and do nothing.
 - The privacy label stays as it is: what scene search sends is what What to Watch sends.
+- What master has and no 2.x has shipped by then (the clip editor, Mark for a Clip on the television, the new tabs under the Apple TV player) gets its lines in What's New.
 - Translate what follows into the other 23 languages, for iOS and for tvOS, into `store/metadata/{ios,tvos}/version/3.0.0/`.
 
 ## Pictures
