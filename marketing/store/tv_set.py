@@ -11,7 +11,8 @@ Two traps of a simulator that is not fresh or is too fresh: run `TourTests/testD
 alone first so the "Open in Crucible?" prompt is answered once, and uninstall the app before the Essentials test, which
 is offered only once per install. Export `TEST_RUNNER_TZ=$(marketing/shots/morning-zone.sh)` for a guide in the morning, not in the
 middle of the night, and `TEST_RUNNER_CRUCIBLE_DEMO_UP_TO_DATE=1`, with the mock started under `MOCK_NO_UPDATE=1`, for a You tab without
-the update's mark. The mock needs its film (`assets/clip.mp4`, `livetv.ts`, `hls`) and posters drawn where the fonts are, or the player tests wait for
+the update's mark. `OriginalFilesTests` needs a mock started with `MOCK_ORIGINAL_DISC=1`, and `WatchTogetherTests` the Jellyfin server of
+marketing/mock/jellyfin/README.md in `CRUCIBLE_JELLYFIN`. The mock needs its film (`assets/clip.mp4`, `livetv.ts`, `hls`) and posters drawn where the fonts are, or the player tests wait for
 a picture that never comes and the library stands without titles.
 """
 import os
@@ -21,15 +22,15 @@ from PIL import Image
 
 PANELS = [
     ("DemoTests.testEnteringShowsTheIntroThenAPopulatedHome", "04-home"),
-    ("EyeComfortTests.testPicturesOfBothLightsOverAFilm", "evening"),
-    ("DemoTests.testLiveTVShowsTheDemoGuide", "11-live-tv"),
-    ("DemoTests.testWhatToWatchAnswersItsExamplesFromPreparedPicks", "watch-picks"),
-    ("DemoTests.testAShowStartedInTheDemoWritesItsPreparedRecap", "recap"),
+    ("OriginalFilesTests.testInfoSaysThatTheFileIsOpenedHere", "02-how-it-streams"),
+    ("DemoTests.testTheSceneStepFindsTheEpisodeTheWordsDescribe", "scene-found"),
+    ("WatchTogetherTests.testAnInvitationOnHomeIsJoinedForFreeAndBothPlayersStayInStep", "01-invitation"),
+    ("LibraryChannelsTests.testAChannelPlaysFromWhereItIsAndItsTitleFromTheStart", "01-library-channels"),
     ("DemoTests.testPaperLanternsOffersEssentialsOnceAndSkipsItsAnimeOnlyEpisodes", "17-essentials-offer"),
-    ("TraktTests.testTheCommunityShowsItsPulseWhatPeopleSayAndCommentsTogether", "14-community-overview"),
-    ("LibraryTests.testMovieLibraryLoadedFiltersAndMenus", "01-loaded-first-recent-focused"),
+    ("EyeComfortTests.testPicturesOfBothLightsOverAFilm", "evening"),
+    ("DemoTests.testWhatToWatchAnswersItsExamplesFromPreparedPicks", "watch-picks"),
     ("PlayerTests.testUpNextProposalAtTheCreditsAndAcceptingStartsTheNextEpisode", "02-up-next-proposal"),
-    ("DemoTests.testStatisticsHasEveryRangeUnlocked", "10-statistics"),
+    ("TraktTests.testTheCommunityShowsItsPulseWhatPeopleSayAndCommentsTogether", "14-community-overview"),
 ]
 SIZE = (3840, 2160)
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

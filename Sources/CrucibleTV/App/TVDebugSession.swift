@@ -63,7 +63,7 @@ enum TVDebugSession {
     /// UI tests (`CRUCIBLE_UITEST=1`) see the Trakt invitation on title pages only with `CRUCIBLE_TRAKT_INVITE=1`, so the tests
     /// that walk a title page are not changed by it. `CRUCIBLE_FIGHT_CARD` and `CRUCIBLE_SERVER_INVITE` stage a fight card and the
     /// invitations to Crucible Server (`CompanionStaging`). With `CRUCIBLE_MOCK=<url>` replaces the
-    /// stored connection with the mock Plex server, signed in as Marcus, exactly like the
+    /// stored connection with the mock Plex server, named `CRUCIBLE_MOCK_NAME` where that is given, signed in as Marcus, exactly like the
     /// marketing capture harness, and forgets the languages remembered per show, every show's own playback rules, what Live TV
     /// was left on and whether the account owns the server, so no test inherits another's; the launch learns ownership again
     /// from plex.tv when `CRUCIBLE_PLEXTV` points at the mock. `CRUCIBLE_SERVER` opens with a real Jellyfin or Emby server instead
@@ -98,7 +98,7 @@ enum TVDebugSession {
         LiveTVPreferences.forgetAll()
         ServerBootstrap.clear()
         ServerBootstrap.saveToken("mock-token")
-        ServerBootstrap.saveServer(uri: base, name: "Marcus-PC", machineIdentifier: mockMachineIdentifier)
+        ServerBootstrap.saveServer(uri: base, name: environment["CRUCIBLE_MOCK_NAME"] ?? "Marcus-PC", machineIdentifier: mockMachineIdentifier)
         UserDefaults.standard.set("Marcus", forKey: "plex_account_name")
         FinishedTitlesLedger.shared.seedFromEnvironment()
         ShowTrackMemory.forgetAll()

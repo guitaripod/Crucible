@@ -105,7 +105,8 @@ extension TVPlayerCoordinator {
 
     // MARK: - Info
 
-    private func refreshInfo(_ session: PlaybackSession, stream: ResolvedStream) {
+    private func refreshInfo(_ session: PlaybackSession, stream playing: ResolvedStream) {
+        let stream = StreamPose.shown(playing)
         var info = TVPlayerInfo()
         let display = request.metadata
         let audio = stream.audioTracks.first { $0.id == PlaybackTrackMenu.playingAudioId(stream.audioTracks, selectedId: session.selectedAudioStreamId) }
@@ -128,7 +129,7 @@ extension TVPlayerCoordinator {
             subtitleId: session.selectedSubtitleId
         )
         info.library = TitleInfo.libraryLines(detail: titleDetail, serverName: ServerBootstrap.connection()?.serverName, versionIndex: stream.mediaIndex)
-        panels.info.liveLines = { [weak self] in LiveStreamInfo.lines(of: self?.session?.player?.currentItem) }
+        panels.info.liveLines = { [weak self] in StreamPose.shown(LiveStreamInfo.lines(of: self?.session?.player?.currentItem), playing: stream.media) }
         panels.info.clock = { [weak self] in self?.infoClock ?? TVPlayerInfoClock() }
         panels.info.onUncover = { [weak self] in
             guard let self, let subject = titleDetail?.coverSubject else { return }
