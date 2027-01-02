@@ -14,6 +14,10 @@ Crucible on iPhone, iPad, Mac and Apple TV opens the files the system's player c
 
 An app without the engine, a viewer without Pro and a file the engine refuses all go to the server's converter, as before. A refusal is remembered until the app starts again. A session that began on the converter stays there.
 
+What an Emby server has is opened here for everybody, with or without Pro: Apple's player loses its place in the pieces Emby makes of a file it does not convert (`docs/STREAMS.md`).
+
+A download is the file itself where the engine or the system opens it, so it has every language and every subtitle offline too (`DownloadedFile`). It is opened the same way, from `LocalMediaServer`.
+
 ## Subtitles
 
 The engine hands the app the lines and pictures, and the app draws them, because the system's own rendering has no pictures, no places and no colours. Where the app cannot draw, in Picture in Picture, over AirPlay and on a second screen, the engine's renditions take over (`PictureScreen`), and a disc's pictures are read into text there. An iPhone XS needs some 40 seconds for that.

@@ -46,7 +46,7 @@ Pro feature except those that use Crucible's hosted model: What to Watch, Previo
   iPhone and iPad.
 - **Essentials**: hides the anime-only episodes of long shows, from the open dataset
   [Crucible Guides](https://github.com/guitaripod/crucible-guides); Dragon Ball Super goes from 131 episodes to 110.
-- **Downloads**: movies and episodes (whole seasons with Pro) at five qualities, a real background HLS engine with a Live Activity,
+- **Downloads**: movies and episodes (whole seasons with Pro), as the original file with every language and subtitle or smaller, in the background with a Live Activity,
   Wi-Fi only by default, and full offline playback with skips and resume.
 - **Browse**: a Resume hero, Continue Watching, Up Next, Tonight I have (what finishes in the time you have), Clips,
   collections, playlists, watchlist, cast filmographies, trailers, subtitle search and what your server is missing, with

@@ -67,6 +67,8 @@ Jellyfin and Emby: add them beside Plex or on their own. One Home, one Continue 
 
 Original Files: MKV, DTS, TrueHD and Blu-ray subtitles open on your device as they are. Your server converts nothing.
 
+Downloads are the original file wherever your device can open it: every language, every subtitle, and several times faster, because your server only hands it out. One that was interrupted goes on where it stopped.
+
 Watch Together: start a film for everyone, in a FaceTime call or in a group on a Jellyfin server. A pause is a pause for all, and joining is free.
 
 Invite someone: one link opens Crucible at your server's sign-in, for everyone who watches with you.
@@ -77,9 +79,9 @@ Ask for it: "Resume on Crucible" works with Siri, Shortcuts, the Action button a
 
 Search for a scene without Crucible Server: type what you remember and press Find the Scene. The first answer is free.
 
-Fixed: downloads that were saved as MP4 would not play, and Picture in Picture could end the film when you left the app.
+Fixed: downloads that were saved as MP4 would not play, and Picture in Picture could end the film when you left the app. On Jellyfin and Emby a jump lands where you dropped it.
 
-### Description (3773 of 4,000)
+### Description (3842 of 4,000)
 
 Crucible is a native client for Plex, Jellyfin and Emby on iPhone, iPad, Mac and Apple TV, built to feel like part of the system. Playing from your server is free, for good.
 
@@ -87,7 +89,7 @@ ALL YOUR SERVERS, ONE HOME
 Plex, Jellyfin and Emby side by side: one Home, one Continue Watching, one search. Keep in Step tells each server what you watched on the other, and Move House takes what you watched, your stars and your lists from one to another.
 
 YOUR FILES AS THEY ARE
-MKV, DTS, TrueHD and Blu-ray subtitles open right on your device, with the picture untouched. Your server sends the file and converts nothing.
+MKV, DTS, TrueHD and Blu-ray subtitles open right on your device, with the picture untouched. Your server sends the file and converts nothing. Downloads are the same file, with every language and subtitle in it.
 
 SEARCH IN YOUR OWN WORDS
 Type the scene you remember. Crucible finds the movie or episode and says why.
