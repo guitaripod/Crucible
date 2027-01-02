@@ -72,7 +72,7 @@ package enum ProFeature: String, CaseIterable, Sendable {
         case .traktCommunity: return "bubble.left.and.text.bubble.right"
         case .yearInReviewPoster: return "sparkles.rectangle.stack"
         case .topShelf: return "tv"
-        case .widget: return "widget.small"
+        case .widget: return "apps.iphone"
         case .manageRequests: return "tray.full"
         case .sportsResearch: return "sportscourt"
         case .shortcuts: return "sidebar.leading"
