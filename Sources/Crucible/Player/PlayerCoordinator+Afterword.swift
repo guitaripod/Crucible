@@ -100,7 +100,7 @@ extension PlayerCoordinator {
         if let offer = shownUpNext {
             holdUpNext(offer)
             removeUpNextOverlay()
-            bringControlsBack()
+            allowControls()
         }
         screen.showPosition(session.absolutePosition ?? 0)
         host.present(screen, animated: false)

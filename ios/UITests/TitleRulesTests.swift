@@ -13,8 +13,8 @@ final class TitleRulesTests: XCTestCase {
     }
 
     /// Enters the demo with Settings' Skip Intro at Show Button (0) or Skip Automatically (1).
-    private func enterDemo(skipIntroMode: Int = 0) -> XCUIApplication {
-        let app = IOSTest.launch(arguments: ["-skipIntroMode", String(skipIntroMode)])
+    private func enterDemo(skipIntroMode: Int = 0, arguments: [String] = []) -> XCUIApplication {
+        let app = IOSTest.launch(arguments: ["-skipIntroMode", String(skipIntroMode)] + arguments)
         let demo = IOSTest.element(app, "onboarding.demo")
         XCTAssertTrue(demo.waitForExistence(timeout: 120), "Welcome never showed Try the demo")
         demo.tap()
@@ -28,7 +28,7 @@ final class TitleRulesTests: XCTestCase {
 
     private func playEpisode(of show: String, in app: XCUIApplication) {
         openFromSearch(show, in: app)
-        let play = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Play' OR label BEGINSWITH 'Resume'")).firstMatch
+        let play = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Play' OR label BEGINSWITH 'Resume' OR label BEGINSWITH 'Continue S'")).firstMatch
         XCTAssertTrue(play.waitForExistence(timeout: 30), "\(show) has no Play button")
         play.tap()
         XCTAssertTrue(IOSTest.wait(for: play, "hittable == false", timeout: 40), "Play did not open the player")
@@ -223,6 +223,36 @@ final class TitleRulesTests: XCTestCase {
             IOSTest.settle(2)
             assertButtonsStandClear(of: skip, name, in: app)
         }
+        XCUIDevice.shared.orientation = .portrait
+    }
+
+    /// Both in the credits and at the end of the episode, where the system brings its controls up by itself. Only the second tap is checked: in the
+    /// credits the controls fade again sooner than a test can look for them.
+    func testTheControlsLeaveTheUpNextCardToItselfAndATapOnThePictureBringsThemBack() {
+        let app = enterDemo(arguments: ["-upNext.countdown", "<integer>20</integer>"])
+        playEpisode(of: "Static Bloom", in: app)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        IOSTest.settle(2)
+        jump(toChapter: "Part Two", in: app)
+        let (pause, playNow) = (app.buttons["Play/Pause"].firstMatch, app.buttons["Play Now"].firstMatch)
+        let picture = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.3))
+        for _ in 0..<12 where !playNow.exists {
+            if !pause.exists { picture.tap() }
+            _ = playNow.waitForExistence(timeout: 1)
+        }
+        XCTAssertTrue(playNow.exists, "the credits brought no Up Next card")
+        XCTAssertTrue(IOSTest.wait(for: pause, "exists == false", timeout: 3), "the system's controls lie over the Up Next card")
+        IOSTest.capture("13-up-next-alone", in: self)
+        IOSTest.settle(0.5)
+        picture.tap()
+
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == 'Close' AND identifier != 'Close Button'")).firstMatch.waitForExistence(timeout: 15), "the card never said the episode ended")
+        XCTAssertTrue(IOSTest.wait(for: pause, "exists == false", timeout: 3), "the system's controls lie over the card at the end")
+        IOSTest.capture("14-up-next-at-the-end", in: self)
+        IOSTest.settle(0.5)
+        picture.tap()
+        XCTAssertTrue(pause.waitForExistence(timeout: 3), "a tap on the picture did not bring the controls back at the end")
+        IOSTest.capture("15-controls-back-at-the-end", in: self)
         XCUIDevice.shared.orientation = .portrait
     }
 
