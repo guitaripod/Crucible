@@ -14,8 +14,8 @@ header: the product page Header (3840x1646) and the Search Results image (3840x2
 placement, into marketing/appstore/header/<locale> as header.png and search.png. Apple crops both differently on every
 device and promises only an art safe area in the middle (creative assets specifications, App Store Connect Help), so
 the phrase from captions.json's "creative" and the top of the Apple TV that proves it sit inside that box, with an iPhone
-and an iPad (a second iPhone where the app is localized) at its sides. The TV is marketing/appstore/tvos/01.png, the others
-come from marketing/shots/out/raw-dark[-language] and raw-ipad, all in the frames CLI's bezel. --guides also draws the safe area, into header-guides.png and search-guides.png, for looking at.
+and an iPad at its sides. The TV is marketing/appstore/tvos/01.png, the others
+come from marketing/shots/out/raw-dark[-language] and raw-ipad[-language], all in the frames CLI's bezel. --guides also draws the safe area, into header-guides.png and search-guides.png, for looking at.
 Arabic and Thai, which this pipeline cannot shape, use the English text, as their screenshots do.
 """
 
@@ -162,8 +162,10 @@ def one_line(text, weight, spec, width):
     return compose.fit(text, weight, spec, width, 2)
 
 
-def phone_raw(language):
-    return os.path.join(ROOT, "marketing/shots/out", "raw-dark" if language == "en" else f"raw-dark-{language}")
+def capture(device, language, screen):
+    """The capture of `screen` on the iPhone (raw-dark) or the iPad (raw-ipad) in a language."""
+    folder = device if language == "en" else f"{device}-{language}"
+    return os.path.join(ROOT, "marketing/shots/out", folder, f"{screen}.png")
 
 
 def framed_tv(path, width):
@@ -174,18 +176,13 @@ def framed_tv(path, width):
 
 
 def creative_devices(locale, spec, shrink):
-    """The devices of a Header or Search Results image, each with its place: the Apple TV in the middle, the library on
-    an iPhone at its right, and at its left the iPad, or a second iPhone where the app speaks the listing's language, as
-    the iPad captures are in English only."""
+    """The devices of a Header or Search Results image, each with its place: the Apple TV in the middle, a show on an
+    iPad at its left and a search for a scene on an iPhone at its right."""
     language = language_of(locale)
-    raw = phone_raw(language)
     tv = framed_tv(os.path.join(ROOT, "marketing/appstore/tvos/01.png"), round(spec["tv"] * shrink))
     phone_width = round(spec["phone"] * shrink)
-    right = compose.framed(os.path.join(raw, "02b-library-settled.png"), "Black", phone_width)
-    if language == "en":
-        left = compose.framed(os.path.join(ROOT, "marketing/shots/out/raw-ipad/02-library.png"), None, round(spec["ipad"] * shrink))
-    else:
-        left = compose.framed(os.path.join(raw, "01-home.png"), "Black", phone_width)
+    right = compose.framed(capture("raw-dark", language, "20-own-words"), "Black", phone_width)
+    left = compose.framed(capture("raw-ipad", language, "04c-essentials-offer"), None, round(spec["ipad"] * shrink))
     centre = spec["size"][0] // 2
     edge = tv.width // 2
     drop = round(tv.height * SIDE_DROP)
