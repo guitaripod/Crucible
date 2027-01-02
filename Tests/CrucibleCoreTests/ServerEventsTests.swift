@@ -50,6 +50,14 @@ struct ServerEventsTests {
         ])
     }
 
+    /// As a Plex Media Server 1.43 sends it when a playlist's summary is written.
+    @Test func aChangedPlaylistIsHeardOnceItIsSettled() {
+        let entry = { (state: Int) in #"{"TimelineEntry":{"identifier":"com.plexapp.plugins.library","sectionID":"-1","itemID":"12","type":15,"title":"Clips to Make","state":\#(state)}}"# }
+        #expect(ServerEventDecoder.events(type: "timeline", data: entry(3)).isEmpty)
+        #expect(ServerEventDecoder.events(type: "timeline", data: entry(5)) == [.playlist(ratingKey: "12")])
+        #expect(ServerEvent.playlist(ratingKey: "12").stateChange == nil)
+    }
+
     @Test func unknownKindsAndBrokenBodiesAreIgnored() {
         #expect(ServerEventDecoder.events(type: "reachability", data: #"{"ReachabilityNotification":[{}]}"#).isEmpty)
         #expect(ServerEventDecoder.events(type: "playing", data: "not json").isEmpty)

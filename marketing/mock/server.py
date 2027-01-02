@@ -1638,6 +1638,9 @@ class Handler(BaseHTTPRequestHandler):
             if method == "DELETE" and len(parts) == 2:
                 LIB.playlists.remove(playlist)
                 return self.send_empty()
+            if method == "PUT" and len(parts) == 2:
+                playlist["summary"] = one("summary", "")
+                return self.send_empty()
             if len(parts) >= 3 and parts[2] == "items":
                 entries = playlist["entries"]
                 if method == "GET" and len(parts) == 3:

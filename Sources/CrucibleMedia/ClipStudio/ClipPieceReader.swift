@@ -34,9 +34,10 @@ struct ClipPieceReader: Sendable {
     private var header: Header?
     private var index: Int
 
-    /// The pieces `list`, which lies at `address`, names from `moment` on.
+    /// The pieces `list`, which lies at `address`, names from `moment` on. `clipEnd` is where the clip ends at the earliest, for a stream that
+    /// says nothing of its place.
     init(_ list: ClipPlaylist, at address: URL, headers: [String: String] = [:], pieces: ClipStream.Pieces = .listed, from moment: Double,
-         isDownload: Bool = false, playerStart: Double) async throws {
+         clipEnd: Double, isDownload: Bool = false, playerStart: Double) async throws {
         guard let name = list.opening, let headerURL = URL(string: name, relativeTo: address)?.absoluteURL else { throw ClipSourceError.olderDownload }
         self.list = list
         self.address = address
@@ -50,7 +51,7 @@ struct ClipPieceReader: Sendable {
         let header = try Header(try await Self.bytes(headerURL, headers: headers), isPlaced: pieces == .growing)
         self.header = header
         let linesUpItself = header.opening.linesUpItself && pieces == .listed
-        shift = linesUpItself && !isDownload ? playerStart : 0
+        shift = linesUpItself && !isDownload ? PieceClock.start(ofUnplaced: list.length, playerStart: playerStart, clipEnd: clipEnd) : 0
         switch pieces {
         case .growing: index = 0
         default: index = linesUpItself ? 0 : list.index(at: moment - shift)
@@ -59,7 +60,7 @@ struct ClipPieceReader: Sendable {
     }
 
     /// The pieces of `stream`, whose address gave `answer`: the picture's own list, or one that says where that is.
-    init(_ stream: ClipStream, answering answer: String, from moment: Double, playerStart: Double) async throws {
+    init(_ stream: ClipStream, answering answer: String, from moment: Double, clipEnd: Double, playerStart: Double) async throws {
         var (text, address) = (answer, stream.url)
         if !answer.contains("#EXTINF:") {
             guard let name = ClipPlaylist.pictureList(in: answer), let pictures = URL(string: name, relativeTo: stream.url)?.absoluteURL else { throw ClipSourceError.unreadable }
@@ -67,7 +68,7 @@ struct ClipPieceReader: Sendable {
             text = String(decoding: try await Self.bytes(pictures, headers: stream.headers), as: UTF8.self)
         }
         if stream.pieces == .restarting { text = CutPlaylist.withoutLast(text) }
-        try await self.init(ClipPlaylist(text), at: address, headers: stream.headers, pieces: stream.pieces, from: moment, playerStart: playerStart)
+        try await self.init(ClipPlaylist(text), at: address, headers: stream.headers, pieces: stream.pieces, from: moment, clipEnd: clipEnd, playerStart: playerStart)
     }
 
     /// What the clock of a stream reads at the title's first moment, from the first of its pieces.

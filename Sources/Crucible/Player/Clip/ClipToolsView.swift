@@ -41,6 +41,7 @@ final class ClipToolsView: UIView, UITextFieldDelegate {
     }
 
     var onEdit: ((_ edit: (inout ClipRecipe) -> Void) -> Void)?
+    var onShape: ((ClipShape) -> Void)?
 
     private let offersSubtitles: Bool
     private let tabs = UIStackView()
@@ -49,8 +50,10 @@ final class ClipToolsView: UIView, UITextFieldDelegate {
     private let field = UITextField()
     private var tabButtons: [UIButton] = []
     private var choices: [ClipChoiceButton] = []
-    private var looks: [ClipLook: ClipLookButton] = [:]
-    private(set) var tab = Tab.look
+    private var looks: [ClipLook: ClipSampleButton] = [:]
+    private var formats: [ClipShape: ClipSampleButton] = [:]
+    private var offered: [ClipShape] = ClipShape.allCases
+    private(set) var tab = Tab.shape
     private var recipe = ClipRecipe()
 
     init(offersSubtitles: Bool) {
@@ -59,7 +62,7 @@ final class ClipToolsView: UIView, UITextFieldDelegate {
         buildTabs()
         buildRow()
         buildField()
-        show(tab: .look, animated: false)
+        show(tab: .shape, animated: false)
     }
 
     @available(*, unavailable)
@@ -179,10 +182,7 @@ final class ClipToolsView: UIView, UITextFieldDelegate {
         choices = []
         switch tab {
         case .shape:
-            for shape in ClipShape.allCases {
-                add(ClipStudioCopy.name(of: shape), symbol: shape.symbol, id: "clip.shape.\(shape.rawValue)", isOn: { $0.shape == shape }) { $0.shape = shape }
-            }
-            add(ClipStudioCopy.fits, symbol: "rectangle.center.inset.filled", id: "clip.fits", isOn: { !$0.fills && $0.shape != .original }, isShown: { $0.shape != .original }) { $0.fills.toggle() }
+            for shape in offered { row.addArrangedSubview(button(for: shape)) }
         case .look:
             for look in ClipLook.allCases { row.addArrangedSubview(button(for: look)) }
         case .motion:
@@ -215,9 +215,22 @@ final class ClipToolsView: UIView, UITextFieldDelegate {
         row.addArrangedSubview(button)
     }
 
-    private func button(for look: ClipLook) -> ClipLookButton {
+    private func button(for shape: ClipShape) -> ClipSampleButton {
+        if let button = formats[shape] { return button }
+        let button = ClipSampleButton(name: ClipStudioCopy.name(of: shape), detail: shape.ratio ?? " ")
+        button.show(aspect: shape.aspect ?? 16 / 9)
+        button.accessibilityIdentifier = "clip.shape.\(shape.rawValue)"
+        button.addAction(UIAction { [weak self] _ in
+            Haptics.selection()
+            self?.onShape?(shape)
+        }, for: .primaryActionTriggered)
+        formats[shape] = button
+        return button
+    }
+
+    private func button(for look: ClipLook) -> ClipSampleButton {
         if let button = looks[look] { return button }
-        let button = ClipLookButton(name: ClipStudioCopy.name(of: look))
+        let button = ClipSampleButton(name: ClipStudioCopy.name(of: look))
         button.accessibilityIdentifier = "clip.look.\(look.rawValue)"
         button.addAction(UIAction { [weak self] _ in
             Haptics.selection()
@@ -236,15 +249,27 @@ final class ClipToolsView: UIView, UITextFieldDelegate {
 
     private func refresh() {
         choices.forEach { $0.show(recipe) }
-        for (look, button) in looks {
-            let isChosen = recipe.look == look
-            if isChosen, !button.isSelected, button.window != nil { scroll.scrollRectToVisible(button.convert(button.bounds.insetBy(dx: -40, dy: 0), to: scroll), animated: true) }
-            button.isSelected = isChosen
-        }
+        for (look, button) in looks { mark(button, isChosen: recipe.look == look) }
+        for (shape, button) in formats { mark(button, isChosen: recipe.shape == shape) }
+    }
+
+    private func mark(_ button: ClipSampleButton, isChosen: Bool) {
+        if isChosen, !button.isSelected, button.window != nil { scroll.scrollRectToVisible(button.convert(button.bounds.insetBy(dx: -40, dy: 0), to: scroll), animated: true) }
+        button.isSelected = isChosen
     }
 
     func show(samples: [ClipLook: CGImage]) {
         for look in ClipLook.allCases { button(for: look).show(sample: samples[look]) }
+    }
+
+    /// Offers the formats that make a difference to a picture of `aspect`, each drawn in its own proportions.
+    func show(formats samples: [ClipShape: CGImage], of aspect: Double) {
+        let worth = ClipShape.allCases.filter { ClipShape.offered(for: aspect).contains($0) || $0 == recipe.shape }
+        button(for: ClipShape.original).show(aspect: aspect)
+        for shape in worth { button(for: shape).show(sample: samples[shape]) }
+        guard worth != offered else { return }
+        offered = worth
+        if tab == .shape { fill() }
     }
 
     func textFieldShouldReturn(_ textField: UITextField) -> Bool {
@@ -262,16 +287,6 @@ private extension NSLayoutConstraint {
     func withPriority(_ priority: UILayoutPriority) -> NSLayoutConstraint {
         self.priority = priority
         return self
-    }
-}
-
-private extension ClipShape {
-    var symbol: String {
-        switch self {
-        case .original: "rectangle"
-        case .tall: "rectangle.portrait"
-        case .square: "square"
-        }
     }
 }
 
@@ -313,65 +328,5 @@ private final class ClipChoiceButton: UIButton {
     func show(_ recipe: ClipRecipe) {
         isSelected = isOn(recipe)
         isHidden = !isShown(recipe)
-    }
-}
-
-/// A look, shown on the clip's own first frame.
-@MainActor
-private final class ClipLookButton: UIButton {
-    private let picture = UIImageView()
-    private let name = UILabel()
-
-    init(name text: String) {
-        super.init(frame: .zero)
-        picture.contentMode = .scaleAspectFill
-        picture.clipsToBounds = true
-        picture.backgroundColor = Theme.Color.surfaceRaised
-        picture.layer.cornerRadius = 12
-        picture.layer.cornerCurve = .continuous
-        picture.layer.borderColor = UIColor(hex: 0xFF9F0A).cgColor
-        name.text = text
-        name.font = UIFont.systemFont(ofSize: 11, weight: .semibold)
-        name.textAlignment = .center
-        name.adjustsFontSizeToFitWidth = true
-        name.minimumScaleFactor = 0.75
-        let column = UIStackView(arrangedSubviews: [picture, name])
-        column.axis = .vertical
-        column.spacing = 5
-        column.isUserInteractionEnabled = false
-        column.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(column)
-        NSLayoutConstraint.activate([
-            column.topAnchor.constraint(equalTo: topAnchor),
-            column.bottomAnchor.constraint(equalTo: bottomAnchor),
-            column.leadingAnchor.constraint(equalTo: leadingAnchor),
-            column.trailingAnchor.constraint(equalTo: trailingAnchor),
-            picture.widthAnchor.constraint(equalToConstant: 60),
-            picture.heightAnchor.constraint(equalToConstant: 60),
-        ])
-        isAccessibilityElement = true
-        accessibilityLabel = text
-        isPointerInteractionEnabled = true
-        mark()
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError() }
-
-    override var isSelected: Bool { didSet { mark() } }
-
-    override var isHighlighted: Bool {
-        didSet { UIView.animate(withDuration: 0.15) { [self] in alpha = isHighlighted ? 0.6 : 1 } }
-    }
-
-    private func mark() {
-        picture.layer.borderWidth = isSelected ? 3 : 0
-        name.textColor = isSelected ? Theme.Color.accent : Theme.Color.labelSecondary
-        accessibilityTraits = isSelected ? [.button, .selected] : .button
-    }
-
-    func show(sample: CGImage?) {
-        guard let sample else { return }
-        picture.image = UIImage(cgImage: sample)
     }
 }

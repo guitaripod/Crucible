@@ -14,27 +14,28 @@ package struct ClipWords: Equatable, Sendable {
         self.detail = detail
     }
 
-    /// Draws every line `recipe` asks for, sized for `layout`. A tall clip keeps them clear of what the apps it is made for lay
-    /// over its top and bottom.
+    /// Draws every line `recipe` asks for, sized for `layout` and inside what the apps a tall clip is made for leave clear
+    /// (`ClipClearing`).
     func overlays(recipe: ClipRecipe, layout: ClipLayout, range: ClosedRange<Double>) -> [ClipOverlay] {
         let canvas = CGSize(width: layout.width, height: layout.height)
         let unit = min(canvas.width, canvas.height)
-        let isTall = canvas.height > canvas.width * 1.2
-        let side = unit * 0.055
-        var bottom = canvas.height * (isTall ? 0.13 : 0.055)
+        let clear = ClipClearing(for: recipe.shape)
+        let side = canvas.width * clear.left
+        let width = canvas.width * (1 - 2 * max(clear.left, clear.right))
+        var bottom = canvas.height * clear.bottom
         var overlays: [ClipOverlay] = []
-        if recipe.showsTitle, let image = Self.stamp(title, detail: detail, unit: unit, width: canvas.width - side * 2) {
+        if recipe.showsTitle, let image = Self.stamp(title, detail: detail, unit: unit, width: canvas.width * (1 - clear.left - clear.right)) {
             overlays.append(ClipOverlay(start: -.infinity, end: .infinity, image: image.moved(x: side, y: bottom)))
             bottom += image.extent.height + unit * 0.02
         }
         let words = recipe.words.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !words.isEmpty, let image = Self.drawn(Self.caption(words, size: unit * 0.078), width: canvas.width - side * 2, blur: unit * 0.014) {
-            let top = canvas.height * (isTall ? 0.12 : 0.05)
+        if !words.isEmpty, let image = Self.drawn(Self.caption(words, size: unit * 0.078), width: width, blur: unit * 0.014) {
+            let top = canvas.height * clear.top
             overlays.append(ClipOverlay(start: -.infinity, end: .infinity, image: image.moved(x: (canvas.width - image.extent.width) / 2, y: canvas.height - top - image.extent.height)))
         }
         guard recipe.showsSubtitles else { return overlays }
         for cue in cues where cue.end > range.lowerBound && cue.start < range.upperBound {
-            guard let image = Self.drawn(Self.subtitle(cue.text, size: unit * 0.052), width: canvas.width - side * 2, blur: unit * 0.01) else { continue }
+            guard let image = Self.drawn(Self.subtitle(cue.text, size: unit * 0.052), width: width, blur: unit * 0.01) else { continue }
             overlays.append(ClipOverlay(start: cue.start, end: cue.end, image: image.moved(x: (canvas.width - image.extent.width) / 2, y: bottom)))
         }
         return overlays

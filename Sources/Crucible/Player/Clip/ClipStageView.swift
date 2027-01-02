@@ -7,12 +7,13 @@ import CrucibleMedia
 /// The clip as it will look. The title's own player lies under the one a finger moves through, and until either has a frame the
 /// picture the film was paused on stands in for both, so the editor never opens on black.
 @MainActor
-final class ClipStageView: UIView, UIGestureRecognizerDelegate {
+final class ClipStageView: UIView {
     var onTogglePlayback: (() -> Void)?
-    /// A drag over a picture wider than the clip: how far it has gone since it began, and how wide the clip is drawn.
-    var onPanBegan: (() -> Void)?
-    var onPan: ((_ points: CGFloat, _ width: CGFloat) -> Void)?
-    var canPan: (() -> Bool)?
+    /// Fingers on the picture, in shares of the clip's width and height.
+    var canGrip: (() -> Bool)?
+    var onGripBegan: (() -> Void)?
+    var onGrip: ((_ anchor: CGPoint, _ scale: Double, _ moved: CGSize) -> Void)?
+    var onGripEnded: (() -> Void)?
 
     private let full = PlayerLayerView()
     private let quick = PlayerLayerView()
@@ -23,6 +24,12 @@ final class ClipStageView: UIView, UIGestureRecognizerDelegate {
     private let statusLabel = UILabel()
     private let retry = UIButton(configuration: ThemeButton.glassConfiguration(title: String(localized: "Try Again")))
     private var hasPicture = false
+    private let clearing = ClipClearingView()
+    private lazy var grip = ClipGripGestures(on: self)
+    /// The clip's format, which says what is laid over it where it goes.
+    var shape = ClipShape.original
+    let wholeButton = ThemeButton.icon(symbol: "rectangle.compress.vertical", label: ClipStudioCopy.fits)
+    let expandButton = ThemeButton.icon(symbol: "arrow.up.left.and.arrow.down.right", label: ClipStudioCopy.expand)
 
     var onRetry: (() -> Void)?
 
@@ -37,13 +44,12 @@ final class ClipStageView: UIView, UIGestureRecognizerDelegate {
             view.isUserInteractionEnabled = false
             addSubview(view)
         }
+        addSubview(clearing)
         buildStatus()
+        buildButtons()
         let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
         addGestureRecognizer(tap)
-        let pan = UIPanGestureRecognizer(target: self, action: #selector(panned))
-        pan.delegate = self
-        pan.maximumNumberOfTouches = 1
-        addGestureRecognizer(pan)
+        connectGrip()
         isAccessibilityElement = false
         accessibilityIdentifier = "clip.stage"
     }
@@ -80,6 +86,37 @@ final class ClipStageView: UIView, UIGestureRecognizerDelegate {
             status.leadingAnchor.constraint(equalTo: statusPlate.contentView.leadingAnchor, constant: 14),
             status.trailingAnchor.constraint(equalTo: statusPlate.contentView.trailingAnchor, constant: -14),
         ])
+    }
+
+    private func buildButtons() {
+        wholeButton.accessibilityIdentifier = "clip.fits"
+        expandButton.accessibilityIdentifier = "clip.expand"
+        wholeButton.isHidden = true
+        let column = UIStackView(arrangedSubviews: [wholeButton, expandButton])
+        column.axis = .vertical
+        column.spacing = Theme.Space.xs
+        column.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(column)
+        NSLayoutConstraint.activate([
+            column.trailingAnchor.constraint(equalTo: safeAreaLayoutGuide.trailingAnchor, constant: -Theme.Space.xs),
+            column.bottomAnchor.constraint(equalTo: safeAreaLayoutGuide.bottomAnchor, constant: -Theme.Space.xs),
+        ])
+    }
+
+    /// Says what the button beside the picture does next: show all of it, or fill the format.
+    func show(canShowWhole: Bool, showsWhole: Bool) {
+        wholeButton.isHidden = !canShowWhole
+        wholeButton.configuration?.image = Self.symbol(showsWhole ? "rectangle.expand.vertical" : "rectangle.compress.vertical")
+        wholeButton.accessibilityLabel = showsWhole ? ClipStudioCopy.fills : ClipStudioCopy.fits
+    }
+
+    func show(isExpanded: Bool) {
+        expandButton.configuration?.image = Self.symbol(isExpanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+        expandButton.accessibilityLabel = isExpanded ? String(localized: "Close") : ClipStudioCopy.expand
+    }
+
+    private static func symbol(_ name: String) -> UIImage? {
+        UIImage(systemName: name, withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold))
     }
 
     override func layoutSubviews() {
@@ -128,19 +165,35 @@ final class ClipStageView: UIView, UIGestureRecognizerDelegate {
     /// A gesture recognizer has no closure of its own to call.
     @objc private func tapped() { onTogglePlayback?() }
 
-    @objc private func panned(_ pan: UIPanGestureRecognizer) {
-        switch pan.state {
-        case .began:
-            onPanBegan?()
-        case .changed:
-            let video = full.playerLayer.videoRect
-            onPan?(pan.translation(in: self).x, video.width > 0 ? video.width : bounds.width)
-        default:
-            break
-        }
+    // MARK: - Placing the picture
+
+    /// Where the clip itself is drawn in this view.
+    private var clipFrame: CGRect {
+        let video = full.playerLayer.videoRect
+        return video.width > 1 && video.height > 1 ? video : bounds
     }
 
-    override func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
-        recognizer is UIPanGestureRecognizer ? canPan?() ?? false : true
+    private func connectGrip() {
+        grip.canBegin = { [weak self] in self?.canGrip?() ?? false }
+        grip.onBegin = { [weak self] in
+            guard let self else { return }
+            onGripBegan?()
+            guard ClipClearing.isCovered(shape) else { return }
+            clearing.frame = clipFrame
+            clearing.show(shape)
+            clearing.setShown(true)
+        }
+        grip.onChange = { [weak self] grip in
+            guard let self else { return }
+            let clip = clipFrame
+            onGrip?(
+                CGPoint(x: (grip.anchor.x - clip.minX) / clip.width, y: (grip.anchor.y - clip.minY) / clip.height), grip.scale,
+                CGSize(width: grip.moved.x / clip.width, height: grip.moved.y / clip.height)
+            )
+        }
+        grip.onEnd = { [weak self] in
+            self?.clearing.setShown(false)
+            self?.onGripEnded?()
+        }
     }
 }

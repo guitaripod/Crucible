@@ -115,12 +115,21 @@ extension TVPlayerCoordinator {
         guard let root = rootPresenter else { return }
         rootPresenter = nil
         guard root.presentedViewController != nil else { return }
-        root.dismiss(animated: TVMotion.animationsEnabled)
+        let page = pageUnderCorner
+        pageUnderCorner = nil
+        root.dismiss(animated: TVMotion.animationsEnabled) { [openPage] in
+            guard let page else { return }
+            openPage?(page, root)
+        }
     }
 
     private func shrinkingFailed(_ error: (any Error)?) {
         MidgarLog.error("Picture in Picture did not start ratingKey=\(request.ratingKey): \(error?.localizedDescription ?? "not possible here")", category: .playback)
         pictureController = nil
+        if let page = pageUnderCorner {
+            pageUnderCorner = nil
+            return close(for: page)
+        }
         guard window == .corner else { return }
         window = .fullScreen
         guard !isFinishing, playerVC.presentingViewController == nil else { return }
@@ -231,7 +240,7 @@ extension TVPlayerCoordinator {
     func cornerFailed(_ message: String) {
         let api = api
         let request = request.resuming(at: session?.absolutePosition ?? request.resumePosition)
-        let openTitle = openTitle
+        let openPage = openPage
         Task {
             await finish(animated: false)
             guard UIApplication.shared.applicationState == .active, let root = TVNavigation.frontRoot else { return }
@@ -243,7 +252,7 @@ extension TVPlayerCoordinator {
             )
             alert.addAction(UIAlertAction(title: String(localized: "Retry"), style: .default) { [weak presenter] _ in
                 guard let presenter else { return }
-                Self.start(api: api, request: request, from: presenter, openTitle: openTitle)
+                Self.start(api: api, request: request, from: presenter, openPage: openPage)
             })
             alert.addAction(UIAlertAction(title: String(localized: "Close", comment: "Alert button that dismisses the error"), style: .cancel))
             presenter.present(alert, animated: true)

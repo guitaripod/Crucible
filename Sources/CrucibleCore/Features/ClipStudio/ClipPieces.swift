@@ -45,6 +45,9 @@ package struct ClipPlaylist: Equatable, Sendable {
         isComplete = complete
     }
 
+    /// How long all of it lasts.
+    package var length: Double { pieces.last.map { $0.start + $0.length } ?? 0 }
+
     /// The first piece to read for what happens at `seconds`.
     package func index(at seconds: Double) -> Int {
         pieces.lastIndex { $0.start <= seconds } ?? 0
@@ -220,6 +223,12 @@ package enum PieceClock {
     /// What the stream's clock reads at the title's first moment, from when `first`, the piece the list puts at `listed`, begins.
     package static func lead(first: Double, listed: Double, beginsMidway: Bool) -> Double {
         beginsMidway || first - listed >= plexLead / 2 ? plexLead : 0
+    }
+
+    /// Where a stream that says nothing of its place, as the demo's `length` seconds of footage does, is taken to begin: where the player
+    /// has it, or, when a clip that ends at `end` lies outside that, so that the footage ends with the clip.
+    package static func start(ofUnplaced length: Double, playerStart: Double, clipEnd end: Double) -> Double {
+        playerStart + 1 <= end && end <= playerStart + length + 1 ? playerStart : max(end - length, 0)
     }
 }
 

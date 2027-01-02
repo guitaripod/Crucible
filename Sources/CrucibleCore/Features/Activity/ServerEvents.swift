@@ -18,6 +18,8 @@ package enum ServerEvent: Sendable, Equatable {
     case order(PlayerOrder)
     /// Something about the group this device watches with. Only Jellyfin keeps groups.
     case together(SyncPlayNews)
+    /// A playlist was made or changed, which is how a moment marked for a clip on another device arrives.
+    case playlist(ratingKey: String?)
 
     /// Playback on another device: this one already knows what it plays itself.
     package var isPlaybackElsewhere: Bool {
@@ -59,7 +61,7 @@ package enum ServerEvent: Sendable, Equatable {
             return ServerStateChange(ratingKeys: Set([ratingKey].compactMap { $0 }), sectionIDs: Set([sectionID].compactMap { $0 }))
         case .watchState(let ratingKeys):
             return .titles(ratingKeys)
-        case .activity, .order, .together:
+        case .activity, .order, .together, .playlist:
             return nil
         }
     }
@@ -74,6 +76,7 @@ package enum ServerEvent: Sendable, Equatable {
         case .watchState(let ratingKeys): .watchState(ratingKeys: ratingKeys.map(seat.marked(id:)))
         case .order(.start(let ratingKey)): .order(.start(ratingKey: seat.marked(id: ratingKey)))
         case .together(let news): .together(news.marked(for: seat))
+        case .playlist(let ratingKey): .playlist(ratingKey: ratingKey.map(seat.marked(id:)))
         case .activity, .order: self
         }
     }
@@ -137,6 +140,7 @@ package struct ServerEventParser: Sendable {
 package enum ServerEventDecoder {
     /// Plex's library item types that are video titles: movie, show, season, episode.
     private static let videoTypes: Set<Int> = [1, 2, 3, 4]
+    private static let playlistType = 15
     /// A timeline entry's state once the item is in the library and processed, and once it is gone.
     private static let settledStates: Set<Int> = [5, 9]
 
@@ -171,8 +175,9 @@ package enum ServerEventDecoder {
 
     private static func timeline(_ entry: [String: Any]) -> ServerEvent? {
         if let identifier = text(entry["identifier"]), identifier != "com.plexapp.plugins.library" { return nil }
-        guard let type = text(entry["type"]).flatMap(Int.init), videoTypes.contains(type),
-              let state = text(entry["state"]).flatMap(Int.init), settledStates.contains(state) else { return nil }
+        guard let type = text(entry["type"]).flatMap(Int.init), let state = text(entry["state"]).flatMap(Int.init), settledStates.contains(state) else { return nil }
+        if type == playlistType { return .playlist(ratingKey: text(entry["itemID"])) }
+        guard videoTypes.contains(type) else { return nil }
         return .library(sectionID: text(entry["sectionID"]), ratingKey: text(entry["itemID"]))
     }
 

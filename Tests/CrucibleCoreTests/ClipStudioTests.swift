@@ -85,8 +85,8 @@ import Testing
     }
 
     @Test func aTallClipShowsThePartChosen() {
-        let left = layout { $0.shape = .tall; $0.pan = 0 }
-        let right = layout { $0.shape = .tall; $0.pan = 1 }
+        let left = layout { $0.shape = .tall; $0.placement.x = 0 }
+        let right = layout { $0.shape = .tall; $0.placement.x = 1 }
         #expect((left.width, left.height) == (1080, 1920))
         #expect(left.crop.x == 0)
         #expect(abs(right.crop.x + right.crop.width - 1920) < 0.001)
@@ -95,7 +95,7 @@ import Testing
     }
 
     @Test func theWholePictureStandsInTheMiddleOfATallClip() {
-        let fitted = layout { $0.shape = .tall; $0.fills = false }
+        let fitted = layout { $0.shape = .tall; $0.placement.zoom = 0 }
         #expect(fitted.hasBackdrop)
         #expect(fitted.place.width == 1080)
         #expect(abs(fitted.place.y * 2 + fitted.place.height - 1920) < 0.001)
@@ -103,14 +103,20 @@ import Testing
 
     @Test func everyClipIsEvenAndInsideItsFrame() {
         for shape in ClipShape.allCases {
-            for fills in [true, false] {
+            for zoom in [0, 0.7, 1, 1.9, 9] {
                 for (width, height) in [(1920.0, 1080.0), (1918, 802), (3840, 1608), (640, 480), (720, 1280), (853, 479)] {
                     for pan in [0, 0.37, 1] {
-                        let layout = layout({ $0.shape = shape; $0.fills = fills; $0.pan = pan }, width: width, height: height)
+                        let layout = layout({ $0.shape = shape; $0.placement = ClipPlacement(zoom: zoom, x: pan, y: 1 - pan) }, width: width, height: height)
                         #expect(layout.width % 2 == 0 && layout.height % 2 == 0)
                         #expect(layout.crop.x >= -0.001 && layout.crop.y >= -0.001)
                         #expect(layout.crop.x + layout.crop.width <= width + 0.001)
                         #expect(layout.crop.y + layout.crop.height <= height + 0.001)
+                        #expect(layout.place.x >= 0 && layout.place.y >= 0)
+                        #expect(layout.place.x + layout.place.width <= Double(layout.width) + 0.001)
+                        #expect(layout.place.y + layout.place.height <= Double(layout.height) + 0.001)
+                        #expect(abs((layout.place.width / layout.crop.width) / (layout.place.height / layout.crop.height) - 1) < 0.01, "the picture is never stretched")
+                        #expect(layout.hasBackdrop == (layout.place.width < Double(layout.width) || layout.place.height < Double(layout.height)))
+                        #expect(zoom < 1 || !layout.hasBackdrop)
                         #expect((3_000_000...20_000_000).contains(layout.bitrate(frameRate: 24)))
                     }
                 }
@@ -118,16 +124,106 @@ import Testing
         }
     }
 
-    @Test func aDragAcrossMovesThePictureWithTheFinger() {
-        var recipe = ClipRecipe()
-        recipe.shape = .square
-        let aspect = 16.0 / 9
-        #expect(ClipLayout.pan(0.5, draggedBy: 0, across: 300, recipe: recipe, aspect: aspect) == 0.5)
-        #expect(ClipLayout.pan(0.5, draggedBy: 1000, across: 300, recipe: recipe, aspect: aspect) == 0)
-        let moved = ClipLayout.pan(0.5, draggedBy: -30, across: 300, recipe: recipe, aspect: aspect)
-        #expect(abs(moved - (0.5 + 30 / (300 * (aspect - 1)))) < 1e-9)
-        recipe.shape = .original
-        #expect(ClipLayout.pan(0.5, draggedBy: 40, across: 300, recipe: recipe, aspect: aspect) == 0.5)
+    @Test func everyFormatHasTheSizeItsAppsAskFor() {
+        let sizes: [ClipShape: (Int, Int)] = [.tall: (1080, 1920), .phone: (1080, 2340), .feed: (1080, 1350), .square: (1080, 1080), .wide: (1920, 1080)]
+        for (shape, size) in sizes {
+            let layout = layout { $0.shape = shape }
+            #expect((layout.width, layout.height) == size, "\(shape)")
+        }
+    }
+
+    @Test func aWideFilmFillsATallClipPastItsBlackBars() {
+        let layout = layout({ $0.shape = .tall }, picture: ClipPicture(left: 0, top: 0.128, width: 1, height: 0.744))
+        #expect(layout.crop.y > 138 && layout.crop.y + layout.crop.height < 943)
+        #expect(!layout.hasBackdrop)
+    }
+
+    @Test func aFormatThatChangesNothingIsNotOffered() {
+        #expect(ClipShape.offered(for: 16.0 / 9) == [.original, .tall, .phone, .feed, .square])
+        #expect(ClipShape.offered(for: 2.39) == ClipShape.allCases)
+        #expect(ClipShape.offered(for: 9.0 / 16) == [.original, .phone, .feed, .square, .wide])
+    }
+}
+
+@Suite struct ClipPlacementTests {
+    private let tall = 9.0 / 16
+    private let film = 16.0 / 9
+
+    /// Where the point `held` of the picture (0 to 1 along each side) is drawn in the clip.
+    private func drawn(_ held: CGPoint, _ placement: ClipPlacement, in shape: Double, of aspect: Double) -> CGPoint {
+        let zoom = placement.zoom(in: shape, of: aspect)
+        let (width, height) = (zoom * max(aspect / shape, 1), zoom * max(shape / aspect, 1))
+        let edge = { (size: Double, pan: Double) in size > 1 ? (1 - size) * pan : (1 - size) / 2 }
+        return CGPoint(x: edge(width, placement.x) + held.x * width, y: edge(height, placement.y) + held.y * height)
+    }
+
+    @Test func aFingerCarriesThePictureWithItAndStopsAtItsEdges() {
+        let start = ClipPlacement()
+        let moved = start.gripped(at: CGPoint(x: 0.5, y: 0.5), scale: 1, moved: CGSize(width: -0.3, height: 0.4), in: tall, of: film)
+        #expect(moved.zoom == 1)
+        let middle = CGPoint(x: 0.5, y: 0.5)
+        #expect(abs(drawn(middle, moved, in: tall, of: film).x - 0.2) < 1e-9)
+        #expect(moved.y == start.y, "a picture exactly as tall as the clip has nowhere to go up or down")
+        #expect(start.gripped(at: middle, scale: 1, moved: CGSize(width: 9, height: 0), in: tall, of: film).x == 0)
+        #expect(start.gripped(at: middle, scale: 1, moved: CGSize(width: -9, height: 0), in: tall, of: film).x == 1)
+    }
+
+    @Test func whatLiesUnderTwoFingersStaysUnderThem() {
+        var random = SystemRandomNumberGenerator()
+        for _ in 0..<500 {
+            let (shape, aspect) = (Double.random(in: 0.4...2, using: &random), Double.random(in: 0.5...2.4, using: &random))
+            let start = ClipPlacement(zoom: .random(in: 1...2, using: &random), x: .random(in: 0.3...0.7, using: &random), y: .random(in: 0.3...0.7, using: &random))
+            let anchor = CGPoint(x: .random(in: 0.3...0.7, using: &random), y: .random(in: 0.3...0.7, using: &random))
+            let next = start.gripped(at: anchor, scale: .random(in: 1.2...1.9, using: &random), moved: .zero, in: shape, of: aspect)
+            guard next.x > 0, next.x < 1, next.y > 0, next.y < 1 else { continue }
+            let before = drawn(.zero, start, in: shape, of: aspect), size = drawn(CGPoint(x: 1, y: 1), start, in: shape, of: aspect)
+            let held = CGPoint(x: (anchor.x - before.x) / (size.x - before.x), y: (anchor.y - before.y) / (size.y - before.y))
+            let after = drawn(held, next, in: shape, of: aspect)
+            #expect(abs(after.x - anchor.x) < 1e-6 && abs(after.y - anchor.y) < 1e-6)
+        }
+    }
+
+    @Test func aPinchIsHeldWhereItFillsAndWhereAllOfItShows() {
+        let middle = CGPoint(x: 0.5, y: 0.5)
+        let whole = ClipPlacement.whole(in: tall, of: film)
+        let pinch = { (scale: Double) in ClipPlacement().gripped(at: middle, scale: scale, moved: .zero, in: self.tall, of: self.film).zoom }
+        #expect(pinch(1.03) == 1)
+        #expect(pinch(0.97) == 1)
+        #expect(pinch(0.6) == 0.6)
+        #expect(pinch(whole * 1.03) == whole)
+        #expect(pinch(0.01) == whole)
+        #expect(pinch(50) == ClipPlacement.closest)
+        #expect(ClipPlacement(zoom: 0).showsWhole(in: tall, of: film))
+        #expect(!ClipPlacement().showsWhole(in: tall, of: film))
+        #expect(!ClipPlacement(zoom: 0).showsWhole(in: film, of: film), "a clip in the picture's own shape is always full")
+    }
+
+    @Test func oneFingerNeverChangesHowCloseThePictureIs() {
+        let start = ClipPlacement(zoom: 1.02, x: 0.5, y: 0.5)
+        #expect(start.gripped(at: .zero, scale: 1, moved: CGSize(width: 0.1, height: 0), in: tall, of: film).zoom == 1.02)
+    }
+
+    @Test func aTallClipOpensOnWhatDrawsTheEye() {
+        var columns = [Double](repeating: 0.1, count: 64)
+        for index in 48..<58 { columns[index] = 5 }
+        let interest = ClipInterest(columns: columns, rows: [Double](repeating: 1, count: 64))
+        let placement = interest.placement(in: tall, of: film)
+        let shown = tall / film
+        let left = (1 - shown) * placement.x
+        #expect(left <= 48.0 / 64 + 0.02 && left + shown >= 58.0 / 64 - 0.02)
+        #expect(placement.zoom == 1)
+        let joined = ClipInterest(joining: [interest, ClipInterest(columns: [Double](repeating: 900, count: 64), rows: interest.rows)])
+        #expect((joined?.placement(in: tall, of: film).x ?? 0) > 0.6, "a bright frame does not outweigh the others")
+        #expect(ClipInterest(joining: []) == nil)
+    }
+
+    @Test func theLastFormatIsWhereTheNextClipBegins() throws {
+        let defaults = try #require(UserDefaults(suiteName: "clip-format-test"))
+        defaults.removePersistentDomain(forName: "clip-format-test")
+        #expect(ClipFormat.last(in: defaults) == ClipFormat())
+        ClipFormat(shape: .tall, showsWhole: true).remember(in: defaults)
+        #expect(ClipFormat.last(in: defaults) == ClipFormat(shape: .tall, showsWhole: true))
+        defaults.removePersistentDomain(forName: "clip-format-test")
     }
 }
 
@@ -269,6 +365,13 @@ import Testing
         #expect(PieceClock.lead(first: 10.005, listed: 0, beginsMidway: false) == 10)
         #expect(PieceClock.lead(first: 0, listed: 0, beginsMidway: false) == 0)
         #expect(PieceClock.lead(first: 612.4, listed: 600, beginsMidway: false) == 10)
+    }
+
+    @Test("Footage that says nothing of its place lies where the player has it, and under the clip once that is elsewhere", arguments: [
+        (1441.0, 1456.5, 1441.0), (1441.0, 1438.5, 1408.5), (0.0, 1001.0, 971.0), (0.0, 12.0, 0.0), (100.0, 20.0, 0.0),
+    ])
+    func unplacedFootageCoversTheClip(playerStart: Double, clipEnd: Double, start: Double) {
+        #expect(PieceClock.start(ofUnplaced: 30, playerStart: playerStart, clipEnd: clipEnd) == start)
     }
 
     @Test func aClipsStreamIsAskedForByADeviceOfItsOwn() throws {

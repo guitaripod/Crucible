@@ -86,7 +86,7 @@ package final class ClipSource: Sendable {
         if let download = title.download {
             do {
                 let list = ClipPlaylist(String(decoding: try await ClipPieceReader.bytes(download, headers: [:]), as: UTF8.self))
-                let reader = try await ClipPieceReader(list, at: download, from: window.lowerBound, isDownload: true, playerStart: title.playerStart)
+                let reader = try await ClipPieceReader(list, at: download, from: window.lowerBound, clipEnd: window.upperBound, isDownload: true, playerStart: title.playerStart)
                 let material = try await join(reader, window: window, into: folder, usable: usable, onPiece: onPiece, onUsable: onUsable)
                 note("download", window, since: started)
                 return Scene(material: material, cues: [])
@@ -117,7 +117,7 @@ package final class ClipSource: Sendable {
         }
         try await stream.settle()
         let master = String(decoding: try await ClipPieceReader.bytes(stream.url, headers: stream.headers), as: UTF8.self)
-        let reader = try await ClipPieceReader(stream, answering: master, from: window.lowerBound, playerStart: title.playerStart)
+        let reader = try await ClipPieceReader(stream, answering: master, from: window.lowerBound, clipEnd: min(usable, window.upperBound), playerStart: title.playerStart)
         let material = try await join(reader, window: window, into: folder, usable: usable, onPiece: onPiece, onUsable: onUsable)
         note("stream", window, since: started)
         guard title.hasSubtitles else { return Scene(material: material, cues: []) }

@@ -7,7 +7,7 @@ import os
 
 final class HomeViewController: CardCollectionViewController {
     enum Section: Hashable {
-        case skeleton, stage, invitations, tonight, nothingFits, continueWatching, upNext, serverInvite, week, recentlyAdded, watchlistReleases, rateWatched, topTen
+        case skeleton, stage, invitations, tonight, nothingFits, clipMarks, continueWatching, upNext, serverInvite, week, recentlyAdded, watchlistReleases, rateWatched, topTen
     }
 
     enum Item: Hashable {
@@ -18,6 +18,7 @@ final class HomeViewController: CardCollectionViewController {
         case top(String)
         case missingNext(String)
         case invitation(String)
+        case clipMark(String)
         case week
         case skeleton
         case tonight
@@ -99,6 +100,7 @@ final class HomeViewController: CardCollectionViewController {
     var releasesTask: Task<Void, Never>?
     var missingNext: [MissingNext] = []
     private var missingNextObserver: UUID?
+    private var clipMarksObserver: UUID?
     var topTen = ServerTopTen.Board.empty
     var topTenTask: Task<Void, Never>?
     /// Shows or hides What to Watch when Midgar learns whether model calls are made where the device connects from.
@@ -140,6 +142,9 @@ final class HomeViewController: CardCollectionViewController {
         if let missingNextObserver {
             Task { @MainActor in UpNextGaps.shared.removeObserver(missingNextObserver) }
         }
+        if let clipMarksObserver {
+            Task { @MainActor in ClipMarks.shared.removeObserver(clipMarksObserver) }
+        }
         asksTask?.cancel()
         invitationsTask?.cancel()
         releasesTask?.cancel()
@@ -173,6 +178,7 @@ final class HomeViewController: CardCollectionViewController {
             self?.loadWeek()
             self?.loadReleases(force: true)
             self?.loadTopTen(force: true)
+            ClipMarks.shared.refresh()
         }, for: .valueChanged)
         collectionView.refreshControl = refresh
         visibilityObserver = LibraryVisibility.addObserver { [weak self] in
@@ -193,6 +199,9 @@ final class HomeViewController: CardCollectionViewController {
         topTen = ServerTopTenStore.currentViewer().map { ServerTopTenStore.shared.board(viewer: $0, excluded: LibraryVisibility.excluded) } ?? .empty
         missingNextObserver = UpNextGaps.shared.addObserver { [weak self] in
             self?.missingNextChanged()
+        }
+        clipMarksObserver = ClipMarks.shared.addObserver { [weak self] in
+            self?.clipMarksChanged()
         }
         ledgerObserver = FinishedTitlesLedger.shared.addObserver { [weak self] in
             self?.asksChanged()
@@ -363,6 +372,11 @@ final class HomeViewController: CardCollectionViewController {
         if layout.nothingFits {
             snapshot.appendSections([.nothingFits])
             snapshot.appendItems([.nothingFits], toSection: .nothingFits)
+        }
+        let marked = ClipMarks.shared.waiting
+        if layout.hasContent, !marked.isEmpty {
+            snapshot.appendSections([.clipMarks])
+            snapshot.appendItems(marked.map { .clipMark($0.id) }, toSection: .clipMarks)
         }
         var invite = layout.hasContent ? ServerInvite.current(.home) : nil
         for row in HomeLayout.visibleRows() {
@@ -548,6 +562,8 @@ final class HomeViewController: CardCollectionViewController {
         case .missingNext(let id):
             guard let entry = missingNext.first(where: { $0.id == id }) else { return }
             navigationController?.pushViewController(ShowDetailViewController(api: api, showRatingKey: entry.showRatingKey, initialSeasonKey: entry.initialSeasonKey), animated: true)
+        case .clipMark(let id):
+            openClipMark(id)
         case .week:
             navigationController?.pushViewController(StatisticsViewController(api: api, entry: .homeWeek), animated: true)
         case .invitation(let id): join(id)
@@ -572,6 +588,9 @@ final class HomeViewController: CardCollectionViewController {
         point: CGPoint
     ) -> UIContextMenuConfiguration? {
         guard let indexPath = indexPaths.first, let item = dataSource.itemIdentifier(for: indexPath) else { return nil }
+        if case .clipMark(let id) = item {
+            return UIContextMenuConfiguration(actionProvider: { [weak self] _ in self?.clipMarkMenu(id) })
+        }
         if case .rate(let id) = item, let ask = asks.first(where: { $0.id == id }) {
             return UIContextMenuConfiguration(actionProvider: { [weak self] _ in
                 guard let self else { return nil }

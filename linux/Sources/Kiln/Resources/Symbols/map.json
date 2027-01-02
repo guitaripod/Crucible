@@ -237,6 +237,7 @@
   "repeat": "repeat",
   "rotate.right": "rotate-cw",
   "safari": "compass",
+  "scissors": "scissors",
   "server.rack": "server",
   "shippingbox": "package",
   "shuffle": "shuffle",

@@ -30,12 +30,12 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
     /// How long a side of the clickpad set to a hold action has to be held before the action runs; a shorter press is a click.
     static let holdDuration: TimeInterval = 0.6
 
-    /// Plays `asked`. `openTitle` opens a show picked at the end of playback on the screen the player was started from.
+    /// Plays `asked`. `openPage` opens a page asked for in the player on the screen the player was started from.
     static func start(
         api: APIClient,
         request asked: PlaybackRequest,
         from presenter: UIViewController,
-        openTitle: (@MainActor (DetailRoute, UIViewController) -> Void)? = nil
+        openPage: TVPlayerPage.Opener? = nil
     ) {
         if !asked.isExtra { ProAccess.shared.notePlay() }
         guard let request = continuing(asked) else { return }
@@ -47,7 +47,7 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
             }
             Task { await previous.finish(animated: false) }
         }
-        let coordinator = TVPlayerCoordinator(api: api, request: request, openTitle: openTitle)
+        let coordinator = TVPlayerCoordinator(api: api, request: request, openPage: openPage)
         active = coordinator
         coordinator.present(from: presenter)
     }
@@ -141,7 +141,7 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
     var postPlay: TVPostPlayViewController?
     /// Runs once the player is off screen, before anything else speaks up: opening a show picked at the end.
     var afterDismiss: (@MainActor () -> Void)?
-    let openTitle: (@MainActor (DetailRoute, UIViewController) -> Void)?
+    let openPage: TVPlayerPage.Opener?
     /// The press-and-hold recognizers for the sides of the clickpad set to a hold action.
     var holdRecognizers: [UIGestureRecognizer] = []
     var jumpIndicator: TVPlayerJumpIndicator?
@@ -150,15 +150,21 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
     var jumpStills: (any ServerStills)?
     var jumpPreviewTask: Task<Void, Never>?
     var pictureFirst: TVPictureFirst?
+    /// The tabs beside the system's Info under the scrubber.
+    let panels = TVPlayerPanels()
+    /// The Info tab's own buttons as the system words them.
+    private(set) lazy var systemInfoActions: [UIAction] = playerVC.infoViewActions
+    /// The page to open once the picture has shrunk into the corner out of its way.
+    var pageUnderCorner: TVPlayerPage?
     var subtitleWatch: SubtitleMakingWatch?
     var subtitleCard: SubtitleMakingCard?
     /// The step the Subtitles menu names, so it is rebuilt when that changes and not for every percent.
     var subtitleMenuStep: SubtitleStep.Stage?
 
-    private init(api: APIClient, request: PlaybackRequest, openTitle: (@MainActor (DetailRoute, UIViewController) -> Void)?) {
+    private init(api: APIClient, request: PlaybackRequest, openPage: TVPlayerPage.Opener?) {
         self.api = api
         self.request = request
-        self.openTitle = openTitle
+        self.openPage = openPage
         super.init()
     }
 
@@ -594,6 +600,7 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
         infoItems = []
         titleDetail = nil
         upNextOffer = nil
+        panels.clear()
         upNextPreview = nil
         upNextCard = nil
         isUpNextCardVisible = false

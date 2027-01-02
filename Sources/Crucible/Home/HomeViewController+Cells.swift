@@ -49,6 +49,12 @@ extension HomeViewController {
             cell.accessibilityIdentifier = "home.top10.\(entry.rank)"
         }
 
+        let clipMarkReg = UICollectionView.CellRegistration<UICollectionViewCell, String> { cell, _, id in
+            guard let clip = ClipMarks.shared.waiting.first(where: { $0.id == id }) else { return }
+            cell.contentConfiguration = Self.clipMarkConfiguration(for: clip)
+            cell.accessibilityIdentifier = "home.clipMark.\(id)"
+        }
+
         let weekReg = UICollectionView.CellRegistration<UICollectionViewCell, Item> { [weak self] cell, _, _ in
             cell.contentConfiguration = HomeWeekConfiguration(model: self?.weekSummary?.cardModel)
             cell.accessibilityIdentifier = "home.week"
@@ -106,6 +112,8 @@ extension HomeViewController {
                 return collectionView.dequeueConfiguredReusableCell(using: missingNextReg, for: indexPath, item: id)
             case .invitation(let id):
                 return collectionView.dequeueConfiguredReusableCell(using: invitationReg, for: indexPath, item: id)
+            case .clipMark(let id):
+                return collectionView.dequeueConfiguredReusableCell(using: clipMarkReg, for: indexPath, item: id)
             case .week:
                 return collectionView.dequeueConfiguredReusableCell(using: weekReg, for: indexPath, item: item)
             case .skeleton:
@@ -121,6 +129,8 @@ extension HomeViewController {
             guard let self, let section = dataSource.snapshot().sectionIdentifiers[safe: indexPath.section] else { return }
             var config = SectionHeaderConfiguration()
             switch section {
+            case .clipMarks:
+                config.title = ClipMarkCopy.row
             case .continueWatching:
                 config.title = feed.arrangement.title(for: .continueWatching)
             case .upNext:

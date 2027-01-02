@@ -9,14 +9,14 @@ Each row: `[x]` done, `[ ]` open; **partial** rows say what is missing. Size: S 
 | Sign in, launch, tabs and navigation | 58 | 0 | 0 | 1 |
 | Home and libraries | 82 | 0 | 0 | 0 |
 | Title pages, collections, playlists and server activity | 84 | 0 | 0 | 1 |
-| Player and What to Watch | 69 | 0 | 0 | 1 |
+| Player and What to Watch | 70 | 0 | 1 | 1 |
 | Search, Pro features (free on Linux) and demo | 56 | 0 | 0 | 8 |
 | You, profiles, history, statistics and manage | 84 | 0 | 0 | 3 |
 | Settings and integrations | 70 | 0 | 0 | 2 |
 | Design system | 98 | 0 | 0 | 0 |
 | Linux-only requirements (docs/LINUX.md) | 106 | 1 | 0 | 0 |
 | Live TV (Beta) | 10 | 0 | 0 | 0 |
-| **All** | 717 | 1 | 0 | 16 |
+| **All** | 717 | 1 | 1 | 16 |
 
 ## Sign in, launch, tabs and navigation
 
@@ -264,7 +264,8 @@ Each row: `[x]` done, `[ ]` open; **partial** rows say what is missing. Size: S 
 - [x] `player-scrub-thumbnails` (L) Scrubbing shows a picture preview for each position (Plex index thumbnails, per docs/LINUX.md 7.5) _Apple TV: Sources/CrucibleTV/Player/TVPlayerCoordinator+Chapters.swift:11-25 (only chapter artwork reaches AVKit; no index-thumbnail code exists in Sources/CrucibleTV or Sources/CrucibleMedia)_
 - [x] `player-chapters` (M) Chapter list on the scrubber with names and, once loaded, a picture for each chapter; chapter navigation _Apple TV: Sources/CrucibleTV/Player/TVPlayerCoordinator+Chapters.swift:8-50 (navigationMarkerGroups, titles, artwork)_
 - [x] `player-info-panel` (M) Info panel with the title, description (show line plus synopsis), genres (up to three), content rating and poster _Apple TV: Sources/CrucibleTV/Player/TVPlayerMetadata.swift:36-62_
-- [x] `player-stream-info` (S) Stream Info panel: how the title reaches the screen (route, quality, streams, chosen audio and subtitle) _Apple TV: Sources/CrucibleTV/Player/TVStreamInfoViewController.swift:1-54_
+- [x] `player-stream-info` (S) Stream Info panel: how the title reaches the screen (route, quality, streams, chosen audio and subtitle) _Apple TV: Sources/CrucibleTV/Player/TVPlayerDetailsPanel.swift_
+- [ ] `player-tabs` (M) Tabs beside Info in the player: the season's episodes with their stills and progress, played with a press; titles like a movie; the cast with their roles, opening a person's page; Details as it is _Apple TV: Sources/CrucibleTV/Player/TVPlayerCoordinator+Panels.swift_
 - [x] `player-speed` (S) Playback speed menu with the system's default speed steps _Apple TV: Sources/CrucibleTV/Player/TVPlayerCoordinator.swift:118 (playerVC.speeds = AVPlaybackSpeed.systemDefaultSpeeds)_
 - [x] `player-audio-menu` (S) Audio menu from the transport: each audio stream with its language, title detail and a checkmark on the one playing _Apple TV: Sources/CrucibleTV/Player/TVPlayerCoordinator+Tracks.swift:11-22, 62-77 (shown only with more than one track)_
 - [x] `player-subtitles-menu` (S) Subtitles menu: Off, every subtitle the server lists (file's own tracks included), checkmark on the active one _Apple TV: Sources/CrucibleTV/Player/TVPlayerCoordinator+Tracks.swift:23-28_
@@ -307,6 +308,7 @@ Each row: `[x]` done, `[ ]` open; **partial** rows say what is missing. Size: S 
 - [x] `player-absence-recovery` (L) Notice an absence no notification announces (sleep, a reaped transcode), re-sync the clock and restart the stream _Apple TV: Sources/CrucibleMedia/PlaybackSession+Lifecycle.swift:144-160 (heartbeat)_
 - [x] `player-transcode-fallback` (M) Direct play that fails falls back to a server transcode at the playhead, with a note of the reason _Apple TV: Sources/CrucibleMedia/PlaybackSession+Transcode.swift:170-211_
 - [x] `player-error-retry` (S) Playback error with Retry (resumes at the playhead with the same tracks) and Close; a failure while the pre-roll is up waits until the picture appears _Apple TV: Sources/CrucibleTV/Player/TVPlayerCoordinator.swift:350-382_
+- [x] `player-mark-for-a-clip` (S) Mark for a Clip in the player's menu puts the moment down on the server and says where it went; it waits as Clips to Make on Home on the viewer's iPhone or iPad. _Apple TV: Sources/CrucibleTV/Player/TVPlayerCoordinator+ClipMark.swift; Linux: Sources/CrucibleApp/Player/PlayerScreen+ClipMark.swift_
 - [x] `player-sleep-timer` (M) Sleep timer in the transport menu: Off, 15, 30, 45, 60, 90 minutes, or End of Episode or Movie; the menu title shows time left; the timer carries across episodes and counts wall-clock time while the device sleeps; sound fades for eight seconds before pause; the player closes so the Apple TV can sleep _Apple TV: Sources/CrucibleTV/Player/TVPlayerCoordinator+Tracks.swift:40-60, 56-60_
 - [x] `player-settings-upnext-rows` (S) Settings rows for Up Next and playback: Still Watching, Post-Play Suggestions, Rewind After a Break _Apple TV: Sources/CrucibleCore/Features/Settings/SettingsCatalog.swift:211-213_
 - [x] `player-skipping-settings` (S) Settings for Skip Intro and Skip Credits modes (Off, Show, Automatic) and the Up Next countdown length _Apple TV: Sources/CrucibleCore/Features/Settings/SettingsCatalog.swift:209-215_

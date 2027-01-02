@@ -6,42 +6,55 @@ import MidgarCore
 import UIKit
 
 extension TVPlayerCoordinator {
-    /// Rate & Comments, then Audio, Subtitles and Quality menus in the transport bar for the streams the server lists, This Show
-    /// (or This Movie), the sleep timer, Eye Comfort, then Picture First's switch. Off and the subtitle travelling with the stream switch at once; another
-    /// subtitle or audio track resolves the stream again at the playhead, like choosing it on the detail screen before
-    /// pressing Play. Image-based subtitles are listed but disabled. A new quality re-resolves the stream at the playhead so
-    /// the change is what plays.
+    /// The transport bar, from what a viewer does to the title to what they set once: Rate & Comments, Mark for a Clip, Subtitles,
+    /// Audio, Picture (quality, Eye Comfort, Picture First) and More (the show's page, This Show or This Movie, the sleep timer). A running sleep
+    /// timer stands in the bar itself. Off and the subtitle travelling with the stream switch at once; another subtitle or audio
+    /// track resolves the stream again at the playhead, like choosing it on the detail screen before pressing Play. Image-based
+    /// subtitles are listed but disabled. A new quality re-resolves the stream at the playhead so the change is what plays.
     func refreshTrackMenus() {
         guard let session, let stream = session.stream else {
             playerVC.transportBarCustomMenuItems = []
             return
         }
-        var menus: [UIMenuElement] = [afterwordMenuItem()].compactMap { $0 }
-        if let together = TogetherMenu.player(for: request, api: api, alerting: { [weak self] in self?.playerVC }) { menus.append(together) }
-        menus.append(audioMenu(session, stream: stream))
+        let sleep = sleepMenu(session)
+        let isSleepSet = session.sleepTimer != nil
+        playerVC.transportBarCustomMenuItems = [
+            afterwordMenuItem(),
+            TogetherMenu.player(for: request, api: api, alerting: { [weak self] in self?.playerVC }),
+            clipMarkMenuItem(),
+            subtitlesMenu(session, stream: stream),
+            audioMenu(session, stream: stream),
+            pictureMenu(for: stream),
+            isSleepSet ? sleep : nil,
+            moreMenu([showPageAction(), titleRulesMenu(session), isSleepSet ? nil : sleep].compactMap { $0 }),
+        ].compactMap { $0 }
+        refreshPanels()
+    }
+
+    /// How the picture looks: the quality the server sends, the light it is shown in, and whether anything stands over it.
+    private func pictureMenu(for stream: ResolvedStream) -> UIMenu {
+        UIMenu(
+            title: String(localized: "Picture", comment: "Player menu: picture settings (framing, zoom, adjustments)"),
+            image: UIImage(systemName: "tv"),
+            children: [qualityMenu(for: stream), TVEyeComfortMenu.item(), pictureFirstMenuItem()]
+        )
+    }
+
+    /// What is set once and left alone, behind one button; a single thing keeps its own.
+    private func moreMenu(_ elements: [UIMenuElement]) -> UIMenuElement? {
+        guard elements.count > 1 else { return elements.first }
+        return UIMenu(title: String(localized: "More"), image: UIImage(systemName: "ellipsis"), children: elements)
+    }
+
+    private func subtitlesMenu(_ session: PlaybackSession, stream: ResolvedStream) -> UIMenu? {
         let offers = SubtitleMaking.shared.canOffer
-        if !stream.subtitles.isEmpty || offers {
-            let options = PlaybackTrackMenu.subtitleOptions(stream.subtitles, selectedId: session.selectedSubtitleId)
-            let tracks = menu(title: String(localized: "Subtitles"), symbol: "captions.bubble", options: options) { [weak self] id in
-                self?.selectStreams(subtitleId: id, audioId: session.selectedAudioStreamId)
-            }
-            menus.append(offers ? tracks.replacingChildren(tracks.children + [UIMenu(options: .displayInline, children: [makeSubtitlesAction()])]) : tracks)
+        guard !stream.subtitles.isEmpty || offers else { return nil }
+        let options = PlaybackTrackMenu.subtitleOptions(stream.subtitles, selectedId: session.selectedSubtitleId)
+        let tracks = menu(title: String(localized: "Subtitles"), symbol: "captions.bubble", options: options) { [weak self] id in
+            self?.selectStreams(subtitleId: id, audioId: session.selectedAudioStreamId)
         }
-        menus.append(qualityMenu(for: stream))
-        if let rules = titleRulesMenu(session) { menus.append(rules) }
-        menus.append(sleepMenu(session))
-        menus.append(TVEyeComfortMenu.item())
-        menus.append(pictureFirstMenuItem())
-        playerVC.transportBarCustomMenuItems = menus
-        playerVC.customInfoViewControllers = [TVStreamInfoViewController(sections: TitleInfo.sections(
-            stream: stream,
-            route: HomeServerRoute.classify(stream.url),
-            quality: QualityPolicy.current(for: stream.url),
-            audioId: session.selectedAudioStreamId,
-            subtitleId: session.selectedSubtitleId,
-            detail: titleDetail,
-            durationSecs: request.durationSecs
-        ))]
+        guard offers else { return tracks }
+        return tracks.replacingChildren(tracks.children + [UIMenu(options: .displayInline, children: [makeSubtitlesAction()])])
     }
 
     /// The file's audio tracks when there is a choice, and Boost Quiet Sound under them.
@@ -145,7 +158,9 @@ extension TVPlayerCoordinator {
                 self?.setQuality(quality)
             }
         }
-        return UIMenu(title: String(localized: "Quality"), image: UIImage(systemName: "4k.tv"), children: actions)
+        let menu = UIMenu(title: String(localized: "Quality"), image: UIImage(systemName: "4k.tv"), children: actions)
+        menu.subtitle = current.title
+        return menu
     }
 
     private func setQuality(_ quality: Preferences.Quality) {

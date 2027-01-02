@@ -19,6 +19,7 @@ package enum ClipStudioCopy {
 
     package static var start: String { String(localized: "Start of the clip", comment: "Accessibility label of the handle that moves where a clip begins") }
     package static var end: String { String(localized: "End of the clip", comment: "Accessibility label of the handle that moves where a clip ends") }
+    package static var expand: String { String(localized: "See It Full Screen", comment: "Clip editor button: shows the clip alone on the whole screen") }
     package static var whole: String { String(localized: "Clip position", comment: "Accessibility label of the clip itself on the timeline, which can be moved earlier or later with its length kept") }
     package static var earlier: String { String(localized: "Earlier Scene", comment: "Clip editor button that loads an earlier part of the title to cut from") }
     package static var later: String { String(localized: "Later Scene", comment: "Clip editor button that loads a later part of the title to cut from") }
@@ -33,13 +34,29 @@ package enum ClipStudioCopy {
     package static var subtitles: String { String(localized: "Subtitles") }
     package static var title: String { String(localized: "Title and Episode", comment: "Clip editor switch: write the name of the film or show and the episode on the clip") }
     package static var words: String { String(localized: "Add your own words", comment: "Placeholder of the field for a caption drawn on a clip") }
-    package static var moveHint: String { String(localized: "Drag the picture to choose what shows", comment: "Hint in the clip editor for a vertical or square clip that shows a part of the picture") }
+    package static var moveHint: String { String(localized: "Drag or pinch the picture to place it", comment: "Hint in the clip editor: the picture can be moved and zoomed inside the clip's format") }
+    package static var fills: String { String(localized: "Fill the Format", comment: "Clip editor button: the picture fills the whole format and its sides are cut off") }
 
     package static func name(of shape: ClipShape) -> String {
         switch shape {
         case .original: String(localized: "Original")
         case .tall: String(localized: "Vertical", comment: "Clip editor: a 9:16 video for phones")
+        case .phone: String(localized: "Full Phone", comment: "Clip editor format: a video as tall as a phone's own screen, 9:19.5")
+        case .feed: String(localized: "Feed Post", comment: "Clip editor format: an upright 4:5 video for posts in a social feed")
         case .square: String(localized: "Square")
+        case .wide: String(localized: "Widescreen", comment: "Clip editor format: a 16:9 video for televisions and computers")
+        }
+    }
+
+    /// What a shape is for, in one line under the picture.
+    package static func purpose(of shape: ClipShape) -> String? {
+        switch shape {
+        case .original: nil
+        case .tall: String(localized: "Fills the screen in TikTok, Reels and Shorts", comment: "Clip editor: what the vertical 9:16 format is for")
+        case .phone: String(localized: "Fills a whole phone, edge to edge", comment: "Clip editor: what the 9:19.5 format is for")
+        case .feed: String(localized: "As tall as a feed shows", comment: "Clip editor: what the 4:5 format is for, posts in a scrolling social feed")
+        case .square: String(localized: "Looks the same in every feed", comment: "Clip editor: what the square format is for")
+        case .wide: String(localized: "Fills a TV or a computer", comment: "Clip editor: what the 16:9 format is for")
         }
     }
 

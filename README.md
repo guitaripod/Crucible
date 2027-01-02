@@ -41,9 +41,11 @@ Pro feature except those that use Crucible's hosted model: What to Watch, Previo
 - **Eye Comfort**: a warm, dimmer light over the whole app and its video, mild for the evening or very heavy for falling
   asleep, one press apart; each keeps its own warmth and brightness, and on Apple TV holding Play/Pause anywhere switches.
 - **Clips to share**: pause, press the scissors and a minute around the frame is there to cut: its two ends and the clip
-  itself follow the finger frame by frame, then it can go upright or square, take one of six looks, run slow or fast,
-  zoom in slowly, and carry your words, the title or the subtitles, and it is saved to Photos or shared as an ordinary video, on
-  iPhone and iPad.
+  itself follow the finger frame by frame. One tap makes it fill a phone in TikTok, Reels or Shorts (9:16), a whole
+  phone screen, a feed post or a square, aimed at the faces in the scene and placed with a pinch; it can take one of
+  six looks, run slow or fast, zoom in slowly, and carry your words, the title or the subtitles, and it is saved to
+  Photos or shared as an ordinary video, on iPhone and iPad. On Apple TV and Linux, Mark for a Clip sends the moment
+  to Home on your iPhone or iPad, ready to cut.
 - **Essentials**: hides the anime-only episodes of long shows, from the open dataset
   [Crucible Guides](https://github.com/guitaripod/crucible-guides); Dragon Ball Super goes from 131 episodes to 110.
 - **Downloads**: movies and episodes (whole seasons with Pro), as the original file with every language and subtitle or smaller, in the background with a Live Activity,
@@ -51,6 +53,9 @@ Pro feature except those that use Crucible's hosted model: What to Watch, Previo
 - **Browse**: a Resume hero, Continue Watching, Up Next, Tonight I have (what finishes in the time you have), Clips,
   collections, playlists, watchlist, cast filmographies, trailers, subtitle search and what your server is missing, with
   Home's rows and each library's buttons in the order you drag them to.
+- **The Apple TV player**: under the scrubber, the season's episodes to jump to, the cast with a page for each person, titles
+  like the film, and Details with the formats, when it ends and the stream as it plays; the bar above keeps to what you
+  press, with the picture's settings in one button.
 - **Montage Previews**: rest on a title (the pointer on Linux and iPad, focus on Apple TV, a held finger on iPhone) and its
   card plays a silent loop of scenes from it, only from what you have seen or its opening; moving scenes come with Crucible
   Server, stills without.

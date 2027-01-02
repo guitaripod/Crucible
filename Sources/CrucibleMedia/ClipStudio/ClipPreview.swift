@@ -40,6 +40,10 @@ package final class ClipPreview {
     private var quickRange: [ClosedRange<Double>] = []
     private var hasStaleReels = false
     private var isScrubbing = false
+    /// Fingers are on the picture. Only the player on screen is drawn again for every move; the other catches up when they leave.
+    package var isPlacing = false {
+        didSet { if oldValue, !isPlacing { redraw() } }
+    }
     private var chase: Chase?
     private var settling: Task<Void, Never>?
     private var ready: NSKeyValueObservation?
@@ -189,11 +193,11 @@ package final class ClipPreview {
         if let fullBox, let material {
             let size = fullBox.painter.size
             fullBox.painter = painter(begins: material.origin, sharpness: sharpness, frame: material.frameSize)
-            if !isPlaying || fullBox.painter.size != size {
+            if fullBox.painter.size != size || (!isPlaying && !(isPlacing && showsQuick)) {
                 full.currentItem?.videoComposition = fullBox.videoComposition(duration: material.composition.duration, frameRate: nil)
             }
         }
-        if let quickBox, let item = quick.currentItem, let size = item.asset.tracks(withMediaType: .video).first?.naturalSize {
+        if !isPlacing || showsQuick, let quickBox, let item = quick.currentItem, let size = item.asset.tracks(withMediaType: .video).first?.naturalSize {
             quickBox.painter = painter(begins: quickOrigin, sharpness: Self.quickSharpness, frame: size)
             item.videoComposition = quickBox.videoComposition(duration: item.asset.duration, frameRate: nil)
         }
@@ -253,6 +257,7 @@ package final class ClipPreview {
 
     private func startOver() {
         guard isPlaying, let material else { return }
+        guard material.range.overlaps(range) else { return pause() }
         position = range.lowerBound
         onTime?(position)
         full.seek(to: material.time(at: position), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
@@ -340,7 +345,7 @@ package final class ClipPreview {
         }
     }
 
-    private var drawn: Int { (fullBox?.drawn ?? 0) + (quickBox?.drawn ?? 0) }
+    package var drawn: Int { (fullBox?.drawn ?? 0) + (quickBox?.drawn ?? 0) }
 
     /// Writes down how fast frames followed the finger, which is what tells a slow device or title apart afterwards.
     private func noteScrubbing() {

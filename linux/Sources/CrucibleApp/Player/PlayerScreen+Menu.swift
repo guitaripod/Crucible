@@ -85,6 +85,7 @@ extension PlayerScreen {
         }
         if let afterword = afterwordMenuEntry() { entries.append(afterword) }
         if let together = togetherEntry() { entries.append(together) }
+        if let mark = clipMarkEntry() { entries.append(mark) }
         entries.append(.separator)
         if let quality = webQualitySubmenu() { entries.append(quality) }
         if let liveChat = liveChatMenuEntry() { entries.append(liveChat) }

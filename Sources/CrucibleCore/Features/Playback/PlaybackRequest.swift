@@ -185,6 +185,20 @@ package struct PlaybackRequest: Sendable {
         )
     }
 
+    /// `item` picked by hand inside a player: where the viewer left it, in the languages playing now, as the start of a new sitting.
+    package init(picked item: PlexMetadata, trackLanguages: TrackLanguages?) {
+        self.init(
+            ratingKey: item.id,
+            mediaType: item.mediaType,
+            showRatingKey: item.grandparentRatingKey,
+            seasonRatingKey: item.parentRatingKey,
+            resumePosition: item.resumeSecs,
+            metadata: PlaybackMetadata(item: item),
+            trackLanguages: trackLanguages,
+            serverStart: .resume
+        )
+    }
+
     /// The same request starting at `position`, for a retry that should continue where playback
     /// stopped. The audio and subtitle streams default to the ones this request chose; pass the ones
     /// the viewer switched to since.

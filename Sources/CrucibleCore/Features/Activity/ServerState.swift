@@ -62,7 +62,7 @@ package struct ServerStateChange: Sendable, Equatable {
 /// land: a position this device never handed over is the one thing an entry cannot recover by reading.
 @MainActor
 package final class ServerStateSync {
-    package static let shared = ServerStateSync(serverWatch: .shared, choiceSync: .shared, inStep: .shared)
+    package static let shared = ServerStateSync(serverWatch: .shared, choiceSync: .shared, inStep: .shared, clipMarks: .shared)
 
     /// How long events from the server are gathered before screens hear of them: a scan or a remote session sends many at once.
     package static let eventGathering: Duration = .seconds(1)
@@ -91,19 +91,23 @@ package final class ServerStateSync {
     private let choiceSync: ChoiceSync?
     /// The other servers, which hear what was watched here.
     private let inStep: InStep?
+    /// The moments marked for a clip on any device, which wait here while this session lasts.
+    private let clipMarks: ClipMarks?
 
     package init(
         hub: ServerEventHub = .shared,
         resumeStore: PlaybackResumeStore = .shared,
         serverWatch: PlexServerWatch? = nil,
         choiceSync: ChoiceSync? = nil,
-        inStep: InStep? = nil
+        inStep: InStep? = nil,
+        clipMarks: ClipMarks? = nil
     ) {
         self.hub = hub
         self.resumeStore = resumeStore
         self.serverWatch = serverWatch
         self.choiceSync = choiceSync
         self.inStep = inStep
+        self.clipMarks = clipMarks
     }
 
     package func addObserver(_ handler: @escaping @MainActor (ServerStateChange) -> Void) -> UUID {
@@ -154,15 +158,18 @@ package final class ServerStateSync {
         self.api = api
         self.server = server
         listening = hub.follow(api: api) { [weak self] event in
+            if case .playlist = event { self?.clipMarks?.refresh() }
             guard let change = event.stateChange else { return }
             self?.post(change, gathering: Self.eventGathering)
         }
         resyncToken = hub.onResync { [weak self] in
             self?.post(.everything)
             self?.serverWatch?.lookNow()
+            self?.clipMarks?.refresh()
         }
         serverWatch?.attach(api: api)
         inStep?.attach(api: api)
+        clipMarks?.attach(api: api)
         if isInForeground { choiceSync?.start(plexToken: api.token) }
         if isInForeground, !resumeStore.pendingReports(server: server).isEmpty { keepOwing(api: api, server: server) }
     }
@@ -181,6 +188,7 @@ package final class ServerStateSync {
         server = nil
         serverWatch?.detach()
         inStep?.detach()
+        clipMarks?.detach()
         choiceSync?.stop()
     }
 
@@ -206,6 +214,7 @@ package final class ServerStateSync {
         guard let api, let server else { return }
         choiceSync?.start(plexToken: api.token)
         APIClient.invalidateCaches(token: api.token)
+        clipMarks?.refresh()
         beginEntry(api: api, server: server)
     }
 
