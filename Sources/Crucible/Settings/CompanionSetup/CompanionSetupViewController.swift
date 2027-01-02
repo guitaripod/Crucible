@@ -196,6 +196,7 @@ final class CompanionSetupViewController: UIViewController, UITextFieldDelegate 
         feedback.onVerdict = { [weak self] verdict in
             self?.verdict = verdict
             (verdict == .easy ? CompanionSetupSignal.easy : .hard).send()
+            self?.revealAnswered()
         }
         feedback.onTellMore = { [weak self] in self?.writeToMe() }
         let done = ThemeButton.primary(title: CompanionSetupCopy.done)
@@ -468,6 +469,12 @@ final class CompanionSetupViewController: UIViewController, UITextFieldDelegate 
             view.layoutIfNeeded()
             bringUp(pairStatus)
         }
+    }
+
+    /// Keeps Done in reach on a small phone, where the answer's own line pushes it under the tab bar.
+    private func revealAnswered() {
+        view.layoutIfNeeded()
+        bringUp(doneStep)
     }
 
     /// Scrolls up just far enough that `line` and some room under it clear the bottom of the list.
