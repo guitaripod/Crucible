@@ -103,10 +103,7 @@ final class FolderBrowserViewController: CardCollectionViewController {
             let sectionIdentifier = identifiers[sectionIndex]
 
             if sectionIdentifier == .folders {
-                var listConfig = UICollectionLayoutListConfiguration(appearance: .plain)
-                listConfig.showsSeparators = true
-                listConfig.backgroundColor = Theme.Color.canvas
-                let listSection = NSCollectionLayoutSection.list(using: listConfig, layoutEnvironment: environment)
+                let listSection = NSCollectionLayoutSection.list(using: Theme.groupedListConfiguration(), layoutEnvironment: environment)
                 Theme.centerReadable(listSection, environment)
                 return listSection
             }
@@ -124,6 +121,7 @@ final class FolderBrowserViewController: CardCollectionViewController {
             config.image = UIImage(systemName: "folder.fill")
             config.imageProperties.tintColor = Theme.Color.accentText
             cell.contentConfiguration = config
+            cell.applyThemedBackground()
             cell.accessories = [.disclosureIndicator()]
         }
 
