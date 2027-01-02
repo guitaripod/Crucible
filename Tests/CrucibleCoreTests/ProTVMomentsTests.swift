@@ -52,7 +52,7 @@ struct ProTVMomentsTests {
     @Test func trialNoticeSaysWhatHappensNext() throws {
         let renewing = try #require(ProTVMoments.trialEnding(status: trial(endingIn: 3600), weekWatchSeconds: 7_800, now: now))
         #expect(renewing.message.contains("renews yearly"))
-        #expect(renewing.message.contains("2h 10m"))
+        #expect(renewing.message.contains("2 h 10 m"))
         #expect(renewing.message.contains(ProTVPresentation.manageSubscriptionText))
 
         let cancelled = try #require(ProTVMoments.trialEnding(status: trial(endingIn: 3600, willRenew: false), weekWatchSeconds: 0, now: now))

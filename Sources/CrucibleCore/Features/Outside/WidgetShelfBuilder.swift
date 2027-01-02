@@ -33,7 +33,7 @@ package enum WidgetShelfBuilder {
             eyebrow: news ?? kind.title,
             name: HomeFormat.title(for: item),
             detail: detail(of: item),
-            time: kind == .recentlyAdded ? nil : HomeFormat.remaining(item, position: item.continueSecs) ?? HomeFormat.runtime(item.durationSecs),
+            time: kind == .recentlyAdded ? nil : HomeFormat.remaining(item, position: item.continueSecs) ?? DetailFormat.runtime(item.durationSecs),
             progress: progress(of: item),
             picture: path.map(pictureName(for:))
         )

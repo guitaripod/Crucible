@@ -7,9 +7,11 @@ struct DetailFormatTests {
         (0.0, nil),
         (-5.0, nil),
         (Double.nan, nil),
+        (Double.infinity, nil),
         (20.0, "1 min"),
         (2520.0, "42 min"),
         (7200.0, "2 h"),
+        (7500.0, "2 h 5 m"),
         (8040.0, "2 h 14 m"),
         (3599.0, "1 h"),
     ] as [(Double, String?)])

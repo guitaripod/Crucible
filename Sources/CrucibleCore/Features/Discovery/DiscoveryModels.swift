@@ -157,10 +157,10 @@ package struct DiscoveryItem: Decodable, Hashable, Sendable, Identifiable {
         }
     }
 
-    /// How long it runs, in the words a length is said in, such as "2h 8m".
+    /// How long it runs, in the words a length is said in, such as "2 h 8 m".
     package var runtimeText: String? {
         guard let runtime, runtime > 0 else { return nil }
-        return Formatters.duration(TimeInterval(runtime * 60))
+        return DetailFormat.runtime(TimeInterval(runtime * 60))
     }
 
     private enum CodingKeys: String, CodingKey {

@@ -246,7 +246,7 @@ final class WebHistoryScreen: ScreenView, Reloadable {
     private func summary() -> String? {
         let all = WebHistoryGuide(history: WebService.shared.library.history)
         guard !all.isEmpty else { return nil }
-        guard let time = HomeFormat.runtime(all.playedSeconds) else { return Self.count(all.count) }
+        guard let time = DetailFormat.runtime(all.playedSeconds) else { return Self.count(all.count) }
         return String(localized: "\(Self.count(all.count)) · \(time) played in Crucible", comment: "Under the History's title: how many videos, and how long Crucible played them")
     }
 
@@ -346,7 +346,7 @@ private extension WebHistoryScreen {
     }
 
     static func detail(of section: WebHistoryGuide.Section) -> String {
-        guard let time = HomeFormat.runtime(section.playedSeconds) else { return count(section.items.count) }
+        guard let time = DetailFormat.runtime(section.playedSeconds) else { return count(section.items.count) }
         return String(localized: "\(count(section.items.count)) · \(time) played in Crucible", comment: "A History day or month: how many videos, and how long Crucible played them")
     }
 }

@@ -37,8 +37,7 @@ package enum SearchFormat {
         default:
             parts.append(String(localized: "Movie"))
             if let year = item.year { parts.append("\(year)") }
-            let duration = Formatters.duration(item.durationSecs)
-            if !duration.isEmpty { parts.append(duration) }
+            if let runtime = DetailFormat.runtime(item.durationSecs) { parts.append(runtime) }
         }
         return parts.joined(separator: " · ")
     }

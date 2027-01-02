@@ -138,7 +138,7 @@ struct DiscoveryModelTests {
         #expect(entry.item.posterURL?.absoluteString == "https://walter.trakt.tv/poster.jpg")
         #expect(entry.item.backdropURL?.absoluteString == "https://walter.trakt.tv/fanart.jpg")
         #expect(entry.item.displayGenres == ["Western", "Adventure"])
-        #expect(entry.item.metaLine == "2019 · 2h 1m · Western")
+        #expect(entry.item.metaLine == "2019 · 2 h 1 m · Western")
         #expect(entry.item.pathID == "42")
     }
 
@@ -273,7 +273,7 @@ struct DiscoveryFeedShapeTests {
         let unnamed = DiscoveryItem(kind: .show, title: "Static", year: 2022, runtime: 44, network: "  ", genres: ["drama"])
         #expect(unnamed.metaLine == "2022 · Drama")
         let movie = DiscoveryItem(kind: .movie, title: "Copper Sky", year: 2019, runtime: 121, network: "Ignored", genres: ["western"])
-        #expect(movie.metaLine == "2019 · 2h 1m · Western")
+        #expect(movie.metaLine == "2019 · 2 h 1 m · Western")
     }
 
     @Test func notInterestedTakesTheTitleOffForYouAndLeavesTheChartsAlone() {

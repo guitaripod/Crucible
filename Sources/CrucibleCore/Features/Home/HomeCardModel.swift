@@ -48,7 +48,7 @@ package struct HomeCardModel: Hashable, Sendable {
             imagePath = Self.landscapePath(for: item)
             trailingText = HomeFormat.remaining(item, position: position)
                 ?? HomeFormat.elapsed(item, position: position)
-                ?? HomeFormat.runtime(item.durationSecs)
+                ?? DetailFormat.runtime(item.durationSecs)
             isUnwatched = false
             showsPlayChip = item.mediaType != "show"
             usesSeriesPlaceholder = item.mediaType == "episode"

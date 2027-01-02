@@ -202,7 +202,7 @@ package enum TripPackCopy {
 
     /// "3 h 40 m to watch" for the time a pack fills.
     package static func toWatch(_ seconds: Double) -> String {
-        String(localized: "\(Formatters.duration(seconds)) to watch", comment: "Pack for a Trip's total, the time is like 3h 40m")
+        String(localized: "\(DetailFormat.runtime(seconds) ?? "") to watch", comment: "Pack for a Trip's total, the time is like 3 h 40 m")
     }
 
     /// "9 titles · about 7.8 GB of 41 GB free".
@@ -238,11 +238,11 @@ package enum TripPackCopy {
     package static func detail(_ pick: TripPack.Pick) -> String {
         var parts: [String] = []
         switch pick.reason {
-        case .continuing: parts.append(String(localized: "\(Formatters.duration(pick.seconds)) left", comment: "Time left in a started title"))
+        case .continuing: parts.append(String(localized: "\(DetailFormat.runtime(pick.seconds) ?? "") left", comment: "Time left in a started title"))
         case .nextEpisode: parts.append(Formatters.episodeCode(pick.item.parentIndex, pick.item.index) ?? nextEpisode)
         case .firstWatch: parts.append(firstWatch)
         }
-        if pick.reason != .continuing { parts.append(Formatters.duration(pick.seconds)) }
+        if pick.reason != .continuing, let runtime = DetailFormat.runtime(pick.seconds) { parts.append(runtime) }
         parts.append(pick.isInDownloads ? inDownloads : Formatters.fileSize(pick.bytes))
         return parts.joined(separator: " · ")
     }

@@ -2,24 +2,11 @@ import Foundation
 
 /// Copy and number formatting shared by the Home, section grid and offline Home screens.
 package enum HomeFormat {
-    /// "2 h 05 m" for an hour or more, "44 min" below that.
-    package static func runtime(_ seconds: Double) -> String? {
-        guard seconds.isFinite, seconds > 0 else { return nil }
-        let total = max(60, Int(seconds.rounded()))
-        let hours = total / 3600
-        let minutes = (total % 3600) / 60
-        if hours > 0 {
-            let paddedMinutes = String(format: "%02d", minutes)
-            return String(localized: "\(hours) h \(paddedMinutes) m")
-        }
-        return String(localized: "\(minutes) min")
-    }
-
     /// "31 min left" / "1 h 12 m left" for a partially watched item, nil when nothing remains. Pass
     /// the position a Continue Watching card carries when it differs from the plain stored offset.
     package static func remaining(_ item: PlexMetadata, position: Double? = nil) -> String? {
         guard let seconds = remainingSeconds(item, position: position) else { return nil }
-        return runtime(seconds).map { String(localized: "\($0) left") }
+        return DetailFormat.runtime(seconds).map { String(localized: "\($0) left") }
     }
 
     package static func remainingSeconds(_ item: PlexMetadata, position: Double? = nil) -> Double? {
@@ -33,7 +20,7 @@ package enum HomeFormat {
     package static func elapsed(_ item: PlexMetadata, position: Double? = nil) -> String? {
         let position = position ?? item.positionSecs
         guard position > 0 else { return nil }
-        return runtime(position).map { String(localized: "\($0) in") }
+        return DetailFormat.runtime(position).map { String(localized: "\($0) in") }
     }
 
     /// Week total in the "7 h 20 m" style of the This Week card.
@@ -70,28 +57,28 @@ package enum HomeFormat {
         }
     }
 
-    /// Hero subtitle: "S2 · E4 · Low Tide" for an episode, "2021 · 2 h 05 m" otherwise.
+    /// Hero subtitle: "S2 · E4 · Low Tide" for an episode, "2021 · 2 h 5 m" otherwise.
     package static func heroSubtitle(for item: PlexMetadata) -> String? {
         if item.mediaType == "episode" {
             return episodeLine(season: item.parentIndex, episode: item.index, tail: item.visibleTitle)
         }
-        return joined([item.year.map(String.init), runtime(item.durationSecs)])
+        return joined([item.year.map(String.init), DetailFormat.runtime(item.durationSecs)])
     }
 
-    /// Continue Watching card subtitle: "S1 · E3 · Salt and Rope" or "Movie · 2 h 05 m".
+    /// Continue Watching card subtitle: "S1 · E3 · Salt and Rope" or "Movie · 2 h 5 m".
     package static func continueSubtitle(for item: PlexMetadata) -> String? {
         if item.mediaType == "episode" {
             return episodeLine(season: item.parentIndex, episode: item.index, tail: item.visibleTitle)
         }
-        return joined([String(localized: "Movie"), runtime(item.durationSecs)])
+        return joined([String(localized: "Movie"), DetailFormat.runtime(item.durationSecs)])
     }
 
     /// Up Next poster subtitle: "S2 · E5 · 44 min".
     package static func upNextSubtitle(for item: PlexMetadata) -> String? {
         if item.mediaType == "episode" {
-            return episodeLine(season: item.parentIndex, episode: item.index, tail: runtime(item.durationSecs))
+            return episodeLine(season: item.parentIndex, episode: item.index, tail: DetailFormat.runtime(item.durationSecs))
         }
-        return joined([item.year.map(String.init), runtime(item.durationSecs)])
+        return joined([item.year.map(String.init), DetailFormat.runtime(item.durationSecs)])
     }
 
     /// Recently Added poster subtitle: the year, "Series", the season name, or the episode code.

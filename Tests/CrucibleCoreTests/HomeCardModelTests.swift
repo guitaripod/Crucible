@@ -31,8 +31,8 @@ struct HomeCardModelTests {
     @Test func posterSubtitleDependsOnBucket() {
         #expect(HomeCardModel(item: episode, bucket: .recentlyAdded, layout: .poster).subtitle == "S2 · E4 · Low Tide")
         #expect(HomeCardModel(item: movie, bucket: .recentlyAdded, layout: .poster).subtitle == "2021")
-        #expect(HomeCardModel(item: movie, bucket: .continueWatching, layout: .poster).subtitle == "2021 · 2 h 05 m")
-        #expect(HomeCardModel(item: movie, bucket: .upNext, layout: .poster).subtitle == "2021 · 2 h 05 m")
+        #expect(HomeCardModel(item: movie, bucket: .continueWatching, layout: .poster).subtitle == "2021 · 2 h 5 m")
+        #expect(HomeCardModel(item: movie, bucket: .upNext, layout: .poster).subtitle == "2021 · 2 h 5 m")
         #expect(HomeCardModel(item: episode, bucket: .continueWatching, layout: .poster).subtitle == "S2 · E4 · Low Tide")
         #expect(HomeCardModel(item: show, bucket: .recentlyAdded, layout: .poster).subtitle == "2019")
     }
@@ -82,8 +82,8 @@ struct HomeCardModelTests {
     @Test func landscapeMovieUsesBackdropAndRuntime() {
         let card = HomeCardModel(item: movie, bucket: .continueWatching, layout: .landscape)
         #expect(card.imagePath == "/m/art")
-        #expect(card.subtitle == "Movie · 2 h 05 m")
-        #expect(card.trailingText == "2 h 05 m")
+        #expect(card.subtitle == "Movie · 2 h 5 m")
+        #expect(card.trailingText == "2 h 5 m")
         #expect(!card.usesSeriesPlaceholder)
     }
 
@@ -126,7 +126,7 @@ struct HomeHeroModelTests {
         let ends = { (seconds: Double) in "Ends at \(now.addingTimeInterval(seconds).formatted(date: .omitted, time: .shortened))" }
         #expect(HomeHeroModel(item: resuming, eyebrow: "x", now: now).metaParts == ["S2 · E4", "Low Tide", "33 min left", ends(1980)])
         let movie = F.item("1", fields: ["year": 2021, "duration": 7_500_000])
-        #expect(HomeHeroModel(item: movie, eyebrow: "x", now: now).metaParts == ["2021", "2 h 05 m", ends(7500)])
+        #expect(HomeHeroModel(item: movie, eyebrow: "x", now: now).metaParts == ["2021", "2 h 5 m", ends(7500)])
         let season = F.item("2", type: "season", title: "Season 2", fields: ["year": 2019])
         #expect(HomeHeroModel(item: season, eyebrow: "x").metaParts == ["Season 2", "2019"])
         let show = F.item("3", type: "show", fields: ["year": 2019])
@@ -151,8 +151,8 @@ struct HomeHeroModelTests {
         let hero = HomeHeroModel(item: movie, eyebrow: "Up Next")
         #expect(hero.actionTitle == "Play")
         #expect(hero.progress == nil)
-        #expect(hero.subtitle == "2021 · 2 h 05 m")
-        #expect(hero.trailingText == "2 h 05 m")
+        #expect(hero.subtitle == "2021 · 2 h 5 m")
+        #expect(hero.trailingText == "2 h 5 m")
         #expect(hero.spokenLabel == "Play Salt, 2 hours, 5 minutes")
     }
 

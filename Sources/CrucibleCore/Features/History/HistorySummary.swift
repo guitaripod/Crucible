@@ -14,8 +14,8 @@ package enum HistorySummary {
     package static func detail(for items: [HistoryItem], weekTotal: Bool = false) -> String? {
         guard !items.isEmpty else { return nil }
         var text = playsText(items.count, weekTotal: weekTotal)
-        if let minutes = minutes(of: items) {
-            text += " · " + durationText(minutes: minutes)
+        if let minutes = minutes(of: items), let runtime = DetailFormat.runtime(Double(minutes * 60)) {
+            text += " · " + runtime
         }
         return text
     }
@@ -32,9 +32,5 @@ package enum HistorySummary {
         guard durations.count == items.count else { return nil }
         let minutes = durations.reduce(0, +) / 60_000
         return minutes > 0 ? minutes : nil
-    }
-
-    package static func durationText(minutes: Int) -> String {
-        minutes >= 60 ? String(localized: "\(minutes / 60) h \(minutes % 60) m") : String(localized: "\(minutes) m")
     }
 }

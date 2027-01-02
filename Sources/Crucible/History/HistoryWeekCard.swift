@@ -50,8 +50,8 @@ final class HistoryWeekCardView: UIControl {
         self.onOpen = onOpen
         valueLabel.text = HistorySummary.playsText(week.playCount)
         var details = [String]()
-        if let minutes = week.minutes {
-            details.append(HistorySummary.durationText(minutes: minutes))
+        if let minutes = week.minutes, let runtime = DetailFormat.runtime(Double(minutes * 60)) {
+            details.append(runtime)
         }
         if let title = week.topTitle {
             details.append(title)

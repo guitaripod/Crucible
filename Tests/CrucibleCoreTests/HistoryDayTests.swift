@@ -73,17 +73,17 @@ struct HistorySummaryTests {
     }
 
     @Test func singularPlayWithMinutes() {
-        #expect(HistorySummary.text(for: [play(hoursAgo: 1, minutes: 45)], now: now) == "1 play this week · 45 m")
+        #expect(HistorySummary.text(for: [play(hoursAgo: 1, minutes: 45)], now: now) == "1 play this week · 45 min")
     }
 
     @Test func pluralPlaysWithHoursAndMinutes() {
         let items = [play(hoursAgo: 1, minutes: 90), play(hoursAgo: 30, minutes: 50), play(hoursAgo: 60, minutes: 40)]
-        #expect(HistorySummary.text(for: items, now: now) == "3 plays this week · 3 h 0 m")
+        #expect(HistorySummary.text(for: items, now: now) == "3 plays this week · 3 h")
     }
 
     @Test func hourBoundaryUsesHoursForSixtyMinutes() {
-        #expect(HistorySummary.text(for: [play(hoursAgo: 1, minutes: 60)], now: now) == "1 play this week · 1 h 0 m")
-        #expect(HistorySummary.text(for: [play(hoursAgo: 1, minutes: 59)], now: now) == "1 play this week · 59 m")
+        #expect(HistorySummary.text(for: [play(hoursAgo: 1, minutes: 60)], now: now) == "1 play this week · 1 h")
+        #expect(HistorySummary.text(for: [play(hoursAgo: 1, minutes: 59)], now: now) == "1 play this week · 59 min")
     }
 
     @Test func oneUnknownDurationDropsTheWholeTime() {
@@ -98,13 +98,13 @@ struct HistorySummaryTests {
 
     @Test func unknownDurationOutsideTheWeekDoesNotMatter() {
         let items = [play(hoursAgo: 1, minutes: 30), HistoryFixtures.item(viewedAt: HistoryFixtures.ago(days: 9), duration: nil)]
-        #expect(HistorySummary.text(for: items, now: now) == "1 play this week · 30 m")
+        #expect(HistorySummary.text(for: items, now: now) == "1 play this week · 30 min")
     }
 
     @Test func exactlyOneWeekAgoStillCounts() {
         let edge = HistoryFixtures.item(viewedAt: HistoryFixtures.ago(days: 7), duration: 60_000)
         let beyond = HistoryFixtures.item(viewedAt: HistoryFixtures.ago(days: 7) - 1, duration: 60_000)
-        #expect(HistorySummary.text(for: [edge], now: now) == "1 play this week · 1 m")
+        #expect(HistorySummary.text(for: [edge], now: now) == "1 play this week · 1 min")
         #expect(HistorySummary.text(for: [beyond], now: now) == nil)
     }
 }

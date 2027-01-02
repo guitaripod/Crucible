@@ -191,7 +191,7 @@ struct RelatedTitleTests {
         #expect(card.posterPath == nil)
         #expect(card.posterURL == expected)
         #expect(card.title == "Copper Sky")
-        #expect(card.subtitle == "2019 · 2h 1m · Western")
+        #expect(card.subtitle == "2019 · 2 h 1 m · Western")
         #expect(card.progress == nil)
         #expect(!card.isUnwatched)
         #expect(!card.isShow)

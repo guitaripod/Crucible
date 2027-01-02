@@ -101,8 +101,7 @@ enum DownloadRowFactory {
         var config = DownloadRowConfiguration(posterKey: item.ratingKey, title: item.visibleTitle)
         config.placeholderIcon = "film"
         var subtitle = [String(localized: "Movie")]
-        let runtime = DownloadFormat.runtime(item.durationSecs)
-        if !runtime.isEmpty { subtitle.append(runtime) }
+        if let runtime = DetailFormat.runtime(item.durationSecs) { subtitle.append(runtime) }
         config.subtitle = subtitle.joined(separator: " · ")
         config.status = completedMeta(item, includeWatchState: true)
         config.statusTone = .tertiary
@@ -142,9 +141,8 @@ enum DownloadRowFactory {
         if includeWatchState {
             if item.isWatched {
                 parts.append(String(localized: "Watched"))
-            } else if item.viewOffsetMs > 0, item.durationMs > item.viewOffsetMs {
-                let left = DownloadFormat.runtime(Double(item.durationMs - item.viewOffsetMs) / 1000)
-                if !left.isEmpty { parts.append(String(localized: "\(left) left")) }
+            } else if let left = DetailFormat.remaining(position: Double(item.viewOffsetMs) / 1000, duration: Double(item.durationMs) / 1000) {
+                parts.append(left)
             }
         }
         return parts.joined(separator: " · ")

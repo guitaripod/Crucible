@@ -82,8 +82,7 @@ package enum ProTVMoments {
                 ? String(localized: "Your free trial ends on \(date) and Crucible Pro then renews yearly.")
                 : String(localized: "Your free trial ends on \(date) and Crucible Pro will not renew.")
         ]
-        if let weekWatchSeconds, weekWatchSeconds > 0 {
-            let watched = Formatters.duration(Double(weekWatchSeconds))
+        if let weekWatchSeconds, let watched = DetailFormat.runtime(Double(weekWatchSeconds)) {
             lines.append(String(localized: "This week you watched \(watched); full Statistics keeps every week."))
         }
         lines.append(entitlement.willRenew ? ProTVPresentation.manageSubscriptionText : String(localized: "Full Statistics and Top Shelf lock again after that date."))

@@ -3,6 +3,8 @@ import Foundation
 /// Copy and fact formatting for the detail screens, matching the board's "2 h 14 m", "42 min" and
 /// uppercase badge vocabulary.
 package enum DetailFormat {
+    /// How long something runs, written one way on every screen: "2 h 14 m", "2 h" on the hour, "42 min" below one, and nil
+    /// for no length at all.
     package static func runtime(_ seconds: Double) -> String? {
         guard seconds.isFinite, seconds > 0 else { return nil }
         let totalMinutes = max(1, Int((seconds / 60).rounded()))

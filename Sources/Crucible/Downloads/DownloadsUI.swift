@@ -167,15 +167,6 @@ struct StorageSnapshot: Equatable {
 }
 
 enum DownloadFormat {
-    /// "2 h 05 m" for a runtime, "45 m" below an hour.
-    static func runtime(_ seconds: Double) -> String {
-        guard seconds.isFinite, seconds > 0 else { return "" }
-        let total = Int(seconds.rounded())
-        let hours = total / 3600
-        let minutes = (total % 3600) / 60
-        return hours > 0 ? String(localized: "\(hours) h \(String(format: "%02d", minutes)) m") : String(localized: "\(max(minutes, 1)) m")
-    }
-
     static func rate(_ bytesPerSecond: Double) -> String {
         let megabytes = bytesPerSecond / 1_048_576
         if megabytes >= 1 { return String(format: "%.1f MB/s", locale: Formatters.interfaceLocale, megabytes) }

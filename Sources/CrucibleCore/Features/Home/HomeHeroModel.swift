@@ -44,7 +44,7 @@ package struct HomeHeroModel: Hashable, Sendable {
         actionTitle = resuming ? String(localized: "Resume", comment: "Button or menu label that resumes playback from the saved position") : String(localized: "Play", comment: "Button or menu label that starts playback")
         trailingText = HomeFormat.remaining(item, position: position)
             ?? HomeFormat.elapsed(item, position: position)
-            ?? HomeFormat.runtime(item.durationSecs)
+            ?? DetailFormat.runtime(item.durationSecs)
         progress = resuming
             ? (continuing
                 ? (item.durationSecs > 0 ? item.continueSecs / item.durationSecs : 0)
@@ -82,7 +82,7 @@ package struct HomeHeroModel: Hashable, Sendable {
     /// episode title and "17 min left" for an episode; the year and runtime for a movie.
     private static func metaParts(for item: PlexMetadata, position: Double) -> [String] {
         let year = item.year.map(String.init)
-        let time = HomeFormat.remaining(item, position: position) ?? HomeFormat.runtime(item.durationSecs)
+        let time = HomeFormat.remaining(item, position: position) ?? DetailFormat.runtime(item.durationSecs)
         let parts: [String?]
         switch item.mediaType {
         case "episode":
@@ -99,7 +99,7 @@ package struct HomeHeroModel: Hashable, Sendable {
 
     private static func stageFacts(for item: PlexMetadata, position: Double) -> String {
         let year = item.year.map(String.init)
-        let length = position > 0 ? nil : HomeFormat.runtime(item.durationSecs)
+        let length = position > 0 ? nil : DetailFormat.runtime(item.durationSecs)
         let parts: [String?]
         switch item.mediaType {
         case "episode":

@@ -224,7 +224,7 @@ struct TopShelfCarouselTests {
         let plan = try #require(TopShelfPlan(snapshot: snapshot, now: now, calendar: calendar))
         let card = plan.items[0]
         #expect(card.title == "Movie 21")
-        #expect(card.contextTitle == "Continue Watching · 1 h 00 m left")
+        #expect(card.contextTitle == "Continue Watching · 1 h left")
         #expect(card.genre == "Thriller")
         #expect(card.duration == 7200)
         #expect(card.creationDate.map { calendar.component(.year, from: $0) } == 2021)

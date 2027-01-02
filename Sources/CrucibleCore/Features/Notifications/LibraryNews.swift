@@ -230,10 +230,10 @@ package enum NotificationCopy {
     package static let recapTitle = String(localized: "Your Week in Crucible", comment: "Title of the Sunday weekly recap notification")
 
     package static func recapBody(seconds: Int, deltaPercent: Int?) -> String {
-        let time = Formatters.duration(Double(seconds))
+        let time = DetailFormat.runtime(Double(seconds)) ?? ""
         switch deltaPercent {
         case let delta? where delta >= 5:
-            return String(localized: "\(time) of watching this week, \(delta)% more than last week.", comment: "Weekly recap body with a rise, e.g. 6h 20m of watching this week, 30% more than last week.")
+            return String(localized: "\(time) of watching this week, \(delta)% more than last week.", comment: "Weekly recap body with a rise, e.g. 6 h 20 m of watching this week, 30% more than last week.")
         case let delta? where delta <= -5:
             return String(localized: "\(time) of watching this week, \(-delta)% less than last week.", comment: "Weekly recap body with a fall")
         default:

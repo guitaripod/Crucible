@@ -191,7 +191,7 @@ final class WebWatchLaterScreen: ScreenView, Reloadable {
         var card = WebCards.card(item.entry)
         card.isDimmed = item.isWatched || !item.fits
         card.canToggleWatched = item.entry.kind == .video
-        if part == .resume, let left = item.remaining, let runtime = HomeFormat.runtime(left) {
+        if part == .resume, let left = item.remaining, let runtime = DetailFormat.runtime(left) {
             let remaining = String(localized: "\(runtime) left", comment: "A saved web video the viewer began: the time still to watch")
             card.detail = [remaining, card.detail].compactMap { $0 }.joined(separator: " · ")
         }
@@ -439,14 +439,14 @@ private extension WebWatchLaterScreen {
     }
 
     static func detail(of section: WatchLaterGuide.Section) -> String {
-        guard section.part != .watched, section.part != .live, section.part != .unknown, section.part != .otherChannels, let time = HomeFormat.runtime(section.remaining) else { return count(section.items.count) }
+        guard section.part != .watched, section.part != .live, section.part != .unknown, section.part != .otherChannels, let time = DetailFormat.runtime(section.remaining) else { return count(section.items.count) }
         return String(localized: "\(count(section.items.count)) · \(time)", comment: "A Watch Later part: how many videos and how long they take together")
     }
 
     static func summary(of guide: WatchLaterGuide) -> String? {
         guard !guide.isEmpty else { return nil }
         let unwatched = guide.unwatched
-        guard let time = HomeFormat.runtime(guide.remaining) else { return count(unwatched) }
+        guard let time = DetailFormat.runtime(guide.remaining) else { return count(unwatched) }
         return String(localized: "\(count(unwatched)) · \(time) left", comment: "Under Watch Later's title: how many videos wait and how long they take")
     }
 

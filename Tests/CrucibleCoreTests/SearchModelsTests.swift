@@ -131,8 +131,8 @@ struct SearchFormatTests {
 
     @Test func typeLineForMovies() throws {
         let item = try SearchFixtures.item("1", "movie", "M", ["year": 1999, "duration": 5_520_000])
-        #expect(SearchFormat.typeLine(for: item) == "Movie · 1999 · 1h 32m")
-        #expect(SearchFormat.typeLine(for: try SearchFixtures.item("1", "movie", "M")) == "Movie · < 1m")
+        #expect(SearchFormat.typeLine(for: item) == "Movie · 1999 · 1 h 32 m")
+        #expect(SearchFormat.typeLine(for: try SearchFixtures.item("1", "movie", "M")) == "Movie")
     }
 
     @Test func typeLineForShowsPluralisesSeasons() throws {

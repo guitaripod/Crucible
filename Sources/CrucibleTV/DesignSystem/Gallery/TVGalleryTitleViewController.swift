@@ -43,7 +43,7 @@ final class TVGalleryTitleViewController: TVScreenViewController {
                 let cell = collectionView.dequeueConfiguredReusableCell(
                     using: title,
                     for: indexPath,
-                    item: TVScreenTitleContent(title: "Watch History", summary: "12 plays this week · 8h 40m")
+                    item: TVScreenTitleContent(title: "Watch History", summary: "12 plays this week · 8 h 40 m")
                 )
                 cell.accessibilityIdentifier = "title.cell"
                 return cell

@@ -18,20 +18,6 @@ struct HomeFormatTests {
         try item(#"{"ratingKey":"8","type":"movie","title":"Salt","year":2021,"duration":7500000}"#)
     }
 
-    @Test func runtimeUsesHoursAndMinutes() {
-        #expect(HomeFormat.runtime(7500) == "2 h 05 m")
-        #expect(HomeFormat.runtime(3600) == "1 h 00 m")
-        #expect(HomeFormat.runtime(2640) == "44 min")
-    }
-
-    @Test func runtimeFloorsAtOneMinuteAndRejectsNonPositiveInput() {
-        #expect(HomeFormat.runtime(5) == "1 min")
-        #expect(HomeFormat.runtime(0) == nil)
-        #expect(HomeFormat.runtime(-30) == nil)
-        #expect(HomeFormat.runtime(.nan) == nil)
-        #expect(HomeFormat.runtime(.infinity) == nil)
-    }
-
     @Test func weekTotalClampsNegativeValues() {
         #expect(HomeFormat.weekTotal(26400) == "7 h 20 m")
         #expect(HomeFormat.weekTotal(59 * 60) == "59 min")
@@ -57,7 +43,7 @@ struct HomeFormatTests {
     }
 
     @Test func joinedDropsEmptyParts() {
-        #expect(HomeFormat.joined(["2021", nil, "", "2 h 05 m"]) == "2021 · 2 h 05 m")
+        #expect(HomeFormat.joined(["2021", nil, "", "2 h 5 m"]) == "2021 · 2 h 5 m")
         #expect(HomeFormat.joined([nil, ""]) == nil)
     }
 
@@ -89,11 +75,11 @@ struct HomeFormatTests {
         let episode = try episode()
         let movie = try movie()
         #expect(HomeFormat.heroSubtitle(for: episode) == "S2 · E4 · Low Tide")
-        #expect(HomeFormat.heroSubtitle(for: movie) == "2021 · 2 h 05 m")
+        #expect(HomeFormat.heroSubtitle(for: movie) == "2021 · 2 h 5 m")
         #expect(HomeFormat.continueSubtitle(for: episode) == "S2 · E4 · Low Tide")
-        #expect(HomeFormat.continueSubtitle(for: movie) == "Movie · 2 h 05 m")
+        #expect(HomeFormat.continueSubtitle(for: movie) == "Movie · 2 h 5 m")
         #expect(HomeFormat.upNextSubtitle(for: episode) == "S2 · E4 · 44 min")
-        #expect(HomeFormat.upNextSubtitle(for: movie) == "2021 · 2 h 05 m")
+        #expect(HomeFormat.upNextSubtitle(for: movie) == "2021 · 2 h 5 m")
     }
 
     @Test func recentSubtitleDependsOnType() throws {

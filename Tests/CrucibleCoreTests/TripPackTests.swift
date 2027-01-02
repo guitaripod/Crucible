@@ -121,10 +121,10 @@ import Testing
             fresh: [Self.movie("f", minutes: 112)]
         )
         let plan = TripPack.plan(candidates, length: .six, quality: .medium, freeBytes: Self.plenty, inDownloads: ["f"])
-        #expect(TripPackCopy.detail(plan.picks[0]).hasPrefix("1h 0m left"), "\(TripPackCopy.detail(plan.picks[0]))")
-        #expect(TripPackCopy.detail(plan.picks[1]).hasPrefix("S02E04 · 52m · "), "\(TripPackCopy.detail(plan.picks[1]))")
+        #expect(TripPackCopy.detail(plan.picks[0]).hasPrefix("1 h left"), "\(TripPackCopy.detail(plan.picks[0]))")
+        #expect(TripPackCopy.detail(plan.picks[1]).hasPrefix("S02E04 · 52 min · "), "\(TripPackCopy.detail(plan.picks[1]))")
         #expect(TripPackCopy.title(plan.picks[1]) == "Show A")
-        #expect(TripPackCopy.detail(plan.picks[2]) == "New to you · 1h 52m · In Downloads")
+        #expect(TripPackCopy.detail(plan.picks[2]) == "New to you · 1 h 52 m · In Downloads")
         #expect(TripPackCopy.spoken(plan.picks[1]).hasPrefix("Show A, Episode 4, S02E04"))
     }
 

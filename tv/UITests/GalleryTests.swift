@@ -152,7 +152,7 @@ final class GalleryTests: TVTestCase {
 
     func testScreenTitleIsOneHeaderBelowTheTabBar() {
         for (mode, identifier, expected) in [
-            ("title-cell", "title.cell", "Watch History. 12 plays this week · 8h 40m"),
+            ("title-cell", "title.cell", "Watch History. 12 plays this week · 8 h 40 m"),
             ("title-header", "tv.screenTitle", "Genre: Documentary. 94 titles. Everything in your libraries filed under Documentary, newest first."),
         ] {
             let app = launchGallery(style: "dark", mode: mode)

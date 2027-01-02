@@ -3,17 +3,6 @@ import Testing
 @testable import CrucibleCore
 
 struct FormattersTests {
-    @Test func durationRendersHoursMinutesAndFloor() {
-        #expect(Formatters.duration(nil) == "")
-        #expect(Formatters.duration(-1) == "")
-        #expect(Formatters.duration(.infinity) == "")
-        #expect(Formatters.duration(.nan) == "")
-        #expect(Formatters.duration(30) == "< 1m")
-        #expect(Formatters.duration(90) == "1m")
-        #expect(Formatters.duration(3600) == "1h 0m")
-        #expect(Formatters.duration(3720) == "1h 2m")
-    }
-
     @Test func timestampPadsSecondsAndShowsHoursOnlyWhenNeeded() {
         #expect(Formatters.timestamp(0) == "0:00")
         #expect(Formatters.timestamp(65) == "1:05")

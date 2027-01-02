@@ -21,19 +21,6 @@ package enum Formatters {
         #endif
     }
 
-    package static func duration(_ seconds: Double?) -> String {
-        guard let seconds, seconds.isFinite, seconds >= 0 else { return "" }
-        let total = Int(seconds)
-        let hours = total / 3600
-        let minutes = (total % 3600) / 60
-        if hours > 0 {
-            return String(localized: "\(hours)h \(minutes)m")
-        } else if minutes > 0 {
-            return String(localized: "\(minutes)m")
-        }
-        return String(localized: "< 1m")
-    }
-
     package static func timestamp(_ seconds: Double) -> String {
         let total = Int(seconds)
         let hours = total / 3600

@@ -152,7 +152,7 @@ final class OfflineHomeViewController: UICollectionViewController {
     }
 
     private static func subtitle(for item: DownloadItem) -> String? {
-        let runtime = HomeFormat.runtime(item.durationSecs)
+        let runtime = DetailFormat.runtime(item.durationSecs)
         if item.mediaType == "episode" {
             return HomeFormat.episodeLine(season: item.seasonNumber, episode: item.episodeNumber, tail: runtime)
         }

@@ -124,7 +124,7 @@ struct SidebarOutlineTests {
         let film = HomeFixtures.item("9", title: "The Film", fields: ["year": 2021, "duration": 7_200_000, "art": "/film/art"])
         let fresh = SidebarOutline.Lead(item: film, hero: HomeHeroModel(item: film, eyebrow: "Recently Added"))
         #expect(fresh.action == "Play")
-        #expect(fresh.detail == "2021 · 2 h 00 m")
+        #expect(fresh.detail == "2021 · 2 h")
         #expect(fresh.progress == nil)
     }
 
