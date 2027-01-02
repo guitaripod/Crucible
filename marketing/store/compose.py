@@ -100,6 +100,7 @@ SPACELESS = {"ja", "zh-Hans", "zh-Hant"}
 NO_LINE_START = set("、。，．・：；？！）」』】〉》ー々ぁぃぅぇぉっゃゅょァィゥェォッャュョ")
 NO_LINE_END = set("（「『【〈《")
 CLAUSE_ENDS = set("，、。・：；")
+PARTICLES = set("をはがにのとでもへ的了")
 
 
 def script(character):
@@ -143,7 +144,8 @@ def wrap(text, face, width):
 
 def balance(lines, face, width):
     """Two ragged lines read better when their lengths are close; a one-word last line reads as a typo. Scripts written
-    without spaces break after a comma when one fits, since a break inside a word cannot be told from one between."""
+    without spaces break after a comma when one fits, since a break inside a word cannot be told from one between, and
+    otherwise not before a particle, which belongs to the word ahead of it."""
     if len(lines) != 2:
         return lines
     joiner = "" if LOCALE in SPACELESS else " "
@@ -155,6 +157,8 @@ def balance(lines, face, width):
             candidates.append([first, second])
     if LOCALE in SPACELESS and any(first[-1] in CLAUSE_ENDS for first, _ in candidates):
         candidates = [pair for pair in candidates if pair[0][-1] in CLAUSE_ENDS]
+    elif LOCALE in SPACELESS:
+        candidates = [pair for pair in candidates if pair[1][0] not in PARTICLES] or candidates
     return min(candidates, key=lambda pair: abs(face.getlength(pair[0]) - face.getlength(pair[1])), default=lines)
 
 

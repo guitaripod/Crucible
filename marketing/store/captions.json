@@ -384,7 +384,7 @@
       "26-library-channels": {"headline": "Kirjastosi TV:nä", "subhead": "Sarjat, vuosikymmenet ja tyylilajit, aina päällä"}
     },
     "ru": {
-      "23-film": {"headline": "Глазам легче вечером", "subhead": "Тёплый свет для вечера и очень тёмный перед сном"},
+      "23-film": {"headline": "Глазам легче вечером", "subhead": "Тёплый свет для вечера и очень тёмный перед сном", "labels": ["Выкл.", "Вечер", "Перед сном"]},
       "18-livetv": {"headline": "Прямой эфир с настоящей программой", "subhead": "Бесплатные каналы Plex, ваш тюнер и ваши собственные списки"},
       "19-fight-card": {"headline": "Весь кард боёв", "subhead": "Все бои, рекорды и сравнение бойцов в день турнира"},
       "creative": {"headline": "Plex, Jellyfin и Emby", "subline": "На Apple TV, iPhone и iPad"},
@@ -399,7 +399,7 @@
       "17-community": {"headline": "Что говорят зрители", "subhead": "Отзывы, ответы и реакции Trakt о каждом фильме и сериале"}
     },
     "tr": {
-      "23-film": {"headline": "Geceleri gözleriniz dinlensin", "subhead": "Akşam için sıcak bir ışık, uyku için çok karanlık bir ışık"},
+      "23-film": {"headline": "Geceleri gözleriniz dinlensin", "subhead": "Akşam için sıcak bir ışık, uyku için çok karanlık bir ışık", "labels": ["Kapalı", "Akşam", "Uyku"]},
       "18-livetv": {"headline": "Gerçek rehberli canlı TV", "subhead": "Plex'in ücretsiz kanalları, tuner'ınız ve kendi listeleriniz"},
       "19-fight-card": {"headline": "Tüm dövüş kartı", "subhead": "Her dövüş, rekor ve dövüş gecesinde yan yana karşılaştırma"},
       "creative": {"headline": "Plex, Jellyfin ve Emby", "subline": "Apple TV, iPhone ve iPad’de"},
@@ -414,7 +414,7 @@
       "17-community": {"headline": "İzleyenler ne diyor", "subhead": "Her yapım için Trakt yorumları, yanıtları ve tepkileri"}
     },
     "id": {
-      "23-film": {"headline": "Nyaman di mata saat malam", "subhead": "Cahaya hangat untuk malam, sangat gelap untuk tidur"},
+      "23-film": {"headline": "Nyaman di mata saat malam", "subhead": "Cahaya hangat untuk malam, sangat gelap untuk tidur", "labels": ["Mati", "Malam", "Tidur"]},
       "18-livetv": {"headline": "TV langsung dengan panduan sungguhan", "subhead": "Saluran gratis Plex, tuner Anda, dan daftar saluran Anda sendiri"},
       "19-fight-card": {"headline": "Seluruh kartu pertandingan", "subhead": "Setiap laga, rekor, dan tale of the tape di malam pertarungan"},
       "creative": {"headline": "Plex, Jellyfin, dan Emby", "subline": "Di Apple TV, iPhone, dan iPad"},
@@ -429,7 +429,7 @@
       "17-community": {"headline": "Lihat kata penonton", "subhead": "Ulasan, balasan, dan reaksi Trakt di setiap judul"}
     },
     "vi": {
-      "23-film": {"headline": "Dịu mắt vào ban đêm", "subhead": "Ánh sáng ấm cho buổi tối, rất tối cho giờ ngủ"},
+      "23-film": {"headline": "Dịu mắt vào ban đêm", "subhead": "Ánh sáng ấm cho buổi tối, rất tối cho giờ ngủ", "labels": ["Tắt", "Buổi tối", "Giờ ngủ"]},
       "18-livetv": {"headline": "Truyền hình trực tiếp với lịch phát sóng", "subhead": "Kênh miễn phí của Plex, bộ thu của bạn và danh sách kênh của riêng bạn"},
       "19-fight-card": {"headline": "Trọn bảng đấu", "subhead": "Mọi trận, thành tích và bảng so sánh trong đêm thi đấu"},
       "creative": {"headline": "Plex, Jellyfin và Emby", "subline": "Trên Apple TV, iPhone và iPad"},
