@@ -592,6 +592,14 @@ package struct DiscoveryPerson: Sendable, Decodable {
         shows = []
     }
 
+    /// The line under the person's name: "Born April 3, 1982 · Johannesburg, South Africa", or "Born In Johannesburg, South Africa"
+    /// when Trakt knows only the place.
+    package var bornLine: String? {
+        guard let birthday else { return birthplace.map { "\(DiscoveryCopy.birthplace) \($0)" } }
+        let born = "\(DiscoveryCopy.born) \(PersonDates.format(birthday))"
+        return [born, birthplace].compactMap { $0 }.joined(separator: " · ")
+    }
+
     /// The person with the filmography their credits endpoints answered.
     package func withCredits(movies: [DiscoveryItem], shows: [DiscoveryItem]) -> DiscoveryPerson {
         DiscoveryPerson(
@@ -972,15 +980,11 @@ package struct DiscoveryFilters: Equatable, Codable, Sendable {
     }
 }
 
-/// The dates Trakt sends as a day alone, such as a release date or a birthday, which its timestamps do not cover.
+/// The dates Trakt sends as a day alone, such as a release date or a birthday, which its timestamps do not cover. A day alone
+/// starts at the reader's own midnight, so it reads as that day wherever they are.
 package enum DiscoveryDate {
     package static func day(_ text: String?) -> Date? {
         guard let text, !text.isEmpty else { return nil }
-        if let parsed = TraktDate.parse(text) { return parsed }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(identifier: "UTC")
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.date(from: text)
+        return TraktDate.parse(text) ?? PersonDates.date(text)
     }
 }

@@ -160,4 +160,19 @@ struct DiscoveryDetailModelTests {
         let untracked = DiscoveryItem(kind: .movie, ids: TraktIDs(tmdb: 900), title: "Nebula")
         #expect(untracked.communitySubject == nil)
     }
+
+    @Test func aPersonsLineSaysWhenAndWhereTheyWereBorn() {
+        let born = DiscoveryDate.day("1982-04-03")
+        #expect(DiscoveryPerson(id: 1, name: "Bram Mbeki", birthday: born, birthplace: "Johannesburg").bornLine == "Born April 3, 1982 · Johannesburg")
+        #expect(DiscoveryPerson(id: 1, name: "Bram Mbeki", birthday: born).bornLine == "Born April 3, 1982")
+        #expect(DiscoveryPerson(id: 1, name: "Bram Mbeki", birthplace: "Johannesburg").bornLine == "Born In Johannesburg")
+        #expect(DiscoveryPerson(id: 1, name: "Bram Mbeki").bornLine == nil)
+    }
+
+    @Test func aDayAloneIsThatDayInTheReadersOwnZone() {
+        let parts = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day, .hour], from: DiscoveryDate.day("2023-03-14") ?? .distantPast)
+        #expect(parts.year == 2023 && parts.month == 3 && parts.day == 14 && parts.hour == 0)
+        #expect(DiscoveryDate.day("2023-03-14T01:00:00.000Z") == TraktDate.parse("2023-03-14T01:00:00.000Z"))
+        #expect(DiscoveryDate.day("soon") == nil)
+    }
 }

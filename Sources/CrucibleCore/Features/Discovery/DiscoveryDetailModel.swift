@@ -59,7 +59,7 @@ package struct DiscoveryDetailModel: Sendable {
         add(DiscoveryCopy.language, item.language.map(languageName))
         add(DiscoveryCopy.network, item.network)
         let date = item.kind == .movie ? item.released ?? item.firstAired : item.firstAired ?? item.released
-        add(item.kind == .movie ? DiscoveryCopy.released : DiscoveryCopy.firstAired, date?.formatted(date: .long, time: .omitted))
+        add(item.kind == .movie ? DiscoveryCopy.released : DiscoveryCopy.firstAired, date.map(PersonDates.format))
         if item.kind == .show {
             add(DiscoveryCopy.airs, airsLine(item))
         }

@@ -106,7 +106,7 @@ final class TVTraktPersonHeaderCell: UICollectionViewCell {
 
     func configure(with person: DiscoveryPerson) {
         nameLabel.text = person.name
-        let born = Self.bornLine(person)
+        let born = person.bornLine
         bornLabel.text = born
         bornLabel.isHidden = born == nil
         let biography = person.biography?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -122,17 +122,6 @@ final class TVTraktPersonHeaderCell: UICollectionViewCell {
             .compactMap { $0 }
             .filter { !$0.isEmpty }
         surface.accessibilityLabel = parts.joined(separator: ". ")
-    }
-
-    private static func bornLine(_ person: DiscoveryPerson) -> String? {
-        var parts: [String] = []
-        if let birthday = person.birthday {
-            parts.append("\(DiscoveryCopy.born) \(birthday.formatted(date: .long, time: .omitted))")
-        }
-        if let birthplace = person.birthplace, !birthplace.isEmpty {
-            parts.append("\(DiscoveryCopy.birthplace) \(birthplace)")
-        }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }
 

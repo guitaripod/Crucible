@@ -451,7 +451,7 @@ final class DiscoveryPersonHeaderContentView: UIView, UIContentView {
         guard let configuration = configuration as? DiscoveryPersonHeaderConfiguration else { return }
         let person = configuration.person
         nameLabel.text = person.name
-        bornLabel.text = Self.bornLine(person)
+        bornLabel.text = person.bornLine
         bornLabel.isHidden = bornLabel.text == nil
         biographyLabel.text = person.biography
         biographyLabel.isHidden = (person.biography ?? "").isEmpty
@@ -472,17 +472,6 @@ final class DiscoveryPersonHeaderContentView: UIView, UIContentView {
             self.placeholder.isHidden = true
             self.headshot.image = image
         }
-    }
-
-    private static func bornLine(_ person: DiscoveryPerson) -> String? {
-        var parts: [String] = []
-        if let birthday = person.birthday {
-            parts.append("\(DiscoveryCopy.born) \(birthday.formatted(date: .long, time: .omitted))")
-        }
-        if let birthplace = person.birthplace, !birthplace.isEmpty {
-            parts.append("\(DiscoveryCopy.birthplace) \(birthplace)")
-        }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }
 
