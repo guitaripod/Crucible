@@ -3,7 +3,7 @@
     {"screen": "01-home", "headline": "All your servers, one Home", "subhead": "Plex, Jellyfin and Emby side by side"},
     {"screen": "25-original", "headline": "Your files as they are", "subhead": "MKV, DTS and TrueHD, with the picture untouched"},
     {"screen": "20-own-words", "headline": "Search for a scene", "subhead": "Type what you remember and play it from there"},
-    {"screen": "27-together", "headline": "Watch it together", "subhead": "One film on every device, and a pause is for everyone", "stack": ["27-together", "27b-together"], "labels": ["Marcus", "Noor"], "stack_width": 1230, "stack_gap": 70},
+    {"screen": "27-together", "headline": "Watch it together", "subhead": "One film on every device, and a pause is for everyone", "stack": ["27-together", "27b-together"], "labels": ["You", "Noor"], "stack_width": 1230, "stack_gap": 70},
     {"screen": "26-library-channels", "headline": "Your library as TV", "subhead": "Your shows, decades and genres, always on"},
     {"screen": "04c-essentials-offer", "headline": "Skip the filler", "subhead": "Essentials hides the anime-only episodes of long shows"},
     {"screen": "23-film", "headline": "Easy on your eyes at night", "subhead": "A warm light for the evening, a very dark one for bed", "stack": ["23-film", "23b-film-evening", "23c-film-bedtime"], "stack_width": 1190, "stack_gap": 36, "labels": ["Off", "Evening", "Bedtime"], "wordless": true},
@@ -59,7 +59,7 @@
       "creative": {"headline": "Plex, Jellyfin und Emby", "subline": "Auf Apple TV, iPhone und iPad"},
       "25-original": {"headline": "Deine Dateien, wie sie sind", "subhead": "MKV, DTS und TrueHD, das Bild unverändert"},
       "20-own-words": {"headline": "Such nach einer Szene", "subhead": "Tippe, was du noch weißt, und spiel es ab dort"},
-      "27-together": {"headline": "Schaut es zusammen", "subhead": "Ein Film auf jedem Gerät, und eine Pause gilt für alle", "labels": ["Marcus", "Noor"]},
+      "27-together": {"headline": "Schaut es zusammen", "subhead": "Ein Film auf jedem Gerät, und eine Pause gilt für alle", "labels": ["Du", "Noor"]},
       "26-library-channels": {"headline": "Deine Mediathek als TV", "subhead": "Serien, Jahrzehnte und Genres, immer an"}
     },
     "es-ES": {
@@ -84,32 +84,32 @@
       "creative": {"headline": "Plex, Jellyfin y Emby", "subline": "En Apple TV, iPhone y iPad"},
       "25-original": {"headline": "Tus archivos tal cual", "subhead": "MKV, DTS y TrueHD, con la imagen intacta"},
       "20-own-words": {"headline": "Busca una escena", "subhead": "Escribe lo que recuerdas y reprodúcela desde ahí"},
-      "27-together": {"headline": "Vedla juntos", "subhead": "Una película en cada dispositivo, y la pausa es para todos", "labels": ["Marcus", "Noor"]},
+      "27-together": {"headline": "Vedla juntos", "subhead": "Una película en cada dispositivo, y la pausa es para todos", "labels": ["Tú", "Noor"]},
       "26-library-channels": {"headline": "Tu biblioteca como TV", "subhead": "Tus series, décadas y géneros, siempre en antena"}
     },
     "fr-FR": {
-      "23-film": {"headline": "Doux pour tes yeux le soir", "subhead": "Une lumière chaude pour la soirée, très sombre au coucher", "labels": ["Désactivé", "Soirée", "Coucher"]},
-      "18-livetv": {"headline": "La TV en direct, avec un vrai guide", "subhead": "Les chaînes gratuites de Plex, ton tuner et tes propres listes"},
+      "23-film": {"headline": "Doux pour vos yeux le soir", "subhead": "Une lumière chaude pour la soirée, très sombre au coucher", "labels": ["Désactivé", "Soirée", "Coucher"]},
+      "18-livetv": {"headline": "La TV en direct, avec un vrai guide", "subhead": "Les chaînes gratuites de Plex, votre tuner et vos propres listes"},
       "19-fight-card": {"headline": "Toute la carte de combat", "subhead": "Chaque combat, bilan et comparatif, le soir des combats"},
-      "04c-essentials-offer": {"headline": "Passe les fillers", "subhead": "Essentiels masque les épisodes hors-série des longues séries"},
-      "09c-scrub-preview": {"headline": "Glisse avec un aperçu", "subhead": "L'instant sous ton doigt, avec Passe l'intro et Passe le récap"},
-      "09b-skip-recap": {"headline": "Passe le récap", "subhead": "Passe le générique, le récap et l'aperçu grâce aux chapitres de tes fichiers"},
+      "04c-essentials-offer": {"headline": "Passez les fillers", "subhead": "Essentiels masque les épisodes hors-série des longues séries"},
+      "09c-scrub-preview": {"headline": "Glisse avec un aperçu", "subhead": "L'instant sous votre doigt, avec Passe l'intro et Passe le récap"},
+      "09b-skip-recap": {"headline": "Passe le récap", "subhead": "Passez le générique, le récap et l'aperçu grâce aux chapitres de vos fichiers"},
       "01-home": {"headline": "Tous vos serveurs, un Accueil", "subhead": "Plex, Jellyfin et Emby côte à côte"},
-      "02b-library-settled": {"headline": "Toutes tes bibliothèques sous la main", "subhead": "Filtres, tri, index A–Z et Vu récemment"},
+      "02b-library-settled": {"headline": "Toutes vos bibliothèques sous la main", "subhead": "Filtres, tri, index A–Z et Vu récemment"},
       "03-detail": {"headline": "Tout savoir sur un titre", "subhead": "Notes Trakt et IMDb, audio et sous-titres, distribution"},
       "04-show": {"headline": "Saisons en un coup d'œil", "subhead": "Statut de lecture et téléchargements pour chaque épisode"},
-      "05b-search-request": {"headline": "Trouve tout, même ce qui manque", "subhead": "Pas sur ton serveur ? Demande-le via Seerr"},
+      "05b-search-request": {"headline": "Trouve tout, même ce qui manque", "subhead": "Pas sur votre serveur ? Demandez-le via Seerr"},
       "06-downloads": {"headline": "Emportez-le hors ligne", "subhead": "Le fichier original, avec chaque langue et sous-titre"},
-      "07-stats": {"headline": "Connais tes habitudes", "subhead": "Séries, cartes de chaleur et marathons de Plex et Trakt"},
+      "07-stats": {"headline": "Connaissez vos habitudes", "subhead": "Séries, cartes de chaleur et marathons de Plex et Trakt"},
       "07c-share-preview": {"headline": "Ton année en un seul poster", "subhead": "Bilan annuel à partager en Story ou en carré"},
       "10-history": {"headline": "Chaque lecture, jour après jour", "subhead": "Historique de lecture avec affiches, groupé par jour"},
-      "15-what-to-watch": {"headline": "Demande quoi regarder", "subhead": "Dis ce qui te tente, reçois des idées de ta bibliothèque"},
-      "16-previously-on": {"headline": "Fais le point avant de regarder", "subhead": "Un résumé de tes derniers épisodes, quand tu le demandes"},
-      "17-community": {"headline": "Découvre ce qu'en disent les gens", "subhead": "Critiques, réponses et réactions de Trakt sur chaque titre"},
+      "15-what-to-watch": {"headline": "Demandez quoi regarder", "subhead": "Dites ce qui vous tente, recevez des idées de votre bibliothèque"},
+      "16-previously-on": {"headline": "Fais le point avant de regarder", "subhead": "Un résumé de vos derniers épisodes, quand vous le demandez"},
+      "17-community": {"headline": "Voyez ce qu’en disent les gens", "subhead": "Critiques, réponses et réactions de Trakt sur chaque titre"},
       "creative": {"headline": "Plex, Jellyfin et Emby", "subline": "Sur Apple TV, iPhone et iPad"},
       "25-original": {"headline": "Vos fichiers tels quels", "subhead": "MKV, DTS et TrueHD, sans toucher à l’image"},
       "20-own-words": {"headline": "Cherchez une scène", "subhead": "Tapez vos souvenirs et lisez à partir de là"},
-      "27-together": {"headline": "Regardez-le ensemble", "subhead": "Un film sur chaque appareil, et la pause vaut pour tous", "labels": ["Marcus", "Noor"]},
+      "27-together": {"headline": "Regardez-le ensemble", "subhead": "Un film sur chaque appareil, et la pause vaut pour tous", "labels": ["Vous", "Noor"]},
       "26-library-channels": {"headline": "Votre bibliothèque en TV", "subhead": "Séries, décennies et genres, toujours à l’antenne"}
     },
     "it": {
@@ -134,7 +134,7 @@
       "creative": {"headline": "Plex, Jellyfin ed Emby", "subline": "Su Apple TV, iPhone e iPad"},
       "25-original": {"headline": "I tuoi file così come sono", "subhead": "MKV, DTS e TrueHD, con l’immagine intatta"},
       "20-own-words": {"headline": "Cerca una scena", "subhead": "Scrivi ciò che ricordi e riproducila da lì"},
-      "27-together": {"headline": "Guardatelo insieme", "subhead": "Un film su ogni dispositivo, e la pausa vale per tutti", "labels": ["Marcus", "Noor"]},
+      "27-together": {"headline": "Guardatelo insieme", "subhead": "Un film su ogni dispositivo, e la pausa vale per tutti", "labels": ["Tu", "Noor"]},
       "26-library-channels": {"headline": "La tua libreria come TV", "subhead": "Serie, decenni e generi, sempre in onda"}
     },
     "ja": {
@@ -159,7 +159,7 @@
       "creative": {"headline": "Plex、Jellyfin、Emby", "subline": "Apple TV、iPhone、iPadで"},
       "25-original": {"headline": "ファイルをそのまま再生", "subhead": "MKV、DTS、TrueHDも、映像はそのまま"},
       "20-own-words": {"headline": "シーンで探す", "subhead": "覚えていることを入力して、そこから再生"},
-      "27-together": {"headline": "いっしょに見る", "subhead": "それぞれのデバイスで同じ映画を。一時停止もみんなで", "labels": ["Marcus", "Noor"]},
+      "27-together": {"headline": "いっしょに見る", "subhead": "それぞれのデバイスで同じ映画を。一時停止もみんなで", "labels": ["あなた", "Noor"]},
       "26-library-channels": {"headline": "ライブラリがテレビに", "subhead": "番組、年代、ジャンルがいつでも放送中"}
     },
     "ko": {
@@ -184,7 +184,7 @@
       "creative": {"headline": "Plex, Jellyfin, Emby", "subline": "Apple TV, iPhone, iPad에서"},
       "25-original": {"headline": "파일을 있는 그대로", "subhead": "MKV, DTS, TrueHD도 화질 그대로"},
       "20-own-words": {"headline": "장면으로 검색하세요", "subhead": "기억나는 대로 입력하고 그 장면부터 재생"},
-      "27-together": {"headline": "함께 보세요", "subhead": "각자의 기기에서 같은 영화를, 일시 정지도 모두 함께", "labels": ["Marcus", "Noor"]},
+      "27-together": {"headline": "함께 보세요", "subhead": "각자의 기기에서 같은 영화를, 일시 정지도 모두 함께", "labels": ["나", "Noor"]},
       "26-library-channels": {"headline": "내 라이브러리가 TV로", "subhead": "프로그램, 연대, 장르가 언제나 방송 중"}
     },
     "pl": {
@@ -209,7 +209,7 @@
       "creative": {"headline": "Plex, Jellyfin i Emby", "subline": "Na Apple TV, iPhonie i iPadzie"},
       "25-original": {"headline": "Twoje pliki takie, jakie są", "subhead": "MKV, DTS i TrueHD, z nietkniętym obrazem"},
       "20-own-words": {"headline": "Szukaj sceny", "subhead": "Wpisz, co pamiętasz, i odtwórz od tego miejsca"},
-      "27-together": {"headline": "Oglądajcie razem", "subhead": "Jeden film na każdym urządzeniu, a pauza jest dla wszystkich", "labels": ["Marcus", "Noor"]},
+      "27-together": {"headline": "Oglądajcie razem", "subhead": "Jeden film na każdym urządzeniu, a pauza jest dla wszystkich", "labels": ["Ty", "Noor"]},
       "26-library-channels": {"headline": "Twoja biblioteka jak telewizja", "subhead": "Seriale, dekady i gatunki, zawsze na antenie"}
     },
     "pt-BR": {
@@ -234,7 +234,7 @@
       "creative": {"headline": "Plex, Jellyfin e Emby", "subline": "Na Apple TV, no iPhone e no iPad"},
       "25-original": {"headline": "Seus arquivos como são", "subhead": "MKV, DTS e TrueHD, com a imagem intacta"},
       "20-own-words": {"headline": "Busque uma cena", "subhead": "Digite o que você lembra e reproduza dali"},
-      "27-together": {"headline": "Assistam juntos", "subhead": "Um filme em cada aparelho, e a pausa vale para todos", "labels": ["Marcus", "Noor"]},
+      "27-together": {"headline": "Assistam juntos", "subhead": "Um filme em cada aparelho, e a pausa vale para todos", "labels": ["Você", "Noor"]},
       "26-library-channels": {"headline": "Sua biblioteca como TV", "subhead": "Séries, décadas e gêneros, sempre no ar"}
     },
     "zh-Hans": {
@@ -259,7 +259,7 @@
       "creative": {"headline": "Plex、Jellyfin 和 Emby", "subline": "在 Apple TV、iPhone 和 iPad 上"},
       "25-original": {"headline": "文件原样播放", "subhead": "MKV、DTS 和 TrueHD，画面丝毫不变"},
       "20-own-words": {"headline": "按场景搜索", "subhead": "输入你记得的内容，从那里开始播放"},
-      "27-together": {"headline": "一起看", "subhead": "各自的设备，同一部电影，暂停对所有人生效", "labels": ["Marcus", "Noor"]},
+      "27-together": {"headline": "一起看", "subhead": "各自的设备，同一部电影，暂停对所有人生效", "labels": ["你", "Noor"]},
       "26-library-channels": {"headline": "你的媒体库变成电视", "subhead": "剧集、年代和类型，始终在播出"}
     },
     "zh-Hant": {
@@ -284,7 +284,7 @@
       "creative": {"headline": "Plex、Jellyfin 與 Emby", "subline": "在 Apple TV、iPhone 和 iPad 上"},
       "25-original": {"headline": "檔案原樣播放", "subhead": "MKV、DTS 與 TrueHD，畫面絲毫不變"},
       "20-own-words": {"headline": "用場景搜尋", "subhead": "輸入你記得的內容，從那裡開始播放"},
-      "27-together": {"headline": "一起看", "subhead": "各自的裝置，同一部電影，暫停對所有人生效", "labels": ["Marcus", "Noor"]},
+      "27-together": {"headline": "一起看", "subhead": "各自的裝置，同一部電影，暫停對所有人生效", "labels": ["你", "Noor"]},
       "26-library-channels": {"headline": "你的媒體庫變成電視", "subhead": "影集、年代與類型，始終在播出"}
     },
     "sv": {
@@ -292,7 +292,7 @@
       "18-livetv": {"headline": "Live-tv med riktig tablå", "subhead": "Plex gratiskanaler, din tuner och dina egna kanallistor"},
       "19-fight-card": {"headline": "Hela galakortet", "subhead": "Varje match, facit och jämförelse på galakvällen"},
       "01-home": {"headline": "Alla servrar, ett Hem", "subhead": "Plex, Jellyfin och Emby sida vid sida"},
-      "04c-essentials-offer": {"headline": "Hoppa över fillers", "subhead": "Essentials döljer de enbart anime-avsnitten i långa serier"},
+      "04c-essentials-offer": {"headline": "Hoppa över fillers", "subhead": "Essentials döljer avsnitten som bara finns i animen"},
       "09c-scrub-preview": {"headline": "Spola med förhandsvisning", "subhead": "Ögonblicket under fingret, med Hoppa över intro och Hoppa över sammanfattning"},
       "09b-skip-recap": {"headline": "Hoppa över sammanfattningen", "subhead": "Hoppa över intro, sammanfattning och förhandsvisning med hjälp av filernas egna kapitel"},
       "02b-library-settled": {"headline": "Alla bibliotek inom räckhåll", "subhead": "Filter, sortering, A–Z-index och nyligen sedda"},
@@ -308,7 +308,7 @@
       "creative": {"headline": "Plex, Jellyfin och Emby", "subline": "På Apple TV, iPhone och iPad"},
       "25-original": {"headline": "Dina filer som de är", "subhead": "MKV, DTS och TrueHD, med bilden orörd"},
       "20-own-words": {"headline": "Sök efter en scen", "subhead": "Skriv det du minns och spela därifrån"},
-      "27-together": {"headline": "Se den tillsammans", "subhead": "En film på varje enhet, och en paus är för alla", "labels": ["Marcus", "Noor"]},
+      "27-together": {"headline": "Se den tillsammans", "subhead": "En film på varje enhet, och en paus är för alla", "labels": ["Du", "Noor"]},
       "26-library-channels": {"headline": "Ditt bibliotek som TV", "subhead": "Serier, decennier och genrer, alltid igång"}
     },
     "da": {
@@ -316,7 +316,7 @@
       "18-livetv": {"headline": "Live-tv med rigtig programoversigt", "subhead": "Plex' gratis kanaler, din tuner og dine egne kanallister"},
       "19-fight-card": {"headline": "Hele kampkortet", "subhead": "Alle kampe, rekorder og kæmpersammenligninger på kampaftenen"},
       "01-home": {"headline": "Alle dine servere, ét Hjem", "subhead": "Plex, Jellyfin og Emby side om side"},
-      "04c-essentials-offer": {"headline": "Spring fillers over", "subhead": "Essentials skjuler de kun anime-afsnit i lange serier"},
+      "04c-essentials-offer": {"headline": "Spring fillers over", "subhead": "Essentials skjuler de afsnit, der kun findes i animeen"},
       "09c-scrub-preview": {"headline": "Scrub med forhåndsvisning", "subhead": "Øjeblikket under fingeren, med Spring intro og Spring resumé"},
       "09b-skip-recap": {"headline": "Spring resuméet over", "subhead": "Spring intro, resumé og forhåndsvisning over ved hjælp af filernes egne kapitler"},
       "02b-library-settled": {"headline": "Alle biblioteker lige ved hånden", "subhead": "Filtre, sortering, A–Z-indeks og senest set"},
@@ -332,7 +332,7 @@
       "creative": {"headline": "Plex, Jellyfin og Emby", "subline": "På Apple TV, iPhone og iPad"},
       "25-original": {"headline": "Dine filer, som de er", "subhead": "MKV, DTS og TrueHD, med billedet urørt"},
       "20-own-words": {"headline": "Søg efter en scene", "subhead": "Skriv det, du husker, og afspil derfra"},
-      "27-together": {"headline": "Se den sammen", "subhead": "Én film på hver enhed, og en pause er for alle", "labels": ["Marcus", "Noor"]},
+      "27-together": {"headline": "Se den sammen", "subhead": "Én film på hver enhed, og en pause er for alle", "labels": ["Du", "Noor"]},
       "26-library-channels": {"headline": "Dit bibliotek som tv", "subhead": "Serier, årtier og genrer, altid i gang"}
     },
     "no": {
@@ -340,7 +340,7 @@
       "18-livetv": {"headline": "Direkte-TV med ekte programoversikt", "subhead": "Plex' gratiskanaler, tuneren din og dine egne kanallister"},
       "19-fight-card": {"headline": "Hele kampkortet", "subhead": "Hver kamp, rekorder og sammenligning på kampkvelden"},
       "01-home": {"headline": "Alle serverne, ett Hjem", "subhead": "Plex, Jellyfin og Emby side om side"},
-      "04c-essentials-offer": {"headline": "Hopp over filler", "subhead": "Essentials skjuler de bare anime-episodene i lange serier"},
+      "04c-essentials-offer": {"headline": "Hopp over filler", "subhead": "Essentials skjuler episodene som bare finnes i animeen"},
       "09c-scrub-preview": {"headline": "Spol med forhåndsvisning", "subhead": "Øyeblikket under fingeren, med Hopp over intro og Hopp over oppsummering"},
       "09b-skip-recap": {"headline": "Hopp over oppsummeringen", "subhead": "Hopp over intro, oppsummering og forhåndsvisning ved hjelp av filenes egne kapitler"},
       "02b-library-settled": {"headline": "Alle bibliotekene rett ved hånden", "subhead": "Filtre, sortering, A–Z-indeks og nylig sett"},
@@ -356,7 +356,7 @@
       "creative": {"headline": "Plex, Jellyfin og Emby", "subline": "På Apple TV, iPhone og iPad"},
       "25-original": {"headline": "Filene dine som de er", "subhead": "MKV, DTS og TrueHD, med bildet urørt"},
       "20-own-words": {"headline": "Søk etter en scene", "subhead": "Skriv det du husker, og spill av derfra"},
-      "27-together": {"headline": "Se den sammen", "subhead": "Én film på hver enhet, og en pause er for alle", "labels": ["Marcus", "Noor"]},
+      "27-together": {"headline": "Se den sammen", "subhead": "Én film på hver enhet, og en pause er for alle", "labels": ["Du", "Noor"]},
       "26-library-channels": {"headline": "Biblioteket ditt som TV", "subhead": "Serier, tiår og sjangre, alltid på"}
     },
     "fi": {
@@ -364,7 +364,7 @@
       "18-livetv": {"headline": "Suora TV oikealla ohjelmaoppaalla", "subhead": "Plexin ilmaiskanavat, virittimesi ja omat kanavalistasi"},
       "19-fight-card": {"headline": "Koko ottelukortti", "subhead": "Jokainen ottelu, tilasto ja vertailu otteluillassa"},
       "01-home": {"headline": "Kaikki palvelimet, yksi Koti", "subhead": "Plex, Jellyfin ja Emby rinnakkain"},
-      "04c-essentials-offer": {"headline": "Ohita täytejaksot", "subhead": "Essentials piilottaa pitkien sarjojen vain animessa olevat jaksot"},
+      "04c-essentials-offer": {"headline": "Ohita täytejaksot", "subhead": "Essentials piilottaa jaksot, jotka ovat vain animessa"},
       "09c-scrub-preview": {"headline": "Kelaa esikatselulla", "subhead": "Sormesi alla oleva hetki, ohita intro ja kertaus"},
       "09b-skip-recap": {"headline": "Ohita kertaus", "subhead": "Ohita intro, kertaus ja ennakko tiedostojesi omien lukujen avulla"},
       "02b-library-settled": {"headline": "Kaikki kirjastosi käden ulottuvilla", "subhead": "Suodattimet, lajittelu, A–Z-hakemisto ja viimeksi katsotut"},
@@ -380,7 +380,7 @@
       "creative": {"headline": "Plex, Jellyfin ja Emby", "subline": "Apple TV:llä, iPhonella ja iPadilla"},
       "25-original": {"headline": "Tiedostosi sellaisinaan", "subhead": "MKV, DTS ja TrueHD, kuvaan koskematta"},
       "20-own-words": {"headline": "Hae kohtausta", "subhead": "Kirjoita, mitä muistat, ja toista siitä"},
-      "27-together": {"headline": "Katsokaa yhdessä", "subhead": "Sama elokuva joka laitteella, ja tauko on kaikille", "labels": ["Marcus", "Noor"]},
+      "27-together": {"headline": "Katsokaa yhdessä", "subhead": "Sama elokuva joka laitteella, ja tauko on kaikille", "labels": ["Sinä", "Noor"]},
       "26-library-channels": {"headline": "Kirjastosi TV:nä", "subhead": "Sarjat, vuosikymmenet ja tyylilajit, aina päällä"}
     },
     "ru": {
@@ -391,9 +391,12 @@
       "01-home": {"headline": "Все серверы в одном Home", "subhead": "Plex, Jellyfin и Emby рядом"},
       "25-original": {"headline": "Ваши файлы как есть", "subhead": "MKV, DTS и TrueHD, картинка не меняется"},
       "20-own-words": {"headline": "Ищите по сцене", "subhead": "Напишите, что помните, и смотрите с этого места"},
-      "27-together": {"headline": "Смотрите вместе", "subhead": "Один фильм на всех устройствах, и пауза для всех", "labels": ["Marcus", "Noor"]},
+      "27-together": {"headline": "Смотрите вместе", "subhead": "Один фильм на всех устройствах, и пауза для всех", "labels": ["Вы", "Noor"]},
       "26-library-channels": {"headline": "Ваша медиатека как ТВ", "subhead": "Сериалы, десятилетия и жанры всегда в эфире"},
-      "06-downloads": {"headline": "Берите с собой офлайн", "subhead": "Оригинальный файл со всеми языками и субтитрами"}
+      "06-downloads": {"headline": "Берите с собой офлайн", "subhead": "Оригинальный файл со всеми языками и субтитрами"},
+      "04c-essentials-offer": {"headline": "Без филлеров", "subhead": "Essentials скрывает филлерные серии длинных аниме"},
+      "15-what-to-watch": {"headline": "Спросите, что посмотреть", "subhead": "Скажите, чего хочется: идеи из вашей медиатеки"},
+      "17-community": {"headline": "Что говорят зрители", "subhead": "Отзывы, ответы и реакции Trakt о каждом фильме и сериале"}
     },
     "tr": {
       "23-film": {"headline": "Geceleri gözleriniz dinlensin", "subhead": "Akşam için sıcak bir ışık, uyku için çok karanlık bir ışık"},
@@ -403,9 +406,12 @@
       "01-home": {"headline": "Tüm sunucular, tek Home", "subhead": "Plex, Jellyfin ve Emby yan yana"},
       "25-original": {"headline": "Dosyalarınız olduğu gibi", "subhead": "MKV, DTS ve TrueHD, görüntüye dokunmadan"},
       "20-own-words": {"headline": "Bir sahneyi arayın", "subhead": "Hatırladığınızı yazın ve oradan oynatın"},
-      "27-together": {"headline": "Birlikte izleyin", "subhead": "Her cihazda aynı film, duraklatma herkes için", "labels": ["Marcus", "Noor"]},
+      "27-together": {"headline": "Birlikte izleyin", "subhead": "Her cihazda aynı film, duraklatma herkes için", "labels": ["Sen", "Noor"]},
       "26-library-channels": {"headline": "Kütüphaneniz TV oldu", "subhead": "Diziler, dönemler ve türler hep yayında"},
-      "06-downloads": {"headline": "Çevrimdışı yanınızda", "subhead": "Tüm diller ve altyazılarla orijinal dosya"}
+      "06-downloads": {"headline": "Çevrimdışı yanınızda", "subhead": "Tüm diller ve altyazılarla orijinal dosya"},
+      "04c-essentials-offer": {"headline": "Dolgu bölümleri atlayın", "subhead": "Essentials uzun serilerde yalnızca animede olan bölümleri gizler"},
+      "15-what-to-watch": {"headline": "Ne izleyeceğinizi sorun", "subhead": "Canınızın ne çektiğini söyleyin, kütüphanenizden öneri alın"},
+      "17-community": {"headline": "İzleyenler ne diyor", "subhead": "Her yapım için Trakt yorumları, yanıtları ve tepkileri"}
     },
     "id": {
       "23-film": {"headline": "Nyaman di mata saat malam", "subhead": "Cahaya hangat untuk malam, sangat gelap untuk tidur"},
@@ -415,9 +421,12 @@
       "01-home": {"headline": "Semua server, satu Home", "subhead": "Plex, Jellyfin, dan Emby berdampingan"},
       "25-original": {"headline": "File Anda apa adanya", "subhead": "MKV, DTS, dan TrueHD, gambar tetap utuh"},
       "20-own-words": {"headline": "Cari sebuah adegan", "subhead": "Ketik yang Anda ingat dan putar dari sana"},
-      "27-together": {"headline": "Tonton bersama", "subhead": "Satu film di tiap perangkat, jeda untuk semua", "labels": ["Marcus", "Noor"]},
+      "27-together": {"headline": "Tonton bersama", "subhead": "Satu film di tiap perangkat, jeda untuk semua", "labels": ["Kamu", "Noor"]},
       "26-library-channels": {"headline": "Perpustakaan Anda jadi TV", "subhead": "Serial, dekade, dan genre, selalu tayang"},
-      "06-downloads": {"headline": "Bawa secara offline", "subhead": "File asli dengan semua bahasa dan subtitle"}
+      "06-downloads": {"headline": "Bawa secara offline", "subhead": "File asli dengan semua bahasa dan subtitle"},
+      "04c-essentials-offer": {"headline": "Lewati filler", "subhead": "Essentials menyembunyikan episode yang hanya ada di anime"},
+      "15-what-to-watch": {"headline": "Tanyakan mau nonton apa", "subhead": "Sebutkan selera Anda, dapatkan ide dari perpustakaan Anda"},
+      "17-community": {"headline": "Lihat kata penonton", "subhead": "Ulasan, balasan, dan reaksi Trakt di setiap judul"}
     },
     "vi": {
       "23-film": {"headline": "Dịu mắt vào ban đêm", "subhead": "Ánh sáng ấm cho buổi tối, rất tối cho giờ ngủ"},
@@ -427,9 +436,12 @@
       "01-home": {"headline": "Mọi máy chủ, một Home", "subhead": "Plex, Jellyfin và Emby cạnh nhau"},
       "25-original": {"headline": "Tệp của bạn, nguyên bản", "subhead": "MKV, DTS và TrueHD, hình ảnh giữ nguyên"},
       "20-own-words": {"headline": "Tìm theo cảnh", "subhead": "Gõ điều bạn nhớ và phát từ đó"},
-      "27-together": {"headline": "Cùng nhau xem", "subhead": "Một phim trên mọi thiết bị, tạm dừng là cho tất cả", "labels": ["Marcus", "Noor"]},
+      "27-together": {"headline": "Cùng nhau xem", "subhead": "Một phim trên mọi thiết bị, tạm dừng là cho tất cả", "labels": ["Bạn", "Noor"]},
       "26-library-channels": {"headline": "Thư viện thành kênh TV", "subhead": "Phim bộ, thập niên và thể loại, luôn phát sóng"},
-      "06-downloads": {"headline": "Mang theo ngoại tuyến", "subhead": "Tệp gốc với mọi ngôn ngữ và phụ đề"}
+      "06-downloads": {"headline": "Mang theo ngoại tuyến", "subhead": "Tệp gốc với mọi ngôn ngữ và phụ đề"},
+      "04c-essentials-offer": {"headline": "Bỏ qua tập filler", "subhead": "Essentials ẩn các tập chỉ có trong anime của phim dài tập"},
+      "15-what-to-watch": {"headline": "Hỏi xem nên xem gì", "subhead": "Nói điều bạn thích, nhận gợi ý từ thư viện của bạn"},
+      "17-community": {"headline": "Mọi người nói gì", "subhead": "Đánh giá, trả lời và cảm xúc từ Trakt cho từng tựa phim"}
     }
   }
 }
