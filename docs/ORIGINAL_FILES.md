@@ -24,6 +24,19 @@ The system's subtitle menu shows the chosen track ticked and can change it; `Ori
 
 Up to 2 GB of the film that plays, 512 MB always left free, gone when playback ends. What a crash left behind goes when the next film is opened.
 
+## What it costs
+
+Measured on 2027-01-02 with the mock's film (1080p, DTS) in debug builds.
+
+| | The engine | The server's converter |
+| --- | --- | --- |
+| From Play to the picture, iPhone XS | 0.3 to 0.5 s | under 0.1 s, loaded ahead |
+| From Play to the picture, Mac | 0.2 to 0.3 s | under 0.1 s, loaded ahead |
+| Processor while it plays, Mac | 11 % of one core | 10 % of one core |
+| Memory, Mac | 347 MB | 266 MB |
+
+The frameworks add 13 MB to the installed app and 6 MB to the download.
+
 ## Licences
 
 AetherEngine is LGPL-3.0 with an exception for app stores, and FFmpeg comes as dynamic frameworks under LGPL-2.1. About lists every part with its licence in full (`Resources/Licenses`) and links the source of the very version in the app. `AcknowledgementsTests` fails when the engine's version in `Package.swift` and the one named there differ.
@@ -33,5 +46,5 @@ AetherEngine is LGPL-3.0 with an exception for app stores, and FFmpeg comes as d
 **A simulator has no hardware decoder, so the engine refuses every file there and the converter plays it.** That proves the way back and nothing else; the engine itself runs on a device.
 
 - `OriginalFilesTests`: the rules, without a server.
-- The mock server puts a Matroska film with DTS, TrueHD, Dolby Digital and four kinds of subtitles in the place of any title: `/mock/flags?original=1001`. Its clock is burned in, and every subtitle says its second.
+- The mock server puts a Matroska film with DTS, TrueHD, Dolby Digital and four kinds of subtitles in the place of any title: `/mock/flags?original=1001`. Its clock is burned in, and every subtitle says its second. `torn=4002` describes a title the same way with a file nothing can open, for the way back to the converter between two episodes.
 - A debug build against the mock asks for the engine with `CRUCIBLE_ENGINE=1`, or `talk` for every line the engine says in the app's log. `CRUCIBLE_WALK` has `seek`, `subtitle`, `sound` and `window` on iPhone, and `seek`, `track` and `sound` on Apple TV.
