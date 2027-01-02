@@ -295,7 +295,7 @@ final class TVLiveRecordingsViewController: TVSettingsScaffold {
                              value: status, symbol: recording.status == .recording ? "record.circle.fill" : "calendar")
         }
         rows += SortableList.recordings.sorted(rules).map { rule in
-            TVRowItem(id: "s.\(rule.id)", title: rule.title, subtitle: [rule.airings, rule.library].compactMap { $0 }.joined(separator: " · "),
+            TVRowItem(id: "s.\(rule.id)", title: rule.title, subtitle: rule.summary,
                       value: rule.isSeries ? LiveTVCopy.recordSeries : LiveTVCopy.recordEpisode, symbol: "repeat")
         }
         setRows(rows)

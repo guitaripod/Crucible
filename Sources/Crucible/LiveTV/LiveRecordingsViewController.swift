@@ -134,7 +134,7 @@ final class LiveRecordingsViewController: UICollectionViewController {
             cell.contentConfiguration = content
         case .rule(let id):
             guard let rule = rules.first(where: { $0.id == id }) else { return }
-            var content = IconRowContentConfiguration(symbol: "repeat", title: rule.title, subtitle: [rule.airings, rule.library].compactMap { $0 }.joined(separator: " · "),
+            var content = IconRowContentConfiguration(symbol: "repeat", title: rule.title, subtitle: rule.summary,
                                                       value: rule.isSeries ? LiveTVCopy.recordSeries : LiveTVCopy.recordEpisode)
             content.isActionable = true
             cell.contentConfiguration = content

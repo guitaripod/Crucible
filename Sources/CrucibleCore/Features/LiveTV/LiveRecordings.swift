@@ -85,6 +85,11 @@ package struct RecordingRule: Sendable, Hashable, Identifiable {
     package let settings: [RecordingSetting]
 
     package var isSeries: Bool { type == 2 }
+
+    /// Where its recordings go, and for a series which airings count. A server says the latter of a single airing too, where it means nothing.
+    package var summary: String {
+        [isSeries ? airings : nil, library].compactMap { $0 }.joined(separator: " · ")
+    }
 }
 
 /// Recording on the viewer's servers: what can be recorded, what is scheduled, and the standing rules. A Plex server needs Plex Pass

@@ -82,7 +82,7 @@ final class LiveRecordingsScreen: SettingsScaffold {
                                  symbol: recording.status == .recording ? "record.circle.fill" : "calendar"))
         }
         for rule in sortable.sorted(rules) {
-            items.append(RowItem(id: "s.\(rule.id)", title: rule.title, subtitle: [rule.airings, rule.library].compactMap { $0 }.joined(separator: " · "),
+            items.append(RowItem(id: "s.\(rule.id)", title: rule.title, subtitle: rule.summary,
                                  value: rule.isSeries ? LiveTVCopy.recordSeries : LiveTVCopy.recordEpisode, symbol: "repeat"))
         }
         setRows(items)
