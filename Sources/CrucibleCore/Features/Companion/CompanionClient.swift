@@ -106,7 +106,7 @@ package enum CompanionError: Error, Equatable, Sendable {
         case .busy: String(localized: "Crucible Server is still writing your last request.", comment: "Crucible Server error")
         case .otherPlexServer: String(localized: "That Crucible Server runs beside a different Plex server than the one Crucible is using.", comment: "Crucible Server error when the server belongs to another Plex server")
         case .pairingUnconfirmed: String(localized: "Crucible Server may have paired this device without answering. Run crucible-server devices on the computer with Plex, unpair any extra entry, then pair again with a new code.", comment: "Crucible Server error when the last pairing step got no answer")
-        case .notNearby: String(localized: "Crucible Server isn't at an address on your home network or tailnet, so an Apple TV can't pair through this iPhone. Enter a code from crucible-server pair on the Apple TV instead.", comment: "Crucible Server error when an iPhone cannot hand a pairing to a nearby Apple TV")
+        case .notNearby: String(localized: "Crucible Server isn't at an address on your home network or tailnet, so an Apple TV can't pair through this device. Enter a code from crucible-server pair on the Apple TV instead.", comment: "Crucible Server error when an iPhone cannot hand a pairing to a nearby Apple TV")
         case .ownerNeeded: String(localized: "Crucible Server on that computer isn't signed in to Plex yet. Scan its code with the iPhone or iPad of the Plex server's owner, or use the browser code it shows.", comment: "Crucible Server error when a device that is not the Plex server owner's scans the code of a server nobody has signed in yet")
         case .refused(let message), .failed(let message): message
         }

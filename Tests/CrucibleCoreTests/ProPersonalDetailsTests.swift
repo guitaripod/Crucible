@@ -46,7 +46,7 @@ struct ProPersonalDetailsTests {
     @Test func everyBenefitWithEnoughBehindItSpeaksOfTheViewer() {
         let facts = ProViewerFacts(history: history(), downloadedTitles: 6, titlesInProgress: 4)
         let lines = details(facts)
-        #expect(lines[.unlimitedDownloads] == "6 titles are on this iPhone. Download whole seasons, queue as many as you like and keep the next episodes ready.")
+        #expect(lines[.unlimitedDownloads] == "6 titles are on this device. Download whole seasons, queue as many as you like and keep the next episodes ready.")
         #expect(lines[.fullStatistics] == "Every range, the library filter, patterns, binges and taste across your 840 plays since 2019.")
         #expect(lines[.yearInReviewPoster] == "Your 2026 so far: 14 movies · 212 episodes. Preview and share it as a Story or Square poster.")
         #expect(lines[.topShelf] == "4 titles in progress on this Apple TV. Top Shelf puts Continue Watching and Up Next on the Home screen.")

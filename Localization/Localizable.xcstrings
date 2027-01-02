@@ -22807,7 +22807,7 @@
         }
       }
     },
-    "%lld titles are on this iPhone. Download whole seasons, queue as many as you like and keep the next episodes ready." : {
+    "%lld titles are on this device. Download whole seasons, queue as many as you like and keep the next episodes ready." : {
       "comment" : "Pro feature summary for Unlimited downloads, starting with how many titles the viewer has downloaded",
       "localizations" : {
         "da" : {
@@ -22816,13 +22816,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld titel ligger på denne iPhone. Hent hele sæsoner, sæt så mange i kø, du vil, og hold de næste afsnit klar."
+                  "value" : "%lld titel ligger på denne enhed. Hent hele sæsoner, sæt så mange i kø, du vil, og hold de næste afsnit klar."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld titler ligger på denne iPhone. Hent hele sæsoner, sæt så mange i kø, du vil, og hold de næste afsnit klar."
+                  "value" : "%lld titler ligger på denne enhed. Hent hele sæsoner, sæt så mange i kø, du vil, og hold de næste afsnit klar."
                 }
               }
             }
@@ -22834,13 +22834,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld Titel ist auf diesem iPhone. Lade ganze Staffeln herunter, reihe beliebig viele ein und halte die nächsten Folgen bereit."
+                  "value" : "%lld Titel ist auf diesem Gerät. Lade ganze Staffeln herunter, reihe beliebig viele ein und halte die nächsten Folgen bereit."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld Titel sind auf diesem iPhone. Lade ganze Staffeln herunter, reihe beliebig viele ein und halte die nächsten Folgen bereit."
+                  "value" : "%lld Titel sind auf diesem Gerät. Lade ganze Staffeln herunter, reihe beliebig viele ein und halte die nächsten Folgen bereit."
                 }
               }
             }
@@ -22852,13 +22852,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld title is on this iPhone. Download whole seasons, queue as many as you like and keep the next episodes ready."
+                  "value" : "%lld title is on this device. Download whole seasons, queue as many as you like and keep the next episodes ready."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld titles are on this iPhone. Download whole seasons, queue as many as you like and keep the next episodes ready."
+                  "value" : "%lld titles are on this device. Download whole seasons, queue as many as you like and keep the next episodes ready."
                 }
               }
             }
@@ -22870,19 +22870,19 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld título está en este iPhone. Descarga temporadas completas, pon en cola todos los que quieras y ten listos los próximos episodios."
+                  "value" : "%lld título está en este dispositivo. Descarga temporadas completas, pon en cola todos los que quieras y ten listos los próximos episodios."
                 }
               },
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld títulos están en este iPhone. Descarga temporadas completas, pon en cola todos los que quieras y ten listos los próximos episodios."
+                  "value" : "%lld títulos están en este dispositivo. Descarga temporadas completas, pon en cola todos los que quieras y ten listos los próximos episodios."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld títulos están en este iPhone. Descarga temporadas completas, pon en cola todos los que quieras y ten listos los próximos episodios."
+                  "value" : "%lld títulos están en este dispositivo. Descarga temporadas completas, pon en cola todos los que quieras y ten listos los próximos episodios."
                 }
               }
             }
@@ -22894,13 +22894,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld nimike on tällä iPhonella. Lataa kokonaisia kausia, jonota niin monta kuin haluat ja pidä seuraavat jaksot valmiina."
+                  "value" : "%lld nimike on tällä laitteella. Lataa kokonaisia kausia, jonota niin monta kuin haluat ja pidä seuraavat jaksot valmiina."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld nimikettä on tällä iPhonella. Lataa kokonaisia kausia, jonota niin monta kuin haluat ja pidä seuraavat jaksot valmiina."
+                  "value" : "%lld nimikettä on tällä laitteella. Lataa kokonaisia kausia, jonota niin monta kuin haluat ja pidä seuraavat jaksot valmiina."
                 }
               }
             }
@@ -22912,19 +22912,19 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld titre est sur cet iPhone. Téléchargez des saisons entières, ajoutez-en autant que vous voulez à la file et gardez les épisodes suivants prêts."
+                  "value" : "%lld titre est sur cet appareil. Téléchargez des saisons entières, ajoutez-en autant que vous voulez à la file et gardez les épisodes suivants prêts."
                 }
               },
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld titres sont sur cet iPhone. Téléchargez des saisons entières, ajoutez-en autant que vous voulez à la file et gardez les épisodes suivants prêts."
+                  "value" : "%lld titres sont sur cet appareil. Téléchargez des saisons entières, ajoutez-en autant que vous voulez à la file et gardez les épisodes suivants prêts."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld titres sont sur cet iPhone. Téléchargez des saisons entières, ajoutez-en autant que vous voulez à la file et gardez les épisodes suivants prêts."
+                  "value" : "%lld titres sont sur cet appareil. Téléchargez des saisons entières, ajoutez-en autant que vous voulez à la file et gardez les épisodes suivants prêts."
                 }
               }
             }
@@ -22936,13 +22936,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld titill er á þessum iPhone. Sæktu heilar þáttaraðir, settu eins marga í röð og þú vilt og hafðu næstu þætti tilbúna."
+                  "value" : "%lld titill er á þessu tæki. Sæktu heilar þáttaraðir, settu eins marga í röð og þú vilt og hafðu næstu þætti tilbúna."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld titlar eru á þessum iPhone. Sæktu heilar þáttaraðir, settu eins marga í röð og þú vilt og hafðu næstu þætti tilbúna."
+                  "value" : "%lld titlar eru á þessu tæki. Sæktu heilar þáttaraðir, settu eins marga í röð og þú vilt og hafðu næstu þætti tilbúna."
                 }
               }
             }
@@ -22954,19 +22954,19 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld titolo è su questo iPhone. Scarica intere stagioni, mettine in coda quanti vuoi e tieni pronti i prossimi episodi."
+                  "value" : "%lld titolo è su questo dispositivo. Scarica intere stagioni, mettine in coda quanti vuoi e tieni pronti i prossimi episodi."
                 }
               },
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld titoli sono su questo iPhone. Scarica intere stagioni, mettine in coda quanti vuoi e tieni pronti i prossimi episodi."
+                  "value" : "%lld titoli sono su questo dispositivo. Scarica intere stagioni, mettine in coda quanti vuoi e tieni pronti i prossimi episodi."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld titoli sono su questo iPhone. Scarica intere stagioni, mettine in coda quanti vuoi e tieni pronti i prossimi episodi."
+                  "value" : "%lld titoli sono su questo dispositivo. Scarica intere stagioni, mettine in coda quanti vuoi e tieni pronti i prossimi episodi."
                 }
               }
             }
@@ -22978,7 +22978,7 @@
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "この iPhone には %lld タイトルがあります。シーズン全体をダウンロードしたり、好きなだけキューに入れたり、次のエピソードを準備しておいたりできます。"
+                  "value" : "このデバイスには %lld タイトルがあります。シーズン全体をダウンロードしたり、好きなだけキューに入れたり、次のエピソードを準備しておいたりできます。"
                 }
               }
             }
@@ -22990,7 +22990,7 @@
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "이 iPhone에 제목 %lld개가 있어요. 시즌 전체를 다운로드하고, 원하는 만큼 대기열에 넣고, 다음 에피소드를 미리 준비해 두세요."
+                  "value" : "이 기기에 제목 %lld개가 있어요. 시즌 전체를 다운로드하고, 원하는 만큼 대기열에 넣고, 다음 에피소드를 미리 준비해 두세요."
                 }
               }
             }
@@ -23002,13 +23002,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld tittel ligger på denne iPhonen. Last ned hele sesonger, legg så mange du vil i køen og hold de neste episodene klare."
+                  "value" : "%lld tittel ligger på denne enheten. Last ned hele sesonger, legg så mange du vil i køen og hold de neste episodene klare."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld titler ligger på denne iPhonen. Last ned hele sesonger, legg så mange du vil i køen og hold de neste episodene klare."
+                  "value" : "%lld titler ligger på denne enheten. Last ned hele sesonger, legg så mange du vil i køen og hold de neste episodene klare."
                 }
               }
             }
@@ -23020,25 +23020,25 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld tytuł jest na tym iPhonie. Pobieraj całe sezony, układaj w kolejce dowolną ich liczbę i miej gotowe kolejne odcinki."
+                  "value" : "%lld tytuł jest na tym urządzeniu. Pobieraj całe sezony, układaj w kolejce dowolną ich liczbę i miej gotowe kolejne odcinki."
                 }
               },
               "few" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld tytuły są na tym iPhonie. Pobieraj całe sezony, układaj w kolejce dowolną ich liczbę i miej gotowe kolejne odcinki."
+                  "value" : "%lld tytuły są na tym urządzeniu. Pobieraj całe sezony, układaj w kolejce dowolną ich liczbę i miej gotowe kolejne odcinki."
                 }
               },
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld tytułów jest na tym iPhonie. Pobieraj całe sezony, układaj w kolejce dowolną ich liczbę i miej gotowe kolejne odcinki."
+                  "value" : "%lld tytułów jest na tym urządzeniu. Pobieraj całe sezony, układaj w kolejce dowolną ich liczbę i miej gotowe kolejne odcinki."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld tytułu jest na tym iPhonie. Pobieraj całe sezony, układaj w kolejce dowolną ich liczbę i miej gotowe kolejne odcinki."
+                  "value" : "%lld tytułu jest na tym urządzeniu. Pobieraj całe sezony, układaj w kolejce dowolną ich liczbę i miej gotowe kolejne odcinki."
                 }
               }
             }
@@ -23050,19 +23050,19 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld título está neste iPhone. Baixe temporadas inteiras, coloque quantos quiser na fila e mantenha os próximos episódios prontos."
+                  "value" : "%lld título está neste dispositivo. Baixe temporadas inteiras, coloque quantos quiser na fila e mantenha os próximos episódios prontos."
                 }
               },
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld títulos estão neste iPhone. Baixe temporadas inteiras, coloque quantos quiser na fila e mantenha os próximos episódios prontos."
+                  "value" : "%lld títulos estão neste dispositivo. Baixe temporadas inteiras, coloque quantos quiser na fila e mantenha os próximos episódios prontos."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld títulos estão neste iPhone. Baixe temporadas inteiras, coloque quantos quiser na fila e mantenha os próximos episódios prontos."
+                  "value" : "%lld títulos estão neste dispositivo. Baixe temporadas inteiras, coloque quantos quiser na fila e mantenha os próximos episódios prontos."
                 }
               }
             }
@@ -23074,13 +23074,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld titel finns på iPhone. Hämta hela säsonger, köa så många du vill och håll nästa avsnitt redo."
+                  "value" : "%lld titel finns på den här enheten. Hämta hela säsonger, köa så många du vill och håll nästa avsnitt redo."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld titlar finns på iPhone. Hämta hela säsonger, köa så många du vill och håll nästa avsnitt redo."
+                  "value" : "%lld titlar finns på den här enheten. Hämta hela säsonger, köa så många du vill och håll nästa avsnitt redo."
                 }
               }
             }
@@ -23092,7 +23092,7 @@
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "这台 iPhone 上有 %lld 个标题。下载整季，将任意数量的标题加入队列，并保留接下来的几集随时可看。"
+                  "value" : "这台设备上有 %lld 个标题。下载整季，将任意数量的标题加入队列，并保留接下来的几集随时可看。"
                 }
               }
             }
@@ -23104,7 +23104,7 @@
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "這部 iPhone 上有 %lld 部作品。下載整季內容，可排入任意數量的作品，並預先準備接下來的集數。"
+                  "value" : "這部裝置上有 %lld 部作品。下載整季內容，可排入任意數量的作品，並預先準備接下來的集數。"
                 }
               }
             }
@@ -38260,97 +38260,97 @@
         }
       }
     },
-    "Allow only a code your own Apple TV is showing right now. The device that made it can use Crucible Server like this iPhone." : {
+    "Allow only a code your own Apple TV is showing right now. The device that made it can use Crucible Server just like this one." : {
       "comment" : "Warning under the question whether to add an Apple TV to Crucible Server",
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tillad kun en kode, som din egen Apple TV viser lige nu. Enheden, der har lavet den, kan bruge Crucible Server ligesom denne iPhone."
+            "value" : "Tillad kun en kode, som din egen Apple TV viser lige nu. Enheden, der har lavet den, kan bruge Crucible Server ligesom denne enhed."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Erlaube nur einen Code, den dein eigener Apple TV gerade anzeigt. Das Gerät, das ihn erstellt hat, kann Crucible Server wie dieses iPhone nutzen."
+            "value" : "Erlaube nur einen Code, den dein eigener Apple TV gerade anzeigt. Das Gerät, das ihn erstellt hat, kann Crucible Server wie dieses Gerät nutzen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Permite solo un código que tu propio Apple TV esté mostrando ahora mismo. El dispositivo que lo creó podrá usar Crucible Server como este iPhone."
+            "value" : "Permite solo un código que tu propio Apple TV esté mostrando ahora mismo. El dispositivo que lo creó podrá usar Crucible Server como este dispositivo."
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Salli vain koodi, jonka oma Apple TV näyttää juuri nyt. Laite, joka koodin teki, voi käyttää Crucible Serveriä kuten tätä iPhonea."
+            "value" : "Salli vain koodi, jonka oma Apple TV näyttää juuri nyt. Laite, joka koodin teki, voi käyttää Crucible Serveriä kuten tämä laite."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "N’autorisez qu’un code affiché en ce moment par votre propre Apple TV. L’appareil qui l’a créé pourra utiliser Crucible Server comme cet iPhone."
+            "value" : "N’autorisez qu’un code affiché en ce moment par votre propre Apple TV. L’appareil qui l’a créé pourra utiliser Crucible Server comme cet appareil."
           }
         },
         "is" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Leyfðu aðeins kóða sem þitt eigið Apple TV sýnir núna. Tækið sem bjó hann til getur notað Crucible Server eins og þennan iPhone."
+            "value" : "Leyfðu aðeins kóða sem þitt eigið Apple TV sýnir núna. Tækið sem bjó hann til getur notað Crucible Server eins og þetta tæki."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Consenti solo un codice che la tua Apple TV sta mostrando proprio ora. Il dispositivo che l’ha creato potrà usare Crucible Server come questo iPhone."
+            "value" : "Consenti solo un codice che la tua Apple TV sta mostrando proprio ora. Il dispositivo che l’ha creato potrà usare Crucible Server come questo dispositivo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "今あなたの Apple TV に表示されているコードだけを許可してください。コードを作ったデバイスは、この iPhone と同じように Crucible Server を使えるようになります。"
+            "value" : "今あなたの Apple TV に表示されているコードだけを許可してください。コードを作ったデバイスは、このデバイスと同じように Crucible Server を使えるようになります。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "지금 내 Apple TV에 표시된 코드만 허용하세요. 코드를 만든 기기는 이 iPhone처럼 Crucible Server를 사용할 수 있어요."
+            "value" : "지금 내 Apple TV에 표시된 코드만 허용하세요. 코드를 만든 기기는 이 기기처럼 Crucible Server를 사용할 수 있어요."
           }
         },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tillat bare en kode som din egen Apple TV viser akkurat nå. Enheten som lagde den kan bruke Crucible Server slik denne iPhone-en gjør."
+            "value" : "Tillat bare en kode som din egen Apple TV viser akkurat nå. Enheten som lagde den kan bruke Crucible Server slik denne enheten gjør."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zezwalaj tylko na kod, który właśnie wyświetla Twój własny Apple TV. Urządzenie, które go utworzyło, będzie mogło korzystać z Crucible Server tak jak ten iPhone."
+            "value" : "Zezwalaj tylko na kod, który właśnie wyświetla Twój własny Apple TV. Urządzenie, które go utworzyło, będzie mogło korzystać z Crucible Server tak jak to urządzenie."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Permita só um código que a sua própria Apple TV esteja mostrando agora. O dispositivo que o criou poderá usar o Crucible Server como este iPhone."
+            "value" : "Permita só um código que a sua própria Apple TV esteja mostrando agora. O dispositivo que o criou poderá usar o Crucible Server como este dispositivo."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tillåt bara en kod som din egen Apple TV visar just nu. Enheten som skapade den kan använda Crucible Server precis som den här iPhonen."
+            "value" : "Tillåt bara en kod som din egen Apple TV visar just nu. Enheten som skapade den kan använda Crucible Server precis som den här enheten."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "只允许你自己的 Apple TV 此刻正在显示的代码。生成该代码的设备将能像这台 iPhone 一样使用 Crucible Server。"
+            "value" : "只允许你自己的 Apple TV 此刻正在显示的代码。生成该代码的设备将能像这台设备一样使用 Crucible Server。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "只允許你自己的 Apple TV 此刻正在顯示的代碼。產生該代碼的裝置將能像這支 iPhone 一樣使用 Crucible Server。"
+            "value" : "只允許你自己的 Apple TV 此刻正在顯示的代碼。產生該代碼的裝置將能像這部裝置一樣使用 Crucible Server。"
           }
         }
       }
@@ -41863,6 +41863,100 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "連續播放這麼多集且未使用遙控器後，會在下一集前詢問。"
+          }
+        }
+      }
+    },
+    "Asks if you are still there once this many episodes have played in a row by themselves." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spørger, om du stadig er der, når så mange afsnit er afspillet i træk af sig selv."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fragt, ob du noch da bist, wenn so viele Folgen von selbst hintereinander gelaufen sind."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pregunta si sigues ahí cuando se han reproducido solos este número de episodios seguidos."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kysyy, oletko vielä paikalla, kun näin monta jaksoa on toistunut peräkkäin itsestään."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demande si vous êtes toujours là lorsque ce nombre d’épisodes s’est enchaîné tout seul."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spyr hvort þú sért enn að horfa þegar þessi fjöldi þátta hefur spilast í röð af sjálfu sér."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chiede se ci sei ancora quando questo numero di episodi è partito da solo, uno dopo l'altro."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この話数が自動で続けて再生されると、まだ見ているか確認します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 횟수만큼 에피소드가 저절로 이어서 재생되면 아직 보고 있는지 물어봐요."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spør om du fortsatt er der når så mange episoder har spilt av seg selv på rad."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pyta, czy nadal oglądasz, gdy tyle odcinków odtworzy się samo jeden po drugim."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pergunta se você ainda está assistindo quando esta quantidade de episódios seguidos tocar sozinha."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frågar om du är kvar när så här många avsnitt har spelats i rad av sig själva."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连续自动播放这么多集后，询问你是否还在观看。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連續自動播放這麼多集後，詢問您是否還在觀看。"
           }
         }
       }
@@ -71757,97 +71851,97 @@
         }
       }
     },
-    "Crucible Server isn't at an address on your home network or tailnet, so an Apple TV can't pair through this iPhone. Enter a code from crucible-server pair on the Apple TV instead." : {
+    "Crucible Server isn't at an address on your home network or tailnet, so an Apple TV can't pair through this device. Enter a code from crucible-server pair on the Apple TV instead." : {
       "comment" : "Crucible Server error when an iPhone cannot hand a pairing to a nearby Apple TV",
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Crucible Server har ingen adresse på dit hjemmenetværk eller i dit tailnet, så en Apple TV kan ikke parres via denne iPhone. Indtast i stedet en kode fra crucible-server pair på Apple TV’et."
+            "value" : "Crucible Server har ingen adresse på dit hjemmenetværk eller i dit tailnet, så en Apple TV kan ikke parres via denne enhed. Indtast i stedet en kode fra crucible-server pair på Apple TV’et."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Crucible Server hat keine Adresse in deinem Heimnetz oder Tailnet, daher kann sich ein Apple TV nicht über dieses iPhone koppeln. Gib stattdessen auf dem Apple TV einen Code von crucible-server pair ein."
+            "value" : "Crucible Server hat keine Adresse in deinem Heimnetz oder Tailnet, daher kann sich ein Apple TV nicht über dieses Gerät koppeln. Gib stattdessen auf dem Apple TV einen Code von crucible-server pair ein."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Crucible Server no tiene una dirección en tu red doméstica ni en tu tailnet, así que un Apple TV no puede vincularse a través de este iPhone. Introduce en el Apple TV un código de crucible-server pair."
+            "value" : "Crucible Server no tiene una dirección en tu red doméstica ni en tu tailnet, así que un Apple TV no puede vincularse a través de este dispositivo. Introduce en el Apple TV un código de crucible-server pair."
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Crucible Server ei ole osoitteessa kotiverkossasi tai tailnetissä, joten Apple TV ei voi muodostaa paria tämän iPhonen kautta. Anna sen sijaan Apple TV:llä koodi, jonka saat komennolla crucible-server pair."
+            "value" : "Crucible Server ei ole osoitteessa kotiverkossasi tai tailnetissä, joten Apple TV ei voi muodostaa paria tämän laitteen kautta. Anna sen sijaan Apple TV:llä koodi, jonka saat komennolla crucible-server pair."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Crucible Server n’a pas d’adresse sur votre réseau domestique ni sur votre tailnet, donc une Apple TV ne peut pas s’appairer via cet iPhone. Saisissez plutôt sur l’Apple TV un code de crucible-server pair."
+            "value" : "Crucible Server n’a pas d’adresse sur votre réseau domestique ni sur votre tailnet, donc une Apple TV ne peut pas s’appairer via cet appareil. Saisissez plutôt sur l’Apple TV un code de crucible-server pair."
           }
         },
         "is" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Crucible Server er ekki með vistfang á heimaneti þínu eða í tailnetinu þínu, svo Apple TV getur ekki parast í gegnum þennan iPhone. Sláðu í staðinn inn kóða úr crucible-server pair á Apple TV."
+            "value" : "Crucible Server er ekki með vistfang á heimaneti þínu eða í tailnetinu þínu, svo Apple TV getur ekki parast í gegnum þetta tæki. Sláðu í staðinn inn kóða úr crucible-server pair á Apple TV."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Crucible Server non ha un indirizzo sulla tua rete di casa o sulla tua tailnet, quindi un’Apple TV non può abbinarsi tramite questo iPhone. Inserisci invece sull’Apple TV un codice di crucible-server pair."
+            "value" : "Crucible Server non ha un indirizzo sulla tua rete di casa o sulla tua tailnet, quindi un’Apple TV non può abbinarsi tramite questo dispositivo. Inserisci invece sull’Apple TV un codice di crucible-server pair."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Crucible Server がホームネットワークや tailnet 上のアドレスにないため、Apple TV はこの iPhone 経由でペアリングできません。代わりに Apple TV で crucible-server pair のコードを入力してください。"
+            "value" : "Crucible Server がホームネットワークや tailnet 上のアドレスにないため、Apple TV はこのデバイス経由でペアリングできません。代わりに Apple TV で crucible-server pair のコードを入力してください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Crucible Server가 홈 네트워크나 tailnet 주소에 있지 않아 Apple TV가 이 iPhone을 통해 페어링할 수 없어요. 대신 Apple TV에서 crucible-server pair의 코드를 입력하세요."
+            "value" : "Crucible Server가 홈 네트워크나 tailnet 주소에 있지 않아 Apple TV가 이 기기를 통해 페어링할 수 없어요. 대신 Apple TV에서 crucible-server pair의 코드를 입력하세요."
           }
         },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Crucible Server har ingen adresse på hjemmenettverket eller tailnetet ditt, så et Apple TV ikke kan kobles sammen via denne iPhonen. Skriv inn en kode fra crucible-server pair på Apple TV i stedet."
+            "value" : "Crucible Server har ingen adresse på hjemmenettverket eller tailnetet ditt, så et Apple TV ikke kan kobles sammen via denne enheten. Skriv inn en kode fra crucible-server pair på Apple TV i stedet."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Crucible Server nie ma adresu w Twojej sieci domowej ani w tailnecie, więc Apple TV nie może sparować się przez ten iPhone. Zamiast tego wpisz na Apple TV kod z crucible-server pair."
+            "value" : "Crucible Server nie ma adresu w Twojej sieci domowej ani w tailnecie, więc Apple TV nie może sparować się przez to urządzenie. Zamiast tego wpisz na Apple TV kod z crucible-server pair."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Crucible Server não tem um endereço na sua rede doméstica nem na sua tailnet, então uma Apple TV não pode parear por este iPhone. Digite na Apple TV um código do crucible-server pair."
+            "value" : "O Crucible Server não tem um endereço na sua rede doméstica nem na sua tailnet, então uma Apple TV não pode parear por este dispositivo. Digite na Apple TV um código do crucible-server pair."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Crucible Server har ingen adress i ditt hemnätverk eller tailnet, så en Apple TV kan inte kopplas ihop via den här iPhonen. Ange i stället en kod från crucible-server pair på Apple TV:n."
+            "value" : "Crucible Server har ingen adress i ditt hemnätverk eller tailnet, så en Apple TV kan inte kopplas ihop via den här enheten. Ange i stället en kod från crucible-server pair på Apple TV:n."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Crucible Server 不在你的家庭网络或 tailnet 上的地址，因此 Apple TV 无法通过此 iPhone 配对。请改为在 Apple TV 上输入 crucible-server pair 给出的代码。"
+            "value" : "Crucible Server 不在你的家庭网络或 tailnet 上的地址，因此 Apple TV 无法通过此设备配对。请改为在 Apple TV 上输入 crucible-server pair 给出的代码。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Crucible Server 不在你的家庭網路或 tailnet 上的位址，因此 Apple TV 無法透過此 iPhone 配對。請改為在 Apple TV 上輸入 crucible-server pair 提供的代碼。"
+            "value" : "Crucible Server 不在你的家庭網路或 tailnet 上的位址，因此 Apple TV 無法透過此裝置配對。請改為在 Apple TV 上輸入 crucible-server pair 提供的代碼。"
           }
         }
       }
@@ -157266,96 +157360,96 @@
         }
       }
     },
-    "Offline. Showing what's on this iPhone" : {
+    "Offline. Showing what's on this device" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Offline. Viser det, der er på denne iPhone"
+            "value" : "Offline. Viser det, der er på denne enhed"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Offline. Es wird angezeigt, was auf diesem iPhone liegt"
+            "value" : "Offline. Es wird angezeigt, was auf diesem Gerät liegt"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin conexión. Mostrando lo que hay en este iPhone"
+            "value" : "Sin conexión. Mostrando lo que hay en este dispositivo"
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Offline-tila. Näytetään tälle iPhonelle tallennettu sisältö"
+            "value" : "Offline-tila. Näytetään tälle laitteelle tallennettu sisältö"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hors ligne. Affichage de ce qui est sur cet iPhone"
+            "value" : "Hors ligne. Affichage de ce qui est sur cet appareil"
           }
         },
         "is" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Án nettengingar. Sýnir það sem er á þessum iPhone"
+            "value" : "Án nettengingar. Sýnir það sem er á þessu tæki"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Offline. Mostra i contenuti presenti su questo iPhone"
+            "value" : "Offline. Mostra i contenuti presenti su questo dispositivo"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "オフラインです。この iPhone にあるものを表示しています"
+            "value" : "オフラインです。このデバイスにあるものを表示しています"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "오프라인. 이 iPhone에 있는 항목을 보여줘요"
+            "value" : "오프라인. 이 기기에 있는 항목을 보여줘요"
           }
         },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Frakoblet. Viser det som er på denne iPhonen."
+            "value" : "Frakoblet. Viser det som er på denne enheten."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Offline. Pokazuję to, co jest na tym iPhonie"
+            "value" : "Offline. Pokazuję to, co jest na tym urządzeniu"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Offline. Mostrando o que está neste iPhone"
+            "value" : "Offline. Mostrando o que está neste dispositivo"
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Offline. Visar det som finns på iPhone"
+            "value" : "Offline. Visar det som finns på den här enheten"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "离线。正在显示此 iPhone 上的内容"
+            "value" : "离线。正在显示此设备上的内容"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "離線中，顯示此 iPhone 上的內容"
+            "value" : "離線中，顯示此裝置上的內容"
           }
         }
       }
@@ -165829,97 +165923,97 @@
         }
       }
     },
-    "Pair this iPhone with Crucible Server first, then try again from the Apple TV." : {
+    "Pair this device with Crucible Server first, then try again from the Apple TV." : {
       "comment" : "iPhone message when an Apple TV asks to pair but the iPhone is not paired",
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Par først denne iPhone med Crucible Server, og prøv derefter igen fra Apple TV."
+            "value" : "Par først denne enhed med Crucible Server, og prøv derefter igen fra Apple TV."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Koppele dieses iPhone zuerst mit Crucible Server und versuche es dann erneut über den Apple TV."
+            "value" : "Koppele dieses Gerät zuerst mit Crucible Server und versuche es dann erneut über den Apple TV."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vincula primero este iPhone con Crucible Server y vuelve a intentarlo desde el Apple TV."
+            "value" : "Vincula primero este dispositivo con Crucible Server y vuelve a intentarlo desde el Apple TV."
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Muodosta ensin pari Crucible Serverin kanssa tältä iPhonelta ja yritä sitten uudelleen Apple TV:stä."
+            "value" : "Muodosta ensin pari Crucible Serverin kanssa tältä laitteelta ja yritä sitten uudelleen Apple TV:stä."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Appairez d’abord cet iPhone avec Crucible Server, puis réessayez depuis l’Apple TV."
+            "value" : "Appairez d’abord cet appareil avec Crucible Server, puis réessayez depuis l’Apple TV."
           }
         },
         "is" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Paraðu þennan iPhone við Crucible Server fyrst, reyndu síðan aftur frá Apple TV."
+            "value" : "Paraðu þetta tæki við Crucible Server fyrst, reyndu síðan aftur frá Apple TV."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abbina prima questo iPhone a Crucible Server, poi riprova dall’Apple TV."
+            "value" : "Abbina prima questo dispositivo a Crucible Server, poi riprova dall’Apple TV."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "まずこの iPhone を Crucible Server とペアリングしてから、Apple TV でもう一度お試しください。"
+            "value" : "まずこのデバイスを Crucible Server とペアリングしてから、Apple TV でもう一度お試しください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "먼저 이 iPhone을 Crucible Server와 페어링한 다음 Apple TV에서 다시 시도하세요."
+            "value" : "먼저 이 기기를 Crucible Server와 페어링한 다음 Apple TV에서 다시 시도하세요."
           }
         },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Koble denne iPhonen sammen med Crucible Server først, og prøv deretter igjen fra Apple TV-en."
+            "value" : "Koble denne enheten sammen med Crucible Server først, og prøv deretter igjen fra Apple TV-en."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Najpierw sparuj ten iPhone z Crucible Server, a potem spróbuj ponownie z Apple TV."
+            "value" : "Najpierw sparuj to urządzenie z Crucible Server, a potem spróbuj ponownie z Apple TV."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pareie primeiro este iPhone com o Crucible Server e depois tente de novo pela Apple TV."
+            "value" : "Pareie primeiro este dispositivo com o Crucible Server e depois tente de novo pela Apple TV."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Koppla först ihop den här iPhone:n med Crucible Server och försök sedan igen från Apple TV:n."
+            "value" : "Koppla först ihop den här enheten med Crucible Server och försök sedan igen från Apple TV:n."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请先将此 iPhone 与 Crucible Server 配对，然后再从 Apple TV 重试。"
+            "value" : "请先将此设备与 Crucible Server 配对，然后再从 Apple TV 重试。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請先將此 iPhone 與 Crucible Server 配對，然後再從 Apple TV 重試。"
+            "value" : "請先將此裝置與 Crucible Server 配對，然後再從 Apple TV 重試。"
           }
         }
       }
@@ -216681,96 +216775,96 @@
         }
       }
     },
-    "Showing what's on this iPhone" : {
+    "Showing what's on this device" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Viser, hvad der er på denne iPhone"
+            "value" : "Viser, hvad der er på denne enhed"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Es wird angezeigt, was auf diesem iPhone liegt"
+            "value" : "Es wird angezeigt, was auf diesem Gerät liegt"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mostrando lo que hay en este iPhone"
+            "value" : "Mostrando lo que hay en este dispositivo"
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Näytetään, mitä tällä iPhonella on"
+            "value" : "Näytetään, mitä tällä laitteella on"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Affichage de ce qui est sur cet iPhone"
+            "value" : "Affichage de ce qui est sur cet appareil"
           }
         },
         "is" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sýnir það sem er á þessum iPhone"
+            "value" : "Sýnir það sem er á þessu tæki"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mostra i contenuti presenti su questo iPhone"
+            "value" : "Mostra i contenuti presenti su questo dispositivo"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この iPhone にあるものを表示しています"
+            "value" : "このデバイスにあるものを表示しています"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 iPhone에 있는 항목을 보여줘요"
+            "value" : "이 기기에 있는 항목을 보여줘요"
           }
         },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Viser det som ligger på denne iPhonen"
+            "value" : "Viser det som ligger på denne enheten"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pokazuję to, co jest na tym iPhonie"
+            "value" : "Pokazuję to, co jest na tym urządzeniu"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mostrando o que está neste iPhone"
+            "value" : "Mostrando o que está neste dispositivo"
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Visar det som finns på den här iPhonen"
+            "value" : "Visar det som finns på den här enheten"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在显示此 iPhone 上的内容"
+            "value" : "正在显示此设备上的内容"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "顯示此 iPhone 上的內容"
+            "value" : "顯示此裝置上的內容"
           }
         }
       }
@@ -243333,96 +243427,96 @@
         }
       }
     },
-    "The token stays in this iPhone's Keychain and is only sent to Tailscale, to read your device list. Tailscale tokens last at most 90 days; Crucible tells you when this one needs replacing." : {
+    "The token stays in this device's Keychain and is only sent to Tailscale, to read your device list. Tailscale tokens last at most 90 days; Crucible tells you when this one needs replacing." : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tokenet bliver i denne iPhones nøglering og sendes kun til Tailscale for at læse din liste over enheder. Tailscale-tokens er gyldige i højst 90 dage; Crucible fortæller dig, når dette skal udskiftes."
+            "value" : "Tokenet bliver i denne enheds nøglering og sendes kun til Tailscale for at læse din liste over enheder. Tailscale-tokens er gyldige i højst 90 dage; Crucible fortæller dig, når dette skal udskiftes."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das Token bleibt im Schlüsselbund dieses iPhones und wird nur an Tailscale gesendet, um deine Geräteliste zu lesen. Tailscale-Token sind höchstens 90 Tage gültig; Crucible sagt dir, wenn dieses ersetzt werden muss."
+            "value" : "Das Token bleibt im Schlüsselbund dieses Geräts und wird nur an Tailscale gesendet, um deine Geräteliste zu lesen. Tailscale-Token sind höchstens 90 Tage gültig; Crucible sagt dir, wenn dieses ersetzt werden muss."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El token se guarda en el llavero de este iPhone y solo se envía a Tailscale para leer tu lista de dispositivos. Los tokens de Tailscale duran como máximo 90 días; Crucible te avisa cuando hay que sustituir este."
+            "value" : "El token se guarda en el llavero de este dispositivo y solo se envía a Tailscale para leer tu lista de dispositivos. Los tokens de Tailscale duran como máximo 90 días; Crucible te avisa cuando hay que sustituir este."
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tunnus pysyy tämän iPhonen avainnipussa, ja sitä lähetetään vain Tailscalelle laitelistasi lukemiseksi. Tailscale-tunnukset ovat voimassa enintään 90 päivää. Crucible kertoo, kun tämä tunnus pitää vaihtaa."
+            "value" : "Tunnus pysyy tämän laitteen avainnipussa, ja sitä lähetetään vain Tailscalelle laitelistasi lukemiseksi. Tailscale-tunnukset ovat voimassa enintään 90 päivää. Crucible kertoo, kun tämä tunnus pitää vaihtaa."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le jeton reste dans le Trousseau de cet iPhone et n’est envoyé qu’à Tailscale, pour lire votre liste d’appareils. Les jetons Tailscale durent 90 jours au maximum ; Crucible vous indique quand celui-ci doit être remplacé."
+            "value" : "Le jeton reste dans le Trousseau de cet appareil et n’est envoyé qu’à Tailscale, pour lire votre liste d’appareils. Les jetons Tailscale durent 90 jours au maximum ; Crucible vous indique quand celui-ci doit être remplacé."
           }
         },
         "is" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Auðkennið er geymt í lyklakippu þessa iPhone og er aðeins sent til Tailscale til að lesa tækjalistann þinn. Auðkenni Tailscale gilda í mesta lagi í 90 daga; Crucible lætur þig vita þegar þarf að endurnýja þetta."
+            "value" : "Auðkennið er geymt í lyklakippu þessa tækis og er aðeins sent til Tailscale til að lesa tækjalistann þinn. Auðkenni Tailscale gilda í mesta lagi í 90 daga; Crucible lætur þig vita þegar þarf að endurnýja þetta."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il token resta nel Portachiavi di questo iPhone e viene inviato solo a Tailscale, per leggere la lista dei dispositivi. I token di Tailscale durano al massimo 90 giorni; Crucible ti avvisa quando questo va sostituito."
+            "value" : "Il token resta nel Portachiavi di questo dispositivo e viene inviato solo a Tailscale, per leggere la lista dei dispositivi. I token di Tailscale durano al massimo 90 giorni; Crucible ti avvisa quando questo va sostituito."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "トークンはこの iPhone のキーチェーンに保存され、デバイス一覧を読み取るためにのみ Tailscale に送信されます。Tailscale のトークンの有効期間は最長 90 日です。このトークンの交換が必要になると、Crucible がお知らせします。"
+            "value" : "トークンはこのデバイスのキーチェーンに保存され、デバイス一覧を読み取るためにのみ Tailscale に送信されます。Tailscale のトークンの有効期間は最長 90 日です。このトークンの交換が必要になると、Crucible がお知らせします。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "토큰은 이 iPhone의 키체인에 보관되며, 기기 목록을 읽기 위해 Tailscale에만 전송돼요. Tailscale 토큰은 최대 90일 동안 유효해요. 토큰을 바꿔야 할 때 Crucible이 알려 드려요."
+            "value" : "토큰은 이 기기의 키체인에 보관되며, 기기 목록을 읽기 위해 Tailscale에만 전송돼요. Tailscale 토큰은 최대 90일 동안 유효해요. 토큰을 바꿔야 할 때 Crucible이 알려 드려요."
           }
         },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tokenet lagres i denne iPhone-ens nøkkelring og sendes bare til Tailscale for å lese enhetslisten din. Tailscale-tokener gjelder i høyst 90 dager; Crucible sier fra når dette må erstattes."
+            "value" : "Tokenet lagres i denne enhetens nøkkelring og sendes bare til Tailscale for å lese enhetslisten din. Tailscale-tokener gjelder i høyst 90 dager; Crucible sier fra når dette må erstattes."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Token pozostaje w Pęku kluczy tego iPhone'a i jest wysyłany wyłącznie do Tailscale, aby odczytać listę urządzeń. Tokeny Tailscale ważne są najwyżej 90 dni; Crucible powiadomi Cię, gdy trzeba będzie go wymienić."
+            "value" : "Token pozostaje w Pęku kluczy tego urządzenia i jest wysyłany wyłącznie do Tailscale, aby odczytać listę urządzeń. Tokeny Tailscale ważne są najwyżej 90 dni; Crucible powiadomi Cię, gdy trzeba będzie go wymienić."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O token fica no Keychain deste iPhone e só é enviado ao Tailscale, para ler sua lista de dispositivos. Os tokens do Tailscale duram no máximo 90 dias; o Crucible avisa quando este precisar ser substituído."
+            "value" : "O token fica no Keychain deste dispositivo e só é enviado ao Tailscale, para ler sua lista de dispositivos. Os tokens do Tailscale duram no máximo 90 dias; o Crucible avisa quando este precisar ser substituído."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Token sparas i nyckelknippan på den här iPhonen och skickas bara till Tailscale för att läsa din enhetslista. Tailscale-token gäller högst 90 dagar. Crucible säger till när den här behöver bytas ut."
+            "value" : "Token sparas i nyckelknippan på den här enheten och skickas bara till Tailscale för att läsa din enhetslista. Tailscale-token gäller högst 90 dagar. Crucible säger till när den här behöver bytas ut."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "令牌仅保存在此 iPhone 的钥匙串中，并且只会发送给 Tailscale 以读取你的设备列表。Tailscale 令牌最长有效 90 天；Crucible 会在此令牌需要更换时通知你。"
+            "value" : "令牌仅保存在此设备的钥匙串中，并且只会发送给 Tailscale 以读取你的设备列表。Tailscale 令牌最长有效 90 天；Crucible 会在此令牌需要更换时通知你。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "權杖會保存在此 iPhone 的鑰匙圈中，且只會傳送給 Tailscale，用來讀取您的裝置清單。Tailscale 權杖最多有效 90 天；權杖需要更換時，Crucible 會通知您。"
+            "value" : "權杖會保存在此裝置的鑰匙圈中，且只會傳送給 Tailscale，用來讀取您的裝置清單。Tailscale 權杖最多有效 90 天；權杖需要更換時，Crucible 會通知您。"
           }
         }
       }
@@ -277685,96 +277779,96 @@
         }
       }
     },
-    "You're offline and nothing is saved on this iPhone yet." : {
+    "You're offline and nothing is saved on this device yet." : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Du er offline, og der er endnu intet gemt på denne iPhone."
+            "value" : "Du er offline, og der er endnu intet gemt på denne enhed."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Du bist offline, und auf diesem iPhone ist noch nichts gespeichert."
+            "value" : "Du bist offline, und auf diesem Gerät ist noch nichts gespeichert."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No tienes conexión y todavía no hay nada guardado en este iPhone."
+            "value" : "No tienes conexión y todavía no hay nada guardado en este dispositivo."
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Olet offline-tilassa, eikä tältä iPhonelta ole vielä mitään tallennettuna."
+            "value" : "Olet offline-tilassa, eikä tällä laitteella ole vielä mitään tallennettuna."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vous êtes hors connexion et rien n’est encore enregistré sur cet iPhone."
+            "value" : "Vous êtes hors connexion et rien n’est encore enregistré sur cet appareil."
           }
         },
         "is" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Þú ert án nettengingar og ekkert er vistað í þessum iPhone ennþá."
+            "value" : "Þú ert án nettengingar og ekkert er vistað í þessu tæki ennþá."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sei offline e su questo iPhone non c'è ancora nulla di salvato."
+            "value" : "Sei offline e su questo dispositivo non c'è ancora nulla di salvato."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "オフラインで、この iPhone にはまだ何も保存されていません。"
+            "value" : "オフラインで、このデバイスにはまだ何も保存されていません。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "오프라인 상태이고 이 iPhone에 저장된 항목이 아직 없어요."
+            "value" : "오프라인 상태이고 이 기기에 저장된 항목이 아직 없어요."
           }
         },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Du er frakoblet, og ingenting er lagret på denne iPhonen ennå."
+            "value" : "Du er frakoblet, og ingenting er lagret på denne enheten ennå."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jesteś offline, a na tym iPhonie nic jeszcze nie zapisano."
+            "value" : "Jesteś offline, a na tym urządzeniu nic jeszcze nie zapisano."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Você está offline e ainda não há nada salvo neste iPhone."
+            "value" : "Você está offline e ainda não há nada salvo neste dispositivo."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Du är offline och inget är sparat på iPhone ännu."
+            "value" : "Du är offline och inget är sparat på den här enheten ännu."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你处于离线状态，此 iPhone 上尚未保存任何内容。"
+            "value" : "你处于离线状态，此设备上尚未保存任何内容。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "您目前離線，且此 iPhone 上尚未儲存任何內容。"
+            "value" : "您目前離線，且此裝置上尚未儲存任何內容。"
           }
         }
       }

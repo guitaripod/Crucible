@@ -65,7 +65,7 @@ final class TailnetAccessSheetViewController: UIViewController {
         keysButton.addAction(UIAction { _ in UIApplication.shared.open(Self.keysPage) }, for: .touchUpInside)
 
         let note = label(
-            String(localized: "The token stays in this iPhone's Keychain and is only sent to Tailscale, to read your device list. Tailscale tokens last at most 90 days; Crucible tells you when this one needs replacing."),
+            String(localized: "The token stays in this device's Keychain and is only sent to Tailscale, to read your device list. Tailscale tokens last at most 90 days; Crucible tells you when this one needs replacing."),
             font: Theme.Font.caption1Regular,
             color: Theme.Color.labelTertiary
         )

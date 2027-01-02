@@ -23,7 +23,7 @@ package enum ProPersonalDetails {
         var details: [ProFeature: String] = [:]
         if facts.downloadedTitles >= downloadedTitles {
             details[.unlimitedDownloads] = String(
-                localized: "\(facts.downloadedTitles) titles are on this iPhone. Download whole seasons, queue as many as you like and keep the next episodes ready.",
+                localized: "\(facts.downloadedTitles) titles are on this device. Download whole seasons, queue as many as you like and keep the next episodes ready.",
                 comment: "Pro feature summary for Unlimited downloads, starting with how many titles the viewer has downloaded"
             )
         }

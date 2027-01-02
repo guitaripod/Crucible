@@ -135,7 +135,7 @@ final class OfflineHomeViewController: UICollectionViewController {
         var config = UIContentUnavailableConfiguration.empty()
         config.image = UIImage(systemName: "wifi.slash")
         config.text = String(localized: "No Downloads")
-        config.secondaryText = String(localized: "You're offline and nothing is saved on this iPhone yet.")
+        config.secondaryText = String(localized: "You're offline and nothing is saved on this device yet.")
         config.button = ThemeButton.primaryConfiguration(title: String(localized: "Retry"))
         config.buttonProperties.primaryAction = UIAction { [weak self] _ in self?.retry() }
         contentUnavailableConfiguration = config
@@ -409,7 +409,7 @@ final class OfflineBannerContentView: UIView, UIContentView {
         titleLabel.textColor = Theme.Color.label
 
         let detailLabel = UILabel()
-        detailLabel.text = String(localized: "Showing what's on this iPhone")
+        detailLabel.text = String(localized: "Showing what's on this device")
         detailLabel.font = Theme.Font.footnote
         detailLabel.adjustsFontForContentSizeCategory = true
         detailLabel.textColor = Theme.Color.labelSecondary
@@ -419,7 +419,7 @@ final class OfflineBannerContentView: UIView, UIContentView {
         textStack.axis = .vertical
         textStack.spacing = 1
         textStack.isAccessibilityElement = true
-        textStack.accessibilityLabel = String(localized: "Offline. Showing what's on this iPhone")
+        textStack.accessibilityLabel = String(localized: "Offline. Showing what's on this device")
 
         var retryConfig = UIButton.Configuration.filled()
         retryConfig.title = String(localized: "Retry")

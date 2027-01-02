@@ -157,7 +157,9 @@ package enum PreferenceSetting: CaseIterable, Sendable {
         case .cornerPlayback: return CornerPlayback.explanation
         case .originalFiles: return ProFeature.originalFiles.summary
         case .instantStart: return String(localized: "Gets a title ready while you look at it, so it plays the moment you press Play. Nothing is loaded ahead on mobile data or in Low Power Mode.")
-        case .stillWatching: return String(localized: "Asks before the next episode once this many have played in a row without the remote.")
+        case .stillWatching:
+            guard AppPlatform.isTV else { return String(localized: "Asks if you are still there once this many episodes have played in a row by themselves.") }
+            return String(localized: "Asks before the next episode once this many have played in a row without the remote.")
         case .postPlaySuggestions: return String(localized: "When a movie or the last episode of a show ends, titles like it wait on the screen instead of the player closing.")
         case .mergeDuplicateTitles: return String(localized: "Shows a title once when your server lists it twice, such as the same video in two formats or folders, and plays the best copy.", comment: "Footer of the Merge Duplicates setting")
         case .montagePreviews: return MontageCopy.explanation
@@ -173,7 +175,9 @@ package enum PreferenceSetting: CaseIterable, Sendable {
             return String(localized: "Sends Dolby TrueHD and Atmos, DTS-HD and Dolby Digital to your receiver or TV untouched. Automatic sends what your sound output is set to accept.")
         case .matchContent:
             return String(localized: "While the player fills the screen, the screen switches to a refresh rate that suits the title and to HDR for an HDR title, then back when you stop. On KDE Plasma.")
-        case .skipBack, .skipForward: return String(localized: "How far one skip goes: a click on the left or right of the Siri Remote's clickpad, or the skip buttons on the Lock Screen, in Control Center and on headphones.")
+        case .skipBack, .skipForward:
+            guard AppPlatform.isTV else { return String(localized: "How far the skip buttons on the Lock Screen, in Control Center and on headphones go.") }
+            return String(localized: "How far one skip goes: a click on the left or right of the Siri Remote's clickpad, or the skip buttons on the Lock Screen, in Control Center and on headphones.")
         case .holdLeft, .holdRight: return String(localized: "What holding the left or right of the clickpad does: the system's rewind and fast forward, a jump, or Start Over and Next Episode.")
         case .downloadQuality: return String(localized: "The quality new downloads start at. You can still pick another one for each download.")
         case .downloadOverCellular: return String(localized: "Off keeps downloads waiting until you are on Wi-Fi.")
