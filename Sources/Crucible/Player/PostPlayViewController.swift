@@ -10,6 +10,8 @@ import MidgarCore
 @MainActor
 final class PostPlayViewController: UIViewController, UICollectionViewDelegate {
     private static let posterWidth: CGFloat = 120
+    /// The narrowest screen on which the heading still reads well beside the buttons.
+    private static let widthForOneLine: CGFloat = 560
 
     private let heading: String
     private let items: [PlexMetadata]
@@ -17,6 +19,7 @@ final class PostPlayViewController: UIViewController, UICollectionViewDelegate {
     private let onShare: (() -> Void)?
     private let onRate: (() -> Void)?
     private let onClose: () -> Void
+    private let header = UIStackView()
     private var dataSource: UICollectionViewDiffableDataSource<Int, PlexMetadata>?
     private var hasAnswered = false
 
@@ -57,9 +60,11 @@ final class PostPlayViewController: UIViewController, UICollectionViewDelegate {
 
         let close = makeCloseButton()
         let actions = [makeRateButton(), makeShareButton()].compactMap { $0 }
-        let header = UIStackView(arrangedSubviews: [title] + actions + [close])
-        header.axis = .horizontal
-        header.alignment = .center
+        let buttons = UIStackView(arrangedSubviews: actions + [close])
+        buttons.alignment = .center
+        buttons.spacing = Theme.Space.m
+        header.addArrangedSubview(title)
+        header.addArrangedSubview(buttons)
         header.spacing = Theme.Space.m
         header.isLayoutMarginsRelativeArrangement = true
         header.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 0, leading: Theme.Space.l, bottom: 0, trailing: Theme.Space.l)
@@ -79,13 +84,26 @@ final class PostPlayViewController: UIViewController, UICollectionViewDelegate {
             backdrop.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             backdrop.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             backdrop.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            stack.leadingAnchor.constraint(equalTo: guide.leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: guide.trailingAnchor),
+            stack.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             stack.topAnchor.constraint(greaterThanOrEqualTo: guide.topAnchor, constant: Theme.Space.m),
             stack.bottomAnchor.constraint(lessThanOrEqualTo: guide.bottomAnchor, constant: -Theme.Space.m),
             centered,
         ])
         view.accessibilityElements = [title, rail] + actions + [close]
+    }
+
+    override func viewWillLayoutSubviews() {
+        super.viewWillLayoutSubviews()
+        arrangeHeader()
+    }
+
+    /// The heading beside the buttons where both have room, and over them on a narrow screen or at a large text size, where
+    /// the title it names would be cut off.
+    private func arrangeHeader() {
+        let sharesLine = view.bounds.width >= Self.widthForOneLine && !traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        header.axis = sharesLine ? .horizontal : .vertical
+        header.alignment = sharesLine ? .center : .leading
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -180,7 +198,7 @@ final class PostPlayViewController: UIViewController, UICollectionViewDelegate {
         rail.backgroundColor = .clear
         rail.showsHorizontalScrollIndicator = false
         rail.alwaysBounceVertical = false
-        rail.contentInsetAdjustmentBehavior = .never // duo-audit:ignore the rail's stack is pinned to the safe area guide
+        rail.contentInsetAdjustmentBehavior = .scrollableAxes
         rail.accessibilityIdentifier = "postPlay.rail"
         rail.heightAnchor.constraint(equalToConstant: height).isActive = true
         rail.delegate = self
