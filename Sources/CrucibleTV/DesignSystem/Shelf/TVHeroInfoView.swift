@@ -187,11 +187,21 @@ final class TVHeroInfoView: UIView {
         setNeedsLayout()
     }
 
-    /// The facts, then the scores under their sources' marks, on one middle-dot line.
+    /// The facts, then the scores under their sources' marks, on one middle-dot line. Scores the column has no room for are left out
+    /// from the last, so the line does not end in a dot and an ellipsis.
     private static func metaLine(_ info: TVHeroInfo, font: UIFont, traits: UITraitCollection) -> NSAttributedString {
         let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: Theme.Color.labelSecondary]
-        let segments = info.metaParts.filter { !$0.isEmpty }.map { NSAttributedString(string: $0, attributes: attributes) }
-            + RatingLine.segments(info.ratings, font: font, color: Theme.Color.labelSecondary, traits: traits)
+        let facts = info.metaParts.filter { !$0.isEmpty }.map { NSAttributedString(string: $0, attributes: attributes) }
+        var scores = RatingLine.segments(info.ratings, font: font, color: Theme.Color.labelSecondary, traits: traits)
+        var line = dotted(facts + scores, attributes: attributes)
+        while !scores.isEmpty, line.size().width > TVMetrics.Hero.textColumnWidth {
+            scores.removeLast()
+            line = dotted(facts + scores, attributes: attributes)
+        }
+        return line
+    }
+
+    private static func dotted(_ segments: [NSAttributedString], attributes: [NSAttributedString.Key: Any]) -> NSAttributedString {
         let line = NSMutableAttributedString()
         for (index, segment) in segments.enumerated() {
             if index > 0 { line.append(NSAttributedString(string: "  ·  ", attributes: attributes)) }
