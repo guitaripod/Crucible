@@ -240,18 +240,40 @@ struct ServerListTests {
         let list = model(answering: ["den"])
         #expect(list.rows.map(\.name) == ["Den", "Attic"])
         #expect(list.rows.map(\.tone) == [.neutral, .neutral])
-        await withCheckedContinuation { done in
-            var heard = 0
-            list.onChange = {
-                heard += 1
-                if heard == 2 { done.resume() }
-            }
-            list.start()
-        }
+        await started(list) { list.rows.allSatisfy { $0.tone != .neutral } }
         #expect(list.rows.map(\.tone) == [.ok, .failure])
         #expect(list.rows.map(\.canLeave) == [false, true])
         #expect(list.rows[1].detail.hasPrefix("Jellyfin"))
     }
+
+    /// Starts the list and waits until `isThere` holds after one of its changes.
+    private func started(_ list: ServerListModel, until isThere: @escaping @MainActor () -> Bool) async {
+        await withCheckedContinuation { done in
+            list.onChange = {
+                guard isThere() else { return }
+                list.onChange = nil
+                done.resume()
+            }
+            list.start()
+        }
+    }
+
+    #if DEBUG
+    @Test func aListOnScreenHearsThatTheServerTurnedOutToBeTheViewers() async {
+        let mine = "door-\(UUID().uuidString)"
+        let list = model(answering: ["den"])
+        await started(list) { list.rows.allSatisfy { $0.tone != .neutral } }
+        await withCheckedContinuation { done in
+            list.onChange = {
+                guard ServerOwnership.isOwner(machineIdentifier: mine) else { return }
+                list.onChange = nil
+                done.resume()
+            }
+            ServerOwnership.setForTesting(true, machineIdentifier: mine)
+        }
+        list.stop()
+    }
+    #endif
 
     @Test func aGuestIsListedAsOneUntilItIsKept() {
         roster.join(kind: .emby, id: "shed", name: "Shed", addresses: [URL(string: "http://c:8096")!], userID: "u", token: "t", asGuest: true)

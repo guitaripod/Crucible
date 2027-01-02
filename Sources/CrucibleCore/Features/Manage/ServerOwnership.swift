@@ -18,6 +18,9 @@ package enum OwnerTool: CaseIterable, Sendable {
 /// tools stay hidden for everyone else. Remembered per server and refreshed after each launch.
 @MainActor
 package enum ServerOwnership {
+    /// The viewer turned out to run a server, or not to. A page opened before plex.tv had answered draws its rows again.
+    package static let changed = Notification.Name("crucible.serverOwnershipChanged")
+
     private static let storageKey = "serverOwnership.v1"
 
     /// What the viewer may do to `name`, a title, a library or a stream, on the server it is on: what that server can be asked for when
@@ -89,7 +92,10 @@ package enum ServerOwnership {
     }
 
     private static func remember(_ owned: [String: Bool]) {
-        UserDefaults.standard.set(stored().merging(owned) { $1 }, forKey: storageKey)
+        let before = stored()
+        let now = before.merging(owned) { $1 }
+        UserDefaults.standard.set(now, forKey: storageKey)
+        if now != before { NotificationCenter.default.post(name: changed, object: nil) }
     }
 
     #if DEBUG

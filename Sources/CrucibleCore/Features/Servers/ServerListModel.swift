@@ -49,6 +49,7 @@ package final class ServerListModel {
     private var health: [String: Health] = [:]
     private var asking: Task<Void, Never>?
     private var stepping: UUID?
+    nonisolated(unsafe) private var owning: (any NSObjectProtocol)?
 
     package init(environment: Environment = Environment()) {
         self.environment = environment
@@ -56,6 +57,7 @@ package final class ServerListModel {
 
     deinit {
         asking?.cancel()
+        owning.map { NotificationCenter.default.removeObserver($0) }
         Task { @MainActor [environment, stepping] in stepping.map(environment.inStep().stopObserving) }
     }
 
@@ -90,9 +92,14 @@ package final class ServerListModel {
         return Row(id: member.id, name: member.name, detail: [member.kind.name, member.isGuest ? ServerListCopy.guest : status].joined(separator: " · "), tone: tone, canLeave: canLeave, isGuest: member.isGuest)
     }
 
-    /// Asks every server whether it is there.
+    /// Asks every server whether it is there, and follows who runs them: only its owner can invite somebody to a Plex server.
     package func start() {
         asking?.cancel()
+        if owning == nil {
+            owning = NotificationCenter.default.addObserver(forName: ServerOwnership.changed, object: nil, queue: nil) { [weak self] _ in
+                Task { @MainActor in self?.onChange?() }
+            }
+        }
         if stepping == nil { stepping = environment.inStep().observe { [weak self] in self?.onChange?() } }
         let find = environment.find
         let members = [environment.first()?.asMember].compactMap(\.self) + environment.roster.members
@@ -113,6 +120,8 @@ package final class ServerListModel {
         asking?.cancel()
         stepping.map(environment.inStep().stopObserving)
         stepping = nil
+        owning.map { NotificationCenter.default.removeObserver($0) }
+        owning = nil
     }
 
     /// A server that is here only for a move stands in Home with the others from now on.

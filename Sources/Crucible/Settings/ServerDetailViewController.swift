@@ -48,7 +48,7 @@ final class ServerDetailViewController: UIViewController {
         model.onChange = { [weak self] in self?.modelChanged() }
         model.onFinish = { [weak self] in self?.finishProbing() }
 
-        servers.onChange = { [weak self] in self?.reconfigureLive() }
+        servers.onChange = { [weak self] in self?.serversChanged() }
         servers.onRoster = { [weak self] in self?.reconfigureRoot() }
 
         configureCollectionView()
@@ -299,6 +299,12 @@ final class ServerDetailViewController: UIViewController {
         if dataSource.snapshot().itemIdentifiers(inSection: .connections) != model.routes.map({ .route($0) }) {
             applySnapshot()
         }
+        reconfigureLive()
+    }
+
+    /// A server answered, or the viewer turned out to run one and can invite somebody to it.
+    private func serversChanged() {
+        applySnapshot()
         reconfigureLive()
     }
 
