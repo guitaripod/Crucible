@@ -54,11 +54,9 @@ extension TVPlayerCoordinator {
         MidgarLog.info("Offered over the picture ratingKey=\(request.ratingKey): \(actions.map(\.title))", category: .playback)
     }
 
-    /// The system's button is never wider than about fourteen letters beside a symbol, and scrolls what does not fit, so a longer
-    /// title goes without.
+    /// Words alone: the system sets a symbol hard against them, and its button is too narrow for both in most languages.
     private func contextualAction(for offer: TVPlayerOffer) -> UIAction {
-        let symbol = offer.title.count > 14 ? nil : UIImage(systemName: offer.symbol)
-        return UIAction(title: offer.title, image: symbol) { [weak self] _ in self?.take(offer) }
+        UIAction(title: offer.title) { [weak self] _ in self?.take(offer) }
     }
 
     private func take(_ offer: TVPlayerOffer) {

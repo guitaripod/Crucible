@@ -177,6 +177,12 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
         startSession()
     }
 
+    /// The system writes the offers over the picture in the app's tint until one takes the focus, and the accent on glass over a sunset cannot be
+    /// read.
+    private func keepOffersReadable() {
+        playerVC.view.tintColor = Theme.Color.onArt
+    }
+
     private func configurePlayerController() {
         playerVC.delegate = self
         playerVC.modalPresentationStyle = .fullScreen
@@ -185,6 +191,7 @@ final class TVPlayerCoordinator: NSObject, @preconcurrency AVPlayerViewControlle
         playerVC.infoViewActions = []
         playerVC.allowsPictureInPicturePlayback = true
         playerVC.view.accessibilityIdentifier = "player.view"
+        keepOffersReadable()
         subtitles = DrawnSubtitleView.install(in: playerVC)
         hideSystemSubtitleMenu()
         configureSkipping()
