@@ -166,10 +166,19 @@ final class TVRowContentView: UIView, UIContentView {
         let focusChanged = showsFocus != nil && showsFocus != configuration.isFocused
         showsFocus = configuration.isFocused
         guard focusChanged, window != nil else {
-            render(configuration)
+            settle(configuration)
             return
         }
         TVMotion.dissolve(plate, duration: TVMetrics.Duration.focus) { self.render(configuration) }
+    }
+
+    /// Draws a row that did not change its focus at once and in place: one that scrolls in takes its content inside the scroll's own
+    /// animation, where a value it did not have before would slide out from under the chevron.
+    private func settle(_ configuration: TVRowConfiguration) {
+        UIView.performWithoutAnimation {
+            render(configuration)
+            if bounds.width > 0 { layoutIfNeeded() }
+        }
     }
 
     /// Draws the row the way tvOS draws a list row: bare text on the screen while it rests, a light plate with dark text

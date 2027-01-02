@@ -58,7 +58,7 @@ final class TVSeerrRequestViewController: TVSettingsScaffold {
             let message = isOnServer ? SeerrCopy.notConnectedMessage : WatchlistService.notInLibraryText + "\n\n" + SeerrCopy.notConnectedMessage
             guard screen.presentedViewController == nil else { return }
             let alert = UIAlertController(title: isOnServer ? SeerrCopy.notConnectedTitle : WatchlistService.notInLibraryTitle, message: message, preferredStyle: .alert)
-            alert.addAction(UIAlertAction(title: SeerrCopy.setUp, style: .default) { [weak screen] _ in
+            alert.addAction(UIAlertAction(title: SeerrCopy.setUpShort, style: .default) { [weak screen] _ in
                 guard let screen else { return }
                 TVNavigation.push(TVSeerrSettingsViewController(env: env), from: screen)
             })
@@ -79,7 +79,7 @@ final class TVSeerrRequestViewController: TVSettingsScaffold {
         guard SeerrAccount.shared.isConnected else {
             guard screen.presentedViewController == nil else { return }
             let alert = UIAlertController(title: SeerrCopy.notConnectedTitle, message: SeerrCopy.notConnectedMessage, preferredStyle: .alert)
-            alert.addAction(UIAlertAction(title: SeerrCopy.setUp, style: .default) { [weak screen] _ in
+            alert.addAction(UIAlertAction(title: SeerrCopy.setUpShort, style: .default) { [weak screen] _ in
                 guard let screen else { return }
                 TVNavigation.push(TVSeerrSettingsViewController(env: env), from: screen)
             })

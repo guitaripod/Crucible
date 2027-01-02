@@ -113,6 +113,8 @@ package enum SeerrCopy {
     package static let notConnectedTitle = String(localized: "Not on Your Server", comment: "Title when a title is not on the server and Seerr is not connected")
     package static let notConnectedMessage = String(localized: "Connect Seerr, Overseerr or Jellyseerr in Settings › Integrations and you can request it right here; Crucible tells you when it's ready to play.", comment: "Message when a title is not on the server and Seerr is not connected")
     package static let setUp = String(localized: "Set Up Requests", comment: "Button that opens the Seerr settings")
+    /// For an alert whose two buttons stand side by side, where the whole name of it is cut.
+    package static let setUpShort = String(localized: "Set Up", comment: "Button that starts setting something up")
     package static let notIdentified = String(localized: "Seerr couldn't identify this title.", comment: "Shown when Crucible finds no TMDB id for a title")
 
     package static let requests = String(localized: "Requests", comment: "Title of the Seerr requests screen and its row")
