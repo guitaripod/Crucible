@@ -106,7 +106,7 @@ final class TVLiveTVViewController: TVScreenViewController {
             betaGuide.bottomAnchor.constraint(equalTo: titleRow.bottomAnchor),
         ])
         super.installViews()
-        for constraint in view.constraints where constraint.firstItem === collectionView && constraint.firstAttribute == .top {
+        for constraint in view.constraints where constraint.firstItem === collectionView && [.top, .leading].contains(constraint.firstAttribute) {
             constraint.isActive = false
         }
         NSLayoutConstraint.activate([
@@ -114,7 +114,9 @@ final class TVLiveTVViewController: TVScreenViewController {
             header.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
             header.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
             collectionView.topAnchor.constraint(equalTo: header.bottomAnchor, constant: Theme.Space.m),
+            collectionView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
         ])
+        collectionView.clipsToBounds = true
         collectionView.contentInsetAdjustmentBehavior = .never
         collectionView.contentInset = UIEdgeInsets(top: 0, left: 0, bottom: TVMetrics.topInset, right: 0)
     }
