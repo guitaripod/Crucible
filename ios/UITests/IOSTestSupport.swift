@@ -102,9 +102,11 @@ enum IOSTest {
         return UIGraphicsImageRenderer(size: turned.size, format: format).image { _ in turned.draw(at: .zero) }
     }
 
+    /// Gives the screen `seconds` to come to rest. The pause ends on another queue, because a test that is `async` holds the main
+    /// one while it waits, and would sit out the whole timeout.
     static func settle(_ seconds: TimeInterval = 1.0) {
         let pause = XCTestExpectation(description: "settle \(seconds)s")
-        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { pause.fulfill() }
+        DispatchQueue.global().asyncAfter(deadline: .now() + seconds) { pause.fulfill() }
         XCTWaiter().wait(for: [pause], timeout: seconds + 5)
     }
 
