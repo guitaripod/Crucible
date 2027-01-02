@@ -149,21 +149,17 @@ final class YouViewController: UICollectionViewController {
         }
     }
 
-    /// The year card lines up with the rows under it: 16 points on a phone, the list's own margins and readable width on a large screen.
+    /// The year card lines up with the rows under it: it takes the list's own margins, and its readable width on a large screen.
     /// Those margins already hold the sidebar's width, so the card takes them from the page's edge and not from the sidebar's.
     private static func yearSection(_ environment: NSCollectionLayoutEnvironment) -> NSCollectionLayoutSection {
         let size = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .estimated(176))
         let item = NSCollectionLayoutItem(layoutSize: size)
         let group = NSCollectionLayoutGroup.vertical(layoutSize: size, subitems: [item])
         let section = NSCollectionLayoutSection(group: group)
-        section.contentInsets = NSDirectionalEdgeInsets(top: 16, leading: 16, bottom: 0, trailing: 16)
-        if Theme.Room(environment) != .compact {
-            let rows = NSCollectionLayoutSection.list(using: .wellRows(), layoutEnvironment: environment).contentInsets
-            section.contentInsets.leading = rows.leading
-            section.contentInsets.trailing = rows.trailing
-            section.contentInsetsReference = .none
-            Theme.centerReadable(section, environment)
-        }
+        let rows = NSCollectionLayoutSection.list(using: .wellRows(), layoutEnvironment: environment).contentInsets
+        section.contentInsets = NSDirectionalEdgeInsets(top: 16, leading: rows.leading, bottom: 0, trailing: rows.trailing)
+        section.contentInsetsReference = .none
+        Theme.centerReadable(section, environment)
         return section
     }
 
