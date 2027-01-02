@@ -11625,19 +11625,19 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld Temporada"
+                  "value" : "%lld temporada"
                 }
               },
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld Temporadas"
+                  "value" : "%lld temporadas"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld Temporadas"
+                  "value" : "%lld temporadas"
                 }
               }
             }
