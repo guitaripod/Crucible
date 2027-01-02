@@ -140,10 +140,10 @@ class TVScreenViewController: UIViewController, UICollectionViewDelegate {
         if hadFocus { requestFocusUpdate() }
     }
 
-    /// Shows the collection again. If focus was on the state view's button or anchor, it moves to the
-    /// collection's preferred item.
+    /// Shows the collection again. If focus was on the state view's button or anchor, or a reload took the item it was on, it
+    /// moves to the collection's preferred item.
     final func showContent() {
-        let hadFocus = ownsFocus
+        let hadFocus = ownsFocus || hasLostFocus
         swapContent(animated: isShowingState) {
             self.stateView.isHidden = true
             self.collectionView.isHidden = false
@@ -233,6 +233,7 @@ class TVScreenViewController: UIViewController, UICollectionViewDelegate {
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         settleLanding()
+        if hasLostFocus { requestFocusUpdate() }
     }
 
     override var preferredFocusEnvironments: [UIFocusEnvironment] {
@@ -258,6 +259,14 @@ class TVScreenViewController: UIViewController, UICollectionViewDelegate {
     private var ownsFocus: Bool {
         guard let focused = UIFocusSystem.focusSystem(for: view)?.focusedItem as? UIView else { return false }
         return focused.isDescendant(of: view)
+    }
+
+    /// Whether this screen is on display with the focus nowhere at all. A list that reloads while a player closes over it can
+    /// take away the very item the system was about to give the focus back to, and the remote then moves nothing.
+    private var hasLostFocus: Bool {
+        guard view.window != nil, presentedViewController == nil, let system = UIFocusSystem.focusSystem(for: view) else { return false }
+        guard let focused = system.focusedItem else { return true }
+        return (focused as? UIView).map { $0.window == nil } ?? false
     }
 
     private func requestFocusUpdate() {
