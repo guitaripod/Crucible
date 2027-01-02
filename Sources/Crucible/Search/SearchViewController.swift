@@ -68,6 +68,9 @@ final class SearchViewController: CardCollectionViewController, UISearchResultsU
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (vc: SearchViewController, _: UITraitCollection) in
             vc.collectionView.collectionViewLayout.invalidateLayout()
         }
+        registerForTraitChanges([UITraitHorizontalSizeClass.self, UITraitVerticalSizeClass.self]) { (controller: SearchViewController, _: UITraitCollection) in
+            controller.giveSentencesRoom()
+        }
         VerticalBar.observe(self) { (controller: SearchViewController) in controller.updateBarChrome() }
         updateBarChrome()
 
@@ -123,10 +126,11 @@ final class SearchViewController: CardCollectionViewController, UISearchResultsU
         definesPresentationContext = true
     }
 
-    /// On an iPad the field takes a line of its own: in the bar's corner it shows twenty letters, and a remembered scene is a sentence.
+    /// On an iPad and on an unfolded iPhone Duo the field takes a line of its own: in the bar's corner it shows twenty letters, and a
+    /// remembered scene is a sentence.
     private func giveSentencesRoom() {
-        guard UIDevice.current.userInterfaceIdiom == .pad else { return }
-        navigationItem.preferredSearchBarPlacement = .stacked
+        let isRoomy = traitCollection.horizontalSizeClass == .regular && traitCollection.verticalSizeClass == .regular
+        navigationItem.preferredSearchBarPlacement = isRoomy || UIDevice.current.userInterfaceIdiom == .pad ? .stacked : .automatic
     }
 
     private func createLayout() -> UICollectionViewCompositionalLayout {
