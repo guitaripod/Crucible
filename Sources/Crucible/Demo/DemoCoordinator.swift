@@ -30,7 +30,8 @@ final class DemoCoordinator {
         trackKeyboard()
     }
 
-    /// The finale waits while the keyboard is up, so it never lands on a search the user is still typing.
+    /// The finale waits while the keyboard is up, or a field has the cursor of a keyboard that is always there, so it never lands on a
+    /// search the user is still typing.
     private func trackKeyboard() {
         guard keyboardObservers.isEmpty else { return }
         let center = NotificationCenter.default
@@ -162,7 +163,7 @@ final class DemoCoordinator {
             appIsActive: UIApplication.shared.applicationState == .active,
             hasModal: tabBar.presentedViewController != nil,
             inTransition: tabBar.transitionCoordinator != nil || navigation?.transitionCoordinator != nil,
-            keyboardIsUp: keyboardIsUp
+            keyboardIsUp: keyboardIsUp || tabBar.isEditingText
         )
     }
 

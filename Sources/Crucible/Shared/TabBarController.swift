@@ -760,7 +760,7 @@ final class TabBarController: UITabBarController {
 
     /// Whether a text field or text view is taking keys, so Escape belongs to the text system and must not close what is
     /// behind it.
-    private var isEditingText: Bool {
+    var isEditingText: Bool {
         guard let window = view.window else { return false }
         return Self.containsTextResponder(in: window)
     }
