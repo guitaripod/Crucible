@@ -66,13 +66,19 @@ extension HomeViewController {
     func stageScrolled() {
         let scrolled = collectionView.contentOffset.y + collectionView.adjustedContentInset.top
         stageBackdrop.scroll(to: scrolled)
-        let foot = stageGeometry.height - collectionView.adjustedContentInset.top
-        let shown = feed.stage.pages.isEmpty ? 1 : min(max((scrolled - foot * 0.55) / 60, 0), 1)
+        let shown = feed.stage.pages.isEmpty ? 1 : min(max((scrolled - pictureLeavesTitle) / 44, 0), 1)
         guard homeTitle.alpha != shown else { return }
         homeTitle.alpha = shown
         setNeedsStatusBarAppearanceUpdate()
         homeTitle.accessibilityElementsHidden = shown < 0.5
         navigationItem.showsBarMaterial(shown > 0.5)
+    }
+
+    /// How far the rows scroll before nothing of the picture stands behind Home's name: on a dark page it has faded well
+    /// before its foot arrives, on a light one it has an edge that goes up with the rows.
+    private var pictureLeavesTitle: CGFloat {
+        let foot = stageGeometry.height - collectionView.adjustedContentInset.top
+        return traitCollection.userInterfaceStyle == .dark ? foot * 0.55 : foot
     }
 
     /// The stage grows with the window, so a resize or a rotation measures it again; a bar that shrinks while the rows scroll
