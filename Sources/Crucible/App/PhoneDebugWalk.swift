@@ -59,7 +59,7 @@ import UIKit
 /// - `picturefirst=on|off` switches Picture First for the player on screen (or the next one), `glide=<points>:<seconds>` slides
 ///   across its picture that far (negative goes back) and lets go, and `tapat=<0 to 1>` taps that far across the picture.
 /// - `seek=<seconds>` goes to that moment of what plays, `subtitle=<n>` shows its nth subtitle (`off` for none), `sound=<n>` plays its
-///   nth sound track and `window` starts Picture in Picture.
+///   nth sound track, `window` starts Picture in Picture and `fill` has the picture fill the screen as a pinch does (`fill=off` fits it).
 /// - `clicks=back|forward*<count>@<seconds apart>` skips that many times with Settings' distances, as Picture First's taps do, and logs
 ///   how long after the last one the picture ran where they lead. `CRUCIBLE_WALK_MUTE=1` keeps the player quiet meanwhile.
 /// - `afterword=open|close` opens and closes the rating and the comments beside the picture of the player on screen.
@@ -269,6 +269,9 @@ enum PhoneDebugWalk {
         case "window":
             guard let player = PlayerCoordinator.current else { return false }
             if step.argument == "off" { player.floatingPicture?.close() } else { player.startPictureInPicture() }
+        case "fill":
+            guard let player = PlayerCoordinator.current else { return false }
+            player.videoGravity = step.argument == "off" ? .resizeAspect : .resizeAspectFill
         case "clicks":
             guard let session = PlayerCoordinator.current?.session else { return false }
             return session.rehearseClicks(step.argument ?? "") { [weak session] in session?.skip($0) }
