@@ -4,8 +4,7 @@
 #
 #   scene-search.sh footage                                record what the episode shows (lighthouse.py) and start a mock server
 #                                                          that plays it, on MOCK_PORT
-#   scene-search.sh take <take.mov> [Class/test]           record one walk, that one unless another test is named (LandingFilmTests has
-#                                                          the site's); NAME and MAC as tv/scripts/tv.sh takes them
+#   scene-search.sh take <take.mov>                        record one walk; NAME and MAC as tv/scripts/tv.sh takes them
 #   scene-search.sh cut <take.mov> <out> <from:to[:speed]>…  those stretches of the take joined, as an animated picture GitHub
 #                                                          plays by itself (<out>.webp) and as a film (<out>.mp4)
 #   scene-search.sh clear                                  stop that mock server and delete what footage and take left on the Mac
@@ -29,7 +28,7 @@ take() {
   sim=$(udid)
   ssh -o BatchMode=yes "$MAC" "rm -f $REMOTE_TAKE; exec xcrun simctl io $sim recordVideo --codec=hevc --force $REMOTE_TAKE" < /dev/null &
   sleep 2
-  "$ROOT/tv/scripts/tv.sh" uitest -only "${2:-SearchTests/testFilmOfASearchInOwnWords}" || true
+  "$ROOT/tv/scripts/tv.sh" uitest -only SearchTests/testFilmOfASearchInOwnWords || true
   ssh -o BatchMode=yes "$MAC" "pkill -INT -f '[r]ecordVideo.*crucible-scene-search'; sleep 3" < /dev/null
   wait || true
   scp -q "$MAC:$REMOTE_TAKE" "$1"
@@ -71,7 +70,7 @@ clear_mac() {
 
 case ${1:-} in
   footage) footage ;;
-  take) take "$2" "${3:-}" ;;
+  take) take "$2" ;;
   cut) shift; film "$@" ;;
   clear) clear_mac ;;
   *) sed -n '2,13p' "$0"; exit 2 ;;
