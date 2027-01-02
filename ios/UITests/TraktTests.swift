@@ -74,27 +74,27 @@ final class TraktTests: XCTestCase {
         app.buttons["All"].firstMatch.tap()
         plex.tap()
         IOSTest.settle(4)
-        let plexShows = tile(app, "Shows")
-        let plexMovies = tile(app, "Movies")
+        let plexShows = figure(app, "Shows")
+        let plexMovies = figure(app, "Movies")
         IOSTest.capture("06-statistics-plex", in: self)
         everything.tap()
-        XCTAssertTrue(IOSTest.wait(for: tileElement(app, "Shows"), "label CONTAINS ', \(plexShows + 1)'", timeout: 30), "Everything does not add the show watched elsewhere")
-        XCTAssertEqual(tile(app, "Shows"), plexShows + 1, "a show partly watched elsewhere is still one show")
-        XCTAssertEqual(tile(app, "Movies"), plexMovies + 2, "Everything adds the two films watched elsewhere")
+        XCTAssertTrue(IOSTest.wait(for: figures(app), "label CONTAINS ', Shows \(plexShows + 1),'", timeout: 30), "Everything does not add the show watched elsewhere")
+        XCTAssertEqual(figure(app, "Shows"), plexShows + 1, "a show partly watched elsewhere is still one show")
+        XCTAssertEqual(figure(app, "Movies"), plexMovies + 2, "Everything adds the two films watched elsewhere")
         IOSTest.settle(1)
         IOSTest.capture("07-statistics-everything", in: self)
     }
 
-    private func tileElement(_ app: XCUIApplication, _ title: String) -> XCUIElement {
-        app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", title + ",")).firstMatch
+    /// The band of figures at the top of Statistics, which VoiceOver reads as one: "Days Active 215, Shows 8, Movies 19".
+    private func figures(_ app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES %@", ".*, Shows [0-9]+, Movies [0-9]+.*")).firstMatch
     }
 
-    /// The number a statistics tile shows, read from its VoiceOver label ("Shows, 23").
-    private func tile(_ app: XCUIApplication, _ title: String) -> Int {
-        let element = tileElement(app, title)
-        XCTAssertTrue(element.waitForExistence(timeout: 20), "Statistics shows no \(title) tile")
-        let parts = element.label.components(separatedBy: ", ")
-        return parts.count > 1 ? Int(parts[1].filter(\.isNumber)) ?? -1 : -1
+    private func figure(_ app: XCUIApplication, _ title: String) -> Int {
+        let band = figures(app)
+        XCTAssertTrue(band.waitForExistence(timeout: 20), "Statistics shows no figures")
+        let part = band.label.components(separatedBy: ", ").first { $0.hasPrefix(title + " ") }
+        return part.flatMap { Int($0.filter(\.isNumber)) } ?? -1
     }
 
     func testConnectingShowsTheAccountAndWhatIsSent() {
