@@ -74,6 +74,7 @@ final class PlayerCoordinator: NSObject {
     var shownSkip: (title: String, target: Double, kind: SkipKind)?
     var shownUpNext: UpNextOffer?
     var controlsReturn: Task<Void, Never>?
+    var controlsTap: UITapGestureRecognizer?
     var skipToast: SkipToastView?
     private var advanceIndicator: AdvanceIndicator?
     var isInPiP = false {
