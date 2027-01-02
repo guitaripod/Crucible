@@ -291,14 +291,15 @@ final class DetailHeroContentView: UIView, UIContentView {
 }
 
 /// Owns the sticky navigation state: a transparent bar over the artwork that gains the title and a
-/// small ember play button once the hero title has scrolled under it.
+/// small ember play button once the hero title has scrolled under it. From iOS 26 the bar draws that button, as large as the ones
+/// beside it: a view of its own came out as a flat pill there. Before, it is a circle that fades in with the scroll.
 @MainActor
 final class DetailNavigationChrome {
     let playItem: UIBarButtonItem
     private let titleLabel = UILabel()
     /// An empty title view suppresses the plain navigation title, which over artwork reads as a ghost until the real one docks.
     private let titleHolder = UIView()
-    private let playButton: UIButton
+    private let playCircle: UIButton?
     private weak var navigationItem: UINavigationItem?
     private var progress: CGFloat = -1
     private var isCollapsed: Bool?
@@ -316,32 +317,19 @@ final class DetailNavigationChrome {
         titleLabel.alpha = 0
         titleLabel.accessibilityTraits = .header
 
-        var config = UIButton.Configuration.filled()
-        config.baseBackgroundColor = Theme.Color.accent
-        config.baseForegroundColor = Theme.Color.onAccent
-        config.cornerStyle = .capsule
-        config.contentInsets = .zero
-        config.image = UIImage(systemName: "play.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .bold))
-        playButton = UIButton(configuration: config)
-        playButton.translatesAutoresizingMaskIntoConstraints = false
-        playButton.isPointerInteractionEnabled = true
-        NSLayoutConstraint.activate([
-            playButton.widthAnchor.constraint(equalToConstant: 32),
-            playButton.heightAnchor.constraint(equalToConstant: 32),
-        ])
-        playButton.accessibilityLabel = String(localized: "Play")
-        playButton.alpha = 0
-        playButton.addAction(UIAction { _ in
+        let play = UIAction { _ in
             Haptics.light()
             onPlay()
-        }, for: .primaryActionTriggered)
-
-        playItem = UIBarButtonItem(customView: playButton)
-        #if os(iOS)
-        if #available(iOS 26.0, *) {
-            playItem.hidesSharedBackground = true
         }
-        #endif
+        if #available(iOS 26.0, *) {
+            playCircle = nil
+            playItem = Self.barButton(play)
+        } else {
+            let circle = Self.circle(play)
+            playCircle = circle
+            playItem = UIBarButtonItem(customView: circle)
+        }
+        playItem.accessibilityLabel = String(localized: "Play")
 
         navigationItem.largeTitleDisplayMode = .never
         titleHolder.isUserInteractionEnabled = false
@@ -350,13 +338,42 @@ final class DetailNavigationChrome {
         update(progress: 0)
     }
 
+    @available(iOS 26.0, *)
+    private static func barButton(_ play: UIAction) -> UIBarButtonItem {
+        let image = UIImage(systemName: "play.fill")?.withTintColor(Theme.Color.onAccent, renderingMode: .alwaysOriginal)
+        let item = UIBarButtonItem(image: image, primaryAction: play)
+        item.style = .prominent
+        item.tintColor = Theme.Color.accent
+        return item
+    }
+
+    private static func circle(_ play: UIAction) -> UIButton {
+        var config = UIButton.Configuration.filled()
+        config.baseBackgroundColor = Theme.Color.accent
+        config.baseForegroundColor = Theme.Color.onAccent
+        config.cornerStyle = .capsule
+        config.contentInsets = .zero
+        config.image = UIImage(systemName: "play.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .bold))
+        let button = UIButton(configuration: config)
+        button.translatesAutoresizingMaskIntoConstraints = false
+        button.isPointerInteractionEnabled = true
+        NSLayoutConstraint.activate([
+            button.widthAnchor.constraint(equalToConstant: 32),
+            button.heightAnchor.constraint(equalToConstant: 32),
+        ])
+        button.accessibilityLabel = String(localized: "Play")
+        button.addAction(play, for: .primaryActionTriggered)
+        return button
+    }
+
     func setTitle(_ title: String) {
         titleLabel.text = title
         titleLabel.sizeToFit()
     }
 
     func setPlay(label: String, available: Bool) {
-        playButton.accessibilityLabel = label
+        playItem.accessibilityLabel = label
+        playCircle?.accessibilityLabel = label
         isPlayAvailable = available
         let current = progress
         progress = -1
@@ -374,20 +391,24 @@ final class DetailNavigationChrome {
             navigationItem?.titleView = titleHolder
         }
         titleLabel.alpha = titleDocked ? 1 : 0
-        playButton.alpha = isPlayAvailable ? clamped : 0
-        giveBackRoom(unless: playButton.alpha > 0)
-        let interactive = clamped > 0.6 && isPlayAvailable
-        playButton.isUserInteractionEnabled = interactive
-        playButton.accessibilityElementsHidden = !interactive
+        showPlay(at: clamped)
         titleLabel.accessibilityElementsHidden = clamped < 0.6
         applyAppearance(collapsed: clamped > 0.6)
     }
 
-    /// Takes the play button out of an iPad's bar until it shows: the tabs share that bar, and room kept for a button nobody sees
-    /// sends the ones beside it to the system's overflow menu.
-    private func giveBackRoom(unless isShowing: Bool) {
-        guard playButton.traitCollection.userInterfaceIdiom == .pad, playItem.isHidden == isShowing else { return }
-        playItem.isHidden = !isShowing
+    /// The button takes room in the bar only while it shows: the tabs of an iPad share that bar, and room kept for a button nobody
+    /// sees sends the ones beside it to the system's overflow menu. Only an iPhone's circle keeps its place while it fades.
+    private func showPlay(at progress: CGFloat) {
+        let works = progress > 0.6 && isPlayAvailable
+        guard let playCircle else { return setPlayHidden(!works) }
+        playCircle.alpha = isPlayAvailable ? progress : 0
+        playCircle.isUserInteractionEnabled = works
+        playCircle.accessibilityElementsHidden = !works
+        if playCircle.traitCollection.userInterfaceIdiom == .pad { setPlayHidden(playCircle.alpha == 0) }
+    }
+
+    private func setPlayHidden(_ isHidden: Bool) {
+        if playItem.isHidden != isHidden { playItem.isHidden = isHidden }
     }
 
     /// Before iOS 26 the bar draws its own material; keep it transparent over the artwork and only
