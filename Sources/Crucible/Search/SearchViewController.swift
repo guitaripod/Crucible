@@ -464,9 +464,11 @@ final class SearchViewController: CardCollectionViewController, UISearchResultsU
 
     /// Types `query` into the search field, as the demo tour does when it shows how search works.
     func run(sample query: String) {
-        loadViewIfNeeded()
-        searchController.searchBar.text = query
-        updateSearchResults(for: searchController)
+        whenShown { [weak self] in
+            guard let self else { return }
+            fillField(with: query)
+            updateSearchResults(for: searchController)
+        }
     }
 
     /// Puts the cursor in the search field, for Command-F.
