@@ -29,7 +29,7 @@ enum TVDiscoverSearchScope: String, CaseIterable, Hashable, Sendable {
 
 /// Trakt search on Apple TV: a poster grid of what Trakt finds, narrowed by the Discover filters, with the trending chart and
 /// the viewer's recent searches before a query is typed.
-final class TVDiscoverSearchViewController: TVScreenViewController, UISearchResultsUpdating {
+final class TVDiscoverSearchViewController: TVSearchScreenViewController, UISearchResultsUpdating {
     private enum Section: Hashable, Sendable {
         case scopes, hint, trending, recents, results
     }
@@ -85,9 +85,6 @@ final class TVDiscoverSearchViewController: TVScreenViewController, UISearchResu
     private lazy var availabilitySlot = makeTaskSlot()
     nonisolated(unsafe) private var requestsObserver: (any NSObjectProtocol)?
 
-    weak var searchController: UISearchController?
-    weak var host: UIViewController?
-
     init(env: TVAppEnvironment) {
         self.env = env
         api = env.api
@@ -101,8 +98,6 @@ final class TVDiscoverSearchViewController: TVScreenViewController, UISearchResu
     deinit {
         if let requestsObserver { NotificationCenter.default.removeObserver(requestsObserver) }
     }
-
-    override var hidesBarsWhileScrolling: Bool { false }
 
     override func viewDidLoad() {
         super.viewDidLoad()

@@ -7,7 +7,7 @@ import UIKit
 /// added) and, once the query is long enough, the scope chips with the grouped results. The shared
 /// `SearchSession` decides what to show; this controller only renders its states on the shared
 /// screen host.
-final class TVSearchResultsViewController: TVScreenViewController, UISearchResultsUpdating {
+final class TVSearchResultsViewController: TVSearchScreenViewController, UISearchResultsUpdating {
     private typealias DataSource = UICollectionViewDiffableDataSource<TVSearchSection, TVSearchItem>
     private typealias Snapshot = NSDiffableDataSourceSnapshot<TVSearchSection, TVSearchItem>
 
@@ -32,17 +32,12 @@ final class TVSearchResultsViewController: TVScreenViewController, UISearchResul
     private lazy var tourSlot = makeTaskSlot()
     private var isTourSearchPending = false
 
-    weak var searchController: UISearchController?
-    weak var host: UIViewController?
-
     init(env: TVAppEnvironment) {
         self.env = env
         session = SearchSession(loader: SearchLoader(api: env.api))
         super.init(layout: UICollectionViewLayout())
         collectionView.collectionViewLayout = makeLayout()
     }
-
-    override var hidesBarsWhileScrolling: Bool { false }
 
     override func viewDidLoad() {
         super.viewDidLoad()
