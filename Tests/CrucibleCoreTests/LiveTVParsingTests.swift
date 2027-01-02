@@ -69,6 +69,19 @@ struct LiveTVParsingTests {
         #expect(PlaylistChannelSource.channels(of: playlist, in: try M3UPlaylist.parse(Self.playlist)).map(\.id) == channels.map(\.id))
     }
 
+    @Test func aPlaylistAddedAgainStaysOneAndKeepsItsName() throws {
+        let address = try #require(URL(string: "https://provider.example/list.m3u"))
+        let guide = try #require(URL(string: "https://provider.example/guide.xml"))
+        let first = LivePlaylist(id: "P", name: "Evenings", address: address, userAgent: "TV")
+        let again = LivePlaylist(name: LivePlaylist.suggestedName(for: address), address: address, guideAddresses: [guide])
+        let kept = LivePlaylistStore.keeping(again, in: [first])
+        #expect(kept == [LivePlaylist(id: "P", name: "Evenings", address: address, guideAddresses: [guide], userAgent: "TV", addedAt: first.addedAt)])
+        let renamed = LivePlaylist(id: "P", name: "Nights", address: address)
+        #expect(LivePlaylistStore.keeping(renamed, in: kept) == [renamed])
+        let other = LivePlaylist(name: "Other", address: guide)
+        #expect(LivePlaylistStore.keeping(other, in: kept).map(\.name) == ["Evenings", "Other"])
+    }
+
     @Test func namesMatchAcrossCountryPrefixesAndQualityMarks() {
         #expect(PlaylistChannelSource.normalize("01 US: ESPN") == "espn")
         #expect(PlaylistChannelSource.normalize("UK: SKY SPORTS F1 FHD") == "sky sports f1")

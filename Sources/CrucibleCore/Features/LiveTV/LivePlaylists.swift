@@ -67,6 +67,15 @@ package struct LivePlaylist: Codable, Sendable, Hashable, Identifiable {
 
     package var sourceID: LiveSourceID { LiveSourceID(kind: .playlist, key: id) }
 
+    /// This playlist with what `other` says about the same address. What `other` leaves out stays, and so does a name the viewer gave it.
+    fileprivate func addedAgain(as other: LivePlaylist) -> LivePlaylist {
+        var playlist = self
+        if other.name != Self.suggestedName(for: address) { playlist.name = other.name }
+        if !other.guideAddresses.isEmpty { playlist.guideAddresses = other.guideAddresses }
+        playlist.userAgent = other.userAgent ?? userAgent
+        return playlist
+    }
+
     /// A name for a playlist the viewer did not name: the host it comes from, without `www.`.
     package static func suggestedName(for address: URL) -> String {
         let host = address.host ?? address.absoluteString
@@ -93,13 +102,21 @@ package enum LivePlaylistStore {
     }
 
     package static func save(_ playlist: LivePlaylist) {
-        var playlists = all()
-        if let index = playlists.firstIndex(where: { $0.id == playlist.id }) {
-            playlists[index] = playlist
+        write(keeping(playlist, in: all()))
+    }
+
+    /// `playlists` with `playlist` in it once. An address added again, typed twice or from a link opened twice, changes the playlist that is
+    /// there instead of listing every channel a second time.
+    static func keeping(_ playlist: LivePlaylist, in playlists: [LivePlaylist]) -> [LivePlaylist] {
+        var kept = playlists
+        if let index = kept.firstIndex(where: { $0.id == playlist.id }) {
+            kept[index] = playlist
+        } else if let index = kept.firstIndex(where: { $0.address == playlist.address }) {
+            kept[index] = kept[index].addedAgain(as: playlist)
         } else {
-            playlists.append(playlist)
+            kept.append(playlist)
         }
-        write(playlists)
+        return kept
     }
 
     package static func remove(id: String) {
