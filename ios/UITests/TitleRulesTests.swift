@@ -54,7 +54,7 @@ final class TitleRulesTests: XCTestCase {
     private func choose(_ path: [String], in app: XCUIApplication, capture: String? = nil) {
         let more = IOSTest.element(app, "player.more")
         for _ in 0..<4 where !more.isHittable {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)).tap()
+            app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)).tap()
             _ = IOSTest.wait(for: more, "hittable == true", timeout: 3)
         }
         XCTAssertTrue(more.isHittable, "the player's menu button never showed")
@@ -129,12 +129,12 @@ final class TitleRulesTests: XCTestCase {
     private func assertButtonsStandClear(of skip: XCUIElement, _ name: String, in app: XCUIApplication) {
         let more = IOSTest.element(app, "player.more")
         for _ in 0..<4 where !more.isHittable {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+            app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
             _ = IOSTest.wait(for: more, "hittable == true", timeout: 3)
         }
         IOSTest.capture(name, in: self)
         let own = [skip, more, IOSTest.element(app, "player.clip")].map { (label: $0.label, frame: $0.frame) }
-        let names = ["AVPlaybackSpeedControl", "Mute/Unmute", "Play/Pause", "Skip Forward", "Skip Backward", "AirPlay", "Close Button"]
+        let names = ["AVPlaybackSpeedControl", "Overflow Menu", "Mute/Unmute", "Play/Pause", "Skip Forward", "Skip Backward", "AirPlay", "Close Button"]
         let system = names.map { app.buttons[$0].firstMatch }.filter(\.exists).map { button in
             let frame = button.frame
             return (label: button.label, frame: frame.insetBy(dx: min(0, (frame.width - 44) / 2), dy: min(0, (frame.height - 44) / 2)))
@@ -154,7 +154,7 @@ final class TitleRulesTests: XCTestCase {
     private func setPlaying(_ playing: Bool, in app: XCUIApplication) {
         let button = app.buttons["Play/Pause"].firstMatch
         for _ in 0..<3 where !button.isHittable {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)).tap()
+            app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)).tap()
             _ = IOSTest.wait(for: button, "hittable == true", timeout: 2)
         }
         XCTAssertTrue(button.isHittable, "the player shows no play or pause button")
@@ -167,7 +167,7 @@ final class TitleRulesTests: XCTestCase {
     private func closePlayer(_ app: XCUIApplication) {
         let close = app.buttons.matching(NSPredicate(format: "label IN {'Close', 'Done', 'Dismiss'}")).firstMatch
         for _ in 0..<4 where !close.isHittable {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)).tap()
+            app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)).tap()
             _ = IOSTest.wait(for: close, "hittable == true", timeout: 3)
         }
         XCTAssertTrue(close.isHittable, "the player shows no close button")
@@ -302,7 +302,11 @@ final class TitleRulesTests: XCTestCase {
             scrollContent(app)
         }
         XCTAssertTrue(autoplay.waitForExistence(timeout: 5), "a show's page has no Autoplay Next Episode")
-        XCTAssertTrue(IOSTest.element(app, "titleRules.countdown").exists, "a show's page has no Up Next countdown")
+        let countdown = IOSTest.element(app, "titleRules.countdown")
+        for _ in 0..<3 where !countdown.exists {
+            scrollContent(app)
+        }
+        XCTAssertTrue(countdown.exists, "a show's page has no Up Next countdown")
         IOSTest.capture("07-show-up-next", in: self)
 
         IPadDemo.backButton(app).tap()

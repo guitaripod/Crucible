@@ -57,7 +57,7 @@ enum IOSTest {
             collapsed.tap()
             if button.waitForExistence(timeout: 5) { return button }
         }
-        if UIDevice.current.userInterfaceIdiom == .pad, let row = sidebarRow(app, name) { return row }
+        if let row = sidebarRow(app, name) { return row }
         let anywhere = app.buttons.matching(identifier: name).firstMatch
         turnPages(app, toward: anywhere)
         return anywhere
@@ -70,7 +70,7 @@ enum IOSTest {
         settle(1)
     }
 
-    /// The tab's row in an iPad's sidebar while that is open, where You goes by the name of its page.
+    /// The tab's row in the sidebar of an iPad or an open iPhone Duo while that is open, where You goes by the name of its page.
     private static func sidebarRow(_ app: XCUIApplication, _ name: String) -> XCUIElement? {
         let label = name == "You" ? "Profile & Settings" : name
         let row = app.cells.containing(NSPredicate(format: "label == %@", label)).firstMatch
@@ -111,10 +111,17 @@ enum IOSTest {
 
     /// Attaches a full-screen screenshot named `name` that `ios.sh test` exports to `ios/out/ui/<test>/<name>.png`.
     static func capture(_ name: String, in test: XCTestCase) {
-        let attachment = XCTAttachment(image: upright(XCUIScreen.main.screenshot().image))
+        let attachment = XCTAttachment(image: upright(activeScreen.screenshot().image))
         attachment.name = name
         attachment.lifetime = .keepAlways
         test.add(attachment)
+    }
+
+    /// The screen the app is on: an iPhone Duo's main screen is its outer one, and asking for a picture of it while the phone is open ends the test.
+    private static var activeScreen: XCUIScreen {
+        guard UIDevice.current.userInterfaceIdiom == .phone, XCUIScreen.screens.count > 1 else { return .main }
+        let window = XCUIApplication().windows.firstMatch.frame
+        return min(window.width, window.height) > 600 ? XCUIScreen.screens[1] : .main
     }
 
     /// The simulator's screenshot is always in the panel's portrait orientation; a rotated iPad is turned back so the capture reads the way
