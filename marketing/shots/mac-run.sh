@@ -101,6 +101,15 @@ else
     CRUCIBLE_PACKAGE_NAME="$PACKAGE_NAME" -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$ROOT/.dd" \
     build > "$XCODE_LOG" 2>&1 || { tail -40 "$XCODE_LOG"; exit 1; }
 fi
+# The closed Duo's Home Screen stays upright, so the screen is turned again once the app is on it.
+turn_duo() {
+  for attempt in 1 2 3 4 5 6 7 8; do
+    duoctl -d "$UDID" rotate "${DUO_STATE#*-}" > /dev/null 2>&1 && return 0
+    sleep 1
+  done
+  duoctl -d "$UDID" rotate "${DUO_STATE#*-}" > /dev/null
+}
+
 pose_duo() {
   case "$DUO_STATE" in
     outer-*) duoctl -d "$UDID" close > /dev/null ;;
@@ -108,7 +117,7 @@ pose_duo() {
     *) echo "unknown DUO_STATE $DUO_STATE (inner-landscape, inner-portrait, outer-portrait, outer-landscape)" >&2; exit 1 ;;
   esac
   sleep 2
-  duoctl -d "$UDID" rotate "${DUO_STATE#*-}" > /dev/null
+  duoctl -d "$UDID" rotate "${DUO_STATE#*-}" > /dev/null 2>&1 || true
   sleep 2
 }
 
@@ -206,6 +215,7 @@ SIMCTL_CHILD_CRUCIBLE_COMPANION_CODE="${CRUCIBLE_COMPANION_CODE:-}" \
 SIMCTL_CHILD_CRUCIBLE_COMPANION_HOST="${CRUCIBLE_COMPANION_HOST:-}" \
   env $(for pair in ${LAUNCH_ENV:-}; do printf 'SIMCTL_CHILD_%s ' "$pair"; done) \
   xcrun simctl launch "$UDID" "$APP_ID" -AppleLanguages "(${APP_LANGUAGE:-en})" -AppleLocale "${APP_LOCALE:-en_US}" > /dev/null
+[ -z "$DUO_STATE" ] || turn_duo
 
 deadline=$((SECONDS + ${TIMEOUT:-420}))
 tick=0

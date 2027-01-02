@@ -47,7 +47,7 @@ by its words, watching together, the library as channels, the filler, Eye Comfor
 Indonesian and Vietnamese put their captions over the English screens.
 
 - The simulator cannot open a file itself, so the picture of Original Files is played by the server's converter there and its panel is filled in as a device fills it.
-- An iPad simulator has to be on its side first: the UI test `SidewaysDevice` turns it and leaves it there.
+- An iPad simulator is made ready first with `marketing/shots/turn-ipad.sh`: a new one starts in Windowed Apps, whose handle then lies in every picture, and it stands upright.
 - Two runs at once need a Jellyfin server each, and a run never survives a change of the scripts under it: copy the tree first.
 
 ## Listing

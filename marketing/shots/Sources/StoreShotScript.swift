@@ -63,6 +63,8 @@ enum StoreShotScript {
         if wants("25-original") { await original(tabBar: tabBar, api: api) }
         if wants("27-together") { await together(tabBar: tabBar) }
         if !held { await standUpright(tabBar) }
+        tabBar.select(.home)
+        await ShotHarness.settle(1)
         let home = ShotScript.navigation(tabBar)
         if wants("04c-essentials-offer") { await essentialsOffer(api: api, home: home) }
         if wants("17-community") { await title(api: api, home: home) }
@@ -113,7 +115,7 @@ enum StoreShotScript {
               let stream = playing.session.stream else { return }
         player.videoGravity = .resizeAspectFill
         let sections = TitleInfo.sections(
-            stream: openedHere(stream), route: .local, quality: .original, audioId: stream.audioTracks.first?.id,
+            stream: StreamPose.openedHere(stream), route: .local, quality: .original, audioId: stream.audioTracks.first?.id,
             subtitleId: stream.subtitles.first?.id, detail: nil, durationSecs: nil
         )
         let panel = TitleInfoViewController(sections: sections, from: playing.moreButton?.anchor)
@@ -125,26 +127,23 @@ enum StoreShotScript {
         withExtendedLifetime(coordinator) {}
     }
 
-    private static func openedHere(_ stream: ResolvedStream) -> ResolvedStream {
-        ResolvedStream(
-            url: stream.url, isDirectPlay: true, sessionId: stream.sessionId, subtitles: stream.subtitles, audioTracks: stream.audioTracks,
-            markers: stream.markers, media: stream.media, chosenSubtitleId: stream.subtitles.first?.id,
-            chosenAudioStreamId: stream.audioTracks.first?.id, subtitleDelivery: .drawn, isOriginal: true
-        )
-    }
-
     private static func libraryChannels(tabBar: TabBarController, api: APIClient) async {
         LiveTVPreferences.showsLibraryChannels = true
         tabBar.select(.home)
         await ShotHarness.settle(1)
         let home = ShotScript.navigation(tabBar)
         home?.popToRootViewController(animated: false)
-        let guide = UIDevice.current.userInterfaceIdiom == .pad ? tabBar.openLiveTV() : pushedGuide(on: home, api: api)
+        let guide = showsSidebar(tabBar) ? tabBar.openLiveTV() : pushedGuide(on: home, api: api)
         await ShotHarness.settle(10)
         _ = guide?.debugShowLibraryChannels()
         await ShotHarness.settle(4)
         await ShotHarness.capture("26-library-channels")
         home?.popToRootViewController(animated: false)
+    }
+
+    /// Whether the app's sidebar stands beside the page, which then has to mark where the page belongs.
+    private static func showsSidebar(_ tabBar: UIViewController) -> Bool {
+        tabBar.traitCollection.horizontalSizeClass == .regular && tabBar.traitCollection.verticalSizeClass == .regular
     }
 
     private static func pushedGuide(on home: UINavigationController?, api: APIClient) -> LiveTVViewController {
@@ -431,7 +430,7 @@ enum StoreShotScript {
     /// The title's Trakt community with its header just under the navigation bar: Trakt's score and how the votes spread,
     /// who is watching, what people say and the first comments.
     private static func community(on detail: MediaDetailViewController) async {
-        await bring(headerTitled: TraktCommunityCopy.title, toTheTopOf: detail)
+        await bring(headerTitled: TraktCommunityCopy.title, toTheTopOf: detail, gap: -12)
         await ShotHarness.settle(3)
         await ShotHarness.capture("17-community")
     }
