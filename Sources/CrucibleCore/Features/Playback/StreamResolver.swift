@@ -377,7 +377,8 @@ package enum StreamResolver {
     /// does not answer is not a refusal: the stream starts as it always did.
     /// What the server decided for the transcode `startURL` asks for: asked before the stream is opened, as the player does,
     /// so the server sets the session up for this device and says why when it refuses.
-    package static func fetchDecision(startURL: URL, token: String) async -> PlaybackDecision? {
+    /// `device` is who asks, when that is not this device itself.
+    package static func fetchDecision(startURL: URL, token: String, device: String? = nil) async -> PlaybackDecision? {
         guard let url = decisionURL(for: startURL) else { return nil }
         var request = URLRequest(url: url)
         request.timeoutInterval = 8
@@ -385,6 +386,7 @@ package enum StreamResolver {
             request.setValue(value, forHTTPHeaderField: key)
         }
         request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if let device { request.setValue(device, forHTTPHeaderField: "X-Plex-Client-Identifier") }
         guard let (data, response) = try? await HTTPSession.current.data(for: request),
               (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
         return PlaybackDecision.parse(data)

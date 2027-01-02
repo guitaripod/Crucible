@@ -2,37 +2,28 @@ import CrucibleCore
 import CrucibleDesign
 @preconcurrency import UIKit
 
-/// A small glass button on the right edge of the player that opens Crucible's own player menu (subtitles, audio, the sleep
-/// timer, chapters), because the system player has no place for one on the iPhone. It shows with a tap on the video, like the system's controls, and
-/// fades a few seconds later; with VoiceOver on it stays.
+/// Two small glass buttons on the right edge of the player: one opens Crucible's own player menu (subtitles, audio, the sleep
+/// timer, chapters), the other makes a clip of what is on screen, because the system player has no place for either. They show with a tap on the
+/// video, like the system's controls, and fade a few seconds later; with VoiceOver on they stay.
 @MainActor
 final class PlayerMoreButton: NSObject, UIGestureRecognizerDelegate {
     private static let size: CGFloat = 44
     private static let visibleFor: Duration = .seconds(4)
 
-    private let glass = Glass.effectView(fallback: .systemThinMaterialDark, interactive: true)
+    private let column = UIStackView()
     private let button = MenuButton(configuration: .plain())
+    private let clipButton = UIButton(configuration: .plain())
     private var hideTask: Task<Void, Never>?
     private var tap: UITapGestureRecognizer?
     private let makeMenu: @MainActor () -> UIMenu
 
-    init(makeMenu: @escaping @MainActor () -> UIMenu) {
+    init(onClip: @escaping @MainActor () -> Void, makeMenu: @escaping @MainActor () -> UIMenu) {
         self.makeMenu = makeMenu
         super.init()
+        clipButton.addAction(UIAction { _ in onClip() }, for: .primaryActionTriggered)
     }
 
     func install(in host: UIView, listeningOn playerView: UIView) {
-        glass.translatesAutoresizingMaskIntoConstraints = false
-        glass.clipsToBounds = true
-        if #available(iOS 26.0, *) {
-            glass.cornerConfiguration = .capsule()
-        } else {
-            glass.layer.cornerRadius = Self.size / 2
-        }
-        var configuration = UIButton.Configuration.plain()
-        configuration.image = UIImage(systemName: "ellipsis", withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .semibold))
-        configuration.baseForegroundColor = .white
-        button.configuration = configuration
         button.showsMenuAsPrimaryAction = true
         button.onMenu = { [weak self] open in if open { self?.letGoOfTheKeyboard() } }
         button.menu = makeMenu()
@@ -40,18 +31,18 @@ final class PlayerMoreButton: NSObject, UIGestureRecognizerDelegate {
         button.accessibilityIdentifier = "player.more"
         button.isPointerInteractionEnabled = true
         button.addAction(UIAction { [weak self] _ in self?.keepVisible() }, for: .menuActionTriggered)
-        button.translatesAutoresizingMaskIntoConstraints = false
-        glass.contentView.addSubview(button)
-        host.addSubview(glass)
+        clipButton.accessibilityLabel = ClipStudioCopy.make
+        clipButton.accessibilityIdentifier = "player.clip"
+        clipButton.isPointerInteractionEnabled = true
+        column.axis = .vertical
+        column.spacing = 12
+        column.addArrangedSubview(plate(for: clipButton, symbol: ClipStudioCopy.symbol))
+        column.addArrangedSubview(plate(for: button, symbol: "ellipsis"))
+        column.translatesAutoresizingMaskIntoConstraints = false
+        host.addSubview(column)
         NSLayoutConstraint.activate([
-            glass.widthAnchor.constraint(equalToConstant: Self.size),
-            glass.heightAnchor.constraint(equalToConstant: Self.size),
-            glass.trailingAnchor.constraint(equalTo: host.safeAreaLayoutGuide.trailingAnchor, constant: -16),
-            glass.centerYAnchor.constraint(equalTo: host.safeAreaLayoutGuide.centerYAnchor),
-            button.topAnchor.constraint(equalTo: glass.contentView.topAnchor),
-            button.bottomAnchor.constraint(equalTo: glass.contentView.bottomAnchor),
-            button.leadingAnchor.constraint(equalTo: glass.contentView.leadingAnchor),
-            button.trailingAnchor.constraint(equalTo: glass.contentView.trailingAnchor),
+            column.trailingAnchor.constraint(equalTo: host.safeAreaLayoutGuide.trailingAnchor, constant: -16),
+            column.centerYAnchor.constraint(equalTo: host.safeAreaLayoutGuide.centerYAnchor),
         ])
         let recognizer = UITapGestureRecognizer(target: nil, action: nil)
         recognizer.cancelsTouchesInView = false
@@ -60,6 +51,30 @@ final class PlayerMoreButton: NSObject, UIGestureRecognizerDelegate {
         playerView.addGestureRecognizer(recognizer)
         tap = recognizer
         setVisible(UIAccessibility.isVoiceOverRunning, animated: false)
+    }
+
+    /// A glass circle with `button` and its symbol in it.
+    private func plate(for button: UIButton, symbol: String) -> UIView {
+        let glass = Glass.effectView(fallback: .systemThinMaterialDark, interactive: true)
+        glass.clipsToBounds = true
+        if #available(iOS 26.0, *) {
+            glass.cornerConfiguration = .capsule()
+        } else {
+            glass.layer.cornerRadius = Self.size / 2
+        }
+        button.configuration?.image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .semibold))
+        button.configuration?.baseForegroundColor = .white
+        button.translatesAutoresizingMaskIntoConstraints = false
+        glass.contentView.addSubview(button)
+        NSLayoutConstraint.activate([
+            glass.widthAnchor.constraint(equalToConstant: Self.size),
+            glass.heightAnchor.constraint(equalToConstant: Self.size),
+            button.topAnchor.constraint(equalTo: glass.contentView.topAnchor),
+            button.bottomAnchor.constraint(equalTo: glass.contentView.bottomAnchor),
+            button.leadingAnchor.constraint(equalTo: glass.contentView.leadingAnchor),
+            button.trailingAnchor.constraint(equalTo: glass.contentView.trailingAnchor),
+        ])
+        return glass
     }
 
     /// Rebuilds the menu, so it shows the sleep timer as it stands now.
@@ -77,7 +92,7 @@ final class PlayerMoreButton: NSObject, UIGestureRecognizerDelegate {
     func remove() {
         hideTask?.cancel()
         if let tap { tap.view?.removeGestureRecognizer(tap) }
-        glass.removeFromSuperview()
+        column.removeFromSuperview()
     }
 
     /// The tap recognizer must not take taps from the system's own controls; it only listens.
@@ -87,7 +102,7 @@ final class PlayerMoreButton: NSObject, UIGestureRecognizerDelegate {
 
     @objc private func videoTapped() {
         refreshMenu()
-        let showing = glass.alpha > 0.5
+        let showing = column.alpha > 0.5
         setVisible(!showing || UIAccessibility.isVoiceOverRunning, animated: true)
         if !showing { scheduleHide() }
     }
@@ -108,8 +123,8 @@ final class PlayerMoreButton: NSObject, UIGestureRecognizerDelegate {
     }
 
     private func setVisible(_ visible: Bool, animated: Bool) {
-        let apply = { [glass] in glass.alpha = visible ? 1 : 0 }
-        glass.isUserInteractionEnabled = visible
+        let apply = { [column] in column.alpha = visible ? 1 : 0 }
+        column.isUserInteractionEnabled = visible
         if animated, !UIAccessibility.isReduceMotionEnabled {
             UIView.animate(withDuration: 0.2, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction], animations: apply)
         } else {

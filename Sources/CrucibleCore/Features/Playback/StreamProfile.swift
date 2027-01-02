@@ -100,11 +100,18 @@ package enum StreamProfile {
         extra(for: capabilities).addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
     }
 
-    static func directives(for capabilities: PlaybackCapabilities) -> [String] {
+    /// What a clip is cut from: the same picture, HDR too on a screen that shows none, since a clip is made for every screen, and its
+    /// sound in stereo AAC, which every place it is shared to plays.
+    package static func clipExtra(for capabilities: PlaybackCapabilities) -> String {
+        let reads = PlaybackCapabilities(decodesHEVC: capabilities.decodesHEVC, decodesAV1: capabilities.decodesAV1, showsHDR: true)
+        return directives(for: reads, sound: "aac", channels: 2).joined(separator: "+")
+    }
+
+    static func directives(for capabilities: PlaybackCapabilities, sound: String = "eac3,ac3,aac", channels: Int = 8) -> [String] {
         let codecs = videoCodecs(capabilities)
         var directives = [
             "add-transcode-target(type=videoProfile&context=streaming&protocol=hls&container=mp4"
-                + "&videoCodec=\(codecs.joined(separator: ","))&audioCodec=eac3,ac3,aac&replace=true)",
+                + "&videoCodec=\(codecs.joined(separator: ","))&audioCodec=\(sound)&replace=true)",
         ]
         if capabilities.decodesHEVC {
             directives += [
@@ -118,7 +125,7 @@ package enum StreamProfile {
             directives += codecs.filter { $0 != "h264" }.map { limitation($0, .notMatch, "video.colorTrc", "smpte2084") }
         }
         directives.append(
-            "add-limitation(scope=videoAudioCodec&scopeName=*&type=upperBound&name=audio.channels&value=8&onlyTranscodes=true&replace=true)"
+            "add-limitation(scope=videoAudioCodec&scopeName=*&type=upperBound&name=audio.channels&value=\(channels)&onlyTranscodes=true&replace=true)"
         )
         directives.append(webVTTSubtitles)
         return directives

@@ -225,97 +225,97 @@
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Crucible gemmer de billeder, du vælger, og de kort, du laver over det, du har set, i dit fotobibliotek."
+            "value" : "Crucible gemmer de billeder, du vælger, de kort, du laver over det, du har set, og de klip, du klipper ud, i dit fotobibliotek."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Crucible speichert die Bilder, die du auswählst, und die Karten, die du von dem erstellst, was du gesehen hast, in deiner Fotomediathek."
+            "value" : "Crucible speichert die Bilder, die du auswählst, die Karten, die du von dem erstellst, was du gesehen hast, und die Clips, die du schneidest, in deiner Fotomediathek."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Crucible saves the artwork you choose and the cards you make of what you watched to your photo library."
+            "value" : "Crucible saves the artwork you choose, the cards you make of what you watched and the clips you cut to your photo library."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Crucible guarda en tu biblioteca de fotos las imágenes que eliges y las tarjetas que creas con lo que has visto."
+            "value" : "Crucible guarda en tu biblioteca de fotos las imágenes que eliges, las tarjetas que creas con lo que has visto y los clips que recortas."
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Crucible tallentaa valitsemasi kuvat ja tekemäsi kortit katsomistasi elokuvista ja sarjoista kuvakirjastoosi."
+            "value" : "Crucible tallentaa valitsemasi kuvat, katsomistasi elokuvista ja sarjoista tekemäsi kortit ja leikkaamasi klipit kuvakirjastoosi."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Crucible enregistre dans votre photothèque les images que vous choisissez et les cartes que vous créez à partir de ce que vous avez regardé."
+            "value" : "Crucible enregistre dans votre photothèque les images que vous choisissez, les cartes que vous créez à partir de ce que vous avez regardé et les extraits que vous découpez."
           }
         },
         "is" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Crucible vistar myndirnar sem þú velur og spjöldin sem þú býrð til um það sem þú hefur séð í myndasafnið þitt."
+            "value" : "Crucible vistar myndirnar sem þú velur, spjöldin sem þú býrð til um það sem þú hefur séð og brotin sem þú klippir út í myndasafnið þitt."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Crucible salva nella tua libreria foto le immagini che scegli e le schede che crei su ciò che hai visto."
+            "value" : "Crucible salva nella tua libreria foto le immagini che scegli, le schede che crei su ciò che hai visto e i clip che ritagli."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Crucible は、選んだ画像と、視聴した作品で作成したカードを写真ライブラリに保存します。"
+            "value" : "Crucible は、選んだ画像、視聴した作品で作成したカード、切り取ったクリップを写真ライブラリに保存します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Crucible은 선택한 이미지와 시청한 작품으로 만든 카드를 사진 보관함에 저장해요."
+            "value" : "Crucible은 선택한 이미지, 시청한 작품으로 만든 카드, 잘라 낸 클립을 사진 보관함에 저장해요."
           }
         },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Crucible lagrer bildene du velger, og kortene du lager av det du har sett, i bildebiblioteket ditt."
+            "value" : "Crucible lagrer bildene du velger, kortene du lager av det du har sett, og klippene du klipper ut, i bildebiblioteket ditt."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Crucible zapisuje w Twojej bibliotece zdjęć wybrane przez Ciebie obrazy i karty, które tworzysz z tego, co obejrzałeś."
+            "value" : "Crucible zapisuje w Twojej bibliotece zdjęć wybrane przez Ciebie obrazy, karty, które tworzysz z tego, co obejrzałeś, oraz klipy, które wycinasz."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Crucible salva na sua biblioteca de fotos as imagens que você escolhe e os cartões que você cria com o que assistiu."
+            "value" : "O Crucible salva na sua biblioteca de fotos as imagens que você escolhe, os cartões que você cria com o que assistiu e os clipes que você recorta."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Crucible sparar de bilder du väljer och de kort du skapar av det du har sett till ditt fotobibliotek."
+            "value" : "Crucible sparar de bilder du väljer, de kort du skapar av det du har sett och de klipp du klipper ut till ditt fotobibliotek."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Crucible 会将你选择的图片和你为观看过的作品制作的卡片保存到照片图库。"
+            "value" : "Crucible 会将你选择的图片、你为观看过的作品制作的卡片以及你剪出的片段保存到照片图库。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Crucible 會把您選擇的圖片和您製作的觀影卡片儲存到您的照片圖庫。"
+            "value" : "Crucible 會把您選擇的圖片、您製作的觀影卡片，以及您剪出的片段儲存到您的照片圖庫。"
           }
         }
       }

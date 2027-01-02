@@ -184,6 +184,8 @@ extension PlayerCoordinator {
         case .eyeComfort:
             Haptics.light()
             EyeComfort.press()
+        case .clip:
+            openClipStudio()
         case .volume, .subtitles, .audio, .speed, .quality:
             break
         }
@@ -203,7 +205,7 @@ extension PlayerCoordinator {
             return qualityMenu()
         case .eyeComfort:
             return UIMenu(children: [EyeComfortMenu.section()])
-        case .volume, .pictureInPicture:
+        case .volume, .pictureInPicture, .clip:
             return nil
         }
     }

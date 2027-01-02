@@ -11,7 +11,7 @@ enum AppCommand: String, CaseIterable {
     case biggerText, smallerText, standardText
     case eyeComfort
     case channelUp, channelDown
-    case resume, play, skip, playNext, closePlayer, watchTogether, toggleWatched, download, rate
+    case resume, play, skip, playNext, clip, closePlayer, watchTogether, toggleWatched, download, rate
     case settings, switchServer, invite
     case newWindow
 
@@ -43,6 +43,7 @@ enum AppCommand: String, CaseIterable {
         case .play: return String(localized: "Play")
         case .skip: return String(localized: "Skip Intro")
         case .playNext: return String(localized: "Play Next Episode")
+        case .clip: return ClipStudioCopy.make
         case .closePlayer: return String(localized: "Close Player")
         case .watchTogether: return TogetherCopy.title
         case .toggleWatched: return String(localized: "Mark as Watched")
@@ -85,6 +86,7 @@ enum AppCommand: String, CaseIterable {
         case .play: return "play.fill"
         case .skip: return "forward.end"
         case .playNext: return "forward.frame"
+        case .clip: return ClipStudioCopy.symbol
         case .closePlayer: return "xmark"
         case .watchTogether: return TogetherCopy.symbol
         case .toggleWatched: return "checkmark.circle"
@@ -126,6 +128,7 @@ enum AppCommand: String, CaseIterable {
         case .play: return (" ", [])
         case .skip: return ("s", [])
         case .playNext: return ("n", [])
+        case .clip: return ("c", [])
         case .rate: return ("r", [])
         case .settings: return (",", .command)
         case .newWindow: return ("n", .command)
@@ -245,7 +248,7 @@ enum AppMenu {
 
     private static var media: UIMenu {
         UIMenu(title: String(localized: "Media"), identifier: mediaIdentifier, children: [
-            UIMenu(options: .displayInline, children: [AppCommand.resume, .play, .skip, .playNext, .closePlayer].map { $0.menuElement() }),
+            UIMenu(options: .displayInline, children: [AppCommand.resume, .play, .skip, .playNext, .clip, .closePlayer].map { $0.menuElement() }),
             UIMenu(options: .displayInline, children: [AppCommand.watchTogether.menuElement()]),
             UIMenu(options: .displayInline, children: [AppCommand.channelUp, .channelDown].map { $0.menuElement() }),
             UIMenu(options: .displayInline, children: [AppCommand.toggleWatched, .download, .rate].map { $0.menuElement() }),

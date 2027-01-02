@@ -40,6 +40,10 @@ Pro feature except those that use Crucible's hosted model: What to Watch, Previo
   on iPhone and iPad, and Picture First (beta), a player where nothing covers the picture.
 - **Eye Comfort**: a warm, dimmer light over the whole app and its video, mild for the evening or very heavy for falling
   asleep, one press apart; each keeps its own warmth and brightness, and on Apple TV holding Play/Pause anywhere switches.
+- **Clips to share**: pause, press the scissors and a minute around the frame is there to cut: its two ends and the clip
+  itself follow the finger frame by frame, then it can go upright or square, take one of six looks, run slow or fast,
+  zoom in slowly, and carry your words, the title or the subtitles, and it is saved to Photos or shared as an ordinary video, on
+  iPhone and iPad.
 - **Essentials**: hides the anime-only episodes of long shows, from the open dataset
   [Crucible Guides](https://github.com/guitaripod/crucible-guides); Dragon Ball Super goes from 131 episodes to 110.
 - **Downloads**: movies and episodes (whole seasons with Pro) at five qualities, a real background HLS engine with a Live Activity,

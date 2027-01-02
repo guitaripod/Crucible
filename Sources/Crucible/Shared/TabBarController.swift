@@ -777,6 +777,8 @@ final class TabBarController: UITabBarController {
         case .playNext: return !isEditingText && presentedPlayer?.offersNextEpisode == true
         case .rate where presentedPlayer != nil: return !isEditingText && presentedPlayer?.canOpenAfterword == true
         case .watchTogether where presentedPlayer != nil: return presentedPlayer?.togetherTitle != nil
+        case .clip: return !isEditingText && presentedPlayer?.canOpenClipStudio == true
+        case .play where presentedPlayer?.clipStudio != nil: return !isEditingText
         case .channelUp, .channelDown: return presentedLivePlayer != nil
         case .closePlayer: return presentedPlayer != nil || presentedLivePlayer != nil || miniPlayer.docked != nil
         case .dismiss: return canDismiss
@@ -805,7 +807,7 @@ final class TabBarController: UITabBarController {
         case .play, .rate:
             guard !isEditingText else { return false }
             return contentHandler?.canPerform(command) ?? false
-        case .newWindow, .channelUp, .channelDown, .skip, .playNext, .closePlayer, .dismiss, .biggerText, .smallerText, .standardText, .eyeComfort:
+        case .newWindow, .channelUp, .channelDown, .skip, .playNext, .clip, .closePlayer, .dismiss, .biggerText, .smallerText, .standardText, .eyeComfort:
             return false
         }
     }
@@ -839,6 +841,8 @@ final class TabBarController: UITabBarController {
         case .playNext: presentedPlayer?.playOfferedNextEpisode()
         case .rate where presentedPlayer != nil: presentedPlayer?.toggleAfterword()
         case .watchTogether where presentedPlayer != nil: presentedPlayer?.toggleTogether()
+        case .clip: presentedPlayer?.openClipStudio()
+        case .play where presentedPlayer?.clipStudio != nil: presentedPlayer?.clipStudio?.screen.togglePlayback()
         case .channelUp: presentedLivePlayer?.zap(by: 1)
         case .channelDown: presentedLivePlayer?.zap(by: -1)
         case .closePlayer where presentedLivePlayer != nil: presentedLivePlayer?.close()

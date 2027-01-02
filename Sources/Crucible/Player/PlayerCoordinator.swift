@@ -39,6 +39,8 @@ final class PlayerCoordinator: NSObject {
     var afterword: Afterword?
     var afterwordScreen: AfterwordViewController?
     var afterwordPill: AfterwordPillView?
+    /// The clip editor over the paused picture, and what keeps the film still under it.
+    var clipStudio: ClipStudioSitting?
     var afterwordTask: Task<Void, Never>?
     var creditsWatch = CreditsWatch()
     /// What the item asked for while the afterword was up, answered once it closes.
@@ -71,7 +73,7 @@ final class PlayerCoordinator: NSObject {
     var scrubPreview: ScrubPreview?
     var shownSkip: (title: String, target: Double, kind: SkipKind)?
     var shownUpNext: UpNextOffer?
-    private var skipToast: SkipToastView?
+    var skipToast: SkipToastView?
     private var advanceIndicator: AdvanceIndicator?
     var isInPiP = false {
         didSet { session.pictureLeft(isInPiP) }
@@ -538,75 +540,6 @@ final class PlayerCoordinator: NSObject {
         }
     }
 
-    private func showSkipToast(returningTo position: Double) {
-        guard let host = playerVC?.contentOverlayView else { return }
-        removeSkipToast(animated: false)
-        let toast = SkipToastView(message: String(localized: "Skipped intro")) { [weak self] in
-            Haptics.light()
-            self?.viewerActed()
-            self?.undoSkip(returningTo: position)
-        }
-        toast.present(in: host, above: deck)
-        skipToast = toast
-    }
-
-    private func undoSkip(returningTo position: Double) {
-        removeSkipToast(animated: true)
-        removeSkipButton()
-        session.undoAutoSkip(returnTo: position)
-    }
-
-    func removeSkipToast(animated: Bool) {
-        skipToast?.dismiss(animated: animated)
-        skipToast = nil
-    }
-
-    private func showSkipButton(for marker: SkipMarker, progress: Double) {
-        let target = marker.endSecs
-        shownSkip = (marker.title, target, SkipKind(marker.kind))
-        deck?.show(skip: PlayerDeck.Skip(
-            title: marker.title,
-            compactTitle: Self.compactSkipTitle(marker.title),
-            progress: progress
-        ))
-        showFloatingSkip(title: marker.title, progress: progress)
-    }
-
-    /// Where no deck is on screen, on an iPad and on an iPhone held flat, the skip floats over the system player above its
-    /// transport, as it did before the deck: the deck is only laid out under a fold.
-    private func showFloatingSkip(title: String, progress: Double) {
-        guard screen == nil || surface != nil, let host = playerVC?.contentOverlayView else { return }
-        let pill: SkipPillView
-        if let floatingSkip {
-            pill = floatingSkip
-        } else {
-            pill = SkipPillView()
-            pill.onTap = { [weak self] in self?.performShownSkip() }
-            pill.menuElements = { [weak self] in self?.skipRuleMenu() ?? [] }
-            pill.onMenu = { [weak self] open in self?.surface?.menuIs(open: open) }
-            pill.present(in: host)
-            floatingSkip = pill
-        }
-        pill.update(title: title, accessibilityTitle: title, progress: progress)
-    }
-
-    /// The short word the skip falls back to on a narrow deck: "Skip Intro" becomes "Skip".
-    private static func compactSkipTitle(_ title: String) -> String {
-        title.split(separator: " ").first.map(String.init) ?? title
-    }
-
-    func skip(to target: Double) {
-        removeSkipButton()
-        session.seek(toAbsolute: target)
-    }
-
-    func removeSkipButton() {
-        shownSkip = nil
-        deck?.show(skip: nil)
-        floatingSkip?.dismiss(animated: true)
-        floatingSkip = nil
-    }
-
     func presentUpNext(_ offer: UpNextOffer) {
         guard !isFinishing, !isAdvancing else { return }
         guard afterwordScreen == nil else { return holdUpNext(offer) }
@@ -926,6 +859,7 @@ final class PlayerCoordinator: NSObject {
         removeUpNextOverlay()
         removePostPlay(dismissing: false)
         dropAfterword(dismissing: false)
+        dropClipStudio()
         stopDeck()
         dropFloatingPicture()
         moreButton?.remove()

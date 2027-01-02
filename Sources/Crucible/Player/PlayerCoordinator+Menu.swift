@@ -37,7 +37,7 @@ extension PlayerCoordinator {
     func installMoreButton(on playerVC: AVPlayerViewController) {
         playerVC.loadViewIfNeeded()
         guard let host = playerVC.contentOverlayView else { return }
-        let button = PlayerMoreButton { [weak self] in self?.playerMenu() ?? UIMenu() }
+        let button = PlayerMoreButton(onClip: { [weak self] in self?.openClipStudio() }) { [weak self] in self?.playerMenu() ?? UIMenu() }
         button.install(in: host, listeningOn: playerVC.view)
         moreButton = button
     }
@@ -56,7 +56,7 @@ extension PlayerCoordinator {
     /// Everything the player offers besides the transport; `customizing` adds the sheet that chooses the deck's controls, which
     /// Picture First has none of.
     func playerMenu(customizing: Bool = true) -> UIMenu {
-        var children: [UIMenuElement] = [afterwordMenuItem()].compactMap { $0 }.map { UIMenu(options: .displayInline, children: [$0]) }
+        var children: [UIMenuElement] = [UIMenu(options: .displayInline, children: [clipMenuItem(), afterwordMenuItem()].compactMap { $0 })]
         if let together = TogetherMenu.player(for: request, api: api, alerting: { [weak self] in self?.alertHost }) {
             children.append(UIMenu(options: .displayInline, children: [together]))
         }
