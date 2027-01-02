@@ -3,7 +3,7 @@ import MidgarCore
 import Photos
 @preconcurrency import UIKit
 
-/// Adds pictures to the photo library with add-only access, asking for it the first time.
+/// Adds pictures and clips to the photo library with add-only access, asking for it the first time.
 enum PhotoLibrarySaver {
     enum Outcome {
         case saved
@@ -30,6 +30,16 @@ enum PhotoLibrarySaver {
         return await save(image)
     }
 
+    /// A film that is a file already, kept under its own name.
+    static func save(videoAt url: URL) async -> Outcome {
+        guard await isAllowed() else { return .denied }
+        return await add {
+            let options = PHAssetResourceCreationOptions()
+            options.originalFilename = url.lastPathComponent
+            PHAssetCreationRequest.forAsset().addResource(with: .video, fileURL: url, options: options)
+        }
+    }
+
     private static func isAllowed() async -> Bool {
         let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
         guard status == .authorized || status == .limited else {
@@ -44,7 +54,7 @@ enum PhotoLibrarySaver {
             try await PHPhotoLibrary.shared().performChanges(change)
             return .saved
         } catch {
-            MidgarLog.error("Saving an image to Photos failed: \(error.localizedDescription)", category: .persistence)
+            MidgarLog.error("Saving to Photos failed: \(error.localizedDescription)", category: .persistence)
             return .failed
         }
     }

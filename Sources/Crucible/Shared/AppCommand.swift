@@ -11,7 +11,7 @@ enum AppCommand: String, CaseIterable {
     case biggerText, smallerText, standardText
     case eyeComfort
     case channelUp, channelDown
-    case play, skip, playNext, closePlayer, toggleWatched, download, rate
+    case play, skip, playNext, clip, closePlayer, toggleWatched, download, rate
     case settings, switchServer
     case newWindow
 
@@ -41,6 +41,7 @@ enum AppCommand: String, CaseIterable {
         case .play: return String(localized: "Play")
         case .skip: return String(localized: "Skip Intro")
         case .playNext: return String(localized: "Play Next Episode")
+        case .clip: return ClipStudioCopy.make
         case .closePlayer: return String(localized: "Close Player")
         case .toggleWatched: return String(localized: "Mark as Watched")
         case .download: return String(localized: "Download")
@@ -79,6 +80,7 @@ enum AppCommand: String, CaseIterable {
         case .play: return "play.fill"
         case .skip: return "forward.end"
         case .playNext: return "forward.frame"
+        case .clip: return ClipStudioCopy.symbol
         case .closePlayer: return "xmark"
         case .toggleWatched: return "checkmark.circle"
         case .download: return "arrow.down.circle"
@@ -117,6 +119,7 @@ enum AppCommand: String, CaseIterable {
         case .play: return (" ", [])
         case .skip: return ("s", [])
         case .playNext: return ("n", [])
+        case .clip: return ("c", [])
         case .rate: return ("r", [])
         case .settings: return (",", .command)
         case .newWindow: return ("n", .command)
@@ -235,7 +238,7 @@ enum AppMenu {
 
     private static var media: UIMenu {
         UIMenu(title: String(localized: "Media"), identifier: mediaIdentifier, children: [
-            UIMenu(options: .displayInline, children: [AppCommand.play, .skip, .playNext, .closePlayer].map { $0.menuElement() }),
+            UIMenu(options: .displayInline, children: [AppCommand.play, .skip, .playNext, .clip, .closePlayer].map { $0.menuElement() }),
             UIMenu(options: .displayInline, children: [AppCommand.channelUp, .channelDown].map { $0.menuElement() }),
             UIMenu(options: .displayInline, children: [AppCommand.toggleWatched, .download, .rate].map { $0.menuElement() }),
         ])

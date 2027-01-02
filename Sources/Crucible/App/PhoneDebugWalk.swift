@@ -59,6 +59,7 @@ import UIKit
 /// - `clicks=back|forward*<count>@<seconds apart>` skips that many times with Settings' distances, as Picture First's taps do, and logs
 ///   how long after the last one the picture ran where they lead. `CRUCIBLE_WALK_MUTE=1` keeps the player quiet meanwhile.
 /// - `afterword=open|close` opens and closes the rating and the comments beside the picture of the player on screen.
+/// - `clip` opens the clip editor over the player on screen, and `clip=<what>` works in it (`PhoneDebugWalk+Clip`).
 /// - `makesubtitles` asks Crucible Server for the subtitles of what plays, as the menu does (`CRUCIBLE_SUBTITLES` stages the server).
 /// - `artwork` opens Change Artwork for what Home leads with, `artwork=<rating key>` for that title. There `artworkplace=<n>` shows
 ///   its nth place, `artworkpicture=<n>` opens the nth picture full screen, and `artworkfile` fetches the file of the picture looked
@@ -257,6 +258,8 @@ enum PhoneDebugWalk {
         case "afterword":
             guard let player = PlayerCoordinator.current else { return false }
             return step.argument == "close" ? player.closeAfterword() : player.openAfterword()
+        case "clip":
+            return clip(step.argument)
         case "tapat":
             guard let along = step.argument.flatMap(Double.init), let surface = PlayerCoordinator.current?.surface else { return false }
             surface.debugTap(along: along)

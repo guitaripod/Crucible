@@ -39,7 +39,7 @@ package final class PlaybackSession {
     /// What is added to the player's clock to place it on the item's timeline.
     package var streamOffset: Double { tracker.streamOffset }
     /// Where the stream on the player begins on the item's timeline: zero for a file, the offset a transcode started at.
-    var streamStart: Double { tracker.streamStart }
+    package var streamStart: Double { tracker.streamStart }
     package internal(set) var selectedSubtitleId: Int?
     package internal(set) var selectedAudioStreamId: Int?
 

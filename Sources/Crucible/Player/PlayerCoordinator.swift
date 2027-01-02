@@ -41,6 +41,8 @@ final class PlayerCoordinator: NSObject {
     var afterword: Afterword?
     var afterwordScreen: AfterwordViewController?
     var afterwordPill: AfterwordPillView?
+    /// The clip editor over the paused picture, and what keeps the film still under it.
+    var clipStudio: ClipStudioSitting?
     var afterwordTask: Task<Void, Never>?
     var creditsWatch = CreditsWatch()
     /// What the item asked for while the afterword was up, answered once it closes.
@@ -847,6 +849,7 @@ final class PlayerCoordinator: NSObject {
         removeUpNextOverlay()
         removePostPlay(dismissing: false)
         dropAfterword(dismissing: false)
+        dropClipStudio()
         stopDeck()
         dropFloatingPicture()
         moreButton?.remove()

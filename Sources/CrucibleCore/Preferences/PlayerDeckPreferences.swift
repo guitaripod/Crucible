@@ -13,6 +13,7 @@ package enum PlayerDeckControl: String, CaseIterable, Sendable {
     case quality
     case pictureInPicture
     case eyeComfort
+    case clip
 
     package var title: String {
         switch self {
@@ -23,6 +24,7 @@ package enum PlayerDeckControl: String, CaseIterable, Sendable {
         case .quality: return String(localized: "Quality", comment: "Player control setting the streaming quality")
         case .pictureInPicture: return String(localized: "Picture in Picture", comment: "Player control shrinking the picture into the system's floating window")
         case .eyeComfort: return EyeComfortCopy.title
+        case .clip: return ClipStudioCopy.make
         }
     }
 
@@ -30,6 +32,7 @@ package enum PlayerDeckControl: String, CaseIterable, Sendable {
     package var shortTitle: String {
         switch self {
         case .pictureInPicture: return String(localized: "PiP", comment: "Short name of Picture in Picture on the player's control chip")
+        case .clip: return ClipStudioCopy.short
         case .volume, .subtitles, .audio, .speed, .quality, .eyeComfort: return title
         }
     }
@@ -43,11 +46,12 @@ package enum PlayerDeckControl: String, CaseIterable, Sendable {
         case .quality: return "4k.tv"
         case .pictureInPicture: return "pip.enter"
         case .eyeComfort: return "sunset"
+        case .clip: return ClipStudioCopy.symbol
         }
     }
 
     /// The row a player starts with: the ones a person reaches for while watching.
-    package static let standard: [PlayerDeckControl] = [.volume, .subtitles, .speed, .eyeComfort, .pictureInPicture]
+    package static let standard: [PlayerDeckControl] = [.volume, .subtitles, .speed, .clip, .eyeComfort, .pictureInPicture]
 }
 
 extension Preferences {
