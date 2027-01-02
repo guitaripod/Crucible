@@ -25,6 +25,8 @@ final class RootView: View, WindowRestoration.Restorable {
     var onQuit: (() -> Void)?
     /// Opens a new window (Ctrl+N), on a title's link when one is given (Open in New Window, a middle click).
     var onNewWindow: ((URL?) -> Void)?
+    /// Plays what the viewer stopped last, as the launcher's Resume does.
+    var onContinueWatching: (() -> Void)?
     /// Closes this window (Ctrl+W).
     var onCloseWindow: (() -> Void)?
 
@@ -578,6 +580,10 @@ final class RootView: View, WindowRestoration.Restorable {
         }
         if event.key == Key.character("n") && event.modifiers == .control {
             onNewWindow?(nil)
+            return true
+        }
+        if event.key == Key.character("p") && event.modifiers == .control, !isCovered {
+            onContinueWatching?()
             return true
         }
         if event.key == Key.character("l") && event.modifiers == .control {

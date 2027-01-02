@@ -151,7 +151,7 @@ final class AppCoordinator: WindowDelegate {
         window.useImages(images)
         ArtworkShapes.shared.use(file: LinuxSession.artworkShapesFile(machineIdentifier: payload.connection.machineIdentifier))
         let main = RootView(payload: payload)
-        wire(main) { [weak self] in self?.closeFirstWindow() }
+        wire(main, to: router) { [weak self] in self?.closeFirstWindow() }
         APIClient.onBaseURLChanged.withLock { handler in
             handler = { url in Task { @MainActor in Artwork.pipeline = PlexArtworkPipeline(baseURL: url) } }
         }
@@ -177,7 +177,7 @@ final class AppCoordinator: WindowDelegate {
 
     /// What a main UI asks of the app, in any window: the session's changes go through the first window, `closing` closes
     /// the window the UI is in.
-    private func wire(_ main: RootView, closing: @escaping () -> Void) {
+    private func wire(_ main: RootView, to router: Router, closing: @escaping () -> Void) {
         main.onSignOut = { [weak self] in self?.signOut() }
         main.onLeaveDemo = { [weak self] in self?.leaveDemo() }
         main.onSwitchServer = { [weak self] in self?.showOnboarding(.switchServer) }
@@ -185,6 +185,10 @@ final class AppCoordinator: WindowDelegate {
         main.onReconnect = { [weak self] in self?.reconnect() }
         main.onQuit = { [weak self] in self?.onQuit?() }
         main.onNewWindow = { [weak self] link in self?.openWindow(link: link) }
+        main.onContinueWatching = { [weak main, weak router] in
+            guard let main, let router else { return }
+            main.carryOut(.resume, with: router)
+        }
         main.onCloseWindow = closing
     }
 
@@ -215,7 +219,7 @@ final class AppCoordinator: WindowDelegate {
         }
         let main = RootView(payload: payload)
         let scene = SceneWindow(window: opened, root: main)
-        wire(main) { [weak self, weak scene] in
+        wire(main, to: scene.router) { [weak self, weak scene] in
             guard let self, let scene else { return }
             self.close(scene)
         }
@@ -265,7 +269,7 @@ final class AppCoordinator: WindowDelegate {
         next.handOver()
         window = next.window
         self.root = next.root
-        wire(next.root) { [weak self] in self?.closeFirstWindow() }
+        wire(next.root, to: router) { [weak self] in self?.closeFirstWindow() }
         window.delegate = self
         router.activate(next.root)
         closing.close()

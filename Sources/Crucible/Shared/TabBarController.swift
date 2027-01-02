@@ -714,6 +714,10 @@ final class TabBarController: UITabBarController {
             command.title = presentedPlayer?.skipTitle ?? appCommand.title
             return
         }
+        if appCommand == .watchTogether, let player = presentedPlayer {
+            command.title = player.togetherTitle ?? appCommand.title
+            return
+        }
         command.title = contentHandler?.title(for: appCommand) ?? appCommand.title
     }
 
@@ -772,6 +776,7 @@ final class TabBarController: UITabBarController {
         case .skip: return !isEditingText && presentedPlayer?.skipTitle != nil
         case .playNext: return !isEditingText && presentedPlayer?.offersNextEpisode == true
         case .rate where presentedPlayer != nil: return !isEditingText && presentedPlayer?.canOpenAfterword == true
+        case .watchTogether where presentedPlayer != nil: return presentedPlayer?.togetherTitle != nil
         case .channelUp, .channelDown: return presentedLivePlayer != nil
         case .closePlayer: return presentedPlayer != nil || presentedLivePlayer != nil || miniPlayer.docked != nil
         case .dismiss: return canDismiss
@@ -783,15 +788,19 @@ final class TabBarController: UITabBarController {
         }
         guard !isShowingModal else { return false }
         switch command {
-        case .home, .discover, .library, .downloads, .you, .search, .browseFolders, .statistics, .history, .surpriseMe, .settings:
+        case .home, .discover, .library, .downloads, .you, .search, .browseFolders, .statistics, .history, .surpriseMe, .settings, .resume:
             return true
+        case .whatToWatch:
+            return HostedBrain.isAvailable
+        case .invite:
+            return !HouseInvite.offered().isEmpty
         case .liveTV:
             return LiveTVPreferences.showsDestination
         case .back:
             return (currentNavigation?.viewControllers.count ?? 0) > 1
         case .switchServer:
             return !DemoMode.shared.isActive
-        case .refresh, .largerPosters, .smallerPosters, .toggleWatched, .download:
+        case .refresh, .largerPosters, .smallerPosters, .toggleWatched, .download, .watchTogether:
             return contentHandler?.canPerform(command) ?? false
         case .play, .rate:
             guard !isEditingText else { return false }
@@ -819,11 +828,17 @@ final class TabBarController: UITabBarController {
         case .surpriseMe:
             open(.home)
             homeScreen?.surprise(.any)
+        case .whatToWatch:
+            open(.home)
+            homeScreen?.openWhatToWatch()
         case .switchServer: presentServerSwitcher()
+        case .invite: InviteFlow.send(from: self)
+        case .resume: OutsideRouter.carryOut(.resume, in: self)
         case .newWindow: WindowActivity.openWindow(for: nil, from: view.window?.windowScene)
         case .skip: presentedPlayer?.performShownSkip()
         case .playNext: presentedPlayer?.playOfferedNextEpisode()
         case .rate where presentedPlayer != nil: presentedPlayer?.toggleAfterword()
+        case .watchTogether where presentedPlayer != nil: presentedPlayer?.toggleTogether()
         case .channelUp: presentedLivePlayer?.zap(by: 1)
         case .channelDown: presentedLivePlayer?.zap(by: -1)
         case .closePlayer where presentedLivePlayer != nil: presentedLivePlayer?.close()
@@ -832,7 +847,7 @@ final class TabBarController: UITabBarController {
         case .smallerText: TextSizeControl.shrink()
         case .standardText: TextSizeControl.reset()
         case .eyeComfort: EyeComfort.press()
-        case .refresh, .largerPosters, .smallerPosters, .play, .toggleWatched, .download, .rate:
+        case .refresh, .largerPosters, .smallerPosters, .play, .toggleWatched, .download, .rate, .watchTogether:
             contentHandler?.perform(command)
         }
     }

@@ -21,9 +21,11 @@ package enum TogetherMenu {
     /// The entry in a title's own menu, which starts a group and plays the title. Nil for one no group can watch.
     package static func title(_ item: PlexMetadata, api: APIClient, alerting: @escaping @MainActor () -> UIViewController?) -> UIAction? {
         guard Together.canStart(item) else { return nil }
-        return UIAction(title: TogetherCopy.title, image: UIImage(systemName: TogetherCopy.symbol)) { _ in
-            Together.shared.begin(item, at: item.resumeSecs, api: api) { alert($0, over: alerting()) }
-        }
+        return UIAction(title: TogetherCopy.title, image: UIImage(systemName: TogetherCopy.symbol)) { _ in begin(item, api: api, alerting: alerting) }
+    }
+
+    package static func begin(_ item: PlexMetadata, api: APIClient, alerting: @escaping @MainActor () -> UIViewController?) {
+        Together.shared.begin(item, at: item.resumeSecs, api: api) { alert($0, over: alerting()) }
     }
 
     package static func alert(_ message: String, over host: UIViewController?) {

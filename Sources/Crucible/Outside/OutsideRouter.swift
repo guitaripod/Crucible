@@ -34,7 +34,7 @@ enum OutsideRouter {
         }
     }
 
-    private static func carryOut(_ ask: OutsideAsk, in tabBar: TabBarController) {
+    static func carryOut(_ ask: OutsideAsk, in tabBar: TabBarController) {
         switch ask {
         case .resume:
             RemoteStart.play(in: tabBar, finding: { try await OutsideLibrary(api: $0).goOn() }, otherwise: { $0.open(.home) })

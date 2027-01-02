@@ -28,7 +28,10 @@ extension RootView {
             return AppCommand(tab.title, keys: [KeyName.chord(KeyName.ctrl, key)] + extra) { [weak self] in self?.select(tab.id) }
         }
         let history = Self.showsWeb ? [AppCommand(WebHistoryCopy.title, keys: [KeyName.chord(KeyName.ctrl, "H")]) { [weak self] in self?.open(.history) }] : []
+        let picks = HostedBrain.isAvailable ? [AppCommand(WatchCopy.title) { [weak self] in self?.openWhatToWatch() }] : []
         return AppCommandGroup(title: String(localized: "Go"), commands: tabs + [
+            AppCommand(String(localized: "Continue Watching"), keys: [KeyName.chord(KeyName.ctrl, "P")]) { [weak self] in self?.onContinueWatching?() },
+        ] + picks + [
             AppCommand(WebCopy.openLink, keys: [KeyName.chord(KeyName.ctrl, "L")]) { [weak self] in self?.presentOpenLink() },
         ] + history + [
             AppCommand(String(localized: "Back"), keys: [KeyName.chord(KeyName.alt, KeyName.left), KeyName.esc]) { [weak self] in _ = self?.handleBack() },

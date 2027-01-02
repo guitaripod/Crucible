@@ -42,6 +42,17 @@ extension PlayerCoordinator {
         moreButton = button
     }
 
+    /// What the menu bar's Watch Together does here: starts a group, or leaves the one this device is in. Nil where neither can be.
+    var togetherTitle: String? {
+        if Together.shared.status != nil { return TogetherCopy.leave }
+        return Together.canStart(request) ? TogetherCopy.title : nil
+    }
+
+    func toggleTogether() {
+        guard Together.shared.status == nil else { return Together.shared.leave() }
+        Together.shared.beginHere(request.metadata, api: api) { [weak self] in TogetherMenu.alert($0, over: self?.alertHost) }
+    }
+
     /// Everything the player offers besides the transport; `customizing` adds the sheet that chooses the deck's controls, which
     /// Picture First has none of.
     func playerMenu(customizing: Bool = true) -> UIMenu {

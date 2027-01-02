@@ -6,13 +6,13 @@ import CrucibleCore
 enum AppCommand: String, CaseIterable {
     case home, discover, library, liveTV, downloads, you, search
     case back, dismiss
-    case browseFolders, statistics, history, surpriseMe
+    case browseFolders, statistics, history, whatToWatch, surpriseMe
     case refresh, largerPosters, smallerPosters
     case biggerText, smallerText, standardText
     case eyeComfort
     case channelUp, channelDown
-    case play, skip, playNext, closePlayer, toggleWatched, download, rate
-    case settings, switchServer
+    case resume, play, skip, playNext, closePlayer, watchTogether, toggleWatched, download, rate
+    case settings, switchServer, invite
     case newWindow
 
     var title: String {
@@ -29,6 +29,7 @@ enum AppCommand: String, CaseIterable {
         case .browseFolders: return String(localized: "Browse Folders")
         case .statistics: return String(localized: "Statistics")
         case .history: return String(localized: "Watch History")
+        case .whatToWatch: return WatchCopy.title
         case .surpriseMe: return String(localized: "Surprise Me")
         case .refresh: return String(localized: "Refresh")
         case .largerPosters: return String(localized: "Larger Posters")
@@ -38,16 +39,19 @@ enum AppCommand: String, CaseIterable {
         case .standardText: return String(localized: "Make Text Normal Size", comment: "Mac View menu command that puts the app's text size back to the default")
         case .channelUp: return LiveTVCopy.channelUp
         case .channelDown: return LiveTVCopy.channelDown
+        case .resume: return String(localized: "Continue Watching")
         case .play: return String(localized: "Play")
         case .skip: return String(localized: "Skip Intro")
         case .playNext: return String(localized: "Play Next Episode")
         case .closePlayer: return String(localized: "Close Player")
+        case .watchTogether: return TogetherCopy.title
         case .toggleWatched: return String(localized: "Mark as Watched")
         case .download: return String(localized: "Download")
         case .rate: return String(localized: "Rate…", comment: "Menu bar command that opens the star rating control for the title on screen")
         case .eyeComfort: return EyeComfortCopy.title
         case .settings: return String(localized: "Settings…")
         case .switchServer: return String(localized: "Switch Server…")
+        case .invite: return InviteCopy.title
         case .newWindow: return String(localized: "New Window")
         }
     }
@@ -66,6 +70,7 @@ enum AppCommand: String, CaseIterable {
         case .browseFolders: return "folder"
         case .statistics: return "chart.bar"
         case .history: return "clock.arrow.circlepath"
+        case .whatToWatch: return "wand.and.stars"
         case .surpriseMe: return "shuffle"
         case .refresh: return "arrow.clockwise"
         case .largerPosters: return "plus.magnifyingglass"
@@ -76,15 +81,18 @@ enum AppCommand: String, CaseIterable {
         case .eyeComfort: return "sunset"
         case .channelUp: return "chevron.up"
         case .channelDown: return "chevron.down"
+        case .resume: return "play.circle"
         case .play: return "play.fill"
         case .skip: return "forward.end"
         case .playNext: return "forward.frame"
         case .closePlayer: return "xmark"
+        case .watchTogether: return TogetherCopy.symbol
         case .toggleWatched: return "checkmark.circle"
         case .download: return "arrow.down.circle"
         case .rate: return "star"
         case .settings: return "gearshape"
         case .switchServer: return "server.rack"
+        case .invite: return InviteCopy.symbol
         case .newWindow: return "macwindow.badge.plus"
         }
     }
@@ -114,13 +122,15 @@ enum AppCommand: String, CaseIterable {
         case .eyeComfort: return ("e", [.command, .alternate])
         case .channelUp: return (UIKeyCommand.inputUpArrow, .command)
         case .channelDown: return (UIKeyCommand.inputDownArrow, .command)
+        case .resume: return ("p", .command)
         case .play: return (" ", [])
         case .skip: return ("s", [])
         case .playNext: return ("n", [])
         case .rate: return ("r", [])
         case .settings: return (",", .command)
         case .newWindow: return ("n", .command)
-        case .closePlayer, .toggleWatched, .download, .switchServer: return nil
+        case .watchTogether: return ("t", [.command, .shift])
+        case .whatToWatch, .closePlayer, .toggleWatched, .download, .switchServer, .invite: return nil
         }
     }
 
@@ -175,10 +185,10 @@ extension CommandHandling {
 @MainActor
 enum AppMenu {
     static func build(_ builder: any UIMenuBuilder) {
-        let account = [AppCommand.settings, .switchServer].map { $0.menuElement() }
+        let account = [AppCommand.settings, .switchServer, .invite].map { $0.menuElement() }
         if builder.menu(for: .preferences) != nil {
             builder.replaceChildren(ofMenu: .preferences) { _ in [account[0]] }
-            builder.insertSibling(UIMenu(options: .displayInline, children: [account[1]]), afterMenu: .preferences)
+            builder.insertSibling(UIMenu(options: .displayInline, children: Array(account.dropFirst())), afterMenu: .preferences)
         } else {
             builder.insertChild(UIMenu(options: .displayInline, children: account), atEndOfMenu: .application)
         }
@@ -225,7 +235,7 @@ enum AppMenu {
         var sections = [
             UIMenu(options: .displayInline, children: [AppCommand.home, .discover, .library, .liveTV, .downloads, .you, .search].map { $0.menuElement() }),
             UIMenu(options: .displayInline, children: [AppCommand.back.menuElement()]),
-            UIMenu(options: .displayInline, children: [AppCommand.browseFolders, .statistics, .history, .surpriseMe].map { $0.menuElement() }),
+            UIMenu(options: .displayInline, children: [AppCommand.browseFolders, .statistics, .history, .whatToWatch, .surpriseMe].map { $0.menuElement() }),
         ]
         if !extras.isEmpty {
             sections.append(UIMenu(options: .displayInline, children: extras.map { $0.menuElement() }))
@@ -235,7 +245,8 @@ enum AppMenu {
 
     private static var media: UIMenu {
         UIMenu(title: String(localized: "Media"), identifier: mediaIdentifier, children: [
-            UIMenu(options: .displayInline, children: [AppCommand.play, .skip, .playNext, .closePlayer].map { $0.menuElement() }),
+            UIMenu(options: .displayInline, children: [AppCommand.resume, .play, .skip, .playNext, .closePlayer].map { $0.menuElement() }),
+            UIMenu(options: .displayInline, children: [AppCommand.watchTogether.menuElement()]),
             UIMenu(options: .displayInline, children: [AppCommand.channelUp, .channelDown].map { $0.menuElement() }),
             UIMenu(options: .displayInline, children: [AppCommand.toggleWatched, .download, .rate].map { $0.menuElement() }),
         ])

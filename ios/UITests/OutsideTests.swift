@@ -57,6 +57,14 @@ final class OutsideTests: XCTestCase {
         IOSTest.capture("page", in: self)
     }
 
+    func testCommandPGoesOnFromTheKeyboard() async throws {
+        let (app, mock) = try await IOSTest.launchAtHome()
+        app.typeKey("p", modifierFlags: .command)
+        try await mock.assertPlays("4012")
+        IOSTest.settle(2)
+        IOSTest.capture("keyboard", in: self)
+    }
+
     func testALockedWidgetLeadsToPro() async throws {
         let (app, _) = try await IOSTest.launchAtHome(["CRUCIBLE_PRO": "free", "CRUCIBLE_PRO_WEEK": "none"])
         try ask("crucible://pro/widgets")

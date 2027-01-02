@@ -35,6 +35,13 @@ extension RootView {
         }
     }
 
+    /// Opens What to Watch over the place that is shown, as Home's tile does; what plays goes on in the corner.
+    func openWhatToWatch() {
+        setAside()
+        guard !(current?.top is WhatToWatchAskScreen) else { return }
+        push(WhatToWatchAskScreen(api: payload.api))
+    }
+
     private func setAside() {
         minimizePlayer()
         shorts?.close(animated: false)

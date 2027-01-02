@@ -1,4 +1,5 @@
 import CrucibleCore
+import CrucibleDesign
 @preconcurrency import UIKit
 
 extension MediaDetailViewController: CommandHandling, MediaScreen {
@@ -17,6 +18,7 @@ extension MediaDetailViewController: CommandHandling, MediaScreen {
         case .toggleWatched: return model != nil && discovery == nil
         case .rate: return model != nil && loadedFromServer && discovery == nil
         case .download: return discovery == nil && (model.map { HomeMediaRules.isDownloadable($0.item) } ?? false)
+        case .watchTogether: return discovery == nil && (model.map { Together.canStart($0.item) } ?? false)
         case .refresh: return true
         default: return false
         }
@@ -30,6 +32,7 @@ extension MediaDetailViewController: CommandHandling, MediaScreen {
         case .download:
             guard discovery == nil, let model else { return }
             DetailDownload.performTap(for: model.item, from: self, sourceView: nil)
+        case .watchTogether: model.map { TogetherMenu.begin($0.item, api: api) { [weak self] in self } }
         case .refresh: refreshPage()
         default: break
         }
