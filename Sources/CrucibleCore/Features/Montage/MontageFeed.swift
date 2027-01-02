@@ -80,12 +80,12 @@ package struct MontageFeed: Sendable {
     }
 
     /// What the scenes' stills lie in, each thing once: scenes that follow each other on a sheet share it. Sheets are ten times what
-    /// single stills are, so none is fetched over mobile data.
+    /// single stills are, so none is fetched over mobile data or in Low Data Mode.
     private static func wanted(for scenes: [MontageScene]) -> [Wanted] {
         scenes.reduce(into: []) { wanted, scene in
             switch scene.still {
             case .bytes(let range, let index): wanted.append(.bytes(index: index, range))
-            case .place(let place, let sheets) where !NetworkConditions.isCellular:
+            case .place(let place, let sheets) where !NetworkConditions.isMetered:
                 if case .sheet(sheets, place.sheet, let places)? = wanted.last {
                     wanted[wanted.count - 1] = .sheet(sheets, number: place.sheet, places + [place])
                 } else {
@@ -248,7 +248,7 @@ package final class MontageDirector {
     package init() {}
 
     /// The viewer rests on `subject`, and its stills come once they have for as long as `settling`. `savesPower` keeps to the
-    /// stills, as mobile data does.
+    /// stills, as mobile data and Low Data Mode do.
     package func rest(on subject: MontageSubject, api: APIClient, settling: Duration = MontageMotion.rest, savesPower: Bool = false,
                       deliver: @escaping @MainActor (Arrival) -> Void) {
         guard subject != self.subject else { return }
@@ -259,7 +259,7 @@ package final class MontageDirector {
             try? await Task.sleep(for: settling)
             guard !Task.isCancelled, let montage = await self?.montage(of: subject, api: api), !Task.isCancelled else { return }
             if !montage.pictures.isEmpty { deliver(.stills(montage.pictures)) }
-            guard !savesPower, !NetworkConditions.isCellular else { return }
+            guard !savesPower, !NetworkConditions.isMetered else { return }
             try? await Task.sleep(for: Self.beforeAsking)
             guard !Task.isCancelled, let film = await MontageReels.shared.reel(of: montage.scenes, plexToken: api.token), !Task.isCancelled else { return }
             deliver(.moving(film))

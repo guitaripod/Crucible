@@ -6,5 +6,6 @@ module CLinuxServices {
     header "crucible_pinned.h"
     header "crucible_notify.h"
     header "crucible_portal_watch.h"
+    header "crucible_system_watch.h"
     export *
 }

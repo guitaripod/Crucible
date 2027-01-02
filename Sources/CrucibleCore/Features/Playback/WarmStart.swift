@@ -60,8 +60,8 @@ package enum StreamCost: Sendable, Equatable {
 package struct WarmConditions: Sendable, Equatable {
     /// Instant Start is on in Settings.
     package var isEnabled: Bool
-    /// The connection is cellular, where bytes nobody watches cost money.
-    package var isCellular: Bool
+    /// Mobile data or Low Data Mode, where bytes nobody watches cost money or are not wanted.
+    package var isMetered: Bool
     /// The device is in Low Power Mode.
     package var savesPower: Bool
     /// The device is hot enough that the system asks apps to do less.
@@ -75,9 +75,9 @@ package struct WarmConditions: Sendable, Equatable {
         return isHot ? "the device is hot" : nil
     }
 
-    package init(isEnabled: Bool = true, isCellular: Bool = false, savesPower: Bool = false, isHot: Bool = false, isPlaying: Bool = false) {
+    package init(isEnabled: Bool = true, isMetered: Bool = false, savesPower: Bool = false, isHot: Bool = false, isPlaying: Bool = false) {
         self.isEnabled = isEnabled
-        self.isCellular = isCellular
+        self.isMetered = isMetered
         self.savesPower = savesPower
         self.isHot = isHot
         self.isPlaying = isPlaying
@@ -110,7 +110,7 @@ package enum WarmStartRule {
     /// How far a title whose stream costs `cost` is made ready for a viewer showing `intent`.
     package static func depth(intent: PlayIntent, cost: StreamCost, conditions: WarmConditions) -> WarmDepth {
         guard allows(conditions) else { return .none }
-        guard !conditions.isCellular, !conditions.savesPower, !conditions.isPlaying else { return .resolved }
+        guard !conditions.isMetered, !conditions.savesPower, !conditions.isPlaying else { return .resolved }
         switch cost {
         case .file: return .loaded
         case .remux: return intent == .poised ? .loaded : .resolved

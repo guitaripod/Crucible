@@ -192,7 +192,7 @@ package final class PlaybackWarmUp {
         let process = ProcessInfo.processInfo
         return WarmConditions(
             isEnabled: Preferences.instantStart && !isSwitchedOffForThisLaunch,
-            isCellular: NetworkConditions.isCellular,
+            isMetered: NetworkConditions.isMetered,
             savesPower: process.isLowPowerModeEnabled,
             isHot: process.thermalState == .serious || process.thermalState == .critical,
             isPlaying: PlaybackSession.isAnyPlaying

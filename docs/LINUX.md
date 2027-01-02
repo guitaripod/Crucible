@@ -240,6 +240,8 @@ Measured in the headless KWin on the mock library (`mock-session.sh`, the captur
 - **Windows:** several windows share one connection, as on the iPad (`SceneDelegate.launchLeader`); each restores its tab and screen, and a title opens in a new window from its context menu or by middle click.
 - **Only on Linux:** web video with its downloads, the YouTube destination and Open Link (§14).
 - **Not on Linux:** Top Shelf, widgets and the Live Activity; they have no Linux equivalent worth building.
+- **Mobile data and power saver:** a connection NetworkManager counts as metered (a phone's hotspot, or one marked so) and the power-saver profile hold back Instant Start's loading and the moving stills on cards, as mobile data, Low Data Mode and Low Power Mode do on Apple's devices (`SystemConditionsWatch`).
+- **Asked from outside:** the launcher file carries two actions, Resume and Search (a right click in the app menu, the dock or the task bar), and any script can open `crucible://resume`, `crucible://play?q=…`, `crucible://search?q=…`, `crucible://scene?q=…` and `crucible://page/…`. They go through the same `OutsideAsk` as Siri and Shortcuts on Apple's devices.
 
 ## 7. Playback
 

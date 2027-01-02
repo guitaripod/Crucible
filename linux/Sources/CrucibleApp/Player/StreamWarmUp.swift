@@ -134,7 +134,8 @@ final class StreamWarmUp {
     /// Opens the resolved file in a paused mpv, where `WarmStartRule` finds that costs nobody anything.
     private func open(_ resolved: ResolvedStream, at start: Double, for entry: Held, in window: Window) {
         guard held === entry, entry.player == nil else { return }
-        let conditions = WarmConditions(isEnabled: Self.isEnabled, isPlaying: PlayerScreen.active != nil)
+        let conditions = WarmConditions(isEnabled: Self.isEnabled, isMetered: NetworkConditions.isMetered, savesPower: NetworkConditions.savesPower,
+                                        isPlaying: PlayerScreen.active != nil)
         let cost = StreamCost(resolved)
         let depth = resolved.isDirectPlay ? WarmStartRule.depth(intent: .poised, cost: cost, conditions: conditions) : .resolved
         MidgarLog.notice("Instant Start: ratingKey=\(entry.plan.ratingKey) cost=\(cost) depth=\(depth.logName)", category: .playback)

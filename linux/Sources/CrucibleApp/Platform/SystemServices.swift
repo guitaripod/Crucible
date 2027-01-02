@@ -1,4 +1,5 @@
 import CLinuxServices
+import CrucibleCore
 import CrucibleUI
 import Foundation
 import Kiln
@@ -87,6 +88,26 @@ final class DesktopSettingsWatch {
         MainActor.assumeIsolated {
             DesktopAccessibility.apply(to: DesktopSettingsWatch.windows().first)
         }
+    }
+}
+
+/// Keeps `NetworkConditions` to what the system says: a connection NetworkManager counts as metered (a phone's hotspot, or one
+/// the viewer marked so) is mobile data, and the power-saver profile is this platform's Low Power Mode. Both hold back what
+/// Crucible fetches ahead of a wish. Where neither service runs, nothing is held back.
+@MainActor
+final class SystemConditionsWatch {
+    private let handle: OpaquePointer
+
+    init?(loop: EventLoop) {
+        guard let handle = crucible_system_watch_create(SystemConditionsWatch.handler, nil) else { return nil }
+        self.handle = handle
+        loop.add(fd: crucible_system_watch_fd(handle)) { _ in crucible_system_watch_process(handle) }
+    }
+
+    private static let handler: crucible_system_watch_handler = { _, metered, savesPower in
+        NetworkConditions.isCellular = metered
+        NetworkConditions.savesPower = savesPower
+        MidgarLog.notice("System: metered connection \(metered), power saver \(savesPower)", category: .lifecycle)
     }
 }
 

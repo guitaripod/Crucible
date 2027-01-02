@@ -52,7 +52,7 @@ struct WarmStartTests {
         #expect(WarmConditions().refusal == nil)
         #expect(WarmConditions(isEnabled: false).refusal == "switched off")
         #expect(WarmConditions(isHot: true).refusal == "the device is hot")
-        #expect(WarmConditions(isCellular: true, savesPower: true).refusal == nil)
+        #expect(WarmConditions(isMetered: true, savesPower: true).refusal == nil)
     }
 
     @Test func aConvertedStreamTheServerSaidNothingAboutIsTakenForAnEncode() {
@@ -74,9 +74,22 @@ struct WarmStartTests {
     }
 
     @Test func nothingIsLoadedOnMobileDataALowBatteryOrBesideAPlayingStream() {
-        for conditions in [WarmConditions(isCellular: true), WarmConditions(savesPower: true), WarmConditions(isPlaying: true)] {
+        for conditions in [WarmConditions(isMetered: true), WarmConditions(savesPower: true), WarmConditions(isPlaying: true)] {
             #expect(WarmStartRule.depth(intent: .poised, cost: .file, conditions: conditions) == .resolved)
         }
+    }
+
+    @Test func lowDataModeHoldsBackLikeMobileDataAndLeavesTheQualityAlone() {
+        let before = (NetworkConditions.isCellular, NetworkConditions.asksForLess)
+        defer { (NetworkConditions.isCellular, NetworkConditions.asksForLess) = before }
+        NetworkConditions.isCellular = false
+        NetworkConditions.asksForLess = true
+        #expect(NetworkConditions.isMetered)
+        #expect(!NetworkConditions.isCellular)
+        NetworkConditions.asksForLess = false
+        #expect(!NetworkConditions.isMetered)
+        NetworkConditions.isCellular = true
+        #expect(NetworkConditions.isMetered)
     }
 
     @Test func switchedOffOrOnAHotDeviceNothingIsMadeReady() {

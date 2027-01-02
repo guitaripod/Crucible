@@ -24,7 +24,7 @@ final class CardMontages: MontageSource {
     func rest(on montage: CardMontage, for slot: MontageSlot, in window: Window) {
         guard let api else { return }
         let subject = MontageSubject(id: montage.id, kind: montage.isSeries ? .series : .single)
-        director.rest(on: subject, api: api) { [weak self, weak slot, weak window] arrival in
+        director.rest(on: subject, api: api, savesPower: NetworkConditions.savesPower) { [weak self, weak slot, weak window] arrival in
             guard let self, let slot, let window else { return }
             switch arrival {
             case .stills(let pictures): self.prepare(pictures, of: montage, for: slot, in: window)

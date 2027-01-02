@@ -63,14 +63,38 @@ extension Preferences {
     }
 }
 
-/// Whether the device is on a cellular connection right now, kept current by the player module's path monitor so the
-/// stream resolver, which has no access to the network framework, can pick the cellular quality.
+/// What the connection in use costs the viewer, kept current by whoever can ask the system (the player module's path monitor on
+/// Apple platforms, NetworkManager on Linux), so the stream resolver and everything fetched ahead of a wish can go by it.
 package enum NetworkConditions {
-    private static let cellular = OSAllocatedUnfairLock(initialState: false)
+    private struct Conditions {
+        var isCellular = false
+        var asksForLess = false
+        var savesPower = false
+    }
 
+    private static let conditions = OSAllocatedUnfairLock(initialState: Conditions())
+
+    /// Mobile data: the device's own, or a phone's lent to it over Wi-Fi.
     package static var isCellular: Bool {
-        get { cellular.withLock { $0 } }
-        set { cellular.withLock { $0 = newValue } }
+        get { conditions.withLock { $0.isCellular } }
+        set { conditions.withLock { $0.isCellular = newValue } }
+    }
+
+    /// The viewer switched on Low Data Mode for this network.
+    package static var asksForLess: Bool {
+        get { conditions.withLock { $0.asksForLess } }
+        set { conditions.withLock { $0.asksForLess = newValue } }
+    }
+
+    /// Bytes nobody asked for are not to be fetched here.
+    package static var isMetered: Bool {
+        conditions.withLock { $0.isCellular || $0.asksForLess }
+    }
+
+    /// The desktop is in its power-saver profile, where the platform has no word of its own for it.
+    package static var savesPower: Bool {
+        get { conditions.withLock { $0.savesPower } }
+        set { conditions.withLock { $0.savesPower = newValue } }
     }
 }
 
