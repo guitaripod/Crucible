@@ -32,6 +32,7 @@ extension PlayerCoordinator {
     private func presentPostPlay(_ suggestions: [PlexMetadata], after ended: PlaybackRequest) -> Bool {
         guard let playerVC, playerVC.presentedViewController == nil, playerVC.viewIfLoaded?.window != nil else { return false }
         removeUpNextOverlay()
+        bringControlsBack()
         removeSkipButton()
         removeSkipToast(animated: false)
         let origin = WatchCardOrigin(finished: ended)

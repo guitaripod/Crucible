@@ -73,6 +73,7 @@ final class PlayerCoordinator: NSObject {
     var scrubPreview: ScrubPreview?
     var shownSkip: (title: String, target: Double, kind: SkipKind)?
     var shownUpNext: UpNextOffer?
+    var controlsReturn: UITapGestureRecognizer?
     var skipToast: SkipToastView?
     private var advanceIndicator: AdvanceIndicator?
     var isInPiP = false {
@@ -548,6 +549,7 @@ final class PlayerCoordinator: NSObject {
         if let overlay = upNextOverlay {
             guard offer.playbackEnded else { return }
             overlay.markPlaybackEnded()
+            stepControlsAside()
             shownUpNext = offer
             return
         }
@@ -595,6 +597,7 @@ final class PlayerCoordinator: NSObject {
         upNextOverlay = overlay
         shownUpNext = offer
         session.setUpNextVisible(true)
+        if offer.playbackEnded { stepControlsAside() }
         overlay.begin()
     }
 
@@ -641,6 +644,7 @@ final class PlayerCoordinator: NSObject {
         guard session.isAtCreditsOrEnd else {
             MidgarLog.notice("Up Next countdown ended away from the credits ratingKey=\(request.ratingKey); staying on this episode", category: .playback)
             removeUpNextOverlay()
+            bringControlsBack()
             return
         }
         guard asksStillWatching else {
@@ -752,6 +756,7 @@ final class PlayerCoordinator: NSObject {
         } else {
             playerVC?.player = player
         }
+        bringControlsBack()
         updateNowPlaying()
         followScrubStills()
         isAdvancing = false

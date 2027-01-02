@@ -165,8 +165,8 @@ final class UpNextOverlayView: UIView {
         }
     }
 
-    /// Anchors the card bottom-right in landscape and bottom-center in portrait, following the
-    /// host's shape as the device rotates.
+    /// Anchors the card bottom-right in landscape and bottom-center in portrait, over the title and the time bar the system
+    /// player draws there, following the host's shape as the device rotates.
     /// Pins the card above the deck when the player has one, so the card and the controls never sit on each other.
     func present(in host: UIView, above deck: UIView? = nil) {
         translatesAutoresizingMaskIntoConstraints = false
@@ -181,7 +181,7 @@ final class UpNextOverlayView: UIView {
         ]
         portraitConstraints = [
             centerXAnchor.constraint(equalTo: guide.centerXAnchor),
-            bottomAnchor.constraint(equalTo: anchor?.topAnchor ?? guide.bottomAnchor, constant: anchor == nil ? -96 : -16),
+            bottomAnchor.constraint(equalTo: anchor?.topAnchor ?? guide.bottomAnchor, constant: anchor == nil ? -150 : -16),
         ]
         NSLayoutConstraint.activate([
             preferredWidth,

@@ -15,7 +15,7 @@ final class DescribedSearchTests: XCTestCase {
         let app = IOSTest.launch(extraEnvironment: [
             "CRUCIBLE_PHONE_MOCK": mock, "CRUCIBLE_PLEXTV": mock, "CRUCIBLE_PRO": "lifetime",
             "CRUCIBLE_FIND": answer, "CRUCIBLE_FIND_DELAY_MS": "4000",
-        ])
+        ], arguments: ["-upNext.countdown", "<integer>30</integer>"])
         let tab = IOSTest.tab(app, "Search")
         XCTAssertTrue(tab.waitForExistence(timeout: 90), "the main UI never appeared")
         tab.tap()
@@ -53,6 +53,25 @@ final class DescribedSearchTests: XCTestCase {
         XCTAssertTrue(top.waitForNonExistence(timeout: 20), "the scene never opened the player")
         IOSTest.settle(4)
         IOSTest.capture("playing", in: self)
+        upNextHasTheScreenToItself(app)
+    }
+
+    /// The scene is past the end of the mock's short file, so the episode ends at once with the Up Next card up. The system player
+    /// shows its controls by itself then, which would lie over the card and take its first tap.
+    private func upNextHasTheScreenToItself(_ app: XCUIApplication) {
+        let next = app.buttons["Play Now"].firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 20), "the end of the episode brought no Up Next card")
+        XCTAssertFalse(systemControls(app).exists, "the player's own controls lie over the card")
+        XCTAssertTrue(next.isHittable, "Play Now is under something")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)).tap()
+        XCTAssertTrue(systemControls(app).waitForExistence(timeout: 5), "a tap on the picture did not bring the controls back")
+        IOSTest.settle(0.7)
+        IOSTest.capture("controls-back", in: self)
+    }
+
+    /// The system player's skip buttons, which stand in the middle of the picture whenever its controls are up.
+    private func systemControls(_ app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'skip back' OR label CONTAINS[c] 'backward' OR identifier CONTAINS[c] 'skip back'")).firstMatch
     }
 
     /// Play Scene's place on the top result, which VoiceOver and so a test reads as one element: the row above Play, whose own

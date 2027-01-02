@@ -130,7 +130,7 @@ final class ApiFeaturesTests: XCTestCase {
     }
 
     func testWithTheDefaultSettingsTheNextEpisodePlaysOnItsOwnAfterTheCredits() {
-        let app = enterDemo(arguments: ["-autoplayNextEpisode", "YES", "-skipOutroMode", "0", "-upNext.countdown", "5"])
+        let app = enterDemo(arguments: ["-autoplayNextEpisode", "YES", "-skipOutroMode", "0", "-upNext.countdown", "<integer>5</integer>"])
         openTitle(app, "Paper Lanterns")
         let play = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Play' OR label BEGINSWITH 'Resume'")).firstMatch
         XCTAssertTrue(play.waitForExistence(timeout: 20), "the show has no Play button")
