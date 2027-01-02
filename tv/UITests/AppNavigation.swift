@@ -43,6 +43,22 @@ enum AppNavigation {
         return focusedIdentifier(app).hasPrefix(prefix)
     }
 
+    /// Presses Down until the open menu's item labelled `label` has focus; returns whether it got there.
+    static func focusMenuItem(_ app: XCUIApplication, _ label: String, limit: Int = 12) -> Bool {
+        for _ in 0..<limit {
+            if focusIsOn(app, label) { return true }
+            TVTest.remote.press(.down)
+            TVTest.settle(0.5)
+        }
+        return focusIsOn(app, label)
+    }
+
+    /// A menu item takes focus as an unlabelled cell whose child carries the title.
+    private static func focusIsOn(_ app: XCUIApplication, _ label: String) -> Bool {
+        let focused = focusedElement(app)
+        return focused.label == label || focused.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).count > 0
+    }
+
     /// Brings focus back to the tab bar from anywhere in a tab's root screen.
     static func focusTabBar(_ app: XCUIApplication) {
         let tabBar = app.tabBars.firstMatch
