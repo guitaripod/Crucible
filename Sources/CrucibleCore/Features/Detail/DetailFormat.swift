@@ -23,12 +23,16 @@ package enum DetailFormat {
         return PortableFormat.duration(seconds, width: .full)
     }
 
+    /// "S2 · E4" with the letters of the app's language, "E4" without a season, and nothing without an episode.
     package static func episodeCode(season: Int?, episode: Int?) -> String? {
-        switch (season, episode) {
-        case let (s?, e?): return "S\(s) · E\(e)"
-        case let (nil, e?): return "E\(e)"
-        default: return nil
-        }
+        episode.map { HomeFormat.episodeLine(season: season, episode: $0, tail: nil) }
+    }
+
+    /// A length of time a line never breaks inside, neither at a space nor, in Korean, Japanese and Chinese, between a
+    /// number and its unit.
+    package static func unbroken(_ duration: String) -> String {
+        duration.replacingOccurrences(of: " ", with: "\u{00A0}")
+            .replacingOccurrences(of: "(?<=[0-9])(?=[^\\x{00}-\\x{FF}])", with: "\u{2060}", options: .regularExpression)
     }
 
     /// The most scores a meta line carries, so it stays one compact line beside the year and the runtime.

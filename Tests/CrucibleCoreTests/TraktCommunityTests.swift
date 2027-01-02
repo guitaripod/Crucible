@@ -172,7 +172,7 @@ struct TraktCommunityDecodingTests {
 
     @Test func whatAMemberWatchesNamesTheShowAndEpisode() throws {
         let episode = try decode(TraktWatchingNow.self, #"{"type":"episode","episode":{"season":2,"number":5,"title":"Low Tide"},"show":{"title":"Dry Season"}}"#)
-        #expect(episode.title == "Dry Season" && episode.subtitle == "S2E5 · Low Tide")
+        #expect(episode.title == "Dry Season" && episode.subtitle == "S2 E5 · Low Tide")
         let movie = try decode(TraktWatchingNow.self, #"{"type":"movie","movie":{"title":"Halcyon","year":2024}}"#)
         #expect(movie.title == "Halcyon" && movie.subtitle == "2024")
     }

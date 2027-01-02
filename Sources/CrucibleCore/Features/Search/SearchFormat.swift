@@ -2,7 +2,12 @@ import Foundation
 
 package enum SearchFormat {
     package static func episodeCode(_ item: PlexMetadata) -> String? {
-        guard let season = item.parentIndex, let episode = item.index else { return nil }
+        episodeCode(season: item.parentIndex, episode: item.index)
+    }
+
+    /// "S2 E5" with the letters of the app's language, or nothing where either number is missing.
+    package static func episodeCode(season: Int?, episode: Int?) -> String? {
+        guard let season, let episode else { return nil }
         return String(localized: "S\(season) E\(episode)")
     }
 

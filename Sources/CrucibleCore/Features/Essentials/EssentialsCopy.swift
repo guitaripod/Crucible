@@ -2,9 +2,9 @@ import Foundation
 
 /// The words Essentials uses on every screen, so the iPhone, iPad and Apple TV say the same thing.
 package enum EssentialsCopy {
-    /// "8 h 6 min", "45 min", which a line never breaks inside.
+    /// "8 h 6 m", "45 min", as the runtimes beside it are written, which a line never breaks inside.
     package static func duration(_ seconds: Double) -> String {
-        (PortableFormat.duration(seconds, width: .abbreviated, dropZeros: true) ?? "").replacingOccurrences(of: " ", with: "\u{00A0}")
+        DetailFormat.runtime(max(60, seconds)).map(DetailFormat.unbroken) ?? ""
     }
 
     /// The bar's title: the level in use.

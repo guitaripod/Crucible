@@ -20,9 +20,7 @@ extension HistoryItem {
         let isEpisode = type == "episode"
         var subtitleParts = [String]()
         if isEpisode {
-            if let parentIndex { subtitleParts.append("S\(parentIndex)") }
-            if let index { subtitleParts.append("E\(index)") }
-            if index == nil || visibleTitle == title { subtitleParts.append(visibleTitle) }
+            subtitleParts.append(HomeFormat.episodeLine(season: parentIndex, episode: index, tail: index == nil || visibleTitle == title ? visibleTitle : nil))
         } else {
             subtitleParts.append(type == "show" ? String(localized: "Show", comment: "Media type: a TV show") : String(localized: "Movie", comment: "Media type: a film"))
         }

@@ -111,6 +111,8 @@ struct EssentialsTests {
         let saved = EssentialsCopy.duration(4 * 3600 + 31 * 60)
         #expect(saved.contains("31"))
         #expect(!saved.contains(" "))
+        #expect(DetailFormat.unbroken("4시간 31분") == "4\u{2060}시간\u{00A0}31\u{2060}분")
+        #expect(DetailFormat.unbroken("4 h 31 m") == "4\u{00A0}h\u{00A0}31\u{00A0}m")
     }
 
     @Test func aLibrarySplitIntoSeasonsStillLinesUp() throws {

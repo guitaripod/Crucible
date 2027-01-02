@@ -534,8 +534,7 @@ package struct TraktWatchingNow: Decodable, Equatable, Sendable {
         let episode = try? container.decodeIfPresent(Item.self, forKey: .episode)
         if let show, let episode {
             title = show.title ?? ""
-            let code = [episode.season.map { "S\($0)" }, episode.number.map { "E\($0)" }].compactMap { $0 }.joined()
-            subtitle = [code, episode.title].compactMap { $0?.trimmedOrNil }.joined(separator: " · ").trimmedOrNil
+            subtitle = [SearchFormat.episodeCode(season: episode.season, episode: episode.number), episode.title].compactMap { $0?.trimmedOrNil }.joined(separator: " · ").trimmedOrNil
         } else {
             title = movie?.title ?? ""
             subtitle = movie?.year.map(String.init)

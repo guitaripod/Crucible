@@ -847,8 +847,7 @@ final class MediaDetailViewController: CardCollectionViewController {
     /// What the composer and the comment screens call this title: an episode by its show and its own name.
     private static func communityTitle(_ item: PlexMetadata) -> String {
         guard item.type == "episode", let show = item.grandparentTitle else { return item.visibleTitle }
-        let code = [item.parentIndex.map { "S\($0)" }, item.index.map { "E\($0)" }].compactMap { $0 }.joined()
-        return [show, code.isEmpty ? nil : code, item.visibleTitle].compactMap { $0 }.joined(separator: " · ")
+        return [show, SearchFormat.episodeCode(item), item.visibleTitle].compactMap { $0 }.joined(separator: " · ")
     }
 
     override func collectionView(_ collectionView: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {

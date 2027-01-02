@@ -145,7 +145,7 @@ package final class TraktPlugin: IntegrationPlugin {
     func announceWatched(_ subject: PlaybackSubject) {
         let subtitle: String?
         if subject.isEpisode, let show = subject.showTitle {
-            subtitle = [show, subject.seasonNumber.map { "S\($0)" }, subject.episodeNumber.map { "E\($0)" }].compactMap { $0 }.joined(separator: " · ")
+            subtitle = [show, HomeFormat.episodeLine(season: subject.seasonNumber, episode: subject.episodeNumber, tail: nil)].filter { !$0.isEmpty }.joined(separator: " · ")
         } else {
             subtitle = nil
         }

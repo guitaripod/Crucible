@@ -166,11 +166,11 @@ package enum StreamInfo {
         }
     }
 
-    /// "23.976 fps", "24 fps" or "59.94 fps".
+    /// "23.976 fps", "24 fps" or "59.94 fps", which a line never breaks at a slash, as in "23.976 帧/秒".
     package static func frameRate(_ rate: Double) -> String? {
         guard rate.isFinite, rate > 0 else { return nil }
         let number = rate.formatted(.number.precision(.fractionLength(0...3)).locale(Formatters.interfaceLocale))
-        return String(localized: "\(number) fps", comment: "Stream Info: video frames per second, as in \"23.976 fps\"")
+        return String(localized: "\(number) fps", comment: "Stream Info: video frames per second, as in \"23.976 fps\"").replacingOccurrences(of: "/", with: "/\u{2060}")
     }
 
     private static func method(_ stream: ResolvedStream) -> String {
