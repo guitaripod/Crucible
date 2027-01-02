@@ -27,10 +27,9 @@ final class CastContentView: UIView, UIContentView {
 
     private static let avatarSize = Theme.Size.castAvatar
 
-    private let avatar = UIView()
+    private let avatar = CastAvatarView()
     /// The round picture, which the person's page zooms out of.
     var avatarView: UIView { avatar }
-    private let gradient = CAGradientLayer()
     private let initialsLabel = UILabel()
     private let photoView = UIImageView()
     private let nameLabel = UILabel()
@@ -59,9 +58,6 @@ final class CastContentView: UIView, UIContentView {
         avatar.layer.borderColor = Theme.Color.artHairline.cgColor
         avatar.clipsToBounds = true
         avatar.translatesAutoresizingMaskIntoConstraints = false
-        gradient.startPoint = CGPoint(x: 0, y: 0)
-        gradient.endPoint = CGPoint(x: 1, y: 1)
-        avatar.layer.addSublayer(gradient)
 
         initialsLabel.font = Theme.Font.scaled(.title2, 22, .bold, maximum: 26)
         initialsLabel.textColor = Theme.Color.onArt.withAlphaComponent(0.92)
@@ -116,14 +112,6 @@ final class CastContentView: UIView, UIContentView {
         isAccessibilityElement = true
     }
 
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        gradient.frame = avatar.bounds
-        CATransaction.commit()
-    }
-
     private func apply() {
         guard let config = configuration as? CastContentConfiguration else { return }
         avatar.showsPress(config.isPressed)
@@ -131,8 +119,7 @@ final class CastContentView: UIView, UIContentView {
         roleLabel.text = config.role
         roleLabel.isHidden = (config.role ?? "").isEmpty
         initialsLabel.text = DetailFormat.initials(config.name)
-        let palette = CastAvatar.gradient(for: config.name)
-        gradient.colors = [UIColor(hex: palette.start).cgColor, UIColor(hex: palette.end).cgColor]
+        avatar.paint(for: config.name)
         accessibilityLabel = [config.name, config.role].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
         loadThumb(config.thumbPath)
     }
@@ -163,5 +150,19 @@ final class CastContentView: UIView, UIContentView {
         UIView.animate(withDuration: 0.22, delay: 0, options: [.allowUserInteraction, .curveEaseOut]) {
             self.photoView.alpha = 1
         }
+    }
+}
+
+/// The round ground a person's initials stand on, in the two colours their name gives. The gradient is the view's own layer, so it is as
+/// large as the view from the first layout on: a layer of its own, sized by the cell around it, could stay empty under white initials.
+private final class CastAvatarView: UIView {
+    override class var layerClass: AnyClass { CAGradientLayer.self }
+
+    func paint(for name: String) {
+        guard let gradient = layer as? CAGradientLayer else { return }
+        let palette = CastAvatar.gradient(for: name)
+        gradient.startPoint = CGPoint(x: 0, y: 0)
+        gradient.endPoint = CGPoint(x: 1, y: 1)
+        gradient.colors = [UIColor(hex: palette.start).cgColor, UIColor(hex: palette.end).cgColor]
     }
 }
