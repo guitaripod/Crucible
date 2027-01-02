@@ -74,10 +74,10 @@ package final class LiveProgramContentView: UIView, UIContentView {
         NSLayoutConstraint.activate([
             stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: inset),
             stack.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -Theme.Space.xs),
-            stack.centerYAnchor.constraint(equalTo: centerYAnchor, constant: -Theme.Space.xxs / 2),
+            stack.centerYAnchor.constraint(equalTo: centerYAnchor, constant: -Theme.Space.xxs * 3 / 4),
             progress.leadingAnchor.constraint(equalTo: leadingAnchor, constant: inset),
             progress.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -inset),
-            progress.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Theme.Space.xs),
+            progress.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Theme.Space.xxs * 3 / 2),
             progress.heightAnchor.constraint(equalToConstant: Theme.Metric.progressBarThickness * 0.75),
         ])
         isAccessibilityElement = true

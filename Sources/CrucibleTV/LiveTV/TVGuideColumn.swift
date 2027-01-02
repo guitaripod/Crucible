@@ -6,7 +6,8 @@ import UIKit
 ///
 /// The focus engine goes to the airing nearest the middle of the focused one, and beside a long film that is often what the next
 /// channel shows later. A guide in the gap on either side of the focused row sends the press to what the neighbouring channel
-/// shows at the time the viewer is at: now, until they go sideways to something later.
+/// shows at the time the viewer is at: now, until they go sideways to something later. A press that comes while the rows still scroll
+/// finds no airing to aim the guide at, so the screen asks `heir` whether the engine went astray.
 @MainActor
 final class TVGuideColumn {
     private static let thickness: CGFloat = 4
@@ -31,13 +32,28 @@ final class TVGuideColumn {
         collectionView.onLayout = { [weak self] in self?.place() }
     }
 
-    /// Takes the time from an airing the focus reached any other way than from the channel above or below it.
+    /// Takes the time from an airing the viewer came to from outside the guide or went sideways to. Going to the channel above or
+    /// below keeps it, and so does a move the viewer did not make, such as when the focused airing leaves the guide.
     func follow(_ context: UICollectionViewFocusUpdateContext) {
         if let path = context.nextFocusedIndexPath, let airing = airing(at: path) {
-            let isAlongTheColumn = context.previouslyFocusedIndexPath != nil && !context.focusHeading.isDisjoint(with: [.up, .down])
-            if !isAlongTheColumn { moment = LiveGuideMath.column(of: airing, now: Date()) }
+            let isOwnStep = !context.focusHeading.isDisjoint(with: [.left, .right])
+            if context.previouslyFocusedIndexPath == nil || isOwnStep { moment = LiveGuideMath.column(of: airing, now: Date()) }
         }
         place()
+    }
+
+    /// Where a move up or down that is about to end at a later or an earlier airing should end instead. Nil for a move that keeps the time.
+    func heir(of context: UICollectionViewFocusUpdateContext) -> IndexPath? {
+        guard !context.focusHeading.isDisjoint(with: [.up, .down]), let from = context.previouslyFocusedIndexPath, let path = context.nextFocusedIndexPath,
+              from.section != path.section, rows().indices.contains(path.section), let item = index(in: rows()[path.section]), item != path.item
+        else { return nil }
+        return IndexPath(item: item, section: path.section)
+    }
+
+    /// The place in `row` of what its channel shows at the time the viewer is at.
+    func index(in row: [DateInterval]) -> Int? {
+        let now = Date()
+        return LiveGuideMath.index(at: moment.map { max($0, now) } ?? now, in: row)
     }
 
     private func airing(at path: IndexPath) -> DateInterval? {
@@ -57,7 +73,7 @@ final class TVGuideColumn {
     private func aim(_ guide: UIFocusGuide, _ top: NSLayoutConstraint, at section: Int?, gap: (CGRect) -> CGFloat) {
         let rows = rows()
         guard let section, rows.indices.contains(section),
-              let item = LiveGuideMath.index(at: moment ?? Date(), in: rows[section]),
+              let item = index(in: rows[section]),
               let cell = collectionView.cellForItem(at: IndexPath(item: item, section: section))
         else {
             guide.isEnabled = false

@@ -351,6 +351,9 @@ struct LiveGuideTests {
         let film = span(0, 3000)
         #expect(LiveGuideMath.column(of: film, now: now) == nil)
         #expect(LiveGuideMath.column(of: span(600, 900), now: now) == Date(timeIntervalSince1970: 600))
+        #expect(LiveGuideMath.column(of: span(0, 590), now: now) == nil, "one that has just ended is not a time to go back to")
+        #expect(LiveGuideMath.nextEnd(in: [[span(0, 590), span(590, 1200)], [film], []], after: now) == Date(timeIntervalSince1970: 1200))
+        #expect(LiveGuideMath.nextEnd(in: [[span(0, 590)]], after: now) == nil)
         let nearlyOver = [span(0, 600), span(600, 4000)]
         #expect(LiveGuideMath.index(at: now, in: nearlyOver) == 0)
         #expect(LiveGuideMath.index(at: Date(timeIntervalSince1970: 600), in: nearlyOver) == 1)

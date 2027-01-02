@@ -38,6 +38,22 @@ final class LibraryChannelsTests: TVTestCase {
         focusedAiring(app).contains("Movies, ")
     }
 
+    /// Down through the channels and up again, past the edges of the screen and faster than the guide scrolls, the airing in focus is one that is on.
+    func testUpAndDownStayAtWhatIsOnNow() {
+        let app = openLibraryChannel()
+        for pause in [0.6, 0.05] {
+            for button in [XCUIRemote.Button.down, .up] {
+                for _ in 0..<7 {
+                    TVTest.remote.press(button)
+                    TVTest.settle(pause)
+                }
+                TVTest.settle(1)
+                TVTest.capture("22-on-now", in: self)
+                XCTAssertTrue(isOnNow(app), "walking the channels stays at what is on now, not at \(focusedAiring(app))")
+            }
+        }
+    }
+
     /// From a later airing, Down and Up keep to its time and come back to it.
     func testALaterTimeIsKeptFromChannelToChannel() {
         let app = openLibraryChannel()

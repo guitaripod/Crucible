@@ -1,3 +1,4 @@
+import CrucibleCore
 import UIKit
 
 /// The TV guide's grid on the iPhone, the iPad and the Apple TV: one section per channel, one item per airing placed by its
@@ -32,6 +33,16 @@ package final class LiveGuideLayout: UICollectionViewLayout {
 
     package func slotStart(_ index: Int) -> Date {
         origin.addingTimeInterval(TimeInterval(index) * Self.slot)
+    }
+
+    /// Writes the hours over the ruler again. A view of the ruler takes its hour as it scrolls in, so the ones on screen keep the hours they had
+    /// when the guide moves on to the next half hour.
+    package func writeHours() {
+        guard let collectionView else { return }
+        for indexPath in collectionView.indexPathsForVisibleSupplementaryElements(ofKind: Self.timeKind) {
+            let view = collectionView.supplementaryView(forElementKind: Self.timeKind, at: indexPath) as? LiveTimeHeaderView
+            view?.configure(LiveGuideMath.slotLabel(slotStart(indexPath.item)))
+        }
     }
 
     package override var collectionViewContentSize: CGSize {

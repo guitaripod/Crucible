@@ -22,6 +22,8 @@ final class LiveTVViewController: UIViewController, UICollectionViewDelegate {
     private let state = LiveStateView()
     private var programByItem: [String: LiveProgram] = [:]
     private var channelByItem: [String: LiveChannel] = [:]
+    /// When the strip last looked at the clock.
+    private var lastLook = Date.distantPast
     private var clock: Task<Void, Never>?
     private var scheduledKeys: Set<String> = []
     private var observers: [NSObjectProtocol] = []
@@ -346,6 +348,7 @@ final class LiveTVViewController: UIViewController, UICollectionViewDelegate {
 
     private func applySnapshot() {
         let now = Date()
+        let selectedChannel = selectedItem.flatMap { channelByItem[$0]?.id }
         layout.origin = LiveGuideMath.slotStart(now)
         layout.hours = LiveTVGuide.guideHours
         layout.now = now
@@ -378,21 +381,34 @@ final class LiveTVViewController: UIViewController, UICollectionViewDelegate {
         snapshot.reconfigureItems(snapshot.itemIdentifiers)
         dataSource.apply(snapshot, animatingDifferences: false) { [weak self] in
             guard let self else { return }
+            self.layout.writeHours()
             self.requestVisiblePrograms()
             if !self.hasScrolledToNow, !rows.isEmpty {
                 self.hasScrolledToNow = true
                 self.selectInitialRow()
             }
         }
-        if selectedItem.map({ channelByItem[$0] == nil }) ?? true {
-            let recent = LiveTVPreferences.recentChannels.first.flatMap { id in snapshot.sectionIdentifiers.contains(id) ? id : nil }
-            let section = recent ?? snapshot.sectionIdentifiers.first
+        selectAiring(in: snapshot, keepingTo: selectedChannel)
+    }
+
+    /// Keeps the strip on the airing it shows, and once that is over on what its channel shows now: the last watched channel's or the first
+    /// one's when the guide has just opened or the channel is gone.
+    private func selectAiring(in snapshot: NSDiffableDataSourceSnapshot<String, String>, keepingTo channel: String?) {
+        if selectedItem.map({ channelByItem[$0] == nil || hasJustEnded($0) }) ?? true {
+            let wanted = [channel, LiveTVPreferences.recentChannels.first].compactMap { $0 }
+            let section = wanted.first(where: snapshot.sectionIdentifiers.contains) ?? snapshot.sectionIdentifiers.first
             selectedItem = section.flatMap { id in
                 let items = snapshot.itemIdentifiers(inSection: id)
-                return items.first { programByItem[$0]?.isOn(at: now) == true } ?? items.first
+                return items.first { programByItem[$0]?.isOn(at: layout.now) == true } ?? items.first
             }
         }
+        lastLook = layout.now
         if let selectedItem { showInfo(for: selectedItem) }
+    }
+
+    /// Whether `item` ended since the last look. One that was already over when the viewer picked it stays.
+    private func hasJustEnded(_ item: String) -> Bool {
+        programByItem[item].map { lastLook < $0.end && $0.end <= layout.now } ?? false
     }
 
     private func programsArrived(_ ids: Set<String>) {
@@ -425,6 +441,11 @@ final class LiveTVViewController: UIViewController, UICollectionViewDelegate {
         collectionView.setContentOffset(CGPoint(x: x - collectionView.adjustedContentInset.left, y: collectionView.contentOffset.y), animated: animated)
     }
 
+    /// Whether the clock's last step changed how `program` is drawn: it is on, or went off since.
+    private func changesWithTheClock(_ program: LiveProgram) -> Bool {
+        program.isOn(at: layout.now) || program.isOn(at: lastLook)
+    }
+
     private func startClock() {
         clock?.cancel()
         clock = Task { [weak self] in
@@ -435,8 +456,9 @@ final class LiveTVViewController: UIViewController, UICollectionViewDelegate {
                 if origin != self.layout.origin { self.applySnapshot() } else {
                     self.layout.now = Date()
                     var snapshot = self.dataSource.snapshot()
-                    snapshot.reconfigureItems(snapshot.itemIdentifiers.filter { self.programByItem[$0]?.isOn(at: Date().addingTimeInterval(-60)) == true })
+                    snapshot.reconfigureItems(snapshot.itemIdentifiers.filter { self.programByItem[$0].map(self.changesWithTheClock) == true })
                     await self.dataSource.apply(snapshot, animatingDifferences: false)
+                    self.selectAiring(in: snapshot, keepingTo: self.selectedItem.flatMap { self.channelByItem[$0]?.id })
                 }
             }
         }

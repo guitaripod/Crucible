@@ -33,9 +33,14 @@ package enum LiveGuideMath {
     }
 
     /// The time a viewer who went to `airing` walks the channels at: nil for now, which moves on with the clock, and its start
-    /// for anything that is not on.
+    /// for anything later.
     package static func column(of airing: DateInterval, now: Date) -> Date? {
-        index(at: now, in: [airing]) == nil ? airing.start : nil
+        airing.start > now ? airing.start : nil
+    }
+
+    /// When a guide of `rows` is next out of date: the moment the first of its airings ends.
+    package static func nextEnd(in rows: [[DateInterval]], after now: Date) -> Date? {
+        rows.lazy.joined().map(\.end).filter { $0 > now }.min()
     }
 
     /// Airings sorted, without duplicates or overlaps (a later airing that starts inside an earlier one is trimmed to

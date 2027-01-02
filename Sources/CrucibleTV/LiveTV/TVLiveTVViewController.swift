@@ -24,7 +24,10 @@ final class TVLiveTVViewController: TVScreenViewController {
     private var channelByItem: [String: LiveChannel] = [:]
     private var scheduledKeys: Set<String> = []
     private lazy var clockSlot = makeTaskSlot()
+    private static let clockStep = 30.0
     private var hasFocusedGuide = false
+    /// The airing that takes the focus over from one that ended (`successor`).
+    private var heir: String?
     private lazy var column = TVGuideColumn(collectionView: collectionView) { [weak self] in self?.layout.rows ?? [] }
     nonisolated(unsafe) private var recordingsObserver: (any NSObjectProtocol)?
     private var proObserver: UUID?
@@ -81,11 +84,18 @@ final class TVLiveTVViewController: TVScreenViewController {
         updateBetaInvitation()
         clockSlot.run { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(30))
+                try? await Task.sleep(for: .seconds(self?.untilNextLook ?? Self.clockStep))
                 guard let self, !Task.isCancelled else { return }
                 self.applySnapshot()
             }
         }
+    }
+
+    /// The seconds until the guide is drawn again: as soon as an airing ends, and every half minute for the line at now.
+    private var untilNextLook: Double {
+        let now = Date()
+        let end = LiveGuideMath.nextEnd(in: layout.rows, after: now)?.timeIntervalSince(now) ?? Self.clockStep
+        return min(end + 0.1, Self.clockStep)
     }
 
     override func installViews() {
@@ -133,6 +143,7 @@ final class TVLiveTVViewController: TVScreenViewController {
 
     override var preferredFocusEnvironments: [UIFocusEnvironment] {
         if isShowingState { return super.preferredFocusEnvironments }
+        if let heir, let path = dataSource?.indexPath(for: heir), let cell = collectionView.cellForItem(at: path) { return [cell] }
         return (dataSource?.snapshot().numberOfItems ?? 0) > 0 ? [collectionView] : [chips]
     }
 
@@ -358,11 +369,14 @@ final class TVLiveTVViewController: TVScreenViewController {
 
     private func applySnapshot() {
         let now = Date()
+        let lastLook = layout.now
         layout.origin = LiveGuideMath.slotStart(now)
         layout.hours = LiveTVGuide.guideHours
         layout.now = now
         var snapshot = NSDiffableDataSourceSnapshot<String, String>()
         var rows: [[DateInterval]] = []
+        let focused = TVPlayPauseShortcut.focusedIndexPath(in: collectionView).flatMap(dataSource.itemIdentifier(for:))
+        let focusedChannel = focused.flatMap { channelByItem[$0]?.id }
         programByItem = [:]
         channelByItem = [:]
         let window = DateInterval(start: layout.origin, duration: LiveTVGuide.guideHours * 3600)
@@ -387,15 +401,55 @@ final class TVLiveTVViewController: TVScreenViewController {
         }
         layout.rows = rows
         snapshot.reconfigureItems(snapshot.itemIdentifiers)
+        let next = focused.flatMap { item in focusedChannel.flatMap { successor(of: item, on: $0, since: lastLook, in: snapshot, rows: rows) } }
         dataSource.apply(snapshot, animatingDifferences: false) { [weak self] in
             guard let self else { return }
+            self.layout.writeHours()
             self.requestVisiblePrograms()
+            if let next { self.passFocus(to: next) } else if let focused { self.describe(focused) }
             if !self.hasFocusedGuide, !rows.isEmpty {
                 self.hasFocusedGuide = true
                 self.setNeedsFocusUpdate()
                 self.updateFocusIfNeeded()
             }
         }
+    }
+
+    /// What the focus moves to when `item` has ended since `lastLook` or left the guide: what its channel shows at the time the
+    /// viewer is at. Nil while `item` can keep it, as one can that was already over when the viewer went to it.
+    private func successor(of item: String, on channel: String, since lastLook: Date, in snapshot: NSDiffableDataSourceSnapshot<String, String>,
+                           rows: [[DateInterval]]) -> String? {
+        guard let section = snapshot.indexOfSection(channel), rows.indices.contains(section) else { return nil }
+        let isOver = programByItem[item].map { lastLook < $0.end && $0.end <= layout.now } ?? (snapshot.indexOfItem(item) == nil)
+        guard isOver, let index = column.index(in: rows[section]) else { return nil }
+        return snapshot.itemIdentifiers(inSection: channel)[index]
+    }
+
+    private func passFocus(to item: String) {
+        collectionView.layoutIfNeeded()
+        bringIntoView(item)
+        heir = item
+        setNeedsFocusUpdate()
+        updateFocusIfNeeded()
+        heir = nil
+    }
+
+    /// Scrolls the row of `item` in from beyond the edge, as far as it takes for it to have a cell the focus can go to.
+    private func bringIntoView(_ item: String) {
+        guard let path = dataSource.indexPath(for: item), collectionView.cellForItem(at: path) == nil,
+              let frame = layout.layoutAttributesForItem(at: path)?.frame else { return }
+        let bounds = collectionView.bounds
+        let top = frame.minY - Theme.LiveGuide.headerHeight
+        let y = top < bounds.minY ? top : max(bounds.minY, frame.maxY - bounds.height)
+        collectionView.contentOffset = layout.targetContentOffset(forProposedContentOffset: CGPoint(x: bounds.minX, y: y))
+        collectionView.layoutIfNeeded()
+    }
+
+    /// Turns down a move that would leave the time the viewer is at, and makes the one that keeps it.
+    func collectionView(_ collectionView: UICollectionView, shouldUpdateFocusIn context: UICollectionViewFocusUpdateContext) -> Bool {
+        guard let item = column.heir(of: context).flatMap(dataSource.itemIdentifier(for:)) else { return true }
+        Task { self.passFocus(to: item) }
+        return false
     }
 
     override func initialFocusIndexPath() -> IndexPath? {
@@ -426,7 +480,12 @@ final class TVLiveTVViewController: TVScreenViewController {
                                  with coordinator: UIFocusAnimationCoordinator) {
         super.collectionView(collectionView, didUpdateFocusIn: context, with: coordinator)
         column.follow(context)
-        guard let indexPath = context.nextFocusedIndexPath, let item = dataSource.itemIdentifier(for: indexPath), let channel = channelByItem[item] else { return }
+        if let item = context.nextFocusedIndexPath.flatMap(dataSource.itemIdentifier(for:)) { describe(item) }
+    }
+
+    /// Says over the guide what `item` is and how much of it is left.
+    private func describe(_ item: String) {
+        guard let channel = channelByItem[item] else { return }
         let program = programByItem[item] ?? guide.nowAndNext(channel.id).now
         info.show(channel: channel, program: program, next: program.flatMap { program in guide.programs(of: channel.id).first { $0.start >= program.end } })
     }
