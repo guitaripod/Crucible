@@ -414,6 +414,7 @@ final class TVHomeViewController: TVScreenViewController {
             return
         }
         skeleton.isHidden = true
+        backdrop.hasHero = true
         let wasHidden = isShowingState || collectionView.isHidden
         applySnapshot(animated: animated && !wasHidden, redrawingCards: redrawingCards)
         if wasHidden { showContent() }

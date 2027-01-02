@@ -17,6 +17,11 @@ final class TVStageBackdrop: UIView {
         didSet { moveStage() }
     }
 
+    /// Whether a hero stands on the stage. A page that is empty, loading or failed has none, and only the light behind it.
+    var hasHero = false {
+        didSet { stage.isHidden = !hasHero }
+    }
+
     /// Where the hero ends, which is all a light page gives the stage.
     var heroFoot: CGFloat = TVMetrics.Hero.height {
         didSet {
@@ -39,6 +44,7 @@ final class TVStageBackdrop: UIView {
         isUserInteractionEnabled = false
         isAccessibilityElement = false
         clipsToBounds = true
+        stage.isHidden = true
         stage.clipsToBounds = true
         stage.layer.cornerCurve = .continuous
         stage.layer.maskedCorners = [.layerMinXMaxYCorner, .layerMaxXMaxYCorner]

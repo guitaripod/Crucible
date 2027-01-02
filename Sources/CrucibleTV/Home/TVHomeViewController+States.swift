@@ -9,6 +9,7 @@ extension TVHomeViewController {
         let copy = HomeStateCopy.empty(librariesAreFiltered: LibraryVisibility.isCustomized, rowsAreHidden: HomeLayout.contentRowsAreOff)
         skeleton.isHidden = true
         applySnapshot(animated: false)
+        backdrop.hasHero = false
         backdrop.show(nil)
         show(state: .empty(
             title: copy.title,
@@ -21,6 +22,7 @@ extension TVHomeViewController {
     func showLoadError(_ error: Error) {
         let copy = HomeStateCopy.loadFailed(error)
         skeleton.isHidden = true
+        backdrop.hasHero = false
         backdrop.show(nil)
         show(state: .error(title: copy.title, message: copy.message, retryTitle: String(localized: "Retry")) { [weak self] in self?.retry() })
     }
