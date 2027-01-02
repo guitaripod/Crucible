@@ -22,6 +22,7 @@ package final class ServerSignInModel {
     package var onChange: (() -> Void)?
 
     private let known: [URL]
+    private let knownID: String?
     private let onSignedIn: (ServerPass) -> Void
     private let search: @Sendable () -> AsyncStream<NearbyServer>
     private let find: @Sendable (String) async -> ServerDoor.Finding
@@ -29,14 +30,17 @@ package final class ServerSignInModel {
     private var trying: Task<Void, Never>?
     private var waiting: Task<Void, Never>?
 
-    /// `known` is where a server the viewer used before answers; it is opened without asking which.
+    /// `known` is where a server the viewer used before, or is invited to, answers; it is opened without asking which. With `id` nobody
+    /// else who answers there is taken for it.
     package init(
         known: [URL] = [],
+        id: String? = nil,
         search: @escaping @Sendable () -> AsyncStream<NearbyServer> = { LocalServerSearch.servers() },
         find: @escaping @Sendable (String) async -> ServerDoor.Finding = { await ServerDoor.find($0) },
         onSignedIn: @escaping (ServerPass) -> Void
     ) {
         self.known = known
+        knownID = id
         self.search = search
         self.find = find
         self.onSignedIn = onSignedIn
@@ -51,7 +55,7 @@ package final class ServerSignInModel {
     /// Listens for the servers at home.
     package func start() {
         guard searching == nil else { return }
-        if !known.isEmpty { open(known.map(\.absoluteString), failing: ServerSignInCopy.nobody(at: known[0].host ?? "")) }
+        if !known.isEmpty { open(known.map(\.absoluteString), as: knownID, failing: ServerSignInCopy.nobody(at: known[0].host ?? "")) }
         searching = Task { [weak self, search] in
             for await server in search() {
                 guard let self else { return }
@@ -75,11 +79,12 @@ package final class ServerSignInModel {
         open([address], failing: ServerSignInCopy.nobody(at: address.trimmingCharacters(in: .whitespacesAndNewlines)))
     }
 
-    private func open(_ addresses: [String], failing nobody: String) {
+    private func open(_ addresses: [String], as id: String? = nil, failing nobody: String) {
         attempt { [find] in
             var message = nobody
             for address in addresses {
                 switch await find(address) {
+                case .open(let door) where id != nil && door.server.id != id: continue
                 case .open(let door): return .step(.viewer(door, await door.accounts()))
                 case .plex: message = ServerSignInCopy.isPlex
                 case .notAnAddress: message = ServerSignInCopy.notAnAddress

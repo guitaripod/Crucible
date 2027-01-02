@@ -176,6 +176,65 @@ final class ServerSignInTests: XCTestCase {
         PhonePlayer.close(app)
     }
 
+    /// The link somebody who runs the server sends, as the page it leads to hands it to the app.
+    private func invite() async throws -> URL {
+        let server = try XCTUnwrap(URL(string: address))
+        try XCTSkipIf(server.host == "127.0.0.1" || server.host == "localhost", "nobody is invited to this very device")
+        struct Greeting: Decodable { let Id: String }
+        let (data, _) = try await URLSession.shared.data(from: server.appendingPathComponent("System/Info/Public"))
+        let id = try JSONDecoder().decode(Greeting.self, from: data).Id
+        return try XCTUnwrap(URL(string: "crucible://join#k=jellyfin&n=The%20Attic&i=\(id)&a=\(address)"))
+    }
+
+    /// Opens the invite, which asks first and names the address, and signs in where it leads.
+    private func take(_ invite: URL, in app: XCUIApplication, _ name: String) {
+        app.open(invite)
+        XCTAssertTrue(app.alerts["Sign In to The Attic?"].waitForExistence(timeout: 20), "the invite never asked")
+        let host = URL(string: address)?.host ?? ""
+        XCTAssertTrue(app.alerts.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", host)).firstMatch.exists, "the question names the address")
+        IOSTest.settle(1)
+        IOSTest.capture(name, in: self)
+        app.alerts.buttons["Continue"].tap()
+        let account = element(app, "signin.account.Marcus")
+        XCTAssertTrue(account.waitForExistence(timeout: 30), "the invite never led to the server's accounts")
+        account.tap()
+        let secure = app.secureTextFields.firstMatch
+        XCTAssertTrue(IOSTest.wait(for: secure, "hasKeyboardFocus == true", timeout: 10))
+        secure.typeText(password + "\n")
+    }
+
+    /// A new install goes from the link to the library, and the same link opened again can be sent on.
+    func testAnInviteLeadsANewInstallToItsServer() async throws {
+        let invite = try await invite()
+        let app = IOSTest.launch(extraEnvironment: ["CRUCIBLE_PRO": "free"])
+        XCTAssertTrue(element(app, "onboarding.ownServer").waitForExistence(timeout: 30))
+        take(invite, in: app, "50-invited")
+        assertHome(app, "51-home-of-the-invite")
+        declineToSaveThePassword(app)
+        XCUIDevice.shared.system.open(invite)
+        let share = app.alerts.buttons["Share Link"]
+        XCTAssertTrue(share.waitForExistence(timeout: 20), "a server that is here offers to send its link on")
+        IOSTest.capture("52-already-here", in: self)
+        share.tap()
+        IOSTest.settle(4)
+        IOSTest.capture("53-share-sheet", in: self)
+    }
+
+    func testAnInviteStandsItsServerBesideThePlexServer() async throws {
+        let invite = try await invite()
+        let app = IOSTest.launch(extraEnvironment: IOSTest.mock.merging(["CRUCIBLE_PRO": "lifetime", "CRUCIBLE_WALK": "2:serverDetail"]) { _, own in own })
+        let send = element(app, "server.invite")
+        XCTAssertTrue(send.waitForExistence(timeout: 90), "the owner of a server can invite somebody")
+        IOSTest.settle(3)
+        IOSTest.capture("54-server", in: self)
+        send.tap()
+        XCTAssertTrue(app.alerts["Invite Someone"].waitForExistence(timeout: 10), "a Plex server's link says what has to be shared first")
+        IOSTest.capture("55-before-the-link", in: self)
+        app.alerts.buttons["Cancel"].tap()
+        take(invite, in: app, "56-invited-beside")
+        assertHome(app, "57-home-of-both")
+    }
+
     func testAJellyfinServerStandsBesideThePlexServer() {
         let app = IOSTest.launch(extraEnvironment: IOSTest.mock.merging(["CRUCIBLE_PRO": "lifetime", "CRUCIBLE_WALK": "2:serverDetail"]) { _, own in own })
         let add = app.buttons["Add a Server"].firstMatch

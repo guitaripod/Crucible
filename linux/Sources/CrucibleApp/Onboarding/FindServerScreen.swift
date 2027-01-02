@@ -16,10 +16,10 @@ final class FindServerScreen: ScreenView {
 
     var onSignedIn: ((ServerPass) -> Void)?
 
-    /// `known` is where a server the viewer used before answers; it is opened without asking which.
-    init(known: [URL] = []) {
+    /// `known` is where a server the viewer used before, or is invited to, answers; it is opened without asking which.
+    init(known: [URL] = [], id: String? = nil) {
         let entered = Entered()
-        model = ServerSignInModel(known: known) { entered.pass?($0) }
+        model = ServerSignInModel(known: known, id: id) { entered.pass?($0) }
         form = FieldForm(fields: [TextFieldView(placeholder: ServerSignInCopy.addressPlaceholder, symbol: nil)], button: ServerSignInCopy.continueButton)
         super.init()
         let column = Theme.current.metrics.formColumn

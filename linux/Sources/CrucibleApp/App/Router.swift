@@ -8,6 +8,8 @@ import MidgarCore
 /// A link that arrives before the main UI exists waits here, only the latest one is kept, and it runs once the UI is up.
 @MainActor
 final class Router {
+    /// Somebody sent the link of a server, which the app coordinator takes up: it may end this session or start one.
+    var onInvite: ((HouseInvite) -> Void)?
     private weak var root: RootView?
     private var pending: DeepLink?
     private var pendingWeb: WebLink?
@@ -46,10 +48,14 @@ final class Router {
         pendingShared = nil
     }
 
-    /// Routes a `crucible://` URL, a page of a shared title or list, or any other web address, which plays through yt-dlp;
+    /// Routes a `crucible://` URL, an invite to a server, a page of a shared title or list, or any other web address, which plays through yt-dlp;
     /// false when it is none of them.
     @discardableResult
     func handle(_ url: URL) -> Bool {
+        if let invite = HouseInvite(url: url) {
+            onInvite?(invite)
+            return true
+        }
         if let shared = SharedLink(url: url) {
             MidgarLog.notice("Shared link, main UI \(root == nil ? "not ready" : "ready")", category: .lifecycle)
             if let root { ShareLinks.open(shared, in: root) } else { pendingShared = shared }

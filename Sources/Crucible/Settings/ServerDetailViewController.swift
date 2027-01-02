@@ -13,6 +13,7 @@ final class ServerDetailViewController: UIViewController {
         case server
         case joined(String)
         case inStep
+        case invite
         case addServer
         case moveHouse
         case route(URL)
@@ -150,6 +151,10 @@ final class ServerDetailViewController: UIViewController {
         let actionCell = UICollectionView.CellRegistration<UICollectionViewListCell, Item> { cell, _, item in
             var content: IconRowContentConfiguration
             switch item {
+            case .invite:
+                content = IconRowContentConfiguration(symbol: InviteCopy.symbol, title: InviteCopy.title, subtitle: InviteCopy.detail)
+                content.iconTint = .systemPink
+                cell.accessibilityIdentifier = "server.invite"
             case .addServer:
                 content = IconRowContentConfiguration(symbol: "plus", title: ServerListCopy.add)
                 content.iconTint = .systemBlue
@@ -184,7 +189,7 @@ final class ServerDetailViewController: UIViewController {
                 return collectionView.dequeueConfiguredReusableCell(using: toggleCell, for: indexPath, item: item)
             case .test:
                 return collectionView.dequeueConfiguredReusableCell(using: testCell, for: indexPath, item: item)
-            case .addServer, .moveHouse, .tailnetAccess, .switchServer:
+            case .invite, .addServer, .moveHouse, .tailnetAccess, .switchServer:
                 return collectionView.dequeueConfiguredReusableCell(using: actionCell, for: indexPath, item: item)
             }
         }
@@ -280,7 +285,7 @@ final class ServerDetailViewController: UIViewController {
         snapshot.appendSections(Section.allCases)
         snapshot.appendItems([.server], toSection: .server)
         let rows = servers.rows
-        snapshot.appendItems((rows.count > 1 ? rows.map { .joined($0.id) } : []) + (servers.step == nil ? [] : [.inStep]) + [.addServer] + (MoveHouseModel.isOffered ? [.moveHouse] : []), toSection: .servers)
+        snapshot.appendItems((rows.count > 1 ? rows.map { .joined($0.id) } : []) + (servers.step == nil ? [] : [.inStep]) + (HouseInvite.offered().isEmpty ? [] : [.invite]) + [.addServer] + (MoveHouseModel.isOffered ? [.moveHouse] : []), toSection: .servers)
         snapshot.appendItems(model.routes.map { .route($0) }, toSection: .connections)
         snapshot.appendItems([.preferLocal] + (ServerKind.anyHasRelay ? [.allowRelay] : []), toSection: .preferences)
         snapshot.appendItems([.test], toSection: .test)
@@ -372,7 +377,7 @@ final class ServerDetailViewController: UIViewController {
 extension ServerDetailViewController: UICollectionViewDelegate {
     func collectionView(_ collectionView: UICollectionView, shouldSelectItemAt indexPath: IndexPath) -> Bool {
         switch dataSource.itemIdentifier(for: indexPath) {
-        case .addServer, .moveHouse, .tailnetAccess, .switchServer: return true
+        case .invite, .addServer, .moveHouse, .tailnetAccess, .switchServer: return true
         case .route: return true
         default: return false
         }
@@ -381,6 +386,7 @@ extension ServerDetailViewController: UICollectionViewDelegate {
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         collectionView.deselectItem(at: indexPath, animated: true)
         switch dataSource.itemIdentifier(for: indexPath) {
+        case .invite: InviteFlow.send(from: self)
         case .addServer: presentAddServer()
         case .moveHouse: navigationController?.pushViewController(MoveHouseViewController(api: api), animated: true)
         case .tailnetAccess: presentTailnetAccess()

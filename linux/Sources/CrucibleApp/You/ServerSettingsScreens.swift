@@ -13,6 +13,7 @@ final class ServerConnectionScreen: SettingsScaffold {
         static let preferLocal = "server.preferLocal"
         static let allowRelay = "server.allowRelay"
         static let inStep = "server.inStep"
+        static let invite = "server.invite"
         static let addServer = "server.addServer"
         static let moveHouse = "server.moveHouse"
         static let switchServer = "server.switchServer"
@@ -55,6 +56,8 @@ final class ServerConnectionScreen: SettingsScaffold {
             flip(.allowRelayConnection)
         case RowID.inStep:
             servers.setInStep(servers.step?.isOn == false)
+        case RowID.invite:
+            invite()
         case RowID.addServer:
             rootView?.onAddServer?()
         case RowID.moveHouse:
@@ -67,6 +70,21 @@ final class ServerConnectionScreen: SettingsScaffold {
             guard id.hasPrefix(RowID.routePrefix), let url = URL(string: String(id.dropFirst(RowID.routePrefix.count))) else { return }
             use(url)
         }
+    }
+
+    /// Copies the link to one of the viewer's servers, asking which where there are several.
+    private func invite() {
+        let invites = HouseInvite.offered()
+        guard invites.count > 1, let window else { return invites.first.map(copyLink(to:)) ?? () }
+        let choices = invites.map { invite in AlertView.Action(invite.name) { [weak self] in self?.copyLink(to: invite) } }
+        AlertView(title: InviteCopy.which, message: nil, actions: choices + [AlertView.Action(String(localized: "Cancel"), role: .cancel)]).present(in: window)
+    }
+
+    /// Copies the link, after saying what whoever gets it will need when it does not work for everyone.
+    private func copyLink(to invite: HouseInvite) {
+        guard let window else { return }
+        guard let note = InviteCopy.note(invite) else { return ShareLinks.copy(invite, in: window) }
+        ShareLinks.offer(invite, title: InviteCopy.title, message: note, in: window)
     }
 
     /// A server that only took part in a move joins the others or leaves.
@@ -134,6 +152,9 @@ final class ServerConnectionScreen: SettingsScaffold {
         }
         if let step = servers.step {
             items.append(.onOff(id: RowID.inStep, title: InStepCopy.title, subtitle: step.isOn ? step.detail : InStepCopy.footer, isOn: step.isOn, symbol: Symbol(InStepCopy.symbol)))
+        }
+        if !HouseInvite.offered().isEmpty {
+            items.append(RowItem(id: RowID.invite, title: InviteCopy.title, subtitle: InviteCopy.detail, symbol: Symbol(InviteCopy.symbol), accessory: .chevron))
         }
         items.append(RowItem(id: RowID.addServer, title: ServerListCopy.add, symbol: "plus", accessory: .chevron))
         if MoveHouseModel.isOffered {

@@ -39,6 +39,9 @@ final class AppCoordinator: WindowDelegate {
     private var root: RootView?
     private var payload: LaunchPayload?
     private var onboarding: OnboardingView?
+    /// An invite that waits for a screen to ask over, and one taken in the demo, which waits for the demo to be left.
+    private var pendingInvite: HouseInvite?
+    private var acceptedInvite: HouseInvite?
     private var notifications: DesktopNotifications?
     private var newsWatcher: LibraryNewsWatcher?
     /// The windows beside the first, oldest first.
@@ -66,6 +69,7 @@ final class AppCoordinator: WindowDelegate {
     init(window: Window) {
         self.window = window
         window.delegate = self
+        router.onInvite = { [weak self] in self?.answer($0) }
         DemoTour.shared.onFinale = { [weak self] in self?.scheduleFinale() }
         PreferenceSetting.didChange = { setting in
             if setting.notificationKind != nil || setting == .notifyWhileClosed { NewsTimer.sync() }
@@ -162,6 +166,7 @@ final class AppCoordinator: WindowDelegate {
         root = main
         install(main)
         router.activate(main)
+        pendingInvite.map(answer)
         PlayerOrders.shared.onStart = { [weak self] in self?.router.handle($0) }
         let restored = WindowRestoration.restoreAll()
         main.restoreWindow(restored.first)
@@ -218,6 +223,7 @@ final class AppCoordinator: WindowDelegate {
         scene.onQuit = { [weak self] in self?.onQuit?() }
         scene.onFocusChange = { [weak self] scene, focused in self?.windowFocus(scene.window, focused: focused) }
         scene.onOpenInNewWindow = { [weak self] link in self?.openWindow(link: link) }
+        scene.router.onInvite = { [weak self] in self?.answer($0) }
         scenes.append(scene)
         main.restoreWindow(state)
         if let link { scene.router.handle(link) }
@@ -350,6 +356,41 @@ final class AppCoordinator: WindowDelegate {
         }
         onboarding = flow
         install(flow)
+        if let invite = acceptedInvite {
+            acceptedInvite = nil
+            flow.take(invite)
+        }
+        pendingInvite.map(answer)
+    }
+
+    // MARK: Invites
+
+    /// Somebody sent the link of a server: asks before going there, since anyone can write one, once there is a screen to ask over.
+    private func answer(_ invite: HouseInvite) {
+        guard root != nil || onboarding != nil else {
+            pendingInvite = invite
+            return
+        }
+        pendingInvite = nil
+        let welcome = invite.welcome()
+        let window = keyWindow ?? window
+        MidgarLog.notice("Invite to a \(invite.kind.name) server: \(welcome)", category: .lifecycle)
+        guard welcome != .here else { return ShareLinks.offer(invite, title: invite.name, message: InviteCopy.here(invite), in: window) }
+        AlertView.confirm(title: InviteCopy.question(invite), message: InviteCopy.questionBody(invite), confirm: ServerSignInCopy.continueButton,
+                          role: .normal, in: window) { [weak self] in self?.take(invite) }
+    }
+
+    /// The viewer wants in: from the sign-in that is up, from a fresh one once the demo is left, or beside the servers here.
+    private func take(_ invite: HouseInvite) {
+        if let onboarding {
+            onboarding.take(invite)
+        } else if DemoMode.shared.isActive {
+            acceptedInvite = invite
+            leaveDemo()
+        } else {
+            showOnboarding(.addServer)
+            onboarding?.take(invite)
+        }
     }
 
     /// The expired-sign-in gate's Sign Out, which removes the account, asks first.

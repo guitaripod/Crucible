@@ -605,7 +605,7 @@ package enum SettingsCatalog {
             case .libraries: return String(localized: "libraries, movies, shows, hide, statistics", comment: "Search keywords for Libraries, comma separated")
             case .incompatibleTitles: return String(localized: "hide, hidden, won't play, cannot play, broken, codec, no picture, incompatible", comment: "Search keywords for Incompatible Titles, comma separated")
             case .moveHouse: return MoveHouseCopy.keywords
-            case .serverConnection: return String(localized: "server, switch, address, IP, Tailscale, relay, several servers, sync, keep in step", comment: "Search keywords for Server & Connection, comma separated")
+            case .serverConnection: return String(localized: "server, switch, address, IP, Tailscale, relay, several servers, sync, keep in step", comment: "Search keywords for Server & Connection, comma separated") + ", " + InviteCopy.title
             case .crucibleServer: return String(localized: "companion, previously on, recap, pair, model, AI", comment: "Search keywords for Crucible Server, comma separated")
             case .exactSkips: return String(localized: "skip intro, exact, early, late, title card, cold open, Crucible Server", comment: "Search keywords for the row offering Crucible Server's exact skips, comma separated")
             case .titleRules: return TitleRulesCopy.listKeywords

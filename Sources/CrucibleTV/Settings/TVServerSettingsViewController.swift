@@ -10,6 +10,7 @@ final class TVServerSettingsViewController: TVSettingsScaffold {
         static let preferLocal = "server.preferLocal"
         static let allowRelay = "server.allowRelay"
         static let inStep = "server.inStep"
+        static let invite = "server.invite"
         static let addServer = "server.addServer"
         static let moveHouse = "server.moveHouse"
         static let switchServer = "server.switchServer"
@@ -65,6 +66,8 @@ final class TVServerSettingsViewController: TVSettingsScaffold {
             flip(.allowRelayConnection)
         case RowID.inStep:
             flipInStep()
+        case RowID.invite:
+            invite()
         case RowID.addServer:
             addServer()
         case RowID.moveHouse:
@@ -76,6 +79,21 @@ final class TVServerSettingsViewController: TVSettingsScaffold {
             guard id.hasPrefix(RowID.routePrefix), let url = URL(string: String(id.dropFirst(RowID.routePrefix.count))) else { return }
             use(url)
         }
+    }
+
+    /// The code a phone scans to send the link of the server on, which is asked for where there are several.
+    private func invite() {
+        let invites = HouseInvite.offered()
+        guard invites.count > 1 else { return invites.first.map(showCode(of:)) ?? () }
+        let menu = UIAlertController(title: InviteCopy.which, message: nil, preferredStyle: .actionSheet)
+        for invite in invites { menu.addAction(UIAlertAction(title: invite.name, style: .default) { [weak self] _ in self?.showCode(of: invite) }) }
+        menu.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
+        present(menu, animated: true)
+    }
+
+    private func showCode(of invite: HouseInvite) {
+        let words = [InviteCopy.scan, InviteCopy.note(invite)].compactMap(\.self).joined(separator: "\n\n")
+        TVNavigation.push(TVShareViewController(heading: InviteCopy.title, name: invite.name, instruction: words, link: { invite.url }), from: self)
     }
 
     /// Several servers in one Home is part of Crucible Pro.
@@ -155,6 +173,9 @@ final class TVServerSettingsViewController: TVSettingsScaffold {
             rows.append(TVRowItem(
                 id: RowID.inStep, title: InStepCopy.title, subtitle: step.isOn ? step.detail : InStepCopy.footer, value: step.isOn ? String(localized: "On") : String(localized: "Off"), symbol: InStepCopy.symbol
             ))
+        }
+        if !HouseInvite.offered().isEmpty {
+            rows.append(TVRowItem(id: RowID.invite, title: InviteCopy.title, subtitle: InviteCopy.detail, symbol: InviteCopy.symbol, accessory: .chevron))
         }
         rows.append(TVRowItem(id: RowID.addServer, title: ServerListCopy.add, symbol: "plus", accessory: .chevron))
         if MoveHouseModel.isOffered {

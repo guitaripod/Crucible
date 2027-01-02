@@ -4124,6 +4124,101 @@
         }
       }
     },
+    "%@ is already in Crucible on this device. You can pass the link on to someone who watches with you." : {
+      "comment" : "Shown after opening a link that invites to a server the app has already; the placeholder is the server's name",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ er allerede i Crucible på denne enhed. Du kan sende linket videre til en, der ser med."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist auf diesem Gerät bereits in Crucible. Du kannst den Link an jemanden weitergeben, der mit dir schaut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ya está en Crucible en este dispositivo. Puedes pasar el enlace a alguien que vea contigo."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ on jo Cruciblessa tällä laitteella. Voit antaa linkin eteenpäin jollekulle, joka katsoo kanssasi."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ est déjà dans Crucible sur cet appareil. Vous pouvez transmettre le lien à quelqu’un qui regarde avec vous."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ er þegar í Crucible í þessu tæki. Þú getur sent tengilinn áfram til einhvers sem horfir með þér."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ è già in Crucible su questo dispositivo. Puoi passare il link a qualcuno che guarda con te."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@はこのデバイスのCrucibleにすでにあります。一緒に見る人にリンクを渡せます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@은(는) 이미 이 기기의 Crucible에 있습니다. 함께 보는 사람에게 링크를 전달할 수 있습니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ er allerede i Crucible på denne enheten. Du kan sende lenken videre til noen som ser sammen med deg."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ jest już w Crucible na tym urządzeniu. Możesz przekazać link komuś, kto ogląda z tobą."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ já está no Crucible neste dispositivo. Você pode passar o link para alguém que assiste com você."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ finns redan i Crucible på den här enheten. Du kan skicka länken vidare till någon som tittar med dig."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”已在这台设备的 Crucible 中。你可以把链接转发给和你一起看的人。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」已在這部裝置的 Crucible 中。您可以將連結轉傳給和您一起看的人。"
+          }
+        }
+      }
+    },
     "%@ is finishing pairing." : {
       "comment" : "Confirmation on iPhone after handing a pairing to an Apple TV, e.g. Living Room is finishing pairing.",
       "localizations" : {
@@ -30623,6 +30718,101 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在另一台裝置上透過 Crucible 加入此清單的連結。連結包含清單的位址，因此只與自己分享。"
+          }
+        }
+      }
+    },
+    "A link that opens Crucible at your server’s sign-in" : {
+      "comment" : "Under Invite Someone",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Et link, der åbner Crucible ved login på din server"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Link, der Crucible bei der Anmeldung deines Servers öffnet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un enlace que abre Crucible en el inicio de sesión de tu servidor"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linkki, joka avaa Cruciblen palvelimesi kirjautumiseen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un lien qui ouvre Crucible à la connexion de votre serveur"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tengill sem opnar Crucible á innskráningu þjónsins þíns"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un link che apre Crucible all’accesso del tuo server"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucibleをあなたのサーバーのサインイン画面で開くリンク"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible을 내 서버의 로그인 화면으로 여는 링크"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En lenke som åpner Crucible ved innloggingen til serveren din"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link, który otwiera Crucible na logowaniu do twojego serwera"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um link que abre o Crucible no login do seu servidor"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En länk som öppnar Crucible vid inloggningen till din server"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开 Crucible 并直达你服务器登录页的链接"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟 Crucible 並直達您伺服器登入畫面的連結"
           }
         }
       }
@@ -73644,6 +73834,101 @@
         }
       }
     },
+    "Crucible reaches this server at %@, which answers only on your own network. Someone who lives elsewhere can’t use this link." : {
+      "comment" : "Shown before a link to a server is shared; the placeholder is the server's address",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible når serveren på %@, som kun svarer på dit eget netværk. En, der bor et andet sted, kan ikke bruge linket."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible erreicht diesen Server unter %@, und der antwortet nur in deinem eigenen Netzwerk. Wer woanders wohnt, kann diesen Link nicht nutzen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible llega a este servidor en %@, que solo responde en tu propia red. Quien viva en otro lugar no puede usar este enlace."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible tavoittaa palvelimen osoitteessa %@, joka vastaa vain omassa verkossasi. Muualla asuva ei voi käyttää tätä linkkiä."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible joint ce serveur à l’adresse %@, qui ne répond que sur votre propre réseau. Quelqu’un qui habite ailleurs ne peut pas utiliser ce lien."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible nær í þennan þjón á %@, sem svarar aðeins á þínu eigin neti. Sá sem býr annars staðar getur ekki notað þennan tengil."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible raggiunge questo server all’indirizzo %@, che risponde solo sulla tua rete. Chi vive altrove non può usare questo link."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucibleはこのサーバーに%@で接続していますが、このアドレスは自宅のネットワーク内でしか応答しません。別の場所に住む人はこのリンクを使えません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible은 이 서버에 %@ 주소로 연결하며, 이 주소는 내 네트워크에서만 응답합니다. 다른 곳에 사는 사람은 이 링크를 쓸 수 없습니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible når serveren på %@, som bare svarer på ditt eget nettverk. Noen som bor et annet sted, kan ikke bruke lenken."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible łączy się z tym serwerem pod adresem %@, który odpowiada tylko w twojej własnej sieci. Ktoś, kto mieszka gdzie indziej, nie skorzysta z tego linku."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Crucible acessa este servidor em %@, que só responde na sua própria rede. Quem mora em outro lugar não consegue usar este link."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible når servern på %@, som bara svarar i ditt eget nätverk. Den som bor någon annanstans kan inte använda länken."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible 通过 %@ 连接这台服务器，该地址只在你自己的网络中应答。住在别处的人无法使用此链接。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crucible 透過 %@ 連接這部伺服器，該位址只在您自己的網路中回應。住在別處的人無法使用此連結。"
+          }
+        }
+      }
+    },
     "Crucible signs out of Seerr on this device. Your requests stay in Seerr." : {
       "comment" : "Confirmation message for disconnecting Seerr",
       "localizations" : {
@@ -115454,6 +115739,196 @@
         }
       }
     },
+    "Invite Someone" : {
+      "comment" : "Button: makes a link that brings another person to the sign-in of the viewer's server",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invitér nogen"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jemanden einladen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invitar a alguien"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kutsu joku"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inviter quelqu’un"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bjóða einhverjum"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invita qualcuno"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "招待する"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "초대하기"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inviter noen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zaproś kogoś"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convidar alguém"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bjud in någon"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "邀请他人"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "邀請他人"
+          }
+        }
+      }
+    },
+    "Invite to Which Server?" : {
+      "comment" : "Title over the viewer's servers, one of which somebody is invited to",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invitér til hvilken server?"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu welchem Server einladen?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿A qué servidor invitar?"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mille palvelimelle kutsutaan?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inviter sur quel serveur ?"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bjóða á hvaða þjón?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invitare su quale server?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "どのサーバーに招待しますか？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "어느 서버로 초대할까요?"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inviter til hvilken server?"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na który serwer zaprosić?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convidar para qual servidor?"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bjud in till vilken server?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "邀请到哪台服务器？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要邀請到哪部伺服器？"
+          }
+        }
+      }
+    },
     "Is your server on Tailscale?" : {
       "localizations" : {
         "da" : {
@@ -116874,6 +117349,101 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "其模型沒有回應"
+          }
+        }
+      }
+    },
+    "It’s a Plex server. Sign in with the Plex account it is shared with." : {
+      "comment" : "Under the question whether to sign in to a server somebody invited the viewer to",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det er en Plex-server. Log ind med den Plex-konto, den er delt med."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es ist ein Plex-Server. Melde dich mit dem Plex-Konto an, für das er freigegeben ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es un servidor Plex. Inicia sesión con la cuenta de Plex con la que está compartido."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se on Plex-palvelin. Kirjaudu Plex-tilillä, jolle se on jaettu."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C’est un serveur Plex. Connectez-vous avec le compte Plex avec lequel il est partagé."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Þetta er Plex-þjónn. Skráðu þig inn með Plex-reikningnum sem honum er deilt með."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "È un server Plex. Accedi con l’account Plex con cui è condiviso."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plexサーバーです。共有されているPlexアカウントでサインインしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plex 서버입니다. 공유받은 Plex 계정으로 로그인하세요."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det er en Plex-server. Logg inn med Plex-kontoen den er delt med."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To serwer Plex. Zaloguj się kontem Plex, któremu jest udostępniony."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "É um servidor Plex. Entre com a conta Plex com a qual ele foi compartilhado."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det är en Plex-server. Logga in med det Plex-konto den är delad med."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这是一台 Plex 服务器。请用获得共享的 Plex 账户登录。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這是 Plex 伺服器。請用獲得分享的 Plex 帳號登入。"
           }
         }
       }
@@ -172753,6 +173323,101 @@
         }
       }
     },
+    "Point your phone’s camera at the code, then send the link to the people who watch with you." : {
+      "comment" : "Text on the Apple TV screen with a QR code for the link that invites somebody to the viewer's server",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ret telefonens kamera mod koden, og send linket til dem, der ser med."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Richte die Kamera deines Telefons auf den Code und schicke den Link an die Leute, die mit dir schauen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apunta la cámara del teléfono al código y envía el enlace a quienes ven contigo."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Osoita koodia puhelimen kameralla ja lähetä linkki niille, jotka katsovat kanssasi."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visez le code avec l’appareil photo de votre téléphone, puis envoyez le lien aux personnes qui regardent avec vous."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beindu myndavél símans að kóðanum og sendu tengilinn til þeirra sem horfa með þér."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inquadra il codice con la fotocamera del telefono, poi invia il link a chi guarda con te."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スマートフォンのカメラをコードに向け、一緒に見る人にリンクを送ってください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "휴대폰 카메라로 코드를 비춘 다음 함께 보는 사람들에게 링크를 보내세요."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rett telefonkameraet mot koden, og send lenken til dem som ser sammen med deg."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skieruj aparat telefonu na kod, a potem wyślij link osobom, które oglądają z tobą."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aponte a câmera do celular para o código e envie o link para quem assiste com você."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rikta telefonens kamera mot koden och skicka länken till dem som tittar med dig."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用手机相机对准二维码，然后把链接发给和你一起看的人。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用手機相機對準條碼，然後將連結傳給和您一起看的人。"
+          }
+        }
+      }
+    },
     "Political Attack" : {
       "comment" : "Reason for reporting a Trakt comment",
       "localizations" : {
@@ -211167,6 +211832,196 @@
         }
       }
     },
+    "Share Link" : {
+      "comment" : "Button: hands the link that invites somebody to the system's share sheet",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Del link"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link teilen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartir enlace"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jaa linkki"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partager le lien"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deila tengli"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Condividi link"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リンクを共有"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "링크 공유"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Del lenke"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Udostępnij link"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartilhar link"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dela länk"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共享链接"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分享連結"
+          }
+        }
+      }
+    },
+    "Share your library with their Plex account at plex.tv first. The link opens Crucible where they sign in with it." : {
+      "comment" : "Shown before a link to a Plex server is shared; plex.tv is Plex's site",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Del først dit bibliotek med deres Plex-konto på plex.tv. Linket åbner Crucible der, hvor de logger ind med den."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gib deine Mediathek zuerst auf plex.tv für das Plex-Konto der Person frei. Der Link öffnet Crucible dort, wo sie sich damit anmeldet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Primero comparte tu biblioteca con su cuenta de Plex en plex.tv. El enlace abre Crucible donde inicia sesión con ella."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jaa kirjastosi ensin hänen Plex-tililleen osoitteessa plex.tv. Linkki avaa Cruciblen kohdasta, jossa hän kirjautuu sillä."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partagez d’abord votre bibliothèque avec son compte Plex sur plex.tv. Le lien ouvre Crucible là où la personne se connecte avec ce compte."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deildu safninu þínu fyrst með Plex-reikningi viðkomandi á plex.tv. Tengillinn opnar Crucible þar sem skráð er inn með honum."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prima condividi la tua libreria con il suo account Plex su plex.tv. Il link apre Crucible dove accede con quell’account."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先にplex.tvで相手のPlexアカウントとライブラリを共有してください。リンクを開くと、Crucibleがそのアカウントのサインイン画面で開きます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "먼저 plex.tv에서 상대방의 Plex 계정과 라이브러리를 공유하세요. 링크를 열면 Crucible이 그 계정으로 로그인하는 화면에서 열립니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Del først biblioteket ditt med Plex-kontoen deres på plex.tv. Lenken åpner Crucible der de logger inn med den."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Najpierw udostępnij swoją bibliotekę kontu Plex tej osoby na plex.tv. Link otwiera Crucible tam, gdzie się nim loguje."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Primeiro compartilhe sua biblioteca com a conta Plex da pessoa em plex.tv. O link abre o Crucible onde ela entra com essa conta."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dela först ditt bibliotek med personens Plex-konto på plex.tv. Länken öppnar Crucible där man loggar in med det."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请先在 plex.tv 上把你的资料库共享给对方的 Plex 账户。链接会打开 Crucible 的登录页，对方用该账户登录即可。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請先在 plex.tv 將您的媒體庫分享給對方的 Plex 帳號。連結會開啟 Crucible 的登入畫面，對方用該帳號登入即可。"
+          }
+        }
+      }
+    },
     "Shared with you" : {
       "comment" : "Small line over a list of titles someone sent the viewer",
       "localizations" : {
@@ -215338,6 +216193,101 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重新登入以繼續使用 Crucible，或登出以將此帳號從這台電腦移除。"
+          }
+        }
+      }
+    },
+    "Sign In to %@?" : {
+      "comment" : "Question after opening a link that invites to a server; the placeholder is the server's name",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log ind på %@?"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei %@ anmelden?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Iniciar sesión en %@?"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kirjaudutaanko palvelimelle %@?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se connecter à %@ ?"
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skrá inn á %@?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accedere a %@?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@にサインインしますか？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에 로그인할까요?"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logg inn på %@?"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zalogować się do %@?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrar em %@?"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logga in på %@?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录“%@”？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要登入「%@」嗎？"
           }
         }
       }
@@ -243795,6 +244745,101 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "伺服器上已無此項目。"
+          }
+        }
+      }
+    },
+    "This link leads to the %@ server at %@. Go on only if you know who sent it, and use the name and password you have there." : {
+      "comment" : "Under the question whether to sign in to a server somebody invited the viewer to; the placeholders are Jellyfin or Emby and the server's address",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linket fører til %1$@-serveren på %2$@. Fortsæt kun, hvis du ved, hvem der har sendt det, og brug det navn og den adgangskode, du har der."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Link führt zum %1$@-Server unter %2$@. Mach nur weiter, wenn du weißt, wer ihn geschickt hat, und nutze den Namen und das Passwort, die du dort hast."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este enlace lleva al servidor %1$@ en %2$@. Continúa solo si sabes quién lo envió y usa el nombre y la contraseña que tienes allí."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linkki vie %1$@-palvelimelle osoitteessa %2$@. Jatka vain, jos tiedät, kuka sen lähetti, ja käytä sinne saamaasi nimeä ja salasanaa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce lien mène au serveur %1$@ à l’adresse %2$@. Continuez seulement si vous savez qui l’a envoyé, et utilisez le nom et le mot de passe que vous avez là-bas."
+          }
+        },
+        "is" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Þessi tengill leiðir á %1$@-þjóninn á %2$@. Haltu aðeins áfram ef þú veist hver sendi hann og notaðu nafnið og lykilorðið sem þú hefur þar."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo link porta al server %1$@ all’indirizzo %2$@. Continua solo se sai chi lo ha inviato e usa il nome e la password che hai lì."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このリンクは%2$@の%1$@サーバーにつながります。送り主がわかっている場合だけ続け、そのサーバーの名前とパスワードを使ってください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 링크는 %2$@에 있는 %1$@ 서버로 연결됩니다. 보낸 사람을 아는 경우에만 계속하고, 그 서버에서 쓰는 이름과 암호를 사용하세요."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lenken fører til %1$@-serveren på %2$@. Fortsett bare hvis du vet hvem som sendte den, og bruk navnet og passordet du har der."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ten link prowadzi do serwera %1$@ pod adresem %2$@. Kontynuuj tylko wtedy, gdy wiesz, kto go wysłał, i użyj nazwy oraz hasła, które tam masz."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este link leva ao servidor %1$@ em %2$@. Continue só se souber quem o enviou e use o nome e a senha que você tem lá."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Länken leder till %1$@-servern på %2$@. Fortsätt bara om du vet vem som skickade den, och använd namnet och lösenordet du har där."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此链接通往位于 %2$@ 的 %1$@ 服务器。仅在你知道是谁发来的情况下继续，并使用你在那里的用户名和密码。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此連結通往位於 %2$@ 的 %1$@ 伺服器。請只在您知道是誰傳來時繼續，並使用您在那裡的名稱和密碼。"
           }
         }
       }

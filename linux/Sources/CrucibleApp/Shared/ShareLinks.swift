@@ -41,6 +41,19 @@ enum ShareLinks {
         make(from: view) { try await SharedTitles.shared.link(kind: kind, name: name, items: items(), api: api) }
     }
 
+    /// Copies the link that invites somebody to one of the viewer's servers.
+    static func copy(_ invite: HouseInvite, in window: Window) {
+        window.copy(invite.url.absoluteString)
+        PlayerToast.flash(SharingCopy.linkCopied, symbol: symbol, in: window)
+    }
+
+    /// Says `message` about an invite, with a button that copies its link.
+    static func offer(_ invite: HouseInvite, title: String, message: String, in window: Window) {
+        AlertView.confirm(title: title, message: message, confirm: SharingCopy.copyLink, role: .normal, in: window) { [weak window] in
+            window.map { copy(invite, in: $0) }
+        }
+    }
+
     /// Makes a link and copies it with a word that it did, or says what went wrong.
     private static func make(from view: View, _ link: @escaping @MainActor () async throws -> URL) {
         guard let window = view.window else { return }

@@ -13,6 +13,9 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     private var pendingDevice: CompanionDeviceInvite?
     private var pendingLive: LiveTVLink?
     private var pendingShared: SharedLink?
+    private var pendingHouse: HouseInvite?
+    /// An invite taken in the demo, for the sign-in screen that comes up once the demo is left.
+    private var acceptedHouse: HouseInvite?
     private var launchTask: Task<Void, Never>?
     private var traktObserver: (any NSObjectProtocol)?
 
@@ -40,8 +43,9 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         EyeComfortLightView.install(in: window)
         traktObserver = TraktToast.observeWatched(in: window)
 
-        pendingShared = connectionOptions.userActivities.lazy.compactMap(Self.sharedLink).first
-            ?? connectionOptions.urlContexts.lazy.compactMap { SharedLink(url: $0.url) }.first
+        let links = connectionOptions.userActivities.compactMap(Self.webLink) + connectionOptions.urlContexts.map(\.url)
+        pendingShared = links.lazy.compactMap(SharedLink.init(url:)).first
+        pendingHouse = links.lazy.compactMap(HouseInvite.init(url:)).first
         pendingActivity = connectionOptions.userActivities.first { $0.activityType != NSUserActivityTypeBrowsingWeb } ?? (PhoneDebugSession.startsFresh ? nil : session.stateRestorationActivity)
         pendingInvite = connectionOptions.urlContexts.lazy.compactMap { CompanionInvite(url: $0.url) }.first
         pendingDevice = connectionOptions.urlContexts.lazy.compactMap { CompanionDeviceInvite(url: $0.url) }.first
@@ -69,17 +73,58 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
-        if let shared = Self.sharedLink(userActivity) {
+        let link = Self.webLink(userActivity)
+        if let house = link.flatMap(HouseInvite.init(url:)) {
+            offerHouse(house)
+        } else if let shared = link.flatMap(SharedLink.init(url:)) {
             openShared(shared)
         } else {
             route(userActivity)
         }
     }
 
-    /// The page of crucible.midgarcorp.cc a tapped web link leads to, when it is one Crucible opens itself.
-    private static func sharedLink(_ activity: NSUserActivity) -> SharedLink? {
-        guard activity.activityType == NSUserActivityTypeBrowsingWeb else { return nil }
-        return activity.webpageURL.flatMap(SharedLink.init(url:))
+    /// The page of crucible.midgarcorp.cc a tapped web link leads to.
+    private static func webLink(_ activity: NSUserActivity) -> URL? {
+        activity.activityType == NSUserActivityTypeBrowsingWeb ? activity.webpageURL : nil
+    }
+
+    /// Asks about the server of an invite as soon as there is a library or a sign-in screen to ask over.
+    private func offerHouse(_ invite: HouseInvite) {
+        guard isShowingServerSetup || window?.rootViewController is TabBarController, let host = topPresented() else {
+            pendingHouse = invite
+            return
+        }
+        pendingHouse = nil
+        InviteFlow.ask(about: invite, over: host) { [weak self] in self?.take($0) }
+    }
+
+    /// The viewer wants in: from the sign-in screen that is up, from a fresh one once the demo is left, or beside the servers here.
+    private func take(_ invite: HouseInvite) {
+        let root = window?.rootViewController
+        let goOn: () -> Void = { [weak self] in
+            if let setup = self?.serverSetup {
+                setup.take(invite)
+            } else if DemoMode.shared.isActive {
+                self?.acceptedHouse = invite
+                DemoCoordinator.shared.leave(scene: self)
+            } else {
+                self?.presentSetup(beside: invite)
+            }
+        }
+        guard root?.presentedViewController != nil else { return goOn() }
+        root?.dismiss(animated: true, completion: goOn)
+    }
+
+    /// Several servers in one Home is part of Crucible Pro.
+    private func presentSetup(beside invite: HouseInvite) {
+        ProAccess.shared.requestUnlock(.severalServers) { [weak self] isUnlocked in
+            guard isUnlocked, let host = self?.topPresented() else { return }
+            let setup = ServerSetupViewController(purpose: .beside, allowsCancel: true, invite: invite)
+            setup.onConnected = { [weak self] _ in self?.reconfigureRoot() }
+            let nav = UINavigationController(rootViewController: setup)
+            nav.modalPresentationStyle = .fullScreen
+            host.present(nav, animated: true)
+        }
     }
 
     private func openShared(_ link: SharedLink) {
@@ -101,6 +146,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             openLiveTV(live)
         } else if let shared = URLContexts.lazy.compactMap({ SharedLink(url: $0.url) }).first {
             openShared(shared)
+        } else if let house = URLContexts.lazy.compactMap({ HouseInvite(url: $0.url) }).first {
+            offerHouse(house)
         }
     }
 
@@ -245,9 +292,11 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         launchGate().showLoading(status: String(localized: "Connecting…"))
     }
 
-    private var isShowingServerSetup: Bool {
-        (window?.rootViewController as? UINavigationController)?.viewControllers.first is ServerSetupViewController
+    private var serverSetup: ServerSetupViewController? {
+        (window?.rootViewController as? UINavigationController)?.viewControllers.first as? ServerSetupViewController
     }
+
+    private var isShowingServerSetup: Bool { serverSetup != nil }
 
     private func showConnectionOrSetup() {
         if let connection = ServerBootstrap.connection() {
@@ -420,6 +469,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
                 self.pendingShared = nil
                 self.openShared(shared)
                 self.pendingActivity = nil
+            } else if let house = self.pendingHouse {
+                self.offerHouse(house)
             }
             guard let pending = self.pendingActivity else { return }
             self.pendingActivity = nil
@@ -431,7 +482,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         launchTask?.cancel()
         launchTask = nil
         guard !isShowingServerSetup else { return }
-        let setup = ServerSetupViewController()
+        let setup = ServerSetupViewController(invite: acceptedHouse)
+        acceptedHouse = nil
         setup.onConnected = { [weak self] connection in
             self?.lead(connection: connection)
         }
@@ -439,6 +491,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window?.backgroundColor = Theme.Color.canvas
         endMainAppPlayback()
         window?.rootViewController = nav
+        if let house = pendingHouse { DispatchQueue.main.async { [weak self] in self?.offerHouse(house) } }
         #if DEBUG
         DispatchQueue.main.async { PhoneDebugSession.openIfRequested(over: nav) }
         #endif

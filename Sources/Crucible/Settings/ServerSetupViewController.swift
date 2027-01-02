@@ -12,6 +12,7 @@ final class ServerSetupViewController: UIViewController {
     private let allowsCancel: Bool
     private let purpose: ServerPurpose
     private var opensPlexAtOnce: Bool
+    private var invite: HouseInvite?
 
     private let glow = EmberGlowView()
     private let glyph = CrystalGlyphView()
@@ -31,11 +32,13 @@ final class ServerSetupViewController: UIViewController {
     private var pendingManualAddress: ServerAddress?
     private let log = Logger(subsystem: "com.guitaripod.crucible", category: "auth")
 
-    /// `signsInAgain` is for a Plex account whose sign-in ran out: plex.tv's page opens by itself.
-    init(purpose: ServerPurpose = .first, allowsCancel: Bool = false, signsInAgain: Bool = false) {
+    /// `signsInAgain` is for a Plex account whose sign-in ran out: plex.tv's page opens by itself. With an `invite` the sign-in of the
+    /// server it leads to does.
+    init(purpose: ServerPurpose = .first, allowsCancel: Bool = false, signsInAgain: Bool = false, invite: HouseInvite? = nil) {
         self.purpose = purpose
         self.allowsCancel = allowsCancel
         opensPlexAtOnce = signsInAgain
+        self.invite = invite
         signedInToken = allowsCancel && !signsInAgain ? ServerBootstrap.accountToken : nil
         super.init(nibName: nil, bundle: nil)
     }
@@ -57,6 +60,19 @@ final class ServerSetupViewController: UIViewController {
         MidgarSignals.noteScreen("setup")
         startGlyphMotion()
         openPlexIfOwed()
+        takeInvite()
+    }
+
+    /// Goes to the sign-in of the server somebody invited the viewer to.
+    func take(_ invite: HouseInvite) {
+        self.invite = invite
+        takeInvite()
+    }
+
+    private func takeInvite() {
+        guard let invite, viewIfLoaded?.window != nil, presentedViewController == nil else { return }
+        self.invite = nil
+        if invite.kind == .plex { startPlex() } else { presentOwnServer(at: invite) }
     }
 
     private func openPlexIfOwed() {
@@ -290,9 +306,9 @@ final class ServerSetupViewController: UIViewController {
         if signedInToken == nil { startAuth() } else { retryDiscovery() }
     }
 
-    private func presentOwnServer() {
+    private func presentOwnServer(at invite: HouseInvite? = nil) {
         statusLabel.isHidden = true
-        present(ServerSignInController { [weak self] pass in self?.admit(pass) }, animated: true)
+        present(ServerSignInController(known: invite?.addresses ?? [], id: invite?.id) { [weak self] pass in self?.admit(pass) }, animated: true)
     }
 
     private func admit(_ pass: ServerPass) {

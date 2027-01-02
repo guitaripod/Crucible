@@ -14,6 +14,7 @@ playing is free for good". The number and the day are the founder's to name; unt
 | Scene search without Crucible Server, on a press, the first answer free | `SceneSearch`, `SceneOffer`; 40 of 47 remembered scenes |
 | Watch Together in a FaceTime call, and in a group on a Jellyfin server | `CallLine`, `SyncPlayLine`; `docs/TOGETHER.md` |
 | Shows, decades and genres as channels in the guide | `LibraryChannels`; `LibraryChannelsTests` |
+| One link brings somebody to the sign-in of your server | `HouseInvite`, `InviteFlow`; `ServerSignInTests.testAnInvite…` |
 | Playing is free with no end, and everybody gets one fresh week of Pro | `ProPolicy`, `ProWeek`; `FreeWeekTests`, `PlayerTests.testPlayingAfterTheProWeekStaysFree` |
 
 ## What it does not say
@@ -27,6 +28,7 @@ playing is free for good". The number and the day are the founder's to name; unt
 - One real FaceTime call between two people with two devices: simulators have no calls. The app and its profile need the `com.apple.developer.group-session` entitlement.
 - Original Files on the real Apple TV: picture mode, the corner picture, captions under the system's controls, sound through the receiver.
 - `docs/privacy-policy.txt` goes to midgarcorp.cc/crucible/privacy the same day, and the landing page shows the three servers.
+- The day 3.0 is live, `/join*` joins the universal links in `services/crucible-link` (`APP_SITE_ASSOCIATION`) and that site's footer names Plex, Jellyfin and Emby. Not earlier: older versions would open on an invite and do nothing.
 - The privacy label stays as it is: what scene search sends is what What to Watch sends.
 - Translate what follows into the other 23 languages, for iOS and for tvOS, into `store/metadata/{ios,tvos}/version/3.0.0/`.
 
@@ -62,6 +64,8 @@ Jellyfin and Emby: add them beside Plex or on their own. One Home, one Continue 
 Original Files: MKV, DTS, TrueHD and Blu-ray subtitles open on your device as they are. Your server converts nothing.
 
 Watch Together: start a film for everyone, in a FaceTime call or in a group on a Jellyfin server. A pause is a pause for all, and joining is free.
+
+Invite someone: one link opens Crucible at your server's sign-in, for everyone who watches with you.
 
 Your library as channels: your shows, decades and genres in the TV guide, always on.
 

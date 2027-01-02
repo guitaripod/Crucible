@@ -72,9 +72,14 @@ final class OnboardingView: View {
         }
     }
 
+    /// Goes to the sign-in of the server somebody invited the viewer to.
+    func take(_ invite: HouseInvite) {
+        if invite.kind == .plex { showPlex() } else { showOwnServer(at: invite) }
+    }
+
     /// Jellyfin and Emby: the server is found and signed in to without plex.tv.
-    private func showOwnServer() {
-        let server = FindServerScreen()
+    private func showOwnServer(at invite: HouseInvite? = nil) {
+        let server = FindServerScreen(known: invite?.addresses ?? [], id: invite?.id)
         configure(server)
         navigation.push(server)
     }

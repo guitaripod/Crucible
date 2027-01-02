@@ -38,6 +38,25 @@ final class SettingsTests: TVTestCase {
         XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "you.rate"))
     }
 
+    /// The owner of a server finds the code of its invite, which names a Plex server and holds no address.
+    func testInvitingSomeoneShowsACodeForThePhone() {
+        let app = TVTest.launch()
+        YouNavigation.openYouTab(app)
+        YouNavigation.openRow(app, "you.server")
+        XCTAssertTrue(YouNavigation.row(app, "server.invite").waitForExistence(timeout: 20), "the owner of a server can invite somebody")
+        TVTest.settle()
+        TVTest.capture("server", in: self)
+        YouNavigation.openRow(app, "server.invite")
+        let code = AppNavigation.element(app, "share.code")
+        XCTAssertTrue(code.waitForExistence(timeout: 15), "the code screen never opened")
+        XCTAssertTrue(value(of: code).hasPrefix("https://crucible.midgarcorp.cc/join#k=plex&n=Marcus-PC&i="), value(of: code))
+        XCTAssertFalse(value(of: code).contains("a="), "a Plex server's addresses stay out of the link")
+        TVTest.settle()
+        TVTest.capture("invite-code", in: self)
+        TVTest.remote.press(.menu)
+        XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "server.invite"))
+    }
+
     func testPlaybackSelectionListAndToggle() {
         let app = TVTest.launch()
         YouNavigation.openYouTab(app)
