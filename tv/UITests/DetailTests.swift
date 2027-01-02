@@ -39,9 +39,7 @@ final class DetailTests: TVTestCase {
     func testRatingAMovieWithTheRemote() {
         let app = openDetail(Self.halcyon, type: "movie", style: "dark")
         let rate = app.buttons["detail.action.rate"]
-        TVTest.remote.press(.right)
-        TVTest.remote.press(.right)
-        XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "detail.action.rate"), "focus never reached the Rate button")
+        step(app, .right, until: "detail.action.rate")
         XCTAssertEqual(rate.label, "Rate")
         capture("01-rate-focused")
 
@@ -76,8 +74,7 @@ final class DetailTests: TVTestCase {
 
     func testMenuClosesTheRatingPanelWithoutRating() {
         let app = openDetail(Self.halcyon, type: "movie", style: "dark")
-        TVTest.remote.press(.right)
-        TVTest.remote.press(.right)
+        step(app, .right, until: "detail.action.rate")
         TVTest.remote.press(.select)
         XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "rating.segment.8"))
         TVTest.remote.press(.right)
@@ -119,8 +116,7 @@ final class DetailTests: TVTestCase {
         TVTest.remote.press(.select)
         XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "detail.action.primary"))
 
-        TVTest.remote.press(.right)
-        XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "detail.action.watched"))
+        step(app, .right, until: "detail.action.watched")
         XCTAssertEqual(app.buttons["detail.action.watched"].label, "Mark Watched")
         TVTest.remote.press(.select)
         waitForLabel(app.buttons["detail.action.watched"], "Mark Unwatched")
@@ -182,7 +178,7 @@ final class DetailTests: TVTestCase {
     func testEpisodeDetailAndNavigation() {
         let app = openDetail(Self.saltRoadEpisode, type: "episode", style: "dark", spy: true)
         capture("01-episode-primary-focused")
-        for identifier in ["startOver", "watched", "rate", "share", "playlist", "audio", "subtitles", "goToShow", "nextEpisode"] {
+        for identifier in ["startOver", "together", "watched", "rate", "share", "playlist", "audio", "subtitles", "goToShow", "nextEpisode"] {
             TVTest.remote.press(.right)
             XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "detail.action.\(identifier)"), identifier)
         }
@@ -405,8 +401,10 @@ final class DetailTests: TVTestCase {
         TVTest.settle(1.0)
         capture("01-episode-menu")
         XCTAssertTrue(app.descendants(matching: .any)["Episode Details"].waitForExistence(timeout: 3), "context menu did not appear")
-        TVTest.remote.press(.down)
-        TVTest.remote.press(.down)
+        for item in ["Watch Together", "Watched", "Episode Details"] {
+            XCTAssertTrue(app.descendants(matching: .any)[item].exists, "the menu has no \(item)")
+            TVTest.remote.press(.down)
+        }
         TVTest.remote.press(.select)
         XCTAssertTrue(app.buttons["detail.action.primary"].waitForExistence(timeout: 10))
         TVTest.settle(1.0)
