@@ -15,6 +15,7 @@ final class Router {
     private var pendingWeb: WebLink?
     private var pendingLive: LiveTVLink?
     private var pendingShared: SharedLink?
+    private var pendingAsk: OutsideAsk?
     private var resolveTask: Task<Void, Never>?
 
     /// Called once the main UI is on screen; runs a link that arrived earlier.
@@ -32,6 +33,10 @@ final class Router {
             pendingShared = nil
             ShareLinks.open(shared, in: root)
         }
+        if let ask = pendingAsk {
+            pendingAsk = nil
+            root.carryOut(ask, with: self)
+        }
         guard let link = pending else { return }
         pending = nil
         handle(link)
@@ -46,6 +51,7 @@ final class Router {
         pendingWeb = nil
         pendingLive = nil
         pendingShared = nil
+        pendingAsk = nil
     }
 
     /// Routes a `crucible://` URL, an invite to a server, a page of a shared title or list, or any other web address, which plays through yt-dlp;
@@ -69,6 +75,11 @@ final class Router {
         if let live = LiveTVLink(url: url) {
             MidgarLog.notice("Live TV link, main UI \(root == nil ? "not ready" : "ready")", category: .lifecycle)
             if let root { root.openLiveTV(live) } else { pendingLive = live }
+            return true
+        }
+        if let ask = OutsideAsk(url: url) {
+            MidgarLog.notice("Asked from outside: \(url.host ?? "?"), main UI \(root == nil ? "not ready" : "ready")", category: .lifecycle)
+            if let root { root.carryOut(ask, with: self) } else { pendingAsk = ask }
             return true
         }
         guard let link = DeepLink(url: url) else {
@@ -96,14 +107,26 @@ final class Router {
             }
         case .play(let ratingKey):
             if root?.player?.goesOn(to: ratingKey) == true { return }
-            resolve(ratingKey) { root, item in
-                guard DeepLink.isPlayableType(item.mediaType) else {
-                    MidgarLog.error("Deep link item \(item.id) is a \(item.mediaType), which cannot be played", category: .lifecycle)
-                    return
-                }
-                root.closePlayer()
-                root.play(item: item, api: root.payload.api)
+            play(finding: { try await $0.requestContainer(.metadata(ratingKey: ratingKey)).Metadata?.first })
+        }
+    }
+
+    /// Plays what `finding` finds in place of what played: a film or an episode itself, a show from the episode its own Play
+    /// button offers. When there is nothing to play, `otherwise` says what the window shows instead.
+    func play(finding: @escaping @Sendable (APIClient) async throws -> PlexMetadata?, otherwise: (@MainActor (RootView) -> Void)? = nil) {
+        guard let api = root?.payload.api else { return }
+        resolveTask?.cancel()
+        resolveTask = Task { [weak self] in
+            let item = try? await finding(api)
+            let start = if let item { await StartEpisode.start(of: item, api: api) } else { nil as (item: PlexMetadata, position: Double?)? }
+            guard !Task.isCancelled, let root = self?.root else { return }
+            guard let start else {
+                MidgarLog.error("A title asked for from outside cannot be played", category: .playback)
+                otherwise?(root)
+                return
             }
+            root.closePlayer()
+            root.play(item: start.item, api: api, from: start.position)
         }
     }
 

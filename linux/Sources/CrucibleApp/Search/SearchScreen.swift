@@ -134,11 +134,12 @@ final class SearchScreen: ScreenView {
         session.suspend()
     }
 
-    /// Searches everything for `words` with nobody typing them.
-    func search(for words: String) {
+    /// Searches everything for `words` with nobody typing them, or has a description worked out.
+    func search(for words: String, isDescription: Bool = false) {
         scope = .all
         window?.focus.focus(field, animated: false)
         field.setText(words)
+        if isDescription { session.find(described: words) }
     }
 
     /// Starts a search with `text` typed somewhere else.

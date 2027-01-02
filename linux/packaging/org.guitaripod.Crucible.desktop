@@ -1,16 +1,26 @@
 [Desktop Entry]
 Type=Application
 Name=Crucible
-GenericName=Plex Client
-Comment=Your Plex library, beautifully on Linux
+GenericName=Plex, Jellyfin and Emby Client
+Comment=Your own movies and shows from Plex, Jellyfin or Emby
 Exec=crucible %U
 Icon=org.guitaripod.Crucible
 Terminal=false
 Categories=AudioVideo;Video;Player;TV;
-Keywords=Plex;Movies;TV;Media;
+Keywords=Plex;Jellyfin;Emby;Movies;TV;Shows;Media;Live TV;
 StartupWMClass=org.guitaripod.Crucible
 MimeType=x-scheme-handler/crucible;
-Actions=NewWindow;Couch;
+Actions=Resume;Search;NewWindow;Couch;
+
+[Desktop Action Resume]
+Name=Continue Watching
+Icon=media-playback-start
+Exec=crucible crucible://resume
+
+[Desktop Action Search]
+Name=Search Your Library
+Icon=edit-find
+Exec=crucible crucible://search
 
 [Desktop Action NewWindow]
 Name=New Window
