@@ -102,7 +102,7 @@ final class PlayerReturnTests: PlayerTestCase {
 
         leavePlayer(in: app)
         XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "detail.action.primary", timeout: 8), "focus is on \(focused(in: app))")
-        let title = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "The Long Ebb")).firstMatch
+        let title = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "season 2 episode 6")).firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 5), "the page is the one of the episode left")
         TVTest.capture("01-page-of-the-episode-left", in: self)
         TVTest.settle(4)
