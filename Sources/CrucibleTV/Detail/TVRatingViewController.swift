@@ -88,7 +88,7 @@ final class TVRatingViewController: UIViewController {
 
     /// The step under the focus in numbers, or the title's own rating while the focus is on Clear Rating.
     private func preview(_ rating: UserRating?) {
-        valueLabel.text = (rating ?? initial).map { "\($0.text) / \(UserRating.maxStars)" } ?? " "
+        valueLabel.text = (rating ?? initial).map(UserRatingCopy.detail) ?? " "
     }
 
     private func commit(_ rating: UserRating) {

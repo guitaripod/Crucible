@@ -51,7 +51,7 @@ final class DetailTests: TVTestCase {
 
         TVTest.remote.press(.left)
         XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "rating.segment.7"), "Left must step back one half star")
-        XCTAssertEqual(app.staticTexts["rating.value"].label, "3.5 / 5")
+        XCTAssertEqual(app.staticTexts["rating.value"].label, "3.5 of 5")
         TVTest.settle(0.5)
         capture("03-half-star-previewed")
 

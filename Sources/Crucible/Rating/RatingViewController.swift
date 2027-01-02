@@ -111,7 +111,7 @@ final class RatingViewController: UIViewController {
 
     private func updateValue() {
         let rating = control.rating
-        valueLabel.text = rating.map { "\($0.text) / \(UserRating.maxStars)" } ?? String(localized: "Not rated yet", comment: "Shown under the star rating control while the title has no rating")
+        valueLabel.text = rating.map(UserRatingCopy.detail) ?? String(localized: "Not rated yet", comment: "Shown under the star rating control while the title has no rating")
         valueLabel.textColor = rating == nil ? Theme.Color.labelSecondary : Theme.Color.label
         clearButton.isHidden = rating == nil
     }
