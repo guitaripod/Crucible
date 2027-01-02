@@ -31,6 +31,7 @@ Runtime switches for player tests, read from `MOCK_*` environment variables at s
 - `no_credits=1` (`MOCK_NO_CREDITS`): drops the credits markers, so Up Next comes from the end of the item.
 - `latency_ms=N` (`MOCK_LATENCY_MS`): delays every non-`/mock/` response.
 - `original=<rating key>` (`MOCK_ORIGINAL`; several with commas, `0` for none): those titles are a Matroska film with DTS, TrueHD and Blu-ray subtitles that the system's player cannot open (`original.py` makes it once, with ffmpeg and Pillow), for the engine behind Original Files. It plays on a device; a simulator has no hardware decoder and the app asks the server to convert.
+- `torn=<rating key>` (`MOCK_TORN`; several with commas, `0` for none): those titles are described as that same film and their file holds nothing a player can open, so the app has to fall back to the server's conversion.
 - `no_indexes=1` (`MOCK_NO_INDEXES`): every part still says `indexes="sd"`, but its preview stills (`/library/parts/<id>/indexes/sd/<ms>`, otherwise a frame of clip.mp4 every 2 s) answer 404, as on a server whose thumbnails were deleted.
 - `fail_metadata_once=<ratingKey>` (`MOCK_FAIL_METADATA_ONCE`): the next single-item `/library/metadata/<ratingKey>` request answers 404 (a 5xx would be retried by the app's own client), then the flag clears itself (a resolve that fails once, then succeeds on Retry); `0` clears it.
 

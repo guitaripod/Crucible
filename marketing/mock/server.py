@@ -48,6 +48,7 @@ def initial_flags():
         "plex_timeline": os.environ.get("MOCK_PLEX_TIMELINE") == "1",
         "no_indexes": os.environ.get("MOCK_NO_INDEXES") == "1",
         "original": os.environ.get("MOCK_ORIGINAL", ""),
+        "torn": os.environ.get("MOCK_TORN", ""),
     }
 
 
@@ -105,7 +106,7 @@ def apply_flags():
     library.CLIP_MARKERS = FLAGS["clip_markers"]
     library.NO_CREDITS = FLAGS["no_credits"]
     library.EARLY_CREDITS = FLAGS["early_credits"]
-    original.stand_in(LIB.items, FLAGS["original"])
+    original.stand_in(LIB.items, FLAGS["original"], FLAGS["torn"])
 
 
 REQUEST_LOG = collections.deque(maxlen=3000)
@@ -1191,6 +1192,8 @@ class Handler(BaseHTTPRequestHandler):
             if FLAGS["fail_parts"]:
                 return self.send_json(container(size=0, error="mock part failure"), 500)
             if p.endswith("/original.mkv"):
+                if original.is_torn(p):
+                    return self.send_bytes(original.TORN_FILE, "video/x-matroska")
                 return self.send_file(original.FILM, "video/x-matroska", ranged=True)
             return self.send_file(os.path.join(ASSETS, "clip.mp4"), "video/mp4", ranged=True)
 
@@ -1557,7 +1560,7 @@ class Handler(BaseHTTPRequestHandler):
                     value = q[name][0]
                     if name == "latency_ms":
                         FLAGS[name] = int(value)
-                    elif name in ("fail_metadata_once", "original"):
+                    elif name in ("fail_metadata_once", "original", "torn"):
                         FLAGS[name] = "" if value == "0" else value
                     else:
                         FLAGS[name] = value == "1"

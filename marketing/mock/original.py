@@ -14,6 +14,8 @@ SECONDS = 150
 WIDTH, HEIGHT, DISC_HEIGHT = 1920, 800, 1080
 SHADES = 16
 TITLES = []
+TORN = []
+TORN_FILE = bytes(range(256)) * 1024
 FONTS = ["/usr/share/fonts/TTF/DejaVuSans-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
          "/System/Library/Fonts/Supplemental/Arial Bold.ttf"]
 
@@ -55,9 +57,16 @@ def holds(stream):
     return any(int(stream) == int(title) * 10 + len(STREAMS) for title in TITLES)
 
 
-def stand_in(items, titles):
-    """Puts the film in the place of the own file of each title numbered in `titles` (`1001` or `4013,4014`), until the library is made anew."""
-    TITLES[:] = [title for title in titles.split(",") if title]
+def is_torn(path):
+    """Whether the file at `path` belongs to a title whose file no player can open."""
+    return any(f"/parts/{50000 + int(title)}/" in path for title in TORN)
+
+
+def stand_in(items, titles, torn=""):
+    """Puts the film in the place of the own file of each title numbered in `titles` (`1001` or `4013,4014`), until the library is made anew.
+    Those in `torn` are described as the same film, and their file holds nothing a player can open."""
+    TORN[:] = [title for title in torn.split(",") if title]
+    TITLES[:] = [title for title in titles.split(",") if title] + TORN
     if TITLES:
         make()
     for title in TITLES:
