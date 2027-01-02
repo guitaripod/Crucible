@@ -54,7 +54,7 @@ final class FlowTests: TVTestCase {
         TVTest.capture("04-playing", in: self)
 
         AppNavigation.leavePlayer(app)
-        AppNavigation.expectDetail(app)
+        XCTAssertTrue(TVTest.waitForFocus(on: app, identifier: "detail.episode.4012", timeout: 20), "a show's page has the focus on the episode that was watched, not on \(AppNavigation.focusedIdentifier(app))")
         capture("05-detail-after-player")
 
         TVTest.remote.press(.menu)
