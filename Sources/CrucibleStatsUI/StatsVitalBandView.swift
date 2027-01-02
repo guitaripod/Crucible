@@ -99,6 +99,12 @@ package final class StatsVitalBandView: UIView {
         guard next != columns else { return }
         columns = next
         rebuildFigures()
+        measureAgain()
+    }
+
+    /// Has the cell that holds the band take the height of the new number of columns; it was measured at the old one.
+    private func measureAgain() {
+        sequence(first: self as UIView, next: \.superview).first { $0 is UICollectionViewCell }?.invalidateIntrinsicContentSize()
     }
 
     package func configure(_ tiles: [StatsPage.Tile]) {
