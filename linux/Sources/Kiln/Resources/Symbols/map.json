@@ -193,6 +193,7 @@
   "person": "user",
   "person.2": "users",
   "person.2.badge.gearshape": "user-cog",
+  "person.2.fill": "users",
   "person.badge.minus": "user-minus",
   "person.badge.plus": "user-plus",
   "person.badge.shield.checkmark": "shield-user",
