@@ -146,7 +146,7 @@ final class GenreBrowseViewController: CardCollectionViewController {
             if playable {
                 marks.append(UIAction(
                     title: WatchedService.title(isWatched: item.isWatched),
-                    image: UIImage(systemName: item.isWatched ? "eye.slash" : "eye")
+                    image: UIImage(systemName: item.isWatched ? "eye.slash" : "checkmark.circle")
                 ) { [weak self] _ in
                     Haptics.light()
                     Task { @MainActor in

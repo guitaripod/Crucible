@@ -771,7 +771,7 @@ final class SearchViewController: CardCollectionViewController, UISearchResultsU
     private func watchedAction(for item: PlexMetadata) -> UIAction {
         UIAction(
             title: WatchedService.title(isWatched: item.isWatched),
-            image: UIImage(systemName: item.isWatched ? "eye.slash" : "eye")
+            image: UIImage(systemName: item.isWatched ? "eye.slash" : "checkmark.circle")
         ) { [weak self] _ in
             guard let self else { return }
             Haptics.light()

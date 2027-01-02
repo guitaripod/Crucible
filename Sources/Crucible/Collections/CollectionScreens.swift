@@ -132,7 +132,7 @@ enum MediaGridActions {
             if titles, ["movie", "episode"].contains(item.mediaType) {
                 marks.append(UIAction(
                     title: WatchedService.title(isWatched: item.isWatched),
-                    image: UIImage(systemName: item.isWatched ? "eye.slash" : "eye")
+                    image: UIImage(systemName: item.isWatched ? "eye.slash" : "checkmark.circle")
                 ) { [weak grid] _ in
                     guard let grid else { return }
                     Haptics.light()

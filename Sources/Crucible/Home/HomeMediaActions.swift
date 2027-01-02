@@ -102,7 +102,7 @@ enum HomeMediaActions {
 
         var marks = [UIMenuElement]()
         let toggle = HomeMediaRules.watchedToggle(for: item)
-        marks.append(UIAction(title: toggle.title, image: UIImage(systemName: toggle.isWatched ? "eye.slash" : "eye")) { _ in
+        marks.append(UIAction(title: toggle.title, image: UIImage(systemName: toggle.isWatched ? "eye.slash" : "checkmark.circle")) { _ in
             Haptics.light()
             Task { @MainActor in
                 do {

@@ -30,7 +30,7 @@ extension ShowDetailViewController {
             var marks: [UIMenuElement] = [
                 UIAction(
                     title: status.watchedToggleTitle,
-                    image: UIImage(systemName: episode.isWatched ? "eye.slash" : "eye")
+                    image: UIImage(systemName: episode.isWatched ? "eye.slash" : "checkmark.circle")
                 ) { [weak self] _ in
                     self?.setWatched(!episode.isWatched, ratingKey: episode.id)
                 },

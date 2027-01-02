@@ -177,7 +177,7 @@ final class TVHomeActions {
     private func watchedAction(for media: PlexMetadata) -> UIAction {
         let toggle = HomeMediaRules.watchedToggle(for: media)
         let api = env.api
-        return UIAction(title: toggle.title, image: UIImage(systemName: toggle.isWatched ? "eye.slash" : "eye")) { [weak self] _ in
+        return UIAction(title: toggle.title, image: UIImage(systemName: toggle.isWatched ? "eye.slash" : "checkmark.circle")) { [weak self] _ in
             Task { @MainActor in
                 do {
                     try await toggle.perform(using: api)

@@ -91,23 +91,23 @@ enum DetailDownload {
                     manager.requestDownload(metadata: metadata, quality: quality)
                 }
             }
-            return UIMenu(title: String(localized: "Download Quality"), children: actions)
+            return UIMenu(title: String(localized: "Download Quality"), image: UIImage(systemName: "arrow.down.circle"), children: actions)
         case .queued?, .waitingForWiFi?, .downloading?:
-            return UIMenu(title: item?.statusLine ?? "", children: [
+            return UIMenu(title: item?.statusLine ?? "", image: UIImage(systemName: "arrow.down.circle"), children: [
                 UIAction(title: String(localized: "Pause"), image: UIImage(systemName: "pause.fill")) { _ in manager.pause(key) },
                 UIAction(title: String(localized: "Cancel Download"), image: UIImage(systemName: "xmark.circle"), attributes: .destructive) { _ in
                     manager.delete(key)
                 },
             ])
         case .paused?:
-            return UIMenu(title: item?.statusLine ?? "", children: [
+            return UIMenu(title: item?.statusLine ?? "", image: UIImage(systemName: "arrow.down.circle"), children: [
                 UIAction(title: String(localized: "Resume Download"), image: UIImage(systemName: "arrow.down.to.line")) { _ in manager.requestResume(key) },
                 UIAction(title: String(localized: "Remove Download"), image: UIImage(systemName: "trash"), attributes: .destructive) { _ in
                     manager.delete(key)
                 },
             ])
         case .failed?:
-            return UIMenu(title: item?.errorMessage ?? String(localized: "Download Failed"), children: [
+            return UIMenu(title: item?.errorMessage ?? String(localized: "Download Failed"), image: UIImage(systemName: "exclamationmark.circle"), children: [
                 UIAction(title: String(localized: "Retry"), image: UIImage(systemName: "arrow.clockwise")) { _ in manager.requestResume(key) },
                 UIAction(title: String(localized: "Remove Download"), image: UIImage(systemName: "trash"), attributes: .destructive) { _ in
                     manager.delete(key)
@@ -121,7 +121,7 @@ enum DetailDownload {
             children.append(UIAction(title: String(localized: "Delete Download"), image: UIImage(systemName: "trash"), attributes: .destructive) { _ in
                 manager.delete(key)
             })
-            return UIMenu(title: item?.statusLine ?? "", children: children)
+            return UIMenu(title: item?.statusLine ?? "", image: UIImage(systemName: "arrow.down.circle"), children: children)
         }
     }
 
