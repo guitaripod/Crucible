@@ -86,11 +86,15 @@ final class ServerSignInTests: XCTestCase {
         let secure = app.secureTextFields.firstMatch
         if secure.exists { secure.typeText("\n") }
         assertHome(app, "03-home-of-the-public-server")
-        let film = app.cells.matching(NSPredicate(format: "label != ''")).firstMatch
-        XCTAssertTrue(film.waitForExistence(timeout: 30), "Home stayed empty")
-        film.tap()
-        IOSTest.settle(4)
-        IOSTest.capture("04-after-the-first-card", in: self)
+        let play = PhonePlayer.playFilm(app)
+        XCTAssertTrue(play.waitForExistence(timeout: 30), "Home has nothing to play")
+        play.tap()
+        let onThePage = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Resume' OR label BEGINSWITH 'Play'")).firstMatch
+        XCTAssertTrue(app.staticTexts["Audio"].waitForExistence(timeout: 30), "the title's page never opened")
+        onThePage.tap()
+        XCTAssertTrue(IOSTest.wait(for: onThePage, "hittable == false", timeout: 40), "the player never opened")
+        IOSTest.settle(8)
+        IOSTest.capture("04-playing", in: self)
     }
 
     func testJellyfinAloneOpensTheAppAndPlays() async throws {
