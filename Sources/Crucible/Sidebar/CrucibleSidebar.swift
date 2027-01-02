@@ -59,7 +59,8 @@ final class CrucibleSidebar: NSObject {
     }
 
     /// Fills `sidebar` from now on, and reloads it when what its rows show changes: Pro coming or going, Crucible Server
-    /// being paired or unpaired, and the Plex server going away, coming back, working or waiting on an update.
+    /// being paired or unpaired, the Plex server going away, coming back, working or waiting on an update, and the phone being laid on
+    /// its side or stood up.
     func fill(_ sidebar: MidgarSidebar) {
         self.sidebar = sidebar
         sidebar.delegate = self
@@ -75,6 +76,7 @@ final class CrucibleSidebar: NSObject {
             MainActor.assumeIsolated { sidebar?.reload() }
         }
         plexObserver = PlexServerWatch.shared.addObserver { [weak sidebar] _ in sidebar?.reload() }
+        host.registerForTraitChanges([UITraitVerticalSizeClass.self]) { [weak sidebar] (_: TabBarController, _: UITraitCollection) in sidebar?.reload() }
     }
 
     /// A fresh install has not found the sidebar yet.
@@ -350,9 +352,17 @@ extension CrucibleSidebar: MidgarSidebarDelegate {
         ProAccess.shared.isStoreBacked && ProAccess.shared.hasFullAccess ? PaywallStage.look : nil
     }
 
-    /// The way to the bug board, last, in the builds that have one.
+    /// The way to the bug board, last, in the builds that have one: a card that stays at the panel's foot, or on a phone on its side, where
+    /// that card would cover a third of the list, a row that scrolls with the others.
     private var boardSection: [MidgarSidebarSection] {
-        BugBoardDoor.current == nil ? [] : [MidgarSidebarSection(id: MidgarBugBoard.sidebarID, items: [MidgarBugBoard.sidebarItem()])]
+        guard let door = BugBoardDoor.current else { return [] }
+        let isLow = host.traitCollection.verticalSizeClass == .compact
+        let item = isLow
+            ? MidgarSidebarItem.row(
+                MidgarBugBoard.sidebarID, title: door.title, symbol: "ladybug.fill", badge: door.status(), tint: MidgarColor(.systemRed), symbolStyle: .tile
+            )
+            : MidgarBugBoard.sidebarItem()
+        return [MidgarSidebarSection(id: MidgarBugBoard.sidebarID, items: [item])]
     }
 
     /// The sections with Crucible Pro on the paywall's stage, which the sidebar fuses into its top, for a free install of
