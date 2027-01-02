@@ -109,11 +109,11 @@ def apply_flags():
     original.stand_in(LIB.items, FLAGS["original"], FLAGS["torn"])
 
 
-REQUEST_LOG = collections.deque(maxlen=3000)
+REQUEST_LOG = collections.deque(maxlen=30000)
 REAPED_SESSIONS = set()
 SESSION_TIMELINES = {}
 CLIENT_TRANSCODES = {}
-PATH_LOG = collections.deque(maxlen=3000)
+PATH_LOG = collections.deque(maxlen=30000)
 HLS_TYPES = {".m3u8": "application/vnd.apple.mpegurl", ".m4s": "video/iso.segment", ".mp4": "video/mp4"}
 MOCK_TOKEN = "mock-token"
 PUBLIC_ADDRESS = "203.0.113.7"
