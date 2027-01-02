@@ -277,8 +277,8 @@ final class SkipToastView: UIView {
         onUndo()
     }
 
-    func present(in host: UIView, above anchor: UIView? = nil) {
-        if let anchor {
+    func present(in host: UIView, above deck: UIView? = nil) {
+        if let anchor = UpNextOverlayView.anchor(deck, sharingTreeWith: host) {
             translatesAutoresizingMaskIntoConstraints = false
             host.addSubview(self)
             NSLayoutConstraint.activate([

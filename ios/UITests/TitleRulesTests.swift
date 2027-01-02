@@ -12,8 +12,9 @@ final class TitleRulesTests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func enterDemo() -> XCUIApplication {
-        let app = IOSTest.launch(arguments: ["-skipIntroMode", "0"])
+    /// Enters the demo with Settings' Skip Intro at Show Button (0) or Skip Automatically (1).
+    private func enterDemo(skipIntroMode: Int = 0) -> XCUIApplication {
+        let app = IOSTest.launch(arguments: ["-skipIntroMode", String(skipIntroMode)])
         let demo = IOSTest.element(app, "onboarding.demo")
         XCTAssertTrue(demo.waitForExistence(timeout: 120), "Welcome never showed Try the demo")
         demo.tap()
@@ -188,6 +189,22 @@ final class TitleRulesTests: XCTestCase {
         XCTAssertTrue(text(in: row, containing: "1 Title").waitForExistence(timeout: 10), "Shows & Movies does not count the show")
         IOSTest.capture("04-playback-shows-and-movies", in: self)
         row.tap()
+    }
+
+    func testSkippingIntrosAutomaticallyOffersAnUndo() {
+        let app = enterDemo(skipIntroMode: 1)
+        playEpisode(of: "Static Bloom", in: app)
+        let undo = app.buttons["Undo skip"].firstMatch
+        if !undo.waitForExistence(timeout: 12) {
+            setPlaying(false, in: app)
+            restartEpisode(in: app)
+            setPlaying(true, in: app)
+        }
+        XCTAssertTrue(undo.waitForExistence(timeout: 20), "the intro was not skipped, or the player closed as it was")
+        IOSTest.capture("12-skipped-automatically", in: self)
+        undo.tap()
+        XCTAssertTrue(IOSTest.wait(for: undo, "exists == false", timeout: 5), "Undo did nothing")
+        XCTAssertEqual(app.state, .runningForeground)
     }
 
     func testAShowsOwnIntroRuleTakesTheSkipButtonAwayAndSettingsBringItBack() {

@@ -199,9 +199,9 @@ final class UpNextOverlayView: UIView {
         applyHostShape()
     }
 
-    /// The deck only when it shares a view tree with the host: a phone without a fold makes a deck it never shows, and pinning the
-    /// card to a view in no common tree raises and ends the app.
-    private static func anchor(_ deck: UIView?, sharingTreeWith host: UIView) -> UIView? {
+    /// The deck only when it shares a view tree with the host: a phone without a fold makes a deck it never shows, and pinning a
+    /// card or a toast to a view in no common tree raises and ends the app.
+    static func anchor(_ deck: UIView?, sharingTreeWith host: UIView) -> UIView? {
         var ancestor = deck?.superview
         while let view = ancestor {
             if host.isDescendant(of: view) { return deck }
