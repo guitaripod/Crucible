@@ -173,6 +173,13 @@ struct EpisodeFlowTests {
         #expect(next?.kind == .next)
     }
 
+    @Test func theNextEpisodeGoesOnFromWhereItWasLeftBeforeAnEarlierOneWasSeenAgain() {
+        let episodes = [episode(1, watched: true, lastViewedAt: 9_000), episode(2, offsetMs: 600_000, lastViewedAt: 2_000), episode(3)]
+        let next = ShowDetailModel.computeUpNext(in: episodes)
+        #expect(next?.episode.id == "e12")
+        #expect(next?.kind == .resume)
+    }
+
     @Test func anEpisodeLeftInProgressIsResumedWithoutTimestamps() {
         let episodes = [episode(1, watched: true), episode(2, offsetMs: 300_000), episode(3, offsetMs: 100_000)]
         let next = ShowDetailModel.computeUpNext(in: episodes)
