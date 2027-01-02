@@ -88,7 +88,7 @@ final class IconRowContentView: UIView, UIContentView {
         wellView.layer.cornerRadius = 7
         wellView.layer.cornerCurve = .continuous
         wellImage.tintColor = Theme.Color.labelSecondary
-        wellImage.contentMode = .center
+        wellImage.contentMode = .scaleAspectFit
         wellImage.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 17, weight: .semibold)
         wellImage.translatesAutoresizingMaskIntoConstraints = false
         wellView.addSubview(wellImage)
@@ -103,6 +103,7 @@ final class IconRowContentView: UIView, UIContentView {
             wellHeight,
             wellImage.centerXAnchor.constraint(equalTo: wellView.centerXAnchor),
             wellImage.centerYAnchor.constraint(equalTo: wellView.centerYAnchor),
+            wellImage.widthAnchor.constraint(lessThanOrEqualTo: wellView.widthAnchor, constant: -5),
             brandView.topAnchor.constraint(equalTo: wellView.topAnchor),
             brandView.bottomAnchor.constraint(equalTo: wellView.bottomAnchor),
             brandView.leadingAnchor.constraint(equalTo: wellView.leadingAnchor),
