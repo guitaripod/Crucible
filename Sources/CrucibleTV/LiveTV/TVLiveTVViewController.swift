@@ -25,6 +25,7 @@ final class TVLiveTVViewController: TVScreenViewController {
     private var scheduledKeys: Set<String> = []
     private lazy var clockSlot = makeTaskSlot()
     private var hasFocusedGuide = false
+    private lazy var column = TVGuideColumn(collectionView: collectionView) { [weak self] in self?.layout.rows ?? [] }
     nonisolated(unsafe) private var recordingsObserver: (any NSObjectProtocol)?
     private var proObserver: UUID?
 
@@ -422,6 +423,7 @@ final class TVLiveTVViewController: TVScreenViewController {
     override func collectionView(_ collectionView: UICollectionView, didUpdateFocusIn context: UICollectionViewFocusUpdateContext,
                                  with coordinator: UIFocusAnimationCoordinator) {
         super.collectionView(collectionView, didUpdateFocusIn: context, with: coordinator)
+        column.follow(context)
         guard let indexPath = context.nextFocusedIndexPath, let item = dataSource.itemIdentifier(for: indexPath), let channel = channelByItem[item] else { return }
         let program = programByItem[item] ?? guide.nowAndNext(channel.id).now
         info.show(channel: channel, program: program, next: program.flatMap { program in guide.programs(of: channel.id).first { $0.start >= program.end } })

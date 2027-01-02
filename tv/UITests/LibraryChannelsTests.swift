@@ -20,26 +20,40 @@ final class LibraryChannelsTests: TVTestCase {
         XCTAssertEqual(AppNavigation.focusedIdentifier(app), "livetv.program", "the focus lands in the guide")
         TVTest.settle(2)
         for _ in 0..<12 where !isOnLibraryChannel(app) {
+            XCTAssertTrue(isOnNow(app), "walking the channels stays at what is on now, not at \(focusedAiring(app))")
             TVTest.remote.press(.down)
             TVTest.settle(0.5)
         }
+        XCTAssertTrue(isOnNow(app), "walking the channels stays at what is on now, not at \(focusedAiring(app))")
         XCTAssertTrue(isOnLibraryChannel(app), "the focus reaches a library channel")
-        if !isOnNow(app) {
-            TVTest.remote.press(.left)
-            TVTest.settle(0.8)
-        }
-        XCTAssertTrue(isOnNow(app), "the focus is on what the channel shows now")
         return app
     }
 
-    /// Down lands on the next airing where the one on now has only minutes left.
-    private func isOnNow(_ app: XCUIApplication) -> Bool {
-        AppNavigation.element(app, "livetv.focused").label.hasPrefix("LIVE")
-    }
+    private func focusedAiring(_ app: XCUIApplication) -> String { AppNavigation.element(app, "livetv.focused").label }
+
+    private func isOnNow(_ app: XCUIApplication) -> Bool { focusedAiring(app).hasPrefix("LIVE") }
 
     /// The strip over the guide names the channel of the airing in focus.
     private func isOnLibraryChannel(_ app: XCUIApplication) -> Bool {
-        AppNavigation.element(app, "livetv.focused").label.contains("Movies, ")
+        focusedAiring(app).contains("Movies, ")
+    }
+
+    /// From a later airing, Down and Up keep to its time and come back to it.
+    func testALaterTimeIsKeptFromChannelToChannel() {
+        let app = openLibraryChannel()
+        for _ in 0..<2 {
+            TVTest.remote.press(.right)
+            TVTest.settle(0.6)
+        }
+        let later = focusedAiring(app)
+        XCTAssertFalse(isOnNow(app), "Right goes to a later airing")
+        TVTest.capture("20-later", in: self)
+        for button in [XCUIRemote.Button.down, .down, .up, .up] {
+            TVTest.remote.press(button)
+            TVTest.settle(0.6)
+            TVTest.capture("21-walked", in: self)
+        }
+        XCTAssertEqual(focusedAiring(app), later, "two channels down and up again is where the viewer was")
     }
 
     func testAChannelPlaysFromWhereItIsAndItsTitleFromTheStart() {

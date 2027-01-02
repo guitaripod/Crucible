@@ -46,8 +46,8 @@ final class TVRowFocusGuides {
                 row.below.isEnabled = false
                 continue
             }
-            Self.set(row.aboveTop, to: span.lowerBound - Self.thickness)
-            Self.set(row.belowTop, to: span.upperBound)
+            row.aboveTop.settle(at: span.lowerBound - Self.thickness)
+            row.belowTop.settle(at: span.upperBound)
             row.above.preferredFocusEnvironments = [target]
             row.below.preferredFocusEnvironments = [target]
             row.above.isEnabled = focusedSection < guided[index]
@@ -60,27 +60,9 @@ final class TVRowFocusGuides {
         let below = UIFocusGuide()
         above.isEnabled = false
         below.isEnabled = false
-        let aboveTop = pin(above)
-        let belowTop = pin(below)
+        let aboveTop = collectionView.pinAcross(above, thickness: Self.thickness)
+        let belowTop = collectionView.pinAcross(below, thickness: Self.thickness)
         return Row(above: above, below: below, aboveTop: aboveTop, belowTop: belowTop)
-    }
-
-    /// Adds a guide that spans the visible width at a content height its returned constraint sets.
-    private func pin(_ guide: UIFocusGuide) -> NSLayoutConstraint {
-        collectionView.addLayoutGuide(guide)
-        let top = guide.topAnchor.constraint(equalTo: collectionView.contentLayoutGuide.topAnchor)
-        NSLayoutConstraint.activate([
-            top,
-            guide.heightAnchor.constraint(equalToConstant: Self.thickness),
-            guide.leadingAnchor.constraint(equalTo: collectionView.frameLayoutGuide.leadingAnchor),
-            guide.trailingAnchor.constraint(equalTo: collectionView.frameLayoutGuide.trailingAnchor),
-        ])
-        return top
-    }
-
-    /// Changes a constant only when it moved, so placing the guides inside a layout pass settles after one more pass.
-    private static func set(_ constraint: NSLayoutConstraint, to value: CGFloat) {
-        if abs(constraint.constant - value) > 0.5 { constraint.constant = value }
     }
 
     /// The top and bottom of a row's items in content coordinates, which a sideways-scrolling row keeps.
@@ -119,5 +101,27 @@ final class TVRowFocusGuides {
             candidate = current.superview
         }
         return nil
+    }
+}
+
+extension UICollectionView {
+    /// Adds a focus guide across the visible width, `thickness` tall, at a content height the returned constraint sets.
+    func pinAcross(_ guide: UIFocusGuide, thickness: CGFloat) -> NSLayoutConstraint {
+        addLayoutGuide(guide)
+        let top = guide.topAnchor.constraint(equalTo: contentLayoutGuide.topAnchor)
+        NSLayoutConstraint.activate([
+            top,
+            guide.heightAnchor.constraint(equalToConstant: thickness),
+            guide.leadingAnchor.constraint(equalTo: frameLayoutGuide.leadingAnchor),
+            guide.trailingAnchor.constraint(equalTo: frameLayoutGuide.trailingAnchor),
+        ])
+        return top
+    }
+}
+
+extension NSLayoutConstraint {
+    /// Changes the constant only when it moved, so what is placed inside a layout pass settles after one more pass.
+    func settle(at value: CGFloat) {
+        if abs(constant - value) > 0.5 { constant = value }
     }
 }

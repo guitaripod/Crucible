@@ -27,6 +27,17 @@ package enum LiveGuideMath {
         return (nil, candidate)
     }
 
+    /// The place in `row` of the airing that is on at `moment`.
+    package static func index(at moment: Date, in row: [DateInterval]) -> Int? {
+        row.firstIndex { $0.start <= moment && moment < $0.end }
+    }
+
+    /// The time a viewer who went to `airing` walks the channels at: nil for now, which moves on with the clock, and its start
+    /// for anything that is not on.
+    package static func column(of airing: DateInterval, now: Date) -> Date? {
+        index(at: now, in: [airing]) == nil ? airing.start : nil
+    }
+
     /// Airings sorted, without duplicates or overlaps (a later airing that starts inside an earlier one is trimmed to
     /// start where it ends), and only those that overlap `window`.
     package static func normalized(_ programs: [LiveProgram], in window: DateInterval? = nil) -> [LiveProgram] {

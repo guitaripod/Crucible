@@ -342,6 +342,22 @@ struct LiveGuideTests {
         #expect(after.now == nil && after.next == nil)
     }
 
+    @Test("Walking the channels keeps the time of day: now, or the start of what the viewer went sideways to")
+    func guideColumn() {
+        func span(_ start: Double, _ end: Double) -> DateInterval {
+            DateInterval(start: Date(timeIntervalSince1970: start), end: Date(timeIntervalSince1970: end))
+        }
+        let now = Date(timeIntervalSince1970: 590)
+        let film = span(0, 3000)
+        #expect(LiveGuideMath.column(of: film, now: now) == nil)
+        #expect(LiveGuideMath.column(of: span(600, 900), now: now) == Date(timeIntervalSince1970: 600))
+        let nearlyOver = [span(0, 600), span(600, 4000)]
+        #expect(LiveGuideMath.index(at: now, in: nearlyOver) == 0)
+        #expect(LiveGuideMath.index(at: Date(timeIntervalSince1970: 600), in: nearlyOver) == 1)
+        #expect(LiveGuideMath.index(at: Date(timeIntervalSince1970: 4000), in: nearlyOver) == nil)
+        #expect(LiveGuideMath.index(at: now, in: []) == nil)
+    }
+
     @Test func normalisesOverlapsAndDuplicates() {
         let list = [program("b", 100, 200), program("a", 0, 120), program("a", 0, 120), program("inside", 30, 60), program("c", 400, 500)]
         let result = LiveGuideMath.normalized(list, in: DateInterval(start: Date(timeIntervalSince1970: 0), end: Date(timeIntervalSince1970: 300)))
