@@ -17,6 +17,9 @@ package enum AppPlatform {
         #endif
     }
 
+    /// Whether there is a Home Screen an app can put a widget on.
+    package static var hasWidgets: Bool { !isLinux && !isTV }
+
     /// Whether the system has calls an app can share a title in.
     package static var hasCalls: Bool { !isLinux }
 

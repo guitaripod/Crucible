@@ -14,6 +14,7 @@ package enum ProFeature: String, CaseIterable, Sendable {
     case traktCommunity
     case yearInReviewPoster
     case topShelf
+    case widget
     case watchTogether
     case manageRequests
     case sportsResearch
@@ -29,6 +30,7 @@ package enum ProFeature: String, CaseIterable, Sendable {
         case .traktCommunity: return String(localized: "Trakt Community", comment: "Pro feature: comments, reviews and reactions from Trakt on every title")
         case .yearInReviewPoster: return String(localized: "Year in Review poster")
         case .topShelf: return String(localized: "Top Shelf")
+        case .widget: return String(localized: "Home Screen Widget", comment: "Pro feature: Continue Watching as a widget on the Home Screen, the Lock Screen and the desktop")
         case .manageRequests: return String(localized: "Manage Requests", comment: "Pro feature: approve and decline Seerr requests")
         case .sportsResearch: return SportsCopy.title
         case .shortcuts: return String(localized: "Sidebar Shortcuts", comment: "Pro feature: the sidebar's direct rows to each library and to the pages of You")
@@ -49,6 +51,7 @@ package enum ProFeature: String, CaseIterable, Sendable {
         case .traktCommunity: return String(localized: "Every review and comment on a title with its replies, what people loved and didn't, who's watching right now, and the members behind them to follow.", comment: "Pro feature summary for Trakt Community")
         case .yearInReviewPoster: return String(localized: "Preview and share your year as a Story or Square poster.")
         case .topShelf: return String(localized: "Continue Watching and Up Next on the Apple TV Home screen.")
+        case .widget: return String(localized: "What you are watching on your Home Screen and Lock Screen. One tap and it plays.", comment: "Pro feature summary for the Home Screen Widget")
         case .manageRequests: return String(localized: "Approve, decline and retry everyone's Seerr requests from the couch.", comment: "Pro feature summary for managing Seerr requests")
         case .shortcuts: return String(localized: "Swipe Home aside and go straight to any library, your watchlist, your history, your statistics or your playlists.", comment: "Pro feature summary for Sidebar Shortcuts")
         case .libraryChannels: return String(localized: "Your shows, decades and genres in the TV guide, each always on. Switch on and something you own is playing.", comment: "Pro feature summary for Channels from Your Library")
@@ -69,6 +72,7 @@ package enum ProFeature: String, CaseIterable, Sendable {
         case .traktCommunity: return "bubble.left.and.text.bubble.right"
         case .yearInReviewPoster: return "sparkles.rectangle.stack"
         case .topShelf: return "tv"
+        case .widget: return "widget.small"
         case .manageRequests: return "tray.full"
         case .sportsResearch: return "sportscourt"
         case .shortcuts: return "sidebar.leading"
@@ -84,13 +88,15 @@ package enum ProFeature: String, CaseIterable, Sendable {
     /// What to Watch, Previously On and Search by Scene show where Crucible has its hosted AI, which a source build and the demo do not.
     /// Sports Research shows to someone paired with a Crucible Server, which it runs on. Trakt Community shows while Trakt is connected.
     /// Sidebar Shortcuts show where Crucible has its own sidebar over Home, which the app that has one says. Watch Together shows to someone
-    /// with a server that keeps groups. Original Files show in an app that carries the engine.
-    package static func listed(isTV: Bool = AppPlatform.isTV, includingRequests: Bool = false, includingHosted: Bool = HostedBrain.isAvailable, includingServer: Bool = CompanionStore.load() != nil, includingTrakt: Bool = TraktAccount.isLinked, includingShortcuts: Bool = false, includingGroups: Bool = Together.isOffered, includingEngine: Bool = OriginalFiles.isInstalled) -> [ProFeature] {
+    /// with a server that keeps groups. Original Files show in an app that carries the engine, and the widget
+    /// where there is a Home Screen to put it on.
+    package static func listed(isTV: Bool = AppPlatform.isTV, includingRequests: Bool = false, includingHosted: Bool = HostedBrain.isAvailable, includingServer: Bool = CompanionStore.load() != nil, includingTrakt: Bool = TraktAccount.isLinked, includingShortcuts: Bool = false, includingGroups: Bool = Together.isOffered, includingEngine: Bool = OriginalFiles.isInstalled, includingWidget: Bool = AppPlatform.hasWidgets) -> [ProFeature] {
         allCases.filter { feature in
             switch feature {
             case .whatToWatch, .previouslyOn, .sceneSearch: return includingHosted
             case .unlimitedDownloads: return !isTV
             case .topShelf: return isTV
+            case .widget: return includingWidget
             case .fullStatistics, .yearInReviewPoster, .severalServers, .libraryChannels: return true
             case .manageRequests: return includingRequests
             case .sportsResearch: return includingServer

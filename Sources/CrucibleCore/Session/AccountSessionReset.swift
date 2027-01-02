@@ -2,7 +2,7 @@ import Foundation
 import MidgarCore
 
 /// The parts of a session reset that live above Core: the statistics database, the image cache,
-/// the Top Shelf announcement and, on the iPhone, downloads. Each platform builds its own value
+/// the Top Shelf announcement, the widget and, on the iPhone, downloads. Each platform builds its own value
 /// once and hands it to `AccountSessionReset`.
 @MainActor
 package struct AccountSessionCollaborators {
@@ -10,23 +10,26 @@ package struct AccountSessionCollaborators {
     package var clearImageCache: @MainActor () -> Void
     package var topShelfDidChange: @MainActor () -> Void
     package var resetDownloads: @MainActor () -> Void
+    package var clearWidget: @MainActor () -> Void
 
     package init(
         resetStats: @escaping @MainActor () -> Void,
         clearImageCache: @escaping @MainActor () -> Void,
         topShelfDidChange: @escaping @MainActor () -> Void = {},
-        resetDownloads: @escaping @MainActor () -> Void = {}
+        resetDownloads: @escaping @MainActor () -> Void = {},
+        clearWidget: @escaping @MainActor () -> Void = {}
     ) {
         self.resetStats = resetStats
         self.clearImageCache = clearImageCache
         self.topShelfDidChange = topShelfDidChange
         self.resetDownloads = resetDownloads
+        self.clearWidget = clearWidget
     }
 }
 
 /// The one place that forgets what belongs to an account or to a server: sign out wipes both, and
 /// connecting to a different server wipes what was bound to the previous one (statistics, Home
-/// cache, library choices, recent searches, route status, images, Top Shelf) so nothing of one
+/// cache, library choices, recent searches, route status, images, Top Shelf, widget) so nothing of one
 /// server is ever shown against another.
 ///
 /// Call `reconcileServer` when a launch starts: it compares the server about to be used with the
@@ -93,5 +96,7 @@ package enum AccountSessionReset {
         ShowGapsCenter.shared.forgetAll()
         ShowTrackMemory.forgetAll()
         TopShelfUpdater.clear(notify: collaborators.topShelfDidChange)
+        collaborators.clearWidget()
+        OutsideTitles.shared.forget()
     }
 }

@@ -121,8 +121,7 @@ final class NotificationCoordinator {
         let delivered = await center.deliveredNotifications().map(\.request).filter { $0.identifier.hasPrefix(Self.rateIdentifierPrefix) }
         let waiting = Set(asks.map { Self.rateIdentifierPrefix + $0.ratingKey })
         let stale = (pending + delivered).map(\.identifier).filter { asks.isEmpty || ($0 != Self.rateIdentifier && !waiting.contains($0)) }
-        center.removePendingNotificationRequests(withIdentifiers: stale)
-        center.removeDeliveredNotifications(withIdentifiers: stale)
+        await Self.takeBack(stale, evenShown: true)
         guard !asks.isEmpty else { return }
         let scheduled = pending.first { $0.identifier == Self.rateIdentifier }
         let scheduledAt = (scheduled?.content.userInfo["due"] as? TimeInterval).map(Date.init(timeIntervalSince1970:))
@@ -212,7 +211,8 @@ final class NotificationCoordinator {
         }
     }
 
-    private static func frontTabBar() -> TabBarController? {
+    /// The library in the window the viewer looks at, or in any other.
+    static func frontTabBar() -> TabBarController? {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         return scenes.sorted { $0.activationState.rawValue < $1.activationState.rawValue }
             .compactMap { ($0.keyWindow ?? $0.windows.first)?.rootViewController as? TabBarController }
@@ -233,7 +233,7 @@ final class NotificationCoordinator {
 
     /// Next Sunday's recap carries this week's numbers as they stand, so it is only scheduled while the Sunday is in this week.
     private func scheduleWeeklyRecap() async {
-        center.removePendingNotificationRequests(withIdentifiers: [Self.recapIdentifier])
+        await Self.takeBack([Self.recapIdentifier])
         guard Preferences.notifies(.weeklyRecap), let store = StatsManager.shared.store else { return }
         let now = Date()
         let date = ReminderSchedule.nextRecap(after: now)
@@ -249,6 +249,16 @@ final class NotificationCoordinator {
         try? await center.add(UNNotificationRequest(identifier: Self.recapIdentifier, content: content, trigger: trigger))
     }
 
+    /// Takes back notices still to come, and with `evenShown` those already on the screen. The system answers only when it gets to
+    /// it, and the caller's thread stands still until then, so this never runs on the main one.
+    @concurrent
+    private nonisolated static func takeBack(_ identifiers: [String], evenShown: Bool = false) async {
+        guard !identifiers.isEmpty else { return }
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: identifiers)
+        if evenShown { center.removeDeliveredNotifications(withIdentifiers: identifiers) }
+    }
+
     /// The recap's Sunday ends a Monday-to-Sunday week, so it belongs to `now`'s week when it is fewer days away than are left.
     private static func isSameMondayWeek(_ sunday: Date, _ now: Date) -> Bool {
         let weekday = Calendar.current.component(.weekday, from: now)
@@ -262,7 +272,7 @@ final class NotificationCoordinator {
         let identifier = "crucible.yearInReview.\(year)"
         guard Preferences.notifies(.yearInReview), StatsManager.shared.store != nil,
               let date = ReminderSchedule.yearInReview(after: Date()) else {
-            center.removePendingNotificationRequests(withIdentifiers: [identifier])
+            Task { await Self.takeBack([identifier]) }
             return
         }
         let content = UNMutableNotificationContent()
@@ -281,7 +291,7 @@ final class NotificationCoordinator {
     }
 
     private func scheduleBackgroundRefresh() {
-        guard wantsArrivalChecks, ServerBootstrap.connection() != nil, !DemoMode.shared.isActive else {
+        guard wantsArrivalChecks || WidgetShelfKeeper.shared.isPlaced, ServerBootstrap.connection() != nil, !DemoMode.shared.isActive else {
             BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.refreshTaskIdentifier)
             return
         }
@@ -298,8 +308,9 @@ final class NotificationCoordinator {
         scheduleBackgroundRefresh()
         let work = Task { @MainActor [weak self] () -> Bool in
             guard let self else { return false }
-            let posted = await checkArrivals(post: true)
+            let posted = wantsArrivalChecks ? await checkArrivals(post: true) : true
             await scheduleWeeklyRecap()
+            await WidgetShelfKeeper.shared.refreshInBackground()
             return posted
         }
         task.expirationHandler = { work.cancel() }

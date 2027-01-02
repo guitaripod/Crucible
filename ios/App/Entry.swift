@@ -18,6 +18,7 @@ enum Entry {
         DemoMode.shared.install(demoProvider())
         HostedBrain.installDemo(DemoBrain())
         OriginalFileEngine.install()
+        CrucibleShortcuts.install()
         _ = UIApplicationMain(
             CommandLine.argc,
             CommandLine.unsafeArgv,

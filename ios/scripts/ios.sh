@@ -7,11 +7,11 @@ source "$ROOT/scripts/slot-gate.sh"
 MAC=${MAC:-mac}
 NAME=${NAME:-CrucibleIOS}
 REMOTE=Dev/ios/$NAME
-SIM_NAME=CrucibleIOS-$NAME
+SIM_NAME=${IOS_SIM_NAME:-CrucibleIOS-$NAME}
 SIM_RUNTIME=${IOS_RUNTIME:-com.apple.CoreSimulator.SimRuntime.iOS-26-5}
 SIM_TYPE=${IOS_SIM_TYPE:-com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max}
 BUNDLE_ID=com.guitaripod.crucible
-SCHEME=CrucibleIOS
+SCHEME=${IOS_SCHEME:-CrucibleIOS}
 PROJECT=ios/CrucibleIOS.xcodeproj
 DERIVED=.dd-iosapp
 DERIVED_DEVICE=.dd-iosdevice
@@ -35,9 +35,10 @@ Build, run and screenshot the Crucible iPhone app (the Xcode project in ios/) on
   ios.sh archive-check           generate, then xcodebuild archive unsigned and verify the .app, the widget and the privacy manifest
   ios.sh sim-down [--delete]     shut the simulator down, optionally delete it
 
+IOS_SCHEME=CrucibleIntentTests runs the Siri and Shortcuts tests in ios/IntentTests, on a simulator of the iOS the Mac's Xcode was made for.
 IOS_CONFIGURATION=Release runs `ios.sh test` against the optimised build (CRUCIBLE_FRESH and the scripted store are DEBUG-only then).
 NAME=<id> isolates the remote checkout (~/Dev/ios/$NAME), DerivedData and the simulator CrucibleIOS-$NAME
-(iPhone 17 Pro Max, iOS 26.5; IOS_RUNTIME and IOS_SIM_TYPE override). MAC=<ssh host> picks the build Mac (default: mac).
+(iPhone 17 Pro Max, iOS 26.5; IOS_RUNTIME, IOS_SIM_TYPE and IOS_SIM_NAME override). MAC=<ssh host> picks the build Mac (default: mac).
 USAGE
 }
 
@@ -75,7 +76,7 @@ sync_tree() {
 
 generate() {
   sync_tree
-  remote 'cd ios && want=$( { pwd; cat project.yml scripts/generate.sh; find App Resources UITests ../Tests/UISupport ../Sources/Crucible ../Sources/CrucibleWidgets -type f | sort; } | shasum | cut -d" " -f1 )
+  remote 'cd ios && want=$( { pwd; cat project.yml scripts/generate.sh; find App Resources UITests IntentTests ../Tests/UISupport ../Sources/Crucible ../Sources/CrucibleIntents ../Sources/CrucibleWidgets -type f | sort; } | shasum | cut -d" " -f1 )
     if [ -d CrucibleIOS.xcodeproj ] && [ -d Generated ] && [ "$(cat .gen-hash 2>/dev/null)" = "$want" ]; then
       echo "xcodegen: project up to date"
     else

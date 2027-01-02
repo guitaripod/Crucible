@@ -47,6 +47,13 @@ package enum StartEpisode {
         }
     }
 
+    /// What a Play press on `item` plays and from where: a film, episode or clip itself from its own saved point, a show or a
+    /// season from `find`'s episode; nil when there is nothing to play.
+    package static func start(of item: PlexMetadata, api: APIClient) async -> (item: PlexMetadata, position: Double?)? {
+        guard applies(to: item) else { return DeepLink.isPlayableType(item.mediaType) ? (item, nil) : nil }
+        return await find(item, api: api).map { ($0.episode, position(for: $0)) }
+    }
+
     /// Where playback of `upNext` begins: its saved point when it resumes, else the start.
     package static func position(for upNext: ShowDetailModel.UpNext) -> Double? {
         upNext.kind == .resume ? nil : 0

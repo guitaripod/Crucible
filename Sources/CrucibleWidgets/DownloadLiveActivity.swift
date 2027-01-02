@@ -7,7 +7,9 @@ import WidgetKit
 @main
 struct CrucibleWidgetBundle: WidgetBundle {
     var body: some Widget {
+        ContinueWatchingWidget()
         DownloadLiveActivity()
+        if #available(iOS 18.0, *) { ResumeControl() }
     }
 }
 

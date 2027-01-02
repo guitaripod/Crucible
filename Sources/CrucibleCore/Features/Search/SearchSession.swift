@@ -32,6 +32,8 @@ package final class SearchSession {
     private var findingQuery: String?
     /// The show whose episodes are being looked through for it.
     private var findingShow: String?
+    /// A description asked for from outside, worked out as soon as its plain results are in.
+    private var askedFor: String?
     /// Why the query on screen was not worked out when the viewer asked.
     private var trouble: HostedBrainError?
 
@@ -143,6 +145,13 @@ package final class SearchSession {
         }
     }
 
+    /// Runs a description somebody gave to Siri or a shortcut, which is the press for it too.
+    package func find(described words: String) {
+        askedFor = words
+        select(recent: words)
+        findWhatWasAsked()
+    }
+
     /// Runs the failed query again, but only while it is still what the search field holds.
     package func retry(_ failedQuery: String) {
         guard query == failedQuery else { return }
@@ -212,6 +221,7 @@ package final class SearchSession {
                 results = found
                 resultsQuery = query
                 renderResults()
+                findWhatWasAsked()
                 if settled == nil, let seerrTask {
                     let late = await seerrTask.value
                     guard !Task.isCancelled, resultsQuery == query, !late.isEmpty else { return }
@@ -274,6 +284,7 @@ package final class SearchSession {
             guard hasChanged else { return }
             stopFinding()
             if isSearching { renderResults(onlyIfChanged: true) }
+            findWhatWasAsked()
         }
     }
 
@@ -287,6 +298,15 @@ package final class SearchSession {
     private func findIfNeeded() {
         guard let finder, !finder.waitsToBeAsked, awaitsFinding, let query = resultsQuery, query == self.query, findingQuery != query else { return }
         find(query, with: finder, after: pause)
+    }
+
+    /// The plain results and what can work a description out come in either order, so each of them asks here.
+    private func findWhatWasAsked() {
+        guard let askedFor else { return }
+        guard askedFor == query else { return self.askedFor = nil }
+        guard offer != nil, resultsQuery == askedFor else { return }
+        self.askedFor = nil
+        workOutDescription()
     }
 
     /// Has the query on screen worked out because the viewer pressed for it. It is part of Crucible Pro: a viewer without it gets

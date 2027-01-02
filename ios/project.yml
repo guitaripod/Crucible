@@ -34,6 +34,8 @@ targets:
         excludes:
           - App/CrucibleApp.swift
       - path: App
+      - path: ../Sources/CrucibleIntents
+      - path: ../Sources/CrucibleWidgets/ResumeWatchingIntent.swift
       - path: Resources/Assets.xcassets
         buildPhase: resources
       - path: Resources/PrivacyInfo.xcprivacy
@@ -45,6 +47,8 @@ targets:
       - path: Resources/SidebarIconTurn.webp
         buildPhase: resources
       - path: ../Localization/Localizable.xcstrings
+        buildPhase: resources
+      - path: ../Localization/AppShortcuts.xcstrings
         buildPhase: resources
       - path: ../LICENSE
         buildPhase: resources
@@ -66,6 +70,8 @@ targets:
         product: CrucibleIntelligence
       - package: Crucible
         product: CrucibleActivity
+      - package: Crucible
+        product: CrucibleShelf
       - package: Crucible
         product: CrucibleStore
       - package: Crucible
@@ -91,6 +97,8 @@ targets:
       path: Generated/CrucibleApp.entitlements
       properties:
         com.apple.developer.group-session: true
+        com.apple.security.application-groups:
+          - group.com.guitaripod.crucible
         keychain-access-groups:
           - $(AppIdentifierPrefix)cc.midgarcorp.shared
     info:
@@ -186,6 +194,13 @@ targets:
     dependencies:
       - package: Crucible
         product: CrucibleActivity
+      - package: Crucible
+        product: CrucibleShelf
+    entitlements:
+      path: Generated/CrucibleWidgets.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.guitaripod.crucible
     info:
       path: Generated/CrucibleWidgetsExt-Info.plist
       properties:
@@ -213,6 +228,21 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.guitaripod.crucible.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1,2"
+  CrucibleIntentTests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "27.0"
+    sources:
+      - path: IntentTests
+      - path: UITests/IOSTestSupport.swift
+      - path: ../Tests/UISupport/MockPlex.swift
+    dependencies:
+      - target: CrucibleApp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.guitaripod.crucible.intenttests
         GENERATE_INFOPLIST_FILE: YES
         TARGETED_DEVICE_FAMILY: "1,2"
   CrucibleStoreTests:
@@ -256,6 +286,17 @@ schemes:
           parallelizable: false
     archive:
       config: Release
+  CrucibleIntentTests:
+    build:
+      targets:
+        CrucibleApp: all
+        CrucibleWidgetsExt: all
+        CrucibleIntentTests: [test]
+    test:
+      config: Debug
+      targets:
+        - name: CrucibleIntentTests
+          parallelizable: false
   CrucibleStoreTests:
     build:
       targets:

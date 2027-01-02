@@ -10,7 +10,8 @@ extension AccountSessionCollaborators {
         AccountSessionCollaborators(
             resetStats: { StatsManager.shared.handleSignOut() },
             clearImageCache: { Task { await ImageLoader.shared.clearCache() } },
-            resetDownloads: { DownloadManager.shared.handleSignOut() }
+            resetDownloads: { DownloadManager.shared.handleSignOut() },
+            clearWidget: { WidgetShelfKeeper.shared.clear() }
         )
     }
 }

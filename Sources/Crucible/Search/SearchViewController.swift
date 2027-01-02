@@ -13,7 +13,7 @@ final class SearchViewController: CardCollectionViewController, UISearchResultsU
     private var dataSource: DataSource!
     private var coverWatch: CoverWatch?
     private let searchController = UISearchController(searchResultsController: nil)
-    private var activatesFieldOnAppear = false
+    private var onceShown: (@MainActor () -> Void)?
     private lazy var searchItem = VerticalBar.item(title: String(localized: "Search"), symbol: "magnifyingglass") { [weak self] in
         self?.activateSearchField()
     }
@@ -82,10 +82,8 @@ final class SearchViewController: CardCollectionViewController, UISearchResultsU
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        if activatesFieldOnAppear {
-            activatesFieldOnAppear = false
-            activateSearchField()
-        }
+        onceShown?()
+        onceShown = nil
         MidgarSignals.noteScreen("search", feature: true)
     }
 
@@ -460,15 +458,19 @@ final class SearchViewController: CardCollectionViewController, UISearchResultsU
         updateSearchResults(for: searchController)
     }
 
-    /// Puts the cursor in the search field, for Command-F. A screen still on its way into the window cannot take the
-    /// keyboard, so one asked before it has appeared takes it when it does.
+    /// Puts the cursor in the search field, for Command-F.
     func activateSearchField() {
-        loadViewIfNeeded()
-        guard view.window != nil else { return activatesFieldOnAppear = true }
-        searchController.isActive = true
-        DispatchQueue.main.async { [searchController] in
-            searchController.searchBar.becomeFirstResponder()
+        whenShown { [searchController] in
+            searchController.isActive = true
+            DispatchQueue.main.async { searchController.searchBar.becomeFirstResponder() }
         }
+    }
+
+    /// A screen still on its way into the window can neither take the keyboard nor open its search bar, whose scope buttons would
+    /// then lie over the first result; `action` waits until it has appeared.
+    private func whenShown(_ action: @escaping @MainActor () -> Void) {
+        loadViewIfNeeded()
+        if view.window == nil { onceShown = action } else { action() }
     }
 
     func updateSearchResults(for searchController: UISearchController) {
@@ -642,11 +644,25 @@ final class SearchViewController: CardCollectionViewController, UISearchResultsU
         }
     }
 
+    /// Searches for `words` as if they had been typed, or has a description worked out, for somebody who asked from outside.
+    func search(for words: String, isDescription: Bool = false) {
+        whenShown { [weak self] in
+            guard let self else { return }
+            guard isDescription else { return apply(recentQuery: words) }
+            fillField(with: words)
+            session.find(described: words)
+        }
+    }
+
     private func apply(recentQuery query: String) {
+        fillField(with: query)
+        session.select(recent: query)
+    }
+
+    private func fillField(with query: String) {
         searchController.isActive = true
         searchController.searchBar.text = query
         searchController.searchBar.selectedScopeButtonIndex = SearchScope.all.rawValue
-        session.select(recent: query)
     }
 
     private func open(_ item: PlexMetadata) {

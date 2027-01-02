@@ -40,7 +40,8 @@ var dependencies: [Package.Dependency] = [
 ]
 
 var targets: [Target] = [
-    .target(name: "CrucibleCore", dependencies: [midgarCore, linuxCrypto], resources: [.copy("Resources/guides.envelope.json")]),
+    .target(name: "CrucibleShelf"),
+    .target(name: "CrucibleCore", dependencies: ["CrucibleShelf", midgarCore, linuxCrypto], resources: [.copy("Resources/guides.envelope.json")]),
     .target(name: "CrucibleStats", dependencies: ["CrucibleCore", grdb, midgarCore]),
 ]
 
@@ -118,7 +119,7 @@ func linuxClient() -> (products: [Product], targets: [Target]) {
 }
 
 if coreOnly {
-    targets.append(.testTarget(name: "CrucibleCoreTests", dependencies: ["CrucibleCore", "CrucibleStats", linuxCrypto]))
+    targets.append(.testTarget(name: "CrucibleCoreTests", dependencies: ["CrucibleCore", "CrucibleShelf", "CrucibleStats", linuxCrypto]))
 } else if intelligenceOnly {
     targets += [intelligence, .testTarget(name: "CrucibleIntelligenceTests", dependencies: ["CrucibleIntelligence", "CrucibleCore"])]
 } else {
@@ -126,11 +127,12 @@ if coreOnly {
     let client = linuxClient()
     products += client.products
     targets += client.targets
-    targets.append(.testTarget(name: "CrucibleCoreTests", dependencies: ["CrucibleCore", "CrucibleStats", linuxCrypto]))
+    targets.append(.testTarget(name: "CrucibleCoreTests", dependencies: ["CrucibleCore", "CrucibleShelf", "CrucibleStats", linuxCrypto]))
     #else
     products += [
         .library(name: "Crucible", targets: ["Crucible"]),
         .library(name: "CrucibleWidgets", targets: ["CrucibleWidgets"]),
+        .library(name: "CrucibleShelf", targets: ["CrucibleShelf"]),
         .library(name: "CrucibleCore", targets: ["CrucibleCore"]),
         .library(name: "CrucibleMedia", targets: ["CrucibleMedia"]),
         .library(name: "CrucibleStats", targets: ["CrucibleStats"]),
@@ -149,6 +151,7 @@ if coreOnly {
             name: "Crucible",
             dependencies: [
                 "CrucibleActivity",
+                "CrucibleShelf",
                 "CrucibleCore",
                 "CrucibleMedia",
                 "CrucibleStats",
@@ -166,7 +169,7 @@ if coreOnly {
         ),
         .target(
             name: "CrucibleWidgets",
-            dependencies: ["CrucibleActivity"],
+            dependencies: ["CrucibleActivity", "CrucibleShelf"],
             linkerSettings: iosStamp + widgetKeep
         ),
     ]
@@ -186,7 +189,7 @@ if coreOnly {
         ),
         .target(
             name: "CrucibleTV",
-            dependencies: ["CrucibleCore", "CrucibleMedia", "CrucibleStats", "CrucibleDesign", "CrucibleStatsUI", "CrucibleIntelligence", midgarCore, midgarUI, midgarStage, midgarPortal]
+            dependencies: ["CrucibleCore", "CrucibleShelf", "CrucibleMedia", "CrucibleStats", "CrucibleDesign", "CrucibleStatsUI", "CrucibleIntelligence", midgarCore, midgarUI, midgarStage, midgarPortal]
         ),
         .target(name: "CrucibleTopShelf", dependencies: ["CrucibleCore", midgarCore]),
     ]

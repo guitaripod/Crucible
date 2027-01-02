@@ -1,5 +1,6 @@
 import CrucibleCore
 import CrucibleDesign
+import CrucibleShelf
 import CrucibleStats
 import MidgarBoardUI
 import MidgarCore
@@ -50,6 +51,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         pendingInvite = connectionOptions.urlContexts.lazy.compactMap { CompanionInvite(url: $0.url) }.first
         pendingDevice = connectionOptions.urlContexts.lazy.compactMap { CompanionDeviceInvite(url: $0.url) }.first
         pendingLive = connectionOptions.urlContexts.lazy.compactMap { LiveTVLink(url: $0.url) }.first
+        connectionOptions.urlContexts.map(\.url).first(where: OutsideRouter.knows).map(OutsideDesk.shared.open)
         MidgarBugBoard.handle(connectionOptions)
         CompanionAdvertiser.shared.refresh()
         MidgarLog.notice("Window connected (\(UIApplication.shared.connectedScenes.count) open, activity: \(pendingActivity?.activityType ?? "none"))", category: .lifecycle)
@@ -136,7 +138,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     /// A `crucible://pair` link from a Crucible Server QR code the Camera scanned, a `crucible://add-device` link from the
-    /// code an Apple TV shows, or a title or list someone shared.
+    /// code an Apple TV shows, a title or list someone shared, or what a widget asks for.
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
         if let invite = URLContexts.lazy.compactMap({ CompanionInvite(url: $0.url) }).first {
             offerPairing(invite)
@@ -148,6 +150,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             openShared(shared)
         } else if let house = URLContexts.lazy.compactMap({ HouseInvite(url: $0.url) }).first {
             offerHouse(house)
+        } else if let ask = URLContexts.lazy.map(\.url).first(where: OutsideRouter.knows) {
+            OutsideDesk.shared.open(ask)
         }
     }
 
@@ -213,6 +217,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func sceneDidEnterBackground(_ scene: UIScene) {
         guard Self.isOnlyWindowInForeground(scene) else { return }
         ServerStateSync.shared.enteredBackground()
+        WidgetShelfKeeper.shared.appLeft()
     }
 
     /// The work that follows the app coming back runs once, for the first window to return, not again for every other window;
@@ -435,6 +440,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         StatsManager.shared.kickBackgroundSync()
         ServerRouteMonitor.shared.mainAppReady()
         ServerStateSync.shared.attach(api: api, server: connection.machineIdentifier)
+        WidgetShelfKeeper.shared.attach(server: connection.machineIdentifier)
         return TabBarController(payload: payload)
     }
 
@@ -448,6 +454,11 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             guard let self else { return }
             if let tabBar = root as? TabBarController {
                 PlayerOrders.shared.onStart = { [weak tabBar] link in tabBar.map { RemoteStart.play(link, in: $0) } }
+                OutsideDesk.shared.onOpen = { url in
+                    guard let front = NotificationCoordinator.frontTabBar() else { return false }
+                    OutsideRouter.open(url, in: front)
+                    return true
+                }
                 SharePlay.shared.open(api: tabBar.api)
                 DemoCoordinator.shared.mainAppDidAppear(tabBar)
                 NotificationCoordinator.shared.mainAppDidAppear(tabBar)
@@ -471,6 +482,9 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
                 self.pendingActivity = nil
             } else if let house = self.pendingHouse {
                 self.offerHouse(house)
+            } else if let tabBar = root as? TabBarController, let ask = OutsideDesk.shared.take() {
+                OutsideRouter.open(ask, in: tabBar)
+                self.pendingActivity = nil
             }
             guard let pending = self.pendingActivity else { return }
             self.pendingActivity = nil

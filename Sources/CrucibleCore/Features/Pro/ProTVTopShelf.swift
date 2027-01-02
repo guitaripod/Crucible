@@ -1,7 +1,7 @@
 import Foundation
 
-/// What the Top Shelf does for the current Pro status. Top Shelf is a Pro feature: free installs publish nothing, so the
-/// extension returns no content.
+/// What the Top Shelf, and the widget on iPhone and iPad, do for the current Pro status. Both are Pro features: free installs
+/// publish no titles.
 package enum ProTVTopShelf {
     package enum Action: Equatable, Sendable {
         case publish

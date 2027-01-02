@@ -8,8 +8,23 @@ enum IOSTest {
     /// The mock Plex server `ios.sh test` was told of, for a launch that begins signed in there.
     static var mock: [String: String] { ProcessInfo.processInfo.environment.filter { servers.contains($0.key) } }
 
-    /// Launches the app as a new install with the scripted free store: `CRUCIBLE_UITEST=1`, `CRUCIBLE_FRESH=1` and `CRUCIBLE_PRO=free`, plus every `CRUCIBLE_*` variable `ios.sh test` handed over as a `TEST_RUNNER_*` variable, except the mock servers: an app that is told of one is signed in there and shows no welcome, so a test names it itself in `extraEnvironment`, which wins over all of them.
-    static func launch(fresh: Bool = true, extraEnvironment: [String: String] = [:], arguments: [String] = []) -> XCUIApplication {
+    /// A viewer without Pro who has one answer of Crucible's AI to spend, given by a scripted model.
+    static let aTasteOfSceneSearch = ["CRUCIBLE_PRO": "free", "CRUCIBLE_TASTE": "fresh", "CRUCIBLE_BRAIN": "ok", "CRUCIBLE_BRAIN_DELAY_MS": "500"]
+
+    /// Launches the app signed in to the mock Plex server, which starts anew, and waits for Home.
+    static func launchAtHome(_ extraEnvironment: [String: String] = [:], opening link: URL? = nil) async throws -> (app: XCUIApplication, mock: MockPlex) {
+        guard let server = MockPlex() else { throw XCTSkip("Needs the mock server named in CRUCIBLE_PHONE_MOCK") }
+        try await server.startsAnew()
+        let app = launch(extraEnvironment: mock.merging(["CRUCIBLE_PRO": "lifetime"]) { _, own in own }.merging(extraEnvironment) { _, own in own }, opening: link)
+        if link == nil {
+            XCTAssertTrue(tab(app, "Home").waitForExistence(timeout: 90), "the main UI never appeared")
+            settle(3)
+        }
+        return (app, server)
+    }
+
+    /// Launches the app as a new install with the scripted free store: `CRUCIBLE_UITEST=1`, `CRUCIBLE_FRESH=1` and `CRUCIBLE_PRO=free`, plus every `CRUCIBLE_*` variable `ios.sh test` handed over as a `TEST_RUNNER_*` variable, except the mock servers: an app that is told of one is signed in there and shows no welcome, so a test names it itself in `extraEnvironment`, which wins over all of them. With a `link`, that link is what starts the app.
+    static func launch(fresh: Bool = true, extraEnvironment: [String: String] = [:], arguments: [String] = [], opening link: URL? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += arguments
         app.launchEnvironment["CRUCIBLE_UITEST"] = "1"
@@ -20,7 +35,7 @@ enum IOSTest {
         }
         app.launchEnvironment.merge(extraEnvironment) { _, new in new }
         standThePhoneUp()
-        app.launch()
+        if let link { app.open(link) } else { app.launch() }
         return app
     }
 
@@ -186,5 +201,12 @@ enum PhonePlayer {
             if IOSTest.wait(for: close, "exists == false", timeout: 3) { return }
         }
         XCTFail("the player's close button never closed it")
+    }
+}
+
+extension MockPlex {
+    func assertPlays(_ ratingKey: String, file: StaticString = #filePath, line: UInt = #line) async throws {
+        let plays = try await waits(untilAsked: "/:/timeline", "ratingKey=\(ratingKey)")
+        XCTAssertTrue(plays, "\(ratingKey) never played", file: file, line: line)
     }
 }

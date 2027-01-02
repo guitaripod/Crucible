@@ -110,6 +110,7 @@ final class HomeViewController: CardCollectionViewController {
     init(api: APIClient, preloaded: PlexMediaContainer? = nil) {
         self.api = api
         self.feed = HomeFeed(api: api)
+        feed.onRows = { WidgetShelfKeeper.shared.homeChanged($0) }
         self.preloaded = preloaded
         super.init(collectionViewLayout: UICollectionViewLayout())
     }

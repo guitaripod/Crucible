@@ -58,6 +58,9 @@ package final class HomeFeed {
     private var fetched = HomeBuckets()
     private var mediaByID: [String: PlexMetadata] = [:]
     private let environment: Environment
+    /// Hears the rows as the viewer sees them each time they come from the server or move on here, for what shows them outside
+    /// the app. What a cold launch paints from its snapshot is not told.
+    package var onRows: ((HomeBuckets) -> Void)?
 
     package init(environment: Environment) {
         self.environment = environment
@@ -93,7 +96,7 @@ package final class HomeFeed {
               snapshot.machineIdentifier == machineID,
               !snapshot.cards.isEmpty else { return false }
         cachedArt = HomeBuckets.cachedArt(in: snapshot)
-        setContent(HomeBuckets(snapshot: snapshot))
+        arrange(HomeBuckets(snapshot: snapshot))
         return true
     }
 
@@ -195,6 +198,13 @@ package final class HomeFeed {
 
     @discardableResult
     private func setContent(_ buckets: HomeBuckets) -> HomeBuckets {
+        let visible = arrange(buckets)
+        onRows?(visible)
+        return visible
+    }
+
+    @discardableResult
+    private func arrange(_ buckets: HomeBuckets) -> HomeBuckets {
         fetched = buckets
         let visible = buckets.visible(excluding: environment.excludedLibraries())
         mediaByID = Dictionary(
