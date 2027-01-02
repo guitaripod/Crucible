@@ -14,6 +14,9 @@ package final class DrawnSubtitleView: UIView {
     private var drawnIn = CGRect.null
     /// The part of the film's picture that is on the screen, all of it unless it was made to fill the screen.
     private var visible: CGRect { drawnIn.intersection(bounds) }
+    /// Where a disc's subtitles are laid out: on the film as it fits the screen, so they keep their size and their place when it is made
+    /// to fill it, and none is cut off at the sides.
+    private var stage: CGRect { bounds.insetBy(dx: -1, dy: -1).contains(drawnIn) ? drawnIn : AVMakeRect(aspectRatio: drawnIn.size, insideRect: bounds) }
     private var look = CaptionLook.current
     nonisolated(unsafe) private var observers: [any NSObjectProtocol] = []
 
@@ -28,13 +31,14 @@ package final class DrawnSubtitleView: UIView {
         return view
     }
 
-    /// Where `player` shows the film in `view`. An Apple TV does not say, and fits every picture into the screen.
+    /// Where `player` shows the film in `view`, with what of it lies past the edges. An Apple TV does not say, and fits every picture into
+    /// the screen.
     private static func picture(of player: AVPlayerViewController, in view: UIView) -> CGRect {
         #if os(tvOS)
         guard let size = player.player?.currentItem?.presentationSize, size.width > 0, size.height > 0 else { return .zero }
         return AVMakeRect(aspectRatio: size, insideRect: view.bounds)
         #else
-        return view.convert(player.videoBounds, from: player.view)
+        return DiscCanvas.whole(player.player?.currentItem?.presentationSize ?? .zero, showing: view.convert(player.videoBounds, from: player.view))
         #endif
     }
 
@@ -104,16 +108,17 @@ package final class DrawnSubtitleView: UIView {
     private func put(_ image: CGImage, at place: CGRect) {
         let view = UIImageView(image: UIImage(cgImage: image))
         view.contentMode = .scaleToFill
-        let frame = CGRect(x: drawnIn.minX + place.minX * drawnIn.width, y: drawnIn.minY + place.minY * drawnIn.height,
-                           width: place.width * drawnIn.width, height: place.height * drawnIn.height)
+        let stage = stage
+        let frame = CGRect(x: stage.minX + place.minX * stage.width, y: stage.minY + place.minY * stage.height,
+                           width: place.width * stage.width, height: place.height * stage.height)
         view.frame = DiscCanvas.kept(frame, in: traitCollection.userInterfaceIdiom == .phone ? visible : bounds)
         addSubview(view)
     }
 
     /// Puts one line or block of text in its corner, past the ones already there, and returns how much height it took.
     private func put(_ runs: [DrawnSubtitle.Run], in corner: Int, after taken: CGFloat) -> CGFloat {
-        let block = CaptionBlock(text: look.text(runs, picture: drawnIn.size, alignment: Self.alignment(corner)), look: look)
         let room = visible
+        let block = CaptionBlock(text: look.text(runs, picture: room.size, alignment: Self.alignment(corner)), look: look)
         let margin = CGSize(width: room.width * 0.05, height: room.height * 0.05)
         let size = block.fitting(width: room.width - 2 * margin.width)
         let x: CGFloat = switch Self.alignment(corner) {
@@ -133,8 +138,8 @@ package final class DrawnSubtitleView: UIView {
 
     /// Puts text where the subtitle itself says, such as beside a sign in the picture.
     private func put(_ runs: [DrawnSubtitle.Run], standing corner: Int, at anchor: CGPoint) {
-        let block = CaptionBlock(text: look.text(runs, picture: drawnIn.size, alignment: Self.alignment(corner)), look: look)
-        let size = block.fitting(width: drawnIn.width)
+        let block = CaptionBlock(text: look.text(runs, picture: visible.size, alignment: Self.alignment(corner)), look: look)
+        let size = block.fitting(width: visible.width)
         let point = CGPoint(x: drawnIn.minX + anchor.x * drawnIn.width, y: drawnIn.minY + anchor.y * drawnIn.height)
         let x: CGFloat = switch Self.alignment(corner) {
         case .left: point.x

@@ -45,6 +45,15 @@ package enum DiscCanvas {
         return CGRect(x: place.minX, y: (1 - height) / 2 + place.minY * height, width: place.width, height: place.height * height)
     }
 
+    /// The whole of a film of which `shown` is on the screen: the same where all of it is, and reaching past it where the film was made to
+    /// fill a screen of another shape.
+    package static func whole(_ film: CGSize, showing shown: CGRect) -> CGRect {
+        guard film.width > 0, film.height > 0, shown.width > 0, shown.height > 0 else { return shown }
+        let scale = max(shown.width / film.width, shown.height / film.height)
+        let (wider, taller) = (film.width * scale - shown.width, film.height * scale - shown.height)
+        return max(wider, taller) < 2 ? shown : shown.insetBy(dx: -wider / 2, dy: -taller / 2)
+    }
+
     /// `frame` moved as little as it takes to stand inside `room`, when it is not larger than that.
     package static func kept(_ frame: CGRect, in room: CGRect) -> CGRect {
         var frame = frame

@@ -221,4 +221,13 @@ struct OriginalFilesTests {
         #expect(DiscCanvas.kept(CGRect(x: 50, y: 290, width: 300, height: 40), in: room) == CGRect(x: 50, y: 260, width: 300, height: 40))
         #expect(DiscCanvas.kept(CGRect(x: -20, y: 80, width: 300, height: 40), in: room) == CGRect(x: 0, y: 100, width: 300, height: 40))
     }
+
+    @Test func aFilmThatFillsTheScreenReachesPastIt() {
+        let film = CGSize(width: 2400, height: 1000), screen = CGRect(x: 0, y: 0, width: 1400, height: 1000)
+        #expect(DiscCanvas.whole(film, showing: screen) == CGRect(x: -500, y: 0, width: 2400, height: 1000))
+        #expect(DiscCanvas.whole(CGSize(width: 1000, height: 1000), showing: screen) == CGRect(x: 0, y: -200, width: 1400, height: 1400))
+        let fitted = CGRect(x: 0, y: 208, width: 1400, height: 583)
+        #expect(DiscCanvas.whole(film, showing: fitted) == fitted)
+        #expect(DiscCanvas.whole(.zero, showing: screen) == screen)
+    }
 }
