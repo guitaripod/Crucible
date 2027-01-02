@@ -113,6 +113,7 @@ final class SearchViewController: CardCollectionViewController, UISearchResultsU
     private func configureSearchController() {
         searchController.searchResultsUpdater = self
         searchController.obscuresBackgroundDuringPresentation = false
+        searchController.keepBarsOnPad()
         let searchBar = searchController.searchBar
         searchBar.placeholder = SearchCopy.placeholder
         searchBar.tintColor = Theme.Color.accentText

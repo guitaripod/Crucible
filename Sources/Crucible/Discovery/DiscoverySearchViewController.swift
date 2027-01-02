@@ -152,6 +152,7 @@ final class DiscoverySearchViewController: CardCollectionViewController {
     private func configureSearchController() {
         searchController.searchResultsUpdater = self
         searchController.obscuresBackgroundDuringPresentation = false
+        searchController.keepBarsOnPad()
         definesPresentationContext = true
         let bar = searchController.searchBar
         bar.placeholder = DiscoveryCopy.searchPlaceholder

@@ -289,7 +289,9 @@ final class DemoTests: XCTestCase {
         app.terminate()
     }
 
-    func testTheSidebarStepOpensItWithTheDemosCrucibleServerAndItsPage() {
+    /// The step is the iPhone's: an iPad has its sidebar on screen from the start, where `IPadTests` finds the demo's server.
+    func testTheSidebarStepOpensItWithTheDemosCrucibleServerAndItsPage() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "iPhone only")
         let app = enterDemo()
         openTour(app)
         let step = element(app, "demo.step.sidebar")

@@ -75,9 +75,9 @@ final class DescribedSearchTests: XCTestCase {
     }
 
     /// Play Scene's place on the top result, which VoiceOver and so a test reads as one element: the row above Play, whose own
-    /// row is 40 points tall inside the card's margin.
+    /// row is 40 points tall inside the card's margin. It starts beside the poster and is only as wide as its words.
     private func playSceneButton(in top: XCUIElement) -> XCUICoordinate {
-        top.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1)).withOffset(CGVector(dx: 0, dy: -76))
+        top.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 1)).withOffset(CGVector(dx: 150, dy: -76))
     }
 
     func testATitleTheServerDoesNotHaveIsNamed() throws {

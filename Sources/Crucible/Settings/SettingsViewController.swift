@@ -71,6 +71,7 @@ final class SettingsViewController: UICollectionViewController {
     private func configureSearch() {
         searchController.searchResultsUpdater = results
         searchController.obscuresBackgroundDuringPresentation = false
+        searchController.keepBarsOnPad()
         searchController.searchBar.placeholder = String(localized: "Search Settings", comment: "Placeholder of the Settings search field")
         searchController.searchBar.searchTextField.accessibilityIdentifier = "settings.search"
         navigationItem.searchController = searchController

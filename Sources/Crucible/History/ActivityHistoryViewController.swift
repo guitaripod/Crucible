@@ -106,6 +106,7 @@ final class ActivityHistoryViewController: UICollectionViewController, UISearchR
     private func configureSearchController() {
         searchController.searchResultsUpdater = self
         searchController.obscuresBackgroundDuringPresentation = false
+        searchController.keepBarsOnPad()
         let searchBar = searchController.searchBar
         searchBar.placeholder = String(localized: "Search")
         searchBar.tintColor = Theme.Color.accentText
