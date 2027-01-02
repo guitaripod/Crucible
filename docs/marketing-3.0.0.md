@@ -28,15 +28,15 @@ playing is free for good". The number and the day are the founder's to name; unt
 
 ## Before it goes out
 
-- One real FaceTime call between two people with two devices: simulators have no calls. The app and its profile need the `com.apple.developer.group-session` entitlement.
-- **The iPhone app gets its first App Group.** The App IDs `com.guitaripod.crucible` (its iOS profile) and `com.guitaripod.crucible.widgets` need `group.com.guitaripod.crucible` and new App Store profiles before the first 3.0 build; the Apple TV app has the group already.
+- One real FaceTime call between two people with two devices: simulators have no calls. Since 2027-01-02 the App ID has Group Activities and both App Store profiles carry `com.apple.developer.group-session`.
+- **The widget gets its first App Group.** `com.guitaripod.crucible.widgets` has the App Groups capability, and its profile an empty list of them: `group.com.guitaripod.crucible` has to be ticked for it by hand on developer.apple.com (Identifiers, Crucible Widgets, App Groups, Edit), which no API key may do. Then mint "Crucible Widgets App Store 2026" again under the same name and put it into the vault. The iPhone and the Apple TV app have the group.
 - Say "Resume on Crucible" to Siri once on a real iPhone and a real Apple TV, and put the widget on a real Lock Screen: simulators answer through the same door, but nobody speaks to them.
 - Original Files on the real Apple TV: picture mode, the corner picture, captions under the system's controls, sound through the receiver.
 - `docs/privacy-policy.txt` goes to midgarcorp.cc/crucible/privacy the same day, and the landing page shows the three servers.
 - The day 3.0 is live, `/join*` joins the universal links in `services/crucible-link` (`APP_SITE_ASSOCIATION`) and that site's footer names Plex, Jellyfin and Emby. Not earlier: older versions would open on an invite and do nothing.
 - The privacy label stays as it is: what scene search sends is what What to Watch sends.
 - What master has and no 2.x has shipped by then (the clip editor, Mark for a Clip on the television, the new tabs under the Apple TV player) gets its lines in What's New.
-- Translate what follows into the other 23 languages, for iOS and for tvOS, into `store/metadata/{ios,tvos}/version/3.0.0/`.
+- The listing in 24 languages is `store/metadata/{ios,tvos}/version/3.0.0/`, and the name and subtitle in `app-info`. What's New there is the text to send: below is where it began.
 
 ## Pictures
 
