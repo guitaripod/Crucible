@@ -15,6 +15,8 @@ playing is free for good". The number and the day are the founder's to name; unt
 | Watch Together in a FaceTime call, and in a group on a Jellyfin server | `CallLine`, `SyncPlayLine`; `docs/TOGETHER.md` |
 | Shows, decades and genres as channels in the guide | `LibraryChannels`; `LibraryChannelsTests` |
 | One link brings somebody to the sign-in of your server | `HouseInvite`, `InviteFlow`; `ServerSignInTests.testAnInvite…` |
+| Siri, Shortcuts, Spotlight and the Action button resume, play a title by name, search and find a scene; a Control Center button resumes | `OutsideAsk`, `Sources/CrucibleIntents`; `OutsideTests` on iPhone and Apple TV, `IntentTests` |
+| Continue Watching as a widget on the Home Screen and the Lock Screen, a tap plays (Pro) | `ContinueWatchingWidget`, `WidgetShelfKeeper`; `OutsideTests` |
 | Playing is free with no end, and everybody gets one fresh week of Pro | `ProPolicy`, `ProWeek`; `FreeWeekTests`, `PlayerTests.testPlayingAfterTheProWeekStaysFree` |
 
 ## What it does not say
@@ -26,6 +28,8 @@ playing is free for good". The number and the day are the founder's to name; unt
 ## Before it goes out
 
 - One real FaceTime call between two people with two devices: simulators have no calls. The app and its profile need the `com.apple.developer.group-session` entitlement.
+- **The iPhone app gets its first App Group.** The App IDs `com.guitaripod.crucible` (its iOS profile) and `com.guitaripod.crucible.widgets` need `group.com.guitaripod.crucible` and new App Store profiles before the first 3.0 build; the Apple TV app has the group already.
+- Say "Resume on Crucible" to Siri once on a real iPhone and a real Apple TV, and put the widget on a real Lock Screen: simulators answer through the same door, but nobody speaks to them.
 - Original Files on the real Apple TV: picture mode, the corner picture, captions under the system's controls, sound through the receiver.
 - `docs/privacy-policy.txt` goes to midgarcorp.cc/crucible/privacy the same day, and the landing page shows the three servers.
 - The day 3.0 is live, `/join*` joins the universal links in `services/crucible-link` (`APP_SITE_ASSOCIATION`) and that site's footer names Plex, Jellyfin and Emby. Not earlier: older versions would open on an invite and do nothing.
@@ -69,11 +73,13 @@ Invite someone: one link opens Crucible at your server's sign-in, for everyone w
 
 Your library as channels: your shows, decades and genres in the TV guide, always on.
 
+Ask for it: "Resume on Crucible" works with Siri, Shortcuts, the Action button and Control Center. And what you are watching is now a widget on your Home Screen and Lock Screen.
+
 Search for a scene without Crucible Server: type what you remember and press Find the Scene. The first answer is free.
 
 Fixed: downloads that were saved as MP4 would not play, and Picture in Picture could end the film when you left the app.
 
-### Description (3693 of 4,000)
+### Description (3773 of 4,000)
 
 Crucible is a native client for Plex, Jellyfin and Emby on iPhone, iPad, Mac and Apple TV, built to feel like part of the system. Playing from your server is free, for good.
 
@@ -105,13 +111,13 @@ TRAKT AND SEERR
 Scrobble what you watch and read, react to and write the reviews on every title. Request what your server doesn't have and watch it arrive.
 
 MADE FOR EACH SCREEN
-A cinematic Home that follows focus on Apple TV. A sidebar, multiple windows and keyboard shortcuts on iPad and Mac. Scrub previews, Picture in Picture and downloads for the road on iPhone and iPad.
+A cinematic Home that follows focus on Apple TV. A sidebar, multiple windows and keyboard shortcuts on iPad and Mac. Scrub previews, Picture in Picture, downloads for the road and a widget that plays on iPhone and iPad. Siri and Shortcuts on all of them.
 
 KNOW YOUR VIEWING
 Watch History by day, Statistics with streaks and binges, and a Year in Review poster.
 
 FREE, AND CRUCIBLE PRO
-Playing, browsing, skips, search, trailers, Trakt, requests and Live TV are free with no end. Crucible Pro adds Original Files, several servers in one Home, channels from your library, scene search by Crucible's AI, starting a group, What to Watch, Previously On, every comment on Trakt, unlimited downloads, full Statistics and Top Shelf. You get a week of all of it from your first play. Pay once, yearly or monthly for iPhone, iPad, Mac and Apple TV, with Family Sharing.
+Playing, browsing, skips, search, trailers, Trakt, requests and Live TV are free with no end. Crucible Pro adds Original Files, several servers in one Home, channels from your library, scene search by Crucible's AI, starting a group, the Home Screen widget, What to Watch, Previously On, every comment on Trakt, unlimited downloads, full Statistics and Top Shelf. You get a week of all of it from your first play. Pay once, yearly or monthly for iPhone, iPad, Mac and Apple TV, with Family Sharing.
 
 TRY IT WITHOUT A SERVER
 Choose Try the demo on the welcome screen.

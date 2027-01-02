@@ -19,7 +19,9 @@ Crucible is one SwiftPM package that builds two apps from the same logic: the iP
      @main, screens, downloads, widgets glue           app delegate, screens, focus-driven design system
                                                             |
                                                       CrucibleTopShelf (extension logic, depends on Core only)
-     CrucibleWidgets + CrucibleActivity: the iPhone Live Activity extension (unchanged)
+     CrucibleWidgets + CrucibleActivity: the iPhone's widget extension (Live Activity, Continue Watching, Control Center)
+     CrucibleShelf: what the app and its widget hand each other; Foundation only, under Core
+     CrucibleIntents: the Siri and Shortcuts asks, compiled into both Apple apps by their Xcode projects
 ```
 
 Dependencies only point downward. Core never imports UIKit, AVFoundation, MediaPlayer or GRDB, so its logic runs and is tested on the macOS host (`Tests/CrucibleCoreTests`, Swift Testing).
