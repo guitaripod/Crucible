@@ -3,8 +3,9 @@ import MidgarCore
 import UIKit
 
 /// Holding the remote's Play/Pause anywhere in the app, the players included, goes to Eye Comfort's other light and leaves its
-/// switch up for a few seconds. A click of Play/Pause does what it always did: whatever listens for it waits for the hold to
-/// fail, which it does the moment the button comes up.
+/// switch up for a few seconds. A click of Play/Pause does what it always did: a gesture that listens for it waits for the hold to
+/// fail, which it does the moment the button comes up, and a view gets the press as it happens and loses it to the hold. Keeping
+/// the press back until the hold has failed (`delaysTouchesBegan`) would give the view its end twice, and a card would play twice.
 @MainActor
 final class TVEyeComfortHold: NSObject, UIGestureRecognizerDelegate {
     private static let duration: TimeInterval = 0.45
@@ -18,7 +19,6 @@ final class TVEyeComfortHold: NSObject, UIGestureRecognizerDelegate {
         hold.addTarget(self, action: #selector(held(_:)))
         hold.allowedPressTypes = [Self.playPause]
         hold.minimumPressDuration = Self.duration
-        hold.delaysTouchesBegan = true
         hold.delegate = self
         window.addGestureRecognizer(hold)
     }

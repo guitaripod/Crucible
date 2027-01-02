@@ -510,26 +510,10 @@ final class SearchTests: TVTestCase {
 
     /// Opens the long-press menu's Watched submenu and moves focus to `action` in it, without pressing it.
     private func choose(_ action: String, in app: XCUIApplication) {
-        XCTAssertTrue(focusMenuItem("Watched", in: app), "the title's menu has no Watched submenu")
+        XCTAssertTrue(AppNavigation.focusMenuItem(app, "Watched"), "the title's menu has no Watched submenu")
         TVTest.remote.press(.select)
         TVTest.settle(1)
-        XCTAssertTrue(focusMenuItem(action, in: app), "the Watched submenu has no \(action)")
-    }
-
-    /// Presses Down until the open menu's item labelled `label` has focus. A menu item takes focus as an unlabelled cell whose
-    /// child carries the title.
-    private func focusMenuItem(_ label: String, in app: XCUIApplication, limit: Int = 8) -> Bool {
-        for _ in 0..<limit {
-            if menuFocus(is: label, in: app) { return true }
-            TVTest.remote.press(.down)
-            TVTest.settle(0.5)
-        }
-        return menuFocus(is: label, in: app)
-    }
-
-    private func menuFocus(is label: String, in app: XCUIApplication) -> Bool {
-        let focused = AppNavigation.focusedElement(app)
-        return focused.label == label || focused.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).count > 0
+        XCTAssertTrue(AppNavigation.focusMenuItem(app, action), "the Watched submenu has no \(action)")
     }
 
     private func focusedElement(in app: XCUIApplication) -> XCUIElement {

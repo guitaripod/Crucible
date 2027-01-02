@@ -646,13 +646,8 @@ final class DemoTests: TVTestCase {
         let app = launchIntoHome()
         XCTAssertTrue(focusHomeCard(app, named: "Paper Lanterns"), "Home has no Paper Lanterns card, focus is on \(AppNavigation.focusedIdentifier(app)): \(AppNavigation.focusedElement(app).label)")
         TVTest.remote.longPress(.select, duration: 1.6)
-        let goToShow = app.descendants(matching: .any)["Go to Show"]
-        XCTAssertTrue(goToShow.waitForExistence(timeout: 5), "the card's menu has no Go to Show")
         TVTest.settle(1)
-        for _ in 0..<3 {
-            TVTest.remote.press(.down)
-            TVTest.settle(0.5)
-        }
+        XCTAssertTrue(AppNavigation.focusMenuItem(app, "Go to Show"), "the card's menu has no Go to Show")
         TVTest.remote.press(.select)
 
         let offer = app.buttons["detail.action.essentialsOffer"]
