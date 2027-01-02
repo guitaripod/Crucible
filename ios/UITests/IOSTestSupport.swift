@@ -55,9 +55,17 @@ enum IOSTest {
             collapsed.tap()
             if button.waitForExistence(timeout: 5) { return button }
         }
+        if UIDevice.current.userInterfaceIdiom == .pad, let row = sidebarRow(app, name) { return row }
         let anywhere = app.buttons.matching(identifier: name).firstMatch
         turnPages(app, toward: anywhere)
         return anywhere
+    }
+
+    /// The tab's row in an iPad's sidebar while that is open, where You goes by the name of its page.
+    private static func sidebarRow(_ app: XCUIApplication, _ name: String) -> XCUIElement? {
+        let label = name == "You" ? "Profile & Settings" : name
+        let row = app.cells.containing(NSPredicate(format: "label == %@", label)).firstMatch
+        return row.exists && row.isHittable ? row : nil
     }
 
     /// A top tab bar too narrow for every tab shows them a page at a time, and a tab on the next page sits under or past the Next Page

@@ -22,7 +22,7 @@ final class DemoTests: XCTestCase {
         let start = element(app, "demo.intro.start")
         XCTAssertTrue(start.waitForExistence(timeout: 120), "the demo intro never appeared")
         start.tap()
-        XCTAssertTrue(app.tabBars.buttons["Search"].waitForExistence(timeout: 30), "the tab bar never appeared")
+        XCTAssertTrue(IOSTest.tab(app, "Search").waitForExistence(timeout: 30), "the tab bar never appeared")
         XCTAssertTrue(IOSTest.wait(for: start, "exists == false", timeout: 20), "the intro never closed")
         IOSTest.settle(1.5)
         return app
@@ -39,7 +39,7 @@ final class DemoTests: XCTestCase {
 
     func testFirstVisitToSearchTypingAndScopesDoNotCrash() {
         let app = enterDemo()
-        app.tabBars.buttons["Search"].tap()
+        IOSTest.tab(app, "Search").tap()
         let field = app.searchFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 30), "the search field never appeared")
         IOSTest.settle(2)
@@ -64,7 +64,7 @@ final class DemoTests: XCTestCase {
 
     func testTourSearchShowMeFillsTheFieldWithoutCrashing() {
         let app = enterDemo()
-        app.tabBars.buttons["You"].tap()
+        IOSTest.tab(app, "You").tap()
         let tour = element(app, "you.demo")
         XCTAssertTrue(tour.waitForExistence(timeout: 20), "the You tab has no Demo row")
         tour.tap()
@@ -87,7 +87,7 @@ final class DemoTests: XCTestCase {
         let start = element(app, "demo.intro.start")
         XCTAssertTrue(start.waitForExistence(timeout: 120), "the demo intro never appeared")
         start.tap()
-        let search = app.tabBars.buttons["Search"]
+        let search = IOSTest.tab(app, "Search")
         XCTAssertTrue(search.waitForExistence(timeout: 30), "the tab bar never appeared")
         search.tap()
         let field = app.searchFields.firstMatch
@@ -122,7 +122,7 @@ final class DemoTests: XCTestCase {
 
     func testFinaleWaitsForTheKeyboardWhileTypingThenAppearsAndKeepExploringKeepsTheResults() {
         let app = enterDemo(extraEnvironment: ["CRUCIBLE_DEMO_DONE": "play,browse,statistics"])
-        app.tabBars.buttons["Search"].tap()
+        IOSTest.tab(app, "Search").tap()
         let field = app.searchFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 30), "the search field never appeared")
         field.tap()
@@ -232,7 +232,7 @@ final class DemoTests: XCTestCase {
 
     /// The tour on the You tab, which may still be showing it from an earlier visit.
     private func openTour(_ app: XCUIApplication) {
-        app.tabBars.buttons["You"].tap()
+        IOSTest.tab(app, "You").tap()
         if element(app, "demo.step.play").waitForExistence(timeout: 3) { return }
         let tour = element(app, "you.demo")
         XCTAssertTrue(tour.waitForExistence(timeout: 20), "the You tab has no Demo row")
@@ -327,7 +327,7 @@ final class DemoTests: XCTestCase {
 
     func testAShowStartedInTheDemoWritesItsPreparedRecap() {
         let app = enterDemo()
-        app.tabBars.buttons["Search"].tap()
+        IOSTest.tab(app, "Search").tap()
         let search = app.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 30), "the search field never appeared")
         search.tap()
