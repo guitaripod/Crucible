@@ -5,7 +5,11 @@ import UIKit
 package enum FightCardStyle {
     package static let red = UIColor(hex: 0xD3202A)
     package static let blue = UIColor(hex: 0x2A6FDB)
-    package static let gold = UIColor(hex: 0xE8B64C)
+
+    /// A title fight's words and the champion's C: gold on a dark page, and a gold dark enough to read on a light one.
+    package static let gold = UIColor { trait in
+        UIColor(hex: trait.userInterfaceStyle == .dark ? 0xE8B64C : 0x7D5800)
+    }
 
     #if os(tvOS)
     static let scale: CGFloat = 2
