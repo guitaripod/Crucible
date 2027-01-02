@@ -21681,7 +21681,7 @@
         }
       }
     },
-    "%lld stops through %@" : {
+    "%lld stops · %@" : {
       "comment" : "Subtitle of the Statistics path card: how many stops and which period",
       "localizations" : {
         "da" : {
@@ -21690,13 +21690,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld stop gennem %@"
+                  "value" : "%lld stop · %@"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld stop gennem %@"
+                  "value" : "%lld stop · %@"
                 }
               }
             }
@@ -21708,13 +21708,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld Halt durch %@"
+                  "value" : "%lld Halt · %@"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld Halte durch %@"
+                  "value" : "%lld Halte · %@"
                 }
               }
             }
@@ -21726,13 +21726,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld stop through %@"
+                  "value" : "%lld stop · %@"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld stops through %@"
+                  "value" : "%lld stops · %@"
                 }
               }
             }
@@ -21744,19 +21744,19 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld parada por %@"
+                  "value" : "%lld parada · %@"
                 }
               },
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld paradas por %@"
+                  "value" : "%lld paradas · %@"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld paradas por %@"
+                  "value" : "%lld paradas · %@"
                 }
               }
             }
@@ -21768,13 +21768,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld pysähdys: %@"
+                  "value" : "%lld pysähdys · %@"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld pysähdystä: %@"
+                  "value" : "%lld pysähdystä · %@"
                 }
               }
             }
@@ -21786,19 +21786,19 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld étape sur %@"
+                  "value" : "%lld étape · %@"
                 }
               },
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld étapes sur %@"
+                  "value" : "%lld étapes · %@"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld étapes sur %@"
+                  "value" : "%lld étapes · %@"
                 }
               }
             }
@@ -21810,13 +21810,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld stopp í gegnum %@"
+                  "value" : "%lld stopp · %@"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld stopp í gegnum %@"
+                  "value" : "%lld stopp · %@"
                 }
               }
             }
@@ -21828,19 +21828,19 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld tappa in %@"
+                  "value" : "%lld tappa · %@"
                 }
               },
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld tappe in %@"
+                  "value" : "%lld tappe · %@"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld tappe in %@"
+                  "value" : "%lld tappe · %@"
                 }
               }
             }
@@ -21876,13 +21876,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld stopp gjennom %@"
+                  "value" : "%lld stopp · %@"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld stopp gjennom %@"
+                  "value" : "%lld stopp · %@"
                 }
               }
             }
@@ -21894,25 +21894,25 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld przystanek: %@"
+                  "value" : "%lld przystanek · %@"
                 }
               },
               "few" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld przystanki: %@"
+                  "value" : "%lld przystanki · %@"
                 }
               },
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld przystanków: %@"
+                  "value" : "%lld przystanków · %@"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld przystanku: %@"
+                  "value" : "%lld przystanku · %@"
                 }
               }
             }
@@ -21924,19 +21924,19 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld parada por %@"
+                  "value" : "%lld parada · %@"
                 }
               },
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld paradas por %@"
+                  "value" : "%lld paradas · %@"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld paradas por %@"
+                  "value" : "%lld paradas · %@"
                 }
               }
             }
@@ -21948,13 +21948,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld stopp genom %@"
+                  "value" : "%lld stopp · %@"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld stopp genom %@"
+                  "value" : "%lld stopp · %@"
                 }
               }
             }

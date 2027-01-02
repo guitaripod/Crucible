@@ -44,6 +44,8 @@ final class StatisticsViewController: CardCollectionViewController {
     var visibilityObserver: UUID?
     var proObservation: ProObservation?
     weak var rangeChips: StatsRangeChipsView?
+    /// The window the loaded page covers, in the same row under the chips.
+    weak var periodLabel: UILabel?
 
     var dataSource: UICollectionViewDiffableDataSource<StatSection, Row>!
 
@@ -244,6 +246,7 @@ final class StatisticsViewController: CardCollectionViewController {
                 guard !Task.isCancelled else { return }
                 page = loaded
                 dataVersion += 1
+                refreshPeriodCaption()
                 applySnapshot(animateHero: animateHero)
                 openPosterIfAsked()
             } catch {
