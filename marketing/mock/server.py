@@ -112,6 +112,7 @@ def apply_flags():
 REQUEST_LOG = collections.deque(maxlen=30000)
 REAPED_SESSIONS = set()
 SESSION_TIMELINES = {}
+SESSION_FILMS = {}
 CLIENT_TRANSCODES = {}
 PATH_LOG = collections.deque(maxlen=30000)
 HLS_TYPES = {".m3u8": "application/vnd.apple.mpegurl", ".m4s": "video/iso.segment", ".mp4": "video/mp4"}
@@ -611,6 +612,13 @@ def resolve_image(path):
     if m:
         return os.path.join(ASSETS, f"actor_{m.group(1)}.jpg")
     return None
+
+
+def film_of(rating_key):
+    """The folder a converted stream of this title comes from: its own (`assets/hls_<rating key>`) where somebody made one, else the clip
+    every title shares."""
+    own = f"hls_{rating_key}"
+    return own if os.path.isdir(os.path.join(ASSETS, own)) else "hls"
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -1341,7 +1349,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_subtitle_rendition(parts[2])
             if parts[2] == "index.m3u8" and parts[1] in SESSION_TIMELINES:
                 return self.send_text(self.plex_timeline_playlist("", *SESSION_TIMELINES[parts[1]]), HLS_TYPES[".m3u8"])
-            return self.send_hls_file(parts[2])
+            return self.send_hls_file(parts[2], SESSION_FILMS.get(parts[1], "hls"))
         name = rest.rsplit("/", 1)[-1]
         if name == "ping":
             return self.not_found() if session in REAPED_SESSIONS else self.send_empty()
@@ -1357,6 +1365,7 @@ class Handler(BaseHTTPRequestHandler):
                 SESSION_TIMELINES[session] = (path.rsplit("/", 1)[-1], int((q.get("offset") or ["0"])[0] or 0))
             else:
                 SESSION_TIMELINES.pop(session, None)
+            SESSION_FILMS[session] = film_of(path.rsplit("/", 1)[-1])
             subtitle = None
             if (q.get("subtitles") or ["auto"])[0] != "none":
                 with LOCK:
@@ -1382,8 +1391,8 @@ class Handler(BaseHTTPRequestHandler):
                                         transcodeDecisionCode=1001, transcodeDecisionText="Direct play not available; Conversion OK.",
                                         Metadata=[{"Media": [{"Part": [{"decision": "transcode", "Stream": streams}]}]}]))
 
-    def send_hls_file(self, name):
-        hls = os.path.join(ASSETS, "hls", name)
+    def send_hls_file(self, name, film="hls"):
+        hls = os.path.join(ASSETS, film, name)
         kind = HLS_TYPES.get(os.path.splitext(hls)[1])
         if kind and os.path.isfile(hls):
             return self.send_file(hls, kind)

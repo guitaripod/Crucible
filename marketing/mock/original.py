@@ -36,6 +36,27 @@ STREAMS = [
 ]
 
 
+DISC = {
+    1: {"codec": "hevc", "bitDepth": 10, "profile": "main 10", "frameRate": 23.976, "displayTitle": "4K HDR10 (HEVC Main 10)", "DOVIPresent": False,
+        "colorPrimaries": "bt2020", "colorTrc": "smpte2084", "colorSpace": "bt2020nc"},
+    2: {"codec": "truehd", "channels": 8, "displayTitle": "English (TrueHD 7.1)"},
+}
+
+
+def media_of_a_disc(rating_key, duration_ms):
+    """The film described as a 4K disc laid down whole (`MOCK_ORIGINAL_DISC=1`), for a picture of what such a file is in the app. What plays
+    is still the small one."""
+    made = media(rating_key, duration_ms)
+    size = round(duration_ms / 1000 * 61_400_000 / 8)
+    made[0].update(bitrate=61400, width=3840, height=2160, aspectRatio=1.78, audioChannels=8, audioCodec="truehd", videoCodec="hevc",
+                   videoResolution="4k", videoProfile="main 10")
+    part = made[0]["Part"][0]
+    part["size"] = size
+    for stream in part["Stream"][:2]:
+        stream.update(DISC[stream["streamType"]])
+    return made
+
+
 def media(rating_key, duration_ms):
     """The film as the server describes it, in place of the title's own file."""
     number, part_id = int(rating_key), 50000 + int(rating_key)
@@ -70,7 +91,8 @@ def stand_in(items, titles, torn=""):
     if TITLES:
         make()
     for title in TITLES:
-        items[title]["_media"] = media(title, items[title]["duration"])
+        describe = media_of_a_disc if os.environ.get("MOCK_ORIGINAL_DISC") == "1" else media
+        items[title]["_media"] = describe(title, items[title]["duration"])
 
 
 def subtitle():
