@@ -152,6 +152,13 @@ final class TVYouViewController: TVSettingsScaffold {
         }
     }
 
+    /// The first row that is about the viewer: the tour while the demo runs, the profiles of a Plex Home, otherwise Watch History.
+    /// My other apps stand above them, one press up.
+    override var preferredFocusRowID: String? {
+        if DemoMode.shared.isActive { return RowID.demo }
+        return HomeProfiles.knownCount > 1 ? RowID.switchProfile : RowID.history
+    }
+
     /// A Pro user sees their plan; everyone else meets the paywall, and so does the demo, which unlocks every feature but must still
     /// show what Pro costs: `requestUnlock` would answer at once there, so the paywall is presented directly.
     private func openPro() {

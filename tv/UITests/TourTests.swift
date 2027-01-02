@@ -42,7 +42,8 @@ final class TourTests: TVTestCase {
             return app.searchFields.firstMatch.waitForExistence(timeout: 20)
         }
         if tab.title == "Discover" {
-            return app.buttons["Connect Trakt"].waitForExistence(timeout: 30)
+            let withoutKeys = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'include Trakt'")).firstMatch
+            return app.buttons["Connect Trakt"].waitForExistence(timeout: 30) || withoutKeys.exists
         }
         if tab.title == "Live TV" {
             return app.staticTexts["Live TV"].waitForExistence(timeout: 30)
