@@ -233,7 +233,7 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
             header.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
             header.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
             header.widthAnchor.constraint(lessThanOrEqualToConstant: Theme.readableWidth + 2 * Theme.Space.l),
-            header.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor),
+            header.widthAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.widthAnchor),
         ])
         let headerWidth = header.widthAnchor.constraint(equalTo: view.readableContentGuide.widthAnchor, constant: 2 * Theme.Space.l)
         headerWidth.priority = Self.widthPriority
@@ -250,6 +250,7 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
             collectionView.topAnchor.constraint(equalTo: header.bottomAnchor),
             collectionView.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
             collectionView.widthAnchor.constraint(lessThanOrEqualToConstant: Theme.readableWidth + 2 * Theme.Space.l),
+            collectionView.widthAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.widthAnchor),
             collectionView.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
         ])
         let listWidth = collectionView.widthAnchor.constraint(equalTo: view.readableContentGuide.widthAnchor, constant: 2 * Theme.Space.l)
