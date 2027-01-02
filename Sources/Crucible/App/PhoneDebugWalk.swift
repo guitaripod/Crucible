@@ -51,7 +51,7 @@ import UIKit
 ///   and `serverDetail`, `about` and `profiles` open those pages.
 /// - `statistics` opens Statistics (optionally `statistics=homeWeek`, `yearInReview`, `weeklyRecap`, `yearRecap` or
 ///   `tour` to arrive from that place), `journey` opens the guided path over it and `oneview` the shared One View sheet.
-/// - `playlead` plays the title Home leads with, `title=<rating key>` opens a film's, (`title=<rating key>:episode`) an
+/// - `playlead` plays the title Home leads with, `join` joins the first group Home offers, `title=<rating key>` opens a film's, (`title=<rating key>:episode`) an
 ///   episode's or (`title=<rating key>:show`) a show's page and `play` presses Play on it, `upnext` plays what the show page in front would play, and `close` ends
 ///   the player. With the log's "ms after Play" lines these time a start; `CRUCIBLE_INSTANT=0` times it without Instant Start.
 /// - `scrub=<from>-<to>:<seconds>` drags the player's scrubber between two places along it (0 to 1), as a finger would, and
@@ -218,6 +218,9 @@ enum PhoneDebugWalk {
         case "playlead":
             guard tabBar.open(.home) != nil, let home = tabBar.homeScreen else { return false }
             home.playHighlightedTitle()
+        case "join":
+            guard let home = tabBar.homeScreen, let group = home.invitations.first else { return false }
+            home.join(group.id)
         case "title":
             guard let parts = step.argument?.split(separator: ":"), let key = parts.first, let navigation = tabBar.open(.home) else { return false }
             let kind = parts.count > 1 ? String(parts[1]) : "movie"
