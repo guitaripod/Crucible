@@ -93,7 +93,8 @@ final class ProTests: XCTestCase {
 
         let status = app.navigationBars["Crucible Pro"]
         XCTAssertTrue(status.waitForExistence(timeout: 20), "a Pro owner tapping See Crucible Pro must land on the Crucible Pro screen")
-        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Restore Purchases")).firstMatch.waitForExistence(timeout: 10), "the Crucible Pro screen has no Restore Purchases row")
+        let restore = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Restore Purchases")).firstMatch
+        XCTAssertTrue(IOSTest.reach(restore, in: app), "the Crucible Pro screen has no Restore Purchases row")
         IOSTest.settle(3)
         XCTAssertFalse(element(app, "paywall.offer.annual").exists, "a Pro owner must not see the paywall")
         XCTAssertFalse(element(app, "paywall.offer.lifetime").exists, "a Pro owner must not see the paywall")

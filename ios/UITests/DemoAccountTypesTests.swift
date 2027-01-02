@@ -53,7 +53,7 @@ final class DemoAccountTypesTests: XCTestCase {
     private func switchProfile(to name: String, pin: String? = nil, in app: XCUIApplication) {
         openYou(app)
         let row = element(app, "you.switchProfile")
-        XCTAssertTrue(row.waitForExistence(timeout: 30), "the demo account's Home offers Switch Profile")
+        XCTAssertTrue(IOSTest.reach(row, in: app, upward: true), "the demo account's Home offers Switch Profile")
         row.tap()
         let profile = element(app, "profiles.\(name)")
         XCTAssertTrue(profile.waitForExistence(timeout: 20), "the Home lists \(name)")

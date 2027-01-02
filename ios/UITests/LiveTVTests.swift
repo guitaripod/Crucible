@@ -118,7 +118,7 @@ final class LiveTVTests: XCTestCase {
         actions.tap()
         app.buttons["Channel Playlists"].tap()
         let add = IOSTest.element(app, "livetv.addPlaylist")
-        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        XCTAssertTrue(IOSTest.reach(add, in: app), "no way to add a playlist")
         add.tap()
         let field = app.alerts.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10))

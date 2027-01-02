@@ -85,7 +85,8 @@ final class SportsResearchTests: XCTestCase {
     }
 
     /// The chips choose between every result and the ones that need a look, and each state keeps its own rows.
-    func testTheFilterChoosesBetweenEveryResultAndThoseThatNeedALook() {        let app = open(Self.running, named: "filter")
+    func testTheFilterChoosesBetweenEveryResultAndThoseThatNeedALook() {
+        let app = open(Self.running, named: "filter")
         let list = IOSTest.element(app, "settings.sports")
         let needs = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Needs a look'")).firstMatch
         for _ in 0..<6 where !needs.isHittable {
@@ -103,8 +104,8 @@ final class SportsResearchTests: XCTestCase {
         XCTAssertTrue(all.isHittable, "the all chip never showed")
         all.tap()
         IOSTest.settle(1)
-        XCTAssertTrue(IOSTest.element(app, "settings.sports.item.21417").exists, "the matched file did not come back")
         XCTAssertTrue(IOSTest.element(app, "settings.sports.item.21418").exists, "the file needing a look did not come back")
+        XCTAssertTrue(IOSTest.reach(IOSTest.element(app, "settings.sports.item.21417"), in: app), "the matched file did not come back")
     }
 
     /// The newest match opens the same detail sheet as its row.

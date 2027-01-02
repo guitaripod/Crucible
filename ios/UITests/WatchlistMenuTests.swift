@@ -42,7 +42,7 @@ final class WatchlistMenuTests: XCTestCase {
         let app = enterDemo()
         openLibrary(app)
         let afterglow = poster(app, "Afterglow, 2024")
-        XCTAssertTrue(afterglow.waitForExistence(timeout: 30), "the library grid shows no Afterglow")
+        XCTAssertTrue(IOSTest.reach(afterglow, in: app), "the library grid shows no Afterglow")
         afterglow.press(forDuration: 1.2)
         let add = app.buttons["Add to Watchlist"]
         XCTAssertTrue(add.waitForExistence(timeout: 20), "a poster's menu has no Add to Watchlist")
@@ -78,10 +78,11 @@ final class WatchlistMenuTests: XCTestCase {
         IOSTest.capture("01-home-menu", in: self)
     }
 
-    func testTheDetailPagesMoreMenuNamesTheSameWatchlistChange() {        let app = enterDemo()
+    func testTheDetailPagesMoreMenuNamesTheSameWatchlistChange() {
+        let app = enterDemo()
         openLibrary(app)
         let afterglow = poster(app, "Afterglow, 2024")
-        XCTAssertTrue(afterglow.waitForExistence(timeout: 30), "the library grid shows no Afterglow")
+        XCTAssertTrue(IOSTest.reach(afterglow, in: app), "the library grid shows no Afterglow")
         afterglow.tap()
         let more = app.buttons["More"]
         XCTAssertTrue(more.waitForExistence(timeout: 30), "the detail has no More button")
