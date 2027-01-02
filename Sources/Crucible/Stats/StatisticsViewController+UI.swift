@@ -133,7 +133,7 @@ extension StatisticsViewController {
             let card = StatsPathCardView()
             card.configure(
                 title: String(localized: "Follow your story"),
-                subtitle: String(localized: "\(journey.steps.count) stops through \(page.periodText)"),
+                subtitle: String(localized: "\(journey.steps.count) stops · \(page.periodText)"),
                 stops: journey.steps.count
             )
             card.onTap = { [weak self] in self?.openPath() }
@@ -446,20 +446,25 @@ extension StatisticsViewController {
         symbol.setContentHuggingPriority(.required, for: .horizontal)
 
         let label = UILabel()
-        label.text = page.periodText.uppercased()
         label.font = Theme.Font.caption2Regular
         label.adjustsFontForContentSizeCategory = true
         label.textColor = Theme.Color.labelTertiary
         label.numberOfLines = 1
+        periodLabel = label
+        refreshPeriodCaption()
 
         let row = UIStackView(arrangedSubviews: [symbol, label, UIView()])
         row.axis = .horizontal
         row.spacing = 5
         row.alignment = .center
-        row.isAccessibilityElement = false
-        row.accessibilityElementsHidden = true
-        row.accessibilityLabel = String(localized: "Showing \(page.periodText)")
         return row
+    }
+
+    /// Puts the loaded page's window in the caption. The chips' row stays in place from one range to the next, so a new page
+    /// does not build it again.
+    func refreshPeriodCaption() {
+        periodLabel?.text = page.periodText.uppercased()
+        periodLabel?.accessibilityLabel = String(localized: "Showing \(page.periodText)")
     }
 
     private func makeDeltaPill(_ momentum: StatsPage.Momentum) -> UIView? {
