@@ -192,11 +192,13 @@ final class WatchTogetherTests: TVTestCase {
         move(.right, to: button, app)
     }
 
+    /// A row of a menu says its picture's name after its own.
     private func move(_ direction: XCUIRemote.Button, to label: String, _ app: XCUIApplication) {
-        for _ in 0..<8 where AppNavigation.focusedElement(app).label != label {
+        for _ in 0..<8 where !AppNavigation.focusedElement(app).label.hasPrefix(label) {
             TVTest.remote.press(direction)
             TVTest.settle(0.4)
         }
-        XCTAssertEqual(AppNavigation.focusedElement(app).label, label, "the transport bar has no \(label)")
+        let reached = AppNavigation.focusedElement(app).label
+        XCTAssertTrue(reached.hasPrefix(label), "nothing is called \(label), only \(reached)")
     }
 }
