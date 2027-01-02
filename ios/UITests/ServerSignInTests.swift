@@ -156,6 +156,26 @@ final class ServerSignInTests: XCTestCase {
         assertHome(app, "32-home-again")
     }
 
+    /// A film downloaded from the server plays once the server takes nothing from this app any more: only the file can be what plays.
+    func testADownloadPlaysAfterTheServerTurnedTheAppAway() async throws {
+        let app = IOSTest.launch(extraEnvironment: ["CRUCIBLE_PRO": "lifetime"])
+        signIn(app)
+        assertHome(app, "05-home-of-jellyfin-alone")
+        PhonePlayer.openFilm(app, "Afterglow")
+        app.buttons["Download"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Downloaded"].waitForExistence(timeout: 240), "the film was never downloaded")
+        IOSTest.capture("40-downloaded", in: self)
+        let other = try await AnotherDevice(signingInTo: address, password: password, controls: UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone")
+        try await other.turnThePlayerOut()
+        PhonePlayer.playFilm(app).tap()
+        IOSTest.settle(4)
+        IOSTest.capture("41-plays-from-the-file", in: self)
+        XCTAssertFalse(app.alerts.firstMatch.exists, "the download does not play")
+        IOSTest.settle(4)
+        IOSTest.capture("42-goes-on", in: self)
+        PhonePlayer.close(app)
+    }
+
     func testAJellyfinServerStandsBesideThePlexServer() {
         let app = IOSTest.launch(extraEnvironment: IOSTest.mock.merging(["CRUCIBLE_PRO": "lifetime", "CRUCIBLE_WALK": "2:serverDetail"]) { _, own in own })
         let add = app.buttons["Add a Server"].firstMatch

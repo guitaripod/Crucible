@@ -121,8 +121,22 @@ enum IOSTest {
 /// Opening a show's page on the mock server, playing from it and leaving the player, on iPhone and iPad.
 @MainActor
 enum PhonePlayer {
-    /// Searches for the show named `show` and opens its page. An upright iPad folds the search field into a button of the bar.
+    /// Searches for the show named `show` and opens its page.
     static func openShow(_ app: XCUIApplication, _ show: String) {
+        open(app, show, until: primary(app))
+    }
+
+    /// Searches for the film named `film` and opens its page, whose button plays it or goes on with it.
+    static func openFilm(_ app: XCUIApplication, _ film: String) {
+        open(app, film, until: playFilm(app))
+    }
+
+    static func playFilm(_ app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label == 'Play' OR label BEGINSWITH 'Resume' OR label BEGINSWITH 'Continue'")).firstMatch
+    }
+
+    /// An upright iPad folds the search field into a button of the bar.
+    private static func open(_ app: XCUIApplication, _ title: String, until opened: XCUIElement) {
         let search = IOSTest.tab(app, "Search")
         XCTAssertTrue(search.waitForExistence(timeout: 90))
         let field = app.searchFields.firstMatch
@@ -134,11 +148,11 @@ enum PhonePlayer {
             _ = field.waitForExistence(timeout: 5)
         }
         field.tap()
-        field.typeText(show)
-        let result = app.cells.containing(NSPredicate(format: "label CONTAINS %@", show)).firstMatch
-        XCTAssertTrue(result.waitForExistence(timeout: 60), "search found no \(show)")
+        field.typeText(title)
+        let result = app.cells.containing(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+        XCTAssertTrue(result.waitForExistence(timeout: 60), "search found no \(title)")
         result.tap()
-        XCTAssertTrue(primary(app).waitForExistence(timeout: 60), "the show's page never opened")
+        XCTAssertTrue(opened.waitForExistence(timeout: 60), "the page of \(title) never opened")
         IOSTest.settle(2)
     }
 
