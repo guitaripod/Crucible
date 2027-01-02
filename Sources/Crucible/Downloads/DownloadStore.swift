@@ -39,7 +39,7 @@ enum DownloadPaths {
     /// Makes the title's folder ready for `file`, emptied of anything that is not of it.
     static func begin(_ file: DownloadedFile, ratingKey: String) throws {
         let folder = assetDir(ratingKey: ratingKey)
-        guard self.file(ratingKey: ratingKey)?.isOf(file.media) != true else { return }
+        guard self.file(ratingKey: ratingKey)?.goesOn(as: file) != true else { return }
         try? FileManager.default.removeItem(at: folder)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         excludeFromBackup(folder)

@@ -106,6 +106,25 @@ import Testing
         #expect(streams.compactMap(\.bcp47Language) == ["en", "fi", "de"])
     }
 
+    /// A library keeps the size it read when it scanned the film, and the film may have been replaced since.
+    @Test func theServersAnswerSaysHowLongTheFileIs() throws {
+        let found = try title(size: 9_000_000_001)
+        let file = try #require(file(found))
+        let book = ServerAddressBook(baseURL: try #require(URL(string: "http://10.0.0.2:32400")), token: "t")
+        let question = try #require(file.lengthRequest(in: book))
+        #expect(question.value(forHTTPHeaderField: "Range") == "bytes=0-0" && question.url?.path == "/library/parts/7/1690000000/file.mkv")
+        let real = try #require(file.measured(status: 206, contentRange: "bytes 0-0/5000000"))
+        #expect(real.bytes == 5_000_000 && real.names == ["film.mkv.0", "film.mkv.1"] && real.name == file.name)
+        #expect(real.request(for: "film.mkv.1", in: book)?.value(forHTTPHeaderField: "Range") == "bytes=4194304-4999999")
+        #expect(real.isOf(found.1), "the library still says what it said")
+        #expect(real.goesOn(as: real) && !file.goesOn(as: real) && !real.goesOn(as: file))
+        let same = try #require(file.measured(status: 206, contentRange: "bytes 0-0/9000000001"))
+        #expect(file.goesOn(as: same) && same.names == file.names)
+        #expect(file.measured(status: 200, contentRange: nil) == nil)
+        #expect(file.measured(status: 206, contentRange: "bytes 0-0/*") == nil)
+        #expect(file.measured(status: 404, contentRange: nil) == nil)
+    }
+
     @Test func aSubtitleTheServerDoesNotGiveStopsNothing() {
         #expect(DownloadedFile.isSpare("subtitle-5.srt") && !DownloadedFile.isSpare("film.mkv.0"))
         #expect(!DownloadedFile.isAnswer(88, status: 404, to: nil) && DownloadedFile.isAnswer(88, status: 200, to: nil))

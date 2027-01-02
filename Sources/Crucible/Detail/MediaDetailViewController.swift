@@ -132,6 +132,8 @@ final class MediaDetailViewController: CardCollectionViewController {
         return TraktCommunityDetailBlock(api: api, ratingKey: ratingKey, host: self)
     }()
     private var coverWatch: CoverWatch?
+    /// How long a server may take before a downloaded title's page opens on what is here. One at home answers well within it.
+    private static let serverGrace: Duration = .milliseconds(500)
     /// The title as the viewer's covers know it.
     var coverSubject: CoverSubject? { discovery.map { CoverSubject($0) } ?? model?.item.coverSubject }
 
@@ -561,6 +563,8 @@ final class MediaDetailViewController: CardCollectionViewController {
         loadTask = Task { [weak self] in
             guard let self else { return }
             let scoresTask = startScores()
+            let standIn = Task { await self.standInForTheServer() }
+            defer { standIn.cancel() }
             do {
                 let loaded = try await MovieDetailLoader.load(
                     api: api,
@@ -590,13 +594,26 @@ final class MediaDetailViewController: CardCollectionViewController {
                 guard !Task.isCancelled else { return }
                 MidgarLog.error("Detail load failed ratingKey=\(ratingKey): \(error.localizedDescription)", category: .networking)
                 if model == nil, let download = DownloadManager.shared.item(for: ratingKey) {
-                    loadedFromServer = false
-                    await display(MovieDetailModel(item: download.asPlexMetadata, showRatingKey: showRatingKey, seasonRatingKey: seasonRatingKey))
+                    await display(download)
                 } else if model == nil {
                     showLoadError(message: error.localizedDescription)
                 }
             }
         }
+    }
+
+    /// Shows what is on this device of a downloaded title whose server takes its time, so a film plays at once on a plane, where the app
+    /// only learns after many seconds that nobody answers. The server's page takes its place if it comes.
+    private func standInForTheServer() async {
+        guard model == nil, let download = DownloadManager.shared.item(for: ratingKey), download.state == .completed else { return }
+        try? await Task.sleep(for: Self.serverGrace)
+        guard !Task.isCancelled, !loadedFromServer, model == nil else { return }
+        await display(download)
+    }
+
+    private func display(_ download: DownloadItem) async {
+        loadedFromServer = false
+        await display(MovieDetailModel(item: download.asPlexMetadata, showRatingKey: showRatingKey, seasonRatingKey: seasonRatingKey))
     }
 
     private func display(_ model: MovieDetailModel) async {

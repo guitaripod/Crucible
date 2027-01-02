@@ -147,10 +147,11 @@ enum PhonePlayer {
     }
 
     static func playFilm(_ app: XCUIApplication) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label == 'Play' OR label BEGINSWITH 'Resume' OR label BEGINSWITH 'Continue'")).firstMatch
+        app.buttons.matching(NSPredicate(format: "label == 'Play' OR label BEGINSWITH 'Play ' OR label BEGINSWITH 'Resume' OR label BEGINSWITH 'Continue'")).firstMatch
     }
 
-    /// An upright iPad folds the search field into a button of the bar.
+    /// An upright iPad folds the search field into a button of the bar. The result is tapped at its picture, as the best one has buttons of
+    /// its own in the middle.
     private static func open(_ app: XCUIApplication, _ title: String, until opened: XCUIElement) {
         let search = IOSTest.tab(app, "Search")
         XCTAssertTrue(search.waitForExistence(timeout: 90))
@@ -166,7 +167,7 @@ enum PhonePlayer {
         field.typeText(title)
         let result = app.cells.containing(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
         XCTAssertTrue(result.waitForExistence(timeout: 60), "search found no \(title)")
-        result.tap()
+        result.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).tap()
         XCTAssertTrue(opened.waitForExistence(timeout: 60), "the page of \(title) never opened")
         IOSTest.settle(2)
     }

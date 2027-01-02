@@ -61,7 +61,7 @@ enum DownloadResolver {
         }
 
         let book = await api.addresses
-        let file = file(among: versions, of: metadata, from: book.kind(of: ratingKey), quality: quality)
+        let file = try await measured(file(among: versions, of: metadata, from: book.kind(of: ratingKey), quality: quality), in: book)
         let durationMs = (file?.media.Part?.first ?? part).duration ?? metadata.duration ?? 0
 
         let markers = SkipSegments.make(markers: metadata.Marker ?? [], chapters: metadata.Chapter ?? [], durationSecs: Double(durationMs) / 1000)
@@ -119,6 +119,20 @@ enum DownloadResolver {
         if let begun = DownloadPaths.file(ratingKey: title.id), versions.contains(where: begun.isOf) { return begun }
         let files = versions.compactMap { DownloadedFile($0, of: title, from: kind, ceiling: quality.maxVideoBitrate, capabilities: .current) }
         return MediaVersions.preferredIndex(files.map(\.media)).map { files[$0] }
+    }
+
+    /// `file` in its true length, or nil where the server does not hand out parts of it, so a converted copy has to do. Only the head of the
+    /// answer is waited for: a server that sends the whole film instead is not listened to.
+    private static func measured(_ file: DownloadedFile?, in book: ServerAddressBook) async throws -> DownloadedFile? {
+        guard let file, let request = file.lengthRequest(in: book) else { return nil }
+        let (bytes, response) = try await HTTPSession.current.bytes(for: request)
+        bytes.task.cancel()
+        guard let answer = response as? HTTPURLResponse else { return nil }
+        let measured = file.measured(status: answer.statusCode, contentRange: answer.value(forHTTPHeaderField: "Content-Range"))
+        if measured?.bytes != file.bytes {
+            log.notice("The server gives \(measured?.bytes ?? 0) bytes of a file of \(file.bytes), status \(answer.statusCode)")
+        }
+        return measured
     }
 
     /// Asks the server to decide on the download's stream before it starts, as the player does. A Plex server that holds a

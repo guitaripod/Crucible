@@ -30,12 +30,12 @@ package struct DownloadedFile: Codable, Sendable {
 
     /// The file's name on this device, which ends as its kind of file does.
     package let name: String
-    package let bytes: Int64
+    package private(set) var bytes: Int64
     package let media: PlexMedia
     package let chapters: [PlexChapter]
     /// Whether the engine opens it (`OriginalFiles`), since the system's player does not play it or would not offer all of its tracks.
     package let isOpenedHere: Bool
-    private let pieceBytes: Int64
+    private var pieceBytes: Int64
 
     /// Nil where `media` has to be converted: it is over `ceiling`, lies in several files, or nothing here plays it as it is.
     package init?(_ media: PlexMedia, of title: PlexMetadata, from kind: ServerKind?, ceiling: Int?, capabilities: PlaybackCapabilities) {
@@ -47,7 +47,11 @@ package struct DownloadedFile: Codable, Sendable {
         chapters = ChapterList.playable(title.Chapter ?? [])
         isOpenedHere = !isPlain || Self.hidesTracks(part) && OriginalFiles.reads(media, capabilities: capabilities)
         name = Self.stem + (media.containerName.flatMap { $0.allSatisfy { $0.isLetter || $0.isNumber } ? $0 : nil } ?? "mkv")
-        pieceBytes = min(max(size / Self.usualPieces, Self.pieceSizes.lowerBound), Self.pieceSizes.upperBound)
+        pieceBytes = Self.pieceBytes(of: size)
+    }
+
+    private static func pieceBytes(of size: Int64) -> Int64 {
+        min(max(size / usualPieces, pieceSizes.lowerBound), pieceSizes.upperBound)
     }
 
     /// Whether the system's player would leave a track of `part` out, which the server's converter otherwise gives: a second sound track or
@@ -57,10 +61,32 @@ package struct DownloadedFile: Codable, Sendable {
         return streams.count { $0.streamType == 2 } > 1 || streams.contains { $0.streamType == 3 && !StreamResolver.isFileTrack($0) }
     }
 
-    /// Whether `version` is still this file, so what is here of it can be gone on with.
-    package func isOf(_ version: PlexMedia) -> Bool {
-        version.Part?.first.map { $0.key == source && $0.size == bytes } ?? false
+    /// Asks the server in `book` for the file's first byte: its answer says how long the file is.
+    package func lengthRequest(in book: ServerAddressBook) -> URLRequest? {
+        source.flatMap { book.file($0) }.map { url in
+            var request = URLRequest(url: url)
+            request.setValue("bytes=0-0", forHTTPHeaderField: "Range")
+            return request
+        }
     }
+
+    /// This file as long as the server says it is in its answer to `lengthRequest(in:)`, as what its library has on a size can be older than
+    /// the file. Nil where the server does not hand out parts of files, which a download is made of.
+    package func measured(status: Int, contentRange: String?) -> DownloadedFile? {
+        guard status == 206, let length = contentRange?.split(separator: "/").last.flatMap({ Int64($0) }), length > 0 else { return nil }
+        var file = self
+        file.bytes = length
+        file.pieceBytes = Self.pieceBytes(of: length)
+        return file
+    }
+
+    /// Whether `version` is still this file, as far as the server's library knows.
+    package func isOf(_ version: PlexMedia) -> Bool {
+        version.Part?.first.map { $0.key == source && $0.size == media.Part?.first?.size } ?? false
+    }
+
+    /// Whether what is here of this file can be gone on with to have `file`.
+    package func goesOn(as file: DownloadedFile) -> Bool { isOf(file.media) && bytes == file.bytes }
 
     private var source: String? { media.Part?.first?.key }
 
