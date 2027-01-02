@@ -240,10 +240,12 @@ extension PlaybackSession {
     }
 
     /// Tells the session whether the surface is showing its Up Next card, which holds back skip
-    /// controls and automatic skips while it is up.
+    /// controls and automatic skips while it is up. A control already on the picture leaves as the card comes, not a tick later.
     package func setUpNextVisible(_ visible: Bool) {
         isUpNextVisible = visible
-        if visible { endUndoWindow() }
+        guard visible else { return }
+        endUndoWindow()
+        evaluateMarkers(at: lastPlayhead + streamOffset)
     }
 
     /// Looks up the next episode on request, such as a next-track button. Answers with `.upNext`.
@@ -468,10 +470,11 @@ extension PlaybackSession {
         emit(.clockRemapped)
     }
 
+    /// Skip Credits waits while the next episode is looked up at the credits: the card that answers would push it off the moment it came.
     func evaluateMarkers(at absolute: Double) {
         guard !request.isOnChannel else { return }
         let rules = titleRules
-        let holdsCredits = isUpNextVisible || (isReadingAlong && hasReachedCredits)
+        let holdsCredits = isUpNextVisible || upNextGate.running == .credits || (isReadingAlong && hasReachedCredits)
         let action = markerTracker.evaluate(absolute: absolute, upNextVisible: holdsCredits, undoVisible: isUndoVisible,
                                             titlesBefore: request.titlesBefore) { kind in
             Self.skipRule(for: kind, in: rules)
