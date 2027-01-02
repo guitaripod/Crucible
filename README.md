@@ -6,26 +6,34 @@
 
 [<img src="https://toolbox.marketingtools.apple.com/api/v2/badges/download-on-the-app-store/black/en-us?size=250x83" alt="Download on the App Store" height="50">](https://apps.apple.com/us/app/crucible-for-plex/id6822066419)
 
-Crucible is a fast, native Plex client for iPhone, iPad, Mac and Apple TV, with a desktop client for
-[Linux](linux/README.md). It finds scenes in your own words, skips filler, recaps and intros, turns your library into
-channels, downloads for offline, and picks up on any screen at the second you left. Searching for a scene takes
-[Crucible Server](#crucible-server), a free companion that uses a model on your own network; most of the rest works with
-your Plex server alone. No server yet? Choose *Try the demo* on the welcome screen.
+Crucible is a fast, native client for Plex, Jellyfin and Emby on iPhone, iPad, Mac and Apple TV, with a desktop client for
+[Linux](linux/README.md). It puts every server you have into one Home, opens MKV, DTS and TrueHD files as they are, finds
+scenes in your own words, skips filler, recaps and intros, turns your library into channels, downloads for offline, and
+picks up on any screen at the second you left. No server yet? Choose *Try the demo* on the welcome screen.
 
 **What it costs**: the download is free, and so is playing from your server, for good. Browsing, search, trailers, Trakt,
 requests and Live TV from your tuner or a playlist are free too. Crucible Pro (once, yearly or monthly; one purchase unlocks
-every device) adds several servers in one Home, channels made from your library, What to Watch, Previously On, every Trakt
-comment and member, unlimited downloads, full Statistics, the Year in Review poster, Top Shelf, Watch Together, Sidebar
-Shortcuts, Seerr request management and Library Research, and everybody gets a week of it from their first play. The source
-is GPL-3.0, and a build from source unlocks every Pro feature except What to Watch and Previously On, which use Crucible's
-hosted model.
+every device) adds Original Files, several servers in one Home, channels made from your library, scene search by
+Crucible's AI, What to Watch, Previously On, every Trakt comment and member, unlimited downloads, full Statistics, the Year
+in Review poster, Top Shelf, starting a group in Watch Together, Sidebar Shortcuts, Seerr request management and Library
+Research, and everybody gets a week of it from their first play. The source is GPL-3.0, and a build from source unlocks every
+Pro feature except those that use Crucible's hosted model: What to Watch, Previously On and its scene search.
 
 ![Screenshots](screenshots.png)
 
 ## What it does
 
-- **Search in your own words**: with Crucible Server paired, "Meredith's hair catches fire at the Christmas party" finds the
-  episode, says why, plays it from the scene and shows more like it, on iPhone, iPad, Mac, Apple TV and Linux.
+- **Plex, Jellyfin and Emby**: one Home, one Continue Watching and one search over all of your servers; a title that is on
+  two of them plays from the better copy. Keep in Step tells each server what you watched on the other, and Move House takes
+  what you watched, where you stopped, your stars and your lists from one to another. The old server is only read.
+- **Original Files**: Matroska, DTS, TrueHD and Blu-ray subtitles open on the iPhone, iPad, Mac or Apple TV itself, with the
+  picture untouched and the server converting nothing. On Linux mpv has always done that.
+- **Search in your own words**: "Meredith's hair catches fire at the Christmas party" finds the episode, says why and shows
+  what else it could be, on iPhone, iPad, Mac, Apple TV and Linux. Crucible's AI works it out when you press for it; with
+  Crucible Server paired a model on your own network does, for free, and the episode plays from the scene.
+- **Watch Together**: everyone plays their own copy on their own device, and a pause is a pause for all. In a group on a
+  Jellyfin server, with Jellyfin's own apps too and on Linux, or in a FaceTime call between Apple devices with titles of
+  any server. Joining is free.
 - **Playback**: Instant Start, scrub previews, direct play or HLS transcoding, Skip Intro, Recap and Credits (each show can
   skip its own way), Up Next at the credits with Rate & Comments beside it, chapters, languages remembered per show, a
   sleep timer, Rewind After a Break, a place kept through sleep and dropped streams, a mini player and Picture in Picture
@@ -61,7 +69,7 @@ hosted model.
 - **Share**: every movie, show, season, episode, collection, playlist and watchlist has a page anyone can open in a
   browser; a share card's link brings your stars and your words along, and a link opened in Crucible lands on your own
   server's copy.
-- **Integrations**: Trakt (scrobbling, ratings, scores, and each title's community: reviews, replies, reactions, What
+- **Integrations**: Jellyfin and Emby servers, Trakt (scrobbling, ratings, scores, and each title's community: reviews, replies, reactions, What
   People Say and members to follow) and Seerr, Overseerr or Jellyseerr requests.
 - **Discover**: a tab of Trakt's charts, personal recommendations and search, in Trakt's own purple: a title's page
   with every score, cast, trailer and community, a Trakt watchlist, and a Seerr request with its seasons, progress and
@@ -80,7 +88,8 @@ hosted model.
 An optional companion for the computer that runs Plex ([server/README.md](server/README.md)). Pair it once and Crucible
 gets:
 
-- **Search in your own words**, from your titles, their synopses and what is said in them.
+- **Search in your own words** by a model of your own, from your titles, their synopses and what is said in them, with the
+  place in the film where the scene begins.
 - **Previously On**, written from the episodes you've seen and never past them, and skips from the files themselves.
 - **Subtitles in your language**, made on demand in about a minute.
 - **Library Research**: real titles, dates, people and posters in Plex for the videos it has no agent for, without touching

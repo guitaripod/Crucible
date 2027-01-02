@@ -1,0 +1,125 @@
+# Marketing 3.0.0
+
+The release that opens Crucible to everybody who runs a media server of their own. The story for the listing: "Plex, Jellyfin and Emby in one Home, your files as they are, and
+playing is free for good". The number and the day are the founder's to name; until then this is the text it starts from.
+
+## What it says, and where it is true
+
+| Claim | Where the build does it |
+| --- | --- |
+| Plex, Jellyfin and Emby in one Home, one Continue Watching, one search; a title on two servers plays from the better copy | `ServerFleet`, `ServerSeat`, `JellyfinTranslator`, `EmbyDialect`; `ServerSignInTests` on iPhone and Apple TV against both |
+| Keep in Step tells each server what was watched on the other | `Features/InStep`; `MoveHouseTests.testWhatWasWatchedHere…` |
+| Move House takes what was watched, places, stars and lists to another server; the old one is only read | `Features/MoveHouse`; `MoveHouseTests` |
+| MKV, DTS, TrueHD and Blu-ray subtitles open on the device with the picture untouched | `OriginalFiles`, `CrucibleEngine`; `docs/ORIGINAL_FILES.md` says on which devices it was seen |
+| Scene search without Crucible Server, on a press, the first answer free | `SceneSearch`, `SceneOffer`; 40 of 47 remembered scenes |
+| Watch Together in a FaceTime call, and in a group on a Jellyfin server | `CallLine`, `SyncPlayLine`; `docs/TOGETHER.md` |
+| Shows, decades and genres as channels in the guide | `LibraryChannels`; `LibraryChannelsTests` |
+| Playing is free with no end, and everybody gets one fresh week of Pro | `ProPolicy`, `ProWeek`; `FreeWeekTests`, `PlayerTests.testPlayingAfterTheProWeekStaysFree` |
+
+## What it does not say
+
+- **Live TV of an Emby server.** Emby gives it only with Emby Premiere, so nobody here has seen it work.
+- **Dolby Atmos.** The engine hands the sound on as the file has it, and no receiver was there to say what arrives.
+- **Watching together on Linux without a Jellyfin server.** FaceTime is Apple's.
+
+## Before it goes out
+
+- One real FaceTime call between two people with two devices: simulators have no calls. The app and its profile need the `com.apple.developer.group-session` entitlement.
+- Original Files on the real Apple TV: picture mode, the corner picture, captions under the system's controls, sound through the receiver.
+- `docs/privacy-policy.txt` goes to midgarcorp.cc/crucible/privacy the same day, and the landing page shows the three servers.
+- The privacy label stays as it is: what scene search sends is what What to Watch sends.
+- Translate what follows into the other 23 languages, for iOS and for tvOS, into `store/metadata/{ios,tvos}/version/3.0.0/`.
+
+## Pictures
+
+Home from two servers leads, with both servers' names on it. Then Original Files (a film with its stream info open), the scene search, Watch Together with two devices, the guide
+with the library's channels, and the rest of 2.22.0's set. The mock has a second server and a Matroska film (`/mock/flags?original=1001`), so nothing of his own library is in them.
+
+## Listing
+
+Name (25 of 30), unchanged because `docs/aso-2026-12.md` judges it 28 days after 2.22.0:
+
+    Crucible: Player for Plex
+
+Subtitle (26 of 30). Both names are read from here, so neither is in the keywords:
+
+    Also for Jellyfin and Emby
+
+Keywords (99 of 100):
+
+    video,mkv,nas,movies,tv shows,series,anime,streaming,skip intro,filler,offline,subtitles,4K,HDR,dts
+
+Promotional text (155 of 170):
+
+    New: Jellyfin and Emby beside Plex in one Home, MKV, DTS and TrueHD played as they are, films watched together over FaceTime, and playing is free for good.
+
+### What's New
+
+Playing from your server is free again, for good. Crucible Pro is now what I add on top, and everybody gets a fresh week of all of it from the first play.
+
+Jellyfin and Emby: add them beside Plex or on their own. One Home, one Continue Watching, one search. Keep in Step tells each server what you watched on the other, and Move House takes what you watched, your stars and your lists to a new one.
+
+Original Files: MKV, DTS, TrueHD and Blu-ray subtitles open on your device as they are. Your server converts nothing.
+
+Watch Together: start a film for everyone, in a FaceTime call or in a group on a Jellyfin server. A pause is a pause for all, and joining is free.
+
+Your library as channels: your shows, decades and genres in the TV guide, always on.
+
+Search for a scene without Crucible Server: type what you remember and press Find the Scene. The first answer is free.
+
+Fixed: downloads that were saved as MP4 would not play, and Picture in Picture could end the film when you left the app.
+
+### Description (3693 of 4,000)
+
+Crucible is a native client for Plex, Jellyfin and Emby on iPhone, iPad, Mac and Apple TV, built to feel like part of the system. Playing from your server is free, for good.
+
+ALL YOUR SERVERS, ONE HOME
+Plex, Jellyfin and Emby side by side: one Home, one Continue Watching, one search. Keep in Step tells each server what you watched on the other, and Move House takes what you watched, your stars and your lists from one to another.
+
+YOUR FILES AS THEY ARE
+MKV, DTS, TrueHD and Blu-ray subtitles open right on your device, with the picture untouched. Your server sends the file and converts nothing.
+
+SEARCH IN YOUR OWN WORDS
+Type the scene you remember. Crucible finds the movie or episode and says why.
+
+WATCH TOGETHER
+Everyone at home on their own device, and a pause is a pause for all: in a FaceTime call, or in a group on your Jellyfin server. Joining is free.
+
+YOUR LIBRARY AS TV
+Your shows, decades and genres as channels in the TV guide, each always on, beside the tuner on your server, Plex's free channels and the playlists you add. Crucible brings no channels of its own.
+
+SKIP WHAT DOESN'T MATTER
+Essentials hides the anime-only episodes of long shows: Dragon Ball Super goes from 131 episodes to 110. Skip Intro, Recap and Credits, and every show can keep its own rules.
+
+EASY ON THE EYES
+Eye Comfort lays a warm, dimmer light over the app and its video. Scores, comments and episode details stay blurred until you want them.
+
+WHAT TO WATCH
+Say what you feel like and get picks from your own library, with a reason for each. Previously On recaps your last episodes before you press play.
+
+TRAKT AND SEERR
+Scrobble what you watch and read, react to and write the reviews on every title. Request what your server doesn't have and watch it arrive.
+
+MADE FOR EACH SCREEN
+A cinematic Home that follows focus on Apple TV. A sidebar, multiple windows and keyboard shortcuts on iPad and Mac. Scrub previews, Picture in Picture and downloads for the road on iPhone and iPad.
+
+KNOW YOUR VIEWING
+Watch History by day, Statistics with streaks and binges, and a Year in Review poster.
+
+FREE, AND CRUCIBLE PRO
+Playing, browsing, skips, search, trailers, Trakt, requests and Live TV are free with no end. Crucible Pro adds Original Files, several servers in one Home, channels from your library, scene search by Crucible's AI, starting a group, What to Watch, Previously On, every comment on Trakt, unlimited downloads, full Statistics and Top Shelf. You get a week of all of it from your first play. Pay once, yearly or monthly for iPhone, iPad, Mac and Apple TV, with Family Sharing.
+
+TRY IT WITHOUT A SERVER
+Choose Try the demo on the welcome screen.
+
+PRIVATE BY DESIGN
+No sign-up, no ads, no tracking. Crucible talks to your servers, and to Trakt, Seerr or Crucible Server only once you connect them. What to Watch, Previously On and scene search send your words and what your library says about its titles to Crucible's AI, only when you ask.
+
+OPEN SOURCE
+Free software under GPL-3.0: https://github.com/guitaripod/Crucible
+
+Crucible needs a Plex, Jellyfin or Emby server of your own. Plex asks for a Plex Pass or Remote Watch Pass to stream away from home. Crucible is an independent app, not made by, endorsed by or affiliated with Plex, Inc., the Jellyfin project, Emby LLC or Trakt; their names are theirs.
+
+Crucible Pro Annual and Monthly: billed each year or month at the price shown in the app. The subscription renews automatically unless you cancel at least 24 hours before the end of the period. Manage it in your Apple Account settings.
+Terms of Use (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+Privacy Policy: https://midgarcorp.cc/crucible/privacy
