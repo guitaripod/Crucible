@@ -24,7 +24,17 @@ final class LibraryChannelsTests: TVTestCase {
             TVTest.settle(0.5)
         }
         XCTAssertTrue(isOnLibraryChannel(app), "the focus reaches a library channel")
+        if !isOnNow(app) {
+            TVTest.remote.press(.left)
+            TVTest.settle(0.8)
+        }
+        XCTAssertTrue(isOnNow(app), "the focus is on what the channel shows now")
         return app
+    }
+
+    /// Down lands on the next airing where the one on now has only minutes left.
+    private func isOnNow(_ app: XCUIApplication) -> Bool {
+        AppNavigation.element(app, "livetv.focused").label.hasPrefix("LIVE")
     }
 
     /// The strip over the guide names the channel of the airing in focus.
