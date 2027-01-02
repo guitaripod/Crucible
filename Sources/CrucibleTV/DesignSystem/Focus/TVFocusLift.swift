@@ -38,8 +38,13 @@ enum TVFocusLift {
     /// The scale that grows a view `width` points wide by `Row.focusGrowth` at each side, never more than `Focus.scale`: a
     /// full-width row lifts as far past its edges as a half-width one instead of reaching beyond the safe area.
     static func rowScale(width: CGFloat) -> CGFloat {
+        scale(width: width, growth: TVMetrics.Row.focusGrowth)
+    }
+
+    /// The scale that grows a view `width` points wide by `growth` at each side, never more than `Focus.scale`.
+    static func scale(width: CGFloat, growth: CGFloat) -> CGFloat {
         guard width > 0 else { return TVMetrics.Focus.scale }
-        return min(TVMetrics.Focus.scale, 1 + 2 * TVMetrics.Row.focusGrowth / width)
+        return min(TVMetrics.Focus.scale, 1 + 2 * growth / width)
     }
 
     static func updateShadowPath(of view: UIView, cornerRadius: CGFloat) {

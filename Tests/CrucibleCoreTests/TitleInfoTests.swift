@@ -47,7 +47,17 @@ struct TitleInfoTests {
 
     @Test func insideThePlayerTheLinesLeaveOutWhatStandsBesideThem() throws {
         let labels = TitleInfo.contentLines(detail: try episode(), durationSecs: 2_700, for: .inThePlayer).map(\.label)
-        #expect(labels == ["Director", "Writers", "Runtime", "Rating"])
+        #expect(labels == ["Director", "Writers"])
+    }
+
+    @Test func theFileSaysHowManyChaptersItHasAndWhenItsCreditsStart() throws {
+        let chapters = try JSONDecoder().decode([PlexChapter].self, from: Data(#"[{"tag":"One","startTimeOffset":0,"endTimeOffset":9000},{"tag":"Two","startTimeOffset":9000,"endTimeOffset":20000}]"#.utf8))
+        func stream(_ chapters: [PlexChapter], _ segments: [SkipMarker]) throws -> ResolvedStream {
+            ResolvedStream(url: try #require(URL(string: "http://server/a.mkv")), isDirectPlay: true, sessionId: "s", subtitles: [], audioTracks: [], markers: [], chapters: chapters, segments: segments)
+        }
+        let marked = TitleInfo.partLines(try stream(chapters, [SkipMarker(kind: .intro, startSecs: 5, endSecs: 60), SkipMarker(kind: .credits, startSecs: 2_480, endSecs: 2_700)]))
+        #expect(marked.map(\.label) == ["Chapters", "Credits"] && marked.map(\.value) == ["2", "41:20"])
+        #expect(TitleInfo.partLines(try stream([], [])).isEmpty)
     }
 
     @Test func aPickedTitleStartsWhereItWasLeftInTheLanguagesPlayingNow() throws {
@@ -67,5 +77,23 @@ struct TitleInfoTests {
         #expect(HomeFormat.endsAt(secondsLeft: -4) == nil)
         #expect(HomeFormat.endsAt(secondsLeft: .nan) == nil)
         #expect(HomeFormat.endsAt(secondsLeft: 60) != nil)
+    }
+
+    @Test func theLibrarySaysWhereTheTitleIsKeptAndHowOftenItWasWatched() throws {
+        let film = try item([
+            "ratingKey": "title-info-film", "type": "movie", "title": "Halcyon", "originalTitle": "Alkyoni", "librarySectionTitle": "Films", "addedAt": 1_700_000_000,
+            "viewCount": 3, "lastViewedAt": 1_710_000_000, "userRating": 9, "Collection": [["tag": "Sea"]], "Media": [["id": 1], ["id": 2]],
+        ])
+        let values = Dictionary(uniqueKeysWithValues: TitleInfo.libraryLines(detail: film, serverName: "Attic", versionIndex: 1).map { ($0.label, $0.value) })
+        #expect(values["Library"] == "Films" && values["Server"] == "Attic" && values["Collections"] == "Sea")
+        #expect(values["Version"] == "2 / 2" && values["Plays"] == "3")
+        #expect(values["Added"] != nil && values["Last Watched"] != nil && values["Your Rating"] != nil)
+        #expect(TitleInfo.contentLines(detail: film, durationSecs: nil).first { $0.label == "Original Title" }?.value == "Alkyoni")
+    }
+
+    @Test func aTitleNeverWatchedSaysNothingAboutWatching() throws {
+        let labels = TitleInfo.libraryLines(detail: try episode(), serverName: nil, versionIndex: 0).map(\.label)
+        #expect(!labels.contains("Plays") && !labels.contains("Last Watched") && !labels.contains("Version") && !labels.contains("Server"))
+        #expect(TitleInfo.libraryLines(detail: nil, serverName: "Attic", versionIndex: 0).isEmpty)
     }
 }

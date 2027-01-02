@@ -28,6 +28,7 @@ final class TVCardContentView: UIView, UIContentView {
     private let eyebrowLabel = UILabel()
     private let titleLabel = UILabel()
     private let subtitleLabel = UILabel()
+    private var noteLabel: CoverableLabel?
     private let progressBar = ProgressBar()
     private let artCaptionLabel = UILabel()
     private let scrim = TVGradientView.bottomScrim()
@@ -86,6 +87,7 @@ final class TVCardContentView: UIView, UIContentView {
         captionStack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(captionStack)
 
+        if style.noteLines > 0 { captionStack.addArrangedSubview(makeNoteLabel()) }
         eyebrowLabel.font = TVFont.eyebrow
         eyebrowLabel.textColor = Theme.Color.accentText
         eyebrowLabel.isHidden = !style.showsEyebrow
@@ -114,6 +116,16 @@ final class TVCardContentView: UIView, UIContentView {
             constraints.append(artwork.leadingAnchor.constraint(equalTo: leadingAnchor))
         }
         NSLayoutConstraint.activate(constraints)
+    }
+
+    private func makeNoteLabel() -> UILabel {
+        let label = CoverableLabel()
+        label.font = TVFont.cardSubtitle
+        label.textColor = Theme.Color.labelSecondary
+        label.numberOfLines = style.noteLines
+        label.textAlignment = style.centersCaption ? .center : .natural
+        noteLabel = label
+        return label
     }
 
     private func buildDecorations() {
@@ -227,6 +239,9 @@ final class TVCardContentView: UIView, UIContentView {
             item.subtitle ?? "", query: item.highlight, font: TVFont.cardSubtitle, color: Theme.Color.labelSecondary
         )
         subtitleLabel.isHidden = (item.subtitle ?? "").isEmpty
+
+        noteLabel?.show(item.note)
+        noteLabel?.isHidden = item.note == nil
 
         let showsProgress = item.hasProgress
         progressBar.isHidden = !showsProgress
