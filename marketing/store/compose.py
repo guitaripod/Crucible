@@ -6,13 +6,13 @@ Usage: marketing/store/compose.py [iphone|ipad ...] [--locale LOCALE] [--only SC
 With --only (a capture name such as 15-what-to-watch), that one screenshot is composed and the others in the folder are
 left as they are; its captions sit where the whole set's do, so it lines up with screenshots composed earlier.
 
-With --locale (an App Store locale such as de-DE), the iPhone set is composed from marketing/shots/out/raw-dark-<language>
-(marketing/shots/run.sh with APP_LANGUAGE) with the captions under captions.json's "l10n", into
-marketing/appstore/l10n/<locale>/iphone.
+With --locale (an App Store locale such as de-DE), a set is composed from marketing/shots/out/raw-dark-<language> or raw-ipad-<language>
+(marketing/shots/three.sh with APP_LANGUAGE) with the captions under captions.json's "l10n", into marketing/appstore/l10n/<locale>/<kind>.
+A locale the app is not translated to takes the English screens under its own captions.
 
 iphone: 1320x2868 captures from marketing/shots/out/raw-dark (marketing/shots/run.sh on an iPhone 17 Pro Max in US English) become
 the 6.9-inch set in marketing/appstore/iphone. ipad: 2752x2064 landscape captures from marketing/shots/out/raw-ipad
-(marketing/store/shoot-ipad.sh) become the 13-inch set in marketing/appstore/ipad. Every device is shown whole, scaled to the room
+(marketing/shots/three.sh with DEVICE_TYPE) become the 13-inch set in marketing/appstore/ipad. Every device is shown whole, scaled to the room
 under the captions. Each entry of captions.json names a
 capture, a headline and a subhead; the capture is set into Apple's bezel by the `frames` CLI, placed on the ember gradient
 with a soft shadow, and the captions are typeset above it. An iPhone entry with a "stack" names landscape captures (2868x1320)
@@ -274,13 +274,15 @@ def paste_stack(canvas, devices, spec, device_top, labels, gap):
 
 
 def localized(captions, locale):
-    """Point the iPhone set at the locale's captures, captions and output folder."""
+    """Point both sets at the locale's captures, captions and output folders. An entry's "caption" names the one whose words it takes."""
     global LOCALE
     LOCALE = locale
-    DEVICES["iphone"]["raw"] = os.path.join(ROOT, f"marketing/shots/out/raw-dark-{LANGUAGE[locale]}")
-    DEVICES["iphone"]["out"] = os.path.join(ROOT, f"marketing/appstore/l10n/{locale}/iphone")
     text = captions["l10n"][locale]
-    return {"iphone": [{**entry, **text[entry["screen"]]} for entry in captions["iphone"]]}
+    for kind, device in DEVICES.items():
+        if locale in LANGUAGE:
+            device["raw"] += f"-{LANGUAGE[locale]}"
+        device["out"] = os.path.join(ROOT, f"marketing/appstore/l10n/{locale}/{kind}")
+    return {kind: [{**entry, **text[entry.get("caption", entry["screen"])]} for entry in captions[kind]] for kind in DEVICES}
 
 
 def main():
@@ -295,7 +297,6 @@ def main():
         at = args.index("--locale")
         captions = localized(captions, args[at + 1])
         del args[at:at + 2]
-        args = args or ["iphone"]
     kinds = args or list(DEVICES)
     for kind in kinds:
         out = DEVICES[kind]["out"]
