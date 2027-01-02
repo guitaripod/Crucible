@@ -4,24 +4,35 @@ import CrucibleDesign
 
 /// Two small glass buttons on the right edge of the player: one opens Crucible's own player menu (subtitles, audio, the sleep
 /// timer, chapters), the other makes a clip of what is on screen, because the system player has no place for either. They show with a tap on the
-/// video, like the system's controls, and fade a few seconds later; with VoiceOver on they stay.
+/// video, like the system's controls, and fade a few seconds later; while the film is paused they stay, as the system's do, and with VoiceOver on
+/// always.
 @MainActor
 final class PlayerMoreButton: NSObject, UIGestureRecognizerDelegate {
     private static let size: CGFloat = 44
-    private static let visibleFor: Duration = .seconds(4)
+    /// As long as the system keeps its own controls up after a tap. Were these to stay longer, the next tap would bring those back and take
+    /// these away.
+    private static let visibleFor: Duration = .seconds(3)
 
     private let column = UIStackView()
     private let button = MenuButton(configuration: .plain())
     private let clipButton = UIButton(configuration: .plain())
     private var hideTask: Task<Void, Never>?
     private var tap: UITapGestureRecognizer?
+    private var tappedControl = false
     private let makeMenu: @MainActor () -> UIMenu
+    private let isPaused: @MainActor () -> Bool
 
-    init(onClip: @escaping @MainActor () -> Void, makeMenu: @escaping @MainActor () -> UIMenu) {
+    init(
+        onClip: @escaping @MainActor () -> Void, isPaused: @escaping @MainActor () -> Bool, makeMenu: @escaping @MainActor () -> UIMenu
+    ) {
         self.makeMenu = makeMenu
+        self.isPaused = isPaused
         super.init()
         clipButton.addAction(UIAction { _ in onClip() }, for: .primaryActionTriggered)
     }
+
+    /// What a panel opened from the menu hangs from.
+    var anchor: UIView { button }
 
     func install(in host: UIView, listeningOn playerView: UIView) {
         button.showsMenuAsPrimaryAction = true
@@ -100,11 +111,25 @@ final class PlayerMoreButton: NSObject, UIGestureRecognizerDelegate {
         true
     }
 
+    nonisolated func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        MainActor.assumeIsolated {
+            tappedControl = sequence(first: touch.view, next: { $0?.superview }).contains { $0 is UIControl }
+            return true
+        }
+    }
+
     @objc private func videoTapped() {
         refreshMenu()
+        guard !tappedControl else { return showAgain() }
         let showing = column.alpha > 0.5
         setVisible(!showing || UIAccessibility.isVoiceOverRunning, animated: true)
         if !showing { scheduleHide() }
+    }
+
+    /// A tap on one of the system's own controls keeps them all up, so these stay with them.
+    private func showAgain() {
+        setVisible(true, animated: true)
+        scheduleHide()
     }
 
     private func keepVisible() {
@@ -116,7 +141,7 @@ final class PlayerMoreButton: NSObject, UIGestureRecognizerDelegate {
         hideTask?.cancel()
         guard !UIAccessibility.isVoiceOverRunning else { return }
         hideTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: Self.visibleFor)
+            repeat { try? await Task.sleep(for: Self.visibleFor) } while !Task.isCancelled && self?.isPaused() == true
             guard !Task.isCancelled else { return }
             self?.setVisible(false, animated: true)
         }

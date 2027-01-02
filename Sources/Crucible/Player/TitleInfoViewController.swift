@@ -3,7 +3,9 @@ import CrucibleDesign
 @preconcurrency import UIKit
 
 /// The player's info panel: what the title is and how its stream reaches the screen, in sections of label and value.
-/// It opens from the player's menu over the playing title, which keeps playing underneath.
+/// It opens from the player's menu over the playing title, which keeps playing underneath: on an iPhone held upright it comes up to
+/// the film's lower edge, so the picture stays in sight, and is pulled up for the rest. On an iPad it hangs from the menu's button at the
+/// edge, no taller than what it says.
 @MainActor
 final class TitleInfoViewController: UIViewController {
     /// A line in its place, because two lines may say the same.
@@ -12,6 +14,14 @@ final class TitleInfoViewController: UIViewController {
         let place: Int
         let line: StreamInfoLine
     }
+
+    /// As high as the film's lower edge. An iPhone held sideways has no room under the film, so there the panel is whole at once.
+    private static let underTheFilm = UISheetPresentationController.Detent.custom(identifier: .init("underTheFilm")) {
+        $0.containerTraitCollection.verticalSizeClass == .compact ? nil : $0.maximumDetentValue * 0.42
+    }
+
+    private static let popoverWidth: CGFloat = 460
+    private static let tallestPopover: CGFloat = 720
 
     private let sections: [TitleInfoSection]
     private lazy var collectionView: UICollectionView = {
@@ -30,12 +40,21 @@ final class TitleInfoViewController: UIViewController {
         return cell
     }
 
-    init(sections: [TitleInfoSection]) {
+    /// The panel for `sections`, hanging from `button` on an iPad.
+    init(sections: [TitleInfoSection], from button: UIView?) {
         self.sections = sections
         super.init(nibName: nil, bundle: nil)
-        modalPresentationStyle = UIDevice.current.userInterfaceIdiom == .pad ? .formSheet : .pageSheet
-        if modalPresentationStyle == .formSheet {
-            preferredContentSize = CGSize(width: 640, height: 720)
+        overrideUserInterfaceStyle = .dark
+        if UIDevice.current.userInterfaceIdiom == .pad, let button {
+            modalPresentationStyle = .popover
+            preferredContentSize = CGSize(width: Self.popoverWidth, height: Self.tallestPopover)
+            popoverPresentationController?.sourceView = button
+            popoverPresentationController?.permittedArrowDirections = .right
+        } else {
+            modalPresentationStyle = .pageSheet
+            sheetPresentationController?.detents = [Self.underTheFilm, .large()]
+            sheetPresentationController?.prefersGrabberVisible = true
+            sheetPresentationController?.largestUndimmedDetentIdentifier = Self.underTheFilm.identifier
         }
     }
 
@@ -91,6 +110,19 @@ final class TitleInfoViewController: UIViewController {
             snapshot.appendItems(section.lines.enumerated().map { Row(section: index, place: $0.offset, line: $0.element) }, toSection: index)
         }
         dataSource.apply(snapshot)
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        fitPopover()
+    }
+
+    /// Takes the height of the lines, once they have been measured.
+    private func fitPopover() {
+        guard modalPresentationStyle == .popover, collectionView.contentSize.height > 0 else { return }
+        let bar = collectionView.frame.minY - view.safeAreaInsets.top
+        let height = min((collectionView.contentSize.height + bar).rounded(.up), Self.tallestPopover)
+        if abs(preferredContentSize.height - height) > 1 { preferredContentSize.height = height }
     }
 
     private static func makeLayout() -> UICollectionViewCompositionalLayout {

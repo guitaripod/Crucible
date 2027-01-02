@@ -37,7 +37,9 @@ extension PlayerCoordinator {
     func installMoreButton(on playerVC: AVPlayerViewController) {
         playerVC.loadViewIfNeeded()
         guard let host = playerVC.contentOverlayView else { return }
-        let button = PlayerMoreButton(onClip: { [weak self] in self?.openClipStudio() }) { [weak self] in self?.playerMenu() ?? UIMenu() }
+        let button = PlayerMoreButton(
+            onClip: { [weak self] in self?.openClipStudio() }, isPaused: { [weak self] in self?.session.player?.timeControlStatus == .paused }
+        ) { [weak self] in self?.playerMenu() ?? UIMenu() }
         button.install(in: host, listeningOn: playerVC.view)
         moreButton = button
     }
@@ -167,6 +169,6 @@ extension PlayerCoordinator {
             detail: titleDetail,
             durationSecs: request.durationSecs
         )
-        alertHost?.present(TitleInfoViewController(sections: sections), animated: true)
+        alertHost?.present(TitleInfoViewController(sections: sections, from: moreButton?.anchor), animated: true)
     }
 }

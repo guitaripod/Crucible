@@ -203,6 +203,16 @@ enum PhonePlayer {
         }
         XCTFail("the player's close button never closed it")
     }
+
+    /// Scrolls the player's open menu towards its top from a heading in it, which unlike a row opens nothing under the finger. On an iPhone
+    /// held sideways the menu opens at its lower end.
+    static func scrollMenuUp(_ app: XCUIApplication) {
+        let heading = app.staticTexts["Eye Comfort"].firstMatch
+        guard heading.exists, heading.isHittable else { return }
+        let start = heading.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.02, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 45)), withVelocity: .fast, thenHoldForDuration: 0)
+        IOSTest.settle(0.5)
+    }
 }
 
 extension MockPlex {

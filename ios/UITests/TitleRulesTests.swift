@@ -88,9 +88,10 @@ final class TitleRulesTests: XCTestCase {
         }
     }
 
-    /// Scrolls the open menu until `row` is on screen: in landscape on an iPhone This Show is taller than the screen, and a menu
-    /// makes its rows as they scroll in.
+    /// Scrolls the open menu until `row` is on screen: on an iPhone held sideways the player's menu is taller than the screen and opens at its
+    /// lower end, and a menu makes its rows as they scroll in.
     private func scrollMenu(toward row: XCUIElement, in app: XCUIApplication) {
+        for _ in 0..<3 where !row.isHittable { PhonePlayer.scrollMenuUp(app) }
         for _ in 0..<4 where !row.isHittable {
             let menus = app.collectionViews.allElementsBoundByIndex.filter { $0.frame.width < app.frame.width / 2 }
             guard let menu = menus.last else { return }
