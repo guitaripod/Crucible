@@ -107,6 +107,12 @@ struct EssentialsTests {
         #expect(EssentialsCopy.seasonDetail(plan, season: Array(episodes[0..<14])) == nil)
     }
 
+    @Test func aTimeSavedIsNeverBrokenOverTwoLines() {
+        let saved = EssentialsCopy.duration(4 * 3600 + 31 * 60)
+        #expect(saved.contains("31"))
+        #expect(!saved.contains(" "))
+    }
+
     @Test func aLibrarySplitIntoSeasonsStillLinesUp() throws {
         let guide = try Self.dragonBallSuper()
         let bounds = [14, 27, 46, 76, 131]
