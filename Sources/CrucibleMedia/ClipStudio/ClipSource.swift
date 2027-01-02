@@ -130,7 +130,8 @@ package final class ClipSource: Sendable {
         guard let head = list.opening, let headURL = URL(string: head, relativeTo: address)?.absoluteURL else { throw ClipSourceError.olderDownload }
         let header = try await bytes(headURL, headers: headers)
         guard let opening = PieceOpening(header) else { throw ClipSourceError.unreadable }
-        let shift = opening.linesUpItself && title.download == nil ? title.playerStart : 0
+        let isUnplaced = opening.linesUpItself && title.download == nil
+        let shift = isUnplaced ? PieceClock.start(ofUnplaced: list.length, playerStart: title.playerStart, clipEnd: min(usable, window.upperBound)) : 0
         let whole = folder.appendingPathComponent("whole.mp4")
         try header.write(to: whole)
         let writer = try FileHandle(forWritingTo: whole)

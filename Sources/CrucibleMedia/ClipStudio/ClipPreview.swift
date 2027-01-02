@@ -253,6 +253,7 @@ package final class ClipPreview {
 
     private func startOver() {
         guard isPlaying, let material else { return }
+        guard material.range.overlaps(range) else { return pause() }
         position = range.lowerBound
         onTime?(position)
         full.seek(to: material.time(at: position), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in

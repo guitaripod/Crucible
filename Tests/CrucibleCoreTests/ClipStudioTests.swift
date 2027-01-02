@@ -225,6 +225,13 @@ import Testing
         #expect(PieceClock.lead(first: 612.4, listed: 600, beginsMidway: false) == 10)
     }
 
+    @Test("Footage that says nothing of its place lies where the player has it, and under the clip once that is elsewhere", arguments: [
+        (1441.0, 1456.5, 1441.0), (1441.0, 1438.5, 1408.5), (0.0, 1001.0, 971.0), (0.0, 12.0, 0.0), (100.0, 20.0, 0.0),
+    ])
+    func unplacedFootageCoversTheClip(playerStart: Double, clipEnd: Double, start: Double) {
+        #expect(PieceClock.start(ofUnplaced: 30, playerStart: playerStart, clipEnd: clipEnd) == start)
+    }
+
     @Test func aClipsStreamIsAskedForByADeviceOfItsOwn() throws {
         let book = ServerAddressBook(baseURL: try #require(URL(string: "http://10.0.0.2:32400")), token: "t")
         let capabilities = PlaybackCapabilities(decodesHEVC: true, decodesAV1: false, showsHDR: false)
