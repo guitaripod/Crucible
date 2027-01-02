@@ -404,11 +404,17 @@ def keep_long_titles(hubs, minutes=70):
         h["size"] = len(h["Metadata"])
 
 
+OWN_FORTNIGHT = ((1, 0.13), (1, 0.17), (1, 2.2), (0, 0.08), (5, 1.2), (5, 1.3), (5, 1.4), (1, 8.1), (5, 9.3), (8, 10.2), (8, 10.3))
+"""What the account itself played: a place among the household's titles and how many days ago."""
+
+
 def household_rows():
     """MOCK_HOUSEHOLD=1: three more people on the server watched over the last fortnight, so Home's Top 10 has a household to
     rank. Eleven titles, half films and half shows, take this week's places in a fixed order, eight of them also played the
     week before in another order, so the board shows titles that are new, that rose, that fell and that held their place.
-    The rows are the same for a given clock, so a relaunch draws the same board."""
+    The account's own fortnight is written here too, in place of its everyday history, which depends on the day of the week.
+    The rows count back from the last full ten minutes, so the board is the same on every day and for a mock that ran for long."""
+    now = int(time.time()) // 600 * 600
     movies = [m for m in LIB.movies][:6]
     shows = [s for s in LIB.shows if any(se["_episodes"] for se in s["_seasons"])][:6]
     titles = [t for pair in zip(movies, shows) for t in pair][:11]
@@ -421,7 +427,7 @@ def household_rows():
             item = episodes[n % len(episodes)]
         else:
             item = title
-        row = LIB._entry(item, LIB.now - int(days_ago * 86400))
+        row = LIB._entry(item, now - int(days_ago * 86400))
         row["accountID"] = account
         row["historyKey"] = f"/status/sessions/history/household-{len(rows) + 1}"
         rows.append(row)
@@ -435,7 +441,9 @@ def household_rows():
         if before is not None:
             for k, account in enumerate([2, 3, 4][: max(1, 3 - before // 3)]):
                 play(title, account, 7.4 + ((before * 0.61 + k * 1.3) % 6.0), before + k)
-    return rows
+    for place, days in OWN_FORTNIGHT:
+        play(titles[place], 1, days, place)
+    return sorted([r for r in LIB.history if r["viewedAt"] < now - 14 * 86400] + rows, key=lambda r: -r["viewedAt"])
 
 
 def env_sections(name):
@@ -1238,7 +1246,7 @@ class Handler(BaseHTTPRequestHandler):
             with LOCK:
                 rows = list(LIB.history)
                 if env("MOCK_HOUSEHOLD") == "1":
-                    rows = sorted(rows + household_rows(), key=lambda r: -r["viewedAt"])
+                    rows = household_rows()
                 if env("MOCK_NO_HISTORY") == "1":
                     rows = []
                 sid = one("librarySectionID")
