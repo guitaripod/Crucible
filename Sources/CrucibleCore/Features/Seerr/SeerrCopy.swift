@@ -121,6 +121,8 @@ package enum SeerrCopy {
     package static let myRequests = String(localized: "Mine", comment: "Requests screen filter: the viewer's own requests")
     package static let everyone = String(localized: "Everyone", comment: "Requests screen filter: every request, for whoever approves them")
     package static let awaiting = String(localized: "Awaiting Approval", comment: "Requests screen filter: requests waiting for approval")
+    /// For a filter as narrow as an iPhone's bar, where the whole of it is cut.
+    package static let awaitingShort = String(localized: "Pending", comment: "Requests screen filter on an iPhone, one short word: requests waiting for approval")
     package static let noRequestsTitle = String(localized: "No Requests Yet", comment: "Empty requests screen title")
     package static let noRequestsText = String(localized: "Titles you request from your watchlist or a show's page appear here.", comment: "Empty requests screen message")
     package static let approve = String(localized: "Approve", comment: "Button that approves a Seerr request")

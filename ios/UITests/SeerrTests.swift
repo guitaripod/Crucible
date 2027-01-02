@@ -158,7 +158,7 @@ final class SeerrTests: XCTestCase {
         let train = request(app, "Night Train to Nowhere")
         XCTAssertTrue(train.waitForExistence(timeout: 30), "Requests does not list the new request")
         IOSTest.capture("05-requests-mine", in: self)
-        app.segmentedControls.buttons["Awaiting Approval"].tap()
+        app.segmentedControls.buttons["Pending"].tap()
         let sams = request(app, "Lowland Choir")
         XCTAssertTrue(sams.waitForExistence(timeout: 30), "the owner does not see Sam's request waiting")
         XCTAssertTrue(sams.label.contains("Sam"), "Sam's request does not say who asked")

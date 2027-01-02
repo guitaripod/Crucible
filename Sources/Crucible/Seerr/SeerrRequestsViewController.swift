@@ -14,7 +14,7 @@ final class SeerrRequestsViewController: UICollectionViewController {
             switch self {
             case .mine: return SeerrCopy.myRequests
             case .everyone: return SeerrCopy.everyone
-            case .awaiting: return SeerrCopy.awaiting
+            case .awaiting: return SeerrCopy.awaitingShort
             }
         }
     }
