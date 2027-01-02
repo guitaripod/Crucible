@@ -45,6 +45,7 @@ final class TVSportsStage: TVReadOnlyPanel {
     private let artRow = UIStackView()
     private let bodyLabel = UILabel()
     private let linesStack = UIStackView()
+    private let linesRoom = UIView()
     private let stack = UIStackView()
     private var content = TVSportsStageContent()
     private var key: String?
@@ -64,16 +65,14 @@ final class TVSportsStage: TVReadOnlyPanel {
         bodyLabel.numberOfLines = 6
         linesStack.axis = .vertical
         linesStack.spacing = Theme.Space.s
-        linesStack.clipsToBounds = true
-        linesStack.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
-        titleView.setContentCompressionResistancePriority(.required, for: .vertical)
+        makeRoomForLines()
         poster.translatesAutoresizingMaskIntoConstraints = false
         artRow.addArrangedSubview(poster)
         artRow.addArrangedSubview(change)
         artRow.axis = .horizontal
         artRow.alignment = .center
         artRow.spacing = Theme.Space.l
-        [titleView, eyebrowLabel, headingLabel, artRow, bodyLabel, linesStack].forEach(stack.addArrangedSubview)
+        [titleView, eyebrowLabel, headingLabel, artRow, bodyLabel, linesRoom].forEach(stack.addArrangedSubview)
         stack.axis = .vertical
         stack.alignment = .fill
         stack.spacing = Theme.Space.m
@@ -95,6 +94,22 @@ final class TVSportsStage: TVReadOnlyPanel {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
+    /// Where the column runs out of height it takes it from the lines, which keep their own height and run past the foot of
+    /// their room, and never from the title and the texts above them.
+    private func makeRoomForLines() {
+        linesRoom.clipsToBounds = true
+        linesStack.translatesAutoresizingMaskIntoConstraints = false
+        linesRoom.addSubview(linesStack)
+        let foot = linesStack.bottomAnchor.constraint(equalTo: linesRoom.bottomAnchor)
+        foot.priority = .defaultLow - 1
+        NSLayoutConstraint.activate([
+            linesStack.topAnchor.constraint(equalTo: linesRoom.topAnchor),
+            linesStack.leadingAnchor.constraint(equalTo: linesRoom.leadingAnchor),
+            linesStack.trailingAnchor.constraint(equalTo: linesRoom.trailingAnchor),
+            foot,
+        ])
+    }
+
     /// Lines that the column cannot fit whole are left out rather than cut through the middle.
     override func layoutSubviews() {
         super.layoutSubviews()
@@ -103,7 +118,7 @@ final class TVSportsStage: TVReadOnlyPanel {
     }
 
     private func fitLines() {
-        let room = linesStack.bounds.height + 1
+        let room = linesRoom.bounds.height + 1
         for line in linesStack.arrangedSubviews {
             line.alpha = line.frame.maxY <= room ? 1 : 0
         }
@@ -144,7 +159,7 @@ final class TVSportsStage: TVReadOnlyPanel {
         Self.setShown(bodyLabel, !(content.body?.isEmpty ?? true))
         linesStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         content.lines.map(Self.lineView).forEach(linesStack.addArrangedSubview)
-        Self.setShown(linesStack, !content.lines.isEmpty)
+        Self.setShown(linesRoom, !content.lines.isEmpty)
         stack.setNeedsLayout()
         stack.layoutIfNeeded()
         fitLines()
