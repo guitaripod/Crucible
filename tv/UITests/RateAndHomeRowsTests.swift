@@ -10,12 +10,8 @@ final class RateAndHomeRowsTests: TVTestCase {
         AppNavigation.element(app, identifier)
     }
 
-    /// Picks the item `steps` below the first one of the open context menu, whose items keep the order the app builds them in.
-    private func pickMenuItem(_ app: XCUIApplication, steps: Int) {
-        for _ in 0..<steps {
-            TVTest.remote.press(.down)
-            TVTest.settle(0.5)
-        }
+    private func pickMenuItem(_ app: XCUIApplication, _ title: String) {
+        XCTAssertTrue(AppNavigation.focusMenuItem(app, title), "the menu's focus never reached \(title)")
         TVTest.remote.press(.select)
     }
 
@@ -80,7 +76,7 @@ final class RateAndHomeRowsTests: TVTestCase {
         TVTest.settle(1.0)
         XCTAssertTrue(app.descendants(matching: .any)["Not Now"].waitForExistence(timeout: 5), "the long-press menu offers Not Now")
         TVTest.capture("01-not-now-menu", in: self)
-        pickMenuItem(app, steps: 2)
+        pickMenuItem(app, "Not Now")
         XCTAssertTrue(vanishes(show), "Not Now left the show on the shelf")
     }
 
@@ -93,7 +89,7 @@ final class RateAndHomeRowsTests: TVTestCase {
         TVTest.settle(1.0)
         XCTAssertTrue(app.descendants(matching: .any)["Remove from Up Next"].waitForExistence(timeout: 5), "the long-press menu offers Remove from Up Next")
         TVTest.capture("01-remove-from-up-next-menu", in: self)
-        pickMenuItem(app, steps: 5)
+        pickMenuItem(app, "Remove from Up Next")
         XCTAssertTrue(vanishes(element(app, identifier)), "the removed episode stayed in Up Next")
         TVTest.capture("02-removed-from-up-next", in: self)
     }
@@ -108,7 +104,7 @@ final class RateAndHomeRowsTests: TVTestCase {
         TVTest.settle(1.0)
         XCTAssertTrue(app.descendants(matching: .any)["Remove from Continue Watching"].waitForExistence(timeout: 5), "the long-press menu offers Remove from Continue Watching")
         TVTest.capture("01-remove-menu", in: self)
-        pickMenuItem(app, steps: 5)
+        pickMenuItem(app, "Remove from Continue Watching")
         XCTAssertTrue(vanishes(card), "the removed title stayed in Continue Watching")
         TVTest.capture("02-removed", in: self)
     }
