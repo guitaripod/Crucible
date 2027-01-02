@@ -10,10 +10,12 @@ import MidgarCore
 @MainActor
 final class ClipStudioViewController: UIViewController {
     var onClose: (() -> Void)?
+    /// A clip went where its maker wanted it: into Photos, or to somebody.
+    var onDelivered: (() -> Void)?
 
     let studio: ClipStudio
     private let stills: (any ScrubStillSource)?
-    private let stage: ClipStageView
+    let stage: ClipStageView
     let timeline = ClipTimelineView()
     private let tools: ClipToolsView
     private let header = UIStackView()
@@ -36,13 +38,17 @@ final class ClipStudioViewController: UIViewController {
     private var exporting: Task<Void, Never>?
     private var samples: Task<Void, Never>?
     private var sampledAt: Double?
-    private var panStart = 0.5
+    private var gripStart = ClipPlacement()
+    private var isExpanded = false
+    private var hinted: ClipShape?
+    private var hinting: Task<Void, Never>?
     private var arranged: Arrangement?
 
     private struct Arrangement: Equatable {
         let size: CGSize
         let safe: UIEdgeInsets
         let crease: CGRect?
+        let isExpanded: Bool
     }
 
     init(studio: ClipStudio, film: AVPlayer?, stills: (any ScrubStillSource)?) {
@@ -79,6 +85,8 @@ final class ClipStudioViewController: UIViewController {
         timeline.show(trim: studio.trim)
         timeline.show(position: studio.preview.position)
         stage.show(studio.phase)
+        tools.show(studio.recipe)
+        showFormat()
         refreshSteps()
         refreshSamples()
         studio.open()
@@ -105,7 +113,6 @@ final class ClipStudioViewController: UIViewController {
         hint.adjustsFontSizeToFitWidth = true
         hint.minimumScaleFactor = 0.7
         hint.numberOfLines = 2
-        hint.alpha = 0
         hint.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         for button in [earlierButton, playButton, laterButton] { button.setContentHuggingPriority(.required, for: .horizontal) }
         let center = UIStackView(arrangedSubviews: [hint])
@@ -166,15 +173,21 @@ final class ClipStudioViewController: UIViewController {
         }
         stage.onTogglePlayback = { [weak self] in self?.togglePlayback() }
         stage.onRetry = { [weak self] in self?.studio.retry() }
-        stage.canPan = { [weak self] in self?.studio.canPan ?? false }
-        stage.onPanBegan = { [weak self] in
+        stage.canGrip = { [weak self] in self.map { $0.studio.aspect != nil && $0.exporting == nil } ?? false }
+        stage.onGripBegan = { [weak self] in
             guard let self else { return }
-            panStart = studio.recipe.pan
+            gripStart = studio.recipe.placement
         }
-        stage.onPan = { [weak self] points, width in
-            guard let self else { return }
-            studio.pan(from: panStart, by: points, across: width)
+        stage.onGrip = { [weak self] anchor, scale, moved in
+            guard let self, studio.grip(from: gripStart, at: anchor, scale: scale, moved: moved) else { return }
+            Haptics.selection()
         }
+        stage.onGripEnded = { [weak self] in self?.studio.letGo() }
+        stage.wholeButton.addAction(UIAction { [weak self] _ in
+            Haptics.selection()
+            self?.studio.toggleWhole()
+        }, for: .primaryActionTriggered)
+        stage.expandButton.addAction(UIAction { [weak self] _ in self?.setExpanded(self?.isExpanded == false) }, for: .primaryActionTriggered)
         timeline.standIn = { [weak self] seconds in self?.stills?.still(at: seconds)?.image }
         stills?.onChange = { [weak self] in
             guard let self, studio.thumbs.isEmpty || studio.phase == .loading else { return }
@@ -192,6 +205,7 @@ final class ClipStudioViewController: UIViewController {
             refreshSamples()
         }
         tools.onEdit = { [weak self] edit in self?.studio.change(edit) }
+        tools.onShape = { [weak self] shape in self?.studio.choose(shape) }
         closeButton.addAction(UIAction { [weak self] _ in self?.askToClose() }, for: .primaryActionTriggered)
         playButton.addAction(UIAction { [weak self] _ in self?.togglePlayback() }, for: .primaryActionTriggered)
         earlierButton.addAction(UIAction { [weak self] _ in self?.step(.earlier) }, for: .primaryActionTriggered)
@@ -224,9 +238,10 @@ final class ClipStudioViewController: UIViewController {
     }
 
     private func arrange() {
-        let next = Arrangement(size: view.bounds.size, safe: view.safeAreaInsets, crease: FoldRegion.division(in: view))
+        let next = Arrangement(size: view.bounds.size, safe: view.safeAreaInsets, crease: FoldRegion.division(in: view), isExpanded: isExpanded)
         guard next != arranged, next.size.width > 0 else { return }
         arranged = next
+        guard !isExpanded else { return fillWindow(with: stage) }
         let laptop = next.crease.flatMap { FoldRegion.isHorizontal($0) && $0.minY > next.size.height * 0.25 && $0.maxY < next.size.height * 0.75 ? $0 : nil }
         let isWide = next.size.width > next.size.height && laptop == nil
         let margin = Theme.Space.m
@@ -254,6 +269,15 @@ final class ClipStudioViewController: UIViewController {
         setNeedsStatusBarAppearanceUpdate()
     }
 
+    private func fillWindow(with stage: UIView) {
+        margins.forEach { $0.constant = 0 }
+        fill(left, with: [stage])
+        fill(right, with: [])
+        sideWidth?.isActive = false
+        stageHeight?.isActive = false
+        root.spacing = 0
+    }
+
     private let flexible: UIView = {
         let view = UIView()
         view.setContentHuggingPriority(.init(1), for: .vertical)
@@ -277,9 +301,13 @@ final class ClipStudioViewController: UIViewController {
             timeline.show(trim: studio.trim)
         case .recipe:
             tools.show(studio.recipe)
-            showHint()
+            showFormat()
         case .thumbs:
             timeline.show(thumbs: studio.thumbs)
+            showFormat()
+            refreshSamples()
+        case .interest:
+            sampledAt = nil
             refreshSamples()
         case .window:
             timeline.show(thumbs: [])
@@ -291,10 +319,43 @@ final class ClipStudioViewController: UIViewController {
         }
     }
 
-    private func showHint() {
-        let wanted: CGFloat = studio.canPan ? 1 : 0
-        guard hint.alpha != wanted else { return }
-        UIView.animate(withDuration: 0.25) { [hint] in hint.alpha = wanted }
+    /// Says what the format is for and how the picture is placed in it, and offers the other way to lay it there.
+    private func showFormat() {
+        let shape = studio.recipe.shape
+        stage.shape = shape
+        stage.show(canShowWhole: studio.canShowWhole, showsWhole: studio.showsWhole)
+        guard hinted != shape else { return }
+        hinted = shape
+        hinting?.cancel()
+        guard let purpose = ClipStudioCopy.purpose(of: shape) else { return say(ClipStudioCopy.moveHint) }
+        say(purpose)
+        hinting = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled else { return }
+            self?.say(ClipStudioCopy.moveHint)
+        }
+    }
+
+    private func say(_ text: String) {
+        guard hint.text != text else { return }
+        UIView.transition(with: hint, duration: 0.25, options: .transitionCrossDissolve) { [hint] in hint.text = text }
+    }
+
+    /// Shows the clip alone on the whole screen, playing, or brings its tools back.
+    private func setExpanded(_ expands: Bool) {
+        guard expands != isExpanded, exporting == nil else { return }
+        Haptics.light()
+        view.endEditing(true)
+        isExpanded = expands
+        stage.show(isExpanded: expands)
+        let change = { [self] in
+            arrange()
+            view.layoutIfNeeded()
+        }
+        if UIAccessibility.isReduceMotionEnabled { change() } else {
+            UIView.animate(withDuration: 0.38, delay: 0, usingSpringWithDamping: 0.9, initialSpringVelocity: 0, options: .beginFromCurrentState, animations: change)
+        }
+        if expands, studio.phase == .ready, !studio.preview.isPlaying { studio.preview.play() }
     }
 
     private func refreshSteps() {
@@ -328,7 +389,12 @@ final class ClipStudioViewController: UIViewController {
                 drawn[look] = studio.sample(of: look, standIn: standIn)
                 await Task.yield()
             }
-            self?.tools.show(samples: drawn)
+            guard !Task.isCancelled, let self else { return }
+            tools.show(samples: drawn)
+            guard let aspect = studio.aspect ?? standIn.map({ Double($0.width) / Double($0.height) }) else { return }
+            var formats: [ClipShape: CGImage] = [:]
+            for shape in ClipShape.offered(for: aspect) { formats[shape] = studio.sample(of: shape, standIn: standIn) }
+            tools.show(formats: formats, of: aspect)
         }
     }
 
@@ -401,6 +467,7 @@ final class ClipStudioViewController: UIViewController {
             switch await PhotoLibrarySaver.save(videoAt: url) {
             case .saved:
                 Haptics.success()
+                onDelivered?()
                 TraktToast.show(ClipStudioCopy.saved, symbol: "checkmark", in: view)
                 UIAccessibility.post(notification: .announcement, argument: ClipStudioCopy.saved)
             case .denied:
@@ -418,7 +485,8 @@ final class ClipStudioViewController: UIViewController {
             guard let self else { return }
             let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
             sheet.popoverPresentationController?.sourceItem = shareButton
-            sheet.completionWithItemsHandler = { activity, completed, _, _ in
+            sheet.completionWithItemsHandler = { [weak self] activity, completed, _, _ in
+                if completed { self?.onDelivered?() }
                 MidgarLog.notice("Clip: share sheet closed completed=\(completed) activity=\(activity?.rawValue ?? "none")", category: .playback)
             }
             present(sheet, animated: true)
@@ -461,6 +529,7 @@ final class ClipStudioViewController: UIViewController {
     /// Closes the editor, asking first when that loses a clip somebody worked on.
     func askToClose() {
         guard presentedViewController == nil else { return }
+        guard !isExpanded else { return setExpanded(false) }
         if let exporting {
             exporting.cancel()
             return
@@ -482,6 +551,7 @@ final class ClipStudioViewController: UIViewController {
     func tearDown() {
         exporting?.cancel()
         samples?.cancel()
+        hinting?.cancel()
         stills?.onChange = nil
         studio.close()
     }

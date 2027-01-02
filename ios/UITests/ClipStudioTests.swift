@@ -31,12 +31,12 @@ final class ClipStudioTests: XCTestCase {
         drag(start, by: -160)
         IOSTest.capture("02-cut", in: self)
 
-        tap(app, "clip.look.golden")
-        tap(app, "clip.tab.shape")
         tap(app, "clip.shape.tall")
         tap(app, "clip.fits")
         IOSTest.settle(1)
         IOSTest.capture("03-upright", in: self)
+        tap(app, "clip.tab.look")
+        tap(app, "clip.look.golden")
         tap(app, "clip.tab.motion")
         tap(app, "clip.zoom")
         tap(app, "clip.tab.text")
@@ -55,6 +55,7 @@ final class ClipStudioTests: XCTestCase {
     /// An editor with work in it asks before it goes, and one without closes at once onto the player.
     func testClosingAsksOnlyWhenSomethingWouldBeLost() {
         let app = openEditor()
+        tap(app, "clip.tab.look")
         tap(app, "clip.look.noir")
         tap(app, "clip.close")
         let discard = app.buttons["Discard"]
@@ -80,13 +81,37 @@ final class ClipStudioTests: XCTestCase {
         tap(app, "clip.play")
         IOSTest.settle(2)
         IOSTest.capture("01-earlier", in: self)
+        XCTAssertTrue(showsAPicture(element(app, "clip.stage")), "the earlier scene stays black")
+    }
+
+    /// Every format is one tap away from the start, the picture is pinched into place under the fingers, and the whole screen shows the
+    /// clip as it will fill a phone.
+    func testAClipIsPlacedInEveryFormat() {
+        let app = openEditor()
+        for shape in ["tall", "phone", "feed", "square", "original", "tall"] {
+            let tile = element(app, "clip.shape.\(shape)")
+            XCTAssertTrue(tile.waitForExistence(timeout: 10), "\(shape) is not offered")
+            if !tile.isHittable { element(app, "clip.shape.square").swipeLeft() }
+            tile.tap()
+            XCTAssertTrue(IOSTest.wait(for: tile, "selected == true", timeout: 5), "\(shape) was not taken")
+        }
+        IOSTest.capture("01-tall", in: self)
+        element(app, "clip.stage").pinch(withScale: 1.8, velocity: 2)
+        IOSTest.settle(0.5)
+        IOSTest.capture("02-closer", in: self)
+        tap(app, "clip.expand")
+        XCTAssertTrue(element(app, "clip.share").waitForNonExistence(timeout: 5), "the whole screen still shows the tools")
+        IOSTest.settle(1)
+        IOSTest.capture("03-whole-screen", in: self)
+        tap(app, "clip.expand")
+        XCTAssertTrue(element(app, "clip.share").waitForExistence(timeout: 5))
     }
 
     func testTheEditorFitsAPhoneOnItsSide() {
         let app = openEditor()
         XCUIDevice.shared.orientation = .landscapeLeft
         IOSTest.settle(2)
-        for name in ["clip.close", "clip.play", "clip.start", "clip.end", "clip.look.original", "clip.save", "clip.share"] {
+        for name in ["clip.close", "clip.play", "clip.start", "clip.end", "clip.shape.original", "clip.save", "clip.share"] {
             let part = element(app, name)
             XCTAssertTrue(part.exists && app.frame.contains(part.frame), "\(name) is not whole on the screen")
         }
@@ -113,6 +138,16 @@ final class ClipStudioTests: XCTestCase {
         XCTAssertTrue(scissors.exists, "the player has no clip button")
         scissors.tap()
         XCTAssertTrue(IOSTest.wait(for: element(app, "clip.share"), "exists == true AND enabled == true", timeout: 60), "the scene never arrived")
+    }
+
+    /// Whether the middle of the stage holds more than black.
+    private func showsAPicture(_ stage: XCUIElement) -> Bool {
+        guard let image = stage.screenshot().image.cgImage,
+              let middle = image.cropping(to: CGRect(x: image.width * 2 / 5, y: image.height * 2 / 5, width: image.width / 5, height: image.height / 5)),
+              let canvas = CGContext(data: nil, width: 8, height: 8, bitsPerComponent: 8, bytesPerRow: 8, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0) else { return false }
+        canvas.draw(middle, in: CGRect(x: 0, y: 0, width: 8, height: 8))
+        guard let pixels = canvas.data?.assumingMemoryBound(to: UInt8.self) else { return false }
+        return (0..<64).contains { pixels[$0] > 24 }
     }
 
     private func element(_ app: XCUIApplication, _ identifier: String) -> XCUIElement { IOSTest.element(app, identifier) }

@@ -44,6 +44,8 @@ package final class ClipStudio {
         case recipe
         case thumbs
         case window
+        /// Where the eye goes in the scene is known, or known better.
+        case interest
     }
 
     package var onChange: ((Change) -> Void)?
@@ -68,6 +70,11 @@ package final class ClipStudio {
     private var made: (order: ClipOrder, url: URL)?
     private let opened = ContinuousClock.now
     private var generation = 0
+    private var interest: ClipInterest?
+    private var aiming: Task<Void, Never>?
+    private var aimedAt: [Double] = []
+    /// Whether where the picture lies is still Crucible's own choice.
+    private var isAimed = true
 
     package init(subject: Subject, pausedAt moment: Double, api: APIClient, sharpness: Double) throws {
         self.subject = subject
@@ -79,6 +86,10 @@ package final class ClipStudio {
         let trim = ClipTrim(pausedAt: moment, in: window)
         self.trim = trim
         preview = ClipPreview(at: min(max(moment, trim.start), trim.end), range: trim.range, words: words, sharpness: sharpness)
+        let format = ClipFormat.last()
+        recipe.shape = format.shape
+        recipe.placement = ClipPlacement(zoom: format.showsWhole ? 0 : 1)
+        preview.draw(recipe, words: words)
         preview.onReady = { [weak self] in self?.sceneIsReady() }
         preview.onFailure = { [weak self] error in self?.sceneIsUnplayable(error) }
     }
@@ -87,6 +98,7 @@ package final class ClipStudio {
 
     package func close() {
         loading?.cancel()
+        aiming?.cancel()
         stopMaking()
         preview.close()
     }
@@ -102,6 +114,7 @@ package final class ClipStudio {
         trim.reach(window)
         hasUnsavedWork = true
         thumbs = []
+        (interest, aimedAt) = (nil, [])
         preview.empty(at: trim.start, range: trim.range)
         onChange?(.window)
         load()
@@ -164,6 +177,7 @@ package final class ClipStudio {
         thumbs = progress.thumbs
         picture = progress.picture
         preview.show(progress.reels, picture: progress.picture)
+        aim()
         onChange?(.thumbs)
     }
 
@@ -238,6 +252,7 @@ package final class ClipStudio {
         preview.settle()
         let (maker, position) = (maker, preview.position)
         Task { await maker?.look(at: position) }
+        aim()
     }
 
     package func change(_ edit: (inout ClipRecipe) -> Void) {
@@ -245,31 +260,138 @@ package final class ClipStudio {
         edit(&next)
         next.words = String(next.words.prefix(ClipRecipe.longestWords))
         guard next != recipe else { return }
-        recipe = next
         hasUnsavedWork = true
+        draw { $0 = next }
+    }
+
+    /// Changes the clip without that counting as somebody's work.
+    private func draw(_ edit: (inout ClipRecipe) -> Void) {
+        var next = recipe
+        edit(&next)
+        guard next != recipe else { return }
+        recipe = next
         preview.draw(recipe, words: words)
         onChange?(.recipe)
     }
 
-    /// Moves what a narrower shape shows of the picture by a drag `points` long over a clip drawn `width` wide.
-    package func pan(from pan: Double, by points: Double, across width: Double) {
-        guard let size = preview.material?.frameSize, size.height > 0 else { return }
-        let aspect = size.width * picture.width / (size.height * picture.height)
-        change { $0.pan = ClipLayout.pan(pan, draggedBy: points, across: width, recipe: $0, aspect: aspect) }
+    // MARK: - The format
+
+    /// Width over height of the title's picture, past its black bars; nil until any of it is here.
+    package var aspect: Double? {
+        if let size = preview.material?.frameSize, size.width > 0, size.height > 0 { return size.width * picture.width / (size.height * picture.height) }
+        return thumbs.first.map { Double($0.image.width) * picture.width / (Double($0.image.height) * picture.height) }
     }
 
-    /// Whether a drag over the picture changes what shows.
-    package var canPan: Bool {
-        guard recipe.fills, let wanted = recipe.shape.aspect, let size = preview.material?.frameSize, size.height > 0 else { return false }
-        return size.width * picture.width / (size.height * picture.height) > wanted * 1.01
+    private func shapeAspect(_ shape: ClipShape) -> Double? { shape.aspect ?? aspect }
+
+    /// Whether all of the picture shows, with room around it.
+    package var showsWhole: Bool {
+        guard let aspect, let shape = shapeAspect(recipe.shape) else { return false }
+        return recipe.placement.showsWhole(in: shape, of: aspect)
     }
+
+    /// Whether the format leaves a choice between filling it and showing all of the picture.
+    package var canShowWhole: Bool {
+        guard let aspect, let shape = recipe.shape.aspect else { return false }
+        return ClipPlacement.whole(in: shape, of: aspect) < 0.97
+    }
+
+    /// Turns the clip to `shape`, its picture filling it with the best of the scene in view, or whole as it was before.
+    package func choose(_ shape: ClipShape) {
+        guard shape != recipe.shape else { return }
+        let whole = showsWhole
+        isAimed = true
+        change {
+            $0.shape = shape
+            $0.placement = self.start(in: shape, showingWhole: whole)
+        }
+        remember()
+        aim()
+    }
+
+    /// Turns between filling the format and showing all of the picture in it.
+    package func toggleWhole() {
+        guard canShowWhole else { return }
+        let whole = !showsWhole
+        isAimed = true
+        change { $0.placement = self.start(in: $0.shape, showingWhole: whole) }
+        remember()
+    }
+
+    /// Lets fingers on the picture move and size it from where it was when they came down (`ClipPlacement.gripped`). Answers whether
+    /// that just brought it to fill the format or to show whole, which a hand should feel.
+    package func grip(from start: ClipPlacement, at anchor: CGPoint, scale: Double, moved: CGSize) -> Bool {
+        guard let aspect, let shape = shapeAspect(recipe.shape) else { return false }
+        let before = recipe.placement.zoom(in: shape, of: aspect)
+        let next = start.gripped(at: anchor, scale: scale, moved: moved, in: shape, of: aspect)
+        isAimed = false
+        preview.isPlacing = true
+        change { $0.placement = next }
+        return next.zoom != before && (next.zoom == 1 || next.zoom == ClipPlacement.whole(in: shape, of: aspect))
+    }
+
+    /// The fingers have left the picture.
+    package func letGo() {
+        preview.isPlacing = false
+        remember()
+    }
+
+    private func start(in shape: ClipShape, showingWhole: Bool) -> ClipPlacement {
+        guard !showingWhole else { return ClipPlacement(zoom: 0) }
+        guard let interest, let aspect, let wanted = shape.aspect else { return ClipPlacement() }
+        return interest.placement(in: wanted, of: aspect)
+    }
+
+    private func remember() { ClipFormat(shape: recipe.shape, showsWhole: showsWhole).remember() }
+
+    /// Looks through the clip for what draws the eye and brings it into view, unless the picture has been placed by hand. It is asked
+    /// again as more of the scene comes and once the clip was moved, and does nothing when it has looked at the same frames before.
+    package func aim() {
+        guard recipe.shape.aspect != nil, isAimed, interest == nil || isSceneIn(trim.range) else { return }
+        let inside = thumbs.filter { trim.range.contains($0.seconds) }
+        let step = max(inside.count / 4, 1)
+        let frames = stride(from: step / 2, to: inside.count, by: step).map { inside[$0] }
+        guard !frames.isEmpty, frames.map(\.seconds) != aimedAt else { return }
+        aimedAt = frames.map(\.seconds)
+        aiming?.cancel()
+        let (images, picture) = (frames.map(\.image), picture)
+        aiming = Task { [weak self] in
+            let found = await ClipGaze.interest(in: images, picture: picture)
+            guard !Task.isCancelled, let self, let found else { return }
+            interest = found
+            onChange?(.interest)
+            MidgarLog.debug("Clip: looked at \(images.count) frames from \(Int(aimedAt.first ?? 0)) to \(Int(aimedAt.last ?? 0)) s, the eye goes to \(String(format: "%.2f", StageFocus.offset(weights: found.columns, shownShare: 0.32)))", category: .playback)
+            guard isAimed, recipe.shape.aspect != nil, !showsWhole else { return }
+            draw { $0.placement = self.start(in: $0.shape, showingWhole: false) }
+        }
+    }
+
+    /// Whether frames of all of `range` have come.
+    private func isSceneIn(_ range: ClosedRange<Double>) -> Bool {
+        guard let first = thumbs.first(where: { range.contains($0.seconds) }), let last = thumbs.last(where: { range.contains($0.seconds) }) else { return false }
+        return first.seconds - range.lowerBound < 2 && range.upperBound - last.seconds < 2
+    }
+
+    // MARK: - Samples
 
     /// The frame nearest to the clip's first, for showing what each look does to it, or `standIn` until there is one.
     package func sample(of look: ClipLook, standIn: CGImage?) -> CGImage? {
-        guard let frame = thumbs.min(by: { abs($0.seconds - trim.start) < abs($1.seconds - trim.start) })?.image ?? standIn else { return nil }
         var recipe = ClipRecipe()
         recipe.look = look
         recipe.shape = .square
+        return sample(recipe, standIn: standIn)
+    }
+
+    /// The same frame as `shape` would show it.
+    package func sample(of shape: ClipShape, standIn: CGImage?) -> CGImage? {
+        var recipe = ClipRecipe()
+        recipe.shape = shape
+        recipe.placement = start(in: shape, showingWhole: false)
+        return sample(recipe, standIn: standIn)
+    }
+
+    private func sample(_ recipe: ClipRecipe, standIn: CGImage?) -> CGImage? {
+        guard let frame = thumbs.min(by: { abs($0.seconds - trim.start) < abs($1.seconds - trim.start) })?.image ?? standIn else { return nil }
         let layout = ClipLayout(recipe: recipe, frameWidth: Double(frame.width), frameHeight: Double(frame.height), picture: picture, shortSide: 168)
         let painter = ClipPainter(layout: layout, recipe: recipe, range: 0...1, overlays: [], begins: 0, pace: 1)
         let drawn = painter.picture(of: CIImage(cgImage: frame), at: 0.4)
