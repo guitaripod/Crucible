@@ -66,6 +66,14 @@ extension Theme {
     /// The widest a column of running text or controls grows on a large screen before it reads as a banner.
     static let readableWidth: CGFloat = 720
 
+    /// The least room a column held to `maxWidth` may leave beside it: less reads as a margin gone wrong, as on an 11-inch iPad held upright.
+    private static let leastRoomBeside: CGFloat = 100
+
+    /// How much of `available` a column takes that should grow no wider than `maxWidth`: all of it where that would leave only a strip.
+    static func columnWidth(of available: CGFloat, maxWidth: CGFloat) -> CGFloat {
+        available < maxWidth + leastRoomBeside ? available : maxWidth
+    }
+
     /// The room the system's side bar takes from a screen, as insets a section can add to its own. Only the bar's own edge
     /// counts: a sidebar column already shrinks the view and shows up in its safe area too, and insetting for it again
     /// would push the content into the middle. The bar's edge is directional and the safe area is physical.
@@ -107,7 +115,7 @@ extension Theme {
         let leading = room.gutter
         var trailing = room.gutter
         if let maxWidth, room != .compact {
-            trailing = max(trailing, width - leading - maxWidth)
+            trailing = width - leading - columnWidth(of: width - leading - trailing, maxWidth: maxWidth)
         }
         return NSDirectionalEdgeInsets(top: 0, leading: leading, bottom: 0, trailing: trailing)
     }

@@ -83,7 +83,7 @@ private final class DetailSkeletonContentView: SkeletonCanvasView, UIContentView
         let size = bounds.size
         heroHeight?.constant = DetailHeroCoordinator.restHeight(for: size, heightRatio: shape.heroRatio)
         let room = Theme.Room(width: size.width, height: size.height)
-        let width = room == .compact ? size.width - Theme.Space.m * 2 : min(size.width - room.gutter * 2, Theme.readableWidth)
+        let width = room == .compact ? size.width - Theme.Space.m * 2 : Theme.columnWidth(of: size.width - room.gutter * 2, maxWidth: Theme.readableWidth)
         columnLeading?.constant = room == .compact ? Theme.Space.m : room.gutter
         columnWidth?.constant = max(0, width)
         super.layoutSubviews()

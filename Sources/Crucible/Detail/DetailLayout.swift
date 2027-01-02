@@ -39,7 +39,7 @@ enum DetailLayout {
         guard room != .compact else { return (0, width) }
         let leading = room.gutter - Theme.Space.m
         let available = width - leading * 2
-        let capped = maxWidth.map { min(available, $0 + Theme.Space.m * 2) } ?? available
+        let capped = maxWidth.map { Theme.columnWidth(of: available - Theme.Space.m * 2, maxWidth: $0) + Theme.Space.m * 2 } ?? available
         return (leading, capped)
     }
 
