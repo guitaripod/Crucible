@@ -31,7 +31,7 @@ package enum DemoTourStep: String, CaseIterable, Sendable {
     package var detail: String {
         switch self {
         case .play: return String(localized: "Resume the highlighted title and try Skip Intro.")
-        case .browse: return String(localized: "Filter by genre and watch state, sort, and jump with the A–Z index.")
+        case .browse: return Self.keepingRangesWhole(String(localized: "Filter by genre and watch state, sort, and jump with the A–Z index."))
         case .sidebar: return String(localized: "Swipe in from the left edge on any tab: every library, your shortcuts and Crucible Server.", comment: "Demo tour step detail for opening the iPhone's sidebar")
         case .search: return String(localized: "Results group by type, with a top result.")
         case .scene: return ProFeature.sceneSearch.summary
@@ -41,6 +41,11 @@ package enum DemoTourStep: String, CaseIterable, Sendable {
         case .poster: return String(localized: "A poster of your year, ready to share.")
         case .download: return String(localized: "Save it to watch offline, with progress on the Lock Screen.")
         }
+    }
+
+    /// The text with word joiners around its en dashes, so a range such as A–Z never breaks across lines.
+    private static func keepingRangesWhole(_ text: String) -> String {
+        text.replacingOccurrences(of: "–", with: "\u{2060}–\u{2060}")
     }
 
     package var symbol: String {
