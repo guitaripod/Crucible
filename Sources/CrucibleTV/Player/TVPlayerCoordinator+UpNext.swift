@@ -131,11 +131,19 @@ extension TVPlayerCoordinator {
         }
     }
 
+    /// Whether the card is over the player already, or on its way there. A skip that crosses the credits and lands on the end of the episode
+    /// has the system offer the card for both, the second time before the first has settled, and it ends the app when the card it presents is
+    /// the one on screen.
+    private func isCardUp(over player: AVPlayerViewController) -> Bool {
+        guard let card = upNextCard else { return false }
+        return card.presentingViewController != nil || player.presentedViewController === card
+    }
+
     func playerViewController(
         _ playerViewController: AVPlayerViewController,
         shouldPresent proposal: AVContentProposal
     ) -> Bool {
-        guard !isFinishing, !isInCorner else { return false }
+        guard !isFinishing, !isInCorner, !isCardUp(over: playerViewController) else { return false }
         if let session, !session.isAtCreditsOrEnd {
             MidgarLog.notice("Up Next proposal refused before the credits ratingKey=\(request.ratingKey) position=\(Int(session.absolutePosition ?? -1)) credits=\(Int(session.creditsStartSecs ?? -1))", category: .playback)
             session.heal(reason: "Up Next proposal before the credits")
