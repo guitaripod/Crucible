@@ -103,7 +103,7 @@ struct PlaybackOfferTests {
         clock.now += ProWeek.length
         let show = try JSONDecoder().decode(PlexMetadata.self, from: Data(#"{"ratingKey":"4711","title":"The Salt Road","type":"show","leafCount":20}"#.utf8))
         let server = "PlaybackOfferTests.\(UUID().uuidString)"
-        guard let maker = LibraryChannelMaker(show, server: server) else { return #expect(Bool(false)) }
+        let maker = try #require(LibraryChannelMaker(show, server: server, isWanted: true))
         var told: [String?] = []
         maker.press(access: access) { told.append($0) }
         #expect(!maker.isMade && told.isEmpty && paywall.requests == [PaywallRequest(feature: .libraryChannels)])

@@ -54,8 +54,11 @@ package struct LibraryChannelMaker: Sendable {
     private let server: String
 
     /// Nil for a title no channel can be made of, and for a viewer who keeps Live TV or the library's channels out of the app.
-    package init?(_ item: PlexMetadata, server: String? = ServerBootstrap.savedMachineIdentifier) {
-        guard let server, LiveTVPreferences.showsDestination, LiveTVPreferences.showsLibraryChannels, let key = item.ratingKey else { return nil }
+    package init?(
+        _ item: PlexMetadata, server: String? = ServerBootstrap.savedMachineIdentifier,
+        isWanted: Bool = LiveTVPreferences.showsDestination && LiveTVPreferences.showsLibraryChannels
+    ) {
+        guard let server, isWanted, let key = item.ratingKey else { return nil }
         switch item.type {
         case "show":
             guard (item.leafCount ?? 0) > 1 else { return nil }
