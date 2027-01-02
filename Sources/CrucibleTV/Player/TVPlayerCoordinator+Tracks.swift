@@ -7,8 +7,8 @@ import UIKit
 
 extension TVPlayerCoordinator {
     /// The transport bar, from what a viewer does to the title to what they set once: Rate & Comments, Mark for a Clip, Subtitles,
-    /// Audio, Picture (quality, Eye Comfort, Picture First) and More (the show's page, This Show or This Movie, the sleep timer). A running sleep
-    /// timer stands in the bar itself. Off and the subtitle travelling with the stream switch at once; another subtitle or audio
+    /// Audio, Picture (quality, Eye Comfort, Picture First) and More (the show's page, Watch Together, This Show or This Movie, the sleep timer).
+    /// A running sleep timer and a group the viewer is in stand in the bar itself. Off and the subtitle travelling with the stream switch at once; another subtitle or audio
     /// track resolves the stream again at the playhead, like choosing it on the detail screen before pressing Play. Image-based
     /// subtitles are listed but disabled. A new quality re-resolves the stream at the playhead so the change is what plays.
     func refreshTrackMenus() {
@@ -18,15 +18,17 @@ extension TVPlayerCoordinator {
         }
         let sleep = sleepMenu(session)
         let isSleepSet = session.sleepTimer != nil
+        let together = TogetherMenu.player(for: request, api: api) { [weak self] in self?.playerVC }
+        let isTogether = Together.shared.status != nil
         playerVC.transportBarCustomMenuItems = [
             afterwordMenuItem(),
-            TogetherMenu.player(for: request, api: api, alerting: { [weak self] in self?.playerVC }),
+            isTogether ? together : nil,
             clipMarkMenuItem(),
             subtitlesMenu(session, stream: stream),
             audioMenu(session, stream: stream),
             pictureMenu(for: stream),
             isSleepSet ? sleep : nil,
-            moreMenu([showPageAction(), titleRulesMenu(session), isSleepSet ? nil : sleep].compactMap { $0 }),
+            moreMenu([showPageAction(), isTogether ? nil : together, titleRulesMenu(session), isSleepSet ? nil : sleep].compactMap { $0 }),
         ].compactMap { $0 }
         refreshPanels()
     }

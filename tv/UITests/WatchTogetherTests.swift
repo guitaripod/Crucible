@@ -155,8 +155,11 @@ final class WatchTogetherTests: TVTestCase {
         TVTest.settle(2)
         TVTest.remote.press(.playPause)
         TVTest.settle(8)
-        reachWatchTogether(app)
-        TVTest.capture("10-transport-bar", in: self)
+        reach("More", app)
+        TVTest.remote.press(.select)
+        TVTest.settle(1.2)
+        move(.down, to: "Watch Together", app)
+        TVTest.capture("10-more", in: self)
         TVTest.remote.press(.select)
         XCTAssertTrue(said("Everyone on this server", app), "nothing says how others join")
         TVTest.capture("11-started", in: self)
@@ -167,7 +170,7 @@ final class WatchTogetherTests: TVTestCase {
         let runs = try await noor.hears(.runs, timeout: 30)
         XCTAssertTrue(runs, "the group never went on with both")
         TVTest.settle(6)
-        reachWatchTogether(app)
+        reach("Watch Together", app)
         TVTest.remote.press(.select)
         TVTest.settle(1.2)
         TVTest.capture("13-with-whom", in: self)
@@ -180,16 +183,20 @@ final class WatchTogetherTests: TVTestCase {
         XCTAssertTrue(went, "leaving here is not leaving the group")
     }
 
-    /// Pauses, which brings up the transport bar, and moves the focus along its buttons to Watch Together.
-    private func reachWatchTogether(_ app: XCUIApplication) {
+    /// Pauses, which brings up the transport bar, and moves the focus to `button` in it.
+    private func reach(_ button: String, _ app: XCUIApplication) {
         TVTest.remote.press(.playPause)
         TVTest.settle(1.5)
         TVTest.remote.press(.up)
         TVTest.settle(0.8)
-        for _ in 0..<8 where AppNavigation.focusedElement(app).label != "Watch Together" {
-            TVTest.remote.press(.right)
+        move(.right, to: button, app)
+    }
+
+    private func move(_ direction: XCUIRemote.Button, to label: String, _ app: XCUIApplication) {
+        for _ in 0..<8 where AppNavigation.focusedElement(app).label != label {
+            TVTest.remote.press(direction)
             TVTest.settle(0.4)
         }
-        XCTAssertEqual(AppNavigation.focusedElement(app).label, "Watch Together", "the transport bar has no Watch Together button")
+        XCTAssertEqual(AppNavigation.focusedElement(app).label, label, "the transport bar has no \(label)")
     }
 }
