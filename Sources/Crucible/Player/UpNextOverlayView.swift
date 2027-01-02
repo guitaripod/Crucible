@@ -436,13 +436,15 @@ final class UpNextOverlayView: UIView {
     }
 
     /// The darker sweep covers the right of the Play Now pill and shrinks to nothing as the
-    /// countdown reaches zero; it glides unless Reduce Motion is on.
+    /// countdown reaches zero; it glides unless Reduce Motion is on. The card takes its places first: a pill that has
+    /// none yet would grow into its own over that second.
     private func updateSweep(animatedTo secondsLeft: Int) {
         let fraction = Self.maxSweepFraction * CGFloat(max(secondsLeft, 0)) / CGFloat(max(countdownSeconds, 1))
         guard !UIAccessibility.isReduceMotionEnabled, window != nil else {
             playButton.sweepFraction = fraction
             return
         }
+        superview?.layoutIfNeeded()
         UIView.animate(withDuration: 1, delay: 0, options: [.curveLinear, .beginFromCurrentState, .allowUserInteraction]) {
             self.playButton.sweepFraction = fraction
             self.playButton.layoutIfNeeded()
