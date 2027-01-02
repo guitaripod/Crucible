@@ -1,0 +1,78 @@
+{
+  "originHash" : "b4af38050208c572327d3d73285bdd28067165cb892f19174f550454ef3eac2a",
+  "pins" : [
+    {
+      "identity" : "aetherengine",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/superuser404notfound/AetherEngine.git",
+      "state" : {
+        "revision" : "ce54e63fe1f8ac9b57044c18e47682ed03d74140",
+        "version" : "8.0.0"
+      }
+    },
+    {
+      "identity" : "ffmpegbuild-spm",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/superuser404notfound/FFmpegBuild-SPM",
+      "state" : {
+        "revision" : "804de5f59c7eb51a49aeb2e1188919974cbc7b05",
+        "version" : "4.5.0"
+      }
+    },
+    {
+      "identity" : "grdb.swift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/groue/GRDB.swift.git",
+      "state" : {
+        "revision" : "b83108d10f42680d78f23fe4d4d80fc88dab3212",
+        "version" : "7.11.1"
+      }
+    },
+    {
+      "identity" : "libdovi",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/superuser404notfound/LibDovi",
+      "state" : {
+        "revision" : "3d77238a9be6d07d1a27c1b6bc8080e10bb3cbf7",
+        "version" : "2.4.0"
+      }
+    },
+    {
+      "identity" : "midgarkit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/guitaripod/MidgarKit.git",
+      "state" : {
+        "revision" : "470ab335c6df8cf948c7d86fb5a10afb2ade33a2",
+        "version" : "4.39.0"
+      }
+    },
+    {
+      "identity" : "smbclient",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/kishikawakatsumi/SMBClient",
+      "state" : {
+        "revision" : "e636c2b2458930770932a36d311ec9d478575b90",
+        "version" : "0.3.1"
+      }
+    },
+    {
+      "identity" : "swift-asn1",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-asn1.git",
+      "state" : {
+        "revision" : "917b472dbe53ba699cbb0495f9a95a084bc6364d",
+        "version" : "1.7.4"
+      }
+    },
+    {
+      "identity" : "swift-crypto",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-crypto.git",
+      "state" : {
+        "revision" : "f8fad2f95ad67b45f6340c0960e2396094d67e07",
+        "version" : "5.1.1"
+      }
+    }
+  ],
+  "version" : 3
+}

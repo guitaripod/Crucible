@@ -12,11 +12,19 @@ device SDK, so the Swift packages are never asked to use a profile) and fills in
 before every xcodegen run (the registry's `[release] spec`), naming the Apple TV platform `tvos`, so a reused ship worktree never
 archives a spec derived from an older ios/project.yml or tv/project.yml.
 
+It also puts scripts/apple.resolved in place as Package.resolved, so the archive links the packages that were tested: AetherEngine
+takes its FFmpeg, Dolby Vision and SMB builds by range. Package.resolved itself is not in git, because Linux resolves a graph without
+AetherEngine and each platform would rewrite the other's file. After a new AetherEngine version, copy the Package.resolved of a
+tested build on a Mac to scripts/apple.resolved.
+
 Usage: store-spec.py ios|tv|tvos --package-name NAME [--output project.yml]
 """
 
 import argparse
+import json
 import posixpath
+import re
+import shutil
 import sys
 
 import yaml
@@ -96,6 +104,18 @@ def derive(source, platform, package_name):
     return spec
 
 
+def pin_packages(pins="scripts/apple.resolved", manifest="Package.swift"):
+    """Puts the tested versions in place, and refuses pins made for another AetherEngine than Package.swift asks for."""
+    with open(pins) as handle:
+        pinned = {pin["identity"]: pin["state"].get("version") for pin in json.load(handle)["pins"]}
+    with open(manifest) as handle:
+        wanted = re.search(r'AetherEngine\.git", exact: "([^"]+)"', handle.read())
+    if wanted and pinned.get("aetherengine") != wanted.group(1):
+        sys.exit(f"store-spec: {pins} pins AetherEngine {pinned.get('aetherengine')} and {manifest} asks for {wanted.group(1)}; "
+                 f"build and test on a Mac, then copy its Package.resolved to {pins}")
+    shutil.copyfile(pins, "Package.resolved")
+
+
 ALIASES = {"tvos": "tv"}
 
 
@@ -109,6 +129,7 @@ def main():
     folder = PLATFORMS[arguments.platform]["folder"]
     with open(posixpath.join(folder, "project.yml")) as handle:
         spec = derive(handle.read(), arguments.platform, arguments.package_name)
+    pin_packages()
     with open(arguments.output, "w") as handle:
         yaml.safe_dump(spec, handle, sort_keys=False)
     print(f"{arguments.output}: {PLATFORMS[arguments.platform]['project']} ({arguments.platform}, package {arguments.package_name})")

@@ -34,9 +34,9 @@ let intelligence: Target = .target(name: "CrucibleIntelligence", dependencies: [
 var products: [Product] = []
 
 var dependencies: [Package.Dependency] = [
-    .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.0.0"),
+    .package(url: "https://github.com/groue/GRDB.swift.git", exact: "7.11.1"),
     .package(url: "https://github.com/guitaripod/MidgarKit.git", exact: "4.39.0"),
-    .package(url: "https://github.com/apple/swift-crypto.git", "3.0.0"..<"6.0.0"),
+    .package(url: "https://github.com/apple/swift-crypto.git", exact: "5.1.1"),
 ]
 
 var targets: [Target] = [
