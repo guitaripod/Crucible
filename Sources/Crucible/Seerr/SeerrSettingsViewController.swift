@@ -7,7 +7,7 @@ import MidgarCore
 /// then shows who they are there, what they may request and their requests.
 final class SeerrSettingsViewController: UICollectionViewController {
     private enum Section: Int {
-        case about, connect, account
+        case about, connect, benefits, account
     }
 
     private enum Row: Hashable {
@@ -106,10 +106,10 @@ final class SeerrSettingsViewController: UICollectionViewController {
             snapshot.appendSections([.about])
             snapshot.appendItems([.message(SeerrCopy.restricted)], toSection: .about)
         case .disconnected:
-            snapshot.appendSections([.about, .connect])
-            let benefits = SeerrCopy.pitch.benefits.indices.map(Row.benefit)
-            snapshot.appendItems([.hero] + benefits + [.privacy], toSection: .about)
+            snapshot.appendSections([.about, .connect, .benefits])
+            snapshot.appendItems([.hero], toSection: .about)
             snapshot.appendItems(connectRows, toSection: .connect)
+            snapshot.appendItems(SeerrCopy.pitch.benefits.indices.map(Row.benefit) + [.privacy], toSection: .benefits)
         case .needsReconnect:
             snapshot.appendSections([.about, .account])
             snapshot.appendItems([.message(SeerrCopy.needsReconnect), isConnecting ? .connecting : .connect], toSection: .about)

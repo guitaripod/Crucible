@@ -3,11 +3,12 @@ import CrucibleDesign
 import MidgarCore
 @preconcurrency import UIKit
 
-/// Settings › Integrations › Trakt: what connecting does and what Trakt receives, then the account and what is sent.
+/// Settings › Integrations › Trakt: the button that connects right under what it is for, on every screen without scrolling, then what it
+/// brings and what Trakt receives; once connected, the account and what is sent.
 /// Nothing reaches Trakt before the viewer connects here.
 final class TraktSettingsViewController: UICollectionViewController {
     private enum Section: Int {
-        case about, account, sending, status
+        case about, benefits, account, sending, status
     }
 
     private enum Row: Hashable {
@@ -82,9 +83,9 @@ final class TraktSettingsViewController: UICollectionViewController {
             snapshot.appendSections([.about])
             snapshot.appendItems([.message(TraktCopy.restricted)], toSection: .about)
         case .disconnected:
-            snapshot.appendSections([.about])
-            let benefits = TraktCopy.pitch.benefits.indices.map(Row.benefit)
-            snapshot.appendItems([.hero] + benefits + [.consent, .connect], toSection: .about)
+            snapshot.appendSections([.about, .benefits])
+            snapshot.appendItems([.hero, .connect], toSection: .about)
+            snapshot.appendItems(TraktCopy.pitch.benefits.indices.map(Row.benefit) + [.consent], toSection: .benefits)
         case .needsReconnect:
             snapshot.appendSections([.about, .sending])
             snapshot.appendItems([.message(TraktCopy.needsReconnect), .connect], toSection: .about)
