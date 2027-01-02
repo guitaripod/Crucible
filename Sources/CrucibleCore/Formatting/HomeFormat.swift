@@ -110,8 +110,13 @@ package enum HomeFormat {
         guard ["movie", "episode"].contains(item.mediaType) else { return nil }
         let start = position ?? item.resumeSecs
         let left = start > 0 ? remainingSeconds(item, position: start) : (item.durationSecs > 0 ? item.durationSecs : nil)
-        guard let left else { return nil }
-        let time = now.addingTimeInterval(left).formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(Formatters.displayLocale))
+        return left.flatMap { endsAt(secondsLeft: $0, now: now) }
+    }
+
+    /// "Ends at 9:41 PM" for something with `secondsLeft` to go at the speed it plays.
+    package static func endsAt(secondsLeft: Double, now: Date = Date()) -> String? {
+        guard secondsLeft.isFinite, secondsLeft > 0 else { return nil }
+        let time = now.addingTimeInterval(secondsLeft).formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(Formatters.displayLocale))
         return String(localized: "Ends at \(time)", comment: "When an item that starts playing now would finish, e.g. Ends at 9:41 PM")
     }
 

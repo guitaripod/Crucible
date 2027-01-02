@@ -126,8 +126,9 @@ package enum StreamInfo {
                 label: String(localized: "Dynamic Range", comment: "Stream Info label for HDR10, Dolby Vision, HLG or SDR"),
                 value: dynamicRange(DynamicRange(videoStream), stream: stream)
             ))
-            if let container = media.container?.uppercased() {
-                lines.append(StreamInfoLine(label: String(localized: "File", comment: "Stream Info label for the file's container"), value: container))
+            let file = [media.container?.uppercased(), media.size > 0 ? Formatters.fileSize(media.size) : nil].compactMap { $0 }
+            if !file.isEmpty {
+                lines.append(StreamInfoLine(label: String(localized: "File", comment: "Stream Info label for the file's container"), value: file.joined(separator: " · ")))
             }
             if let bitrate = media.bitrate, bitrate > 0 {
                 let mbps = String(format: "%.1f", locale: Formatters.interfaceLocale, Double(bitrate) / 1000)

@@ -107,11 +107,15 @@ final class EyeComfortTests: PlayerTestCase {
         TVTest.settle(0.8)
         TVTest.capture("01-off", in: self)
         let before = try blueness()
-        for _ in 0..<8 where AppNavigation.focusedElement(app).label != "Eye Comfort" {
+        for _ in 0..<8 where AppNavigation.focusedElement(app).label != "Picture" {
             TVTest.remote.press(.right)
             TVTest.settle(0.4)
         }
-        XCTAssertEqual(AppNavigation.focusedElement(app).label, "Eye Comfort", "the transport bar has no Eye Comfort button")
+        XCTAssertEqual(AppNavigation.focusedElement(app).label, "Picture", "the transport bar has no Picture menu")
+        TVTest.remote.press(.select)
+        TVTest.settle(1)
+        TVTest.remote.press(.down)
+        TVTest.settle(0.5)
         TVTest.remote.press(.select)
         TVTest.settle(1.5)
         TVTest.capture("02-on", in: self)

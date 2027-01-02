@@ -36,6 +36,7 @@ enum TVPlayerMetadata {
     static func items(display: PlaybackMetadata, detail: PlexMetadata?, artwork: Data?) -> [AVMetadataItem] {
         var items = [
             make(.commonIdentifierTitle, display.title),
+            make(.iTunesMetadataTrackSubTitle, display.showName == nil ? nil : subtitle(display: display, detail: detail)),
             make(.commonIdentifierDescription, description(display: display, detail: detail)),
             make(.iTunesMetadataContentRating, detail?.contentRating),
             make(.quickTimeMetadataGenre, genres(detail)),
@@ -46,13 +47,12 @@ enum TVPlayerMetadata {
         return items
     }
 
-    /// The synopsis, led for an episode by its show and number: a subtitle item would replace the
-    /// title in the info panel, so the show line travels with the description instead. The panel cannot blur a synopsis, so one
-    /// the viewer has blurred is left out.
+    /// The synopsis, led for an episode by its title: the show and number stand over the title in the transport bar as the subtitle,
+    /// which the info panel puts in the title's place. The panel cannot blur a synopsis, so one the viewer has blurred is left out.
     private static func description(display: PlaybackMetadata, detail: PlexMetadata?) -> String? {
         let summary = detail?.plainSynopsis
-        guard display.showName != nil, let line = subtitle(display: display, detail: detail) else { return summary }
-        return [line, summary].compactMap { $0 }.joined(separator: "\n")
+        guard display.showName != nil else { return summary }
+        return [display.title, summary].compactMap { $0 }.joined(separator: "\n")
     }
 
     private static func genres(_ detail: PlexMetadata?) -> String? {

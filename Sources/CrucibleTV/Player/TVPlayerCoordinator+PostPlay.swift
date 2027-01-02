@@ -43,11 +43,7 @@ extension TVPlayerCoordinator {
         let screen = postPlay
         postPlay = nil
         guard item.mediaType == "movie" else {
-            if let presenter = rootPresenter, let openTitle {
-                afterDismiss = { openTitle(.related(item), presenter) }
-            }
-            Task { await finish(animated: true) }
-            return
+            return close(for: .title(.related(item)))
         }
         unattendedEpisodes = 0
         viewerActedThisEpisode = true

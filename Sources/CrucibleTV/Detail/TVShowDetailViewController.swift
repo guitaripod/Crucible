@@ -8,7 +8,7 @@ import UIKit
 /// Cast & Crew and More Like This. The screen refreshes every time it appears.
 @MainActor
 final class TVShowDetailViewController: TVDetailViewController {
-    private let showKey: String
+    let showKey: String
     private let initialSeasonKey: String?
     private var model: ShowDetailModel?
     private lazy var scores: [TraktScore] = TraktScores.shared.cached(ratingKey: showKey)

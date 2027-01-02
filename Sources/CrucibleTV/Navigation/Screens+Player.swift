@@ -16,12 +16,17 @@ extension TVScreens {
     }
 
     /// Plays an item in the system player on top of `presenter` and returns to it, with fresh
-    /// watched state, when the viewer leaves. A show picked at the end of playback opens on top of it.
+    /// watched state, when the viewer leaves. A page asked for in the player opens on top of it.
     static func play(_ env: TVAppEnvironment, request: TVPlaybackRequest, from presenter: UIViewController) {
-        TVPlayerCoordinator.start(api: env.api, request: request.playbackRequest, from: presenter) { route, screen in
-            if !TVNavigation.push(TVScreens.screen(for: route, env: env), from: screen), case .show(let key, _) = route {
-                env.router.open(ratingKey: key, mediaType: "show")
+        TVPlayerCoordinator.start(api: env.api, request: request.playbackRequest, from: presenter) { page, screen in
+            if case .title(.show(let key, _)) = page, (TVNavigation.visibleScreen(under: screen) as? TVShowDetailViewController)?.showKey == key { return }
+            let controller: UIViewController = switch page {
+            case .title(let route): TVScreens.screen(for: route, env: env)
+            case .person(let person, let castmates, let title): TVScreens.person(env, person: person, castmates: castmates, fromTitle: title)
             }
+            if TVNavigation.push(controller, from: screen) || TVNavigation.push(controller, from: TVNavigation.visibleScreen(under: screen)) { return }
+            guard case .title(.show(let key, _)) = page else { return }
+            env.router.open(ratingKey: key, mediaType: "show")
         }
     }
 }

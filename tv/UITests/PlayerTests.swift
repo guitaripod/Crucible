@@ -299,7 +299,7 @@ final class PlayerTests: PlayerTestCase {
         TVTest.settle(3)
         TVTest.remote.press(.select)
         TVTest.remote.press(.up)
-        for _ in 0..<4 { TVTest.remote.press(.left) }
+        for _ in 0..<3 { TVTest.remote.press(.right) }
         TVTest.settle(1)
         TVTest.capture("01-menu-buttons-focused", in: self)
 

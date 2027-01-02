@@ -75,7 +75,7 @@ final class SubtitleTests: TVTestCase {
     }
 
     /// Pauses, which brings up the transport bar, and moves the focus to its Subtitles button: up from the scrubber, then past
-    /// Rate & Comments and Audio, the first of the app's buttons.
+    /// Rate & Comments and Mark for a Clip, the first of the app's buttons.
     private func openSubtitleControls(in app: XCUIApplication) {
         TVTest.remote.press(.playPause)
         TVTest.settle(1.5)

@@ -59,6 +59,7 @@ extension TVPlayerCoordinator {
         upNextCard = card
         playerVC.contentProposalViewController = card
         session.player?.currentItem?.nextContentProposal = makeProposal()
+        refreshPanels()
     }
 
     private func showPreview(_ preview: UIImage, on session: PlaybackSession) {

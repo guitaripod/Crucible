@@ -16,7 +16,8 @@ import UIKit
 /// `clicks=back|forward*<count>@<seconds apart>` clicks a side that many times and logs where the playhead stood once the picture
 /// ran on, where the clicks should have put it, and how long after the last one that was. `subtitle=<stream id>|off` picks a
 /// subtitle, which the server remembers for the title, and `makesubtitles` asks Crucible Server for them as the menu does
-/// (`CRUCIBLE_SUBTITLES` stages the server). `markclip` marks the moment on screen for a clip. `artwork=<rating key>` opens Change Artwork for that title, `artworkplace=<n>` shows
+/// (`CRUCIBLE_SUBTITLES` stages the server). `markclip` marks the moment on screen for a clip.
+/// `showpage` and `person=<n>` go from the player to the show's page and the nth person's, and `episode=<n>` picks the nth episode of the season. `artwork=<rating key>` opens Change Artwork for that title, `artworkplace=<n>` shows
 /// its nth place and `artworkpicture=<n>` opens the nth picture there. A step that cannot run where the walk stands says so in the log.
 @MainActor
 enum TVDebugWalk {
@@ -66,6 +67,8 @@ enum TVDebugWalk {
             guard let player = TVPlayerCoordinator.current else { return false }
             player.markForClip()
             return true
+        case "showpage":
+            return TVPlayerCoordinator.current?.debugOpenShow() ?? false
         case "close":
             Task { await TVPlayerCoordinator.endActive() }
             return true
@@ -99,6 +102,12 @@ enum TVDebugWalk {
             return Int(argument).flatMap { artwork(on: tabBar)?.debugShow(place: $0) } ?? false
         case "artworkpicture":
             return Int(argument).flatMap { artwork(on: tabBar)?.debugOpen($0) } ?? false
+        case "person":
+            guard let player = TVPlayerCoordinator.current, let index = Int(argument) else { return false }
+            player.panels.people.onPick("cast.\(index)")
+            return true
+        case "episode":
+            return Int(argument).flatMap { TVPlayerCoordinator.current?.debugPickEpisode($0) } ?? false
         case "clicks":
             return click(argument)
         case "subtitle":
