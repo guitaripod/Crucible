@@ -44,6 +44,7 @@ final class ShowDetailViewController: CardCollectionViewController {
     var relatedObserver: NSObjectProtocol?
     private lazy var moreItem: UIBarButtonItem = {
         let item = UIBarButtonItem(image: UIImage(systemName: "ellipsis.circle"), menu: moreMenu())
+        item.title = String(localized: "More")
         item.accessibilityLabel = String(localized: "More")
         return item
     }()

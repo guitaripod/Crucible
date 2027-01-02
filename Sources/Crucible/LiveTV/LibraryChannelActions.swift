@@ -52,6 +52,7 @@ enum LibraryChannelActions {
         func dress() {
             guard let maker = LibraryChannelMaker(item) else { return }
             button.image = UIImage(systemName: maker.symbol)
+            button.title = maker.title
             button.accessibilityLabel = maker.title
         }
         button.primaryAction = UIAction { [weak host] _ in

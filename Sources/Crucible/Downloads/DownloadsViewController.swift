@@ -45,8 +45,10 @@ final class DownloadsViewController: UICollectionViewController {
     var closeItem: UIBarButtonItem?
     private lazy var packItem: UIBarButtonItem = {
         let item = UIBarButtonItem(image: UIImage(systemName: "suitcase.rolling"), primaryAction: UIAction { [weak self] _ in self?.openTripPack() })
+        item.title = TripPackCopy.title
         item.accessibilityLabel = TripPackCopy.title
         item.accessibilityIdentifier = "downloads.pack"
+        VerticalBar.rank(item, .keep)
         return item
     }()
     private lazy var packFootItem: UIBarButtonItem = {
@@ -365,6 +367,7 @@ final class DownloadsViewController: UICollectionViewController {
             }
         ])
         let menuButton = UIBarButtonItem(image: UIImage(systemName: "ellipsis"), menu: menu)
+        menuButton.title = String(localized: "More")
         menuButton.accessibilityLabel = String(localized: "More")
         navigationItem.rightBarButtonItems = [multiSelect.barButton, menuButton, sortItem] + (packsInNavigation ? [packItem] : [])
     }

@@ -44,7 +44,9 @@ class LibraryGridViewController: UIViewController {
 
     private lazy var optionsItem: UIBarButtonItem = {
         let item = UIBarButtonItem(image: LibraryGridOptions.optionsImage(filtering: false), menu: nil)
+        item.title = String(localized: "Sort and Filter")
         item.accessibilityLabel = String(localized: "Sort and Filter")
+        VerticalBar.rank(item, .keep)
         return item
     }()
 

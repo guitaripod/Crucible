@@ -330,6 +330,7 @@ final class DetailNavigationChrome {
             playItem = UIBarButtonItem(customView: circle)
         }
         playItem.accessibilityLabel = String(localized: "Play")
+        VerticalBar.rank(playItem, .keep)
 
         navigationItem.largeTitleDisplayMode = .never
         titleHolder.isUserInteractionEnabled = false

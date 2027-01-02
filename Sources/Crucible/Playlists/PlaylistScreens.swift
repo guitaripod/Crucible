@@ -78,7 +78,9 @@ enum PlaylistScreens {
             guard let queue = PlaybackQueue.starting(in: shown()) else { return }
             play(queue, api: api, grid: grid)
         })
+        playItem.title = PlaylistFormat.play
         playItem.accessibilityLabel = PlaylistFormat.play
+        VerticalBar.rank(playItem, .keep)
         playItem.isEnabled = false
         grid.onLoaded = { entries in
             playItem.isEnabled = PlaybackQueue.starting(in: entries) != nil
@@ -119,6 +121,7 @@ enum PlaylistScreens {
                 })],
             ])
         )
+        options.title = String(localized: "Playlist Options")
         options.accessibilityLabel = String(localized: "Playlist Options")
         grid.navigationItem.rightBarButtonItems = [options, playItem]
         return grid

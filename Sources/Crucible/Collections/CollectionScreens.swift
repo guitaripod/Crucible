@@ -46,7 +46,7 @@ enum CollectionScreens {
         MediaGridActions.install(on: grid, api: api)
         if let share = shareAction(collection, api: api, host: grid) {
             let item = UIBarButtonItem(primaryAction: share)
-            item.title = nil
+            item.title = SharingCopy.shareList
             item.accessibilityLabel = SharingCopy.shareList
             grid.navigationItem.rightBarButtonItem = item
         }

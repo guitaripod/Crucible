@@ -48,6 +48,7 @@ final class HomeViewController: CardCollectionViewController {
         item.title = WatchCopy.title
         item.accessibilityLabel = WatchCopy.title
         item.accessibilityIdentifier = "home.whatToWatch"
+        VerticalBar.rank(item, .keep)
         return item
     }()
     lazy var sidebarItem: UIBarButtonItem? = (tabBarController as? TabBarController)?.homeSidebar.barButtonItem(identifier: "home.sidebar")

@@ -32,6 +32,7 @@ enum LibraryGridSizeMenu {
         onChange: @escaping @MainActor @Sendable () -> Void
     ) -> UIBarButtonItem {
         let item = UIBarButtonItem(image: UIImage(systemName: "square.grid.2x2"), menu: menu(width: width, aspect: aspect, onChange: onChange))
+        item.title = String(localized: "Grid Size")
         item.accessibilityLabel = String(localized: "Grid Size")
         return item
     }

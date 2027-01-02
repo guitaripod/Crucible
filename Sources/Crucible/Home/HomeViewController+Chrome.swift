@@ -10,6 +10,7 @@ extension HomeViewController {
 
     func configureNavButtons() {
         surpriseMenuItem.image = UIImage(systemName: "shuffle")
+        surpriseMenuItem.title = String(localized: "Surprise Me")
         surpriseMenuItem.accessibilityLabel = String(localized: "Surprise Me")
         let kinds: [(SurpriseMe.Kind, String)] = [
             (.any, "sparkles"),
@@ -59,6 +60,7 @@ extension HomeViewController {
         let switchServer = UIAction(title: String(localized: "Switch Server"), image: UIImage(systemName: "arrow.left.arrow.right")) { [weak self] _ in
             self?.presentServerSwitcher()
         }
+        serverMenuItem.title = name
         serverMenuItem.menu = UIMenu(children: DemoMode.shared.isActive ? [status] : [status, switchServer])
         serverMenuItem.accessibilityLabel = route.map { String(localized: "Server: \(name), \($0.title.lowercased())") } ?? String(localized: "Server: \(name)")
     }
