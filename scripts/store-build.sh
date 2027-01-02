@@ -17,8 +17,8 @@ Archive Crucible for the App Store inside buildvm's stable-macOS guest and uploa
 BUILD_NUMBER=<n> sets CFBundleVersion (default: the time, yyyyMMddHHmm); MARKETING=<x.y.z> the version (default: InfoAdditions.plist);
 NO_UPLOAD=1 builds and verifies without uploading; the staged checkout is rsynced from the working tree without .git, so buildvm's behind-upstream check is always skipped; CLEAN=1 empties the guest's DerivedData first.
 
-The Mac runs a beta macOS, so a local archive would carry a beta BuildMachineOSBuild and be rejected (ITMS-90111): buildvm archives in
-a Tart guest instead. It stages a checkout and runs xcodegen on a project.yml at its root, so scripts/store-spec.py derives that file
+Only for a Mac on a major macOS beta, whose local archive would carry a beta BuildMachineOSBuild and be rejected (ITMS-90111): buildvm
+archives in a Tart guest instead. On a stable or point-beta Mac `midgar ship crucible` archives locally. It stages a checkout and runs xcodegen on a project.yml at its root, so scripts/store-spec.py derives that file
 from ios/project.yml or tv/project.yml with distribution signing. The App Store profiles live in ~/.config/midgar/signing on the Mac.
 USAGE
 }
