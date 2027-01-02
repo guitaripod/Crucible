@@ -231,7 +231,7 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
         }
         NSLayoutConstraint.activate([
             header.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            header.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            header.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
             header.widthAnchor.constraint(lessThanOrEqualToConstant: Theme.readableWidth + 2 * Theme.Space.l),
             header.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor),
         ])
@@ -248,7 +248,7 @@ final class WhatToWatchViewController: UIViewController, UICollectionViewDelegat
         view.addSubview(collectionView)
         NSLayoutConstraint.activate([
             collectionView.topAnchor.constraint(equalTo: header.bottomAnchor),
-            collectionView.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            collectionView.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
             collectionView.widthAnchor.constraint(lessThanOrEqualToConstant: Theme.readableWidth + 2 * Theme.Space.l),
             collectionView.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
         ])
