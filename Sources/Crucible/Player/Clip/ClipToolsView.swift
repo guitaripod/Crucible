@@ -283,13 +283,6 @@ final class ClipToolsView: UIView, UITextFieldDelegate {
     }
 }
 
-private extension NSLayoutConstraint {
-    func withPriority(_ priority: UILayoutPriority) -> NSLayoutConstraint {
-        self.priority = priority
-        return self
-    }
-}
-
 /// A choice about the clip that lights up while it holds.
 @MainActor
 private final class ClipChoiceButton: UIButton {

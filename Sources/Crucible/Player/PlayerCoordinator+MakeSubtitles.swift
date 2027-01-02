@@ -76,7 +76,8 @@ extension PlayerCoordinator {
         }
         if case .failed(let message) = status, isDocked || isInPiP { return alertSubtitleFailure(message) }
         guard let overlay = playerVC?.contentOverlayView else { return }
-        let card = subtitleMaking.card.flatMap { $0.superview == overlay ? $0 : nil } ?? SubtitleMakingCard.install(in: overlay)
+        let card = subtitleMaking.card.flatMap { $0.superview == overlay ? $0 : nil }
+            ?? SubtitleMakingCard.install(in: overlay, within: PlayerRoom.of(overlay).underButtons)
         subtitleMaking.card = card
         card.show(status)
     }

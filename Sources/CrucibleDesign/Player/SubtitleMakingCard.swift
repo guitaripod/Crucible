@@ -15,8 +15,6 @@ private func points(phone: CGFloat, tv: CGFloat) -> CGFloat {
 package final class SubtitleMakingCard: UIView {
     private static let ringSize = points(phone: 26, tv: 52)
     private static let textWidth = points(phone: 250, tv: 620)
-    /// Under the system player's own buttons on an iPhone or iPad; Apple TV has none up there.
-    private static let topInset = points(phone: 64, tv: 0)
 
     private let glass = Glass.effectView(fallback: .dark)
     private let ring = MakingRing()
@@ -28,15 +26,17 @@ package final class SubtitleMakingCard: UIView {
     private var isOpen = true
     private var readingTask: Task<Void, Never>?
 
-    package static func install(in host: UIView) -> SubtitleMakingCard {
+    /// Puts the card in the top corner of `area`, the host's safe area when none is given: an iPhone's or iPad's system player has buttons of its
+    /// own up there, which the card stands under.
+    package static func install(in host: UIView, within area: UILayoutGuide? = nil) -> SubtitleMakingCard {
         let card = SubtitleMakingCard()
         card.translatesAutoresizingMaskIntoConstraints = false
         host.addSubview(card)
-        let safe = host.safeAreaLayoutGuide
+        let area = area ?? host.safeAreaLayoutGuide
         NSLayoutConstraint.activate([
-            card.topAnchor.constraint(equalTo: safe.topAnchor, constant: topInset),
-            card.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: points(phone: -16, tv: 0)),
-            card.leadingAnchor.constraint(greaterThanOrEqualTo: safe.leadingAnchor, constant: 16),
+            card.topAnchor.constraint(equalTo: area.topAnchor),
+            card.trailingAnchor.constraint(equalTo: area.trailingAnchor),
+            card.leadingAnchor.constraint(greaterThanOrEqualTo: area.leadingAnchor),
         ])
         host.layoutIfNeeded()
         return card

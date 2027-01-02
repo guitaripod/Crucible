@@ -38,17 +38,6 @@ private func fadeIn(_ view: UIView) {
     UIView.animate(withDuration: 0.25) { view.alpha = 1 }
 }
 
-/// Pins a floating control bottom-right above the system transport controls.
-@MainActor
-private func anchorAboveTransport(_ view: UIView, in host: UIView) {
-    view.translatesAutoresizingMaskIntoConstraints = false
-    host.addSubview(view)
-    NSLayoutConstraint.activate([
-        view.trailingAnchor.constraint(equalTo: host.safeAreaLayoutGuide.trailingAnchor, constant: -28),
-        view.bottomAnchor.constraint(equalTo: host.safeAreaLayoutGuide.bottomAnchor, constant: -84),
-    ])
-}
-
 /// A button that says when its menu opens and closes.
 @MainActor
 final class MenuButton: UIButton {
@@ -200,7 +189,7 @@ final class SkipPillView: UIView {
     }
 
     func present(in host: UIView) {
-        anchorAboveTransport(self, in: host)
+        PlayerRoom.of(host).hold(self, at: .skip)
         fadeIn(self)
     }
 
@@ -277,16 +266,18 @@ final class SkipToastView: UIView {
         onUndo()
     }
 
-    func present(in host: UIView, above anchor: UIView? = nil) {
-        if let anchor {
+    /// Stands above the deck when the player shows one, and where Skip Intro stands when it does not.
+    func present(in host: UIView, above deck: UIView?) {
+        let room = PlayerRoom.of(host)
+        if let deck = PlayerRoom.anchor(deck, sharingTreeWith: host) {
             translatesAutoresizingMaskIntoConstraints = false
             host.addSubview(self)
             NSLayoutConstraint.activate([
-                trailingAnchor.constraint(equalTo: host.safeAreaLayoutGuide.trailingAnchor, constant: -16),
-                bottomAnchor.constraint(equalTo: anchor.topAnchor, constant: -12),
+                trailingAnchor.constraint(equalTo: room.edges.trailingAnchor),
+                bottomAnchor.constraint(equalTo: deck.topAnchor, constant: -Theme.Space.s),
             ])
         } else {
-            anchorAboveTransport(self, in: host)
+            room.hold(self, at: .skip)
         }
         fadeIn(self)
         UIAccessibility.post(notification: .announcement, argument: String(localized: "Skipped intro. Undo available."))

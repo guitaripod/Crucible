@@ -234,12 +234,10 @@ final class LiveChannelControls: NSObject, UIGestureRecognizerDelegate {
         stack.distribution = .fillEqually
         stack.translatesAutoresizingMaskIntoConstraints = false
         glass.contentView.addSubview(stack)
-        host.addSubview(glass)
+        PlayerRoom.of(host).hold(glass, at: .channels)
         NSLayoutConstraint.activate([
             glass.widthAnchor.constraint(equalToConstant: 52),
             glass.heightAnchor.constraint(equalToConstant: 156),
-            glass.trailingAnchor.constraint(equalTo: host.safeAreaLayoutGuide.trailingAnchor, constant: -16),
-            glass.centerYAnchor.constraint(equalTo: host.safeAreaLayoutGuide.centerYAnchor),
             stack.topAnchor.constraint(equalTo: glass.contentView.topAnchor),
             stack.bottomAnchor.constraint(equalTo: glass.contentView.bottomAnchor),
             stack.leadingAnchor.constraint(equalTo: glass.contentView.leadingAnchor),
@@ -335,10 +333,11 @@ final class LiveChannelBanner {
         stack.translatesAutoresizingMaskIntoConstraints = false
         glass.contentView.addSubview(stack)
         host.addSubview(glass)
+        let area = PlayerRoom.of(host).underButtons
         NSLayoutConstraint.activate([
-            glass.topAnchor.constraint(equalTo: host.safeAreaLayoutGuide.topAnchor, constant: 56),
-            glass.centerXAnchor.constraint(equalTo: host.centerXAnchor),
-            glass.widthAnchor.constraint(lessThanOrEqualTo: host.widthAnchor, constant: -48),
+            glass.topAnchor.constraint(equalTo: area.topAnchor),
+            glass.centerXAnchor.constraint(equalTo: area.centerXAnchor),
+            glass.widthAnchor.constraint(lessThanOrEqualTo: area.widthAnchor),
             stack.topAnchor.constraint(equalTo: glass.contentView.topAnchor, constant: 10),
             stack.bottomAnchor.constraint(equalTo: glass.contentView.bottomAnchor, constant: -10),
             stack.leadingAnchor.constraint(equalTo: glass.contentView.leadingAnchor, constant: 18),

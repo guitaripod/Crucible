@@ -44,15 +44,9 @@ final class AfterwordPillView: UIView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    /// Leaves the row under it to the skip button, which comes and goes on its own.
+    /// Leaves the skip button its place, which comes and goes on its own.
     func present(in host: UIView) {
-        translatesAutoresizingMaskIntoConstraints = false
-        host.addSubview(self)
-        NSLayoutConstraint.activate([
-            trailingAnchor.constraint(equalTo: host.safeAreaLayoutGuide.trailingAnchor, constant: -28),
-            bottomAnchor.constraint(equalTo: host.safeAreaLayoutGuide.bottomAnchor, constant: -(84 + SkipPillView.height + Theme.Space.s)),
-            leadingAnchor.constraint(greaterThanOrEqualTo: host.safeAreaLayoutGuide.leadingAnchor, constant: Theme.Space.m),
-        ])
+        PlayerRoom.of(host).hold(self, at: .credits)
         guard !UIAccessibility.isReduceMotionEnabled else { return }
         alpha = 0
         UIView.animate(withDuration: 0.25) { self.alpha = 1 }

@@ -49,12 +49,7 @@ final class PlayerMoreButton: NSObject, UIGestureRecognizerDelegate {
         column.spacing = 12
         column.addArrangedSubview(plate(for: clipButton, symbol: ClipStudioCopy.symbol))
         column.addArrangedSubview(plate(for: button, symbol: "ellipsis"))
-        column.translatesAutoresizingMaskIntoConstraints = false
-        host.addSubview(column)
-        NSLayoutConstraint.activate([
-            column.trailingAnchor.constraint(equalTo: host.safeAreaLayoutGuide.trailingAnchor, constant: -16),
-            column.centerYAnchor.constraint(equalTo: host.safeAreaLayoutGuide.centerYAnchor),
-        ])
+        PlayerRoom.of(host).hold(column, at: .column)
         let recognizer = UITapGestureRecognizer(target: nil, action: nil)
         recognizer.cancelsTouchesInView = false
         recognizer.delegate = self

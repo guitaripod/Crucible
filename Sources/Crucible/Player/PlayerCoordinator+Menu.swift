@@ -26,7 +26,7 @@ extension PlayerCoordinator {
         }
         playerVC.loadViewIfNeeded()
         guard let host = playerVC.contentOverlayView else { return }
-        togetherCard = TogetherCard.install(in: host)
+        togetherCard = TogetherCard.install(in: host, within: PlayerRoom.of(host).underButtons)
     }
 
     /// The system player's own speed menu, which a group does without.

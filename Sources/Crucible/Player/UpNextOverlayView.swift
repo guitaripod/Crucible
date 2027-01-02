@@ -171,22 +171,22 @@ final class UpNextOverlayView: UIView {
     func present(in host: UIView, above deck: UIView? = nil) {
         translatesAutoresizingMaskIntoConstraints = false
         host.addSubview(self)
-        let anchor = Self.anchor(deck, sharingTreeWith: host)
-        let guide = host.safeAreaLayoutGuide
+        let anchor = PlayerRoom.anchor(deck, sharingTreeWith: host)
+        let guide = PlayerRoom.of(host).edges
         let preferredWidth = widthAnchor.constraint(equalToConstant: Self.cardWidth)
         preferredWidth.priority = Self.cardWidthPriority
         landscapeConstraints = [
-            trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -44),
-            bottomAnchor.constraint(equalTo: anchor?.topAnchor ?? guide.bottomAnchor, constant: anchor == nil ? -44 : -16),
+            trailingAnchor.constraint(equalTo: guide.trailingAnchor),
+            bottomAnchor.constraint(equalTo: anchor?.topAnchor ?? guide.bottomAnchor, constant: anchor == nil ? -24 : -16),
         ]
         portraitConstraints = [
             centerXAnchor.constraint(equalTo: guide.centerXAnchor),
-            bottomAnchor.constraint(equalTo: anchor?.topAnchor ?? guide.bottomAnchor, constant: anchor == nil ? -150 : -16),
+            bottomAnchor.constraint(equalTo: anchor?.topAnchor ?? guide.bottomAnchor, constant: anchor == nil ? -PlayerRoom.overTransport : -16),
         ]
         NSLayoutConstraint.activate([
             preferredWidth,
-            leadingAnchor.constraint(greaterThanOrEqualTo: guide.leadingAnchor, constant: 16),
-            trailingAnchor.constraint(lessThanOrEqualTo: guide.trailingAnchor, constant: -16),
+            leadingAnchor.constraint(greaterThanOrEqualTo: guide.leadingAnchor),
+            trailingAnchor.constraint(lessThanOrEqualTo: guide.trailingAnchor),
         ])
         applyHostShape()
         guard !UIAccessibility.isReduceMotionEnabled else { return }
@@ -197,17 +197,6 @@ final class UpNextOverlayView: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         applyHostShape()
-    }
-
-    /// The deck only when it shares a view tree with the host: a phone without a fold makes a deck it never shows, and pinning the
-    /// card to a view in no common tree raises and ends the app.
-    private static func anchor(_ deck: UIView?, sharingTreeWith host: UIView) -> UIView? {
-        var ancestor = deck?.superview
-        while let view = ancestor {
-            if host.isDescendant(of: view) { return deck }
-            ancestor = view.superview
-        }
-        return nil
     }
 
     private func applyHostShape() {

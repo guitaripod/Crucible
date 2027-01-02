@@ -12,8 +12,9 @@ final class TitleRulesTests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func enterDemo() -> XCUIApplication {
-        let app = IOSTest.launch(arguments: ["-skipIntroMode", "0"])
+    /// Enters the demo with Settings' Skip Intro at Show Button (0) or Skip Automatically (1).
+    private func enterDemo(skipIntroMode: Int = 0) -> XCUIApplication {
+        let app = IOSTest.launch(arguments: ["-skipIntroMode", String(skipIntroMode)])
         let demo = IOSTest.element(app, "onboarding.demo")
         XCTAssertTrue(demo.waitForExistence(timeout: 120), "Welcome never showed Try the demo")
         demo.tap()
@@ -26,30 +27,13 @@ final class TitleRulesTests: XCTestCase {
     }
 
     private func playEpisode(of show: String, in app: XCUIApplication) {
-        if UIDevice.current.userInterfaceIdiom == .pad {
-            openFromLibrary(show, in: app)
-        } else {
-            openFromSearch(show, in: app)
-        }
+        openFromSearch(show, in: app)
         let play = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Play' OR label BEGINSWITH 'Resume'")).firstMatch
         XCTAssertTrue(play.waitForExistence(timeout: 30), "\(show) has no Play button")
         play.tap()
         XCTAssertTrue(IOSTest.wait(for: play, "hittable == false", timeout: 40), "Play did not open the player")
     }
 
-    /// An iPad finds the show in the TV Shows library its sidebar lists; the last match is the library grid's poster.
-    private func openFromLibrary(_ show: String, in app: XCUIApplication) {
-        guard let shows = IPadDemo.libraryEntry(app, ["TV Shows", "Shows"]) else {
-            XCTFail("the sidebar has no TV Shows library")
-            return
-        }
-        shows.tap()
-        let matches = app.cells.containing(NSPredicate(format: "label CONTAINS %@", show))
-        XCTAssertTrue(matches.firstMatch.waitForExistence(timeout: 60), "TV Shows has no \(show)")
-        (matches.allElementsBoundByIndex.last ?? matches.firstMatch).tap()
-    }
-
-    /// An iPhone finds the show by typing its name into Search.
     private func openFromSearch(_ show: String, in app: XCUIApplication) {
         let search = IOSTest.tab(app, "Search")
         XCTAssertTrue(search.waitForExistence(timeout: 30))
@@ -76,28 +60,46 @@ final class TitleRulesTests: XCTestCase {
         XCTAssertTrue(more.isHittable, "the player's menu button never showed")
         more.tap()
         for (index, title) in path.enumerated() {
-            let row = app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", title, title + ",")).firstMatch
-            _ = row.waitForExistence(timeout: 5)
-            scrollMenu(toward: row, in: app)
+            IOSTest.settle(1)
+            scrollMenu(toward: title, in: app)
+            let row = menuRow(title, in: app)
             XCTAssertTrue(row.waitForExistence(timeout: 5), "the player menu has no \(title)")
             if index == path.count - 1, let capture {
                 IOSTest.settle(1)
                 IOSTest.capture(capture, in: self)
             }
-            row.tap()
+            row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         }
     }
 
-    /// Scrolls the open menu until `row` is on screen: on an iPhone held sideways the player's menu is taller than the screen and opens at its
-    /// lower end, and a menu makes its rows as they scroll in.
-    private func scrollMenu(toward row: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<3 where !row.isHittable { PhonePlayer.scrollMenuUp(app) }
-        for _ in 0..<4 where !row.isHittable {
-            let menus = app.collectionViews.allElementsBoundByIndex.filter { $0.frame.width < app.frame.width / 2 }
-            guard let menu = menus.last else { return }
-            menu.swipeUp()
+    /// The row `title` of the menu in front: the ones behind an open submenu stay up, and can have a row of the same name.
+    private func menuRow(_ title: String, in app: XCUIApplication) -> XCUIElement {
+        (openMenus(app).last ?? app).buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", title, title + ",")).firstMatch
+    }
+
+    /// Scrolls the menu in front until its row `title` is on screen: on an iPhone held sideways the player's menu is taller than the screen and
+    /// opens at its lower end, and a menu makes its rows as they scroll in.
+    private func scrollMenu(toward title: String, in app: XCUIApplication) {
+        for _ in 0..<3 where !isShown(title, in: app) { PhonePlayer.scrollMenuUp(app) }
+        for _ in 0..<4 where !isShown(title, in: app) {
+            guard let menu = openMenus(app).last?.frame.intersection(app.frame), !menu.isNull else { return }
+            let bottom = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: menu.midX, dy: menu.maxY - 30))
+            bottom.press(forDuration: 0.02, thenDragTo: bottom.withOffset(CGVector(dx: 0, dy: 90 - menu.height)), withVelocity: .fast, thenHoldForDuration: 0)
             IOSTest.settle(0.5)
         }
+    }
+
+    private func openMenus(_ app: XCUIApplication) -> [XCUIElement] {
+        app.collectionViews.allElementsBoundByIndex.filter { $0.frame.width < app.frame.width * 0.7 }
+    }
+
+    /// Whether the middle of the row `title` is inside the menu in front, and on the screen, which a tall menu reaches beyond. Asking a row that is
+    /// scrolled out of a menu whether it can be tapped ends the test.
+    private func isShown(_ title: String, in app: XCUIApplication) -> Bool {
+        let row = menuRow(title, in: app)
+        guard row.exists else { return false }
+        let middle = CGPoint(x: row.frame.midX, y: row.frame.midY)
+        return (openMenus(app).last?.frame ?? app.frame).intersection(app.frame).insetBy(dx: 0, dy: 10).contains(middle)
     }
 
     /// Starts the episode again from its first chapter, so its intro is ahead however far the demo had it, and pauses once Skip
@@ -120,6 +122,31 @@ final class TitleRulesTests: XCTestCase {
         let chapter = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
         XCTAssertTrue(chapter.waitForExistence(timeout: 10), "the player menu lists no \(name) chapter")
         chapter.tap()
+    }
+
+    /// Fails where one of the app's buttons stands on one of the system player's, or further out than them: under the Dynamic Island of an
+    /// iPhone held sideways. The system's buttons report their symbols, so each is measured with the circle around it.
+    private func assertButtonsStandClear(of skip: XCUIElement, _ name: String, in app: XCUIApplication) {
+        let more = IOSTest.element(app, "player.more")
+        for _ in 0..<4 where !more.isHittable {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+            _ = IOSTest.wait(for: more, "hittable == true", timeout: 3)
+        }
+        IOSTest.capture(name, in: self)
+        let own = [skip, more, IOSTest.element(app, "player.clip")].map { (label: $0.label, frame: $0.frame) }
+        let names = ["AVPlaybackSpeedControl", "Mute/Unmute", "Play/Pause", "Skip Forward", "Skip Backward", "AirPlay", "Close Button"]
+        let system = names.map { app.buttons[$0].firstMatch }.filter(\.exists).map { button in
+            let frame = button.frame
+            return (label: button.label, frame: frame.insetBy(dx: min(0, (frame.width - 44) / 2), dy: min(0, (frame.height - 44) / 2)))
+        }
+        XCTAssertGreaterThan(system.count, 4, "the system's controls are not up")
+        for (index, button) in own.enumerated() {
+            for other in system + own.dropFirst(index + 1) {
+                XCTAssertFalse(button.frame.intersects(other.frame), "\(name): \(button.label) \(button.frame) stands on \(other.label) \(other.frame)")
+            }
+            let outermost = system.map(\.frame.maxX).max() ?? app.frame.maxX
+            XCTAssertLessThanOrEqual(button.frame.maxX, outermost + 4, "\(name): \(button.label) stands further out than the system's buttons")
+        }
     }
 
     /// Plays or pauses with the system player's own button, bringing its controls up first when they have faded. Menus are worked
@@ -163,15 +190,9 @@ final class TitleRulesTests: XCTestCase {
         IOSTest.settle(1)
     }
 
-    /// Opens Settings › Playback › Shows & Movies: through You, from the tab bar on an iPhone and from the sidebar's head on an iPad.
+    /// Opens Settings › Playback › Shows & Movies through You.
     private func openShowsAndMovies(_ app: XCUIApplication) {
-        if UIDevice.current.userInterfaceIdiom == .pad {
-            let head = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Profile & Settings'")).firstMatch
-            XCTAssertTrue(head.waitForExistence(timeout: 10), "the sidebar has no head that opens You")
-            head.tap()
-        } else {
-            IOSTest.tab(app, "You").tap()
-        }
+        IOSTest.tab(app, "You").tap()
         let settings = IOSTest.element(app, "you.settings")
         for _ in 0..<10 where !settings.isHittable {
             scrollContent(app)
@@ -189,6 +210,36 @@ final class TitleRulesTests: XCTestCase {
         XCTAssertTrue(text(in: row, containing: "1 Title").waitForExistence(timeout: 10), "Shows & Movies does not count the show")
         IOSTest.capture("04-playback-shows-and-movies", in: self)
         row.tap()
+    }
+
+    func testSkipIntroStandsClearOfTheSystemsButtonsHoweverTheDeviceIsHeld() {
+        let app = enterDemo()
+        playEpisode(of: "Static Bloom", in: app)
+        let skip = app.buttons["Skip Intro"].firstMatch
+        pauseOnSkipIntro(skip, in: app)
+        assertButtonsStandClear(of: skip, "09-upright", in: app)
+        for (name, side) in [("10-sideways-left", UIDeviceOrientation.landscapeLeft), ("11-sideways-right", .landscapeRight)] {
+            XCUIDevice.shared.orientation = side
+            IOSTest.settle(2)
+            assertButtonsStandClear(of: skip, name, in: app)
+        }
+        XCUIDevice.shared.orientation = .portrait
+    }
+
+    func testSkippingIntrosAutomaticallyOffersAnUndo() {
+        let app = enterDemo(skipIntroMode: 1)
+        playEpisode(of: "Static Bloom", in: app)
+        let undo = app.buttons["Undo skip"].firstMatch
+        if !undo.waitForExistence(timeout: 12) {
+            setPlaying(false, in: app)
+            restartEpisode(in: app)
+            setPlaying(true, in: app)
+        }
+        XCTAssertTrue(undo.waitForExistence(timeout: 20), "the intro was not skipped, or the player closed as it was")
+        IOSTest.capture("12-skipped-automatically", in: self)
+        undo.tap()
+        XCTAssertTrue(IOSTest.wait(for: undo, "exists == false", timeout: 5), "Undo did nothing")
+        XCTAssertEqual(app.state, .runningForeground)
     }
 
     func testAShowsOwnIntroRuleTakesTheSkipButtonAwayAndSettingsBringItBack() {

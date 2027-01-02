@@ -6,8 +6,6 @@ import UIKit
 @MainActor
 package final class TogetherCard: UIView {
     private static let readingTime: Duration = .seconds(3)
-    /// Under the system player's own buttons on an iPhone or iPad; Apple TV has none up there.
-    private static let topInset: CGFloat = Theme.metric(phone: CGFloat(64), tv: 0)
 
     private let glass = Glass.effectView(fallback: .dark)
     private let symbol = UIImageView()
@@ -15,15 +13,17 @@ package final class TogetherCard: UIView {
     private var watch: TogetherWatch?
     private var reading: Task<Void, Never>?
 
-    package static func install(in host: UIView) -> TogetherCard {
+    /// Puts the card at the top of `area`, the host's safe area when none is given: an iPhone's or iPad's system player has buttons of its own up
+    /// there, which the card stands under.
+    package static func install(in host: UIView, within area: UILayoutGuide? = nil) -> TogetherCard {
         let card = TogetherCard()
         card.translatesAutoresizingMaskIntoConstraints = false
         host.addSubview(card)
-        let safe = host.safeAreaLayoutGuide
+        let area = area ?? host.safeAreaLayoutGuide
         NSLayoutConstraint.activate([
-            card.topAnchor.constraint(equalTo: safe.topAnchor, constant: topInset),
-            card.centerXAnchor.constraint(equalTo: safe.centerXAnchor),
-            card.leadingAnchor.constraint(greaterThanOrEqualTo: safe.leadingAnchor, constant: Theme.Space.m),
+            card.topAnchor.constraint(equalTo: area.topAnchor),
+            card.centerXAnchor.constraint(equalTo: area.centerXAnchor),
+            card.leadingAnchor.constraint(greaterThanOrEqualTo: area.leadingAnchor),
         ])
         return card
     }
