@@ -119,7 +119,14 @@ final class SearchViewController: CardCollectionViewController, UISearchResultsU
         searchBar.scopeButtonTitles = SearchScope.allCases.map(\.title)
         navigationItem.searchController = searchController
         navigationItem.hidesSearchBarWhenScrolling = false
+        giveSentencesRoom()
         definesPresentationContext = true
+    }
+
+    /// On an iPad the field takes a line of its own: in the bar's corner it shows twenty letters, and a remembered scene is a sentence.
+    private func giveSentencesRoom() {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { return }
+        navigationItem.preferredSearchBarPlacement = .stacked
     }
 
     private func createLayout() -> UICollectionViewCompositionalLayout {
